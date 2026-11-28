@@ -93,8 +93,18 @@ class FavoriteStatsDialog(QDialog):
         self._filter_buttons: Dict[str, QPushButton] = {}
 
         self.setWindowIcon(load_app_icon())
-        self.setMinimumSize(660, 620)
-        self.resize(720, 680)
+        from PyQt6.QtGui import QGuiApplication
+
+        sc = QGuiApplication.primaryScreen()
+        if sc is not None:
+            ag = sc.availableGeometry()
+            max_w = max(540, ag.width() - 48)
+            max_h = max(460, ag.height() - 60)
+            self.setMinimumSize(min(640, max_w), min(520, max_h))
+            self.resize(min(720, max_w), min(680, max_h))
+        else:
+            self.setMinimumSize(640, 520)
+            self.resize(720, 680)
         self.setModal(False)
 
         self._build_ui()

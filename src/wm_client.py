@@ -732,10 +732,14 @@ def _http_get_auctions(
             f"WM 接口返回异常 (HTTP {exc.code})，已保留本地推荐词条",
             status_code=exc.code,
         ) from exc
-    except (urllib.error.URLError, socket.timeout, TimeoutError) as exc:
-        raise WMFetchError("WM 网络连接超时或服务繁忙，已保留本地推荐词条") from exc
+    except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as exc:
+        from src.dummy_proof import format_friendly_network_error
+
+        raise WMFetchError(
+            format_friendly_network_error(exc, service="warframe.market"),
+        ) from exc
     except Exception as exc:
-        raise WMFetchError(f"WM 数据解析失败: {exc}（已保留本地推荐词条）") from exc
+        raise WMFetchError(f"WM 数据解析异常，已保留本地推荐词条 ({type(exc).__name__})") from exc
 
 
 def _rank_positive_stats_for_query(

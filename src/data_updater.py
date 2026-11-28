@@ -554,10 +554,12 @@ def safe_sync(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS) -> 
     try:
         return sync_all_data(force=force, max_age_days=max_age_days)
     except Exception as exc:
+        from src.dummy_proof import format_friendly_network_error
+
         has_cache = WEAPONS_CACHE_PATH.is_file() and ATTRIBUTES_CACHE_PATH.is_file()
         return {
             "status": "fallback_cache" if has_cache else "failed",
-            "error": str(exc),
+            "error": format_friendly_network_error(exc, service="官方武器/词条数据服务器"),
         }
 
 

@@ -252,7 +252,11 @@ class ROIManager:
                         if isinstance(v, dict):
                             self.ratios[str(k)] = dict(v)
         except Exception:
-            pass
+            try:
+                bak = self.profiles_path.with_name(self.profiles_path.name + ".corrupt.bak")
+                bak.write_bytes(self.profiles_path.read_bytes())
+            except Exception:
+                pass
 
     def save(self) -> Path:
         payload: Dict[str, Any] = {

@@ -436,7 +436,16 @@ class CategorySearchSelector(QWidget):
         self._popup.clear()
         matches = self.search_matching_ids(query)
         if not matches:
-            self._popup.hide()
+            # Show explicit muted no-match hint instead of silently vanishing!
+            empty_item = QListWidgetItem(I18N.t("panel.opt_search_no_match", self._lang))
+            empty_item.setFlags(Qt.ItemFlag.NoItemFlags)
+            empty_item.setData(_ROLE_ITEM_ID, "__NO_MATCH__")
+            self._popup.addItem(empty_item)
+            popup_w = max(self.width() + 130, int(round(320 * (self._font_px / 12.0))))
+            self._popup.resize(popup_w, 42)
+            pos = self._edit.mapToGlobal(QPoint(0, self._edit.height() + 2))
+            self._popup.move(pos)
+            self._popup.show()
             return
 
         if self._mode == "mod":
@@ -485,11 +494,17 @@ class CategorySearchSelector(QWidget):
         if self._popup.isVisible() and self._popup.count() > 0:
             cur = self._popup.currentItem() or self._popup.item(0)
             if cur is not None:
-                self._commit_id(str(cur.data(_ROLE_ITEM_ID) or ""))
+                data_id = str(cur.data(_ROLE_ITEM_ID) or "")
+                if data_id == "__NO_MATCH__":
+                    return
+                self._commit_id(data_id)
 
     def _on_popup_item_clicked(self, item: QListWidgetItem) -> None:
         if item is not None:
-            self._commit_id(str(item.data(_ROLE_ITEM_ID) or ""))
+            data_id = str(item.data(_ROLE_ITEM_ID) or "")
+            if data_id == "__NO_MATCH__":
+                return
+            self._commit_id(data_id)
 
     def _commit_id(self, item_id: str) -> None:
         self._set_selected_id(item_id)
@@ -572,6 +587,8 @@ class BuildOptimizerDialog(QDialog):
         self._selected_arcane_id: Optional[str] = None
         self._selected_exilus_id: Optional[str] = None
         self._is_customized: bool = False
+        self._is_practice_mode: bool = False
+        self._practice_weapons: List[WeaponVariantInfo] = []
         self._conflict_notice: Optional[Tuple[str, str]] = None
         self._updating_widgets: bool = False
 
@@ -628,6 +645,27 @@ class BuildOptimizerDialog(QDialog):
         self._lbl_weapon_meta.setWordWrap(True)
         hdr_lay.addWidget(self._lbl_title)
         hdr_lay.addWidget(self._lbl_weapon_meta)
+
+        # Practice Mode bar (visible ONLY when opened before scanning any Riven card!)
+        self._practice_bar = QWidget()
+        self._practice_bar.setStyleSheet("background: transparent;")
+        prac_lay = QHBoxLayout(self._practice_bar)
+        prac_lay.setContentsMargins(0, 4, 0, 0)
+        prac_lay.setSpacing(8)
+        self._lbl_practice_weapon = QLabel("")
+        self._cmb_practice_weapon = QComboBox()
+        self._cmb_practice_weapon.setEditable(True)
+        self._cmb_practice_weapon.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self._cmb_practice_weapon.setMinimumWidth(200)
+        self._cmb_practice_weapon.currentIndexChanged.connect(self._on_practice_weapon_changed)
+        self._lbl_practice_hint = QLabel("")
+        self._lbl_practice_hint.setWordWrap(True)
+        prac_lay.addWidget(self._lbl_practice_weapon)
+        prac_lay.addWidget(self._cmb_practice_weapon)
+        prac_lay.addWidget(self._lbl_practice_hint, stretch=1)
+        self._practice_bar.hide()
+        hdr_lay.addWidget(self._practice_bar)
+
         root.addWidget(self._hdr_frame)
 
         # Scrollable middle body so large font sizes (10px~24px) or small screens NEVER clip content!
@@ -757,6 +795,12 @@ class BuildOptimizerDialog(QDialog):
         self._lbl_arcane_desc = QLabel("")
         self._lbl_arcane_desc.setWordWrap(True)
         sum_outer.addWidget(self._lbl_arcane_desc)
+
+        # Prominent inline warning bar for missing conditional Arcane trigger elements (impossible to miss!)
+        self._lbl_arcane_warn = QLabel("")
+        self._lbl_arcane_warn.setWordWrap(True)
+        self._lbl_arcane_warn.hide()
+        sum_outer.addWidget(self._lbl_arcane_warn)
         body_lay.addWidget(self._summary_frame)
 
         # Overall Build Stats + Smart Rationale Frame
@@ -970,6 +1014,12 @@ class BuildOptimizerDialog(QDialog):
         self._lbl_arcane.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
         self._lbl_arcane_none.setStyleSheet(f"color: {muted}; font-size: {fpx}px; background: transparent; border: none;")
         self._lbl_arcane_desc.setStyleSheet(f"color: {muted}; font-size: {small_px}px; background: transparent; border: none;")
+        self._lbl_arcane_warn.setStyleSheet(
+            f"QLabel {{ color: #FDE68A; background-color: #2E1D08; border: 1px solid #F59E0B; border-radius: 6px; padding: 4px 8px; font-size: {small_px}px; font-weight: bold; }}"
+        )
+        self._lbl_practice_weapon.setStyleSheet(f"color: {accent}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
+        self._cmb_practice_weapon.setStyleSheet(combo_css)
+        self._lbl_practice_hint.setStyleSheet(f"color: #FDE68A; font-size: {small_px}px; background: transparent; border: none;")
         self._lbl_exilus.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
         self._lbl_rationale_hdr.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
         self._lbl_rationale_body.setStyleSheet(f"color: {text}; font-size: {fpx}px; background: transparent; border: none;")
@@ -1021,6 +1071,8 @@ class BuildOptimizerDialog(QDialog):
         self._lbl_archetype.setText(I18N.t("panel.opt_archetype_label", self._lang))
         self._lbl_variant.setText(I18N.t("panel.opt_variant_label", self._lang))
         self._lbl_valence.setText(I18N.t("panel.opt_valence_label", self._lang))
+        self._lbl_practice_weapon.setText(I18N.t("panel.opt_practice_weapon_label", self._lang))
+        self._lbl_practice_hint.setText(I18N.t("panel.opt_practice_banner", self._lang))
         self._lbl_arcane.setText(I18N.t("panel.opt_arcane_label", self._lang))
         self._lbl_arcane_none.setText(I18N.t("panel.opt_no_arcane", self._lang))
         self._lbl_exilus.setText(I18N.t("panel.opt_exilus_label", self._lang))
@@ -1043,6 +1095,8 @@ class BuildOptimizerDialog(QDialog):
             self._lbl_weapon_meta.setText(I18N.t("panel.opt_need_card", self._lang))
 
     def show_for_card(self, evaluation: RivenEvaluation, riven: RivenData) -> None:
+        self._is_practice_mode = False
+        self._practice_bar.hide()
         self._base_eval = evaluation
         self._current_riven = riven
         # Auto-discover weapon variants and prefer the strongest variant (Prime / Coda / Tenet / Kuva > Wraith/Vandal > Base)
@@ -1065,6 +1119,82 @@ class BuildOptimizerDialog(QDialog):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    def show_practice_mode(self, default_slug: str = "torid") -> None:
+        """Open Build Optimizer in Practice / Sandbox mode when no Riven card has been scanned yet."""
+        from src.build_optimizer import _load_variant_families
+
+        self._is_practice_mode = True
+        by_fam, _ = _load_variant_families()
+        if not self._practice_weapons:
+            # Pick the preferred top variant of every weapon family, sorted with popular meta weapons first
+            top_list = [vlist[0] for vlist in by_fam.values() if vlist]
+            featured = (
+                "torid", "kuva_bramma", "glaive_prime", "burston_prime", "laetum",
+                "phenmor", "felarx", "tenet_arca_plasmor", "kuva_nukor", "coda_tysis",
+                "dual_ichor", "strun_prime", "latron_prime", "soma_prime", "kuva_hek",
+            )
+            feat_rank = {s: i for i, s in enumerate(featured)}
+            top_list.sort(key=lambda v: (feat_rank.get(v.slug, 999), v.name_zh))
+            self._practice_weapons = top_list
+
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        self._updating_widgets = True
+        try:
+            self._cmb_practice_weapon.blockSignals(True)
+            self._cmb_practice_weapon.clear()
+            for v in self._practice_weapons:
+                disp = f"{v.name_zh} ({v.name_en})" if is_zh else v.name_en
+                self._cmb_practice_weapon.addItem(disp, v.slug)
+            idx = self._cmb_practice_weapon.findData(default_slug)
+            self._cmb_practice_weapon.setCurrentIndex(idx if idx >= 0 else 0)
+            self._cmb_practice_weapon.blockSignals(False)
+        finally:
+            self._updating_widgets = False
+
+        self._practice_bar.show()
+        chosen_slug = self._cmb_practice_weapon.currentData() or default_slug
+        self._load_practice_weapon(str(chosen_slug))
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _on_practice_weapon_changed(self, _index: int) -> None:
+        if self._updating_widgets or not self._is_practice_mode:
+            return
+        slug = self._cmb_practice_weapon.currentData()
+        if isinstance(slug, str) and slug:
+            self._load_practice_weapon(slug)
+
+    def _load_practice_weapon(self, slug: str) -> None:
+        v = next((x for x in self._practice_weapons if x.slug == slug), None)
+        if v is None:
+            return
+        dummy_ev = RivenEvaluation(
+            weapon_name=v.name_zh,
+            weapon_name_en=v.name_en,
+            weapon_slug=v.slug,
+            weapon_class=v.weapon_class,
+            disposition=1.20,
+            disposition_source="database",
+            combo_pattern="0+0-",
+            overall_grade="?",
+            overall_roll_pct=None,
+            weapon_crit_chance=v.crit_chance,
+            weapon_crit_mult=v.crit_mult,
+            weapon_status_chance=v.status_chance,
+        )
+        dummy_riven = RivenData(weapon_name=v.name_zh, riven_name=f"{v.name_zh}（无紫卡演练）")
+        self._base_eval = dummy_ev
+        self._current_riven = dummy_riven
+        self._variants = get_weapon_variants(
+            weapon_slug=v.slug, weapon_name_en=v.name_en, weapon_class=v.weapon_class
+        )
+        self._selected_variant_slug = v.slug
+        self._current_eval = apply_variant_to_evaluation(dummy_ev, v)
+        self._init_valence_for_active_weapon()
+        self._reset_archetype_for_active_weapon()
+        self._recompute_recommended()
 
     def _init_valence_for_active_weapon(self) -> None:
         ev = self._current_eval
@@ -1269,7 +1399,8 @@ class BuildOptimizerDialog(QDialog):
         self._last_result = rec
         self._lbl_wfsim_feedback.hide()
         self._btn_send_wfsim.setEnabled(True)
-        self._btn_send_riven_only.setEnabled(True)
+        # In Practice Mode (no scanned Riven stats), only full-build export applies (Riven-only has 0 stats)
+        self._btn_send_riven_only.setEnabled(not self._is_practice_mode)
         self._btn_reset_rec.setEnabled(False)
         self._render_result(rec)
 
@@ -1718,6 +1849,14 @@ class BuildOptimizerDialog(QDialog):
             if self._conflict_notice is not None:
                 reasons.insert(0, self._conflict_notice[0] if is_zh else self._conflict_notice[1])
             self._lbl_rationale_body.setText("\n".join(f"• {r}" for r in reasons))
+
+            # Surface conditional Arcane trigger warnings prominently right beneath the Arcane bar!
+            arc_warns = [r for r in reasons if r.startswith("⚠")]
+            if arc_warns:
+                self._lbl_arcane_warn.setText("  |  ".join(arc_warns))
+                self._lbl_arcane_warn.show()
+            else:
+                self._lbl_arcane_warn.hide()
         finally:
             self._updating_widgets = False
 

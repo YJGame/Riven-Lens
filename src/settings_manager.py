@@ -226,6 +226,7 @@ class UserSettings:
         default_factory=lambda: dict(THEME_PRESETS[DEFAULT_THEME_PRESET])
     )
     first_run_guide_shown: bool = False
+    tray_minimize_tip_shown: bool = False
     favorite_weapon_stats: Dict[str, Dict[str, List[str]]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -363,6 +364,7 @@ class UserSettings:
             theme_preset=raw_preset,
             theme_colors=resolved_colors,
             first_run_guide_shown=bool(raw.get("first_run_guide_shown", False)),
+            tray_minimize_tip_shown=bool(raw.get("tray_minimize_tip_shown", False)),
             favorite_weapon_stats=_parse_favorite_weapon_stats(raw.get("favorite_weapon_stats")),
         )
 
@@ -376,7 +378,12 @@ def load_user_settings(path: Optional[str | Path] = None) -> UserSettings:
         if isinstance(data, dict):
             return UserSettings.from_dict(data)
     except Exception:
-        pass
+        # Preserve corrupted settings as `.corrupt.bak` before falling back to safe defaults!
+        try:
+            bak = target.with_name(target.name + ".corrupt.bak")
+            bak.write_bytes(target.read_bytes())
+        except Exception:
+            pass
     return UserSettings()
 
 

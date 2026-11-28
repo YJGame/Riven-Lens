@@ -625,6 +625,20 @@ class DynamicHotkeyManager(QObject):
             report.errors.append(str(exc))
             return report
 
+        # Prevent accidental hijacking of common gameplay single keys (W/A/S/D/Space/0-9)
+        from src.dummy_proof import is_safe_global_hotkey
+
+        for action_lbl, parsed_hk in (
+            ("自动监控", p_toggle),
+            ("拉取 WM", p_wm),
+            ("隐藏悬浮窗", p_hide),
+            ("打开设置面板", p_open_panel),
+        ):
+            safe, safe_msg = is_safe_global_hotkey(parsed_hk)
+            if not safe:
+                report.errors.append(f"「{action_lbl}」{safe_msg}")
+                return report
+
         # Prevent duplicate bindings across the 4 customizable actions
         displays = [
             ("自动监控", p_toggle.display),

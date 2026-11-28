@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
 
 from src.audio_cue import validate_wav_file
 from src.data_updater import get_data_dir
+from src.dummy_proof import is_readable_theme_contrast, is_safe_global_hotkey
 from src.hotkey_manager import (
     DEFAULT_EXPORT_HOTKEY,
     DEFAULT_LOCK_HOTKEY,
@@ -129,11 +130,15 @@ def read_local_db_metadata(data_dir: Optional[Path] = None) -> tuple[Optional[st
 
 
 class HotkeyInput(QLineEdit):
-    """Interactive hotkey recorder input.
+    """Interactive hotkey recorder input with gameplay-key safety guard.
 
     Click the field and press any supported key or modifier combo (e.g. `F8`,
-    `Alt+R`, `Ctrl+Shift+R`, `ESC`) to capture it immediately.
+    `Alt+R`, `Ctrl+Shift+R`, `ESC`) to capture it immediately. Bare letters/digits/Space
+    without Ctrl/Alt/Shift are rejected to prevent hijacking Warframe gameplay keys.
     """
+
+    hotkey_changed = pyqtSignal(str)
+    unsafe_hotkey_rejected = pyqtSignal(str)
 
     def __init__(self, initial_value: str = "", parent: Optional[QWidget] = None) -> None:
         super().__init__(initial_value, parent)
@@ -170,7 +175,14 @@ class HotkeyInput(QLineEdit):
         candidate = "+".join(parts)
         try:
             parsed = parse_hotkey_string(candidate)
-            self.setText(parsed.display)
+            safe, msg = is_safe_global_hotkey(parsed)
+            if not safe:
+                self.unsafe_hotkey_rejected.emit(msg)
+                event.accept()
+                return
+            if self.text() != parsed.display:
+                self.setText(parsed.display)
+                self.hotkey_changed.emit(parsed.display)
         except ValueError:
             pass
         event.accept()
@@ -202,6 +214,10 @@ class RivenControlPanel(QWidget):
     user_manual_requested = pyqtSignal()
     favorite_stats_requested = pyqtSignal()
     open_build_optimizer_requested = pyqtSignal()
+    relaunch_admin_requested = pyqtSignal()
+    preview_overlay_requested = pyqtSignal()
+    factory_reset_requested = pyqtSignal()
+    first_minimize_to_tray = pyqtSignal()
     theme_changed = pyqtSignal(str, dict)                # (preset_key, colors_dict)
     panel_geometry_changed = pyqtSignal(int, int, int, int)  # x, y, width, height
     panel_closed = pyqtSignal()
@@ -210,11 +226,14 @@ class RivenControlPanel(QWidget):
         self,
         settings: UserSettings,
         initial_ui_lang: str = "zh_CN",
+        is_admin: bool = True,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self._ui_lang = initial_ui_lang
         self._settings = settings
+        self._is_admin = bool(is_admin)
+        self._hotkeys_dirty = False
         self._monitoring = False
         self._current_mode = MODE_PAUSED
         self._wm_busy = False
@@ -513,6 +532,47 @@ class RivenControlPanel(QWidget):
         hdr_lay.addWidget(self._btn_quick_toggle)
         root.addWidget(self._header_box)
 
+        # Compact Admin Elevation Warning Banner (visible ONLY on Windows when not running as Administrator)
+        self._admin_banner = QFrame()
+        self._admin_banner.setObjectName("AdminWarnBanner")
+        self._admin_banner.setStyleSheet(
+            "QFrame#AdminWarnBanner { background-color: #2B1F0A; border: 1px solid #F59E0B; border-radius: 8px; }"
+        )
+        adm_lay = QHBoxLayout(self._admin_banner)
+        adm_lay.setContentsMargins(10, 6, 10, 6)
+        adm_lay.setSpacing(8)
+        self._lbl_admin_warn = QLabel("")
+        self._lbl_admin_warn.setWordWrap(True)
+        self._lbl_admin_warn.setStyleSheet("color: #FDE68A; font-size: 12px; background: transparent; border: none;")
+        adm_lay.addWidget(self._lbl_admin_warn, stretch=1)
+        self._btn_relaunch_admin = QPushButton("")
+        self._btn_relaunch_admin.setObjectName("AccentBtn")
+        self._btn_relaunch_admin.clicked.connect(self.relaunch_admin_requested.emit)
+        adm_lay.addWidget(self._btn_relaunch_admin)
+        import sys as _sys
+        if _sys.platform != "win32" or self._is_admin:
+            self._admin_banner.hide()
+        root.addWidget(self._admin_banner)
+
+        # Compact Environment Self-Check Strip (Admin + Borderless Fullscreen tip + 1-click Overlay Test Preview)
+        self._env_bar = QFrame()
+        self._env_bar.setObjectName("EnvBar")
+        self._env_bar.setStyleSheet(
+            "QFrame#EnvBar { background-color: rgba(255, 255, 255, 10); border: 1px solid rgba(168, 118, 255, 70); border-radius: 7px; }"
+        )
+        env_lay = QHBoxLayout(self._env_bar)
+        env_lay.setContentsMargins(10, 5, 10, 5)
+        env_lay.setSpacing(8)
+        self._lbl_env_status = QLabel("")
+        self._lbl_env_status.setWordWrap(True)
+        self._lbl_env_status.setStyleSheet("color: #C4B5FD; font-size: 11px; background: transparent; border: none;")
+        env_lay.addWidget(self._lbl_env_status, stretch=1)
+        self._btn_preview_overlay = QPushButton("")
+        self._btn_preview_overlay.setObjectName("SecondaryBtn")
+        self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
+        env_lay.addWidget(self._btn_preview_overlay)
+        root.addWidget(self._env_bar)
+
         # Scrollable container holding all major sections with clear generous spacing
         self._scroll_area = QScrollArea()
         self._scroll_area.setWidgetResizable(True)
@@ -555,6 +615,10 @@ class RivenControlPanel(QWidget):
         self._lbl_hk_open_panel = QLabel("")
         self._inp_hk_open_panel = HotkeyInput(self._settings.hotkey_open_panel)
         form.addRow(self._lbl_hk_open_panel, self._inp_hk_open_panel)
+
+        for _hk_inp in (self._inp_hk_toggle, self._inp_hk_wm, self._inp_hk_hide, self._inp_hk_open_panel):
+            _hk_inp.hotkey_changed.connect(self._mark_hotkeys_dirty)
+            _hk_inp.unsafe_hotkey_rejected.connect(self._on_unsafe_hotkey_rejected)
 
         self._lbl_hk_export = QLabel("")
         self._inp_hk_export = QLineEdit(DEFAULT_EXPORT_HOTKEY)
@@ -875,6 +939,16 @@ class RivenControlPanel(QWidget):
         self._chk_start_monitor.toggled.connect(self._on_start_monitor_toggled)
         pref_lay.addWidget(self._chk_start_monitor)
 
+        # Factory Reset fallback button (with confirmation dialog) so misconfigured settings are always recoverable
+        reset_all_row = QHBoxLayout()
+        reset_all_row.setSpacing(8)
+        self._btn_factory_reset = QPushButton("")
+        self._btn_factory_reset.setObjectName("SecondaryBtn")
+        self._btn_factory_reset.clicked.connect(self._on_factory_reset_clicked)
+        reset_all_row.addWidget(self._btn_factory_reset)
+        reset_all_row.addStretch(1)
+        pref_lay.addLayout(reset_all_row)
+
         # Verbose tray explanation removed per minimalist UI design (attribute retained hidden)
         self._lbl_tray_tip = QLabel("")
         self._lbl_tray_tip.hide()
@@ -890,6 +964,7 @@ class RivenControlPanel(QWidget):
         self._inp_hk_wm.setText(settings.hotkey_fetch_wm)
         self._inp_hk_hide.setText(settings.hotkey_hide_overlay)
         self._inp_hk_open_panel.setText(settings.hotkey_open_panel)
+        self._set_hotkeys_dirty(False)
 
         font_px = clamp_overlay_font_size(settings.overlay_font_size)
         self._slider_font.blockSignals(True)
@@ -1035,6 +1110,7 @@ class RivenControlPanel(QWidget):
         self._inp_hk_wm.setText(report.wm_hotkey)
         self._inp_hk_hide.setText(report.hide_hotkey)
         self._inp_hk_open_panel.setText(report.open_panel_hotkey)
+        self._set_hotkeys_dirty(False)
 
         if report.conflicts:
             msg = "\n".join(report.conflicts)
@@ -1200,8 +1276,14 @@ class RivenControlPanel(QWidget):
         self._lbl_hk_open_panel.setText(I18N.t("panel.hk_open_panel_label", lang))
         self._lbl_hk_export.setText(I18N.t("panel.hk_export_label", lang))
         self._lbl_hk_lock.setText(I18N.t("panel.hk_lock_label", lang))
-        self._btn_apply_hk.setText(I18N.t("panel.hk_save_btn", lang))
+        self._refresh_apply_hotkey_btn()
         self._btn_reset_hk.setText(I18N.t("panel.hk_reset_btn", lang))
+        self._lbl_admin_warn.setText(I18N.t("panel.admin_warn_text", lang))
+        self._btn_relaunch_admin.setText(I18N.t("panel.admin_relaunch_btn", lang))
+        adm_txt = I18N.t("panel.env_status_admin_ok" if self._is_admin else "panel.env_status_admin_no", lang)
+        self._lbl_env_status.setText(f"{adm_txt}  ·  {I18N.t('panel.env_status_borderless', lang)}")
+        self._btn_preview_overlay.setText(I18N.t("panel.preview_overlay_btn", lang))
+        self._btn_factory_reset.setText(I18N.t("panel.factory_reset_btn", lang))
 
         self._grp_data.setTitle(I18N.t("panel.sec_data", lang))
         self._inp_weapon.setPlaceholderText(I18N.t("panel.wm_input_placeholder", lang))
@@ -1342,6 +1424,14 @@ class RivenControlPanel(QWidget):
 
     def show_and_activate(self) -> None:
         self.refresh_db_timestamp()
+        # If user left unapplied hotkey edits before hiding, sync back to real active hotkeys so UI never lies
+        if self._hotkeys_dirty:
+            self._inp_hk_toggle.setText(self._settings.hotkey_toggle_monitor)
+            self._inp_hk_wm.setText(self._settings.hotkey_fetch_wm)
+            self._inp_hk_hide.setText(self._settings.hotkey_hide_overlay)
+            self._inp_hk_open_panel.setText(self._settings.hotkey_open_panel)
+            self._set_hotkeys_dirty(False)
+            self._lbl_hk_feedback.hide()
         self.showNormal()
         self.raise_()
         self.activateWindow()
@@ -1354,9 +1444,46 @@ class RivenControlPanel(QWidget):
             self._emit_current_geometry()
         if self._btn_drag_unlock.isChecked():
             self._btn_drag_unlock.setChecked(False)
+        if not getattr(self._settings, "tray_minimize_tip_shown", False):
+            self._settings.tray_minimize_tip_shown = True
+            self.first_minimize_to_tray.emit()
         self.panel_closed.emit()
         event.ignore()
         self.hide()
+
+    def _set_hotkeys_dirty(self, dirty: bool) -> None:
+        self._hotkeys_dirty = bool(dirty)
+        self._refresh_apply_hotkey_btn()
+
+    def _refresh_apply_hotkey_btn(self) -> None:
+        key = "panel.hk_save_dirty_btn" if self._hotkeys_dirty else "panel.hk_save_btn"
+        self._btn_apply_hk.setText(I18N.t(key, self._ui_lang))
+        self._btn_apply_hk.setObjectName("AccentBtn" if self._hotkeys_dirty else "")
+        self._btn_apply_hk.style().unpolish(self._btn_apply_hk)
+        self._btn_apply_hk.style().polish(self._btn_apply_hk)
+
+    def _mark_hotkeys_dirty(self, _val: str = "") -> None:
+        self._set_hotkeys_dirty(True)
+        self._lbl_hk_feedback.setStyleSheet("color: #FCD34D; font-size: 12px; font-weight: normal;")
+        self._lbl_hk_feedback.setText(I18N.t("panel.hk_unsaved_hint", self._ui_lang))
+        self._lbl_hk_feedback.show()
+
+    def _on_unsafe_hotkey_rejected(self, reason: str) -> None:
+        self._lbl_hk_feedback.setStyleSheet("color: #FCA5A5; font-size: 12px; font-weight: normal;")
+        self._lbl_hk_feedback.setText(f"⚠ {reason}")
+        self._lbl_hk_feedback.show()
+
+    def _on_factory_reset_clicked(self) -> None:
+        lang = self._ui_lang
+        ans = QMessageBox.question(
+            self,
+            I18N.t("panel.factory_reset_title", lang),
+            I18N.t("panel.factory_reset_confirm", lang),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if ans == QMessageBox.StandardButton.Yes:
+            self.factory_reset_requested.emit()
 
     # ---- Internal button & control slots ----
 
@@ -1492,11 +1619,17 @@ class RivenControlPanel(QWidget):
         self.theme_changed.emit(self._theme_preset, dict(self._theme_colors))
 
     def set_custom_color(self, color_key: str, hex_color: str) -> None:
-        """Apply a custom hex color for `bg`/`border`/`accent`/`text`, switch to custom, and emit."""
+        """Apply a custom hex color for `bg`/`border`/`accent`/`text`, guarding against unreadable contrast."""
         if color_key not in THEME_COLOR_KEYS:
             return
         norm = normalize_hex_color(hex_color, self._theme_colors[color_key])
         self._theme_colors[color_key] = norm
+        # Guard against invisible black-on-black / white-on-white custom color choices!
+        if color_key in ("bg", "text") and not is_readable_theme_contrast(
+            self._theme_colors["bg"], self._theme_colors["text"]
+        ):
+            self._theme_colors["text"] = self._contrast_text_hex(self._theme_colors["bg"])
+            self.set_export_feedback(I18N.t("panel.theme_low_contrast_warn", self._ui_lang), is_error=True)
         self._theme_preset = "custom"
         self._settings.theme_preset = "custom"
         self._settings.theme_colors = dict(self._theme_colors)

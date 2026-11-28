@@ -11,7 +11,7 @@ import html
 from typing import Dict, Optional
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QFont
+from PyQt6.QtGui import QColor, QFont, QGuiApplication
 from PyQt6.QtWidgets import (
     QDialog,
     QFrame,
@@ -283,8 +283,12 @@ class UserManualDialog(QDialog):
         self._hk_open_panel = settings.hotkey_open_panel or DEFAULT_OPEN_PANEL_HOTKEY
 
         self.setWindowIcon(load_app_icon())
-        self.setMinimumSize(540, 560)
-        self.resize(620, 680)
+        screen = QGuiApplication.primaryScreen()
+        avail = screen.availableGeometry() if screen is not None else None
+        max_w = int(avail.width() * 0.90) if avail is not None else 640
+        max_h = int(avail.height() * 0.88) if avail is not None else 700
+        self.setMinimumSize(min(500, max(360, max_w)), min(440, max(320, max_h)))
+        self.resize(min(620, max(440, max_w)), min(680, max(440, max_h)))
         self._build_ui()
         self._apply_theme()
         self._refresh_content()

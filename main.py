@@ -628,6 +628,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(load_app_icon())
 
+    from src.dummy_proof import SingleInstanceGuard, relaunch_as_admin_windows
+
+    single_guard = SingleInstanceGuard()
+    if not single_guard.try_acquire_or_notify():
+        _debug_log("Another instance of Riven Lens is already running; notified it to show Control Panel.")
+        sys.exit(0)
+
     settings = load_user_settings()
     if args.lang in LANG_MODES:
         settings.language_mode = args.lang
@@ -663,6 +670,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel = RivenControlPanel(
         settings=settings,
         initial_ui_lang=initial_ui_lang,
+        is_admin=admin,
     )
     user_manual_dialog = UserManualDialog(settings=settings, lang=initial_ui_lang)
     capturer = ScreenCapturer(monitor_index=args.monitor)
@@ -1520,6 +1528,32 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         thread_retainer.track(wm_worker, on_finished=lambda w=wm_worker: _clear_worker_slot("wm_worker", w))
         wm_worker.start()
 
+    def _safe_open_url(url: str) -> bool:
+        """Open URL in system browser; if default browser fails, copy URL to clipboard with a friendly notice."""
+        ok = False
+        try:
+            ok = bool(webbrowser.open(url))
+        except Exception as exc:
+            _debug_log(f"webbrowser.open failed for {url}: {exc}")
+            ok = False
+        if not ok:
+            try:
+                cb = app.clipboard()
+                if cb is not None:
+                    cb.setText(url)
+            except Exception:
+                pass
+            ui_lang = state["active_lang"]
+            msg = (
+                "未能自动唤起系统默认浏览器，链接已复制到剪贴板，请直接粘贴到浏览器打开。"
+                if ui_lang in ("zh_CN", "zh_TW")
+                else "Could not launch default browser; the link was copied to your clipboard."
+            )
+            control_panel.set_wm_error(msg)
+            if state["tray"] is not None:
+                state["tray"].show_message(I18N.t("app_title", ui_lang), msg)
+        return ok
+
     def handle_open_wm_browser(manual_weapon: str = "") -> None:
         ui_lang = state["active_lang"]
         manual_clean = (manual_weapon or "").strip()
@@ -1529,7 +1563,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         if last_rep is not None and last_rep.search_url:
             if not manual_clean or manual_clean in (last_rep.weapon_name, state["last_weapon_name_en"]):
                 _debug_log(f"Opening WM exact search URL in browser: {last_rep.search_url}")
-                webbrowser.open(last_rep.search_url)
+                _safe_open_url(last_rep.search_url)
                 return
 
         if manual_clean:
@@ -1554,7 +1588,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
         url = build_wm_search_url(slug, positive_stats=pos_stats, negative_stat=neg_stat)
         _debug_log(f"Opening WM search URL in browser: {url}")
-        webbrowser.open(url)
+        _safe_open_url(url)
 
     def handle_update_db(source: str) -> None:
         existing = state["db_worker"]
@@ -1773,15 +1807,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         favorite_stats_dialog.show_and_activate(preselect_weapon=state["last_weapon_name"])
 
     def handle_open_build_optimizer(source: str) -> None:
-        """Open the local Riven-aware 7-Mod + Arcane build optimizer for the latest scanned card."""
+        """Open the local Riven-aware optimizer (or Practice Mode if no Riven has been scanned yet)."""
         if build_optimizer_dialog is None:
             return
         _pause_mode_on_leaving_game(f"BuildOptimizerOpened:{source}")
-        ui_lang = state["active_lang"]
         if not state["last_cards"]:
-            msg = I18N.t("panel.opt_need_card", ui_lang)
-            control_panel.set_wfsim_feedback(msg, is_error=True)
-            window.show_toast(msg, duration_ms=2200)
+            build_optimizer_dialog.show_practice_mode()
+            _debug_log(f"Opened local build optimizer in Practice Mode (source={source}, no scanned card yet)")
             return
         target_card = state["last_cards"][-1]
         build_optimizer_dialog.show_for_card(target_card.evaluation, target_card.riven)
@@ -1806,7 +1838,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             control_panel.set_wfsim_feedback(f"⚠ {res.error}", is_error=True)
             window.show_toast(res.error, duration_ms=2400)
             return
-        webbrowser.open(res.url)
+        _safe_open_url(res.url)
         w_disp = _display_weapon_for_lang(ui_lang) or res.weapon_id
         msg = I18N.t(
             "panel.wfsim_opened_ok",
@@ -1836,7 +1868,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             window.show_toast(res.error, duration_ms=2400)
             _debug_log(f"WFSim Riven-only link build failed: {res.error}")
             return
-        webbrowser.open(res.url)
+        _safe_open_url(res.url)
         w_disp = _display_weapon_for_lang(ui_lang) or res.weapon_id
         msg = I18N.t(
             "panel.wfsim_opened_ok",
@@ -2006,6 +2038,56 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         build_optimizer_dialog.send_optimized_to_wfsim.connect(handle_send_optimized_to_wfsim)
         build_optimizer_dialog.send_riven_only_to_wfsim.connect(handle_send_riven_only_to_wfsim)
     favorite_stats_dialog.favorites_saved.connect(handle_favorites_saved)
+    def handle_relaunch_as_admin() -> None:
+        ok, err = relaunch_as_admin_windows()
+        if ok:
+            _debug_log("Admin UAC relaunch approved; shutting down current non-admin instance.")
+            single_guard.release()
+            handle_quit("AdminRelaunch")
+        else:
+            control_panel.set_wfsim_feedback(f"⚠ {err}", is_error=True)
+
+    def handle_first_minimize_to_tray() -> None:
+        settings.tray_minimize_tip_shown = True
+        save_user_settings(settings)
+        if state["tray"] is not None:
+            lang = state["active_lang"]
+            state["tray"].show_message(
+                I18N.t("panel.tray_minimized_title", lang),
+                I18N.t("panel.tray_minimized_body", lang, hotkey=settings.hotkey_open_panel),
+                duration_ms=4000,
+            )
+
+    def handle_factory_reset() -> None:
+        preserved_favs = dict(settings.favorite_weapon_stats)
+        fresh = UserSettings(
+            first_run_guide_shown=True,
+            tray_minimize_tip_shown=settings.tray_minimize_tip_shown,
+            favorite_weapon_stats=preserved_favs,
+        )
+        for fld in fresh.__dataclass_fields__:
+            setattr(settings, fld, getattr(fresh, fld))
+        save_user_settings(settings)
+        control_panel.sync_from_settings(settings)
+        handle_apply_hotkeys(
+            settings.hotkey_toggle_monitor,
+            settings.hotkey_fetch_wm,
+            settings.hotkey_hide_overlay,
+            settings.hotkey_open_panel,
+        )
+        window.set_font_size(settings.overlay_font_size)
+        if build_optimizer_dialog is not None:
+            build_optimizer_dialog.set_font_size(settings.overlay_font_size)
+        window.reset_position()
+        _apply_pending_overlay_theme()
+        control_panel.set_export_feedback(I18N.t("panel.factory_reset_done", state["active_lang"]), is_error=False)
+        _debug_log("Factory default settings restored (favorite weapon stats & ROIs preserved).")
+
+    single_guard.activate_requested.connect(open_control_panel)
+    control_panel.relaunch_admin_requested.connect(handle_relaunch_as_admin)
+    control_panel.preview_overlay_requested.connect(window.show_preview_card)
+    control_panel.first_minimize_to_tray.connect(handle_first_minimize_to_tray)
+    control_panel.factory_reset_requested.connect(handle_factory_reset)
     control_panel.theme_changed.connect(handle_theme_changed)
     control_panel.panel_geometry_changed.connect(handle_panel_geometry_changed)
     control_panel.panel_closed.connect(handle_panel_closed)
@@ -2101,6 +2183,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _flush_settings_save()
         stop_monitor(reason="shutdown")
         thread_retainer.wait_all(timeout_ms=2500)
+        single_guard.release()
         if ipc_server is not None:
             ipc_server.stop()
         hotkey_manager.unregister_all()
@@ -2115,6 +2198,12 @@ def _setup_frozen_stdio() -> Optional[Path]:
     try:
         base_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path.cwd()
         log_path = base_dir / "裂罅透镜.log"
+        try:
+            from src.dummy_proof import rotate_log_if_needed
+
+            rotate_log_if_needed(log_path)
+        except Exception:
+            pass
         stream = open(log_path, "a", encoding="utf-8", buffering=1)
         if sys.stdout is None:
             sys.stdout = stream

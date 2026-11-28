@@ -438,16 +438,36 @@ def export_riven_showcase(
             return ExportedCardResult(ok=False, error="离屏渲染紫卡展示图失败")
 
         target_dir = Path(output_dir) if output_dir else resolve_desktop_dir()
-        target_dir.mkdir(parents=True, exist_ok=True)
         weapon_tok = _sanitize_filename_token(
             card.evaluation.weapon_name or card.riven.weapon_name or "Riven"
         )
         ts_tok = datetime.now().strftime("%Y%m%d_%H%M%S")
-        out_path = target_dir / f"Riven_{weapon_tok}_{ts_tok}.png"
+        filename = f"Riven_{weapon_tok}_{ts_tok}.png"
 
-        saved = image.save(str(out_path), "PNG")
-        if not saved or not out_path.is_file():
-            return ExportedCardResult(ok=False, error=f"保存 PNG 失败: {out_path}")
+        out_path: Optional[Path] = None
+        saved = False
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            candidate = target_dir / filename
+            saved = bool(image.save(str(candidate), "PNG")) and candidate.is_file()
+            if saved:
+                out_path = candidate
+        except OSError:
+            saved = False
+
+        # Dummy-proof fallback when Desktop is protected (e.g. Windows Controlled Folder Access)
+        if not saved and output_dir is None:
+            from src.data_updater import get_data_dir
+
+            fallback_dir = get_data_dir() / "exports"
+            fallback_dir.mkdir(parents=True, exist_ok=True)
+            candidate = fallback_dir / filename
+            saved = bool(image.save(str(candidate), "PNG")) and candidate.is_file()
+            if saved:
+                out_path = candidate
+
+        if not saved or out_path is None:
+            return ExportedCardResult(ok=False, error=f"保存 PNG 失败（请检查桌面写入权限）: {target_dir}")
 
         copied = False
         if copy_to_clipboard:
