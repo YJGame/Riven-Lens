@@ -300,7 +300,16 @@ class RivenControlPanel(QWidget):
         sec_hover = self._blend_hex(bg, border, 0.30)
         accent_btn_bg = self._blend_hex(bg, accent, 0.24)
         accent_btn_hover = self._blend_hex(bg, accent, 0.38)
-        drag_checked_fg = self._contrast_text_hex(accent)
+        from src.dummy_proof import compute_contrast_ratio
+
+        drag_checked_bg = accent
+        drag_checked_fg = (
+            "#0B0F19"
+            if compute_contrast_ratio(drag_checked_bg, "#0B0F19") >= compute_contrast_ratio(drag_checked_bg, "#FFFFFF")
+            else "#FFFFFF"
+        )
+        drag_checked_hover = self._blend_hex(drag_checked_bg, "#FFFFFF" if drag_checked_fg == "#0B0F19" else "#000000", 0.12)
+        drag_checked_pressed = self._blend_hex(drag_checked_bg, "#000000" if drag_checked_fg == "#0B0F19" else "#FFFFFF", 0.10)
         disabled_bg = self._blend_hex(bg, "#FFFFFF", 0.10)
         disabled_fg = self._blend_hex(bg, text, 0.45)
 
@@ -421,11 +430,28 @@ class RivenControlPanel(QWidget):
             }}
             QPushButton#DragToggleBtn:hover {{
                 background-color: {sec_hover};
+                color: {accent};
+                border: 1.5px solid {accent};
+            }}
+            QPushButton#DragToggleBtn:pressed {{
+                background-color: {drag_checked_pressed};
+                color: {drag_checked_fg};
+                border: 1.5px solid {drag_checked_bg};
             }}
             QPushButton#DragToggleBtn:checked {{
-                background-color: {accent};
+                background-color: {drag_checked_bg};
                 color: {drag_checked_fg};
-                border: 1.5px solid {accent};
+                border: 1.5px solid {drag_checked_bg};
+            }}
+            QPushButton#DragToggleBtn:checked:hover {{
+                background-color: {drag_checked_hover};
+                color: {drag_checked_fg};
+                border: 1.5px solid {text};
+            }}
+            QPushButton#DragToggleBtn:checked:pressed {{
+                background-color: {drag_checked_pressed};
+                color: {drag_checked_fg};
+                border: 1.5px solid {drag_checked_bg};
             }}
             QSlider::groove:horizontal {{
                 background: {input_bg};
@@ -572,6 +598,16 @@ class RivenControlPanel(QWidget):
         self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
         env_lay.addWidget(self._btn_preview_overlay)
         root.addWidget(self._env_bar)
+
+        # Gentle 20s zero-detection guidance banner (hidden by default; never interrupts gameplay)
+        self._lbl_no_detect_hint = QLabel("")
+        self._lbl_no_detect_hint.setWordWrap(True)
+        self._lbl_no_detect_hint.setStyleSheet(
+            "QLabel { color: #FDE68A; background-color: #2B1F0A; border: 1px solid #F59E0B; "
+            "border-radius: 7px; padding: 6px 10px; font-size: 11px; font-weight: normal; }"
+        )
+        self._lbl_no_detect_hint.hide()
+        root.addWidget(self._lbl_no_detect_hint)
 
         # Scrollable container holding all major sections with clear generous spacing
         self._scroll_area = QScrollArea()
@@ -793,6 +829,17 @@ class RivenControlPanel(QWidget):
         pos_row_2.addWidget(self._btn_lock_hotkeys)
         pos_row_2.addStretch(1)
         pref_lay.addLayout(pos_row_2)
+
+        # Inline guidance banner shown ONLY while Drag Mode is unlocked
+        self._lbl_drag_active_hint = QLabel("")
+        self._lbl_drag_active_hint.setWordWrap(True)
+        self._lbl_drag_active_hint.setStyleSheet(
+            "QLabel { color: #FDE68A; background-color: rgba(245, 158, 11, 28); "
+            "border: 1px solid rgba(251, 191, 36, 150); border-radius: 6px; "
+            "padding: 5px 9px; font-size: 11px; font-weight: normal; }"
+        )
+        self._lbl_drag_active_hint.hide()
+        pref_lay.addWidget(self._lbl_drag_active_hint)
 
         # Verbose position hint removed per minimalist UI design (attribute retained hidden)
         self._lbl_pos_info = QLabel("")
@@ -1284,6 +1331,8 @@ class RivenControlPanel(QWidget):
         self._lbl_env_status.setText(f"{adm_txt}  ·  {I18N.t('panel.env_status_borderless', lang)}")
         self._btn_preview_overlay.setText(I18N.t("panel.preview_overlay_btn", lang))
         self._btn_factory_reset.setText(I18N.t("panel.factory_reset_btn", lang))
+        if hasattr(self, "_lbl_no_detect_hint") and self._lbl_no_detect_hint.isVisible():
+            self._lbl_no_detect_hint.setText(I18N.t("panel.no_detect_hint", lang))
 
         self._grp_data.setTitle(I18N.t("panel.sec_data", lang))
         self._inp_weapon.setPlaceholderText(I18N.t("panel.wm_input_placeholder", lang))
@@ -1340,8 +1389,28 @@ class RivenControlPanel(QWidget):
         self._lbl_export_status.hide()
 
     def _update_drag_button_text(self) -> None:
-        key = "panel.drag_lock_btn" if self._btn_drag_unlock.isChecked() else "panel.drag_unlock_btn"
+        unlocked = self._btn_drag_unlock.isChecked()
+        key = "panel.drag_lock_btn" if unlocked else "panel.drag_unlock_btn"
         self._btn_drag_unlock.setText(I18N.t(key, self._ui_lang))
+        if hasattr(self, "_lbl_drag_active_hint"):
+            if unlocked:
+                toggle_hk = self._settings.hotkey_toggle_monitor or "F8"
+                self._lbl_drag_active_hint.setText(
+                    I18N.t("panel.drag_active_hint", self._ui_lang, toggle=toggle_hk)
+                )
+                self._lbl_drag_active_hint.show()
+            else:
+                self._lbl_drag_active_hint.hide()
+
+    def set_no_detect_hint(self, visible: bool) -> None:
+        """Show or hide the gentle 20s zero-detection troubleshooting tip in Control Panel."""
+        if not hasattr(self, "_lbl_no_detect_hint"):
+            return
+        if visible:
+            self._lbl_no_detect_hint.setText(I18N.t("panel.no_detect_hint", self._ui_lang))
+            self._lbl_no_detect_hint.show()
+        else:
+            self._lbl_no_detect_hint.hide()
 
     def _update_header_status(self) -> None:
         lang = self._ui_lang

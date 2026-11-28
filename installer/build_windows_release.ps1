@@ -27,6 +27,7 @@ foreach ($relDrop in @(
     "裂罅透镜.log",
     "_internal\data\user_settings.json",
     "_internal\data\roi_profiles.json",
+    "_internal\data\wm_top10_cache.json",
     "_internal\data\ocr_models"
 )) {
     $p = Join-Path $StageApp $relDrop
@@ -70,7 +71,7 @@ $readmeTxt = @'
 
 1. 启动方式
    - 普通启动：直接双击「裂罅透镜.exe」
-   - 管理员启动：如果《星际战甲》或 WeGame 以管理员权限运行，请双击「启动悬浮窗_管理员.bat」
+   - 管理员启动：如果 Warframe 以管理员权限运行，请双击「启动悬浮窗_管理员.bat」
    - 创建快捷方式：双击「创建桌面快捷方式.bat」可一键添加到桌面和开始菜单
 
 2. 首次启动

@@ -114,7 +114,7 @@ class TestQoLUpgrades(unittest.TestCase):
     def test_smart_focus_watcher_hides_on_non_warframe_and_restores(self) -> None:
         """Foreground focus detection hides overlays on Chrome/WeChat and restores on Warframe."""
         self.assertTrue(is_overlay_allowed_for_title("Warframe"))
-        self.assertTrue(is_overlay_allowed_for_title("星际战甲"))
+        self.assertFalse(is_overlay_allowed_for_title("星际战甲"))
         self.assertTrue(is_overlay_allowed_for_title("裂罅透镜 - 设置与控制面板"))
         self.assertTrue(is_overlay_allowed_for_title("Riven Lens - Settings & Control Panel"))
         self.assertFalse(is_overlay_allowed_for_title("Google Chrome"))

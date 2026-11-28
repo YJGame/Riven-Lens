@@ -644,6 +644,7 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         )
         self._last_report: Optional[WMMarketReport] = None
         self._last_weapon_display: Optional[str] = None
+        self._is_drag_preview: bool = False
         self._build_wm_ui()
         self._apply_fonts()
 
@@ -759,8 +760,59 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
 
     def clear_wm_panel(self) -> None:
         self._last_report = None
+        self._is_drag_preview = False
         self._wm_panel.hide()
         self.hide()
+
+    def show_drag_preview(self) -> None:
+        """Display a realistic sample WM price card during Drag Mode without overwriting live data."""
+        from src.wm_client import WMMatchingListing
+
+        saved_rep = self._last_report
+        saved_disp = self._last_weapon_display
+        sample = WMMarketReport(
+            weapon_name="托里德",
+            weapon_slug="torid",
+            weapon_class="rifle",
+            min_price=650,
+            median_price=820,
+            sample_count=12,
+            online_count=5,
+            match_level="exact_3_neg",
+            match_label_zh="精准匹配 3正+1负",
+            match_label_en="Exact 3+1- Match",
+            top_listings=[
+                WMMatchingListing(
+                    price=650,
+                    seller_status="ingame",
+                    is_online=True,
+                    rerolls=18,
+                    positives=["暴击几率", "暴击伤害", "多重射击"],
+                    negatives=["变焦"],
+                ),
+                WMMatchingListing(
+                    price=820,
+                    seller_status="online",
+                    is_online=True,
+                    rerolls=42,
+                    positives=["暴击几率", "暴击伤害", "多重射击"],
+                    negatives=["冲击伤害"],
+                ),
+            ],
+        )
+        self.show_wm_report(sample, weapon_display="托里德" if self._lang in ("zh_CN", "zh_TW") else "Torid")
+        self._last_report = saved_rep
+        self._last_weapon_display = saved_disp
+        self._is_drag_preview = True
+
+    def clear_drag_preview(self) -> None:
+        if self._is_drag_preview:
+            self._is_drag_preview = False
+            if self._last_report is not None:
+                self.show_wm_report(self._last_report, weapon_display=self._last_weapon_display)
+            else:
+                self._wm_panel.hide()
+                self.hide()
 
     def show_wm_loading(self, weapon_display: str) -> None:
         lang = self._lang
@@ -788,6 +840,7 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
     def show_wm_report(self, report: WMMarketReport, weapon_display: Optional[str] = None) -> None:
         self._last_report = report
         self._last_weapon_display = weapon_display
+        self._is_drag_preview = False
         lang = self._lang
         self._apply_fonts()
         self._wm_panel.setStyleSheet(
@@ -814,21 +867,9 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
             )
         )
 
-        pos_txt = (
-            " · ".join(f"{I18N.stat_name(x.stat_name, lang)} {x.ratio_pct:.0f}%" for x in report.top_positives[:4])
-            if report.top_positives
-            else I18N.t("wm_no_data", lang)
-        )
-        neg_txt = (
-            " · ".join(f"{I18N.stat_name(x.stat_name, lang)} {x.ratio_pct:.0f}%" for x in report.top_negatives[:2])
-            if report.top_negatives
-            else I18N.t("wm_no_data", lang)
-        )
-        self._wm_body.setStyleSheet("color: #E0F2FE;")
-        self._wm_body.setText(
-            f"{I18N.t('wm_hot_pos', lang)}: {pos_txt}\n{I18N.t('wm_hot_neg', lang)}: {neg_txt}"
-        )
-        self._wm_body.show()
+        # WM price overlay intentionally omits hot pos/neg stats (shown via 5s rotation on Riven card instead)
+        self._wm_body.clear()
+        self._wm_body.hide()
 
         plat_path = get_currency_icon_path("platinum")
         price_icon_sz = max(13, self._font_size_px + 1)
@@ -888,19 +929,16 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
             self._wm_listings.setTextFormat(Qt.TextFormat.RichText)
             self._wm_listings.setText("<br>".join([header_line] + rows))
             self._wm_listings.show()
-            hint_lines = []
-            if ignored_notice:
-                hint_lines.append(ignored_notice)
-            hint_lines.append(I18N.t("wm_open_browser_hint", lang))
-            self._wm_hint.setText("\n".join(hint_lines))
-            self._wm_hint.show()
         else:
             self._wm_listings.hide()
-            if ignored_notice:
-                self._wm_hint.setText(ignored_notice)
-                self._wm_hint.show()
-            else:
-                self._wm_hint.hide()
+
+        # Omit verbose 'open in browser' tip; only display warning if unknown stats were skipped
+        if ignored_notice:
+            self._wm_hint.setText(ignored_notice)
+            self._wm_hint.show()
+        else:
+            self._wm_hint.clear()
+            self._wm_hint.hide()
 
         self._wm_panel.show()
         self.apply_position()
@@ -964,6 +1002,7 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
             theme_colors=theme_colors,
         )
         self._last_alert: Optional[RerollSynergyAlert] = None
+        self._is_drag_preview: bool = False
         self._build_synergy_ui()
 
     def _build_synergy_ui(self) -> None:
@@ -1086,6 +1125,7 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
 
     def show_alert(self, alert: RerollSynergyAlert) -> None:
         self._last_alert = alert
+        self._is_drag_preview = False
         lang = self._lang
         self._apply_fonts()
         combo_txt = alert.combo_label_zh if lang in ("zh_CN", "zh_TW") else alert.combo_label_en
@@ -1103,7 +1143,32 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
 
     def clear_alert(self) -> None:
         self._last_alert = None
+        self._is_drag_preview = False
         self.hide()
+
+    def show_drag_preview(self) -> None:
+        """Display a realistic sample reroll synergy alert during Drag Mode."""
+        saved_alert = self._last_alert
+        sample = RerollSynergyAlert(
+            source_side_label="[新循环]" if self._lang in ("zh_CN", "zh_TW") else "[New Roll]",
+            weapon_name="托里德" if self._lang in ("zh_CN", "zh_TW") else "Torid",
+            combo_label_zh="三正一负",
+            combo_label_en="3 Pos + 1 Neg",
+            s_grade_stats=["+196.4% 暴击几率 (96%)", "+156.8% 暴击伤害 (95%)"],
+            synergy_tips_zh=["暴击几率 + 暴击伤害：双暴核心熔接组合"],
+            synergy_tips_en=["Crit Chance + Crit Damage: Core crit splice pair"],
+        )
+        self.show_alert(sample)
+        self._last_alert = saved_alert
+        self._is_drag_preview = True
+
+    def clear_drag_preview(self) -> None:
+        if self._is_drag_preview:
+            self._is_drag_preview = False
+            if self._last_alert is not None:
+                self.show_alert(self._last_alert)
+            else:
+                self.hide()
 
 
 class RelicRewardsOverlayWindow(DraggableOverlayBase):
@@ -1139,6 +1204,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         self._last_elapsed_ms: Optional[float] = None
         self._anchor_ratios: Optional[Tuple[float, float, float, float]] = None
         self._row_widgets: List[QFrame] = []
+        self._is_drag_preview: bool = False
         self._build_relic_ui()
 
     def _build_relic_ui(self) -> None:
@@ -1202,8 +1268,41 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
             )
 
     def clear_relic(self) -> None:
+        self._is_drag_preview = False
         self._clear_rows()
         self.hide()
+
+    def show_drag_preview(self) -> None:
+        """Display a realistic 4-item Void Relic price strip during Drag Mode."""
+        from src.relic_prices import RelicRewardMatch
+
+        saved_items = list(self._last_items)
+        saved_elapsed = self._last_elapsed_ms
+        saved_anchor = self._anchor_ratios
+        sample_items = [
+            RelicRewardMatch(raw_text="Glaive Prime Blueprint", matched_zh="战刃 Prime 蓝图", matched_en="Glaive Prime Blueprint", plat_price=95, ducats=100, is_vaulted=True, recommend_rank=1),
+            RelicRewardMatch(raw_text="Wisp Prime Chassis", matched_zh="Wisp Prime 机体", matched_en="Wisp Prime Chassis", plat_price=28, ducats=45, is_vaulted=False, recommend_rank=2),
+            RelicRewardMatch(raw_text="Burston Prime Receiver", matched_zh="伯斯顿 Prime 枪机", matched_en="Burston Prime Receiver", plat_price=12, ducats=45, is_vaulted=False),
+            RelicRewardMatch(raw_text="Forma Blueprint", matched_zh="Forma 蓝图", matched_en="Forma Blueprint", plat_price=None, ducats=0, is_forma=True),
+        ]
+        self.show_relic_rewards(sample_items)
+        self._last_items = saved_items
+        self._last_elapsed_ms = saved_elapsed
+        self._anchor_ratios = saved_anchor
+        self._is_drag_preview = True
+
+    def clear_drag_preview(self) -> None:
+        if self._is_drag_preview:
+            self._is_drag_preview = False
+            if self._last_items:
+                self.show_relic_rewards(
+                    self._last_items,
+                    elapsed_ms=self._last_elapsed_ms,
+                    anchor_ratios=self._anchor_ratios,
+                )
+            else:
+                self._clear_rows()
+                self.hide()
 
     def apply_position(self) -> None:
         """Align horizontally with the Void Relic ROI and float directly ABOVE the reward cards."""
@@ -1282,6 +1381,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
 
         self._last_items = list(reward_items)
         self._last_elapsed_ms = elapsed_ms
+        self._is_drag_preview = False
         if anchor_ratios is not None:
             self._anchor_ratios = anchor_ratios
         lang = self._lang

@@ -18,6 +18,7 @@ from __future__ import annotations
 import ctypes
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 from PyQt6.QtCore import QPoint, QRectF, Qt, QTimer, pyqtSignal
@@ -71,7 +72,7 @@ from src.settings_manager import (
     normalize_collapse_seconds,
     resolve_theme_colors,
 )
-from src.wm_client import WMMarketReport
+from src.wm_client import WMMarketReport, load_wm_top10_cache, save_wm_top10_entry
 
 GRADE_COLORS = {
     "S": ("#FFD166", "rgba(255, 209, 102, 42)", "#FFD166"),
@@ -209,8 +210,6 @@ def _localize_comparison(
         headline = I18N.t("compare_tie", lang)
 
     parts = [I18N.t("compare_grade", lang, left=left_eval.overall_grade, right=right_eval.overall_grade)]
-    if comp.roll_pct_delta is not None:
-        parts.append(I18N.t("compare_delta", lang, delta=comp.roll_pct_delta))
     if comp.dps_delta_pct is not None:
         parts.append(I18N.t("compare_dps_delta", lang, delta=comp.dps_delta_pct))
 
@@ -328,6 +327,76 @@ def _build_sample_preview_card() -> EvaluatedRivenCard:
     return EvaluatedRivenCard(label="当前紫卡", riven=sample_riven, evaluation=sample_eval, avg_confidence=0.99)
 
 
+def _build_sample_dual_preview_cards() -> tuple[EvaluatedRivenCard, EvaluatedRivenCard]:
+    """Build a realistic dual-card pair for live Drag Mode reroll layout positioning."""
+    right_card = _build_sample_preview_card()
+    right_card.label = "[新循环]"
+
+    left_riven = RivenData(
+        weapon_name="托里德",
+        riven_suffix="Visi-crita",
+        riven_name="托里德 Visi-crita",
+        mastery_rank=16,
+        reroll_count=11,
+        stats=[
+            RivenStat("伤害", "伤害", 185.0, 185.0, "+", "%", False, "+185% 伤害"),
+            RivenStat("暴击几率", "暴击几率", 162.5, 162.5, "+", "%", False, "+162.5% 暴击几率"),
+        ],
+        is_valid=True,
+    )
+    left_eval = RivenEvaluation(
+        weapon_name="托里德",
+        weapon_name_en="Torid",
+        weapon_slug="torid",
+        weapon_class="rifle",
+        disposition=1.30,
+        disposition_source="database",
+        combo_pattern="2+0-",
+        overall_grade="A",
+        overall_roll_pct=78.0,
+        tags=["基伤暴击"],
+        summary="优质可用词条组合",
+        summary_key="good_roll",
+        recommended_positives=["暴击几率", "暴击伤害", "多重射击", "火焰伤害"],
+        recommended_negatives=["变焦", "冲击伤害"],
+        recommendation_source="builtin",
+        stat_evaluations=[
+            StatEvaluation(
+                stat_name="伤害",
+                sign="+",
+                value=185.0,
+                unit="%",
+                is_negative=False,
+                is_locked=False,
+                min_value=164.5,
+                max_value=201.1,
+                roll_pct=76.0,
+                delta_pct=2.1,
+                grade="A",
+                range_display="+164.5% ~ +201.1%",
+                is_recommended=False,
+            ),
+            StatEvaluation(
+                stat_name="暴击几率",
+                sign="+",
+                value=162.5,
+                unit="%",
+                is_negative=False,
+                is_locked=False,
+                min_value=148.0,
+                max_value=181.0,
+                roll_pct=80.0,
+                delta_pct=3.5,
+                grade="A",
+                range_display="+148.0% ~ +181.0%",
+                is_recommended=True,
+            ),
+        ],
+    )
+    left_card = EvaluatedRivenCard(label="[当前]", riven=left_riven, evaluation=left_eval, avg_confidence=0.98)
+    return left_card, right_card
+
+
 class RainbowStatRowWidget(QWidget):
     """Wrapper around a single stat row that draws a flowing rainbow border for 3 seconds.
 
@@ -434,6 +503,8 @@ class RainbowStatRowWidget(QWidget):
 class SingleRivenCardWidget(QFrame):
     """Compact translucent rating card for one Riven Mod with dynamic font scaling."""
 
+    REC_ROTATE_INTERVAL_MS = 5000
+
     def __init__(
         self,
         card: EvaluatedRivenCard,
@@ -445,6 +516,8 @@ class SingleRivenCardWidget(QFrame):
         base_font_px: int = DEFAULT_OVERLAY_FONT_PX,
         enable_rainbow_98: bool = False,
         theme_colors: Optional[Dict[str, str]] = None,
+        wm_rec_positives: Sequence[str] = (),
+        wm_rec_negatives: Sequence[str] = (),
     ) -> None:
         super().__init__()
         self._lang = lang
@@ -452,6 +525,25 @@ class SingleRivenCardWidget(QFrame):
         self._enable_rainbow_98 = bool(enable_rainbow_98)
         self._theme = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
         self.rainbow_stat_widgets: List[RainbowStatRowWidget] = []
+
+        self._weapon_name = card.evaluation.weapon_name or card.riven.weapon_name or ""
+        self._weapon_slug = (card.evaluation.weapon_slug or "").strip().lower()
+        self._builtin_rec_pos: List[str] = list(card.evaluation.recommended_positives[:4])
+        self._builtin_rec_neg: List[str] = list(card.evaluation.recommended_negatives[:2])
+        self._builtin_rec_source: str = card.evaluation.recommendation_source or "builtin"
+        self._wm_rec_pos: List[str] = list(wm_rec_positives[:4])
+        self._wm_rec_neg: List[str] = list(wm_rec_negatives[:2])
+        self._rec_showing_wm: bool = False
+
+        self._rec_box: Optional[QFrame] = None
+        self._rec_header_lbl: Optional[QLabel] = None
+        self._rec_pos_lbl: Optional[QLabel] = None
+        self._rec_neg_lbl: Optional[QLabel] = None
+
+        self._rec_rotate_timer = QTimer(self)
+        self._rec_rotate_timer.setInterval(self.REC_ROTATE_INTERVAL_MS)
+        self._rec_rotate_timer.timeout.connect(self._on_rec_rotate_tick)
+
         self.setObjectName("SingleCard")
         self.setMinimumWidth(min(min_card_width, max_card_width))
         self.setMaximumWidth(max_card_width)
@@ -560,8 +652,6 @@ class SingleRivenCardWidget(QFrame):
             meta_parts.append(f"{I18N.t('mastery_rank', lang)} {riven.mastery_rank}")
         if riven.reroll_count is not None:
             meta_parts.append(f"{I18N.t('rerolls', lang)} {riven.reroll_count}")
-        if ev.overall_roll_pct is not None:
-            meta_parts.append(f"{I18N.t('avg_roll', lang)} {ev.overall_roll_pct:.0f}%")
 
         meta_lbl = QLabel(" · ".join(meta_parts))
         meta_lbl.setFont(_make_px_font(font_fam, note_px))
@@ -649,24 +739,152 @@ class SingleRivenCardWidget(QFrame):
             verdict.setWordWrap(True)
             layout.addWidget(verdict)
 
-        # Compact local recommendation strip (zero network)
-        if ev.recommended_positives:
-            rec_pos_txt = "/".join(I18N.stat_name(s, lang) for s in ev.recommended_positives[:4])
-            rec_neg_txt = (
-                "/".join(I18N.stat_name(s, lang) for s in ev.recommended_negatives[:2])
-                if ev.recommended_negatives
-                else I18N.t("rec_neg_default", lang)
+        # Cleanly split Positive / Negative recommendation box (rotates every 5s with WM Top-10 when fetched)
+        self._rec_box = QFrame()
+        self._rec_box.setObjectName("RecBox")
+        self._rec_box.setStyleSheet(
+            """
+            QFrame#RecBox {
+                background-color: rgba(255, 255, 255, 10);
+                border: 1px solid rgba(168, 118, 255, 95);
+                border-radius: 7px;
+            }
+            """
+        )
+        rec_lay = QVBoxLayout(self._rec_box)
+        rec_lay.setContentsMargins(8, 5, 8, 5)
+        rec_lay.setSpacing(3)
+
+        self._rec_header_lbl = QLabel("")
+        self._rec_header_lbl.setFont(_make_px_font(font_fam, tag_px, QFont.Weight.Bold))
+        self._rec_header_lbl.setWordWrap(True)
+        rec_lay.addWidget(self._rec_header_lbl)
+
+        self._rec_pos_lbl = QLabel("")
+        self._rec_pos_lbl.setFont(_make_px_font(font_fam, tag_px, QFont.Weight.DemiBold))
+        self._rec_pos_lbl.setStyleSheet("color: #86EFAC;")
+        self._rec_pos_lbl.setWordWrap(True)
+        rec_lay.addWidget(self._rec_pos_lbl)
+
+        rec_sep = QFrame()
+        rec_sep.setFrameShape(QFrame.Shape.HLine)
+        rec_sep.setStyleSheet("background-color: rgba(255, 255, 255, 26); max-height: 1px;")
+        rec_lay.addWidget(rec_sep)
+
+        self._rec_neg_lbl = QLabel("")
+        self._rec_neg_lbl.setFont(_make_px_font(font_fam, tag_px, QFont.Weight.DemiBold))
+        self._rec_neg_lbl.setStyleSheet("color: #FDA4AF;")
+        self._rec_neg_lbl.setWordWrap(True)
+        rec_lay.addWidget(self._rec_neg_lbl)
+
+        layout.addWidget(self._rec_box)
+        if self._builtin_rec_pos or self._wm_rec_pos or self._wm_rec_neg:
+            self._render_rec_view()
+            self._sync_rec_rotation_timer()
+        else:
+            self._rec_box.hide()
+
+    def matches_weapon(self, weapon_name: str = "", weapon_slug: str = "") -> bool:
+        w_slug = (weapon_slug or "").strip().lower()
+        if w_slug and self._weapon_slug and w_slug == self._weapon_slug:
+            return True
+        w_name = (weapon_name or "").strip().lower()
+        if w_name and self._weapon_name and w_name == self._weapon_name.strip().lower():
+            return True
+        return False
+
+    def set_wm_recommendations(self, positives: Sequence[str], negatives: Sequence[str]) -> None:
+        """Attach WM Top-10 high-price recommendations and enable 5-second rotation live."""
+        self._wm_rec_pos = [str(s) for s in positives[:4] if str(s).strip()]
+        self._wm_rec_neg = [str(s) for s in negatives[:2] if str(s).strip()]
+        if not self._wm_rec_pos and not self._wm_rec_neg:
+            self._rec_showing_wm = False
+        if self._rec_box is not None:
+            if self._builtin_rec_pos or self._wm_rec_pos or self._wm_rec_neg:
+                self._rec_box.show()
+            else:
+                self._rec_box.hide()
+        self._render_rec_view()
+        self._sync_rec_rotation_timer()
+
+    def _has_both_rec_sources(self) -> bool:
+        return bool(self._builtin_rec_pos) and bool(self._wm_rec_pos or self._wm_rec_neg)
+
+    def _sync_rec_rotation_timer(self) -> None:
+        if self._has_both_rec_sources():
+            if not self._rec_rotate_timer.isActive():
+                self._rec_rotate_timer.start(self.REC_ROTATE_INTERVAL_MS)
+        else:
+            if self._rec_rotate_timer.isActive():
+                self._rec_rotate_timer.stop()
+
+    def _on_rec_rotate_tick(self) -> None:
+        if not self._has_both_rec_sources():
+            self._rec_showing_wm = False
+            self._rec_rotate_timer.stop()
+            return
+        self._rec_showing_wm = not self._rec_showing_wm
+        self._render_rec_view()
+
+    def _render_rec_view(self) -> None:
+        if self._rec_header_lbl is None or self._rec_pos_lbl is None or self._rec_neg_lbl is None:
+            return
+        lang = self._lang
+        show_wm = self._rec_showing_wm and bool(self._wm_rec_pos or self._wm_rec_neg)
+        has_rot = self._has_both_rec_sources()
+
+        if show_wm:
+            pos_list = self._wm_rec_pos
+            neg_list = self._wm_rec_neg
+            hdr = f"✦ {I18N.t('rec_source_wm_top10', lang)}"
+            if has_rot:
+                hdr += "  (2/2)"
+            hdr_color = "#38BDF8"
+            border_rgba = "rgba(56, 189, 248, 125)"
+        else:
+            pos_list = self._builtin_rec_pos
+            neg_list = self._builtin_rec_neg
+            src_sub = I18N.rec_source(self._builtin_rec_source, lang)
+            base_lbl = I18N.t("rec_source_builtin_label", lang)
+            hdr = f"✦ {base_lbl} · {src_sub}" if src_sub and src_sub != base_lbl else f"✦ {base_lbl}"
+            if has_rot:
+                hdr += "  (1/2)"
+            hdr_color = "#D8B4FE"
+            border_rgba = "rgba(168, 118, 255, 95)"
+
+        pos_txt = (
+            " · ".join(I18N.stat_name(s, lang) for s in pos_list)
+            if pos_list
+            else I18N.t("wm_no_data", lang)
+        )
+        neg_txt = (
+            " · ".join(I18N.stat_name(s, lang) for s in neg_list)
+            if neg_list
+            else I18N.t("rec_neg_default", lang)
+        )
+
+        self._rec_header_lbl.setStyleSheet(f"color: {hdr_color};")
+        self._rec_header_lbl.setText(hdr)
+        self._rec_pos_lbl.setText(f"+ {I18N.t('rec_pos', lang)}：{pos_txt}")
+        self._rec_neg_lbl.setText(f"- {I18N.t('rec_neg', lang)}：{neg_txt}")
+        if self._rec_box is not None:
+            self._rec_box.setStyleSheet(
+                f"""
+                QFrame#RecBox {{
+                    background-color: rgba(255, 255, 255, 10);
+                    border: 1px solid {border_rgba};
+                    border-radius: 7px;
+                }}
+                """
             )
-            src_label = I18N.rec_source(ev.recommendation_source, lang)
-            src_color = "#38BDF8" if ev.recommendation_source == "wm" else "#C4B5FD"
-            rec_line = f"[{src_label}] {I18N.t('rec_pos', lang)}: {rec_pos_txt} | {I18N.t('rec_neg', lang)}: {rec_neg_txt}"
-            if ev.cached_wm_price:
-                rec_line += f" | WM: {ev.cached_wm_price}"
-            rec_lbl = QLabel(rec_line)
-            rec_lbl.setFont(_make_px_font(font_fam, tag_px))
-            rec_lbl.setStyleSheet(f"color: {src_color};")
-            rec_lbl.setWordWrap(True)
-            layout.addWidget(rec_lbl)
+
+    def stop_rec_rotation(self) -> None:
+        if self._rec_rotate_timer.isActive():
+            self._rec_rotate_timer.stop()
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        self.stop_rec_rotation()
+        super().hideEvent(event)
 
     @staticmethod
     def _build_stat_row(se: StatEvaluation, lang: str, base_px: int) -> QVBoxLayout:
@@ -793,6 +1011,7 @@ class RivenOverlayWindow(QWidget):
         relic_pos: Optional[tuple[Optional[float], Optional[float]]] = None,
         auto_collapse_seconds: int = 5,
         theme_colors: Optional[Dict[str, str]] = None,
+        wm_top10_cache_path: Optional[str | Path] = None,
     ) -> None:
         super().__init__()
         self._click_through = click_through
@@ -832,6 +1051,12 @@ class RivenOverlayWindow(QWidget):
         self._last_message: Optional[str] = None
         self._last_relic_items: List[object] = []
         self._last_rendered_signature: Optional[object] = None
+        self._wm_top10_cache_path: Optional[Path] = Path(wm_top10_cache_path) if wm_top10_cache_path else None
+        self._wm_top10_by_weapon: Dict[str, tuple[List[str], List[str]]] = (
+            load_wm_top10_cache(self._wm_top10_cache_path) if self._wm_top10_cache_path is not None else {}
+        )
+        self._active_card_widgets: List[SingleRivenCardWidget] = []
+        self._drag_preview_dual: bool = False
 
         wm_rx, wm_ry = wm_pos if wm_pos is not None else (None, None)
         syn_rx, syn_ry = synergy_pos if synergy_pos is not None else (None, None)
@@ -1116,7 +1341,7 @@ class RivenOverlayWindow(QWidget):
             return
         self._lang = lang
         self._apply_shell_fonts()
-        self._drag_banner.setText(I18N.t("drag_banner", lang))
+        self._drag_banner.setText(self._fmt_hk("drag_banner", lang))
         self._refresh_mode_badge()
         self.wm_window.set_language(lang)
         self.synergy_window.set_language(lang)
@@ -1146,6 +1371,7 @@ class RivenOverlayWindow(QWidget):
         self._hk_toggle = toggle_hotkey or "F8"
         self._hk_wm = wm_hotkey or "F9"
         self._hk_hide = hide_hotkey or "ESC"
+        self._drag_banner.setText(self._fmt_hk("drag_banner", self._lang))
         self._refresh_mode_badge()
 
     def set_work_mode(self, mode: str, pending_debounce: bool = False) -> None:
@@ -1203,9 +1429,13 @@ class RivenOverlayWindow(QWidget):
         self._pos_y_ratio = None
         if self.isVisible():
             self.apply_position()
-        self.wm_window.reset_position()
-        self.synergy_window.reset_position()
-        self.relic_window.reset_position()
+            self.force_topmost()
+        if self._drag_unlocked:
+            self.relic_window._anchor_ratios = None
+        for companion in (self.wm_window, self.synergy_window, self.relic_window):
+            companion.reset_position()
+            if companion.isVisible():
+                companion.force_topmost()
 
     def set_font_size(self, px: int) -> None:
         """Dynamically change overlay base font size (`10px ~ 24px`) across all 4 windows."""
@@ -1246,14 +1476,19 @@ class RivenOverlayWindow(QWidget):
             self.apply_position()
 
     def set_drag_unlocked(self, unlocked: bool, show_preview_if_empty: bool = False) -> None:
-        """Temporarily unlock click-through for mouse dragging, or re-lock to click-through."""
+        """Temporarily unlock click-through for mouse dragging, or re-lock to click-through.
+
+        When unlocked, displays ALL overlay windows (Main Riven, WM Price, Reroll Synergy,
+        and Void Relic strip) with live previews if empty, and allows toggling Single/Dual
+        Riven preview via the mode-switch hotkey (`F8`).
+        """
         target = bool(unlocked)
         was_visible = self.isVisible()
         self._drag_unlocked = target
         self._dragging = False
 
         if target:
-            self._drag_banner.setText(I18N.t("drag_banner", self._lang))
+            self._drag_banner.setText(self._fmt_hk("drag_banner", self._lang))
             self._drag_banner.show()
             self._shell_frame.setStyleSheet(
                 """
@@ -1268,6 +1503,7 @@ class RivenOverlayWindow(QWidget):
             self.setCursor(Qt.CursorShape.OpenHandCursor)
         else:
             self._drag_banner.hide()
+            self._drag_preview_dual = False
             self._shell_frame.setStyleSheet(
                 """
                 QFrame#OverlayShell {
@@ -1286,13 +1522,30 @@ class RivenOverlayWindow(QWidget):
         self.relic_window.set_drag_unlocked(target)
 
         if target:
+            self._hidden_by_focus = False
+            self._focus_snapshot.clear()
             self.expand_from_pill(restart_timer=False)
-            if show_preview_if_empty and self._display_mode in ("none", "toast") and not self.has_any_visible_overlay():
-                self.show_preview_card()
+            if show_preview_if_empty and (self._display_mode in ("none", "toast") or not was_visible):
+                self.show_preview_card(dual=self._drag_preview_dual)
             elif was_visible:
                 self.apply_position()
                 self.force_topmost()
+
+            # Show ALL companion overlay windows with sample previews if not already visible
+            if show_preview_if_empty:
+                if not self.wm_window.isVisible():
+                    self.wm_window.show_drag_preview()
+                if not self.synergy_window.isVisible():
+                    self.synergy_window.show_drag_preview()
+                if not self.relic_window.isVisible():
+                    self.relic_window.show_drag_preview()
+
+            # Re-lift all 4 overlays shortly after button click settles so Control Panel never covers them
+            QTimer.singleShot(45, self._lift_all_drag_overlays)
         else:
+            self.wm_window.clear_drag_preview()
+            self.synergy_window.clear_drag_preview()
+            self.relic_window.clear_drag_preview()
             if self._display_mode == "preview":
                 self._clear_cards()
                 self._display_mode = "none"
@@ -1301,6 +1554,20 @@ class RivenOverlayWindow(QWidget):
                 self.apply_position()
                 self.force_topmost()
                 self.arm_auto_collapse_timer()
+
+    def _lift_all_drag_overlays(self) -> None:
+        """Ensure all visible drag preview overlays float cleanly above the Control Panel."""
+        if not self._drag_unlocked:
+            return
+        for w in self.all_overlay_windows:
+            if w.isVisible():
+                w.force_topmost()
+
+    def toggle_drag_preview_mode(self) -> bool:
+        """Switch Main Overlay between Single-Card and Dual-Reroll preview during Drag Mode."""
+        self._drag_preview_dual = not self._drag_preview_dual
+        self.show_preview_card(dual=self._drag_preview_dual)
+        return self._drag_preview_dual
 
     def _fmt_hk(self, key: str, lang: str) -> str:
         return I18N.t(
@@ -1430,7 +1697,7 @@ class RivenOverlayWindow(QWidget):
         self._root = self._shell_layout
 
         # Top drag handle banner (ONLY shown when drag mode is unlocked)
-        self._drag_banner = QLabel(I18N.t("drag_banner", self._lang))
+        self._drag_banner = QLabel(self._fmt_hk("drag_banner", self._lang))
         self._drag_banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._drag_banner.setWordWrap(True)
         self._drag_banner.setStyleSheet(
@@ -1503,7 +1770,7 @@ class RivenOverlayWindow(QWidget):
         self._cards_row.setSpacing(10)
         self._detail_layout.addLayout(self._cards_row)
 
-        # Footer bar
+        # Footer hotkey hint bar intentionally hidden on Riven data page (kept hidden for API compatibility)
         self._footer = QLabel(self._fmt_hk("footer_waiting", self._lang))
         self._footer.setAlignment(Qt.AlignmentFlag.AlignRight)
         self._footer.setWordWrap(True)
@@ -1518,6 +1785,7 @@ class RivenOverlayWindow(QWidget):
             }
             """
         )
+        self._footer.hide()
         self._detail_layout.addWidget(self._footer)
         self.setWindowOpacity(0.92)
 
@@ -1549,6 +1817,9 @@ class RivenOverlayWindow(QWidget):
 
     def _clear_cards(self) -> None:
         self._compare_banner.hide()
+        for cw in self._active_card_widgets:
+            cw.stop_rec_rotation()
+        self._active_card_widgets.clear()
         while self._cards_row.count():
             item = self._cards_row.takeAt(0)
             widget = item.widget()
@@ -1557,20 +1828,55 @@ class RivenOverlayWindow(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
 
+    def _lookup_wm_top10(self, weapon_name: str = "", weapon_slug: str = "") -> tuple[List[str], List[str]]:
+        for key in ((weapon_slug or "").strip().lower(), (weapon_name or "").strip().lower()):
+            if key and key in self._wm_top10_by_weapon:
+                pos, neg = self._wm_top10_by_weapon[key]
+                return list(pos), list(neg)
+        return [], []
+
     def clear_wm_panel(self) -> None:
         self.wm_window.clear_wm_panel()
 
-    def show_preview_card(self) -> None:
-        """Render a realistic sample card for live drag positioning & font size preview."""
+    def show_preview_card(self, dual: Optional[bool] = None) -> None:
+        """Render a realistic sample card (single or dual reroll) for drag positioning & font preview."""
         self._last_rendered_signature = None
         self._display_mode = "preview"
+        use_dual = self._drag_preview_dual if dual is None else bool(dual)
+        self._drag_preview_dual = use_dual
         self.expand_from_pill(restart_timer=not self._drag_unlocked)
         lang = self._lang
-        min_w, max_w = self._compute_card_widths(1)
         self._clear_cards()
-        sample = _build_sample_preview_card()
-        self._cards_row.addWidget(
-            SingleRivenCardWidget(
+        sample_wm_pos = ["多重射击", "暴击伤害", "暴击几率", "射速"]
+        sample_wm_neg = ["变焦", "冲击伤害"]
+
+        if use_dual:
+            min_w, max_w = self._compute_card_widths(2)
+            left_c, right_c = _build_sample_dual_preview_cards()
+            comp = compare_riven_evaluations(left_c.evaluation, right_c.evaluation)
+            headline, detail = _localize_comparison(comp, left_c.evaluation, right_c.evaluation, lang)
+            self._compare_headline.setText(headline)
+            self._compare_detail.setText(detail)
+            self._compare_banner.show()
+            for idx, c in enumerate((left_c, right_c)):
+                cw = SingleRivenCardWidget(
+                    c,
+                    lang=lang,
+                    show_side_label=True,
+                    highlight_role="winner" if idx == 1 else "loser",
+                    min_card_width=min_w,
+                    max_card_width=max_w,
+                    base_font_px=self._font_size_px,
+                    theme_colors=self._theme_colors,
+                    wm_rec_positives=sample_wm_pos,
+                    wm_rec_negatives=sample_wm_neg,
+                )
+                self._active_card_widgets.append(cw)
+                self._cards_row.addWidget(cw)
+        else:
+            min_w, max_w = self._compute_card_widths(1)
+            sample = _build_sample_preview_card()
+            cw = SingleRivenCardWidget(
                 sample,
                 lang=lang,
                 show_side_label=False,
@@ -1579,12 +1885,16 @@ class RivenOverlayWindow(QWidget):
                 max_card_width=max_w,
                 base_font_px=self._font_size_px,
                 theme_colors=self._theme_colors,
+                wm_rec_positives=sample_wm_pos,
+                wm_rec_negatives=sample_wm_neg,
             )
-        )
+            self._active_card_widgets.append(cw)
+            self._cards_row.addWidget(cw)
         self._apply_shell_fonts()
         self._footer.setText(
             f"{I18N.t('preview_banner_tag', lang)} ({self._font_size_px}px) | {self._fmt_hk('footer_toast', lang)}"
         )
+        self._footer.hide()
         self.apply_position()
         self.force_topmost()
 
@@ -1636,7 +1946,32 @@ class RivenOverlayWindow(QWidget):
         self._collapse_timer.stop()
         self.wm_window.show_wm_loading(weapon_display)
 
+    def cache_wm_top10_from_report(self, report: WMMarketReport) -> None:
+        """Cache Top-10 highest-priced WM positive/negative stats and update active cards live."""
+        top10_pos_objs = report.top10_priced_positives or report.top_positives
+        top10_neg_objs = report.top10_priced_negatives or report.top_negatives
+        top10_pos = [x.stat_name for x in top10_pos_objs[:4]]
+        top10_neg = [x.stat_name for x in top10_neg_objs[:2]]
+        if not top10_pos and not top10_neg:
+            return
+        for k in ((report.weapon_slug or "").strip().lower(), (report.weapon_name or "").strip().lower()):
+            if k:
+                self._wm_top10_by_weapon[k] = (list(top10_pos), list(top10_neg))
+        if self._wm_top10_cache_path is not None:
+            save_wm_top10_entry(
+                report.weapon_name,
+                report.weapon_slug,
+                top10_pos,
+                top10_neg,
+                cache_path=self._wm_top10_cache_path,
+            )
+        for cw in self._active_card_widgets:
+            if cw.matches_weapon(report.weapon_name, report.weapon_slug):
+                cw.set_wm_recommendations(top10_pos, top10_neg)
+
     def show_wm_report(self, report: WMMarketReport, weapon_display: Optional[str] = None) -> None:
+        self.cache_wm_top10_from_report(report)
+
         if self._is_compact_pill and self._last_cards:
             self.expand_from_pill(restart_timer=True)
             self.apply_position()
@@ -1847,46 +2182,54 @@ class RivenOverlayWindow(QWidget):
 
             left_role = "winner" if comp.winner == "left" else ("loser" if comp.winner == "right" else "normal")
             right_role = "winner" if comp.winner == "right" else ("loser" if comp.winner == "left" else "normal")
-            self._cards_row.addWidget(
-                SingleRivenCardWidget(
-                    cards[0],
-                    lang=active_lang,
-                    show_side_label=True,
-                    highlight_role=left_role,
-                    min_card_width=min_w,
-                    max_card_width=max_w,
-                    base_font_px=self._font_size_px,
-                    enable_rainbow_98=False,
-                    theme_colors=self._theme_colors,
-                )
+            wm_pos_0, wm_neg_0 = self._lookup_wm_top10(cards[0].evaluation.weapon_name, cards[0].evaluation.weapon_slug)
+            wm_pos_1, wm_neg_1 = self._lookup_wm_top10(cards[1].evaluation.weapon_name, cards[1].evaluation.weapon_slug)
+            cw0 = SingleRivenCardWidget(
+                cards[0],
+                lang=active_lang,
+                show_side_label=True,
+                highlight_role=left_role,
+                min_card_width=min_w,
+                max_card_width=max_w,
+                base_font_px=self._font_size_px,
+                enable_rainbow_98=False,
+                theme_colors=self._theme_colors,
+                wm_rec_positives=wm_pos_0,
+                wm_rec_negatives=wm_neg_0,
             )
-            self._cards_row.addWidget(
-                SingleRivenCardWidget(
-                    cards[1],
-                    lang=active_lang,
-                    show_side_label=True,
-                    highlight_role=right_role,
-                    min_card_width=min_w,
-                    max_card_width=max_w,
-                    base_font_px=self._font_size_px,
-                    enable_rainbow_98=True,
-                    theme_colors=self._theme_colors,
-                )
+            cw1 = SingleRivenCardWidget(
+                cards[1],
+                lang=active_lang,
+                show_side_label=True,
+                highlight_role=right_role,
+                min_card_width=min_w,
+                max_card_width=max_w,
+                base_font_px=self._font_size_px,
+                enable_rainbow_98=True,
+                theme_colors=self._theme_colors,
+                wm_rec_positives=wm_pos_1,
+                wm_rec_negatives=wm_neg_1,
             )
+            self._active_card_widgets.extend([cw0, cw1])
+            self._cards_row.addWidget(cw0)
+            self._cards_row.addWidget(cw1)
         else:
             for card in cards:
-                self._cards_row.addWidget(
-                    SingleRivenCardWidget(
-                        card,
-                        lang=active_lang,
-                        show_side_label=False,
-                        highlight_role="normal",
-                        min_card_width=min_w,
-                        max_card_width=max_w,
-                        base_font_px=self._font_size_px,
-                        theme_colors=self._theme_colors,
-                    )
+                wm_pos, wm_neg = self._lookup_wm_top10(card.evaluation.weapon_name, card.evaluation.weapon_slug)
+                cw = SingleRivenCardWidget(
+                    card,
+                    lang=active_lang,
+                    show_side_label=False,
+                    highlight_role="normal",
+                    min_card_width=min_w,
+                    max_card_width=max_w,
+                    base_font_px=self._font_size_px,
+                    theme_colors=self._theme_colors,
+                    wm_rec_positives=wm_pos,
+                    wm_rec_negatives=wm_neg,
                 )
+                self._active_card_widgets.append(cw)
+                self._cards_row.addWidget(cw)
 
         parts: List[str] = [I18N.t("monitoring_tag", active_lang)]
         loc_layout = _localize_layout_label(layout_label, active_lang)
@@ -1897,6 +2240,7 @@ class RivenOverlayWindow(QWidget):
         parts.append(self._fmt_hk("footer_active", active_lang))
         self._apply_shell_fonts()
         self._footer.setText(" | ".join(parts))
+        self._footer.hide()
 
         self.relic_window.clear_relic()
         self.apply_position()

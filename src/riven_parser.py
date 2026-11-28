@@ -728,7 +728,7 @@ reload_custom_stats()
 # 1) 2+0- (2 stats)  2) 2+1- (3 stats)  3) 3+0- (3 stats)  4) 3+1- (4 stats)
 VALID_STAT_COMBOS = frozenset({(2, 0), (2, 1), (3, 0), (3, 1)})
 
-# Community / WeGame / alternate Simplified Chinese weapon name aliases
+# Community & OCR typo Simplified Chinese weapon name aliases (International edition)
 WEAPON_COMMUNITY_ALIASES: Dict[str, str] = {
     "悦音": "奏凯",
     "逐电": "逐枭",
@@ -743,7 +743,7 @@ WEAPON_COMMUNITY_ALIASES: Dict[str, str] = {
 
 
 def normalize_weapon_alias(name: Optional[str]) -> Optional[str]:
-    """Normalize community/WeGame weapon aliases to canonical Simplified Chinese weapon names."""
+    """Normalize community/OCR-typo weapon aliases to canonical Simplified Chinese weapon names."""
     if not name:
         return name
     cleaned = name.strip()

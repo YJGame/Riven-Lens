@@ -199,7 +199,7 @@ class TestWFSimShareLinkCompliance(unittest.TestCase):
     def test_leaving_warframe_game_including_control_panel_triggers_standby(self) -> None:
         self.assertTrue(is_warframe_game_title("Warframe"))
         self.assertTrue(is_warframe_game_title("WARFRAME"))
-        self.assertTrue(is_warframe_game_title("星际战甲"))
+        self.assertFalse(is_warframe_game_title("星际战甲"))
 
         for non_game in (
             "裂罅透镜",

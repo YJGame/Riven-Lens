@@ -200,8 +200,6 @@ def render_riven_showcase_image(
         meta_parts.append(f"{I18N.t('mastery_rank', lang)} {riven.mastery_rank}")
     if riven.reroll_count is not None:
         meta_parts.append(f"{I18N.t('rerolls', lang)} {riven.reroll_count}")
-    if ev.overall_roll_pct is not None:
-        meta_parts.append(f"{I18N.t('avg_roll', lang)} {ev.overall_roll_pct:.0f}%")
 
     painter.setPen(QColor("#C4B5FD"))
     painter.setFont(_make_font(fam, 13))

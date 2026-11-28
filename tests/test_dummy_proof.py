@@ -211,6 +211,211 @@ class TestDummyProofSafeguards(unittest.TestCase):
                 self.assertIsNotNone(res.path)
                 self.assertEqual(res.path.parent, fallback_root / "exports")
 
+    def test_drag_button_inverted_styles_multi_overlay_drag_and_clean_riven_wm_rotation(self) -> None:
+        from PyQt6.QtWidgets import QLabel
+
+        from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
+        from src.wm_client import analyze_auctions_payload, extract_top_priced_stats
+
+        # 1. DragToggleBtn has explicit inverted :checked, :checked:hover, :checked:pressed CSS
+        panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
+        try:
+            css = panel.styleSheet()
+            self.assertIn("QPushButton#DragToggleBtn:checked {", css)
+            self.assertIn("QPushButton#DragToggleBtn:checked:hover {", css)
+            self.assertIn("QPushButton#DragToggleBtn:checked:pressed {", css)
+            self.assertNotIn("WeGame", panel._lbl_admin_warn.text())
+        finally:
+            panel.hide()
+
+        # 2. Extract top-10 highest-priced WM cards (ignoring cheap listings & >50k troll listings)
+        auctions = []
+        # 10 high-priced god-rolls (1200p .. 2100p) with multishot + critical_damage - zoom
+        for i in range(10):
+            auctions.append(
+                {
+                    "id": f"hi_{i}",
+                    "closed": False,
+                    "visible": True,
+                    "buyout_price": 1200 + i * 100,
+                    "owner": {"status": "ingame"},
+                    "item": {
+                        "re_rolls": 15,
+                        "attributes": [
+                            {"url_name": "multishot", "positive": True},
+                            {"url_name": "critical_damage", "positive": True},
+                            {"url_name": "zoom", "positive": False},
+                        ],
+                    },
+                }
+            )
+        # 15 cheap trash rolls (50p .. 190p) with impact_damage - fire_rate
+        for i in range(15):
+            auctions.append(
+                {
+                    "id": f"lo_{i}",
+                    "closed": False,
+                    "visible": True,
+                    "buyout_price": 50 + i * 10,
+                    "owner": {"status": "ingame"},
+                    "item": {
+                        "re_rolls": 0,
+                        "attributes": [
+                            {"url_name": "impact_damage", "positive": True},
+                            {"url_name": "fire_rate_/_attack_speed", "positive": False},
+                        ],
+                    },
+                }
+            )
+        t10_pos, t10_neg = extract_top_priced_stats(auctions, "rifle", top_cards=10)
+        self.assertEqual([x.stat_name for x in t10_pos[:2]], ["多重射击", "暴击伤害"])
+        self.assertEqual([x.stat_name for x in t10_neg[:1]], ["变焦"])
+
+        # 3. Overlay checks: no avg_roll, hidden footer shortcut bar, split pos/neg rec, WM overlay clean, 5s rotation, multi-overlay drag
+        win = RivenOverlayWindow(click_through=True, lang="zh_CN", toggle_hotkey="F7")
+        try:
+            # Drag mode shows ALL 4 overlays simultaneously + F7 mode hint in drag banner
+            win.set_drag_unlocked(True, show_preview_if_empty=True)
+            self.assertIn("F7", win._drag_banner.text())
+            self.assertTrue(win.isVisible())
+            self.assertTrue(win.wm_window.isVisible())
+            self.assertTrue(win.synergy_window.isVisible())
+            self.assertTrue(win.relic_window.isVisible())
+            self.assertTrue(win._footer.isHidden())
+            self.assertEqual(len(win._active_card_widgets), 1)
+
+            # Toggling drag preview mode switches Single -> Dual -> Single cleanly
+            self.assertTrue(win.toggle_drag_preview_mode())
+            self.assertEqual(len(win._active_card_widgets), 2)
+            self.assertFalse(win.toggle_drag_preview_mode())
+            self.assertEqual(len(win._active_card_widgets), 1)
+
+            # Exiting drag mode hides all drag previews cleanly
+            win.set_drag_unlocked(False)
+            self.assertFalse(win.isVisible())
+            self.assertFalse(win.wm_window.isVisible())
+            self.assertFalse(win.synergy_window.isVisible())
+            self.assertFalse(win.relic_window.isVisible())
+
+            # Real card render: no '均分', footer hidden, split pos/neg rec widgets
+            r = RivenParser().parse(["托里德 Crita-satiata", "+160% 暴击几率", "+110% 多重射击", "-50% 变焦", "段位 16 O 5"])
+            ev = RivenEvaluator().evaluate(r)
+            win.update_cards([EvaluatedRivenCard(label="当前紫卡", riven=r, evaluation=ev)], force_redraw=True)
+            self.assertTrue(win._footer.isHidden())
+            cw = win._active_card_widgets[0]
+            all_lbl_texts = [lbl.text() for lbl in cw.findChildren(QLabel)]
+            self.assertFalse(any("均分" in t for t in all_lbl_texts), msg=f"Should not show 均分: {all_lbl_texts}")
+            self.assertIn("推荐正", cw._rec_pos_lbl.text())
+            self.assertIn("推荐负", cw._rec_neg_lbl.text())
+            self.assertNotIn("推荐负", cw._rec_pos_lbl.text())
+
+            # Show WM report -> WM overlay omits pos/neg (_wm_body hidden) & omits tip (_wm_hint hidden),
+            # AND injects Top-10 WM stats into Riven card with 5000ms rotation timer!
+            report = analyze_auctions_payload(
+                weapon_name="托里德",
+                weapon_slug="torid",
+                weapon_class="rifle",
+                desc_auctions=auctions,
+                asc_auctions=auctions,
+                top10_source_auctions=auctions,
+            )
+            win.show_wm_report(report, weapon_display="托里德")
+            self.assertTrue(win.wm_window._wm_body.isHidden())
+            self.assertTrue(win.wm_window._wm_hint.isHidden())
+            self.assertEqual(cw._rec_rotate_timer.interval(), 5000)
+            self.assertTrue(cw._rec_rotate_timer.isActive())
+            self.assertIn("自带推荐", cw._rec_header_lbl.text())
+            self.assertIn("1/2", cw._rec_header_lbl.text())
+
+            # Simulate 5s tick -> switches to WM Top-10 recommendations!
+            cw._on_rec_rotate_tick()
+            self.assertIn("WM", cw._rec_header_lbl.text())
+            self.assertIn("2/2", cw._rec_header_lbl.text())
+            self.assertIn("多重射击", cw._rec_pos_lbl.text())
+            self.assertIn("变焦", cw._rec_neg_lbl.text())
+
+            # Next 5s tick -> rotates back to Built-in recommendations!
+            cw._on_rec_rotate_tick()
+            self.assertIn("自带推荐", cw._rec_header_lbl.text())
+            self.assertIn("1/2", cw._rec_header_lbl.text())
+        finally:
+            win.close()
+            self.app.processEvents()
+
+    def test_wm_top10_24h_cache_drag_hint_and_no_detect_guidance(self) -> None:
+        from src.overlay_ui import RivenOverlayWindow
+        from src.wm_client import WMMarketReport, WMStatFreq, load_wm_top10_cache, save_wm_top10_entry
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_p = Path(tmp) / "wm_top10_cache.json"
+            # Save fresh entry -> loaded by new RivenOverlayWindow instance across restarts!
+            self.assertTrue(
+                save_wm_top10_entry(
+                    "托里德",
+                    "torid",
+                    ["多重射击", "暴击伤害"],
+                    ["变焦"],
+                    cache_path=cache_p,
+                )
+            )
+            loaded = load_wm_top10_cache(cache_p)
+            self.assertIn("torid", loaded)
+            self.assertEqual(loaded["torid"][0], ["多重射击", "暴击伤害"])
+
+            # Expired TTL returns empty
+            expired = load_wm_top10_cache(cache_p, ttl_sec=0)
+            self.assertIn("torid", expired)
+            raw = cache_p.read_text(encoding="utf-8")
+            import json as _json
+
+            obj = _json.loads(raw)
+            for v in obj["entries"].values():
+                v["updated_ts"] = 1000.0
+            cache_p.write_text(_json.dumps(obj), encoding="utf-8")
+            self.assertEqual(load_wm_top10_cache(cache_p, ttl_sec=3600), {})
+
+            # Overlay persists on cache_wm_top10_from_report and reloads cleanly in next instance
+            w1 = RivenOverlayWindow(click_through=True, lang="zh_CN", wm_top10_cache_path=cache_p)
+            try:
+                rep = WMMarketReport(
+                    weapon_name="拉特昂",
+                    weapon_slug="latron",
+                    weapon_class="rifle",
+                    top10_priced_positives=[WMStatFreq("暴击伤害", 9, 90.0)],
+                    top10_priced_negatives=[WMStatFreq("冲击伤害", 6, 60.0)],
+                )
+                w1.cache_wm_top10_from_report(rep)
+            finally:
+                w1.close()
+
+            w2 = RivenOverlayWindow(click_through=True, lang="zh_CN", wm_top10_cache_path=cache_p)
+            try:
+                pos2, neg2 = w2._lookup_wm_top10("拉特昂", "latron")
+                self.assertEqual(pos2, ["暴击伤害"])
+                self.assertEqual(neg2, ["冲击伤害"])
+            finally:
+                w2.close()
+
+        # Control Panel inline drag hint & 20s no-detect hint toggle cleanly
+        panel = RivenControlPanel(settings=UserSettings(hotkey_toggle_monitor="F6"), initial_ui_lang="zh_CN")
+        try:
+            self.assertTrue(panel._lbl_drag_active_hint.isHidden())
+            panel._btn_drag_unlock.setChecked(True)
+            self.assertFalse(panel._lbl_drag_active_hint.isHidden())
+            self.assertIn("F6", panel._lbl_drag_active_hint.text())
+            panel._btn_drag_unlock.setChecked(False)
+            self.assertTrue(panel._lbl_drag_active_hint.isHidden())
+
+            self.assertTrue(panel._lbl_no_detect_hint.isHidden())
+            panel.set_no_detect_hint(True)
+            self.assertFalse(panel._lbl_no_detect_hint.isHidden())
+            self.assertIn("20 秒", panel._lbl_no_detect_hint.text())
+            panel.set_no_detect_hint(False)
+            self.assertTrue(panel._lbl_no_detect_hint.isHidden())
+        finally:
+            panel.hide()
+            self.app.processEvents()
+
 
 if __name__ == "__main__":
     unittest.main()

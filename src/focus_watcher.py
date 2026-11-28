@@ -16,7 +16,6 @@ from typing import Callable, Optional
 # Substrings (case-insensitive) of foreground window titles where overlays SHOULD remain visible
 ALLOWED_WINDOW_TITLE_KEYWORDS = (
     "warframe",
-    "星际战甲",
     "裂罅透镜",
     "riven lens",
     "warframe 紫卡",
@@ -25,10 +24,9 @@ ALLOWED_WINDOW_TITLE_KEYWORDS = (
     "calibrate",
 )
 
-# Strictly Warframe game client keywords (excludes our own tool panels & web browsers)
+# Strictly Warframe game client keywords (International edition; excludes our own tool panels & web browsers)
 WARFRAME_GAME_KEYWORDS = (
     "warframe",
-    "星际战甲",
 )
 NON_GAME_TITLE_EXCLUSIONS = (
     "裂罅透镜",

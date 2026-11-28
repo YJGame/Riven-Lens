@@ -38,6 +38,8 @@ WM_AUCTIONS_API_URL = "https://api.warframe.market/v1/auctions/search"
 WM_AUCTIONS_WEB_URL = "https://warframe.market/auctions/search"
 DEFAULT_TIERS_PATH = get_data_dir() / "recommended_tiers.json"
 DEFAULT_ATTRIBUTES_PATH = get_data_dir() / "riven_attributes.json"
+DEFAULT_WM_TOP10_CACHE_PATH = get_data_dir() / "wm_top10_cache.json"
+WM_TOP10_CACHE_TTL_SEC = 24 * 3600  # 24 hours
 WM_HTTP_TIMEOUT_SEC = 14
 
 _VALID_WM_SLUGS_CACHE: Tuple[float, Set[str]] = (0.0, set())
@@ -283,6 +285,8 @@ class WMMarketReport:
     weapon_class: str
     top_positives: List[WMStatFreq] = field(default_factory=list)
     top_negatives: List[WMStatFreq] = field(default_factory=list)
+    top10_priced_positives: List[WMStatFreq] = field(default_factory=list)
+    top10_priced_negatives: List[WMStatFreq] = field(default_factory=list)
     min_price: Optional[int] = None
     median_price: Optional[int] = None
     high_tier_median: Optional[int] = None
@@ -306,6 +310,8 @@ class WMMarketReport:
             "weapon_class": self.weapon_class,
             "top_positives": [asdict(x) for x in self.top_positives],
             "top_negatives": [asdict(x) for x in self.top_negatives],
+            "top10_priced_positives": [asdict(x) for x in self.top10_priced_positives],
+            "top10_priced_negatives": [asdict(x) for x in self.top10_priced_negatives],
             "min_price": self.min_price,
             "median_price": self.median_price,
             "high_tier_median": self.high_tier_median,
@@ -564,6 +570,92 @@ def extract_top_listings(
     return parsed[:limit]
 
 
+def extract_top_priced_stats(
+    auctions: Sequence[Dict[str, Any]],
+    weapon_class: str,
+    top_cards: int = 10,
+    pos_limit: int = 4,
+    neg_limit: int = 2,
+) -> Tuple[List[WMStatFreq], List[WMStatFreq]]:
+    """Collect the top-N highest-priced active WM Riven cards and extract their positive/negative stats."""
+    active = _filter_active_auctions(auctions)
+    if not active:
+        return [], []
+
+    seen_ids: Set[str] = set()
+    reasonable: List[Tuple[int, Dict[str, Any]]] = []
+    extreme: List[Tuple[int, Dict[str, Any]]] = []
+
+    for auc in active:
+        aid = str(auc.get("id") or id(auc))
+        if aid in seen_ids:
+            continue
+        seen_ids.add(aid)
+        attrs = (auc.get("item") or {}).get("attributes") or []
+        if not attrs:
+            continue
+        price = _extract_price(auc)
+        if price is None or price <= 0:
+            continue
+        if price <= 50000:
+            reasonable.append((price, auc))
+        else:
+            extreme.append((price, auc))
+
+    reasonable.sort(key=lambda pair: pair[0], reverse=True)
+    extreme.sort(key=lambda pair: pair[0], reverse=True)
+
+    # Prefer realistic non-troll high-priced listings (<= 50,000p); fill from remaining only if < top_cards
+    top_n = max(1, int(top_cards))
+    selected = [auc for _, auc in reasonable[:top_n]]
+    if len(selected) < top_n and extreme:
+        selected.extend(auc for _, auc in extreme[: top_n - len(selected)])
+    if not selected:
+        return [], []
+
+    pos_counter: Counter[str] = Counter()
+    neg_counter: Counter[str] = Counter()
+    total_with_attrs = 0
+    total_with_neg = 0
+
+    for auc in selected:
+        attrs = (auc.get("item") or {}).get("attributes") or []
+        if not attrs:
+            continue
+        total_with_attrs += 1
+        seen_pos: Set[str] = set()
+        seen_neg: Set[str] = set()
+        has_neg = False
+        for attr in attrs:
+            url_name = attr.get("url_name", "")
+            if not url_name:
+                continue
+            cn_name = _wm_slug_to_cn_stat(url_name, weapon_class)
+            if bool(attr.get("positive", True)):
+                if cn_name not in seen_pos:
+                    pos_counter[cn_name] += 1
+                    seen_pos.add(cn_name)
+            else:
+                has_neg = True
+                if cn_name not in seen_neg:
+                    neg_counter[cn_name] += 1
+                    seen_neg.add(cn_name)
+        if has_neg:
+            total_with_neg += 1
+
+    denom_pos = max(1, total_with_attrs)
+    denom_neg = max(1, total_with_neg)
+    top_pos = [
+        WMStatFreq(stat_name=name, count=cnt, ratio_pct=round(cnt * 100.0 / denom_pos, 1))
+        for name, cnt in pos_counter.most_common(pos_limit)
+    ]
+    top_neg = [
+        WMStatFreq(stat_name=name, count=cnt, ratio_pct=round(cnt * 100.0 / denom_neg, 1))
+        for name, cnt in neg_counter.most_common(neg_limit)
+    ]
+    return top_pos, top_neg
+
+
 def analyze_auctions_payload(
     weapon_name: str,
     weapon_slug: str,
@@ -577,6 +669,7 @@ def analyze_auctions_payload(
     matched_neg_stat: Optional[str] = None,
     ignored_unknown_stats: Sequence[str] = (),
     search_url: Optional[str] = None,
+    top10_source_auctions: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> WMMarketReport:
     """Compute hot positive/negative Riven stats, platinum prices, and top-5 listings."""
     active_desc = _filter_active_auctions(desc_auctions)
@@ -665,6 +758,15 @@ def analyze_auctions_payload(
         sort_by="price_asc",
     )
 
+    top10_pool = list(top10_source_auctions) if top10_source_auctions else (list(active_desc) + list(active_asc))
+    top10_pos, top10_neg = extract_top_priced_stats(
+        top10_pool,
+        weapon_class=weapon_class,
+        top_cards=10,
+        pos_limit=top_pos_limit,
+        neg_limit=top_neg_limit,
+    )
+
     now_iso = datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return WMMarketReport(
         weapon_name=weapon_name,
@@ -672,6 +774,8 @@ def analyze_auctions_payload(
         weapon_class=weapon_class,
         top_positives=top_pos,
         top_negatives=top_neg,
+        top10_priced_positives=top10_pos or top_pos,
+        top10_priced_negatives=top10_neg or top_neg,
         min_price=min_price,
         median_price=median_price,
         high_tier_median=high_tier_median,
@@ -861,24 +965,23 @@ def fetch_wm_exact_riven_matches(
 
         active = _filter_active_auctions(auctions)
         if active:
-            # If we fell all the way back to full weapon, also fetch desc_auctions for overall meta stats
+            # Collect weapon-wide highest-priced listings (for Top-10 WM recommended stats rotation)
             desc_aucs: List[Dict[str, Any]] = []
-            if level == "weapon_all":
-                if fetcher is None:
-                    time.sleep(0.35)
-                try:
-                    desc_aucs = query_fn(
-                        slug,
-                        sort_by="price_desc",
-                        positive_slugs=(),
-                        negative_slug=None,
-                        buyout_policy="direct",
-                        timeout=timeout,
-                    )
-                except WMFetchError:
-                    desc_aucs = []
-            else:
-                desc_aucs = active
+            weapon_desc_aucs: List[Dict[str, Any]] = []
+            if fetcher is None:
+                time.sleep(0.35)
+            try:
+                weapon_desc_aucs = query_fn(
+                    slug,
+                    sort_by="price_desc",
+                    positive_slugs=(),
+                    negative_slug=None,
+                    buyout_policy="direct",
+                    timeout=timeout,
+                )
+            except WMFetchError:
+                weapon_desc_aucs = []
+            desc_aucs = weapon_desc_aucs if level == "weapon_all" else active
 
             url = build_wm_search_url(
                 weapon_slug=slug,
@@ -897,6 +1000,7 @@ def fetch_wm_exact_riven_matches(
                 matched_neg_stat=neg_zh,
                 ignored_unknown_stats=ignored_unknown,
                 search_url=url,
+                top10_source_auctions=weapon_desc_aucs or active,
             )
 
     raise WMFetchError(f"WM 暂无「{weapon_name}」的在售紫卡挂单（已保留本地推荐词条）")
@@ -984,3 +1088,82 @@ def save_wm_recommendation_to_local(
     tmp.replace(path)
     report.saved_to_local = True
     return True
+
+
+def load_wm_top10_cache(
+    cache_path: Optional[str | Path] = None,
+    ttl_sec: int = WM_TOP10_CACHE_TTL_SEC,
+) -> Dict[str, Tuple[List[str], List[str]]]:
+    """Load non-expired (<24h) WM Top-10 high-price positive/negative stat recommendations."""
+    path = Path(cache_path) if cache_path else DEFAULT_WM_TOP10_CACHE_PATH
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        entries = raw.get("entries") if isinstance(raw, dict) else None
+        if not isinstance(entries, dict):
+            return {}
+    except Exception:
+        return {}
+
+    now_ts = time.time()
+    result: Dict[str, Tuple[List[str], List[str]]] = {}
+    for key, entry in entries.items():
+        if not isinstance(entry, dict):
+            continue
+        ts = float(entry.get("updated_ts") or 0.0)
+        if ttl_sec > 0 and (now_ts - ts) > ttl_sec:
+            continue
+        pos = [str(x) for x in (entry.get("positives") or []) if str(x).strip()][:4]
+        neg = [str(x) for x in (entry.get("negatives") or []) if str(x).strip()][:2]
+        if pos or neg:
+            result[str(key).strip().lower()] = (pos, neg)
+    return result
+
+
+def save_wm_top10_entry(
+    weapon_name: str,
+    weapon_slug: str,
+    positives: Sequence[str],
+    negatives: Sequence[str],
+    cache_path: Optional[str | Path] = None,
+    ttl_sec: int = WM_TOP10_CACHE_TTL_SEC,
+) -> bool:
+    """Persist one weapon's WM Top-10 high-price stats into `wm_top10_cache.json` (24h TTL)."""
+    pos = [str(x).strip() for x in positives[:4] if str(x).strip()]
+    neg = [str(x).strip() for x in negatives[:2] if str(x).strip()]
+    if not pos and not neg:
+        return False
+    keys = [k for k in ((weapon_slug or "").strip().lower(), (weapon_name or "").strip().lower()) if k]
+    if not keys:
+        return False
+
+    path = Path(cache_path) if cache_path else DEFAULT_WM_TOP10_CACHE_PATH
+    entries: Dict[str, Dict[str, Any]] = {}
+    now_ts = time.time()
+    if path.is_file():
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            old = raw.get("entries") if isinstance(raw, dict) else None
+            if isinstance(old, dict):
+                for k, v in old.items():
+                    if isinstance(v, dict) and (ttl_sec <= 0 or (now_ts - float(v.get("updated_ts") or 0.0)) <= ttl_sec):
+                        entries[str(k).strip().lower()] = v
+        except Exception:
+            entries = {}
+
+    record = {"updated_ts": round(now_ts, 1), "positives": pos, "negatives": neg}
+    for k in keys:
+        entries[k] = dict(record)
+
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(
+            json.dumps({"schema_version": 1, "entries": entries}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        tmp.replace(path)
+        return True
+    except Exception:
+        return False

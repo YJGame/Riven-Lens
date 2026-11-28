@@ -18,8 +18,10 @@
     "range_prefix": "Range",
     "verdict_prefix": "Verdict: ",
     "rec_pos": "Best Pos",
-    "rec_neg": "Neg",
+    "rec_neg": "Best Neg",
     "rec_neg_default": "Harmless Neg",
+    "rec_source_wm_top10": "WM Top-10 High-Price Rec",
+    "rec_source_builtin_label": "Built-in Rec",
     "no_stats": "No valid Riven stats detected. Make sure a Riven card is visible.",
     "monitoring_tag": "● Monitoring",
     "elapsed_ms": "{ms:.0f}ms",
@@ -84,7 +86,7 @@
     "compare_right_adv": "Right edge: {tags}",
     "compare_left_adv": "Left edge: {tags}",
     "compare_right_harmful": "Right has harmful neg",
-    "drag_banner": "✥ Drag anywhere here to reposition; closes panel to re-lock click-through",
+    "drag_banner": "✥ Drag to reposition · Press {toggle} to switch Single/Dual preview · Auto-saves when locked",
     "preview_banner_tag": "Layout Preview",
     "pill_locked": "🔒 Hotkeys Locked | Ctrl+Alt+L",
     "pill_single": "Single: Scanning...",
@@ -277,7 +279,9 @@
     "tray_minimized_body": "Minimized to the system tray. Press {hotkey} anytime to reopen, or right-click tray to quit.",
     "opt_practice_weapon_label": "Weapon:",
     "opt_practice_banner": "Practice Mode (no Riven scanned yet; press F8 in-game to auto-fill your Riven in Slot #8)",
-    "opt_search_no_match": "(No matching Mods — check spelling or press Esc to cancel)"
+    "opt_search_no_match": "(No matching Mods — check spelling or press Esc to cancel)",
+    "drag_active_hint": "✥ All 4 overlays shown · Press {toggle} to switch Single/Dual preview · Click Lock or ESC when done",
+    "no_detect_hint": "⚠ Auto-monitoring ran 20s with no Riven detected: verify Warframe is in Borderless Fullscreen, or click 'Calibrate ROI' to realign."
   },
   "weapon_classes": {
     "rifle": "Rifle",

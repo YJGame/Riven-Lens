@@ -81,6 +81,7 @@ from src.i18n import I18N, LANG_MODES, LANGUAGE_DISPLAY_NAMES, SUPPORTED_LANGS
 from src.ocr_engine import OCRResult, RivenImagePreprocessor, RivenOCREngine
 from src.riven_parser import RivenData, RivenParser
 from src.wm_client import (
+    DEFAULT_WM_TOP10_CACHE_PATH,
     WMFetchError,
     WMMarketReport,
     build_wm_search_url,
@@ -596,7 +597,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         )
     if sys.platform == "win32" and not admin:
         print(
-            "[WARNING] 当前终端未以管理员身份运行。如果《星际战甲》或 WeGame 启动器以管理员权限运行，"
+            "[WARNING] 当前终端未以管理员身份运行。如果 Warframe 以管理员权限运行，"
             "Windows UIPI 可能会拦截按键监听或悬浮窗置顶；若游戏内按 F8 无响应，请双击 `启动悬浮窗_管理员.bat` 以管理员身份运行。",
             flush=True,
         )
@@ -666,6 +667,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         relic_pos=settings.get_window_pos("relic"),
         auto_collapse_seconds=0,
         theme_colors=settings.theme_colors,
+        wm_top10_cache_path=DEFAULT_WM_TOP10_CACHE_PATH,
     )
     control_panel = RivenControlPanel(
         settings=settings,
@@ -722,6 +724,17 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     roi_manager.reload()
     auto_ocr_debouncer = AutoOCRModeDebouncer(delay_ms=DEFAULT_AUTO_OCR_DEBOUNCE_MS)
     thread_retainer = QThreadRetainer()
+
+    # Gentle 20s zero-detection troubleshooting hint (shown inside Control Panel only; never blocks gameplay)
+    no_detect_hint_timer = QTimer()
+    no_detect_hint_timer.setSingleShot(True)
+    no_detect_hint_timer.setInterval(20000)
+
+    def _on_no_detect_timeout() -> None:
+        if mode_machine.is_auto_ocr() and state["monitoring"]:
+            control_panel.set_no_detect_hint(True)
+
+    no_detect_hint_timer.timeout.connect(_on_no_detect_timeout)
 
     def _clear_worker_slot(slot_key: str, target_worker: object) -> None:
         if state.get(slot_key) is target_worker:
@@ -970,6 +983,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     def _stop_auto_worker_only() -> None:
         auto_ocr_debouncer.cancel()
+        if no_detect_hint_timer.isActive():
+            no_detect_hint_timer.stop()
+        control_panel.set_no_detect_hint(False)
         state["session_id"] += 1  # Invalidate any in-flight MonitorWorker signals
         worker = state["worker"]
         state["worker"] = None
@@ -1051,6 +1067,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         state["worker"] = worker
         thread_retainer.track(worker, on_finished=lambda w=worker: _clear_worker_slot("worker", w))
         _sync_esc_timer()
+        control_panel.set_no_detect_hint(False)
+        no_detect_hint_timer.start()
         worker.start()
 
     auto_ocr_debouncer.debounced_ready.connect(_start_auto_ocr_worker)
@@ -1065,6 +1083,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     ) -> None:
         if not card_list:
             return
+        if no_detect_hint_timer.isActive():
+            no_detect_hint_timer.stop()
+        control_panel.set_no_detect_hint(False)
 
         # Strict completeness gate & structured Data-Signature dedup (zero redraw on unchanged data)
         if len(card_list) == 2:
@@ -1269,6 +1290,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         if now - state["last_toggle_ts"] < 0.28:
             return
         state["last_toggle_ts"] = now
+        if window.is_drag_unlocked:
+            is_dual = window.toggle_drag_preview_mode()
+            _debug_log(
+                f"Drag mode preview toggled via {settings.hotkey_toggle_monitor} (source={source}) -> "
+                f"{'dual' if is_dual else 'single'}"
+            )
+            return
         next_mode = mode_machine.cycle_next()
         _debug_log(f"Mode cycle hotkey triggered ({settings.hotkey_toggle_monitor}, source={source}) -> {next_mode}")
         set_work_mode(next_mode, source=source)
@@ -1512,6 +1540,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                         force_redraw=True,
                     )
             control_panel.set_wm_report(report, weapon_display=w_disp)
+            window.cache_wm_top10_from_report(report)
             if source != "ControlPanel" or window.isVisible():
                 window.show_wm_report(report, weapon_display=w_disp)
 

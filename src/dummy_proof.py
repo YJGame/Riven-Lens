@@ -5,7 +5,7 @@ Provides:
      duplicate processes that fight over F8/F9 hotkeys; forwards a `SHOW_PANEL` signal
      to the running instance so double-clicking the EXE smoothly opens its Control Panel.
   2. `relaunch_as_admin_windows`: One-click UAC elevation relaunch for Windows users
-     running Warframe / WeGame as Administrator.
+     running Warframe as Administrator.
   3. `is_safe_global_hotkey`: Blocks bare single-key bindings on letters, digits, and
      Space (preventing accidental hijacking of WASD / E / Space in Warframe).
   4. `rotate_log_if_needed`: Keeps `裂罅透镜.log` bounded (<2 MB) with `.1` rotation.

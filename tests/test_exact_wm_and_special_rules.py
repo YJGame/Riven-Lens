@@ -223,11 +223,13 @@ class TestExactWMMatchingAndURL(unittest.TestCase):
             fetcher=fake_fetcher,
         )
 
-        # Call sequence: 1) 3pos+neg, 2) 3pos, 3) top-2 core pos (暴伤+多重)
-        self.assertEqual(len(calls), 3)
+        # Call sequence: 1) 3pos+neg, 2) 3pos, 3) top-2 core pos (暴伤+多重), 4) weapon-wide price_desc for Top-10 stats
+        self.assertEqual(len(calls), 4)
         self.assertEqual(calls[0][1], "zoom")
         self.assertIsNone(calls[1][1])
         self.assertEqual(calls[2][0], ["critical_damage", "multishot"])
+        self.assertEqual(calls[3], ([], None))
+        self.assertTrue(rep.top10_priced_positives)
 
         self.assertEqual(rep.match_level, "approx_2")
         self.assertIn("近似匹配 2 词条", rep.match_label("zh_CN"))

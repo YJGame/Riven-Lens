@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
-:: 自动请求管理员权限（解决 WeGame/星际战甲 以管理员运行时按键与置顶被 UIPI 拦截的问题）
+:: 自动请求管理员权限（解决 Warframe 以管理员运行时按键与置顶被 UIPI 拦截的问题）
 net session >nul 2>&1
 if %errorlevel% neq 0 (
-    echo 正在请求管理员权限以兼容《星际战甲》游戏内全局快捷键...
+    echo 正在请求管理员权限以兼容 Warframe 游戏内全局快捷键...
     powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
     exit /b
 )

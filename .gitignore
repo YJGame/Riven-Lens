@@ -20,8 +20,9 @@ debug_out/
 screen shot/
 *.log
 
-# Personal runtime settings & downloaded OCR models
+# Personal runtime settings, WM cache & downloaded OCR models
 data/user_settings.json
+data/wm_top10_cache.json
 data/ocr_models/
 
 # Python / IDE / OS cache

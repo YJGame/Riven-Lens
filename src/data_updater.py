@@ -95,8 +95,7 @@ COMBO_MULTIPLIERS: Dict[str, Dict[str, float]] = {
     "3+1-": {"positive": 0.9375, "negative": -0.75},
 }
 
-# WeGame / Official Simplified Chinese client weapon name aliases
-# (bridges differences between International zh-hans and CN-client localization + common OCR typos)
+# Official International Simplified Chinese weapon aliases & common OCR typo fixes
 CN_CLIENT_WEAPON_ALIASES: Dict[str, str] = {
     "哈尔武": "Harpak",
     "冰凇": "Glaxion",
@@ -460,7 +459,7 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
                 "wfm_disposition": disp,
             }
 
-    # Pass C: Register WeGame / CN-client weapon names directly + alias map
+    # Pass C: Register International Simplified Chinese weapon aliases & OCR typo map
     aliases: Dict[str, str] = {}
     legacy_weapons, legacy_aliases = _load_legacy_weapons_file()
     aliases.update(legacy_aliases)
