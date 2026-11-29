@@ -169,10 +169,17 @@ MODE_META: Dict[str, Dict[str, str]] = {
 }
 
 
-def format_mode_badge(mode: str, lang: str = "zh_CN", f9_key: str = "F9") -> str:
+def format_mode_badge(
+    mode: str,
+    lang: str = "zh_CN",
+    f9_key: str = "F9",
+    relic_auto: bool = False,
+) -> str:
     from src.i18n import I18N
 
     valid_mode = mode if mode in MODE_META else MODE_PAUSED
+    if valid_mode == MODE_RELIC_REWARDS and relic_auto:
+        return I18N.t("modes.badge_relic_rewards_auto", lang, f9=f9_key or "F9")
     return I18N.t(f"modes.badge_{valid_mode}", lang, f9=f9_key or "F9")
 
 

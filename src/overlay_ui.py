@@ -1051,6 +1051,7 @@ class RivenOverlayWindow(QWidget):
         self._work_mode = MODE_PAUSED
         self._pending_debounce = False
         self._riven_detect_active = False
+        self._relic_auto_enabled = False
         self._auto_collapse_seconds = normalize_collapse_seconds(auto_collapse_seconds)
         self._is_compact_pill = False
         self._f9_page_hold = False
@@ -1221,7 +1222,8 @@ class RivenOverlayWindow(QWidget):
             border = get_mode_accent_color(MODE_CHAT_RIVEN)
             fg = "#BAE6FD"
         elif self._work_mode == MODE_RELIC_REWARDS:
-            txt = I18N.t("pill_relic", lang, toggle=self._hk_toggle, wm=self._hk_wm)
+            pill_key = "pill_relic_auto" if self._relic_auto_enabled else "pill_relic"
+            txt = I18N.t(pill_key, lang, toggle=self._hk_toggle, wm=self._hk_wm)
             border = get_mode_accent_color(MODE_RELIC_REWARDS)
             fg = "#A5F3FC"
         else:
@@ -1446,7 +1448,12 @@ class RivenOverlayWindow(QWidget):
         elif self._work_mode == MODE_REROLL:
             txt = I18N.t("active_badge_reroll", self._lang)
         else:
-            txt = format_mode_badge(self._work_mode, self._lang, f9_key=self._hk_wm)
+            txt = format_mode_badge(
+                self._work_mode,
+                self._lang,
+                f9_key=self._hk_wm,
+                relic_auto=self._relic_auto_enabled,
+            )
 
         self._mode_badge.setText(txt)
         self._mode_badge.setStyleSheet(
@@ -1905,15 +1912,24 @@ class RivenOverlayWindow(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
 
+    def set_relic_auto_enabled(self, enabled: bool) -> None:
+        """Update HUD pill & mode badge immediately when EE.log Relic auto-capture is toggled."""
+        self._relic_auto_enabled = bool(enabled)
+        self._refresh_mode_badge()
+        if self._is_compact_pill and self.isVisible():
+            self.adjustSize()
+            self.apply_position()
+
     def show_f9_working(
         self,
         mode: str,
         anchor_ratios: Optional[tuple[float, float, float, float]] = None,
+        is_auto: bool = False,
     ) -> None:
-        """Show immediate animated Warframe working feedback right after F9 screenshot capture."""
+        """Show immediate animated Warframe working feedback right after screenshot capture."""
         if mode == MODE_RELIC_REWARDS:
             self._collapse_timer.stop()
-            self.relic_window.show_relic_loading(anchor_ratios=anchor_ratios)
+            self.relic_window.show_relic_loading(anchor_ratios=anchor_ratios, is_auto=is_auto)
             return
 
         # Chat Riven (or generic manual F9 capture): show sleek spinner card on main overlay

@@ -1,0 +1,2097 @@
+"""Warframe Live Worldstate client & localizer (WarframeStatus API + local cache).
+
+Fetches live PC Worldstate cycles, Void Fissures, Sortie, Archon Hunt, Invasions,
+Alerts, Syndicate Missions, Nightwave, Timed Events, Void Trader (Baro Ki'Teer),
+Daily Deals (Darvo), Steel Path weekly reward, and Official News.
+
+Design principles:
+  - Pure stdlib networking (`urllib.request` + `json`), zero extra dependencies.
+  - On-demand only (triggered when user opens the Worldstate tab or clicks Refresh;
+    never polls while Control Panel is hidden).
+  - Real-time countdowns are computed locally from UTC ISO timestamps (`expiry` / `activation`).
+  - Full Simplified Chinese Warframe terminology localization + local disk cache fallback.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from src.data_updater import get_data_dir
+from src.dummy_proof import format_friendly_network_error
+
+WORLDSTATE_API_BASE = "https://api.warframestat.us/pc"
+ORACLE_BOUNTY_CYCLE_URL = "https://oracle.browse.wf/bounty-cycle"
+DEFAULT_WORLDSTATE_CACHE_PATH = get_data_dir() / "worldstate_cache.json"
+WORLDSTATE_TIMEOUT_SEC = 12
+ORACLE_BOUNTY_TIMEOUT_SEC = 6
+CACHE_STALE_WARN_MINUTES = 15.0
+
+CLASSIC_SIX_SYNDICATES = frozenset(
+    {
+        "steel meridian",
+        "arbiters of hexis",
+        "cephalon suda",
+        "the perrin sequence",
+        "perrin sequence",
+        "red veil",
+        "new loka",
+    }
+)
+
+HUB_SYNDICATE_ORDER: Dict[str, int] = {
+    "Ostrons": 1,
+    "Solaris United": 2,
+    "Entrati": 3,
+    "The Holdfasts": 4,
+    "Cavia": 5,
+    "The Hex": 6,
+}
+
+# Exact SolNode -> (name_zh, name_en, mission_type_en) for Zariman / Sanctum Anatomica / 1999 Hollvania
+SOLNODE_BOUNTY_INFO: Dict[str, Tuple[str, str, str]] = {
+    # Zariman Ten Zero (羽化之穹 · 坚守者)
+    "SolNode230": ("永视弧域", "Everview Arc", "Void Flood"),
+    "SolNode231": ("哈拉科防线", "Halako Perimeter", "Extermination"),
+    "SolNode232": ("涂沃主厅", "Tuvul Commons", "Void Cascade"),
+    "SolNode233": ("奥金工场", "Oro Works", "Void Armageddon"),
+    "SolNode235": ("翠径", "The Greenway", "Mobile Defense"),
+    # Sanctum Anatomica / Entrati Labs (解剖圣所 · 科维兽)
+    "SolNode715": ("埃弗沃", "Effervo", "Assassination"),
+    "SolNode716": ("孽杀", "Nex", "Extermination"),
+    "SolNode717": ("不灭之地", "Persto", "Survival"),
+    "SolNode718": ("异化区", "Cambire", "Alchemy"),
+    "SolNode719": ("墓垒", "Munio", "Mirror Defense"),
+    "SolNode721": ("卫城区", "Armatus", "Disruption"),
+    # 1999 Höllvania (霍瓦尼亚 · 六人组)
+    "SolNode850": ("传承种收割", "Legacyte Harvest", "Legacyte Harvest"),
+    "SolNode851": ("地狱净化：炽蛇军", "Hell-Scrub: Scaldra", "Hell-Scrub"),
+    "SolNode852": ("地狱净化：科腐者", "Hell-Scrub: Techrot", "Hell-Scrub"),
+    "SolNode853": ("歼灭：炽蛇军", "Exterminate: Scaldra", "Extermination"),
+    "SolNode854": ("歼灭：科腐者", "Exterminate: Techrot", "Extermination"),
+    "SolNode855": ("对战：小队 VS 小队", "Faceoff: Squad VS Squad", "Faceoff"),
+    "SolNode856": ("刺杀：H-09 坦克", "Assassinate: H-09 Tank", "Assassination"),
+    "SolNode857": ("对战：小队独战", "Faceoff: Single Squad", "Faceoff"),
+    "SolNode858": ("至日广场", "Solstice Square", "Stage Defense"),
+}
+
+PROTOFRAME_ALLY_ZH: Dict[str, str] = {
+    "lettie": "Lettie (莱蒂)",
+    "quincy": "Quincy (昆西)",
+    "amir": "Amir (阿米尔)",
+    "arthur": "Arthur (亚瑟)",
+    "aoi": "Aoi (葵)",
+    "eleanor": "Eleanor (埃莉诺)",
+}
+
+ZARIMAN_TIER_SPECS: Tuple[Tuple[str, str, str], ...] = (
+    ("50-55", "1/2 虚空翎羽", "1/2 VQ"),
+    ("60-65", "2/3 虚空翎羽", "2/3 VQ"),
+    ("70-75", "3/5 虚空翎羽", "3/5 VQ"),
+    ("90-95", "4/6 虚空翎羽", "4/6 VQ"),
+    ("110-115", "5/8 虚空翎羽", "5/8 VQ"),
+)
+CAVIA_TIER_SPECS: Tuple[Tuple[str, str, str], ...] = (
+    ("55-60", "1000/1500 声望", "1000/1500 Rep"),
+    ("65-70", "2000/3000 声望", "2000/3000 Rep"),
+    ("75-80", "3000/4500 声望", "3000/4500 Rep"),
+    ("95-100", "4000/6000 声望", "4000/6000 Rep"),
+    ("115-120", "5000/7500 声望", "5000/7500 Rep"),
+)
+HEX_TIER_SPECS: Tuple[Tuple[str, str, str], ...] = (
+    ("65-70", "1000/1500 声望", "1000/1500 Rep"),
+    ("75-80", "2000/3000 声望", "2000/3000 Rep"),
+    ("85-90", "3000/4500 声望", "3000/4500 Rep"),
+    ("95-100", "4000/6000 声望", "4000/6000 Rep"),
+    ("105-110", "5000/7500 声望", "5000/7500 Rep"),
+    ("115-120", "6000/9000 声望", "6000/9000 Rep"),
+    ("125-130", "7500/11250 声望", "7500/11250 Rep"),
+)
+
+# Canonical cycle durations (seconds) used as fallback if `activation` is absent
+CYCLE_DEFAULT_DURATION_SEC: Dict[Tuple[str, str], int] = {
+    ("cetus", "day"): 6000,      # 100 min
+    ("cetus", "night"): 3000,    # 50 min
+    ("vallis", "warm"): 400,     # 6m 40s
+    ("vallis", "cold"): 1200,    # 20 min
+    ("cambion", "fass"): 6000,   # 100 min
+    ("cambion", "vome"): 3000,   # 50 min
+    ("duviri", "*"): 7200,       # 2 hours
+    ("zariman", "*"): 9000,      # 2.5 hours
+    ("earth", "*"): 14400,       # 4 hours
+}
+
+# ---- Authentic Warframe Simplified Chinese terminology tables ----
+
+TIER_ZH: Dict[str, str] = {
+    "Lith": "古纪",
+    "Meso": "前纪",
+    "Neo": "中纪",
+    "Axi": "后纪",
+    "Requiem": "安魂",
+    "Omnia": "全能",
+}
+
+TIER_ORDER: Dict[str, int] = {
+    "Lith": 1,
+    "Meso": 2,
+    "Neo": 3,
+    "Axi": 4,
+    "Requiem": 5,
+    "Omnia": 6,
+}
+
+MISSION_TYPE_ZH: Dict[str, str] = {
+    "Capture": "捕获",
+    "Extermination": "歼灭",
+    "Exterminate": "歼灭",
+    "Defense": "防御",
+    "Survival": "生存",
+    "Disruption": "中断",
+    "Mobile Defense": "移动防御",
+    "Spy": "间谍",
+    "Sabotage": "破坏",
+    "Interception": "拦截",
+    "Excavation": "挖掘",
+    "Rescue": "营救",
+    "Hijack": "劫持",
+    "Assassination": "刺杀",
+    "Defection": "叛逃",
+    "Infested Salvage": "清巢",
+    "Hive": "清巢",
+    "Hive Sabotage": "清巢破坏",
+    "Alchemy": "元素转换",
+    "Void Flood": "虚空洪流",
+    "Void Cascade": "虚空覆涌",
+    "Void Armageddon": "虚空决战",
+    "Skirmish": "前哨战",
+    "Volatile": "动荡",
+    "Orphix": "奥菲斯",
+    "Mirror Defense": "镜像防御",
+    "Conjunction Survival": "结合生存",
+    "Assault": "突袭",
+    "Arena": "竞技场",
+    "Pursuit": "追击",
+    "Rush": "突袭",
+    "Free Roam": "自由漫步",
+    "Crossfire Exterminate": "多方交战歼灭",
+    "Legacyte Harvest": "传承种收割",
+    "Hell-Scrub": "生存",
+    "Stage Defense": "防御",
+    "Faceoff": "对战",
+}
+
+FAST_FISSURE_TYPES = frozenset({"Capture", "Extermination", "Exterminate", "Rescue", "Sabotage"})
+
+PLANET_ZH: Dict[str, str] = {
+    "Earth": "地球",
+    "Venus": "金星",
+    "Mercury": "水星",
+    "Mars": "火星",
+    "Phobos": "火卫一",
+    "Deimos": "火卫二",
+    "Ceres": "谷神星",
+    "Jupiter": "木星",
+    "Europa": "欧罗巴",
+    "Saturn": "土星",
+    "Uranus": "天王星",
+    "Neptune": "海王星",
+    "Pluto": "冥王星",
+    "Sedna": "赛德娜",
+    "Eris": "阋神星",
+    "Void": "虚空",
+    "Lua": "月球",
+    "Kuva Fortress": "赤毒要塞",
+    "Zariman": "扎里曼",
+    "Veil": "面纱比邻星",
+    "Saturn Proxima": "土星比邻星",
+    "Earth Proxima": "地球比邻星",
+    "Venus Proxima": "金星比邻星",
+    "Neptune Proxima": "海王星比邻星",
+    "Pluto Proxima": "冥王星比邻星",
+    "Höllvania": "霍瓦尼亚",
+    "Hollvania": "霍瓦尼亚",
+    "Sanctum Anatomica": "解剖圣所",
+}
+
+CYCLE_STATE_ZH: Dict[str, str] = {
+    "day": "白昼",
+    "night": "夜晚",
+    "warm": "温暖",
+    "cold": "寒冷",
+    "fass": "Fass（明）",
+    "vome": "Vome（暗）",
+    "joy": "喜悦",
+    "anger": "愤怒",
+    "envy": "嫉妒",
+    "sorrow": "悲伤",
+    "fear": "恐惧",
+    "grineer": "Grineer 占领",
+    "corpus": "Corpus 占领",
+}
+
+MODIFIER_ZH: Dict[str, str] = {
+    "Eximus Stronghold": "卓越者大本营",
+    "Energy Reduction": "能量上限降低",
+    "Augmented Enemy Armor": "敌人护甲强化",
+    "Enhanced Enemy Shields": "敌人护盾强化",
+    "Enemy Elemental Enhancement: Heat": "敌人元素强化：火焰",
+    "Enemy Elemental Enhancement: Cold": "敌人元素强化：冰冻",
+    "Enemy Elemental Enhancement: Electricity": "敌人元素强化：电击",
+    "Enemy Elemental Enhancement: Toxin": "敌人元素强化：毒素",
+    "Enemy Elemental Enhancement: Blast": "敌人元素强化：爆炸",
+    "Enemy Elemental Enhancement: Corrosive": "敌人元素强化：腐蚀",
+    "Enemy Elemental Enhancement: Gas": "敌人元素强化：毒气",
+    "Enemy Elemental Enhancement: Magnetic": "敌人元素强化：磁力",
+    "Enemy Elemental Enhancement: Radiation": "敌人元素强化：辐射",
+    "Enemy Elemental Enhancement: Viral": "敌人元素强化：病毒",
+    "Enemy Elemental Enhancement": "敌人元素强化",
+    "Enemy Physical Enhancement: Impact": "敌人物理强化：冲击",
+    "Enemy Physical Enhancement: Puncture": "敌人物理强化：穿刺",
+    "Enemy Physical Enhancement: Slash": "敌人物理强化：切割",
+    "Enemy Physical Enhancement": "敌人物理强化",
+    "Radiation Hazard": "辐射灾害",
+    "Electromagnetic Anomalies": "电磁异常",
+    "Magnetic Anomalies": "磁力异常",
+    "Extreme Cold": "极寒",
+    "Cryogenic Leakage": "低温泄漏",
+    "Fire": "火焰环境",
+    "Dense Fog": "浓雾",
+    "Low Gravity": "低重力",
+    "Weapon Restriction: Melee Only": "武器限定：仅限近战",
+    "Weapon Restriction: Bow Only": "武器限定：仅限弓箭",
+    "Weapon Restriction: Sniper Only": "武器限定：仅限狙击枪",
+    "Weapon Restriction: Shotgun Only": "武器限定：仅限霰弹枪",
+    "Weapon Restriction: Assault Rifle Only": "武器限定：仅限突击步枪",
+    "Weapon Restriction: Secondary Only": "武器限定：仅限副武器",
+    "Weapon Restriction: Pistol Only": "武器限定：仅限手枪",
+}
+
+SYNDICATE_ZH: Dict[str, str] = {
+    "Ostrons": "希图斯 · 欧斯特朗",
+    "Solaris United": "福尔图娜 · 索拉里斯联盟",
+    "Entrati": "火卫二 · 英择谛",
+    "The Holdfasts": "羽化之穹 · 坚守者 (扎里曼)",
+    "Cavia": "解剖圣所 · 科维兽",
+    "The Hex": "1999 霍瓦尼亚 · 六人组",
+    "Steel Meridian": "钢铁防线",
+    "Arbiters of Hexis": "均衡仲裁者",
+    "Cephalon Suda": "苏达中枢",
+    "The Perrin Sequence": "佩兰数列",
+    "Perrin Sequence": "佩兰数列",
+    "Red Veil": "血色面纱",
+    "New Loka": "新世间",
+    "Vox Solaris": "索拉里斯之声",
+    "Ventkids": "通风小子",
+    "Necraloid": "殁世械灵",
+}
+
+FACTION_ZH: Dict[str, str] = {
+    "grineer": "Grineer（克隆尼）",
+    "corpus": "Corpus（科普斯）",
+    "infested": "Infested（感染者）",
+    "infestation": "Infested（感染者）",
+    "orokin": "奥罗金（堕落者）",
+    "corrupted": "堕落者",
+    "crossfire": "多方交战",
+    "the murmur": "低语者",
+    "murmur": "低语者",
+    "sentient": "Sentient（灵煞）",
+    "scaldra": "炽蛇军",
+    "techrot": "科腐者",
+    "narmer": "合一众",
+}
+
+BOSS_ZH: Dict[str, str] = {
+    "archon boreal": "执刑官 · 玻瑞尔",
+    "archon amar": "执刑官 · 阿马尔",
+    "archon nira": "执刑官 · 妮拉",
+    "lephantis": "勒菲斯",
+    "phorid": "Phorid（祸源）",
+    "councilor vay hek": "Vay Hek 委员",
+    "vay hek": "Vay Hek 委员",
+    "lieutenant lech kril": "Lech Kril 中尉",
+    "lech kril": "Lech Kril 中尉",
+    "general sargas ruk": "Sargas Ruk 将军",
+    "sargas ruk": "Sargas Ruk 将军",
+    "tyl regor": "Tyl Regor",
+    "kela de thaym": "Kela De Thaym",
+    "captain vor": "Vor 上尉",
+    "vor": "Vor 上尉",
+    "corrupted vor": "堕落 Vor",
+    "alad v": "Alad V",
+    "mutalist alad v": "异融 Alad V",
+    "ambulas": "Ambulas",
+    "hyena pack": "鬣狗群",
+    "jackal": "豺狼",
+    "raptor": "猛禽",
+    "the sergeant": "中士",
+    "ropalolyst": "蝠力使",
+    "jordas golem": "Jordas 魔像",
+    "exploiter orb": "剥削者圆蛛",
+    "profit-taker orb": "利润收割者圆蛛",
+}
+
+RELAY_NODE_ZH: Dict[str, str] = {
+    "larunda relay": "拉伦达中继站",
+    "strata relay": "地层中继站",
+    "kronia relay": "克罗尼亚中继站",
+    "orcus relay": "奥库斯中继站",
+    "maroo's bazaar": "Maroo 的市集",
+    "orb vallis": "奥布山谷",
+    "plains of eidolon": "夜灵平野",
+    "cambion drift": "魔胎之境",
+}
+
+EVENT_DESC_ZH: Dict[str, str] = {
+    "grineer offensive": "Grineer 攻势",
+    "corpus siege": "Corpus 围攻",
+    "infested outbreak": "Infested 爆发",
+    "phorid manifestation": "Phorid 现身",
+    "gift from the lotus": "Lotus 的馈赠",
+    "gift of the lotus": "Lotus 的馈赠",
+    "tenno united alert": "Tenno 集结警报",
+    "tactical alert": "战术警报",
+    "thermia fractures": "热美亚裂缝",
+    "ghoul purge": "尸鬼净化",
+    "balor fomorian": "巨人战舰威胁",
+    "razorback armada": "利刃豺狼舰队",
+    "plague star": "瘟疫之星",
+    "belly of the beast": "野兽之腹",
+    "gargoyle's cry": "石像鬼的哭嚎",
+}
+
+BOUNTY_JOB_ZH: Dict[str, str] = {
+    "capture the grineer commander": "捕获 Grineer 指挥官",
+    "sabotage the enemy supply lines": "破坏敌方补给线",
+    "spy catcher": "抓捕间谍",
+    "find the hidden artifact": "寻找隐藏神器",
+    "cull the enemy": "清除敌人",
+    "weaken the grineer foothold": "削弱 Grineer 据点",
+    "search and rescue": "搜索与营救",
+    "assassinate the commander": "刺杀指挥官",
+    "reclaim the stolen artifact": "夺回被盗神器",
+    "capture the new grineer commander": "捕获新任 Grineer 指挥官",
+    "anomaly retrieval": "异象回收",
+    "salvage": "打捞回收",
+    "strip mining (endless)": "露天采矿（无尽）",
+    "strip mining": "露天采矿",
+    "core samples": "核心样本",
+    "for science!": "为了科学！",
+    "cleanse the land": "净化大地",
+    "brute force": "强行突破",
+    "software subterfuge": "软件渗透",
+    "hunter-killer": "猎杀者",
+    "protect the innocent": "保护无辜",
+    "bury them": "埋葬他们",
+    "agent down": "特工倒下",
+    "operational intelligence": "行动情报",
+    "archaeology": "考古挖掘",
+    "taxmen": "税务官",
+    "proof of life": "生存证明",
+    "seemingly random": "看似随机",
+    "resource theft": "资源窃取",
+    "cold storage": "冷藏库",
+    "network collapse": "网络崩溃",
+    "dog days": "三伏天",
+    "capture the grineer agent": "捕获 Grineer 特工",
+    "rise and fall (narmer)": "兴衰沉浮（合一众）",
+    "bring them home (narmer)": "带他们回家（合一众）",
+    "crush the cult (narmer)": "粉碎邪教（合一众）",
+    "master's voice (narmer)": "主宰之声（合一众）",
+    "sabotage bounty": "破坏赏金",
+    "capture their leader": "捕获敌方首领",
+    "reclaim what's ours": "夺回失地",
+    "isolation vault chamber a": "隔离库 A 室",
+    "isolation vault chamber b": "隔离库 B 室",
+    "isolation vault chamber c": "隔离库 C 室",
+    "tax the taxmen": "向税务官征税",
+    "served cold": "冷酷复仇",
+    "dog boards": "悬浮板追击",
+    "financial liberation": "财政解放",
+}
+
+NIGHTWAVE_TITLE_ZH: Dict[str, str] = {
+    "builder's touch": "工匠之触",
+    "thrill rider": "刺激骑手",
+    "topping off the tank": "加满油箱",
+    "mission complete": "任务完成",
+    "eximus eliminator": "卓越者终结者",
+    "not a warning shot": "绝非警告射击",
+    "good friend": "挚友相助",
+    "survival": "生存大师",
+    "elite explorer": "精英探索者",
+    "season weekly beast slayer": "赛季每周 · 野兽猎手",
+    "archon slayer": "执刑官猎手",
+    "sortie specialist": "突击专家",
+    "relic opener": "遗物开启者",
+    "silent eliminator": "无声终结者",
+    "catch of the day": "今日渔获",
+    "earth miner": "地球矿工",
+    "venus miner": "金星矿工",
+    "earth fisher": "地球渔夫",
+    "venus fisher": "金星渔夫",
+    "gilded": "镀金",
+    "polarized": "极化",
+    "enhance!": "强化！",
+    "saver": "节俭者",
+    "kleptomaniac": "顺手牵羊",
+    "now boarding": "准备登舰",
+    "forward thinking": "高瞻远瞩",
+    "ascendant": "飞升者",
+    "hold your breath": "屏住呼吸",
+    "speedster": "疾速达人",
+    "power trip": "能量狂潮",
+    "executioner": "处决者",
+    "mow them down": "横扫千军",
+    "short circuit": "短路",
+    "biohazard": "生化危机",
+    "cold steel": "冷酷钢铁",
+    "arsonist": "纵火犯",
+    "accelerator": "加速器",
+    "detonator": "爆破手",
+    "confiscated": "没收",
+    "friendly fire": "友军火力",
+    "don't fear the reaper": "无惧死神",
+    "vault looter": "宝库掠夺者",
+    "bounty hunter": "赏金猎人",
+    "sanctuary researcher": "圣殿研究员",
+    "night terror": "夜魇",
+    "rise of the machine": "机械崛起",
+    "profit-taker": "利润收割者",
+    "hydrolyst": "水力使猎人",
+    "protector": "守护者",
+    "explorer": "探索者",
+    "supporter": "支援者",
+    "saboteur": "破坏专家",
+    "assassin": "刺客",
+    "rescuer": "营救者",
+    "exterminator": "歼灭专家",
+    "capture": "捕获专家",
+    "infiltrator": "潜行渗透",
+    "defense": "防御专家",
+    "mobile defense": "移动防御专家",
+    "excavator": "挖掘专家",
+    "marksman": "神射手",
+    "sword dancer": "剑舞者",
+    "pistolero": "神枪手",
+    "invader": "入侵者",
+    "nightmare": "噩梦挑战",
+    "conservationist": "生态保育者",
+    "animal lover": "动物之友",
+    "patron": "慷慨资助",
+    "airborne": "凌空一击",
+    "reanimator": "复生者",
+    "deep impact": "深度冲击",
+    "shatter": "粉碎打击",
+    "poisoner": "施毒者",
+    "spark": "电光火花",
+    "meltdown": "熔毁",
+    "toxic": "剧毒蔓延",
+    "magnetic": "磁力风暴",
+    "radiation": "辐射扩散",
+    "viral": "病毒侵蚀",
+}
+
+NIGHTWAVE_DESC_EXACT_ZH: Dict[str, str] = {
+    "claim an item from your foundry": "从铸造厂领取任意 1 件物品",
+    "help clem with his weekly mission": "协助 Clem 完成他的每周任务",
+    "successfully defend an excavator without allowing it to run out of power": "成功保护一台挖掘机且全程不断电",
+    "kill 20 enemies while riding a k-drive, kaithe, velocipod or merulina.": "骑乘 K 式悬浮板、凯骏、迅敏节虫或浪漪珊瑚击杀 20 名敌人",
+    "[ph] season weekly beast slayer desc": "完成本周赛季野兽击杀挑战",
+}
+
+_ROMAN_SUFFIX_RE = re.compile(r"^(.+?)\s+([IVXLC]+)$")
+_WEAPON_EN_TO_ZH_CACHE: Optional[Dict[str, str]] = None
+
+
+def _get_weapon_en_to_zh() -> Dict[str, str]:
+    """Lazy-load official English -> Simplified Chinese weapon names from `data/weapons_riven.json`."""
+    global _WEAPON_EN_TO_ZH_CACHE
+    if _WEAPON_EN_TO_ZH_CACHE is not None:
+        return _WEAPON_EN_TO_ZH_CACHE
+    mapping: Dict[str, str] = {}
+    try:
+        wp_path = get_data_dir() / "weapons_riven.json"
+        if wp_path.is_file():
+            data = json.loads(wp_path.read_text(encoding="utf-8"))
+            weapons = data.get("weapons") if isinstance(data, dict) else None
+            if isinstance(weapons, dict):
+                for zh_name, meta in weapons.items():
+                    if not isinstance(meta, dict):
+                        continue
+                    en_name = str(meta.get("en_name") or "").strip()
+                    zh_clean = str(zh_name or "").strip()
+                    if en_name and zh_clean:
+                        mapping[en_name.lower()] = zh_clean
+    except Exception:
+        pass
+    _WEAPON_EN_TO_ZH_CACHE = mapping
+    return mapping
+
+ARCHON_SHARD_ZH: Dict[str, str] = {
+    "boreal": "蔚蓝执刑官源力石（蓝）",
+    "amar": "赤红执刑官源力石（红）",
+    "nira": "琥珀执刑官源力石（黄）",
+}
+
+HIGH_VALUE_REWARD_KEYWORDS = (
+    "forma",
+    "catalyst",
+    "reactor",
+    "exilus",
+    "umbra",
+    "riven",
+    "orokin",
+    "adapter",
+    "wraith",
+    "vandal",
+    "催化剂",
+    "反应堆",
+    "福马",
+    "裂罅",
+)
+
+# High-frequency Warframe item / reward / Primed Mod / Incarnon Chinese translations
+ITEM_EXACT_ZH: Dict[str, str] = {
+    "orokin catalyst blueprint": "奥罗金催化剂蓝图（蓝土豆）",
+    "orokin catalyst": "奥罗金催化剂（蓝土豆）",
+    "orokin reactor blueprint": "奥罗金反应堆蓝图（金土豆）",
+    "orokin reactor": "奥罗金反应堆（金土豆）",
+    "umbra forma blueprint": "Umbra Forma 蓝图（暗影福马）",
+    "umbra forma": "Umbra Forma（暗影福马）",
+    "aura forma blueprint": "光环 Forma 蓝图",
+    "stance forma blueprint": "架式 Forma 蓝图",
+    "forma blueprint": "Forma 蓝图（福马）",
+    "forma": "Forma（福马）",
+    "exilus warframe adapter": "战甲赋能槽连接器",
+    "exilus warframe adapter blueprint": "战甲赋能槽连接器蓝图",
+    "exilus weapon adapter": "武器赋能槽连接器",
+    "exilus weapon adapter blueprint": "武器赋能槽连接器蓝图",
+    "fieldron": "电磁力场装置",
+    "detonite injector": "爆燃喷射器",
+    "mutagen mass": "突变原聚合物",
+    "mutalist alad v nav coordinate": "异融 Alad V 导航坐标",
+    "orokin cell": "奥罗金电池",
+    "nitain extract": "泥炭萃取物",
+    "relic pack": "遗物组合包",
+    "kuva": "赤毒",
+    "endo": "内融核心",
+    "credits": "星币",
+    "riven cipher": "裂罅破解器",
+    "shotgun riven mod": "霰弹枪裂罅 Mod",
+    "rifle riven mod": "步枪裂罅 Mod",
+    "pistol riven mod": "手枪裂罅 Mod",
+    "melee riven mod": "近战裂罅 Mod",
+    "kitgun riven mod": "组合枪裂罅 Mod",
+    "zaw riven mod": "Zaw 裂罅 Mod",
+    # Popular Baro Ki'Teer Primed Mods
+    "primed continuity": "持久力 Prime",
+    "primed flow": "川流不息 Prime",
+    "primed pressure point": "压迫点 Prime",
+    "primed reach": "剑风 Prime",
+    "primed target cracker": "弱点专精 Prime",
+    "primed pistol gambit": "手枪精通 Prime",
+    "primed point blank": "抵近射击 Prime",
+    "primed ravage": "破灭 Prime",
+    "primed fever strike": "热病打击 Prime",
+    "primed heated charge": "火焰装填 Prime",
+    "primed cryo rounds": "低温弹头 Prime",
+    "primed chilling grasp": "急冻控场 Prime",
+    "primed convulsion": "痉挛 Prime",
+    "primed firestorm": "烈焰风暴 Prime",
+    "primed fulmination": "雷火 Prime",
+    "primed sure footed": "顶天立地 Prime",
+    "primed animal instinct": "动物本能 Prime",
+    "primed regen": "重生 Prime",
+    "primed fast hands": "快速装填 Prime",
+    "primed quickdraw": "持续火力 Prime",
+    "primed tactical pump": "战术上膛 Prime",
+    "primed charged shell": "充电弹头 Prime",
+    "primed ammo stock": "弹药储备 Prime",
+    "primed slip magazine": "串联弹匣 Prime",
+    "primed heavy trauma": "重创 Prime",
+    "primed morphic transformer": "非晶变压器 Prime",
+    "primed rubedo-lined barrel": "红晶枪管 Prime",
+    "primed bane of grineer": "灭亡 Grineer Prime",
+    "primed bane of corpus": "灭亡 Corpus Prime",
+    "primed bane of infested": "灭亡 Infested Prime",
+    "primed bane of corrupted": "灭亡堕落者 Prime",
+    "primed smite grineer": "毁灭 Grineer Prime",
+    "primed smite corpus": "毁灭 Corpus Prime",
+    "primed smite infested": "毁灭 Infested Prime",
+    "primed smite corrupted": "毁灭堕落者 Prime",
+    "primed expel grineer": "驱逐 Grineer Prime",
+    "primed expel corpus": "驱逐 Corpus Prime",
+    "primed expel infested": "驱逐 Infested Prime",
+    "primed expel corrupted": "驱逐堕落者 Prime",
+    "primed cleanse grineer": "净化 Grineer Prime",
+    "primed cleanse corpus": "净化 Corpus Prime",
+    "primed cleanse infested": "净化 Infested Prime",
+    "primed cleanse corrupted": "净化堕落者 Prime",
+    "jolt": "电流震击",
+    "voltaic strike": "伏打电能",
+    "high voltage": "高压电流",
+    "shell shock": "电冲弹药",
+    "sands of inaros blueprint": "Inaros 之沙蓝图",
+    # Popular Steel Path Circuit Incarnon weapons
+    "torid": "托里德",
+    "burston": "伯斯顿",
+    "latron": "拉特昂",
+    "strun": "斯特朗",
+    "boar": "野猪",
+    "lex": "雷克斯",
+    "furis": "盗贼",
+    "dual toxocyst": "双子毒囊",
+    "ceramic dagger": "陶瓷匕首",
+    "hate": "憎恨",
+    "dread": "恐惧",
+    "despair": "绝望",
+    "miter": "米特尔",
+    "soma": "月神",
+    "boltor": "螺钉步枪",
+    "braton": "布莱顿",
+    "paris": "帕里斯",
+    "kunai": "苦无",
+    "skana": "空刃",
+    "lato": "拉托",
+    "magistar": "执法者",
+    "nami solo": "海波单剑",
+    "okina": "翁",
+    "cestra": "锡斯特",
+    "dera": "德拉",
+    "sybaris": "席芭莉丝",
+    "sicarus": "暗杀者",
+    "gorgon": "蛇发女妖",
+    "angstrum": "安格斯壮",
+    "atomos": "原子矿融炮",
+    "zylok": "宰洛克",
+    "vasto": "瓦斯托",
+    "bronco": "野马",
+    "ack & brunt": "认知&冲击",
+    "sibear": "西伯利亚冰锤",
+    "anku": "安库",
+    "bo": "玻之杖",
+    "furax": "弗拉克斯",
+    "dual ichor": "恶脓双斧",
+    "gammacor": "咖玛腕甲枪",
+    "opticor vandal": "奥堤克光子枪 破坏者",
+    "ignis wraith": "伊格尼斯 亡魂",
+    "prisma skana": "棱晶 空刃",
+    "prisma grakata": "棱晶 葛拉卡达",
+    "prisma gorgon": "棱晶 蛇发女妖",
+    "prisma angstrum": "棱晶 安格斯壮",
+    "prisma ohma": "棱晶 欧玛",
+    "mara detron": "玛拉 德特昂",
+}
+
+_COUNT_PREFIX_RE = re.compile(r"^(\d[\d,]*\s*x?\s+)(.+)$", re.IGNORECASE)
+_NODE_PLANET_RE = re.compile(r"^(.+?)\s*\(([^)]+)\)\s*$")
+
+
+def parse_iso_utc(raw: Any) -> Optional[datetime]:
+    """Parse ISO-8601 UTC string into timezone-aware `datetime`."""
+    if not raw:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    try:
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def format_countdown(
+    target: Optional[datetime],
+    *,
+    now: Optional[datetime] = None,
+    lang: str = "zh_CN",
+) -> str:
+    """Format remaining time from `now` to `target` as a compact human-readable string."""
+    if target is None:
+        return "-"
+    ref = now or datetime.now(tz=timezone.utc)
+    delta_sec = int(round((target - ref).total_seconds()))
+    is_zh = lang in ("zh_CN", "zh_TW")
+    if delta_sec <= 0:
+        return "已结束" if is_zh else "Expired"
+    days, rem = divmod(delta_sec, 86400)
+    hours, rem = divmod(rem, 3600)
+    mins, secs = divmod(rem, 60)
+    if is_zh:
+        if days > 0:
+            return f"{days}天 {hours}时 {mins}分"
+        if hours > 0:
+            return f"{hours}时 {mins}分 {secs:02d}秒"
+        return f"{mins}分 {secs:02d}秒"
+    if days > 0:
+        return f"{days}d {hours}h {mins}m"
+    if hours > 0:
+        return f"{hours}h {mins}m {secs:02d}s"
+    return f"{mins}m {secs:02d}s"
+
+
+def localize_mission_type(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    return MISSION_TYPE_ZH.get(txt, txt)
+
+
+def localize_tier(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    return TIER_ZH.get(txt, txt)
+
+
+def is_expired(target: Optional[datetime], *, now: Optional[datetime] = None) -> bool:
+    """Return True if `target` is non-null and strictly in the past."""
+    if target is None:
+        return False
+    ref = now or datetime.now(tz=timezone.utc)
+    return (target - ref).total_seconds() <= 0
+
+
+def extract_planet_from_node(raw: str) -> str:
+    """Extract canonical English planet/region name from `Node (Planet)`."""
+    txt = (raw or "").strip()
+    if not txt:
+        return ""
+    m = _NODE_PLANET_RE.match(txt)
+    if m:
+        return m.group(2).strip()
+    return txt
+
+
+def localize_planet(planet: str, lang: str = "zh_CN") -> str:
+    txt = (planet or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    return PLANET_ZH.get(txt, txt)
+
+
+def localize_planet_node(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    m = _NODE_PLANET_RE.match(txt)
+    if not m:
+        low = txt.lower()
+        if low in RELAY_NODE_ZH:
+            return RELAY_NODE_ZH[low]
+        return PLANET_ZH.get(txt, txt)
+    node_part, planet_part = m.group(1).strip(), m.group(2).strip()
+    node_zh = RELAY_NODE_ZH.get(node_part.lower(), node_part)
+    planet_zh = PLANET_ZH.get(planet_part, planet_part)
+    return f"{node_zh} ({planet_zh})"
+
+
+def localize_item_name(raw: str, lang: str = "zh_CN") -> str:
+    """Translate high-frequency Warframe items, rewards, weapons, Primed Mods & Incarnons into Chinese."""
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    # Handle compound `+` reward summaries recursively
+    if " + " in txt:
+        return " + ".join(localize_item_name(part, lang) for part in txt.split(" + "))
+    low = txt.lower()
+    if low in ITEM_EXACT_ZH:
+        return ITEM_EXACT_ZH[low]
+    wp_map = _get_weapon_en_to_zh()
+    if low in wp_map:
+        return wp_map[low]
+    # Handle counted prefix e.g. "3x Fieldron" or "10,000 Credits" or "25000 Kuva"
+    m = _COUNT_PREFIX_RE.match(txt)
+    if m:
+        prefix, rest = m.group(1), m.group(2).strip()
+        rest_low = rest.lower()
+        if rest_low in ITEM_EXACT_ZH:
+            return f"{prefix}{ITEM_EXACT_ZH[rest_low]}"
+        rest_tr = localize_item_name(rest, lang)
+        if rest_tr != rest:
+            return f"{prefix}{rest_tr}"
+    # Pattern suffix / prefix translations
+    out = txt
+    if low.endswith(" blueprint"):
+        base = txt[:-10].strip()
+        base_zh = ITEM_EXACT_ZH.get(base.lower()) or wp_map.get(base.lower())
+        if base_zh:
+            return f"{base_zh} 蓝图"
+        out = f"{base} 蓝图"
+    elif low.endswith(" wraith"):
+        base = txt[:-7].strip()
+        base_zh = ITEM_EXACT_ZH.get(base.lower()) or wp_map.get(base.lower()) or base
+        return f"{base_zh} 亡魂"
+    elif low.endswith(" vandal"):
+        base = txt[:-7].strip()
+        base_zh = ITEM_EXACT_ZH.get(base.lower()) or wp_map.get(base.lower()) or base
+        return f"{base_zh} 破坏者"
+    elif low.startswith("prisma "):
+        base = txt[7:].strip()
+        base_zh = ITEM_EXACT_ZH.get(base.lower()) or wp_map.get(base.lower()) or base
+        return f"棱晶 {base_zh}"
+    return out
+
+
+def localize_faction(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    return FACTION_ZH.get(txt.lower(), txt)
+
+
+def localize_boss(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    low = txt.lower()
+    if low in BOSS_ZH:
+        return BOSS_ZH[low]
+    for k, v in BOSS_ZH.items():
+        if k in low:
+            return v
+    return txt
+
+
+def localize_event_desc(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    low = txt.lower()
+    if low in EVENT_DESC_ZH:
+        return EVENT_DESC_ZH[low]
+    for k, v in EVENT_DESC_ZH.items():
+        if k in low:
+            return v
+    return txt
+
+
+def localize_bounty_job(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    low = txt.lower()
+    if low in BOUNTY_JOB_ZH:
+        return BOUNTY_JOB_ZH[low]
+    return txt
+
+
+def localize_nightwave_title(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    low = txt.lower()
+    if low in NIGHTWAVE_TITLE_ZH:
+        return NIGHTWAVE_TITLE_ZH[low]
+    m = _ROMAN_SUFFIX_RE.match(txt)
+    if m:
+        base_zh = NIGHTWAVE_TITLE_ZH.get(m.group(1).strip().lower())
+        if base_zh:
+            return f"{base_zh} {m.group(2)}"
+    return txt
+
+
+def localize_nightwave_desc(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    low = txt.lower()
+    if low in NIGHTWAVE_DESC_EXACT_ZH:
+        return NIGHTWAVE_DESC_EXACT_ZH[low]
+    # Pattern-based translations for common Warframe Nightwave descriptions
+    patterns = (
+        (r"^complete\s+any\s+(\d+)\s+missions?\.?$", lambda m: f"完成任意 {m.group(1)} 项任务"),
+        (r"^kill\s+(\d+)\s+eximus\.?$", lambda m: f"击杀 {m.group(1)} 名卓越者"),
+        (r"^kill\s+(\d+)\s+enemies\.?$", lambda m: f"击杀 {m.group(1)} 名敌人"),
+        (r"^complete\s+(\d+)\s+railjack\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 项航道星舰任务"),
+        (r"^complete\s+a\s+survival\s+mission\s+reaching\s+at\s+least\s+(\d+)\s+minutes?\.?$", lambda m: f"完成至少 {m.group(1)} 分钟的生存任务"),
+        (r"^open\s+(\d+)\s+relics?\.?$", lambda m: f"开启 {m.group(1)} 个虚空遗物"),
+        (r"^complete\s+(\d+)\s+sorties?\.?$", lambda m: f"完成 {m.group(1)} 次每日突击"),
+        (r"^complete\s+(\d+)\s+invasion\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次入侵任务"),
+        (r"^complete\s+(\d+)\s+nightmare\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次噩梦任务"),
+        (r"^complete\s+(\d+)\s+bounties?.*$", lambda m: f"完成 {m.group(1)} 项赏金任务"),
+        (r"^complete\s+(\d+)\s+spy\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次间谍任务"),
+        (r"^complete\s+(\d+)\s+capture\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次捕获任务"),
+        (r"^complete\s+(\d+)\s+exterminate\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次歼灭任务"),
+        (r"^complete\s+(\d+)\s+sabotage\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次破坏任务"),
+        (r"^complete\s+(\d+)\s+assassination\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次刺杀任务"),
+        (r"^complete\s+(\d+)\s+rescue\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次营救任务"),
+        (r"^complete\s+(\d+)\s+different\s+bounties.*$", lambda m: f"完成 {m.group(1)} 项不同的赏金任务"),
+        (r"^kill\s+(\d+)\s+enemies\s+with\s+(.+?)\s+damage\.?$", lambda m: f"使用 {m.group(2)} 伤害击杀 {m.group(1)} 名敌人"),
+    )
+    for pat, fn in patterns:
+        m = re.match(pat, txt, flags=re.IGNORECASE)
+        if m:
+            return fn(m)
+    return txt
+
+
+def localize_cycle_state(raw: str, lang: str = "zh_CN") -> str:
+    key = (raw or "").strip().lower()
+    if not key:
+        return "-"
+    if lang in ("zh_CN", "zh_TW"):
+        return CYCLE_STATE_ZH.get(key, raw)
+    return raw.capitalize()
+
+
+def localize_modifier(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    for k, v in MODIFIER_ZH.items():
+        if txt.lower() == k.lower() or txt.lower().startswith(k.lower()):
+            return v
+    return txt
+
+
+def localize_syndicate(raw: str, lang: str = "zh_CN") -> str:
+    txt = (raw or "").strip()
+    if not txt or lang not in ("zh_CN", "zh_TW"):
+        return txt
+    return SYNDICATE_ZH.get(txt, txt)
+
+
+def is_high_value_reward(text: str) -> bool:
+    low = (text or "").lower()
+    return any(tok in low for tok in HIGH_VALUE_REWARD_KEYWORDS)
+
+
+def _extract_reward_summary(reward_obj: Any) -> str:
+    if not isinstance(reward_obj, dict):
+        return ""
+    as_str = str(reward_obj.get("asString") or reward_obj.get("itemString") or "").strip()
+    if as_str:
+        return as_str
+    parts: List[str] = []
+    for ci in reward_obj.get("countedItems") or []:
+        if isinstance(ci, dict):
+            cnt = int(ci.get("count") or 1)
+            name = str(ci.get("type") or ci.get("key") or "").strip()
+            if name:
+                parts.append(f"{cnt}x {name}" if cnt > 1 else name)
+    for it in reward_obj.get("items") or []:
+        s = str(it or "").strip()
+        if s:
+            parts.append(s)
+    creds = int(reward_obj.get("credits") or 0)
+    if creds > 0:
+        parts.append(f"{creds:,} Credits")
+    return " + ".join(parts)
+
+
+# ---- Structured Worldstate Data Models ----
+
+@dataclass
+class CycleInfo:
+    key: str            # cetus | vallis | cambion | duviri | earth | zariman
+    name_zh: str
+    name_en: str
+    state_raw: str
+    activation_utc: Optional[datetime] = None
+    expiry_utc: Optional[datetime] = None
+    extra_note: str = ""
+    highlight_alert: bool = False  # e.g. Eidolon Night in Cetus!
+
+
+def compute_cycle_progress(
+    cycle: CycleInfo,
+    *,
+    now: Optional[datetime] = None,
+) -> float:
+    """Compute elapsed fraction `[0.0, 1.0]` of a cycle so its progress bar fills over time."""
+    if cycle.expiry_utc is None:
+        return 0.0
+    ref = now or datetime.now(tz=timezone.utc)
+    remaining = (cycle.expiry_utc - ref).total_seconds()
+    if remaining <= 0:
+        return 1.0
+    total_sec: float = 0.0
+    if cycle.activation_utc is not None:
+        total_sec = (cycle.expiry_utc - cycle.activation_utc).total_seconds()
+    if total_sec <= 1.0:
+        total_sec = float(
+            CYCLE_DEFAULT_DURATION_SEC.get((cycle.key, cycle.state_raw))
+            or CYCLE_DEFAULT_DURATION_SEC.get((cycle.key, "*"))
+            or 3600
+        )
+    elapsed = total_sec - remaining
+    return max(0.0, min(1.0, elapsed / total_sec))
+
+
+@dataclass
+class VoidTraderItem:
+    item: str
+    ducats: int
+    credits: int
+
+
+@dataclass
+class VoidTraderInfo:
+    character: str = "Baro Ki'Teer"
+    location: str = ""
+    is_active: bool = False
+    activation_utc: Optional[datetime] = None
+    expiry_utc: Optional[datetime] = None
+    inventory: List[VoidTraderItem] = field(default_factory=list)
+
+
+@dataclass
+class MissionStep:
+    mission_type: str
+    node: str
+    modifier: str = ""
+
+
+@dataclass
+class SortieInfo:
+    boss: str = ""
+    faction: str = ""
+    expiry_utc: Optional[datetime] = None
+    steps: List[MissionStep] = field(default_factory=list)
+
+
+@dataclass
+class ArchonHuntInfo:
+    boss: str = ""
+    shard_zh: str = ""
+    shard_key: str = ""  # "crimson" | "amber" | "azure"
+    expiry_utc: Optional[datetime] = None
+    steps: List[MissionStep] = field(default_factory=list)
+
+
+@dataclass
+class ArchimedeaModifier:
+    key: str
+    name: str
+    description: str = ""
+    is_hard: bool = False  # True = Elite Archimedea (精英科研) extra risk variable
+
+
+@dataclass
+class ArchimedeaMission:
+    mission_type: str
+    deviation: Optional[ArchimedeaModifier] = None
+    risks: List[ArchimedeaModifier] = field(default_factory=list)
+
+
+@dataclass
+class ArchimedeaInfo:
+    kind: str  # "CT_LAB" (Deep) | "CT_HEX" (Temporal)
+    title_zh: str
+    title_en: str
+    expiry_utc: Optional[datetime] = None
+    missions: List[ArchimedeaMission] = field(default_factory=list)
+    personal_modifiers: List[ArchimedeaModifier] = field(default_factory=list)
+
+
+_ARCHIMEDEA_DICT_CACHE: Optional[Dict[str, Dict[str, str]]] = None
+
+
+def _get_archimedea_dict() -> Dict[str, Dict[str, str]]:
+    """Lazy-load official Chinese/English Archimedea modifiers from `data/archimedea_dict.json`."""
+    global _ARCHIMEDEA_DICT_CACHE
+    if _ARCHIMEDEA_DICT_CACHE is not None:
+        return _ARCHIMEDEA_DICT_CACHE
+    mapping: Dict[str, Dict[str, str]] = {}
+    try:
+        p = get_data_dir() / "archimedea_dict.json"
+        if p.is_file():
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                mapping = data
+    except Exception:
+        pass
+    _ARCHIMEDEA_DICT_CACHE = mapping
+    return mapping
+
+
+def localize_archimedea_modifier(
+    key: str,
+    fallback_name: str = "",
+    fallback_desc: str = "",
+    lang: str = "zh_CN",
+) -> Tuple[str, str]:
+    """Return `(name, description)` for an Archimedea deviation, risk variable, or personal modifier."""
+    is_zh = lang in ("zh_CN", "zh_TW")
+    db = _get_archimedea_dict()
+    ent = db.get((key or "").strip())
+    if isinstance(ent, dict):
+        nm = str(ent.get("name_zh" if is_zh else "name_en") or "").strip()
+        ds = str(ent.get("desc_zh" if is_zh else "desc_en") or "").strip()
+        if nm:
+            return nm, ds or fallback_desc
+    return (fallback_name or key or "").strip(), (fallback_desc or "").strip()
+
+
+@dataclass
+class FissureInfo:
+    node: str
+    mission_type: str
+    enemy: str
+    tier: str
+    tier_num: int
+    is_hard: bool = False   # Steel Path
+    is_storm: bool = False  # Railjack Void Storm
+    expiry_utc: Optional[datetime] = None
+
+    @property
+    def is_fast(self) -> bool:
+        return self.mission_type in FAST_FISSURE_TYPES
+
+    @property
+    def planet(self) -> str:
+        return extract_planet_from_node(self.node)
+
+
+@dataclass
+class InvasionInfo:
+    node: str
+    desc: str
+    attacker_faction: str
+    attacker_reward: str
+    defender_faction: str
+    defender_reward: str
+    completion_pct: float = 0.0
+    vs_infested: bool = False
+
+
+@dataclass
+class AlertInfo:
+    description: str
+    node: str
+    mission_type: str
+    faction: str
+    reward: str
+    expiry_utc: Optional[datetime] = None
+
+
+@dataclass
+class BountyJob:
+    title: str
+    mission_type: str = ""       # Explicit mission type (especially Zariman / Cavia / 1999)
+    node_name: str = ""          # Localized node display name
+    difficulty: str = "normal"   # "normal" | "sp" | "both"
+    level_range: str = ""        # e.g. "50-55" | "Lv 5-15" | "Lv 100"
+    standing_reward: str = ""    # e.g. "1/2 虚空翎羽" | "1000/1500 声望" | "3,450 声望"
+    ally: str = ""               # Protoframe ally (1999 Hex)
+    challenge_hint: str = ""     # Official bounty bonus challenge description
+
+
+@dataclass
+class SyndicateInfo:
+    syndicate: str
+    job_titles: List[str] = field(default_factory=list)
+    jobs: List[BountyJob] = field(default_factory=list)
+    node_count: int = 0
+    expiry_utc: Optional[datetime] = None
+
+
+_BOUNTY_CHALLENGES_CACHE: Optional[Dict[str, Dict[str, str]]] = None
+
+
+def _get_bounty_challenges_db() -> Dict[str, Dict[str, str]]:
+    """Lazy-load official Zariman / Cavia / 1999 challenge strings from `data/bounty_challenges.json`."""
+    global _BOUNTY_CHALLENGES_CACHE
+    if _BOUNTY_CHALLENGES_CACHE is not None:
+        return _BOUNTY_CHALLENGES_CACHE
+    mapping: Dict[str, Dict[str, str]] = {}
+    try:
+        p = get_data_dir() / "bounty_challenges.json"
+        if p.is_file():
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                mapping = data
+    except Exception:
+        pass
+    _BOUNTY_CHALLENGES_CACHE = mapping
+    return mapping
+
+
+def _translate_oracle_challenge(path_str: str, lang: str = "zh_CN") -> str:
+    """Resolve `/Lotus/Types/Challenges/...` to official Chinese/English bounty challenge text."""
+    full_path = (path_str or "").strip()
+    if not full_path:
+        return ""
+    is_zh = lang in ("zh_CN", "zh_TW")
+    db = _get_bounty_challenges_db()
+    entry = db.get(full_path)
+    if isinstance(entry, dict):
+        txt = str(entry.get("zh" if is_zh else "en") or "").strip()
+        if txt:
+            return txt
+    leaf = full_path.rsplit("/", 1)[-1].strip()
+    if not leaf:
+        return ""
+    # Fallback keyword rules if a brand-new challenge is added in a future update
+    low = leaf.lower()
+    zh_rules = (
+        ("defeatvoidangel", "唤醒并击败虚空天使"),
+        ("exterminatefast", "限时完成歼灭"),
+        ("usevoidrifts", "找到并激活虚空泉脉"),
+        ("useallturrets", "激活全部防御炮塔"),
+        ("killcorpus", "击杀 Corpus 敌人"),
+        ("killgrineer", "击杀 Grineer 敌人"),
+        ("activateconduits", "快速启动导管"),
+        ("activatelohksurge", "激活虚空泉脉"),
+        ("destroydecoration", "破坏实验室装饰物"),
+        ("mechweakpoint", "摧毁重型炮兵的弱点"),
+        ("explodinginfested", "科腐者敌人死亡时会爆炸"),
+        ("infestedcrossfire", "科腐者从地下钻出，成为额外的威胁"),
+        ("destroyspeakers", "摧毁科腐不洁者上的音响"),
+        ("safecracker", "找到并打开科腐者补给箱"),
+        ("destroyhazards", "摧毁炽蛇军艾弗旺容器"),
+        ("abilitykill", "使用战甲技能击杀敌人"),
+        ("destroyprops", "摧毁固定物品"),
+    )
+    if is_zh:
+        for tok, zh_txt in zh_rules:
+            if tok in low:
+                return zh_txt
+    cleaned = re.sub(r"^(Zariman|EntratiLab|LichVania|Vania)", "", leaf)
+    cleaned = re.sub(r"(Easy|Normal|Hard|VeryHard)?Challenge$", "", cleaned)
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", cleaned).strip()
+    return spaced or leaf
+
+
+def _extract_protoframe_ally(ally_path: str, lang: str = "zh_CN") -> str:
+    leaf = (ally_path or "").rsplit("/", 1)[-1].replace("AllyAgent", "").strip()
+    if not leaf:
+        return ""
+    if lang in ("zh_CN", "zh_TW"):
+        return PROTOFRAME_ALLY_ZH.get(leaf.lower(), leaf)
+    return leaf
+
+
+@dataclass
+class NightwaveChallenge:
+    title: str
+    desc: str
+    reputation: int
+    is_daily: bool = False
+    is_elite: bool = False
+    expiry_utc: Optional[datetime] = None
+
+
+@dataclass
+class NightwaveInfo:
+    season: int = 0
+    tag: str = ""
+    expiry_utc: Optional[datetime] = None
+    challenges: List[NightwaveChallenge] = field(default_factory=list)
+
+
+@dataclass
+class WorldEventInfo:
+    description: str
+    tooltip: str = ""
+    node: str = ""
+    rewards: str = ""
+    expiry_utc: Optional[datetime] = None
+
+
+@dataclass
+class DailyDealInfo:
+    item: str
+    original_price: int
+    sale_price: int
+    discount: int
+    total: int
+    sold: int
+    expiry_utc: Optional[datetime] = None
+
+
+@dataclass
+class NewsItem:
+    message: str
+    link: str
+    date_utc: Optional[datetime] = None
+    priority: bool = False
+
+
+@dataclass
+class SteelPathInfo:
+    reward_name: str = ""
+    cost: int = 0
+    expiry_utc: Optional[datetime] = None
+
+
+@dataclass
+class WorldstateSnapshot:
+    fetched_at_utc: datetime
+    from_cache: bool = False
+    source_label: str = "WarframeStatus"
+    cycles: List[CycleInfo] = field(default_factory=list)
+    void_trader: Optional[VoidTraderInfo] = None
+    sortie: Optional[SortieInfo] = None
+    archon_hunt: Optional[ArchonHuntInfo] = None
+    archimedeas: List[ArchimedeaInfo] = field(default_factory=list)
+    fissures: List[FissureInfo] = field(default_factory=list)
+    invasions: List[InvasionInfo] = field(default_factory=list)
+    alerts: List[AlertInfo] = field(default_factory=list)
+    syndicates: List[SyndicateInfo] = field(default_factory=list)
+    nightwave: Optional[NightwaveInfo] = None
+    events: List[WorldEventInfo] = field(default_factory=list)
+    daily_deals: List[DailyDealInfo] = field(default_factory=list)
+    news: List[NewsItem] = field(default_factory=list)
+    steel_path: Optional[SteelPathInfo] = None
+    raw_payload: Optional[Dict[str, Any]] = field(default=None, repr=False)
+
+    def age_minutes(self, now: Optional[datetime] = None) -> float:
+        ref = now or datetime.now(tz=timezone.utc)
+        return max(0.0, (ref - self.fetched_at_utc).total_seconds() / 60.0)
+
+    def is_cache_stale(self, now: Optional[datetime] = None) -> bool:
+        return self.age_minutes(now) >= CACHE_STALE_WARN_MINUTES
+
+
+def parse_worldstate_payload(
+    raw: Dict[str, Any],
+    *,
+    lang: str = "zh_CN",
+    from_cache: bool = False,
+    fetched_at_utc: Optional[datetime] = None,
+    source_label: str = "WarframeStatus",
+) -> WorldstateSnapshot:
+    """Parse WarframeStatus `/pc` JSON payload into a clean `WorldstateSnapshot`."""
+    now_utc = datetime.now(tz=timezone.utc)
+    fetched = fetched_at_utc or parse_iso_utc(raw.get("timestamp")) or now_utc
+    snap = WorldstateSnapshot(
+        fetched_at_utc=fetched,
+        from_cache=from_cache,
+        source_label="Cache" if from_cache else source_label,
+        raw_payload=raw,
+    )
+
+    # 1. Open-World & Planet Time Cycles
+    cycle_specs = (
+        ("cetusCycle", "cetus", "夜灵平野 (希图斯)", "Plains of Eidolon (Cetus)"),
+        ("vallisCycle", "vallis", "奥布山谷 (福尔图娜)", "Orb Vallis (Fortuna)"),
+        ("cambionCycle", "cambion", "魔胎之境 (火卫二)", "Cambion Drift (Deimos)"),
+        ("duviriCycle", "duviri", "双衍王境 (螺旋)", "Duviri Spiral"),
+        ("zarimanCycle", "zariman", "扎里曼号", "Zariman Ten Zero"),
+        ("earthCycle", "earth", "地球常规节点", "Earth"),
+    )
+    for field_name, ckey, zh_name, en_name in cycle_specs:
+        cobj = raw.get(field_name)
+        if not isinstance(cobj, dict):
+            continue
+        state_raw = str(cobj.get("state") or "").strip().lower()
+        activation = parse_iso_utc(cobj.get("activation"))
+        expiry = parse_iso_utc(cobj.get("expiry"))
+        extra = ""
+        if ckey == "duviri":
+            for ch in cobj.get("choices") or []:
+                if isinstance(ch, dict) and str(ch.get("category") or "").lower() == "hard":
+                    items = [
+                        localize_item_name(str(x), lang)
+                        for x in (ch.get("choices") or [])
+                        if str(x).strip()
+                    ]
+                    if items:
+                        lbl = "钢铁回廊灵化：" if lang in ("zh_CN", "zh_TW") else "SP Circuit: "
+                        extra = lbl + " / ".join(items[:5])
+                        break
+        snap.cycles.append(
+            CycleInfo(
+                key=ckey,
+                name_zh=zh_name,
+                name_en=en_name,
+                state_raw=state_raw,
+                activation_utc=activation,
+                expiry_utc=expiry,
+                extra_note=extra,
+                highlight_alert=(ckey == "cetus" and state_raw == "night"),
+            )
+        )
+
+    # 2. Void Trader (Baro Ki'Teer)
+    vt = raw.get("voidTrader")
+    if isinstance(vt, dict):
+        act = parse_iso_utc(vt.get("activation"))
+        exp = parse_iso_utc(vt.get("expiry"))
+        inv_raw = vt.get("inventory") or []
+        inv: List[VoidTraderItem] = []
+        for it in inv_raw:
+            if isinstance(it, dict):
+                nm = str(it.get("item") or "").strip()
+                if nm:
+                    inv.append(
+                        VoidTraderItem(
+                            item=nm,
+                            ducats=int(it.get("ducats") or 0),
+                            credits=int(it.get("credits") or 0),
+                        )
+                    )
+        is_act = bool(vt.get("active")) or (
+            act is not None and exp is not None and act <= now_utc < exp
+        )
+        snap.void_trader = VoidTraderInfo(
+            character=str(vt.get("character") or "Baro Ki'Teer"),
+            location=str(vt.get("location") or ""),
+            is_active=is_act,
+            activation_utc=act,
+            expiry_utc=exp,
+            inventory=inv,
+        )
+
+    # 3. Sortie
+    so = raw.get("sortie")
+    if isinstance(so, dict) and (so.get("variants") or so.get("missions")):
+        steps: List[MissionStep] = []
+        for v in (so.get("variants") or so.get("missions") or []):
+            if isinstance(v, dict):
+                steps.append(
+                    MissionStep(
+                        mission_type=str(v.get("missionType") or v.get("type") or ""),
+                        node=str(v.get("node") or ""),
+                        modifier=str(v.get("modifier") or ""),
+                    )
+                )
+        snap.sortie = SortieInfo(
+            boss=str(so.get("boss") or ""),
+            faction=str(so.get("faction") or ""),
+            expiry_utc=parse_iso_utc(so.get("expiry")),
+            steps=steps,
+        )
+
+    # 4. Archon Hunt
+    ah = raw.get("archonHunt")
+    if isinstance(ah, dict) and ah.get("missions"):
+        boss_raw = str(ah.get("boss") or "")
+        shard_zh = ""
+        shard_key = ""
+        shard_key_map = {"amar": "crimson", "nira": "amber", "boreal": "azure"}
+        for k_arch, sh_txt in ARCHON_SHARD_ZH.items():
+            if k_arch in boss_raw.lower():
+                shard_zh = sh_txt
+                shard_key = shard_key_map.get(k_arch, "")
+                break
+        ah_steps = [
+            MissionStep(
+                mission_type=str(m.get("type") or m.get("missionType") or ""),
+                node=str(m.get("node") or ""),
+            )
+            for m in (ah.get("missions") or [])
+            if isinstance(m, dict)
+        ]
+        snap.archon_hunt = ArchonHuntInfo(
+            boss=boss_raw,
+            shard_zh=shard_zh,
+            shard_key=shard_key,
+            expiry_utc=parse_iso_utc(ah.get("expiry")),
+            steps=ah_steps,
+        )
+
+    # 4b. Weekly Archimedea (深层科研 Deep Archimedea + 时光科研 Temporal Archimedea)
+    arch_raw_list = raw.get("archimedeas") or []
+    if isinstance(arch_raw_list, list):
+        for ar in arch_raw_list:
+            if not isinstance(ar, dict):
+                continue
+            raw_type = str(ar.get("typeKey") or ar.get("type") or "")
+            kind = re.sub(r"\s+", "", raw_type).upper()
+            if kind == "CT_LAB":
+                t_zh, t_en = "深层科研 · 解剖圣所", "Deep Archimedea (Sanctum Anatomica)"
+            elif kind == "CT_HEX":
+                t_zh, t_en = "时光科研 · 1999 霍瓦尼亚", "Temporal Archimedea (Höllvania)"
+            else:
+                t_zh, t_en = f"每周科研 ({kind})", f"Archimedea ({kind})"
+
+            missions: List[ArchimedeaMission] = []
+            for ms in ar.get("missions") or []:
+                if not isinstance(ms, dict):
+                    continue
+                mtype = str(ms.get("missionTypeKey") or ms.get("missionType") or "").strip()
+                if kind == "CT_LAB" and mtype == "Defense":
+                    mtype = "Mirror Defense"
+                dev_obj = ms.get("deviation")
+                dev: Optional[ArchimedeaModifier] = None
+                if isinstance(dev_obj, dict):
+                    dk = str(dev_obj.get("key") or "").strip()
+                    dname, ddesc = localize_archimedea_modifier(
+                        dk,
+                        str(dev_obj.get("name") or ""),
+                        str(dev_obj.get("description") or ""),
+                        lang=lang,
+                    )
+                    dev = ArchimedeaModifier(key=dk, name=dname, description=ddesc, is_hard=False)
+                risks: List[ArchimedeaModifier] = []
+                for rk in ms.get("risks") or []:
+                    if not isinstance(rk, dict):
+                        continue
+                    rk_key = str(rk.get("key") or "").strip()
+                    rname, rdesc = localize_archimedea_modifier(
+                        rk_key,
+                        str(rk.get("name") or ""),
+                        str(rk.get("description") or ""),
+                        lang=lang,
+                    )
+                    risks.append(
+                        ArchimedeaModifier(
+                            key=rk_key,
+                            name=rname,
+                            description=rdesc,
+                            is_hard=bool(rk.get("isHard", False)),
+                        )
+                    )
+                missions.append(ArchimedeaMission(mission_type=mtype, deviation=dev, risks=risks))
+
+            pmods: List[ArchimedeaModifier] = []
+            for pm in ar.get("personalModifiers") or []:
+                if not isinstance(pm, dict):
+                    continue
+                pk = str(pm.get("key") or "").strip()
+                pname, pdesc = localize_archimedea_modifier(
+                    pk,
+                    str(pm.get("name") or ""),
+                    str(pm.get("description") or ""),
+                    lang=lang,
+                )
+                pmods.append(ArchimedeaModifier(key=pk, name=pname, description=pdesc))
+
+            if missions or pmods:
+                snap.archimedeas.append(
+                    ArchimedeaInfo(
+                        kind=kind,
+                        title_zh=t_zh,
+                        title_en=t_en,
+                        expiry_utc=parse_iso_utc(ar.get("expiry")),
+                        missions=missions,
+                        personal_modifiers=pmods,
+                    )
+                )
+        snap.archimedeas.sort(key=lambda a: (0 if a.kind == "CT_LAB" else (1 if a.kind == "CT_HEX" else 2)))
+
+    # 5. Void Fissures (active only, sorted by Steel Path / Storm / Tier)
+    for f in raw.get("fissures") or []:
+        if not isinstance(f, dict) or f.get("expired"):
+            continue
+        exp = parse_iso_utc(f.get("expiry"))
+        tier = str(f.get("tier") or "")
+        tnum = int(f.get("tierNum") or TIER_ORDER.get(tier, 99))
+        snap.fissures.append(
+            FissureInfo(
+                node=str(f.get("node") or ""),
+                mission_type=str(f.get("missionType") or ""),
+                enemy=str(f.get("enemy") or ""),
+                tier=tier,
+                tier_num=tnum,
+                is_hard=bool(f.get("isHard", False)),
+                is_storm=bool(f.get("isStorm", False)),
+                expiry_utc=exp,
+            )
+        )
+    snap.fissures.sort(key=lambda x: (1 if x.is_storm else 0, 1 if x.is_hard else 0, x.tier_num, x.mission_type))
+
+    # 6. Invasions (non-completed only)
+    for inv in raw.get("invasions") or []:
+        if not isinstance(inv, dict) or inv.get("completed"):
+            continue
+        att = inv.get("attacker") if isinstance(inv.get("attacker"), dict) else {}
+        dfn = inv.get("defender") if isinstance(inv.get("defender"), dict) else {}
+        att_rew = _extract_reward_summary(att.get("reward") or inv.get("attackerReward"))
+        def_rew = _extract_reward_summary(dfn.get("reward") or inv.get("defenderReward"))
+        try:
+            comp_pct = max(0.0, min(100.0, float(inv.get("completion") or 0.0)))
+        except Exception:
+            comp_pct = 0.0
+        snap.invasions.append(
+            InvasionInfo(
+                node=str(inv.get("node") or ""),
+                desc=str(inv.get("desc") or ""),
+                attacker_faction=str(att.get("faction") or inv.get("attackingFaction") or ""),
+                attacker_reward=att_rew,
+                defender_faction=str(dfn.get("faction") or inv.get("defendingFaction") or ""),
+                defender_reward=def_rew,
+                completion_pct=comp_pct,
+                vs_infested=bool(inv.get("vsInfested", False)),
+            )
+        )
+
+    # 7. Alerts
+    for al in raw.get("alerts") or []:
+        if not isinstance(al, dict) or al.get("expired"):
+            continue
+        ms = al.get("mission") if isinstance(al.get("mission"), dict) else {}
+        snap.alerts.append(
+            AlertInfo(
+                description=str(ms.get("description") or al.get("tag") or "Alert"),
+                node=str(ms.get("node") or ""),
+                mission_type=str(ms.get("type") or ""),
+                faction=str(ms.get("faction") or ""),
+                reward=_extract_reward_summary(ms.get("reward")),
+                expiry_utc=parse_iso_utc(al.get("expiry")),
+            )
+        )
+
+    # 8. Open-World & Hub Bounties ONLY (Classic 6 Relay Syndicates removed; deduplicated; Normal + SP combined)
+    seen_hubs: Dict[str, SyndicateInfo] = {}
+    is_zh = lang in ("zh_CN", "zh_TW")
+    for syn in raw.get("syndicateMissions") or []:
+        if not isinstance(syn, dict):
+            continue
+        name = str(syn.get("syndicate") or "").strip()
+        if not name or name.lower() in CLASSIC_SIX_SYNDICATES:
+            continue
+        raw_jobs = [j for j in (syn.get("jobs") or []) if isinstance(j, dict) and str(j.get("type") or "").strip()]
+        if not raw_jobs:
+            continue
+        exp_utc = parse_iso_utc(syn.get("expiry"))
+        act_utc = parse_iso_utc(syn.get("activation"))
+        # Deduplicate upcoming/duplicate rotations: prefer currently active entry
+        if name in seen_hubs:
+            if act_utc is not None and act_utc > now_utc:
+                continue
+            continue
+
+        bjobs: List[BountyJob] = []
+        for j in raw_jobs:
+            jtype = str(j.get("type") or "").strip()
+            lvs = j.get("enemyLevels") or []
+            min_lv = int(lvs[0]) if len(lvs) >= 1 and str(lvs[0]).isdigit() else 0
+            max_lv = int(lvs[1]) if len(lvs) >= 2 and str(lvs[1]).isdigit() else min_lv
+            diff = "sp" if min_lv >= 100 else "normal"
+            if min_lv > 0 and max_lv > min_lv:
+                lv_str = f"Lv {min_lv}-{max_lv}"
+            elif min_lv > 0:
+                lv_str = f"Lv {min_lv}"
+            else:
+                lv_str = ""
+            st_stages = [int(x) for x in (j.get("standingStages") or []) if str(x).isdigit()]
+            st_sum = sum(st_stages)
+            st_str = ""
+            if st_sum > 0:
+                if name == "Entrati":
+                    st_str = f"{st_sum} 母亲代币" if is_zh else f"{st_sum} Tokens"
+                else:
+                    st_str = f"{st_sum:,} 声望" if is_zh else f"{st_sum:,} Rep"
+            bjobs.append(
+                BountyJob(
+                    title=jtype,
+                    mission_type="",
+                    node_name="",
+                    difficulty=diff,
+                    level_range=lv_str,
+                    standing_reward=st_str,
+                )
+            )
+        seen_hubs[name] = SyndicateInfo(
+            syndicate=name,
+            job_titles=[bj.title for bj in bjobs],
+            jobs=bjobs,
+            node_count=0,
+            expiry_utc=exp_utc,
+        )
+
+    # Supplement Zariman (羽化之穹), Cavia (解剖圣所), and 1999 Hex (霍瓦尼亚) from oracle.browse.wf/bounty-cycle
+    oracle = raw.get("_oracleBounties")
+    if isinstance(oracle, dict):
+        ob_exp: Optional[datetime] = None
+        raw_exp_ms = oracle.get("expiry")
+        if isinstance(raw_exp_ms, (int, float)) and raw_exp_ms > 0:
+            try:
+                ob_exp = datetime.fromtimestamp(float(raw_exp_ms) / 1000.0, tz=timezone.utc)
+            except Exception:
+                ob_exp = None
+        ob_map = oracle.get("bounties") if isinstance(oracle.get("bounties"), dict) else {}
+        oracle_specs = (
+            ("ZarimanSyndicate", "The Holdfasts", ZARIMAN_TIER_SPECS),
+            ("EntratiLabSyndicate", "Cavia", CAVIA_TIER_SPECS),
+            ("HexSyndicate", "The Hex", HEX_TIER_SPECS),
+        )
+        for okey, syn_name, tier_specs in oracle_specs:
+            items = ob_map.get(okey)
+            if not isinstance(items, list) or not items:
+                continue
+            bjobs = []
+            for idx, it in enumerate(items):
+                if not isinstance(it, dict):
+                    continue
+                node_code = str(it.get("node") or "").strip()
+                n_zh, n_en, mtype = SOLNODE_BOUNTY_INFO.get(node_code, (node_code, node_code, ""))
+                node_disp = n_zh if is_zh else n_en
+                chal = _translate_oracle_challenge(str(it.get("challenge") or ""), lang)
+                ally = _extract_protoframe_ally(str(it.get("ally") or ""), lang)
+                lv_str = ""
+                rew_str = ""
+                if idx < len(tier_specs):
+                    lv_str = f"Lv {tier_specs[idx][0]}"
+                    rew_str = tier_specs[idx][1] if is_zh else tier_specs[idx][2]
+                bjobs.append(
+                    BountyJob(
+                        title=node_disp,
+                        mission_type=mtype,
+                        node_name=node_disp,
+                        difficulty="both",
+                        level_range=lv_str,
+                        standing_reward=rew_str,
+                        ally=ally,
+                        challenge_hint=chal,
+                    )
+                )
+            if bjobs:
+                seen_hubs[syn_name] = SyndicateInfo(
+                    syndicate=syn_name,
+                    job_titles=[bj.title for bj in bjobs],
+                    jobs=bjobs,
+                    node_count=0,
+                    expiry_utc=ob_exp,
+                )
+
+    snap.syndicates = sorted(
+        seen_hubs.values(),
+        key=lambda s: (HUB_SYNDICATE_ORDER.get(s.syndicate, 99), s.syndicate),
+    )
+
+    # 9. Nightwave
+    nw = raw.get("nightwave")
+    if isinstance(nw, dict) and (nw.get("activeChallenges") or nw.get("season")):
+        chals: List[NightwaveChallenge] = []
+        for ch in nw.get("activeChallenges") or []:
+            if not isinstance(ch, dict):
+                continue
+            chals.append(
+                NightwaveChallenge(
+                    title=str(ch.get("title") or ""),
+                    desc=str(ch.get("desc") or ""),
+                    reputation=int(ch.get("reputation") or 0),
+                    is_daily=bool(ch.get("isDaily", False)),
+                    is_elite=bool(ch.get("isElite", False)),
+                    expiry_utc=parse_iso_utc(ch.get("expiry")),
+                )
+            )
+        chals.sort(key=lambda c: (-c.reputation, 0 if c.is_elite else (2 if c.is_daily else 1)))
+        snap.nightwave = NightwaveInfo(
+            season=int(nw.get("season") or 0),
+            tag=str(nw.get("tag") or ""),
+            expiry_utc=parse_iso_utc(nw.get("expiry")),
+            challenges=chals,
+        )
+
+    # 10. Timed Events
+    for ev in raw.get("events") or []:
+        if not isinstance(ev, dict) or ev.get("expired"):
+            continue
+        rew_parts = []
+        for r in ev.get("rewards") or []:
+            s = _extract_reward_summary(r)
+            if s:
+                rew_parts.append(s)
+        snap.events.append(
+            WorldEventInfo(
+                description=str(ev.get("description") or ev.get("tooltip") or "Event"),
+                tooltip=str(ev.get("tooltip") or ""),
+                node=str(ev.get("node") or ""),
+                rewards=" · ".join(rew_parts),
+                expiry_utc=parse_iso_utc(ev.get("expiry")),
+            )
+        )
+
+    # 11. Daily Deals (Darvo)
+    for dd in raw.get("dailyDeals") or []:
+        if not isinstance(dd, dict):
+            continue
+        snap.daily_deals.append(
+            DailyDealInfo(
+                item=str(dd.get("item") or ""),
+                original_price=int(dd.get("originalPrice") or 0),
+                sale_price=int(dd.get("salePrice") or 0),
+                discount=int(dd.get("discount") or 0),
+                total=int(dd.get("total") or 0),
+                sold=int(dd.get("sold") or 0),
+                expiry_utc=parse_iso_utc(dd.get("expiry")),
+            )
+        )
+
+    # 12. Steel Path Weekly Reward (Teshin)
+    sp = raw.get("steelPath")
+    if isinstance(sp, dict):
+        cur = sp.get("currentReward") if isinstance(sp.get("currentReward"), dict) else {}
+        if cur.get("name"):
+            snap.steel_path = SteelPathInfo(
+                reward_name=str(cur.get("name") or ""),
+                cost=int(cur.get("cost") or 0),
+                expiry_utc=parse_iso_utc(sp.get("expiry")),
+            )
+
+    # 13. Official News (prefer Chinese translation when UI is Chinese; newest first)
+    use_zh_news = lang in ("zh_CN", "zh_TW")
+    news_items: List[NewsItem] = []
+    for n in raw.get("news") or []:
+        if not isinstance(n, dict):
+            continue
+        trans = n.get("translations") if isinstance(n.get("translations"), dict) else {}
+        msg = ""
+        if use_zh_news:
+            msg = str(trans.get("zh") or trans.get("tc") or "").strip()
+        if not msg:
+            msg = str(n.get("message") or trans.get("en") or "").strip()
+        if not msg:
+            continue
+        news_items.append(
+            NewsItem(
+                message=msg,
+                link=str(n.get("link") or "").strip(),
+                date_utc=parse_iso_utc(n.get("date")),
+                priority=bool(n.get("priority", False)),
+            )
+        )
+    news_items.sort(
+        key=lambda x: (
+            1 if x.priority else 0,
+            x.date_utc.timestamp() if x.date_utc else 0.0,
+        ),
+        reverse=True,
+    )
+    snap.news = news_items[:12]
+
+    return snap
+
+
+def load_cached_worldstate(
+    lang: str = "zh_CN",
+    cache_path: Optional[str | Path] = None,
+) -> Optional[WorldstateSnapshot]:
+    """Load last cached Worldstate JSON from disk so offline/initial view is never blank."""
+    path = Path(cache_path) if cache_path else DEFAULT_WORLDSTATE_CACHE_PATH
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return None
+        payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else raw
+        fetched = parse_iso_utc(raw.get("fetched_at_iso"))
+        return parse_worldstate_payload(payload, lang=lang, from_cache=True, fetched_at_utc=fetched)
+    except Exception:
+        return None
+
+
+def _save_worldstate_cache(payload: Dict[str, Any], cache_path: Optional[str | Path] = None) -> None:
+    path = Path(cache_path) if cache_path else DEFAULT_WORLDSTATE_CACHE_PATH
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        now_iso = datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(
+            json.dumps({"fetched_at_iso": now_iso, "payload": payload}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        tmp.replace(path)
+    except Exception:
+        pass
+
+
+def fetch_worldstate(
+    lang: str = "zh_CN",
+    *,
+    timeout: int = WORLDSTATE_TIMEOUT_SEC,
+    cache_path: Optional[str | Path] = None,
+    mirror_url: str = "",
+    fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
+) -> WorldstateSnapshot:
+    """Fetch live PC Worldstate from WarframeStatus API (with optional mirror fallback)."""
+    api_lang = "zh" if lang in ("zh_CN", "zh_TW") else "en"
+    primary_url = f"{WORLDSTATE_API_BASE}?language={api_lang}"
+
+    def _default_get(target_url: str, to_sec: int) -> Dict[str, Any]:
+        req = urllib.request.Request(
+            target_url,
+            headers={
+                "Accept": "application/json",
+                "Accept-Language": api_lang,
+                "User-Agent": "RivenLens/3.0",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=to_sec) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    get_fn = fetcher or _default_get
+    candidates: List[Tuple[str, str]] = [("WarframeStatus", primary_url)]
+    mirror_clean = str(mirror_url or "").strip()
+    if mirror_clean.startswith(("http://", "https://")):
+        sep = "&" if "?" in mirror_clean else "?"
+        full_mirror = mirror_clean if "language=" in mirror_clean else f"{mirror_clean}{sep}language={api_lang}"
+        candidates.append(("Mirror", full_mirror))
+
+    last_exc: Optional[Exception] = None
+    for src_label, target_url in candidates:
+        try:
+            raw = get_fn(target_url, timeout)
+            if not isinstance(raw, dict):
+                raise RuntimeError("Invalid Worldstate JSON response")
+            # Supplement Zariman / Sanctum Anatomica / 1999 Hex bounties when fetching live
+            if fetcher is None and "_oracleBounties" not in raw:
+                try:
+                    ob_data = _default_get(ORACLE_BOUNTY_CYCLE_URL, ORACLE_BOUNTY_TIMEOUT_SEC)
+                    if isinstance(ob_data, dict):
+                        raw["_oracleBounties"] = ob_data
+                except Exception:
+                    pass
+            _save_worldstate_cache(raw, cache_path=cache_path)
+            return parse_worldstate_payload(
+                raw,
+                lang=lang,
+                from_cache=False,
+                fetched_at_utc=datetime.now(tz=timezone.utc),
+                source_label=src_label,
+            )
+        except Exception as exc:
+            last_exc = exc
+
+    friendly = format_friendly_network_error(
+        last_exc or RuntimeError("Unknown error"),
+        service="WarframeStatus API",
+        lang=lang,
+    )
+    raise RuntimeError(friendly) from last_exc
+
+
+@dataclass
+class WorldstateAlertEvent:
+    dedup_key: str
+    title: str
+    body: str
+
+
+class WorldstateAlertEvaluator:
+    """Evaluates live Worldstate snapshots for user-selected high-value tray alerts (deduplicated)."""
+
+    def __init__(self) -> None:
+        self._notified_keys: set[str] = set()
+
+    def clear_history(self) -> None:
+        self._notified_keys.clear()
+
+    def evaluate(
+        self,
+        snap: WorldstateSnapshot,
+        prefs: Dict[str, Any],
+        *,
+        lang: str = "zh_CN",
+        now: Optional[datetime] = None,
+    ) -> List[WorldstateAlertEvent]:
+        if not isinstance(prefs, dict) or not prefs.get("enabled", False):
+            return []
+        ref = now or datetime.now(tz=timezone.utc)
+        is_zh = lang in ("zh_CN", "zh_TW")
+        events: List[WorldstateAlertEvent] = []
+
+        # 1. Cetus Night approaching (within 5 minutes of nightfall) or just entered night (< 5 min in)
+        if prefs.get("cetus_night", True):
+            for cyc in snap.cycles:
+                if cyc.key != "cetus" or cyc.expiry_utc is None:
+                    continue
+                rem_sec = (cyc.expiry_utc - ref).total_seconds()
+                if cyc.state_raw == "day" and 0 < rem_sec <= 300:
+                    dkey = f"cetus_pre_night:{int(cyc.expiry_utc.timestamp())}"
+                    if dkey not in self._notified_keys:
+                        self._notified_keys.add(dkey)
+                        mins = max(1, int(round(rem_sec / 60.0)))
+                        events.append(
+                            WorldstateAlertEvent(
+                                dedup_key=dkey,
+                                title="🌙 夜灵平野即将入夜" if is_zh else "🌙 Cetus Night Approaching",
+                                body=(
+                                    f"距离希图斯夜晚仅剩约 {mins} 分钟，准备三傻狩猎！"
+                                    if is_zh
+                                    else f"Plains of Eidolon enters Night in ~{mins} min!"
+                                ),
+                            )
+                        )
+                elif cyc.state_raw == "night" and rem_sec >= 2400:
+                    dkey = f"cetus_night_start:{int(cyc.expiry_utc.timestamp())}"
+                    if dkey not in self._notified_keys:
+                        self._notified_keys.add(dkey)
+                        events.append(
+                            WorldstateAlertEvent(
+                                dedup_key=dkey,
+                                title="🌙 夜灵平野已入夜" if is_zh else "🌙 Cetus Night Started",
+                                body=(
+                                    "夜灵平野当前为夜晚，可立即前往狩猎三傻！"
+                                    if is_zh
+                                    else "Plains of Eidolon is now in Night cycle!"
+                                ),
+                            )
+                        )
+
+        # 2. High-value Invasion rewards (Orokin Catalyst / Reactor / Forma / Exilus / Wraith / Vandal)
+        if prefs.get("potato_invasion", True):
+            for iv in snap.invasions:
+                if not (is_high_value_reward(iv.attacker_reward) or is_high_value_reward(iv.defender_reward)):
+                    continue
+                dkey = f"inv:{iv.node}|{iv.attacker_reward}|{iv.defender_reward}"
+                if dkey in self._notified_keys:
+                    continue
+                self._notified_keys.add(dkey)
+                att_r = localize_item_name(iv.attacker_reward, lang) or "-"
+                def_r = localize_item_name(iv.defender_reward, lang) or "-"
+                rew_txt = def_r if iv.vs_infested else f"{att_r} vs {def_r}"
+                events.append(
+                    WorldstateAlertEvent(
+                        dedup_key=dkey,
+                        title="★ 发现稀有入侵奖励" if is_zh else "★ High-Value Invasion Alert",
+                        body=f"{localize_planet_node(iv.node, lang)}：{rew_txt}" if is_zh else f"{iv.node}: {rew_txt}",
+                    )
+                )
+
+        # 3. High-value Timed Alerts (Forma / Catalyst / Reactor / Gift From The Lotus)
+        if prefs.get("forma_alert", True):
+            for al in snap.alerts:
+                if is_expired(al.expiry_utc, now=ref):
+                    continue
+                if not (is_high_value_reward(al.reward) or "lotus" in (al.description or "").lower()):
+                    continue
+                exp_ts = int(al.expiry_utc.timestamp()) if al.expiry_utc else 0
+                dkey = f"alert:{al.node}|{al.reward}|{exp_ts}"
+                if dkey in self._notified_keys:
+                    continue
+                self._notified_keys.add(dkey)
+                rew_txt = localize_item_name(al.reward, lang) or localize_event_desc(al.description, lang)
+                events.append(
+                    WorldstateAlertEvent(
+                        dedup_key=dkey,
+                        title="🔔 稀有限时警报" if is_zh else "🔔 Rare Alert Active",
+                        body=(
+                            f"{localize_planet_node(al.node, lang)} · {rew_txt}"
+                            if is_zh
+                            else f"{al.node} · {rew_txt}"
+                        ),
+                    )
+                )
+
+        # 4. Void Trader (Baro Ki'Teer) arrived at Relay
+        if prefs.get("baro_arrived", True) and snap.void_trader is not None and snap.void_trader.is_active:
+            vt = snap.void_trader
+            exp_ts = int(vt.expiry_utc.timestamp()) if vt.expiry_utc else 0
+            dkey = f"baro:{exp_ts}"
+            if dkey not in self._notified_keys:
+                self._notified_keys.add(dkey)
+                loc = localize_planet_node(vt.location, lang) or "-"
+                events.append(
+                    WorldstateAlertEvent(
+                        dedup_key=dkey,
+                        title="💎 虚空商人已抵达！" if is_zh else "💎 Baro Ki'Teer Has Arrived!",
+                        body=(
+                            f"已抵达 {loc}（共 {len(vt.inventory)} 件商品），可在「实时世界状态」查看清单。"
+                            if is_zh
+                            else f"Arrived at {loc} ({len(vt.inventory)} items). Check Live Worldstate tab."
+                        ),
+                    )
+                )
+
+        return events

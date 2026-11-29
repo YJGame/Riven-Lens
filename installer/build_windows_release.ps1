@@ -28,6 +28,7 @@ foreach ($relDrop in @(
     "_internal\data\user_settings.json",
     "_internal\data\roi_profiles.json",
     "_internal\data\wm_top10_cache.json",
+    "_internal\data\worldstate_cache.json",
     "_internal\data\ocr_models"
 )) {
     $p = Join-Path $StageApp $relDrop
@@ -80,10 +81,10 @@ $readmeTxt = @'
    - 建议先点击设置面板的「校准识别框」，按提示对齐单卡、洗卡双卡、聊天紫卡和开核桃区域。
 
 3. 默认快捷键（可在设置面板自定义）
-   - F8          ：轮询切换模式（单卡自动 -> 洗卡双卡 -> 聊天F9 -> 开核桃F9 -> 暂停）
-   - F9          ：单卡/双卡下查询 Warframe.market；聊天/开核桃下触发识别
+   - F8          ：轮询切换模式（紫卡识别[单卡/双卡/聊天·按F9启动] -> 开核桃比价[手动F9/可选EE.log自动抓取] -> 暂停）
+   - F9          ：紫卡模式下启动自动侦测并拉取 WM 市场行情；开核桃模式下手动触发一次识别
    - ESC         ：收起悬浮窗为待命胶囊（保留当前模式）
-   - Ctrl+Alt+D  ：打开 / 隐藏设置与控制面板
+   - Ctrl+Alt+D  ：打开 / 隐藏设置与控制面板（内含「实时世界状态」标签页）
    - Ctrl+Alt+S  ：导出紫卡精美展示图 PNG 并复制到剪贴板
    - Ctrl+Alt+L  ：锁定 / 解锁防误触热键
 

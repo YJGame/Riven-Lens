@@ -1,0 +1,586 @@
+{
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabActivateConduitsQuickChallenge": {
+    "zh": "在 30 秒内启动 2 个导管",
+    "en": "Activate 2 Conduits in 30s"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabActivateLohkSurgeChallenge": {
+    "zh": "激活 2 个虚空泉脉",
+    "en": "Activate 2 Lohk Surges"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabActivateLohkSurgeEasyChallenge": {
+    "zh": "激活 1 个虚空泉脉",
+    "en": "Activate 1 Lohk Surges"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabActivateLohkSurgeHardChallenge": {
+    "zh": "激活 3 个虚空泉脉",
+    "en": "Activate 3 Lohk Surges"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeElectricChallenge": {
+    "zh": "使用电击元素瓶击中 12 名敌人",
+    "en": "Hit 12 enemies with Electric Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeElectricEasyChallenge": {
+    "zh": "使用电击元素瓶击中 6 名敌人",
+    "en": "Hit 6 enemies with Electric Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeElectricHardChallenge": {
+    "zh": "使用电击元素瓶击中 18 名敌人",
+    "en": "Hit 18 enemies with Electric Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeFireChallenge": {
+    "zh": "使用火焰元素瓶击中 12 名敌人",
+    "en": "Hit 12 enemies with Fire Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeFireEasyChallenge": {
+    "zh": "使用火焰元素瓶击中 6 名敌人",
+    "en": "Hit 6 enemies with Fire Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeFireHardChallenge": {
+    "zh": "使用火焰元素瓶击中 18 名敌人",
+    "en": "Hit 18 enemies with Fire Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeIceChallenge": {
+    "zh": "使用冰冻元素瓶击中 12 名敌人",
+    "en": "Hit 12 enemies with Cold Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeIceEasyChallenge": {
+    "zh": "使用冰冻元素瓶击中 6 名敌人",
+    "en": "Hit 6 enemies with Cold Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeIceHardChallenge": {
+    "zh": "使用冰冻元素瓶击中 18 名敌人",
+    "en": "Hit 18 enemies with Cold Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeToxinChallenge": {
+    "zh": "使用毒素元素瓶击中 12 名敌人",
+    "en": "Hit 12 enemies with Toxin Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeToxinEasyChallenge": {
+    "zh": "使用毒素元素瓶击中 6 名敌人",
+    "en": "Hit 6 enemies with Toxin Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabAlchemyGrenadeToxinHardChallenge": {
+    "zh": "使用毒素元素瓶击中 18 名敌人",
+    "en": "Hit 18 enemies with Toxin Amphors"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabCollectTearsChallenge": {
+    "zh": "收集 45 个低语者之眼",
+    "en": "Collect 45 Murmur Eyes"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDefeatDoppelgangerChallenge": {
+    "zh": "击败嘲讽低语或尖刻低语",
+    "en": "Defeat the Mocking or Scathing Whisper"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDefenseActivatePillarChallenge": {
+    "zh": "收集荧音浮印以激活 2 次防御力量",
+    "en": "Collect Vosphene Glyphs to active 2 defenses"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDefenseActivatePillarEasyChallenge": {
+    "zh": "收集荧音浮印以激活 1 次防御力量",
+    "en": "Collect Vosphene Glyphs to active 1 defenses"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDefenseActivatePillarHardChallenge": {
+    "zh": "收集荧音浮印以激活 3 次防御力量",
+    "en": "Collect Vosphene Glyphs to active 3 defenses"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDefenseActivatePillarVeryHardChallenge": {
+    "zh": "收集荧音浮印以激活 4 次防御力量",
+    "en": "Collect Vosphene Glyphs to active 4 defenses"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDestroyDecorationChallenge": {
+    "zh": "摧毁 60 个装饰物",
+    "en": "Destroy 60 decorations"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDestroyDemolystLimbsChallenge": {
+    "zh": "摧毁 5 个爆破型殁世机甲的四肢",
+    "en": "Destroy 5 Demolisher limbs"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDestroyDemolystLimbsEasyChallenge": {
+    "zh": "摧毁 3 个爆破型殁世机甲的四肢",
+    "en": "Destroy 3 Demolisher limbs"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabDestroyDemolystLimbsHardChallenge": {
+    "zh": "摧毁 8 个爆破型殁世机甲的四肢",
+    "en": "Destroy 8 Demolisher limbs"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabKillFlyingMurmurChallenge": {
+    "zh": "杀死 3 个飞行的低语者敌人",
+    "en": "Kill 3 flying Murmur enemies"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabKillMurmurChallenge": {
+    "zh": "消灭 150 名低语者敌人",
+    "en": "Eliminate 150 Murmur enemies"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabKillMurmurEasyChallenge": {
+    "zh": "消灭 100 名低语者敌人",
+    "en": "Eliminate 100 Murmur enemies"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabKillMurmurHardChallenge": {
+    "zh": "消灭 200 名低语者敌人",
+    "en": "Eliminate 200 Murmur enemies"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabKillMurmurVeryHardChallenge": {
+    "zh": "消灭 250 名低语者敌人",
+    "en": "Eliminate 250 Murmur enemies"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabKillVialedEnemyChallenge": {
+    "zh": "用硫酸泼向 30 名敌人",
+    "en": "Douse 30 enemies with Vitriol"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabKillVoidRigChallenge": {
+    "zh": "消灭 2 名暴戾虚空锐将",
+    "en": "Eliminate 2 Rogue Voidrigs"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabKillVoidRigEasyChallenge": {
+    "zh": "消灭 2 名暴戾虚空锐将",
+    "en": "Eliminate 2 Rogue Voidrigs"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabLootCratesChallenge": {
+    "zh": "找到 3 个低语者石棺",
+    "en": "Find 3 Murmur Sarcophages"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabNearConduitVulnerabilityChallenge": {
+    "zh": "爆破型殁世机甲在距离导管 40 米以外处于无敌状态",
+    "en": "Demolishers invulnerable until 40m from Conduit"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabRangedMechWeakpointChallenge": {
+    "zh": "摧毁 24 个重型炮兵的弱点",
+    "en": "Destroy 24 Culverin weak points"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabRangedMechWeakpointEasyChallenge": {
+    "zh": "摧毁 16 个重型炮兵的弱点",
+    "en": "Destroy 16 Culverin weak points"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabRangedMechWeakpointHardChallenge": {
+    "zh": "摧毁 32 个重型炮兵的弱点",
+    "en": "Destroy 32 Culverin weak points"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabRangedMechWeakpointVeryHardChallenge": {
+    "zh": "摧毁 42 个重型炮兵的弱点",
+    "en": "Destroy 42 Culverin weak points"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabSixMinuteChallenge": {
+    "zh": "在 6 分钟内完成赏金任务",
+    "en": "Complete this Bounty in 6 Minutes"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabSummonNecramechChallenge": {
+    "zh": "召唤一台殁世机甲",
+    "en": "Summon a Necramech"
+  },
+  "/Lotus/Types/Challenges/EntratiLab/EntratiLabUnstableDocketsChallenge": {
+    "zh": "文卷将于 20 秒后消失",
+    "en": "Dockets Disappear after 20s"
+  },
+  "/Lotus/Types/Challenges/Vania/Lich/LichVaniaAbilityKill": {
+    "zh": "[杀毒赏金任务] 使用战甲技能击杀 40 名敌人。增加能量恢复速率",
+    "en": "[Antivirus Bounty] Kill 40 enemies with Warframe Abilities. Energy Regeneration is enhanced"
+  },
+  "/Lotus/Types/Challenges/Vania/Lich/LichVaniaCaptureTargets": {
+    "zh": "[杀毒赏金任务] 捕获 3 个传承种。在达到目标之前无法撤离",
+    "en": "[Antivirus Bounty] Capture 3 Legacytes. No extraction before target is met"
+  },
+  "/Lotus/Types/Challenges/Vania/Lich/LichVaniaDestroyProps": {
+    "zh": "[杀毒赏金任务] 摧毁 75 个固定物品",
+    "en": "[Antivirus Bounty] Destroy 75 stationary items"
+  },
+  "/Lotus/Types/Challenges/Vania/Lich/LichVaniaDestroySpeakers": {
+    "zh": "[杀毒赏金任务] 摧毁 20 个科腐不洁者上的音响",
+    "en": "[Antivirus Bounty] Destroy 20 speakers on Techrot Skuzzis"
+  },
+  "/Lotus/Types/Challenges/Vania/Lich/LichVaniaExplodingInfested": {
+    "zh": "[杀毒赏金任务] 科腐者敌人死亡时会爆炸",
+    "en": "[Antivirus Bounty] Techrot enemies explode on death"
+  },
+  "/Lotus/Types/Challenges/Vania/Lich/LichVaniaHighKill": {
+    "zh": "[杀毒赏金任务] 从高处击杀 50 名敌人",
+    "en": "[Antivirus Bounty] Kill 50 enemies while on high ground"
+  },
+  "/Lotus/Types/Challenges/Vania/Lich/LichVaniaMercy": {
+    "zh": "[杀毒赏金任务] 使用处决击杀 8 名敌人",
+    "en": "[Antivirus Bounty] Kill 8 Enemies with Finishers"
+  },
+  "/Lotus/Types/Challenges/Vania/Lich/LichVaniaSafeCracker": {
+    "zh": "[杀毒赏金任务] 在完成任务之前找到并打开科腐者补给箱",
+    "en": "[Antivirus Bounty] Find and open the Techrot safe before completing the mission"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaAbilityKillEasy": {
+    "zh": "使用战甲技能击杀 10 名敌人。增加能量恢复速率",
+    "en": "Kill 10 enemies with Warframe Abilities. Energy Regeneration is enhanced"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaAbilityKillHard": {
+    "zh": "使用战甲技能击杀 30 名敌人。增加能量恢复速率",
+    "en": "Kill 30 enemies with Warframe Abilities. Energy Regeneration is enhanced"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaAbilityKillNormal": {
+    "zh": "使用战甲技能击杀 20 名敌人。增加能量恢复速率",
+    "en": "Kill 20 enemies with Warframe Abilities. Energy Regeneration is enhanced"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaAbilityKillVeryHard": {
+    "zh": "使用战甲技能击杀 40 名敌人。增加能量恢复速率",
+    "en": "Kill 40 enemies with Warframe Abilities. Energy Regeneration is enhanced"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaCaptureTargetsEasy": {
+    "zh": "捕获 1 个传承种。在达到目标之前无法撤离",
+    "en": "Capture 1 Legacytes. No extraction before target is met"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaCaptureTargetsHard": {
+    "zh": "捕获 3 个传承种。在达到目标之前无法撤离",
+    "en": "Capture 3 Legacytes. No extraction before target is met"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaCaptureTargetsNormal": {
+    "zh": "捕获 2 个传承种。在达到目标之前无法撤离",
+    "en": "Capture 2 Legacytes. No extraction before target is met"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaCaptureTargetsVeryHard": {
+    "zh": "捕获 3 个传承种。在达到目标之前无法撤离",
+    "en": "Capture 3 Legacytes. No extraction before target is met"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyBackpacksEasy": {
+    "zh": "摧毁 3 个炽蛇军单位的背包",
+    "en": "Destroy 3 backpacks on Scaldra units"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyBackpacksHard": {
+    "zh": "摧毁 9 个炽蛇军单位的背包",
+    "en": "Destroy 9 backpacks on Scaldra units"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyBackpacksNormal": {
+    "zh": "摧毁 6 个炽蛇军单位的背包",
+    "en": "Destroy 6 backpacks on Scaldra units"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyBackpacksVeryHard": {
+    "zh": "摧毁 12 个炽蛇军单位的背包",
+    "en": "Destroy 12 backpacks on Scaldra units"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyHazardsEasy": {
+    "zh": "摧毁 2 个炽蛇军艾弗旺容器",
+    "en": "Destroy 2 Scaldra Efervon Containers"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyHazardsHard": {
+    "zh": "摧毁 7 个炽蛇军艾弗旺容器",
+    "en": "Destroy 7 Scaldra Efervon Containers"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyHazardsNormal": {
+    "zh": "摧毁 5 个炽蛇军艾弗旺容器",
+    "en": "Destroy 5 Scaldra Efervon Containers"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyHazardsVeryHard": {
+    "zh": "摧毁 10 个炽蛇军艾弗旺容器",
+    "en": "Destroy 10 Scaldra Efervon Containers"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyPropsEasy": {
+    "zh": "摧毁 20 个固定物品",
+    "en": "Destroy 20 stationary items"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyPropsHard": {
+    "zh": "摧毁 50 个固定物品",
+    "en": "Destroy 50 stationary items"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyPropsNormal": {
+    "zh": "摧毁 30 个固定物品",
+    "en": "Destroy 30 stationary items"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyPropsVeryHard": {
+    "zh": "摧毁 75 个固定物品",
+    "en": "Destroy 75 stationary items"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroySpeakersEasy": {
+    "zh": "摧毁 5 个科腐不洁者上的音响",
+    "en": "Destroy 5 speakers on Techrot Skuzzis"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroySpeakersHard": {
+    "zh": "摧毁 15 个科腐不洁者上的音响",
+    "en": "Destroy 15 speakers on Techrot Skuzzis"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroySpeakersNormal": {
+    "zh": "摧毁 10 个科腐不洁者上的音响",
+    "en": "Destroy 10 speakers on Techrot Skuzzis"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroySpeakersVeryHard": {
+    "zh": "摧毁 20 个科腐不洁者上的音响",
+    "en": "Destroy 20 speakers on Techrot Skuzzis"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyVehiclesEasy": {
+    "zh": "摧毁 5 个自动交通工具",
+    "en": "Destroy 5 automobiles"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyVehiclesHard": {
+    "zh": "摧毁 12 个自动交通工具",
+    "en": "Destroy 12 automobiles"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyVehiclesNormal": {
+    "zh": "摧毁 8 个自动交通工具",
+    "en": "Destroy 8 automobiles"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaDestroyVehiclesVeryHard": {
+    "zh": "摧毁 16 个自动交通工具",
+    "en": "Destroy 16 automobiles"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaExplodingInfested": {
+    "zh": "科腐者敌人死亡时会爆炸",
+    "en": "Techrot enemies explode on death"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaHighKillEasy": {
+    "zh": "从上方击杀 10 名敌人",
+    "en": "Kill 10 enemies while above them"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaHighKillHard": {
+    "zh": "从上方击杀 35 名敌人",
+    "en": "Kill 35 enemies while above them"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaHighKillNormal": {
+    "zh": "从上方击杀 20 名敌人",
+    "en": "Kill 20 enemies while above them"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaHighKillVeryHard": {
+    "zh": "从上方击杀 50 名敌人",
+    "en": "Kill 50 enemies while above them"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaInfestedCrossfire": {
+    "zh": "科腐者从地下钻出，成为额外的威胁",
+    "en": "Techrot emerges from beneath as an additional threat"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaMercyEasy": {
+    "zh": "使用处决击杀 2 名敌人",
+    "en": "Kill 2 Enemies with Finishers"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaMercyHard": {
+    "zh": "使用处决击杀 6 名敌人",
+    "en": "Kill 6 Enemies with Finishers"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaMercyNormal": {
+    "zh": "使用处决击杀 4 名敌人",
+    "en": "Kill 4 Enemies with Finishers"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaMercyVeryHard": {
+    "zh": "使用处决击杀 8 名敌人",
+    "en": "Kill 8 Enemies with Finishers"
+  },
+  "/Lotus/Types/Challenges/Vania/VaniaSafeCracker": {
+    "zh": "在完成任务之前找到并打开科腐者补给箱",
+    "en": "Find and open the Techrot cache before completing the mission"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateCollectScrapCratesChallenge": {
+    "zh": "收集 5 个氩烯罐",
+    "en": "Collect 5 Argozene Canisters"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateCollectScrapCratesEasyChallenge": {
+    "zh": "收集 3 个氩烯罐",
+    "en": "Collect 3 Argozene Canisters"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateCollectScrapCratesHardChallenge": {
+    "zh": "收集 7 个氩烯罐",
+    "en": "Collect 7 Argozene Canisters"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateCollectScrapCratesVeryHardChallenge": {
+    "zh": "收集 9 个氩烯罐",
+    "en": "Collect 9 Argozene Canisters"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateKillAngelsChallenge": {
+    "zh": "击杀 2 名虚空天使",
+    "en": "Kill 2 Void Angels"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateKillAngelsEasyChallenge": {
+    "zh": "击杀 2 名虚空天使",
+    "en": "Kill 2 Void Angels"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateKillAngelsHardChallenge": {
+    "zh": "击杀 3 名虚空天使",
+    "en": "Kill 3 Void Angels"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateKillAngelsVeryHardChallenge": {
+    "zh": "击杀 3 名虚空天使",
+    "en": "Kill 3 Void Angels"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanAssassinateUseAllTurretsChallenge": {
+    "zh": "同时启用所有军备类型",
+    "en": "Have all Armament types active at once"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCascadeCompleteWavesChallenge": {
+    "zh": "使用 8 个无垢装置",
+    "en": "Use 8 Exolizers"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCascadeCompleteWavesEasyChallenge": {
+    "zh": "使用 6 个无垢装置",
+    "en": "Use 6 Exolizers"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCascadeCompleteWavesHardChallenge": {
+    "zh": "使用 10 个无垢装置",
+    "en": "Use 10 Exolizers"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCascadeCompleteWavesVeryHardChallenge": {
+    "zh": "使用 12 个无垢装置",
+    "en": "Use 12 Exolizers"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionCollectLargeOrbsChallenge": {
+    "zh": "收集 6 颗大型修复凝剂滴球",
+    "en": "Collect 6 large Vitoplast Globules"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionCollectLargeOrbsEasyChallenge": {
+    "zh": "收集 4 颗大型修复凝剂滴球",
+    "en": "Collect 4 large Vitoplast Globules"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionCollectLargeOrbsHardChallenge": {
+    "zh": "收集 8 颗大型修复凝剂滴球",
+    "en": "Collect 8 large Vitoplast Globules"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionCollectLargeOrbsVeryHardChallenge": {
+    "zh": "收集 10 颗大型修复凝剂滴球",
+    "en": "Collect 10 large Vitoplast Globules"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionCollectOrbsChallenge": {
+    "zh": "收集 100 个修复凝剂",
+    "en": "Collect 100 Vitoplast"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionCollectOrbsEasyChallenge": {
+    "zh": "收集 75 个修复凝剂",
+    "en": "Collect 75 Vitoplast"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionCollectOrbsHardChallenge": {
+    "zh": "收集 200 个修复凝剂",
+    "en": "Collect 200 Vitoplast"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionCollectOrbsVeryHardChallenge": {
+    "zh": "收集 300 个修复凝剂",
+    "en": "Collect 300 Vitoplast"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionKeepMeterLowChallenge": {
+    "zh": "封闭 6 个裂口并将计量表保持在 70% 以下",
+    "en": "Close 6 Ruptures and keep meter below 70%"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionKeepMeterLowEasyChallenge": {
+    "zh": "封闭 3 个裂口并将计量表保持在 70% 以下",
+    "en": "Close 3 Ruptures and keep meter below 70%"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionKeepMeterLowHardChallenge": {
+    "zh": "封闭 9 个裂口并将计量表保持在 70% 以下",
+    "en": "Close 9 Ruptures and keep meter below 70%"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanCorruptionKeepMeterLowVeryHardChallenge": {
+    "zh": "封闭 12 个裂口并将计量表保持在 70% 以下",
+    "en": "Close 12 Ruptures and keep meter below 70%"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanDefeatVoidAngelChallenge": {
+    "zh": "唤醒一个休眠的天使并击败它",
+    "en": "Awaken a dormant Void Angel and defeat it"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanExterminateFastCompleteChallenge": {
+    "zh": "在 6 分钟内完成任务",
+    "en": "Complete mission in under 6 minutes"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanExterminateNoPowersChallenge": {
+    "zh": "在没有技能的情况下完成任务",
+    "en": "Complete mission without Abilities"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanFindMelicaCacheChallenge": {
+    "zh": "找到一块耀金奖章并交给梅利卡",
+    "en": "Find a Zarium Accolade and take it to Melica"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanFloodCompleteWavesChallenge": {
+    "zh": "封闭 9 个裂口",
+    "en": "Seal 9 Ruptures"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanFloodCompleteWavesEasyChallenge": {
+    "zh": "封闭 6 个裂口",
+    "en": "Seal 6 Ruptures"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanFloodCompleteWavesHardChallenge": {
+    "zh": "封闭 12 个裂口",
+    "en": "Seal 12 Ruptures"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanFloodCompleteWavesVeryHardChallenge": {
+    "zh": "封闭 15 个裂口",
+    "en": "Seal 15 Ruptures"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKeepBarracksAliveChallenge": {
+    "zh": "摧毁 2 个虚空天使，并保持抑制装置完整",
+    "en": "Destroy 2 Void Angels, keep Exodampers intact"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKeepBarracksAliveHardChallenge": {
+    "zh": "摧毁 2 个虚空天使，并保持抑制装置完整",
+    "en": "Destroy 2 Void Angels, keep Exodampers intact"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKeepBarracksAliveVeryHardChallenge": {
+    "zh": "摧毁 3 个虚空天使，并保持抑制装置完整",
+    "en": "Destroy 3 Void Angels, keep Exodampers intact"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillAsOperatorChallenge": {
+    "zh": "作为指挥官击杀 20 名敌人",
+    "en": "Kill 20 enemies as Operator"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillAsOperatorEasyChallenge": {
+    "zh": "作为指挥官击杀 10 名敌人",
+    "en": "Kill 10 enemies as Operator"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillAsOperatorHardChallenge": {
+    "zh": "作为指挥官击杀 30 名敌人",
+    "en": "Kill 30 enemies as Operator"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillAsOperatorVeryHardChallenge": {
+    "zh": "作为指挥官击杀 40 名敌人",
+    "en": "Kill 40 enemies as Operator"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillCorpusChallenge": {
+    "zh": "击杀 150 名敌人",
+    "en": "Kill 150 Enemies"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillCorpusEasyChallenge": {
+    "zh": "击杀 100 名敌人",
+    "en": "Kill 100 Enemies"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillCorpusHardChallenge": {
+    "zh": "击杀 200 名敌人",
+    "en": "Kill 200 Enemies"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillCorpusVeryHardChallenge": {
+    "zh": "击杀 250 名敌人",
+    "en": "Kill 250 Enemies"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillGrineerChallenge": {
+    "zh": "击杀 150 名敌人",
+    "en": "Kill 150 Enemies"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillGrineerEasyChallenge": {
+    "zh": "击杀 100 名敌人",
+    "en": "Kill 100 Enemies"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillGrineerHardChallenge": {
+    "zh": "击杀 200 名敌人",
+    "en": "Kill 200 Enemies"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanKillGrineerVeryHardChallenge": {
+    "zh": "击杀 250 名敌人",
+    "en": "Kill 250 Enemies"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanMobDefProtectShieldsChallenge": {
+    "zh": "保持防御目标的护盾完整",
+    "en": "Keep Defense Targets shields intact"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanSurvivalAbove50Challenge": {
+    "zh": "使用 5 个无垢装置来使计量表维持在 50% 以下",
+    "en": "Use 5 Exolizers keeping meter below 50%"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanSurvivalAbove50EasyChallenge": {
+    "zh": "使用 4 个无垢装置来使计量表维持在 50% 以下",
+    "en": "Use 4 Exolizers keeping meter below 50%"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanSurvivalAbove50HardChallenge": {
+    "zh": "使用 7 个无垢装置来使计量表维持在 50% 以下",
+    "en": "Use 7 Exolizers keeping meter below 50%"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanSurvivalAbove50VeryHardChallenge": {
+    "zh": "使用 9 个无垢装置来使计量表维持在 50% 以下",
+    "en": "Use 9 Exolizers keeping meter below 50%"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanUseVoidRiftsChallenge": {
+    "zh": "找到并激活 1 个虚空泉脉",
+    "en": "Find and activate 1 Lohk Surges"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanUseVoidRiftsEasyChallenge": {
+    "zh": "找到并激活 1 个虚空泉脉",
+    "en": "Find and activate 1 Lohk Surges"
+  },
+  "/Lotus/Types/Challenges/Zariman/ZarimanUseVoidRiftsHardChallenge": {
+    "zh": "找到并激活 2 个虚空泉脉",
+    "en": "Find and activate 2 Lohk Surges"
+  }
+}

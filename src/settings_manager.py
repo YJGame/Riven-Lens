@@ -16,6 +16,15 @@ MAX_OVERLAY_FONT_PX = 24
 DEFAULT_OVERLAY_FONT_PX = 13
 WINDOW_POS_KEYS = ("riven", "wm", "synergy", "relic")
 VALID_COLLAPSE_SECONDS = (0, 3, 5, 10)
+VALID_EE_LOG_DELAYS_MS = (600, 1000, 1400)
+DEFAULT_EE_LOG_DELAY_MS = 1000
+DEFAULT_WORLDSTATE_ALERTS: Dict[str, bool] = {
+    "enabled": False,
+    "cetus_night": True,
+    "potato_invasion": True,
+    "forma_alert": True,
+    "baro_arrived": True,
+}
 DEFAULT_PANEL_WIDTH = 600
 DEFAULT_PANEL_HEIGHT = 800
 MIN_PANEL_WIDTH = 600
@@ -144,6 +153,12 @@ def clamp_overlay_font_size(value: Any) -> int:
     return max(MIN_OVERLAY_FONT_PX, min(MAX_OVERLAY_FONT_PX, px))
 
 
+def scale_ui_font_px(base_px: int, font_px: int, *, min_px: int = 9, max_px: int = 28) -> int:
+    """Scale any UI element's pixel size proportionally to the user's global font setting (base 13px)."""
+    delta = clamp_overlay_font_size(font_px) - DEFAULT_OVERLAY_FONT_PX
+    return max(min_px, min(max_px, int(base_px) + delta))
+
+
 def _parse_ratio(value: Any) -> Optional[float]:
     if value is None:
         return None
@@ -207,6 +222,67 @@ def _parse_favorite_weapon_stats(value: Any) -> Dict[str, Dict[str, List[str]]]:
     return cleaned
 
 
+def _parse_worldstate_mirror_url(value: Any) -> str:
+    s = str(value or "").strip()
+    if s.startswith(("http://", "https://")) and len(s) <= 300:
+        return s
+    return ""
+
+
+def _parse_worldstate_fissure_filters(value: Any) -> Dict[str, Any]:
+    default = {
+        "mode": "all",
+        "tier": "all",
+        "fast_only": False,
+        "planets": [],
+        "missions": [],
+    }
+    if not isinstance(value, dict):
+        return default
+    mode = str(value.get("mode") or "all").strip()
+    if mode not in ("all", "normal", "sp", "storm"):
+        mode = "all"
+    tier = str(value.get("tier") or "all").strip()
+    if tier not in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia"):
+        tier = "all"
+    fast_only = bool(value.get("fast_only", False))
+    planets = list(dict.fromkeys(str(x).strip() for x in (value.get("planets") or []) if str(x).strip()))
+    missions = list(dict.fromkeys(str(x).strip() for x in (value.get("missions") or []) if str(x).strip()))
+    return {
+        "mode": mode,
+        "tier": tier,
+        "fast_only": fast_only,
+        "planets": planets,
+        "missions": missions,
+    }
+
+
+def normalize_ee_log_delay_ms(value: Any) -> int:
+    try:
+        ms = int(round(float(value)))
+    except Exception:
+        return DEFAULT_EE_LOG_DELAY_MS
+    if ms in VALID_EE_LOG_DELAYS_MS:
+        return ms
+    return max(300, min(3000, ms))
+
+
+def _parse_worldstate_collapsed_sections(value: Any) -> List[str]:
+    if not isinstance(value, (list, tuple, set)):
+        return []
+    return list(dict.fromkeys(str(x).strip() for x in value if str(x).strip()))
+
+
+def _parse_worldstate_alerts(value: Any) -> Dict[str, bool]:
+    base = dict(DEFAULT_WORLDSTATE_ALERTS)
+    if not isinstance(value, dict):
+        return base
+    for k in base:
+        if k in value:
+            base[k] = bool(value[k])
+    return base
+
+
 def get_settings_path() -> Path:
     return get_data_dir() / DEFAULT_SETTINGS_FILENAME
 
@@ -236,6 +312,9 @@ class UserSettings:
     miss_collapse_count: int = DEFAULT_MISS_COLLAPSE_COUNT
     auto_hide_on_focus_loss: bool = True
     audio_cue_enabled: bool = True
+    ee_log_relic_auto_enabled: bool = False
+    ee_log_capture_delay_ms: int = DEFAULT_EE_LOG_DELAY_MS
+    ee_log_custom_path: str = ""
     custom_rare_sound_path: str = ""
     panel_geometry: Optional[List[int]] = None  # [x, y, width, height]
     theme_preset: str = DEFAULT_THEME_PRESET
@@ -245,9 +324,27 @@ class UserSettings:
     first_run_guide_shown: bool = False
     tray_minimize_tip_shown: bool = False
     favorite_weapon_stats: Dict[str, Dict[str, List[str]]] = field(default_factory=dict)
+    worldstate_mirror_url: str = ""
+    worldstate_fissure_filters: Dict[str, Any] = field(
+        default_factory=lambda: {
+            "mode": "all",
+            "tier": "all",
+            "fast_only": False,
+            "planets": [],
+            "missions": [],
+        }
+    )
+    worldstate_collapsed_sections: List[str] = field(default_factory=list)
+    worldstate_alerts: Dict[str, bool] = field(default_factory=lambda: dict(DEFAULT_WORLDSTATE_ALERTS))
 
     def __post_init__(self) -> None:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
+        self.ee_log_capture_delay_ms = normalize_ee_log_delay_ms(self.ee_log_capture_delay_ms)
+        self.ee_log_custom_path = str(self.ee_log_custom_path or "").strip()
+        self.worldstate_mirror_url = _parse_worldstate_mirror_url(self.worldstate_mirror_url)
+        self.worldstate_fissure_filters = _parse_worldstate_fissure_filters(self.worldstate_fissure_filters)
+        self.worldstate_collapsed_sections = _parse_worldstate_collapsed_sections(self.worldstate_collapsed_sections)
+        self.worldstate_alerts = _parse_worldstate_alerts(self.worldstate_alerts)
         # Keep legacy `overlay_pos_x_ratio`/`overlay_pos_y_ratio` synchronized with `riven_pos`
         if self.riven_pos is None and self.overlay_pos_x_ratio is not None and self.overlay_pos_y_ratio is not None:
             self.riven_pos = [round(float(self.overlay_pos_x_ratio), 5), round(float(self.overlay_pos_y_ratio), 5)]
@@ -400,6 +497,11 @@ class UserSettings:
             ),
             auto_hide_on_focus_loss=bool(raw.get("auto_hide_on_focus_loss", True)),
             audio_cue_enabled=bool(raw.get("audio_cue_enabled", True)),
+            ee_log_relic_auto_enabled=bool(raw.get("ee_log_relic_auto_enabled", False)),
+            ee_log_capture_delay_ms=normalize_ee_log_delay_ms(
+                raw.get("ee_log_capture_delay_ms", DEFAULT_EE_LOG_DELAY_MS)
+            ),
+            ee_log_custom_path=str(raw.get("ee_log_custom_path") or "").strip(),
             custom_rare_sound_path=str(raw.get("custom_rare_sound_path") or "").strip(),
             panel_geometry=_parse_panel_geometry(raw.get("panel_geometry")),
             theme_preset=raw_preset,
@@ -407,6 +509,12 @@ class UserSettings:
             first_run_guide_shown=bool(raw.get("first_run_guide_shown", False)),
             tray_minimize_tip_shown=bool(raw.get("tray_minimize_tip_shown", False)),
             favorite_weapon_stats=_parse_favorite_weapon_stats(raw.get("favorite_weapon_stats")),
+            worldstate_mirror_url=_parse_worldstate_mirror_url(raw.get("worldstate_mirror_url")),
+            worldstate_fissure_filters=_parse_worldstate_fissure_filters(raw.get("worldstate_fissure_filters")),
+            worldstate_collapsed_sections=_parse_worldstate_collapsed_sections(
+                raw.get("worldstate_collapsed_sections")
+            ),
+            worldstate_alerts=_parse_worldstate_alerts(raw.get("worldstate_alerts")),
         )
 
 

@@ -50,7 +50,8 @@
     "drag_banner_wm": "✥ [WM Price] Drag to move · Drag edges/corners to resize",
     "drag_banner_synergy": "✥ [Synergy] Drag to move · Drag edges/corners to resize",
     "drag_banner_relic": "✥ [Relic Bar] Drag to move · Drag left/right edges to align with 4 cards",
-    "f9_working_relic": "Scanning Void Relic rewards...",
+    "f9_working_relic": "Manual scanning Void Relic...",
+    "f9_working_relic_auto": "Auto scanning Void Relic...",
     "f9_working_chat": "Scanning chat-linked Riven...",
     "f9_working_riven": "Detecting Riven (Single / Dual / Chat)...",
     "relic_unknown_price": "N/A",
@@ -99,7 +100,8 @@
     "pill_single": "Single: Scanning...",
     "pill_reroll": "Dual: Scanning...",
     "pill_chat": "Chat {wm} Scan",
-    "pill_relic": "Relic {wm} Scan",
+    "pill_relic": "Relic · Manual ({wm})",
+    "pill_relic_auto": "Relic · Auto ({wm} backup)",
     "pill_paused": "Standby | {toggle}"
   },
   "modes": {
@@ -113,7 +115,8 @@
     "badge_single_riven": "[Single] Single Riven (Auto OCR)",
     "badge_reroll": "[Dual] Dual Reroll (Auto OCR)",
     "badge_chat_riven": "[Chat] Chat Riven ({f9} to Scan)",
-    "badge_relic_rewards": "[Mode 2/2] Relic Rewards ({f9} to Scan)",
+    "badge_relic_rewards": "[Mode 2/2] Relic Rewards (Manual · {f9})",
+    "badge_relic_rewards_auto": "[Mode 2/2] Relic Rewards (Auto · {f9} backup)",
     "badge_paused": "[Paused] Standby"
   },
   "tray": {
@@ -218,6 +221,18 @@
     "collapse_10s": "10s",
     "collapse_never": "Never",
     "auto_hide_focus_chk": "Auto-Hide Outside Game",
+    "relic_auto_ee_log_chk": "Auto-Scan Void Relics (Read-only EE.log, F9 fallback kept)",
+    "relic_auto_ee_log_tip": "Strictly read-only tailing of %LOCALAPPDATA%\\Warframe\\EE.log (zero memory access, zero idle CPU). Captures after settle delay with cooldown.",
+    "relic_auto_delay_label": "Delay:",
+    "relic_auto_delay_600": "0.6s (Fast)",
+    "relic_auto_delay_1000": "1.0s (Default)",
+    "relic_auto_delay_1400": "1.4s (Safe)",
+    "ee_log_dialog_title": "Auto-Scan Relics · EE.log Check",
+    "ee_log_found_msg": "✓ Warframe log file detected:\n{path}\n\nLast modified: {modified} (~{age} min ago)\nVoid Relic rewards will auto-scan after the settle delay (with 1 automatic retry if missed) while F9 remains available as backup.",
+    "ee_log_missing_msg": "⚠ Default EE.log not found:\n{path}\n\nPlease launch Warframe once or click Browse EE.log to locate it manually.\n(Manual F9 Relic scan remains fully available.)",
+    "ee_log_pick_btn": "Browse EE.log...",
+    "ee_log_ok_btn": "OK",
+    "ee_log_browse_title": "Select Warframe EE.log",
     "audio_cue_chk": "Rare Stat Chime",
     "audio_test_btn": "Test Sound",
     "audio_replace_btn": "Replace Sound",
@@ -295,7 +310,9 @@
     "latest_update_up_to_date": "Latest Update: {date} (Up to date)",
     "latest_update_available": "Latest Update: {date} (New update available)",
     "latest_update_offline": "Latest Update: Offline",
-    "latest_update_download_btn": "Download"
+    "latest_update_download_btn": "Download",
+    "tab_settings": "⚙ Settings & Control",
+    "tab_worldstate": "🌌 Live Worldstate"
   },
   "weapon_classes": {
     "rifle": "Rifle",

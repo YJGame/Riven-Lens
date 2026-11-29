@@ -103,6 +103,7 @@ class TrayManager(QObject):
         self._wm_hotkey = wm_hotkey
         self._db_updating = False
         self._hotkeys_locked = False
+        self._relic_auto = False
 
         self._icon = load_app_icon()
         self._tray = QSystemTrayIcon(self._icon, self)
@@ -207,11 +208,14 @@ class TrayManager(QObject):
         wm_hotkey: Optional[str] = None,
         current_mode: Optional[str] = None,
         hotkeys_locked: Optional[bool] = None,
+        relic_auto: Optional[bool] = None,
     ) -> None:
         self._ui_lang = ui_lang
         self._monitoring = monitoring
         if hotkeys_locked is not None:
             self._hotkeys_locked = bool(hotkeys_locked)
+        if relic_auto is not None:
+            self._relic_auto = bool(relic_auto)
         if current_mode is not None:
             self._current_mode = current_mode
         elif not monitoring:
@@ -225,7 +229,12 @@ class TrayManager(QObject):
             self._wm_hotkey = wm_hotkey
 
         mode_short = format_mode_short(self._current_mode, ui_lang)
-        mode_badge = format_mode_badge(self._current_mode, ui_lang, f9_key=self._wm_hotkey)
+        mode_badge = format_mode_badge(
+            self._current_mode,
+            ui_lang,
+            f9_key=self._wm_hotkey,
+            relic_auto=self._relic_auto,
+        )
         self._tray.setToolTip(
             I18N.t("tray.tooltip_fmt", ui_lang, status=mode_badge, hotkey=self._toggle_hotkey)
         )
@@ -240,7 +249,7 @@ class TrayManager(QObject):
         )
         self._mode_menu.setTitle(I18N.t("tray.mode_menu", ui_lang))
         for m, act in self._mode_actions.items():
-            act.setText(format_mode_badge(m, ui_lang, f9_key=self._wm_hotkey))
+            act.setText(format_mode_badge(m, ui_lang, f9_key=self._wm_hotkey, relic_auto=self._relic_auto))
             act.setChecked(m == self._current_mode)
 
         self._act_panel.setText(I18N.t("tray.open_panel", ui_lang))

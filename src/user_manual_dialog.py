@@ -25,7 +25,14 @@ from PyQt6.QtWidgets import (
 
 from src.hotkey_manager import DEFAULT_EXPORT_HOTKEY, DEFAULT_LOCK_HOTKEY, DEFAULT_OPEN_PANEL_HOTKEY
 from src.i18n import I18N, SUPPORTED_LANGS
-from src.settings_manager import DEFAULT_THEME_PRESET, UserSettings, resolve_theme_colors
+from src.settings_manager import (
+    DEFAULT_OVERLAY_FONT_PX,
+    DEFAULT_THEME_PRESET,
+    UserSettings,
+    clamp_overlay_font_size,
+    resolve_theme_colors,
+    scale_ui_font_px,
+)
 from src.tray_manager import load_app_icon
 
 
@@ -52,6 +59,7 @@ def render_user_manual_html(
     hotkey_wm: str = "F9",
     hotkey_hide: str = "ESC",
     hotkey_open_panel: str = DEFAULT_OPEN_PANEL_HOTKEY,
+    font_px: int = DEFAULT_OVERLAY_FONT_PX,
 ) -> str:
     """Build rich styled HTML content for the built-in User Manual."""
     bg = theme_colors.get("bg", "#120C20")
@@ -61,6 +69,9 @@ def render_user_manual_html(
     card_bg = _blend_hex(bg, "#FFFFFF", 0.06)
     muted = _blend_hex(text, border, 0.30)
     kbd_bg = _blend_hex(bg, border, 0.28)
+    body_px = scale_ui_font_px(13, font_px)
+    h3_px = scale_ui_font_px(14, font_px)
+    muted_px = scale_ui_font_px(12, font_px)
 
     hk_t = html.escape(hotkey_toggle or "F8")
     hk_w = html.escape(hotkey_wm or "F9")
@@ -74,7 +85,7 @@ def render_user_manual_html(
       body {{
         color: {text};
         font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
-        font-size: 13px;
+        font-size: {body_px}px;
         line-height: 1.6;
         margin: 0;
         padding: 2px 4px;
@@ -88,7 +99,7 @@ def render_user_manual_html(
       }}
       h3 {{
         color: {accent};
-        font-size: 14px;
+        font-size: {h3_px}px;
         margin: 0 0 6px 0;
       }}
       ul, ol {{
@@ -108,7 +119,7 @@ def render_user_manual_html(
       }}
       .muted {{
         color: {muted};
-        font-size: 12px;
+        font-size: {muted_px}px;
       }}
       table {{
         width: 100%;
@@ -275,6 +286,7 @@ class UserManualDialog(QDialog):
         self._theme_colors: Dict[str, str] = resolve_theme_colors(
             settings.theme_preset, settings.theme_colors
         )
+        self._font_px: int = clamp_overlay_font_size(settings.overlay_font_size)
         self._hk_toggle = settings.hotkey_toggle_monitor or "F8"
         self._hk_wm = settings.hotkey_fetch_wm or "F9"
         self._hk_hide = settings.hotkey_hide_overlay or "ESC"
@@ -329,6 +341,13 @@ class UserManualDialog(QDialog):
         btn_hover = _blend_hex(bg, border, 0.85)
         btn_fg = _contrast_text_hex(btn_bg)
         border_soft = _blend_hex(bg, border, 0.50)
+        f13 = scale_ui_font_px(13, self._font_px)
+        title_px = scale_ui_font_px(17, self._font_px)
+
+        title_font = QFont("Microsoft YaHei UI")
+        title_font.setPixelSize(title_px)
+        title_font.setBold(True)
+        self._lbl_title.setFont(title_font)
 
         self.setStyleSheet(
             f"""
@@ -336,6 +355,7 @@ class UserManualDialog(QDialog):
                 background-color: {bg};
                 color: {text};
                 font-family: "Microsoft YaHei UI", "Segoe UI";
+                font-size: {f13}px;
             }}
             QTextBrowser {{
                 background-color: {bg};
@@ -343,6 +363,7 @@ class UserManualDialog(QDialog):
                 border: 1px solid {border_soft};
                 border-radius: 8px;
                 padding: 6px;
+                font-size: {f13}px;
             }}
             QScrollBar:vertical {{
                 background: {bg};
@@ -367,6 +388,7 @@ class UserManualDialog(QDialog):
                 border: 1px solid {border};
                 border-radius: 6px;
                 padding: 7px 18px;
+                font-size: {f13}px;
                 font-weight: bold;
             }}
             QPushButton:hover {{
@@ -377,7 +399,9 @@ class UserManualDialog(QDialog):
         self._header_frame.setStyleSheet(
             f"QFrame {{ background-color: {hdr_bg}; border: 1px solid {border}; border-radius: 10px; }}"
         )
-        self._lbl_title.setStyleSheet(f"color: {accent}; background: transparent; border: none;")
+        self._lbl_title.setStyleSheet(
+            f"color: {accent}; font-size: {title_px}px; font-weight: bold; background: transparent; border: none;"
+        )
 
     def _refresh_content(self) -> None:
         title = I18N.t("panel.user_manual_title", self._lang)
@@ -391,8 +415,14 @@ class UserManualDialog(QDialog):
             hotkey_wm=self._hk_wm,
             hotkey_hide=self._hk_hide,
             hotkey_open_panel=self._hk_open_panel,
+            font_px=self._font_px,
         )
         self._browser.setHtml(html_doc)
+
+    def set_font_size(self, px: int) -> None:
+        self._font_px = clamp_overlay_font_size(px)
+        self._apply_theme()
+        self._refresh_content()
 
     def set_language(self, lang: str) -> None:
         if lang in SUPPORTED_LANGS:

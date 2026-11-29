@@ -1692,8 +1692,9 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
     def show_relic_loading(
         self,
         anchor_ratios: Optional[Tuple[float, float, float, float]] = None,
+        is_auto: bool = False,
     ) -> None:
-        """Display animated Warframe working spinner immediately after F9 capture while OCR runs."""
+        """Display animated Warframe working spinner immediately after capture while OCR runs."""
         if anchor_ratios is not None:
             self._anchor_ratios = anchor_ratios
         self._is_drag_preview = False
@@ -1723,7 +1724,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         spinner = WorkingSpinnerWidget(size_px=max(18, base_px + 7))
         self._loading_spinner = spinner
         lay.addWidget(spinner)
-        lbl = QLabel(I18N.t("f9_working_relic", lang))
+        lbl = QLabel(I18N.t("f9_working_relic_auto" if is_auto else "f9_working_relic", lang))
         lbl.setFont(_make_px_font(fam, base_px, QFont.Weight.DemiBold))
         lbl.setStyleSheet("color: #F8FAFC; background: transparent; border: none;")
         lay.addWidget(lbl)

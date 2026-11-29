@@ -458,6 +458,7 @@ def run_once(args: argparse.Namespace) -> Tuple[str, List[Tuple[str, OCRResult, 
 def run_overlay_mode(args: argparse.Namespace) -> None:
     """Launch click-through PyQt6 HUD overlay, system tray, control panel & hot-reloadable hotkeys."""
     from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+    from PyQt6.QtGui import QFont
     from PyQt6.QtWidgets import QApplication
 
     from src.audio_cue import AUDIO_CUE
@@ -477,6 +478,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         QThreadRetainer,
     )
     from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
+    from src.ee_log_watcher import EELogRelicWatcher
     from src.region_calibrator import RegionCalibratorOverlay
     from src.relic_prices import PRIME_PRICE_STORE
     from src.roi_manager import (
@@ -490,7 +492,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         ModeStateMachine,
         format_mode_badge,
     )
-    from src.settings_manager import load_user_settings, save_user_settings
+    from src.settings_manager import (
+        UserSettings,
+        clamp_overlay_font_size,
+        load_user_settings,
+        normalize_ee_log_delay_ms,
+        save_user_settings,
+    )
     from src.tray_manager import TrayManager, load_app_icon
     from src.build_optimizer_dialog import BuildOptimizerDialog
     from src.favorite_stats_dialog import FavoriteStatsDialog
@@ -656,6 +664,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     initial_ui_lang = initial_lang_mode if initial_lang_mode in SUPPORTED_LANGS else "zh_CN"
     I18N.set_current_language(initial_ui_lang)
 
+    def _set_app_default_font(px: int) -> None:
+        f = QFont("Microsoft YaHei UI")
+        f.setPixelSize(clamp_overlay_font_size(px))
+        app.setFont(f)
+
+    _set_app_default_font(settings.overlay_font_size)
+
     AUDIO_CUE.set_enabled(settings.audio_cue_enabled)
     if settings.custom_rare_sound_path:
         ok_snd, err_snd = AUDIO_CUE.set_custom_rare_sound(settings.custom_rare_sound_path)
@@ -787,6 +802,27 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     theme_apply_timer.timeout.connect(_apply_pending_overlay_theme)
 
+    # Coalesce rapid global font-size slider drags across all windows & dialogs
+    font_apply_timer = QTimer()
+    font_apply_timer.setSingleShot(True)
+    font_apply_timer.setInterval(50)
+
+    def _apply_global_font_size(px: int, *, show_overlay_preview: bool = False) -> None:
+        fpx = clamp_overlay_font_size(px)
+        _set_app_default_font(fpx)
+        window.set_font_size(fpx)
+        control_panel.set_font_size(fpx)
+        user_manual_dialog.set_font_size(fpx)
+        favorite_stats_dialog.set_font_size(fpx)
+        if build_optimizer_dialog is not None:
+            build_optimizer_dialog.set_font_size(fpx)
+        if show_overlay_preview and not window.isVisible() and control_panel.isVisible():
+            window.show_preview_card()
+
+    font_apply_timer.timeout.connect(
+        lambda: _apply_global_font_size(settings.overlay_font_size, show_overlay_preview=True)
+    )
+
     state = {
         "monitoring": False,
         "riven_detect_active": False,
@@ -819,10 +855,16 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         "last_wm_report": None,
         "last_rendered_signature": None,
         "awaiting_game_focus": False,
+        "ee_auto_restore_mode": None,
+        "ee_auto_retry_token": 0,
         "tray": None,
     }
 
     hotkey_manager = DynamicHotkeyManager(logger=_debug_log)
+    ee_log_watcher = EELogRelicWatcher(
+        log_path=settings.ee_log_custom_path or None,
+        capture_delay_ms=settings.ee_log_capture_delay_ms,
+    )
 
     def _effective_lang(detected: Optional[str] = None) -> str:
         mode = state["lang_mode"]
@@ -843,6 +885,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 wm_hotkey=settings.hotkey_fetch_wm,
                 current_mode=cur_mode,
                 hotkeys_locked=hotkey_manager.hotkeys_locked,
+                relic_auto=settings.ee_log_relic_auto_enabled,
             )
         control_panel.set_work_mode(cur_mode)
         control_panel.set_hotkeys_locked_ui(hotkey_manager.hotkeys_locked)
@@ -992,6 +1035,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 f"F9 captured page exited (mode={exited_mode}, watch_id={exited_wid}) -> collapsing overlay to pill."
             )
             window.release_f9_page_hold(collapse_now=True)
+            if exited_mode == MODE_RELIC_REWARDS:
+                _restore_mode_after_ee_auto("PageExited")
 
         watcher.page_exited.connect(on_page_exited)
         state["f9_watcher"] = watcher
@@ -1013,6 +1058,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     def stop_monitor(reason: str = "Paused") -> None:
         was_active = mode_machine.current_mode != MODE_PAUSED
+        if reason != "EELogAutoRestore":
+            state["ee_auto_restore_mode"] = None
+            state["ee_auto_retry_token"] += 1
         mode_machine.set_mode(MODE_PAUSED)
         state["monitoring"] = False
         state["awaiting_game_focus"] = False
@@ -1186,8 +1234,24 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             AUDIO_CUE.play_rare_drop_cue()
         _sync_tray_and_panel()
 
+    def _restore_mode_after_ee_auto(reason: str) -> bool:
+        """Restore the player's previous work mode after an EE.log auto Relic capture finishes."""
+        prev_mode = state.get("ee_auto_restore_mode")
+        if not prev_mode:
+            return False
+        state["ee_auto_restore_mode"] = None
+        state["ee_auto_retry_token"] += 1
+        if mode_machine.current_mode != MODE_RELIC_REWARDS:
+            return False
+        _debug_log(f"EE.log auto relic finished ({reason}) -> restoring previous mode: {prev_mode}")
+        set_work_mode(prev_mode, source="EELogAutoRestore")
+        return True
+
     def set_work_mode(new_mode: str, source: str = "F8") -> None:
         """Switch to one of the 5 work modes (`single_riven`, `reroll`, `chat_riven`, `relic_rewards`, `paused`)."""
+        if source not in ("EELogAuto", "EELogAutoRestore"):
+            state["ee_auto_restore_mode"] = None
+            state["ee_auto_retry_token"] += 1
         if new_mode == MODE_PAUSED:
             stop_monitor(reason=source)
             return
@@ -1330,7 +1394,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _debug_log(f"Mode cycle hotkey triggered ({settings.hotkey_toggle_monitor}, source={source}) -> {next_mode}")
         set_work_mode(next_mode, source=source)
 
-    def handle_manual_f9_capture(work_mode: str, source: str) -> None:
+    def handle_manual_f9_capture(work_mode: str, source: str, *, retry_used: bool = False) -> None:
         """One-shot F9 capture & OCR for `chat_riven` or `relic_rewards`."""
         existing = state["manual_worker"]
         if QThreadRetainer.is_running(existing):
@@ -1339,7 +1403,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         state["manual_worker"] = None
         state["manual_req_id"] += 1
         req_id = state["manual_req_id"]
-        _debug_log(f"Manual F9 capture started: mode={work_mode}, source={source}, req={req_id}")
+        _debug_log(
+            f"Manual F9 capture started: mode={work_mode}, source={source}, req={req_id}, retry_used={retry_used}"
+        )
 
         m_worker = ManualCaptureWorker(
             req_id=req_id,
@@ -1382,6 +1448,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             matches = list(lines_obj)  # type: ignore[arg-type]
             anchor_ratios = m_worker.captured_anchor_ratios
             if matches:
+                if source == "EELogAuto":
+                    ee_log_watcher.silence_after_success(20.0)
+                    _debug_log(
+                        f"EE.log auto relic capture succeeded ({len(matches)} matches) "
+                        "-> silencing auto-trigger for 20s unless manually triggered."
+                    )
                 # Hold Void Relic overlay open until the player leaves the 4-choice reward screen
                 window.set_f9_page_hold(True)
                 window.show_relic_rewards(
@@ -1390,8 +1462,28 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                     anchor_ratios=anchor_ratios,
                 )
                 _start_f9_page_watcher(MODE_RELIC_REWARDS, m_worker.captured_anchor_signature)
+            elif source == "EELogAuto" and not retry_used:
+                # Reward cards may still be animating in -> silently schedule ONE 600ms retry
+                state["ee_auto_retry_token"] += 1
+                retry_tok = state["ee_auto_retry_token"]
+                _debug_log(
+                    "EE.log auto relic capture returned 0 matches -> scheduling 1 silent retry in 600ms."
+                )
+
+                def _fire_ee_auto_retry() -> None:
+                    if (
+                        retry_tok != state["ee_auto_retry_token"]
+                        or mode_machine.current_mode != MODE_RELIC_REWARDS
+                        or not settings.ee_log_relic_auto_enabled
+                    ):
+                        return
+                    handle_manual_f9_capture(MODE_RELIC_REWARDS, "EELogAuto", retry_used=True)
+
+                QTimer.singleShot(600, _fire_ee_auto_retry)
             else:
                 _stop_f9_page_watcher(release_hold=True)
+                if source == "EELogAuto" and _restore_mode_after_ee_auto("ZeroMatchesAfterRetry"):
+                    return
                 window.show_relic_rewards(
                     matches,
                     elapsed_ms=elapsed_ms,
@@ -1404,6 +1496,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             window.show_f9_working(
                 started_mode,
                 anchor_ratios=m_worker.captured_anchor_ratios,
+                is_auto=(source == "EELogAuto"),
             )
 
         def on_manual_fail(rid: int, err: str) -> None:
@@ -1412,6 +1505,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             _stop_f9_page_watcher(release_hold=True)
             if work_mode == MODE_RELIC_REWARDS:
                 window.relic_window.clear_relic()
+                if source == "EELogAuto" and _restore_mode_after_ee_auto("CaptureFailed"):
+                    _debug_log(f"EE.log auto relic capture failed ({err}) -> restored previous mode.")
+                    return
             window.show_error(err)
 
         m_worker.ocr_started.connect(on_manual_ocr_started)
@@ -1443,6 +1539,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         elif action == "capture_chat_riven":
             handle_manual_f9_capture(MODE_CHAT_RIVEN, source)
         elif action == "capture_relic_rewards":
+            ee_log_watcher.notify_manual_capture()
             handle_manual_f9_capture(MODE_RELIC_REWARDS, source)
         else:
             handle_fetch_wm(source)
@@ -1735,6 +1832,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         # Shrink into compact standby pill WITHOUT exiting the active work mode!
         # In Unified Riven mode, pressing ESC also disarms auto-detection back to 0% CPU standby until next F9.
         _stop_f9_page_watcher(release_hold=False)
+        if cur_mode == MODE_RELIC_REWARDS and state.get("ee_auto_restore_mode"):
+            _restore_mode_after_ee_auto(f"HideHotkey:{source}")
+            return
         if cur_mode == MODE_RIVEN_UNIFIED and state["riven_detect_active"]:
             _stop_auto_worker_only()
             state["last_rendered_signature"] = None
@@ -1791,15 +1891,10 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _debug_log("All 4 overlay window positions reset to defaults.")
 
     def handle_font_size_changed(px: int) -> None:
-        settings.overlay_font_size = int(px)
+        settings.overlay_font_size = clamp_overlay_font_size(px)
         _schedule_settings_save()
-        window.set_font_size(settings.overlay_font_size)
-        if build_optimizer_dialog is not None:
-            build_optimizer_dialog.set_font_size(settings.overlay_font_size)
-        # If overlay is hidden while user adjusts font size in panel, show live preview card
-        if not window.isVisible() and control_panel.isVisible():
-            window.show_preview_card()
-        _debug_log(f"Overlay font size updated: {settings.overlay_font_size}px")
+        font_apply_timer.start()
+        _debug_log(f"Global UI font size updated: {settings.overlay_font_size}px")
 
     def handle_auto_hide_focus_changed(enabled: bool) -> None:
         settings.auto_hide_on_focus_loss = bool(enabled)
@@ -1808,6 +1903,52 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         if action == "restore":
             window.restore_from_focus_loss()
         _debug_log(f"Auto-hide on focus loss updated & saved: {settings.auto_hide_on_focus_loss}")
+
+    def handle_relic_auto_ee_log_changed(enabled: bool) -> None:
+        settings.ee_log_relic_auto_enabled = bool(enabled)
+        save_user_settings(settings)
+        ee_log_watcher.set_enabled(settings.ee_log_relic_auto_enabled)
+        window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
+        _sync_tray_and_panel()
+        _debug_log(
+            f"EE.log auto relic recognition updated & saved: {settings.ee_log_relic_auto_enabled} "
+            f"(path={ee_log_watcher.log_path}, delay={ee_log_watcher.capture_delay_ms}ms)"
+        )
+
+    def handle_relic_auto_delay_changed(delay_ms: int) -> None:
+        settings.ee_log_capture_delay_ms = normalize_ee_log_delay_ms(delay_ms)
+        save_user_settings(settings)
+        ee_log_watcher.set_capture_delay_ms(settings.ee_log_capture_delay_ms)
+        _debug_log(f"EE.log auto capture delay updated & saved: {settings.ee_log_capture_delay_ms}ms")
+
+    def handle_ee_log_path_changed(custom_path: str) -> None:
+        settings.ee_log_custom_path = str(custom_path or "").strip()
+        save_user_settings(settings)
+        ee_log_watcher.set_log_path(settings.ee_log_custom_path)
+        _debug_log(f"EE.log custom path updated & saved: {settings.ee_log_custom_path or '<default>'}")
+
+    def handle_ee_log_relic_triggered(reason: str) -> None:
+        if not settings.ee_log_relic_auto_enabled:
+            return
+        if ee_log_watcher.is_silenced:
+            _debug_log(
+                f"EE.log auto relic trigger suppressed during post-success silence "
+                f"({ee_log_watcher.silence_remaining_sec:.1f}s remaining)."
+            )
+            return
+        if window.is_drag_unlocked or state["calibrator"] is not None:
+            _debug_log("EE.log relic trigger skipped (drag mode or calibrator active).")
+            return
+        # Ensure mode machine is in MODE_RELIC_REWARDS so capture results are never dropped
+        # even if the user started Warframe in Standby or Riven mode without pressing F8.
+        if mode_machine.current_mode != MODE_RELIC_REWARDS:
+            state["ee_auto_restore_mode"] = mode_machine.current_mode
+            set_work_mode(MODE_RELIC_REWARDS, source="EELogAuto")
+        _debug_log(
+            f"EE.log auto relic trigger firing after {ee_log_watcher.capture_delay_ms}ms settle delay "
+            f"(restore_target={state.get('ee_auto_restore_mode')}): {reason}"
+        )
+        handle_manual_f9_capture(MODE_RELIC_REWARDS, "EELogAuto", retry_used=False)
 
     def handle_audio_cue_changed(enabled: bool) -> None:
         settings.audio_cue_enabled = bool(enabled)
@@ -1867,6 +2008,29 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         settings.panel_geometry = [int(x), int(y), int(w), int(h)]
         _schedule_settings_save()
         _debug_log(f"Control panel geometry queued: pos=({x},{y}), size={w}x{h}")
+
+    def handle_worldstate_prefs_changed(mirror_url: str, fissure_filters: dict) -> None:
+        settings.worldstate_mirror_url = str(mirror_url or "").strip()
+        settings.worldstate_fissure_filters = dict(fissure_filters or {})
+        _schedule_settings_save()
+        _debug_log(f"Worldstate prefs queued: mirror={'set' if mirror_url else 'none'}, filters={fissure_filters}")
+
+    def handle_worldstate_state_changed(collapsed_sections: list, alerts_prefs: dict) -> None:
+        settings.worldstate_collapsed_sections = [
+            str(x).strip() for x in (collapsed_sections or []) if str(x).strip()
+        ]
+        if isinstance(alerts_prefs, dict):
+            settings.worldstate_alerts = {str(k): bool(v) for k, v in alerts_prefs.items()}
+        _schedule_settings_save()
+        _debug_log(
+            f"Worldstate UI state queued: collapsed={len(settings.worldstate_collapsed_sections)}, "
+            f"alerts_enabled={settings.worldstate_alerts.get('enabled', False)}"
+        )
+
+    def handle_worldstate_tray_alert(title: str, body: str) -> None:
+        if state["tray"] is not None:
+            state["tray"].show_message(title, body, duration_ms=5000)
+        _debug_log(f"Worldstate tray alert dispatched: {title} | {body}")
 
     def handle_theme_changed(preset: str, colors: dict) -> None:
         settings.theme_preset = str(preset or "orokin_void")
@@ -2133,6 +2297,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.reset_position_requested.connect(handle_reset_position)
     control_panel.font_size_changed.connect(handle_font_size_changed)
     control_panel.auto_hide_focus_changed.connect(handle_auto_hide_focus_changed)
+    control_panel.relic_auto_ee_log_changed.connect(handle_relic_auto_ee_log_changed)
+    control_panel.relic_auto_delay_changed.connect(handle_relic_auto_delay_changed)
+    control_panel.ee_log_path_changed.connect(handle_ee_log_path_changed)
+    ee_log_watcher.relic_screen_triggered.connect(handle_ee_log_relic_triggered)
+    ee_log_watcher.set_enabled(settings.ee_log_relic_auto_enabled)
+    window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
     control_panel.audio_cue_changed.connect(handle_audio_cue_changed)
     control_panel.audio_test_requested.connect(handle_audio_test)
     control_panel.custom_rare_sound_changed.connect(handle_custom_rare_sound_changed)
@@ -2182,10 +2352,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             settings.hotkey_hide_overlay,
             settings.hotkey_open_panel,
         )
-        window.set_font_size(settings.overlay_font_size)
-        if build_optimizer_dialog is not None:
-            build_optimizer_dialog.set_font_size(settings.overlay_font_size)
+        _apply_global_font_size(settings.overlay_font_size, show_overlay_preview=False)
         window.reset_position()
+        ee_log_watcher.set_capture_delay_ms(settings.ee_log_capture_delay_ms)
+        ee_log_watcher.set_log_path(settings.ee_log_custom_path)
+        ee_log_watcher.set_enabled(settings.ee_log_relic_auto_enabled)
+        window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
         _apply_pending_overlay_theme()
         control_panel.set_export_feedback(I18N.t("panel.factory_reset_done", state["active_lang"]), is_error=False)
         _debug_log("Factory default settings restored (favorite weapon stats & ROIs preserved).")
@@ -2197,6 +2369,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.factory_reset_requested.connect(handle_factory_reset)
     control_panel.theme_changed.connect(handle_theme_changed)
     control_panel.panel_geometry_changed.connect(handle_panel_geometry_changed)
+    control_panel.worldstate_prefs_changed.connect(handle_worldstate_prefs_changed)
+    control_panel.worldstate_state_changed.connect(handle_worldstate_state_changed)
+    control_panel.worldstate_tray_alert_requested.connect(handle_worldstate_tray_alert)
     control_panel.panel_closed.connect(handle_panel_closed)
 
     state["tray"] = TrayManager(
@@ -2213,6 +2388,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         wm_hotkey=settings.hotkey_fetch_wm,
         initial_mode=mode_machine.current_mode,
     )
+    _sync_tray_and_panel()
 
     # Smart Foreground Focus Timer (450ms lightweight poll — switches mode to Standby on leaving Warframe)
     focus_timer = QTimer()
@@ -2287,6 +2463,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     try:
         sys.exit(app.exec())
     finally:
+        ee_log_watcher.stop()
+        control_panel.shutdown()
         _flush_settings_save()
         stop_monitor(reason="shutdown")
         thread_retainer.wait_all(timeout_ms=2500)

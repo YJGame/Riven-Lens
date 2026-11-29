@@ -35,7 +35,13 @@ from PyQt6.QtWidgets import (
 
 from src.evaluator import RivenEvaluator
 from src.i18n import I18N, SUPPORTED_LANGS
-from src.settings_manager import DEFAULT_THEME_PRESET, UserSettings, resolve_theme_colors
+from src.settings_manager import (
+    DEFAULT_THEME_PRESET,
+    UserSettings,
+    clamp_overlay_font_size,
+    resolve_theme_colors,
+    scale_ui_font_px,
+)
 from src.tray_manager import load_app_icon
 
 WEAPON_CLASS_FILTERS: Tuple[str, ...] = (
@@ -84,6 +90,7 @@ class FavoriteStatsDialog(QDialog):
         self._settings = settings
         self._lang = lang if lang in SUPPORTED_LANGS else "en_US"
         self._theme_colors = resolve_theme_colors(settings.theme_preset, settings.theme_colors)
+        self._font_px: int = clamp_overlay_font_size(settings.overlay_font_size)
         self._active_class_filter: str = "all"
         self._weapons_cache: List[Dict[str, str]] = []
         self._weapons_by_key: Dict[str, Dict[str, str]] = {}
@@ -290,6 +297,19 @@ class FavoriteStatsDialog(QDialog):
         pill_checked_fg = _contrast_text_hex(accent)
         item_hover = _blend_hex(bg, border, 0.20)
         item_sel = _blend_hex(bg, border, 0.42)
+        f13 = scale_ui_font_px(13, self._font_px)
+        f12 = scale_ui_font_px(12, self._font_px)
+        title_px = scale_ui_font_px(16, self._font_px)
+        sub_title_px = scale_ui_font_px(14, self._font_px)
+
+        ft = QFont("Microsoft YaHei UI")
+        ft.setPixelSize(title_px)
+        ft.setBold(True)
+        self._lbl_title.setFont(ft)
+        fw = QFont("Microsoft YaHei UI")
+        fw.setPixelSize(sub_title_px)
+        fw.setBold(True)
+        self._lbl_selected_weapon.setFont(fw)
 
         self.setStyleSheet(
             f"""
@@ -297,6 +317,7 @@ class FavoriteStatsDialog(QDialog):
                 background-color: {bg};
                 color: {text};
                 font-family: "Microsoft YaHei UI", "Segoe UI";
+                font-size: {f13}px;
             }}
             QGroupBox {{
                 background-color: {surface};
@@ -304,6 +325,7 @@ class FavoriteStatsDialog(QDialog):
                 border-radius: 10px;
                 margin-top: 12px;
                 padding: 14px 12px 12px 12px;
+                font-size: {f13}px;
                 font-weight: bold;
                 color: {accent};
             }}
@@ -320,7 +342,7 @@ class FavoriteStatsDialog(QDialog):
                 border: 1.5px solid {border_soft};
                 border-radius: 6px;
                 padding: 6px 10px;
-                font-size: 13px;
+                font-size: {f13}px;
             }}
             QLineEdit:focus {{
                 border: 1.5px solid {accent};
@@ -331,7 +353,7 @@ class FavoriteStatsDialog(QDialog):
                 border: 1px solid {border_soft};
                 border-radius: 8px;
                 padding: 4px;
-                font-size: 13px;
+                font-size: {f13}px;
                 outline: none;
             }}
             QListWidget::item {{
@@ -353,6 +375,7 @@ class FavoriteStatsDialog(QDialog):
                 border: 1px solid {border};
                 border-radius: 6px;
                 padding: 6px 14px;
+                font-size: {f13}px;
                 font-weight: bold;
             }}
             QPushButton:hover {{
@@ -377,7 +400,7 @@ class FavoriteStatsDialog(QDialog):
                 border: 1px solid {border_soft};
                 border-radius: 13px;
                 padding: 4px 11px;
-                font-size: 12px;
+                font-size: {f12}px;
                 font-weight: 600;
             }}
             QPushButton#FilterPillBtn:hover {{
@@ -395,7 +418,7 @@ class FavoriteStatsDialog(QDialog):
                 border: 1px solid {_blend_hex(bg, border, 0.30)};
                 border-radius: 6px;
                 padding: 6px 9px;
-                font-size: 12px;
+                font-size: {f12}px;
             }}
             QCheckBox:hover {{
                 border-color: {border};
@@ -443,17 +466,25 @@ class FavoriteStatsDialog(QDialog):
         self._hdr_frame.setStyleSheet(
             f"QFrame {{ background-color: {surface_hdr}; border: 1px solid {border}; border-radius: 10px; }}"
         )
-        self._lbl_title.setStyleSheet(f"color: {accent}; background: transparent;")
-        self._lbl_subtitle.setStyleSheet(f"color: {muted}; font-size: 12px; background: transparent;")
-        self._lbl_weapon_count.setStyleSheet(f"color: {muted}; font-size: 12px;")
-        self._lbl_selected_weapon.setStyleSheet(f"color: {accent}; background: transparent;")
-        self._lbl_selection_summary.setStyleSheet(f"color: {muted}; font-size: 12px;")
+        self._lbl_title.setStyleSheet(
+            f"color: {accent}; font-size: {title_px}px; font-weight: bold; background: transparent;"
+        )
+        self._lbl_subtitle.setStyleSheet(f"color: {muted}; font-size: {f12}px; background: transparent;")
+        self._lbl_weapon_count.setStyleSheet(f"color: {muted}; font-size: {f12}px;")
+        self._lbl_selected_weapon.setStyleSheet(
+            f"color: {accent}; font-size: {sub_title_px}px; font-weight: bold; background: transparent;"
+        )
+        self._lbl_selection_summary.setStyleSheet(f"color: {muted}; font-size: {f12}px;")
         self._stats_container.setStyleSheet(f"background-color: {bg};")
 
     # ---- Public API ----
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         self._theme_colors = resolve_theme_colors("custom", colors)
+        self._apply_stylesheet()
+
+    def set_font_size(self, px: int) -> None:
+        self._font_px = clamp_overlay_font_size(px)
         self._apply_stylesheet()
 
     def set_language(self, lang: str) -> None:
@@ -745,7 +776,8 @@ class FavoriteStatsDialog(QDialog):
 
     def _show_feedback(self, msg: str, *, is_warn: bool = False) -> None:
         color = "#FCD34D" if is_warn else "#6EE7B7"
-        self._lbl_feedback.setStyleSheet(f"color: {color}; font-size: 12px; font-weight: bold;")
+        f12 = scale_ui_font_px(12, self._font_px)
+        self._lbl_feedback.setStyleSheet(f"color: {color}; font-size: {f12}px; font-weight: bold;")
         self._lbl_feedback.setText(msg)
         self._lbl_feedback.show()
 

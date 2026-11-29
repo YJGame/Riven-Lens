@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QIcon, QKeyEvent, QMoveEvent, QPixmap, QResizeEvent, QShowEvent
+from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QMoveEvent, QPixmap, QResizeEvent, QShowEvent
 from PyQt6.QtWidgets import (
     QCheckBox,
     QColorDialog,
@@ -37,6 +37,7 @@ from PyQt6.QtWidgets import (
     QScrollArea,
     QSlider,
     QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -44,6 +45,7 @@ from PyQt6.QtWidgets import (
 from src.audio_cue import validate_wav_file
 from src.data_updater import get_data_dir
 from src.dummy_proof import is_readable_theme_contrast, is_safe_global_hotkey
+from src.ee_log_watcher import inspect_ee_log_status
 from src.hotkey_manager import (
     DEFAULT_EXPORT_HOTKEY,
     DEFAULT_LOCK_HOTKEY,
@@ -59,6 +61,7 @@ from src.roi_manager import (
     format_mode_badge,
 )
 from src.settings_manager import (
+    DEFAULT_EE_LOG_DELAY_MS,
     DEFAULT_PANEL_HEIGHT,
     DEFAULT_PANEL_WIDTH,
     DEFAULT_THEME_PRESET,
@@ -69,14 +72,18 @@ from src.settings_manager import (
     THEME_COLOR_KEYS,
     THEME_PRESET_ORDER,
     THEME_PRESETS,
+    VALID_EE_LOG_DELAYS_MS,
     UserSettings,
     clamp_overlay_font_size,
+    normalize_ee_log_delay_ms,
     normalize_hex_color,
     resolve_theme_colors,
+    scale_ui_font_px,
 )
 from src.tray_manager import load_app_icon
 from src.version_info import APP_BUILD_DATE, DEFAULT_RELEASE_URL, is_newer_build_date
 from src.wm_client import WMMarketReport
+from src.worldstate_tab import WorldstateTabWidget
 
 # Map Qt.Key values to canonical hotkey names accepted by `parse_hotkey_string`
 _QT_KEY_NAMES = {
@@ -207,6 +214,9 @@ class RivenControlPanel(QWidget):
     reset_position_requested = pyqtSignal()
     font_size_changed = pyqtSignal(int)
     auto_hide_focus_changed = pyqtSignal(bool)
+    relic_auto_ee_log_changed = pyqtSignal(bool)
+    relic_auto_delay_changed = pyqtSignal(int)
+    ee_log_path_changed = pyqtSignal(str)
     audio_cue_changed = pyqtSignal(bool)
     audio_test_requested = pyqtSignal()
     custom_rare_sound_changed = pyqtSignal(str)
@@ -220,6 +230,9 @@ class RivenControlPanel(QWidget):
     factory_reset_requested = pyqtSignal()
     first_minimize_to_tray = pyqtSignal()
     open_release_page_requested = pyqtSignal(str)        # release_url
+    worldstate_prefs_changed = pyqtSignal(str, dict)     # (mirror_url, fissure_filters)
+    worldstate_state_changed = pyqtSignal(list, dict)    # (collapsed_sections, alerts_dict)
+    worldstate_tray_alert_requested = pyqtSignal(str, str)  # (title, body)
     theme_changed = pyqtSignal(str, dict)                # (preset_key, colors_dict)
     panel_geometry_changed = pyqtSignal(int, int, int, int)  # x, y, width, height
     panel_closed = pyqtSignal()
@@ -246,6 +259,7 @@ class RivenControlPanel(QWidget):
         self._hotkeys_locked = False
         self._theme_preset = settings.theme_preset
         self._theme_colors = resolve_theme_colors(settings.theme_preset, settings.theme_colors)
+        self._font_px: int = clamp_overlay_font_size(settings.overlay_font_size)
         self._color_btns: dict[str, QPushButton] = {}
         self._geometry_tracking_ready = False
         self._last_saved_geometry: Optional[tuple[int, int, int, int]] = None
@@ -257,12 +271,22 @@ class RivenControlPanel(QWidget):
 
         self.setWindowIcon(load_app_icon())
         self.setMinimumSize(MIN_PANEL_WIDTH, MIN_PANEL_HEIGHT)
-        self._apply_stylesheet()
         self._build_ui()
+        self._apply_stylesheet()
         self.sync_from_settings(settings)
         self.refresh_db_timestamp()
         self.retranslate_ui(initial_ui_lang)
         self._apply_initial_geometry(settings.panel_geometry)
+
+    def _fpx(self, base_px: int = 13) -> int:
+        return scale_ui_font_px(base_px, getattr(self, "_font_px", 13))
+
+    def set_font_size(self, px: int) -> None:
+        """Apply global UI font size across Control Panel and its embedded Live Worldstate tab."""
+        self._font_px = clamp_overlay_font_size(px)
+        self._apply_stylesheet()
+        if hasattr(self, "_worldstate_tab"):
+            self._worldstate_tab.set_font_size(self._font_px)
 
     @staticmethod
     def _blend_hex(c1_hex: str, c2_hex: str, ratio: float) -> str:
@@ -317,6 +341,9 @@ class RivenControlPanel(QWidget):
         drag_checked_pressed = self._blend_hex(drag_checked_bg, "#000000" if drag_checked_fg == "#0B0F19" else "#FFFFFF", 0.10)
         disabled_bg = self._blend_hex(bg, "#FFFFFF", 0.10)
         disabled_fg = self._blend_hex(bg, text, 0.45)
+        f13 = self._fpx(13)
+        f12 = self._fpx(12)
+        f11 = self._fpx(11)
 
         self.setStyleSheet(
             f"""
@@ -324,6 +351,15 @@ class RivenControlPanel(QWidget):
                 background-color: {bg};
                 color: {text};
                 font-family: "Microsoft YaHei UI", "Segoe UI";
+                font-size: {f13}px;
+            }}
+            QLabel#PanelMeta12 {{
+                font-size: {f12}px;
+                font-weight: normal;
+            }}
+            QLabel#PanelHint11 {{
+                font-size: {f11}px;
+                font-weight: normal;
             }}
             QGroupBox {{
                 background-color: {surface};
@@ -331,6 +367,7 @@ class RivenControlPanel(QWidget):
                 border-radius: 10px;
                 margin-top: 12px;
                 padding: 16px 14px 14px 14px;
+                font-size: {f13}px;
                 font-weight: bold;
                 color: {title_text};
             }}
@@ -372,7 +409,7 @@ class RivenControlPanel(QWidget):
                 border: 1.5px solid {border_soft};
                 border-radius: 6px;
                 padding: 5px 10px;
-                font-size: 13px;
+                font-size: {f13}px;
                 font-weight: 600;
             }}
             QLineEdit:focus, QSpinBox:focus {{
@@ -386,10 +423,12 @@ class RivenControlPanel(QWidget):
                 border-radius: 6px;
                 padding: 5px 10px;
                 min-width: 170px;
+                font-size: {f13}px;
             }}
             QComboBox QAbstractItemView {{
                 background-color: {surface};
                 color: {text};
+                font-size: {f13}px;
                 selection-background-color: {btn_bg};
                 selection-color: {btn_fg};
             }}
@@ -399,6 +438,7 @@ class RivenControlPanel(QWidget):
                 border: 1px solid {border};
                 border-radius: 6px;
                 padding: 6px 14px;
+                font-size: {f13}px;
                 font-weight: bold;
             }}
             QPushButton:hover {{
@@ -478,6 +518,7 @@ class RivenControlPanel(QWidget):
             QCheckBox {{
                 spacing: 8px;
                 color: {text};
+                font-size: {f13}px;
             }}
             QCheckBox::indicator {{
                 width: 16px;
@@ -501,21 +542,60 @@ class RivenControlPanel(QWidget):
                 background-color: {accent};
                 border-radius: 4px;
             }}
+            QTabWidget#MainTabs::pane {{
+                border: 1px solid {border_dim};
+                border-radius: 8px;
+                background-color: {bg};
+                top: -1px;
+                padding: 4px;
+            }}
+            QTabWidget#MainTabs > QTabBar::tab {{
+                background-color: {surface};
+                color: {muted_text};
+                border: 1px solid {border_dim};
+                border-bottom: none;
+                border-top-left-radius: 7px;
+                border-top-right-radius: 7px;
+                padding: 7px 16px;
+                margin-right: 4px;
+                font-size: {f13}px;
+                font-weight: 600;
+            }}
+            QTabWidget#MainTabs > QTabBar::tab:hover {{
+                background-color: {sec_hover};
+                color: {text};
+            }}
+            QTabWidget#MainTabs > QTabBar::tab:selected {{
+                background-color: {surface_hdr};
+                color: {accent};
+                border: 1px solid {border};
+                border-bottom: 2px solid {accent};
+            }}
             """
         )
+
+        if hasattr(self, "_worldstate_tab"):
+            self._worldstate_tab.set_theme_colors(colors)
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
                 f"QFrame {{ background-color: {surface_hdr}; border: 1px solid {border}; border-radius: 10px; }}"
             )
         if hasattr(self, "_header_title"):
-            self._header_title.setStyleSheet(f"color: {accent}; background: transparent;")
+            title_px = self._fpx(16)
+            hdr_font = QFont("Microsoft YaHei UI")
+            hdr_font.setPixelSize(title_px)
+            hdr_font.setBold(True)
+            self._header_title.setFont(hdr_font)
+            self._header_title.setStyleSheet(
+                f"color: {accent}; font-size: {title_px}px; font-weight: bold; background: transparent;"
+            )
         if hasattr(self, "_scroll_content"):
             self._scroll_content.setStyleSheet(f"background-color: {bg};")
         readonly_css = (
             f"QLineEdit {{ background-color: {input_bg}; color: {muted_text}; "
             f"border: 1px solid {border_dim}; border-radius: 6px; padding: 5px 10px; "
-            f"font-size: 13px; font-weight: 600; }}"
+            f"font-size: {f13}px; font-weight: 600; }}"
         )
         if hasattr(self, "_inp_hk_export"):
             self._inp_hk_export.setStyleSheet(readonly_css)
@@ -526,7 +606,7 @@ class RivenControlPanel(QWidget):
         if hasattr(self, "_sep_pref_1"):
             self._sep_pref_1.setStyleSheet(f"background-color: {border_dim}; max-height: 1px; margin: 4px 0;")
         if hasattr(self, "_lbl_db_info"):
-            self._lbl_db_info.setStyleSheet(f"color: {muted_text}; font-size: 12px; font-weight: normal;")
+            self._lbl_db_info.setStyleSheet(f"color: {muted_text};")
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
@@ -546,7 +626,8 @@ class RivenControlPanel(QWidget):
         title_col.addWidget(self._header_title)
 
         self._header_status = QLabel("")
-        self._header_status.setStyleSheet("color: #C4B5FD; font-size: 12px; background: transparent;")
+        self._header_status.setObjectName("PanelMeta12")
+        self._header_status.setStyleSheet("color: #C4B5FD; background: transparent;")
         self._header_status.setWordWrap(True)
         title_col.addWidget(self._header_status)
         hdr_lay.addLayout(title_col, stretch=1)
@@ -573,8 +654,9 @@ class RivenControlPanel(QWidget):
         adm_lay.setContentsMargins(10, 6, 10, 6)
         adm_lay.setSpacing(8)
         self._lbl_admin_warn = QLabel("")
+        self._lbl_admin_warn.setObjectName("PanelMeta12")
         self._lbl_admin_warn.setWordWrap(True)
-        self._lbl_admin_warn.setStyleSheet("color: #FDE68A; font-size: 12px; background: transparent; border: none;")
+        self._lbl_admin_warn.setStyleSheet("color: #FDE68A; background: transparent; border: none;")
         adm_lay.addWidget(self._lbl_admin_warn, stretch=1)
         self._btn_relaunch_admin = QPushButton("")
         self._btn_relaunch_admin.setObjectName("AccentBtn")
@@ -595,8 +677,9 @@ class RivenControlPanel(QWidget):
         env_lay.setContentsMargins(10, 5, 10, 5)
         env_lay.setSpacing(8)
         self._lbl_env_status = QLabel("")
+        self._lbl_env_status.setObjectName("PanelHint11")
         self._lbl_env_status.setWordWrap(True)
-        self._lbl_env_status.setStyleSheet("color: #C4B5FD; font-size: 11px; background: transparent; border: none;")
+        self._lbl_env_status.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
         env_lay.addWidget(self._lbl_env_status, stretch=1)
         self._btn_preview_overlay = QPushButton("")
         self._btn_preview_overlay.setObjectName("SecondaryBtn")
@@ -614,8 +697,9 @@ class RivenControlPanel(QWidget):
         ver_lay.setContentsMargins(10, 4, 10, 4)
         ver_lay.setSpacing(8)
         self._lbl_latest_update = QLabel("")
+        self._lbl_latest_update.setObjectName("PanelHint11")
         self._lbl_latest_update.setWordWrap(True)
-        self._lbl_latest_update.setStyleSheet("color: #C4B5FD; font-size: 11px; background: transparent; border: none;")
+        self._lbl_latest_update.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
         ver_lay.addWidget(self._lbl_latest_update, stretch=1)
         self._btn_open_release = QPushButton("")
         self._btn_open_release.setObjectName("AccentBtn")
@@ -626,10 +710,11 @@ class RivenControlPanel(QWidget):
 
         # Gentle 20s zero-detection guidance banner (hidden by default; never interrupts gameplay)
         self._lbl_no_detect_hint = QLabel("")
+        self._lbl_no_detect_hint.setObjectName("PanelHint11")
         self._lbl_no_detect_hint.setWordWrap(True)
         self._lbl_no_detect_hint.setStyleSheet(
             "QLabel { color: #FDE68A; background-color: #2B1F0A; border: 1px solid #F59E0B; "
-            "border-radius: 7px; padding: 6px 10px; font-size: 11px; font-weight: normal; }"
+            "border-radius: 7px; padding: 6px 10px; }"
         )
         self._lbl_no_detect_hint.hide()
         root.addWidget(self._lbl_no_detect_hint)
@@ -646,7 +731,30 @@ class RivenControlPanel(QWidget):
         content_lay.setContentsMargins(2, 4, 8, 12)
         content_lay.setSpacing(22)  # Clear visual breathing space between major sections
         self._scroll_area.setWidget(self._scroll_content)
-        root.addWidget(self._scroll_area, stretch=1)
+
+        # Top-level Tab Container: Tab 0 = Settings & Control, Tab 1 = Live Worldstate
+        self._main_tabs = QTabWidget()
+        self._main_tabs.setObjectName("MainTabs")
+        self._main_tabs.setDocumentMode(False)
+        self._main_tabs.addTab(self._scroll_area, "")
+
+        self._worldstate_tab = WorldstateTabWidget(
+            initial_lang=self._ui_lang,
+            theme_colors=self._theme_colors,
+            mirror_url=self._settings.worldstate_mirror_url,
+            initial_fissure_filters=self._settings.worldstate_fissure_filters,
+            initial_collapsed_sections=self._settings.worldstate_collapsed_sections,
+            initial_alerts=self._settings.worldstate_alerts,
+            font_px=self._font_px,
+            parent=self,
+        )
+        self._worldstate_tab.open_url_requested.connect(self.open_release_page_requested.emit)
+        self._worldstate_tab.preferences_changed.connect(self._on_worldstate_prefs_changed)
+        self._worldstate_tab.state_changed.connect(self._on_worldstate_state_changed)
+        self._worldstate_tab.tray_alert_requested.connect(self.worldstate_tray_alert_requested.emit)
+        self._main_tabs.addTab(self._worldstate_tab, "")
+        self._main_tabs.currentChanged.connect(self._on_main_tab_changed)
+        root.addWidget(self._main_tabs, stretch=1)
 
         # --- Section 1: Global Hotkey Customization ---
         self._grp_hotkeys = QGroupBox("")
@@ -717,8 +825,8 @@ class RivenControlPanel(QWidget):
         hk_outer.addLayout(hk_btn_row)
 
         self._lbl_hk_feedback = QLabel("")
+        self._lbl_hk_feedback.setObjectName("PanelMeta12")
         self._lbl_hk_feedback.setWordWrap(True)
-        self._lbl_hk_feedback.setStyleSheet("font-size: 12px; font-weight: normal;")
         self._lbl_hk_feedback.hide()
         hk_outer.addWidget(self._lbl_hk_feedback)
 
@@ -742,6 +850,7 @@ class RivenControlPanel(QWidget):
         data_lay.addLayout(wm_row)
 
         self._lbl_wm_status = QLabel("")
+        self._lbl_wm_status.setObjectName("PanelMeta12")
         self._lbl_wm_status.setWordWrap(True)
         self._lbl_wm_status.setStyleSheet(
             """
@@ -751,8 +860,6 @@ class RivenControlPanel(QWidget):
                 border-radius: 6px;
                 padding: 7px 10px;
                 color: #BAE6FD;
-                font-size: 12px;
-                font-weight: normal;
             }
             """
         )
@@ -783,8 +890,9 @@ class RivenControlPanel(QWidget):
         data_lay.addLayout(wfsim_row)
 
         self._lbl_wfsim_status = QLabel("")
+        self._lbl_wfsim_status.setObjectName("PanelMeta12")
         self._lbl_wfsim_status.setWordWrap(True)
-        self._lbl_wfsim_status.setStyleSheet("color: #6EE7B7; font-size: 12px; font-weight: normal;")
+        self._lbl_wfsim_status.setStyleSheet("color: #6EE7B7;")
         self._lbl_wfsim_status.hide()
         data_lay.addWidget(self._lbl_wfsim_status)
 
@@ -795,8 +903,9 @@ class RivenControlPanel(QWidget):
         db_row = QHBoxLayout()
         db_row.setSpacing(10)
         self._lbl_db_info = QLabel("")
+        self._lbl_db_info.setObjectName("PanelMeta12")
         self._lbl_db_info.setWordWrap(True)
-        self._lbl_db_info.setStyleSheet("color: #C4B5FD; font-size: 12px; font-weight: normal;")
+        self._lbl_db_info.setStyleSheet("color: #C4B5FD;")
         db_row.addWidget(self._lbl_db_info, stretch=1)
 
         self._btn_update_db = QPushButton("")
@@ -812,8 +921,9 @@ class RivenControlPanel(QWidget):
         data_lay.addWidget(self._db_progress)
 
         self._lbl_db_status = QLabel("")
+        self._lbl_db_status.setObjectName("PanelMeta12")
         self._lbl_db_status.setWordWrap(True)
-        self._lbl_db_status.setStyleSheet("color: #A7F3D0; font-size: 12px; font-weight: normal;")
+        self._lbl_db_status.setStyleSheet("color: #A7F3D0;")
         self._lbl_db_status.hide()
         data_lay.addWidget(self._lbl_db_status)
 
@@ -857,11 +967,12 @@ class RivenControlPanel(QWidget):
 
         # Inline guidance banner shown ONLY while Drag Mode is unlocked
         self._lbl_drag_active_hint = QLabel("")
+        self._lbl_drag_active_hint.setObjectName("PanelHint11")
         self._lbl_drag_active_hint.setWordWrap(True)
         self._lbl_drag_active_hint.setStyleSheet(
             "QLabel { color: #FDE68A; background-color: rgba(245, 158, 11, 28); "
             "border: 1px solid rgba(251, 191, 36, 150); border-radius: 6px; "
-            "padding: 5px 9px; font-size: 11px; font-weight: normal; }"
+            "padding: 5px 9px; }"
         )
         self._lbl_drag_active_hint.hide()
         pref_lay.addWidget(self._lbl_drag_active_hint)
@@ -886,8 +997,9 @@ class RivenControlPanel(QWidget):
         pref_lay.addLayout(qol_btn_row)
 
         self._lbl_export_status = QLabel("")
+        self._lbl_export_status.setObjectName("PanelHint11")
         self._lbl_export_status.setWordWrap(True)
-        self._lbl_export_status.setStyleSheet("color: #6EE7B7; font-size: 11px; font-weight: normal;")
+        self._lbl_export_status.setStyleSheet("color: #6EE7B7;")
         self._lbl_export_status.hide()
         pref_lay.addWidget(self._lbl_export_status)
 
@@ -923,14 +1035,34 @@ class RivenControlPanel(QWidget):
         pref_lay.addLayout(audio_btn_row)
 
         self._lbl_sound_file = QLabel("")
+        self._lbl_sound_file.setObjectName("PanelHint11")
         self._lbl_sound_file.setWordWrap(True)
-        self._lbl_sound_file.setStyleSheet("color: #A78BFA; font-size: 11px; font-weight: normal;")
+        self._lbl_sound_file.setStyleSheet("color: #A78BFA;")
         pref_lay.addWidget(self._lbl_sound_file)
 
         # Smart focus auto-hide checkbox
         self._chk_auto_hide_focus = QCheckBox("")
         self._chk_auto_hide_focus.toggled.connect(self._on_auto_hide_focus_toggled)
         pref_lay.addWidget(self._chk_auto_hide_focus)
+
+        # Optional read-only EE.log Void Relic auto-recognition checkbox + inline settle delay selector
+        relic_auto_row = QHBoxLayout()
+        relic_auto_row.setSpacing(8)
+        self._chk_relic_auto_ee_log = QCheckBox("")
+        self._chk_relic_auto_ee_log.toggled.connect(self._on_relic_auto_ee_log_toggled)
+        relic_auto_row.addWidget(self._chk_relic_auto_ee_log, stretch=1)
+
+        self._lbl_relic_delay = QLabel("")
+        self._lbl_relic_delay.setObjectName("PanelMeta12")
+        relic_auto_row.addWidget(self._lbl_relic_delay)
+
+        self._cmb_relic_delay = QComboBox()
+        self._cmb_relic_delay.setMinimumWidth(112)
+        for ms in VALID_EE_LOG_DELAYS_MS:
+            self._cmb_relic_delay.addItem("", ms)
+        self._cmb_relic_delay.currentIndexChanged.connect(self._on_relic_delay_combo_changed)
+        relic_auto_row.addWidget(self._cmb_relic_delay)
+        pref_lay.addLayout(relic_auto_row)
 
         # Font size slider + spinbox row (10px ~ 24px, default 13px)
         font_row = QHBoxLayout()
@@ -1002,8 +1134,9 @@ class RivenControlPanel(QWidget):
         pref_lay.addLayout(lang_row)
 
         self._lbl_ocr_model_status = QLabel("")
+        self._lbl_ocr_model_status.setObjectName("PanelHint11")
         self._lbl_ocr_model_status.setWordWrap(True)
-        self._lbl_ocr_model_status.setStyleSheet("color: #38BDF8; font-size: 11px; font-weight: normal;")
+        self._lbl_ocr_model_status.setStyleSheet("color: #38BDF8;")
         self._lbl_ocr_model_status.hide()
         pref_lay.addWidget(self._lbl_ocr_model_status)
 
@@ -1039,6 +1172,7 @@ class RivenControlPanel(QWidget):
         self._set_hotkeys_dirty(False)
 
         font_px = clamp_overlay_font_size(settings.overlay_font_size)
+        self._font_px = font_px
         self._slider_font.blockSignals(True)
         self._spin_font.blockSignals(True)
         self._slider_font.setValue(font_px)
@@ -1059,6 +1193,17 @@ class RivenControlPanel(QWidget):
         self._chk_auto_hide_focus.setChecked(settings.auto_hide_on_focus_loss)
         self._chk_auto_hide_focus.blockSignals(False)
 
+        self._chk_relic_auto_ee_log.blockSignals(True)
+        self._chk_relic_auto_ee_log.setChecked(settings.ee_log_relic_auto_enabled)
+        self._chk_relic_auto_ee_log.blockSignals(False)
+
+        self._cmb_relic_delay.blockSignals(True)
+        d_ms = normalize_ee_log_delay_ms(settings.ee_log_capture_delay_ms)
+        d_idx = self._cmb_relic_delay.findData(d_ms)
+        self._cmb_relic_delay.setCurrentIndex(d_idx if d_idx >= 0 else 1)
+        self._cmb_relic_delay.setEnabled(bool(settings.ee_log_relic_auto_enabled))
+        self._cmb_relic_delay.blockSignals(False)
+
         self._chk_audio_cue.blockSignals(True)
         self._chk_audio_cue.setChecked(settings.audio_cue_enabled)
         self._chk_audio_cue.blockSignals(False)
@@ -1075,6 +1220,14 @@ class RivenControlPanel(QWidget):
         self.set_custom_sound_display(settings.custom_rare_sound_path)
         self.set_position_status(settings.overlay_pos_x_ratio, settings.overlay_pos_y_ratio)
         self.refresh_favorite_stats_count()
+        if hasattr(self, "_worldstate_tab"):
+            self._worldstate_tab.set_font_size(self._font_px)
+            self._worldstate_tab.apply_saved_preferences(
+                mirror_url=settings.worldstate_mirror_url,
+                fissure_filters=settings.worldstate_fissure_filters,
+                collapsed_sections=settings.worldstate_collapsed_sections,
+                alerts=settings.worldstate_alerts,
+            )
 
     def refresh_favorite_stats_count(self, count: Optional[int] = None) -> None:
         n = len(self._settings.favorite_weapon_stats) if count is None else max(0, int(count))
@@ -1086,10 +1239,10 @@ class RivenControlPanel(QWidget):
     def set_custom_sound_display(self, path: str, error: str = "") -> None:
         self._settings.custom_rare_sound_path = str(path or "").strip()
         if error:
-            self._lbl_sound_file.setStyleSheet("color: #FCA5A5; font-size: 11px; font-weight: normal;")
+            self._lbl_sound_file.setStyleSheet("color: #FCA5A5;")
             self._lbl_sound_file.setText(I18N.t("panel.audio_invalid_wav", self._ui_lang, err=error))
             return
-        self._lbl_sound_file.setStyleSheet("color: #A78BFA; font-size: 11px; font-weight: normal;")
+        self._lbl_sound_file.setStyleSheet("color: #A78BFA;")
         if self._settings.custom_rare_sound_path:
             name = Path(self._settings.custom_rare_sound_path).name
             self._lbl_sound_file.setText(I18N.t("panel.audio_current_custom", self._ui_lang, name=name))
@@ -1106,7 +1259,7 @@ class RivenControlPanel(QWidget):
 
     def set_export_feedback(self, message: str, is_error: bool = False) -> None:
         color = "#FCD34D" if is_error else "#6EE7B7"
-        self._lbl_export_status.setStyleSheet(f"color: {color}; font-size: 11px; font-weight: normal;")
+        self._lbl_export_status.setStyleSheet(f"color: {color};")
         self._lbl_export_status.setText(message)
         self._lbl_export_status.show()
 
@@ -1114,7 +1267,7 @@ class RivenControlPanel(QWidget):
         if self._lbl_wfsim_status is None:
             return
         color = "#FCD34D" if is_error else "#6EE7B7"
-        self._lbl_wfsim_status.setStyleSheet(f"color: {color}; font-size: 12px; font-weight: normal;")
+        self._lbl_wfsim_status.setStyleSheet(f"color: {color};")
         self._lbl_wfsim_status.setText(message)
         self._lbl_wfsim_status.show()
 
@@ -1149,7 +1302,7 @@ class RivenControlPanel(QWidget):
             self._lbl_ocr_model_status.hide()
             return
         color = "#FCA5A5" if is_error else "#38BDF8"
-        self._lbl_ocr_model_status.setStyleSheet(f"color: {color}; font-size: 11px; font-weight: normal;")
+        self._lbl_ocr_model_status.setStyleSheet(f"color: {color};")
         self._lbl_ocr_model_status.setText(txt)
         self._lbl_ocr_model_status.show()
 
@@ -1171,7 +1324,7 @@ class RivenControlPanel(QWidget):
         lang = self._ui_lang
         if not report.ok:
             msg = "\n".join(report.errors)
-            self._lbl_hk_feedback.setStyleSheet("color: #FCA5A5; font-size: 12px; font-weight: normal;")
+            self._lbl_hk_feedback.setStyleSheet("color: #FCA5A5;")
             self._lbl_hk_feedback.setText(f"⚠ {msg}")
             self._lbl_hk_feedback.show()
             if show_dialog_on_issue:
@@ -1186,13 +1339,13 @@ class RivenControlPanel(QWidget):
 
         if report.conflicts:
             msg = "\n".join(report.conflicts)
-            self._lbl_hk_feedback.setStyleSheet("color: #FCD34D; font-size: 12px; font-weight: normal;")
+            self._lbl_hk_feedback.setStyleSheet("color: #FCD34D;")
             self._lbl_hk_feedback.setText(f"⚠ {msg}")
             self._lbl_hk_feedback.show()
             if show_dialog_on_issue:
                 QMessageBox.warning(self, I18N.t("panel.hk_conflict_title", lang), msg)
         else:
-            self._lbl_hk_feedback.setStyleSheet("color: #6EE7B7; font-size: 12px; font-weight: normal;")
+            self._lbl_hk_feedback.setStyleSheet("color: #6EE7B7;")
             self._lbl_hk_feedback.setText(
                 I18N.t(
                     "panel.hk_saved_ok",
@@ -1215,8 +1368,6 @@ class RivenControlPanel(QWidget):
                 border-radius: 6px;
                 padding: 7px 10px;
                 color: #38BDF8;
-                font-size: 12px;
-                font-weight: normal;
             }
             """
         )
@@ -1278,8 +1429,6 @@ class RivenControlPanel(QWidget):
                 border-radius: 6px;
                 padding: 7px 10px;
                 color: #E0F2FE;
-                font-size: 12px;
-                font-weight: normal;
             }
             """
         )
@@ -1297,8 +1446,6 @@ class RivenControlPanel(QWidget):
                 border-radius: 6px;
                 padding: 7px 10px;
                 color: #FCD34D;
-                font-size: 12px;
-                font-weight: normal;
             }
             """
         )
@@ -1311,7 +1458,7 @@ class RivenControlPanel(QWidget):
         if updating:
             self._db_progress.setRange(0, 0)
             self._db_progress.show()
-            self._lbl_db_status.setStyleSheet("color: #38BDF8; font-size: 12px; font-weight: normal;")
+            self._lbl_db_status.setStyleSheet("color: #38BDF8;")
             self._lbl_db_status.setText(status_text or I18N.t("panel.db_syncing", self._ui_lang))
             self._lbl_db_status.show()
         else:
@@ -1320,7 +1467,7 @@ class RivenControlPanel(QWidget):
             self._db_progress.hide()
             if status_text:
                 color = "#FCA5A5" if is_error else "#6EE7B7"
-                self._lbl_db_status.setStyleSheet(f"color: {color}; font-size: 12px; font-weight: normal;")
+                self._lbl_db_status.setStyleSheet(f"color: {color};")
                 self._lbl_db_status.setText(status_text)
                 self._lbl_db_status.show()
             self.refresh_db_timestamp()
@@ -1343,6 +1490,11 @@ class RivenControlPanel(QWidget):
         self._header_title.setText(hdr_name)
         self._update_header_status()
         self._refresh_latest_update_ui()
+        if hasattr(self, "_main_tabs"):
+            self._main_tabs.setTabText(0, I18N.t("panel.tab_settings", lang))
+            self._main_tabs.setTabText(1, I18N.t("panel.tab_worldstate", lang))
+        if hasattr(self, "_worldstate_tab"):
+            self._worldstate_tab.set_language(lang)
 
         self._grp_hotkeys.setTitle(I18N.t("panel.sec_hotkeys", lang))
         self._lbl_hk_toggle.setText(I18N.t("panel.hk_toggle_label", lang))
@@ -1401,6 +1553,15 @@ class RivenControlPanel(QWidget):
         self._btn_user_manual.setText(I18N.t("panel.user_manual_btn", lang))
         self.set_hotkeys_locked_ui(self._hotkeys_locked)
         self._chk_auto_hide_focus.setText(I18N.t("panel.auto_hide_focus_chk", lang))
+        self._chk_relic_auto_ee_log.setText(I18N.t("panel.relic_auto_ee_log_chk", lang))
+        self._chk_relic_auto_ee_log.setToolTip(I18N.t("panel.relic_auto_ee_log_tip", lang))
+        self._lbl_relic_delay.setText(I18N.t("panel.relic_auto_delay_label", lang))
+        self._cmb_relic_delay.blockSignals(True)
+        for i in range(self._cmb_relic_delay.count()):
+            ms = self._cmb_relic_delay.itemData(i)
+            if isinstance(ms, int):
+                self._cmb_relic_delay.setItemText(i, I18N.t(f"panel.relic_auto_delay_{ms}", lang))
+        self._cmb_relic_delay.blockSignals(False)
         self._chk_audio_cue.setText(I18N.t("panel.audio_cue_chk", lang))
         self._btn_audio_test.setText(I18N.t("panel.audio_test_btn", lang))
         self._btn_replace_sound.setText(I18N.t("panel.audio_replace_btn", lang))
@@ -1458,43 +1619,44 @@ class RivenControlPanel(QWidget):
         lang = self._ui_lang
         self._btn_open_release.setText(I18N.t("panel.latest_update_download_btn", lang))
         if not self._latest_update_checked:
-            self._lbl_latest_update.setStyleSheet("color: #C4B5FD; font-size: 11px; background: transparent; border: none;")
+            self._lbl_latest_update.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
             self._lbl_latest_update.setText(I18N.t("panel.latest_update_checking", lang))
             self._btn_open_release.hide()
             return
         if not self._latest_update_date:
-            self._lbl_latest_update.setStyleSheet("color: #94A3B8; font-size: 11px; background: transparent; border: none;")
+            self._lbl_latest_update.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
             self._lbl_latest_update.setText(I18N.t("panel.latest_update_offline", lang))
             self._btn_open_release.hide()
             return
         if is_newer_build_date(self._latest_update_date, APP_BUILD_DATE):
-            self._lbl_latest_update.setStyleSheet("color: #FFD166; font-size: 11px; font-weight: bold; background: transparent; border: none;")
+            self._lbl_latest_update.setStyleSheet("color: #FFD166; font-weight: bold; background: transparent; border: none;")
             self._lbl_latest_update.setText(I18N.t("panel.latest_update_available", lang, date=self._latest_update_date))
             self._btn_open_release.show()
         else:
-            self._lbl_latest_update.setStyleSheet("color: #6EE7B7; font-size: 11px; background: transparent; border: none;")
+            self._lbl_latest_update.setStyleSheet("color: #6EE7B7; background: transparent; border: none;")
             self._lbl_latest_update.setText(I18N.t("panel.latest_update_up_to_date", lang, date=self._latest_update_date))
             self._btn_open_release.hide()
 
     def _update_header_status(self) -> None:
         lang = self._ui_lang
         f9_key = self._settings.hotkey_fetch_wm or "F9"
+        relic_auto = bool(getattr(self._settings, "ee_log_relic_auto_enabled", False))
         self._cmb_mode.blockSignals(True)
         for i, m in enumerate(MODE_CYCLE_ORDER):
-            self._cmb_mode.setItemText(i, format_mode_badge(m, lang, f9_key=f9_key))
+            self._cmb_mode.setItemText(i, format_mode_badge(m, lang, f9_key=f9_key, relic_auto=relic_auto))
         idx = self._cmb_mode.findData(self._current_mode)
         if idx >= 0:
             self._cmb_mode.setCurrentIndex(idx)
         self._cmb_mode.blockSignals(False)
 
-        mode_txt = format_mode_badge(self._current_mode, lang, f9_key=f9_key)
+        mode_txt = format_mode_badge(self._current_mode, lang, f9_key=f9_key, relic_auto=relic_auto)
         if self._current_mode != MODE_PAUSED:
             self._header_status.setText(I18N.t("panel.status_on", lang, mode=mode_txt))
-            self._header_status.setStyleSheet("color: #6EE7B7; font-size: 12px; background: transparent;")
+            self._header_status.setStyleSheet("color: #6EE7B7; background: transparent;")
             self._btn_quick_toggle.setText(I18N.t("panel.btn_pause_monitor", lang))
         else:
             self._header_status.setText(I18N.t("panel.status_off", lang, mode=mode_txt))
-            self._header_status.setStyleSheet("color: #C4B5FD; font-size: 12px; background: transparent;")
+            self._header_status.setStyleSheet("color: #C4B5FD; background: transparent;")
             self._btn_quick_toggle.setText(I18N.t("panel.btn_start_monitor", lang))
 
     def _apply_initial_geometry(self, saved_geom: Optional[list[int]]) -> None:
@@ -1555,6 +1717,30 @@ class RivenControlPanel(QWidget):
         if self._geometry_tracking_ready and self.isVisible():
             self._geo_save_timer.start()
 
+    def _on_main_tab_changed(self, index: int) -> None:
+        if not hasattr(self, "_worldstate_tab"):
+            return
+        if int(index) == 1:
+            self._worldstate_tab.activate_tab()
+        else:
+            self._worldstate_tab.deactivate_tab()
+
+    def _on_worldstate_prefs_changed(self, mirror_url: str, fissure_filters: dict) -> None:
+        self._settings.worldstate_mirror_url = str(mirror_url or "").strip()
+        self._settings.worldstate_fissure_filters = dict(fissure_filters or {})
+        self.worldstate_prefs_changed.emit(
+            self._settings.worldstate_mirror_url,
+            dict(self._settings.worldstate_fissure_filters),
+        )
+
+    def _on_worldstate_state_changed(self, collapsed_sections: list, alerts_dict: dict) -> None:
+        self._settings.worldstate_collapsed_sections = list(collapsed_sections or [])
+        self._settings.worldstate_alerts = dict(alerts_dict or {})
+        self.worldstate_state_changed.emit(
+            list(self._settings.worldstate_collapsed_sections),
+            dict(self._settings.worldstate_alerts),
+        )
+
     def show_and_activate(self) -> None:
         self.refresh_db_timestamp()
         # If user left unapplied hotkey edits before hiding, sync back to real active hotkeys so UI never lies
@@ -1568,9 +1754,25 @@ class RivenControlPanel(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+        if hasattr(self, "_main_tabs") and self._main_tabs.currentIndex() == 1:
+            self._worldstate_tab.activate_tab()
+
+    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
+        super().hideEvent(event)
+        if hasattr(self, "_worldstate_tab"):
+            self._worldstate_tab.deactivate_tab()
+
+    def shutdown(self) -> None:
+        """Stop all background timers and detach/wait child workers cleanly before app exit."""
+        if self._geo_save_timer.isActive():
+            self._geo_save_timer.stop()
+        if hasattr(self, "_worldstate_tab"):
+            self._worldstate_tab.shutdown()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Hide to system tray, save current window size/position, and re-lock overlay click-through."""
+        if hasattr(self, "_worldstate_tab"):
+            self._worldstate_tab.deactivate_tab()
         if self._geo_save_timer.isActive():
             self._geo_save_timer.stop()
         if self._geometry_tracking_ready:
@@ -1597,12 +1799,12 @@ class RivenControlPanel(QWidget):
 
     def _mark_hotkeys_dirty(self, _val: str = "") -> None:
         self._set_hotkeys_dirty(True)
-        self._lbl_hk_feedback.setStyleSheet("color: #FCD34D; font-size: 12px; font-weight: normal;")
+        self._lbl_hk_feedback.setStyleSheet("color: #FCD34D;")
         self._lbl_hk_feedback.setText(I18N.t("panel.hk_unsaved_hint", self._ui_lang))
         self._lbl_hk_feedback.show()
 
     def _on_unsafe_hotkey_rejected(self, reason: str) -> None:
-        self._lbl_hk_feedback.setStyleSheet("color: #FCA5A5; font-size: 12px; font-weight: normal;")
+        self._lbl_hk_feedback.setStyleSheet("color: #FCA5A5;")
         self._lbl_hk_feedback.setText(f"⚠ {reason}")
         self._lbl_hk_feedback.show()
 
@@ -1683,6 +1885,58 @@ class RivenControlPanel(QWidget):
 
     def _on_auto_hide_focus_toggled(self, checked: bool) -> None:
         self.auto_hide_focus_changed.emit(bool(checked))
+
+    def _on_relic_auto_ee_log_toggled(self, checked: bool) -> None:
+        enabled = bool(checked)
+        self._settings.ee_log_relic_auto_enabled = enabled
+        self._cmb_relic_delay.setEnabled(enabled)
+        self._update_header_status()
+        self.relic_auto_ee_log_changed.emit(enabled)
+        if enabled and self.isVisible():
+            self._show_ee_log_status_dialog()
+
+    def _on_relic_delay_combo_changed(self, idx: int) -> None:
+        ms = self._cmb_relic_delay.itemData(idx)
+        if isinstance(ms, int):
+            self._settings.ee_log_capture_delay_ms = normalize_ee_log_delay_ms(ms)
+            self.relic_auto_delay_changed.emit(self._settings.ee_log_capture_delay_ms)
+
+    def _show_ee_log_status_dialog(self) -> None:
+        """Popup a clean dialog checking EE.log availability when user enables Auto Relic Scan."""
+        lang = self._ui_lang
+        status = inspect_ee_log_status(self._settings.ee_log_custom_path)
+        box = QMessageBox(self)
+        box.setWindowTitle(I18N.t("panel.ee_log_dialog_title", lang))
+        if status.exists:
+            box.setIcon(QMessageBox.Icon.Information)
+            age_str = f"{status.age_minutes:.0f}" if status.age_minutes is not None else "0"
+            box.setText(
+                I18N.t(
+                    "panel.ee_log_found_msg",
+                    lang,
+                    path=str(status.path),
+                    modified=status.modified_str,
+                    age=age_str,
+                )
+            )
+        else:
+            box.setIcon(QMessageBox.Icon.Warning)
+            box.setText(I18N.t("panel.ee_log_missing_msg", lang, path=str(status.path)))
+        btn_pick = box.addButton(I18N.t("panel.ee_log_pick_btn", lang), QMessageBox.ButtonRole.ActionRole)
+        btn_ok = box.addButton(I18N.t("panel.ee_log_ok_btn", lang), QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(btn_ok)
+        box.exec()
+        if box.clickedButton() == btn_pick:
+            start_dir = str(status.path.parent) if status.path.parent.is_dir() else ""
+            picked, _ = QFileDialog.getOpenFileName(
+                self,
+                I18N.t("panel.ee_log_browse_title", lang),
+                start_dir,
+                "Warframe Log (EE.log);;Log Files (*.log);;All Files (*.*)",
+            )
+            if picked:
+                self._settings.ee_log_custom_path = picked.strip()
+                self.ee_log_path_changed.emit(self._settings.ee_log_custom_path)
 
     def _on_audio_cue_toggled(self, checked: bool) -> None:
         self.audio_cue_changed.emit(bool(checked))

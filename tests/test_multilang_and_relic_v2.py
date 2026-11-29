@@ -415,7 +415,7 @@ class TestMultilangAndRelicV2(unittest.TestCase):
 
             win.show_manual_mode_standby(MODE_RELIC_REWARDS)
             self.assertTrue(win.is_compact_pill)
-            self.assertEqual(win._pill_label.text(), "遗物F9抓取")
+            self.assertEqual(win._pill_label.text(), "核桃·手动抓取 (F9)")
         finally:
             win.close()
 
