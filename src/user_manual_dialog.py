@@ -182,20 +182,18 @@ def render_user_manual_html(
         </div>
 
         <div class="card">
-          <h3>🎯 4 大工作模式（按 <span class="kbd">{hk_t}</span> 循环切换）</h3>
+          <h3>🎯 2 大工作模式（按 <span class="kbd">{hk_t}</span> 循环切换）</h3>
           <ul>
-            <li><b>模式 1 · 单张紫卡（自动识别）</b>：悬停/查看紫卡自动评分评级；连续 4 次检测不到有效紫卡自动折叠为待命胶囊。</li>
-            <li><b>模式 2 · 洗卡双卡对比（自动识别）</b>：左右对比新旧词条差异；2正1负 / 3正1负中出现 ≥90% 可熔接词条时自动列出官方复合词条组合；新卡出现无锁定 S 级正词条或正收益负词条触发提示音，≥98% 顶级词条触发流光边框。</li>
-            <li><b>模式 3 · 聊天链接紫卡（按 <span class="kbd">{hk_w}</span> 识别）</b>：打开聊天紫卡后按 <span class="kbd">{hk_w}</span> 识别并自动拉取 Warframe.market 精准参考价，退出页面自动收起。</li>
-            <li><b>模式 4 · 开核桃比价（按 <span class="kbd">{hk_w}</span> 识别）</b>：虚空遗物 4 选 1 界面按 <span class="kbd">{hk_w}</span>，卡片上方显示横向 4 列极简比价条（金色首选徽章 / 银色次选徽章 · 白金均价 · 杜卡德金币 · 已入库锁头图标）。</li>
+            <li><b>模式 1 · 紫卡识别（单卡 / 洗卡双卡 / 聊天紫卡合一）</b>：切入后保持零占用待命，按下 <span class="kbd">{hk_w}</span> 启动实时自动侦测，自动识别单卡、双卡洗卡对比与聊天紫卡；洗卡 2正1负 / 3正1负中出现 ≥90% 可熔接词条自动弹出复合配方，新卡无锁定 S 级核心词条触发提示音，≥98% 触发流光边框。识别出紫卡后再次按 <span class="kbd">{hk_w}</span> 可查 Warframe.market 实时价格与 Top10 高价词条；按 <span class="kbd">{hk_h}</span> 停止侦测回到待命。</li>
+            <li><b>模式 2 · 开核桃比价（按 <span class="kbd">{hk_w}</span> 识别）</b>：虚空遗物 4 选 1 界面按 <span class="kbd">{hk_w}</span>，立即显示旋转工作反馈并在卡片上方弹出横向 4 列比价条（金色首选 / 银色次选 · 白金均价 · 杜卡德 · 已入库图标）。</li>
           </ul>
         </div>
 
         <div class="card">
           <h3>⌨️ 快捷键一览</h3>
           <table>
-            <tr><td class="keycol"><span class="kbd">{hk_t}</span></td><td>轮询切换工作模式（单卡 → 双卡 → 聊天 → 遗物 → 暂停）</td></tr>
-            <tr><td class="keycol"><span class="kbd">{hk_w}</span></td><td>单卡/双卡下查询 WM 价格；聊天紫卡/开核桃下触发识别</td></tr>
+            <tr><td class="keycol"><span class="kbd">{hk_t}</span></td><td>轮询切换工作模式（紫卡识别 → 开核桃比价 → 暂停）</td></tr>
+            <tr><td class="keycol"><span class="kbd">{hk_w}</span></td><td>紫卡模式下：首次按下启动自动侦测，识别后再按查 WM 价格；开核桃模式下触发比价</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_h}</span></td><td>收起悬浮窗为待命胶囊（保留当前模式）</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_p}</span></td><td>呼出 / 隐藏设置与控制面板（可在设置中自定义）</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_s}</span></td><td>导出紫卡精美展示图 PNG 并复制到剪贴板</td></tr>

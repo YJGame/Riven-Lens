@@ -166,6 +166,19 @@ def _parse_pos_pair(value: Any) -> Optional[List[float]]:
     return [rx, ry]
 
 
+def _parse_size_pair(value: Any) -> Optional[List[float]]:
+    """Parse persisted `[width_ratio, height_ratio]` (`height_ratio == 0.0` means auto-height)."""
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return None
+    rw = _parse_ratio(value[0])
+    rh = _parse_ratio(value[1])
+    if rw is None or rh is None or rw < 0.08 or rw > 0.98:
+        return None
+    if rh > 0.95:
+        rh = 0.95
+    return [rw, rh]
+
+
 def _parse_favorite_weapon_stats(value: Any) -> Dict[str, Dict[str, List[str]]]:
     """Sanitize persisted per-weapon user favorite stats `{weapon_key: {positives: [...], negatives: [...]}}`."""
     if not isinstance(value, dict):
@@ -214,6 +227,10 @@ class UserSettings:
     wm_pos: Optional[List[float]] = None
     synergy_pos: Optional[List[float]] = None
     relic_pos: Optional[List[float]] = None
+    riven_size: Optional[List[float]] = None
+    wm_size: Optional[List[float]] = None
+    synergy_size: Optional[List[float]] = None
+    relic_size: Optional[List[float]] = None
     overlay_font_size: int = DEFAULT_OVERLAY_FONT_PX
     auto_collapse_seconds: int = 0
     miss_collapse_count: int = DEFAULT_MISS_COLLAPSE_COUNT
@@ -268,6 +285,22 @@ class UserSettings:
                 self.overlay_pos_x_ratio = cx
                 self.overlay_pos_y_ratio = cy
 
+    def get_window_size(self, key: str) -> Tuple[Optional[float], Optional[float]]:
+        pair = getattr(self, f"{key}_size", None)
+        if isinstance(pair, (list, tuple)) and len(pair) == 2:
+            return float(pair[0]), float(pair[1])
+        return None, None
+
+    def set_window_size(self, key: str, rw: Optional[float], rh: Optional[float]) -> None:
+        if key not in WINDOW_POS_KEYS:
+            return
+        if rw is None:
+            setattr(self, f"{key}_size", None)
+            return
+        cw = max(0.08, min(0.98, round(float(rw), 5)))
+        ch = 0.0 if rh is None else max(0.0, min(0.95, round(float(rh), 5)))
+        setattr(self, f"{key}_size", [cw, ch])
+
     def reset_all_positions(self) -> None:
         self.overlay_pos_x_ratio = None
         self.overlay_pos_y_ratio = None
@@ -275,6 +308,10 @@ class UserSettings:
         self.wm_pos = None
         self.synergy_pos = None
         self.relic_pos = None
+        self.riven_size = None
+        self.wm_size = None
+        self.synergy_size = None
+        self.relic_size = None
 
     def get_weapon_favorite_stats(self, weapon_name: str) -> Optional[Dict[str, List[str]]]:
         key = (weapon_name or "").strip()
@@ -350,6 +387,10 @@ class UserSettings:
             wm_pos=_parse_pos_pair(raw.get("wm_pos")),
             synergy_pos=_parse_pos_pair(raw.get("synergy_pos")),
             relic_pos=_parse_pos_pair(raw.get("relic_pos")),
+            riven_size=_parse_size_pair(raw.get("riven_size")),
+            wm_size=_parse_size_pair(raw.get("wm_size")),
+            synergy_size=_parse_size_pair(raw.get("synergy_size")),
+            relic_size=_parse_size_pair(raw.get("relic_size")),
             overlay_font_size=clamp_overlay_font_size(
                 raw.get("overlay_font_size", DEFAULT_OVERLAY_FONT_PX)
             ),

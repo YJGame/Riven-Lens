@@ -51,6 +51,7 @@ from src.roi_manager import (
     MODE_CHAT_RIVEN,
     MODE_RELIC_REWARDS,
     MODE_REROLL,
+    MODE_RIVEN_UNIFIED,
     ROIManager,
 )
 
@@ -475,6 +476,7 @@ class AutoOCRModeDebouncer(QObject):
 class ManualCaptureWorker(QThread):
     """One-shot F9 capture worker for `chat_riven` & `relic_rewards` (0% background CPU)."""
 
+    ocr_started = pyqtSignal(int, str)                  # req_id, work_mode (fired right after capture, before OCR)
     chat_riven_ready = pyqtSignal(int, object, float)   # req_id, List[EvaluatedRivenCard], elapsed_ms
     relic_ready = pyqtSignal(int, object, float)        # req_id, List[RelicRewardMatch], elapsed_ms
     failed = pyqtSignal(int, str)
@@ -516,6 +518,8 @@ class ManualCaptureWorker(QThread):
             ratios_map = meta.get("region_ratios") if isinstance(meta, dict) else None
             if isinstance(ratios_map, dict) and self.work_mode in ratios_map:
                 self.captured_anchor_ratios = ratios_map[self.work_mode]
+            # Notify UI right AFTER screenshot capture so working spinner never contaminates the captured ROI!
+            self.ocr_started.emit(self.req_id, self.work_mode)
             if self.work_mode == MODE_CHAT_RIVEN:
                 img = crops.get("chat_riven")
                 if img is None:
@@ -764,7 +768,8 @@ class RivenFrameDeduplicator:
           - `"hold_transition"`: Unrecognizable, incomplete, or pending debounce frame -> keep current UI intact.
           - `"waiting"`: Sustained completely empty screen (only when `hold_on_unrecognized=False`).
         """
-        if self.work_mode == MODE_REROLL:
+        is_unified_dual = self.work_mode == MODE_RIVEN_UNIFIED and len(parsed_pairs) == 2
+        if self.work_mode == MODE_REROLL or is_unified_dual:
             if len(parsed_pairs) == 2:
                 left_r, left_e = parsed_pairs[0]
                 right_r, right_e = parsed_pairs[1]
@@ -797,8 +802,10 @@ class RivenFrameDeduplicator:
                             return "hold_transition"
 
                     self._pending_reroll_sig = None
+                    self._pending_single_sig = None
                     self._pending_hits = 0
                     self.last_rendered_reroll_signature = reroll_sig
+                    self.last_rendered_single_signature = None
                     self._showing_waiting = False
                     return "emit"
 
@@ -817,7 +824,7 @@ class RivenFrameDeduplicator:
                     return "waiting"
             return "hold_transition"
 
-        # Single Riven auto-OCR mode
+        # Single / Chat / Unified 1-card Riven auto-OCR mode
         if len(parsed_pairs) >= 1:
             r, e = parsed_pairs[0]
             if is_complete_riven_frame(r, e, min_stats=self.min_stats):
@@ -846,33 +853,43 @@ class RivenFrameDeduplicator:
                         return "hold_transition"
 
                 self._pending_single_sig = None
+                self._pending_reroll_sig = None
                 self._pending_hits = 0
                 self.last_rendered_single_signature = single_sig
+                self.last_rendered_reroll_signature = None
                 self._showing_waiting = False
                 return "emit"
 
         self._pending_single_sig = None
+        self._pending_reroll_sig = None
         self._pending_hits = 0
         if self.hold_on_unrecognized or (
-            self.last_rendered_single_signature is not None and self._has_partial_riven_signal(parsed_pairs)
+            (self.last_rendered_single_signature is not None or self.last_rendered_reroll_signature is not None)
+            and self._has_partial_riven_signal(parsed_pairs)
         ):
             return "hold_transition"
 
         self._consecutive_empty += 1
         if self._consecutive_empty >= self.miss_debounce:
-            if self.last_rendered_single_signature is not None or not self._showing_waiting:
+            if (
+                self.last_rendered_single_signature is not None
+                or self.last_rendered_reroll_signature is not None
+                or not self._showing_waiting
+            ):
                 self.last_rendered_single_signature = None
+                self.last_rendered_reroll_signature = None
                 self._showing_waiting = True
                 return "waiting"
         return "hold_transition"
 
 
 class MonitorWorker(QThread):
-    """Low-overhead periodic monitor running ONLY for auto-OCR modes (`single_riven` / `reroll`)."""
+    """Low-overhead periodic monitor running for unified/auto-OCR Riven modes."""
 
+    scan_started = pyqtSignal(int)                               # session_id (fired right after first capture)
     cards_updated = pyqtSignal(int, str, object, object, float)  # session_id, layout_label, cards, comparison, elapsed_ms
-    waiting_for_riven = pyqtSignal(int, str)  # session_id, message
-    failed = pyqtSignal(int, str)  # session_id, error_msg
+    waiting_for_riven = pyqtSignal(int, str)                     # session_id, message
+    failed = pyqtSignal(int, str)                                # session_id, error_msg
 
     def __init__(
         self,
@@ -921,6 +938,7 @@ class MonitorWorker(QThread):
             f"miss_debounce={self.miss_debounce})"
         )
         prev_sig: Optional[np.ndarray] = None
+        first_tick = True
         deduplicator = RivenFrameDeduplicator(
             work_mode=self.work_mode,
             miss_debounce=max(2, self.miss_debounce),
@@ -930,6 +948,31 @@ class MonitorWorker(QThread):
             hold_on_unrecognized=False,
         )
 
+        def _eval_one_crop(box_key: str, lbl: str, crop_img: np.ndarray) -> Tuple[EvaluatedRivenCard, RivenData, RivenEvaluation]:
+            sub_debug = str(Path(self.debug_dir) / box_key) if self.debug_dir else None
+            ocr_res = self.ocr.recognize(
+                crop_img,
+                fallback_to_raw=self.fallback_to_raw,
+                debug_dir=sub_debug,
+            )
+            riven_data = self.parser.parse(ocr_res.lines)
+            eval_data = self.evaluator.evaluate(
+                riven_data, disposition_override=self.disposition_override
+            )
+            self._log(
+                f"OCR+Eval [{self.work_mode}/{lbl}]: valid={riven_data.is_valid}, "
+                f"lines={len(ocr_res.lines)}, weapon={eval_data.weapon_name}, "
+                f"grade={eval_data.overall_grade}, stats={len(riven_data.positive_stats)}+{len(riven_data.negative_stats)}-"
+                + (f", err={riven_data.validation_error}" if not riven_data.is_valid and riven_data.validation_error else "")
+            )
+            card = EvaluatedRivenCard(
+                label=lbl,
+                riven=riven_data,
+                evaluation=eval_data,
+                avg_confidence=ocr_res.avg_confidence,
+            )
+            return card, riven_data, eval_data
+
         try:
             while not self._stop_event.is_set():
                 tick_start = time.perf_counter()
@@ -937,9 +980,11 @@ class MonitorWorker(QThread):
                 curr_sig: Optional[np.ndarray] = None
 
                 try:
-                    crops, _meta = self.capturer.capture_mode_regions(
+                    crops, meta = self.capturer.capture_mode_regions(
                         self.work_mode, roi_manager=self.roi_manager
                     )
+                    if first_tick and not self._stop_event.is_set():
+                        self.scan_started.emit(self.session_id)
                     curr_sig = extract_crops_change_signature(crops)
 
                     confirming_miss = deduplicator.has_pending_empty_miss
@@ -955,51 +1000,93 @@ class MonitorWorker(QThread):
                         t_ocr = time.perf_counter()
                         evaluated_cards: List[EvaluatedRivenCard] = []
                         parsed_pairs: List[Tuple[RivenData, RivenEvaluation]] = []
+                        layout_label = "单卡识别"
 
-                        if self.work_mode == MODE_REROLL:
-                            layout_label = "洗卡双卡对比"
-                            box_pairs = [("[当前]", "reroll_left"), ("[新循环]", "reroll_right")]
+                        if self.work_mode == MODE_RIVEN_UNIFIED:
+                            ratios_map = meta.get("region_ratios") if isinstance(meta, dict) else {}
+                            same_single_right = (
+                                isinstance(ratios_map, dict)
+                                and ratios_map.get("single_riven") is not None
+                                and ratios_map.get("single_riven") == ratios_map.get("reroll_right")
+                            )
+                            rr_res: Optional[Tuple[EvaluatedRivenCard, RivenData, RivenEvaluation]] = None
+                            rr_crop = crops.get("reroll_right")
+                            if rr_crop is not None and not self._stop_event.is_set():
+                                rr_res = _eval_one_crop("reroll_right", "[新循环]", rr_crop)
+
+                            rr_complete = bool(
+                                rr_res is not None and is_complete_riven_frame(rr_res[1], rr_res[2], min_stats=2)
+                            )
+
+                            # 1. Dual reroll check: if right card is valid, inspect left card too
+                            if rr_complete and not self._stop_event.is_set():
+                                rl_crop = crops.get("reroll_left")
+                                if rl_crop is not None:
+                                    rl_res = _eval_one_crop("reroll_left", "[当前]", rl_crop)
+                                    if is_complete_riven_frame(rl_res[1], rl_res[2], min_stats=2):
+                                        layout_label = "洗卡双卡对比"
+                                        evaluated_cards = [rl_res[0], rr_res[0]]
+                                        parsed_pairs = [(rl_res[1], rl_res[2]), (rr_res[1], rr_res[2])]
+
+                            # 2. Single card check (reuse reroll_right result when boxes are identical!)
+                            if not evaluated_cards and not self._stop_event.is_set():
+                                if same_single_right and rr_complete and rr_res is not None:
+                                    layout_label = "单卡识别"
+                                    single_card = EvaluatedRivenCard(
+                                        label="当前紫卡",
+                                        riven=rr_res[1],
+                                        evaluation=rr_res[2],
+                                        avg_confidence=rr_res[0].avg_confidence,
+                                    )
+                                    evaluated_cards = [single_card]
+                                    parsed_pairs = [(rr_res[1], rr_res[2])]
+                                elif not same_single_right:
+                                    sr_crop = crops.get("single_riven")
+                                    if sr_crop is not None:
+                                        sr_res = _eval_one_crop("single_riven", "当前紫卡", sr_crop)
+                                        if is_complete_riven_frame(sr_res[1], sr_res[2], min_stats=2):
+                                            layout_label = "单卡识别"
+                                            evaluated_cards = [sr_res[0]]
+                                            parsed_pairs = [(sr_res[1], sr_res[2])]
+
+                            # 3. Chat link Riven check (only if neither dual nor single matched)
+                            if not evaluated_cards and not self._stop_event.is_set():
+                                ch_crop = crops.get("chat_riven")
+                                if ch_crop is not None:
+                                    ch_res = _eval_one_crop("chat_riven", "聊天链接紫卡", ch_crop)
+                                    if is_complete_riven_frame(ch_res[1], ch_res[2], min_stats=2):
+                                        layout_label = "聊天链接紫卡"
+                                        evaluated_cards = [ch_res[0]]
+                                        parsed_pairs = [(ch_res[1], ch_res[2])]
+                                    elif rr_res is not None:
+                                        parsed_pairs = [(rr_res[1], rr_res[2]), (ch_res[1], ch_res[2])]
+                                    else:
+                                        parsed_pairs = [(ch_res[1], ch_res[2])]
                         else:
-                            layout_label = "单卡识别"
-                            box_pairs = [("当前紫卡", "single_riven")]
+                            if self.work_mode == MODE_REROLL:
+                                layout_label = "洗卡双卡对比"
+                                box_pairs = [("[当前]", "reroll_left"), ("[新循环]", "reroll_right")]
+                            else:
+                                layout_label = "单卡识别"
+                                box_pairs = [("当前紫卡", "single_riven")]
 
-                        for lbl, box_key in box_pairs:
-                            if self._stop_event.is_set():
-                                break
-                            crop_img = crops.get(box_key)
-                            if crop_img is None:
-                                continue
-                            sub_debug = str(Path(self.debug_dir) / box_key) if self.debug_dir else None
-                            ocr_res = self.ocr.recognize(
-                                crop_img,
-                                fallback_to_raw=self.fallback_to_raw,
-                                debug_dir=sub_debug,
-                            )
-                            if self._stop_event.is_set():
-                                break
-                            riven_data = self.parser.parse(ocr_res.lines)
-                            eval_data = self.evaluator.evaluate(
-                                riven_data, disposition_override=self.disposition_override
-                            )
-                            self._log(
-                                f"OCR+Eval [{self.work_mode}/{lbl}]: valid={riven_data.is_valid}, "
-                                f"lines={len(ocr_res.lines)}, weapon={eval_data.weapon_name}, "
-                                f"grade={eval_data.overall_grade}, stats={len(riven_data.positive_stats)}+{len(riven_data.negative_stats)}-"
-                                + (f", err={riven_data.validation_error}" if not riven_data.is_valid and riven_data.validation_error else "")
-                            )
-                            evaluated_cards.append(
-                                EvaluatedRivenCard(
-                                    label=lbl,
-                                    riven=riven_data,
-                                    evaluation=eval_data,
-                                    avg_confidence=ocr_res.avg_confidence,
-                                )
-                            )
-                            parsed_pairs.append((riven_data, eval_data))
+                            for lbl, box_key in box_pairs:
+                                if self._stop_event.is_set():
+                                    break
+                                crop_img = crops.get(box_key)
+                                if crop_img is None:
+                                    continue
+                                c_obj, r_obj, e_obj = _eval_one_crop(box_key, lbl, crop_img)
+                                if self._stop_event.is_set():
+                                    break
+                                evaluated_cards.append(c_obj)
+                                parsed_pairs.append((r_obj, e_obj))
 
                         total_ms = (time.perf_counter() - t_ocr) * 1000.0
                         prev_sig = curr_sig
                         curr_sig = None
+                        was_first = first_tick
+                        first_tick = False
 
                         if not self._stop_event.is_set():
                             decision = deduplicator.process_frame(parsed_pairs)
@@ -1019,7 +1106,7 @@ class MonitorWorker(QThread):
                                     comp,
                                     total_ms,
                                 )
-                            elif decision == "waiting":
+                            elif decision == "waiting" or (was_first and not evaluated_cards):
                                 self.waiting_for_riven.emit(
                                     self.session_id,
                                     "● 自动监控中，等待紫卡画面...",

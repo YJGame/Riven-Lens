@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
-from PyQt6.QtCore import QPoint, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QMouseEvent, QPainter, QPen
 from PyQt6.QtWidgets import (
     QFrame,
@@ -33,10 +33,15 @@ from PyQt6.QtWidgets import (
 )
 
 from src.companion_overlays import (
+    RESIZE_MARGIN_PX,
     DraggableOverlayBase,
     RelicRewardsOverlayWindow,
     RerollSynergyPopupWindow,
     WMPriceOverlayWindow,
+    WorkingSpinnerWidget,
+    cursor_for_resize_edges,
+    detect_resize_edges,
+    draw_resize_corner_grips,
     snap_window_position,
 )
 from src.evaluator import (
@@ -59,6 +64,7 @@ from src.roi_manager import (
     MODE_PAUSED,
     MODE_RELIC_REWARDS,
     MODE_REROLL,
+    MODE_RIVEN_UNIFIED,
     MODE_SINGLE_RIVEN,
     format_mode_badge,
     format_mode_short,
@@ -989,10 +995,11 @@ class SingleRivenCardWidget(QFrame):
 
 
 class RivenOverlayWindow(QWidget):
-    """Frameless, always-on-top HUD overlay coordinating 4 independent draggable windows."""
+    """Frameless, always-on-top HUD overlay coordinating 4 independent draggable & resizable windows."""
 
     position_changed = pyqtSignal(float, float)             # legacy main window (rx, ry)
     window_position_changed = pyqtSignal(str, float, float) # (window_key, rx, ry) for all 4 windows
+    window_size_changed = pyqtSignal(str, float, float)     # (window_key, rw, rh) for all 4 windows
 
     def __init__(
         self,
@@ -1009,6 +1016,10 @@ class RivenOverlayWindow(QWidget):
         wm_pos: Optional[tuple[Optional[float], Optional[float]]] = None,
         synergy_pos: Optional[tuple[Optional[float], Optional[float]]] = None,
         relic_pos: Optional[tuple[Optional[float], Optional[float]]] = None,
+        riven_size: Optional[tuple[Optional[float], Optional[float]]] = None,
+        wm_size: Optional[tuple[Optional[float], Optional[float]]] = None,
+        synergy_size: Optional[tuple[Optional[float], Optional[float]]] = None,
+        relic_size: Optional[tuple[Optional[float], Optional[float]]] = None,
         auto_collapse_seconds: int = 5,
         theme_colors: Optional[Dict[str, str]] = None,
         wm_top10_cache_path: Optional[str | Path] = None,
@@ -1017,8 +1028,13 @@ class RivenOverlayWindow(QWidget):
         self._click_through = click_through
         self._drag_unlocked = False
         self._dragging = False
+        self._resizing_edges: str = ""
+        self._resize_start_global = QPoint(0, 0)
+        self._resize_start_geo = QRect()
         self._drag_offset = QPoint(0, 0)
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self.setMouseTracking(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 
         self._margin_x = margin_x
         self._margin_y = margin_y
@@ -1029,8 +1045,12 @@ class RivenOverlayWindow(QWidget):
         self._font_size_px = clamp_overlay_font_size(font_size_px)
         self._pos_x_ratio = pos_x_ratio
         self._pos_y_ratio = pos_y_ratio
+        riv_rw, riv_rh = riven_size if riven_size is not None else (None, None)
+        self._size_w_ratio: Optional[float] = riv_rw
+        self._size_h_ratio: Optional[float] = riv_rh if (riv_rh is not None and riv_rh > 0.0) else None
         self._work_mode = MODE_PAUSED
         self._pending_debounce = False
+        self._riven_detect_active = False
         self._auto_collapse_seconds = normalize_collapse_seconds(auto_collapse_seconds)
         self._is_compact_pill = False
         self._f9_page_hold = False
@@ -1056,19 +1076,25 @@ class RivenOverlayWindow(QWidget):
             load_wm_top10_cache(self._wm_top10_cache_path) if self._wm_top10_cache_path is not None else {}
         )
         self._active_card_widgets: List[SingleRivenCardWidget] = []
+        self._f9_working_spinner: Optional[WorkingSpinnerWidget] = None
         self._drag_preview_dual: bool = False
 
         wm_rx, wm_ry = wm_pos if wm_pos is not None else (None, None)
         syn_rx, syn_ry = synergy_pos if synergy_pos is not None else (None, None)
         rel_rx, rel_ry = relic_pos if relic_pos is not None else (None, None)
+        wm_rw, wm_rh = wm_size if wm_size is not None else (None, None)
+        syn_rw, syn_rh = synergy_size if synergy_size is not None else (None, None)
+        rel_rw, rel_rh = relic_size if relic_size is not None else (None, None)
 
-        # Independent draggable companion overlay windows (each saves its own screen ratio)
+        # Independent draggable & resizable companion overlay windows
         self.wm_window = WMPriceOverlayWindow(
             click_through=click_through,
             lang=lang,
             font_size_px=self._font_size_px,
             pos_x_ratio=wm_rx,
             pos_y_ratio=wm_ry,
+            width_ratio=wm_rw,
+            height_ratio=wm_rh,
             theme_colors=self._theme_colors,
         )
         self.synergy_window = RerollSynergyPopupWindow(
@@ -1077,6 +1103,8 @@ class RivenOverlayWindow(QWidget):
             font_size_px=self._font_size_px,
             pos_x_ratio=syn_rx,
             pos_y_ratio=syn_ry,
+            width_ratio=syn_rw,
+            height_ratio=syn_rh,
             theme_colors=self._theme_colors,
         )
         self.relic_window = RelicRewardsOverlayWindow(
@@ -1085,10 +1113,13 @@ class RivenOverlayWindow(QWidget):
             font_size_px=self._font_size_px,
             pos_x_ratio=rel_rx,
             pos_y_ratio=rel_ry,
+            width_ratio=rel_rw,
+            height_ratio=rel_rh,
             theme_colors=self._theme_colors,
         )
         for companion in (self.wm_window, self.synergy_window, self.relic_window):
             companion.window_position_changed.connect(self.window_position_changed.emit)
+            companion.window_size_changed.connect(self.window_size_changed.emit)
             companion.set_snap_siblings_provider(
                 lambda c=companion: [w.frameGeometry() for w in self.all_overlay_windows if w is not c and w.isVisible()]
             )
@@ -1170,6 +1201,13 @@ class RivenOverlayWindow(QWidget):
             txt = I18N.t("pill_locked", lang)
             border = "#F59E0B"
             fg = "#FDE68A"
+        elif self._work_mode == MODE_RIVEN_UNIFIED:
+            if self._riven_detect_active:
+                txt = I18N.t("pill_riven_active", lang, toggle=self._hk_toggle, wm=self._hk_wm)
+            else:
+                txt = I18N.t("pill_riven_standby", lang, toggle=self._hk_toggle, wm=self._hk_wm)
+            border = get_mode_accent_color(MODE_RIVEN_UNIFIED)
+            fg = "#FDE68A" if self._riven_detect_active else "#E9D5FF"
         elif self._work_mode == MODE_SINGLE_RIVEN:
             txt = I18N.t("pill_single", lang, toggle=self._hk_toggle, wm=self._hk_wm)
             border = get_mode_accent_color(MODE_SINGLE_RIVEN)
@@ -1374,9 +1412,18 @@ class RivenOverlayWindow(QWidget):
         self._drag_banner.setText(self._fmt_hk("drag_banner", self._lang))
         self._refresh_mode_badge()
 
-    def set_work_mode(self, mode: str, pending_debounce: bool = False) -> None:
+    def set_work_mode(
+        self,
+        mode: str,
+        pending_debounce: bool = False,
+        detect_active: Optional[bool] = None,
+    ) -> None:
         self._work_mode = mode
         self._pending_debounce = bool(pending_debounce)
+        if detect_active is not None:
+            self._riven_detect_active = bool(detect_active)
+        elif mode != MODE_RIVEN_UNIFIED:
+            self._riven_detect_active = False
         self._refresh_mode_badge()
 
     def _refresh_mode_badge(self) -> None:
@@ -1385,7 +1432,12 @@ class RivenOverlayWindow(QWidget):
             self._mode_badge.hide()
             return
         accent = "#FBBF24" if self._pending_debounce else get_mode_accent_color(self._work_mode)
-        if self._pending_debounce and self._work_mode == MODE_SINGLE_RIVEN:
+        if self._work_mode == MODE_RIVEN_UNIFIED:
+            if self._riven_detect_active:
+                txt = I18N.t("active_badge_riven_unified", self._lang)
+            else:
+                txt = I18N.t("standby_badge_riven_unified", self._lang, wm=self._hk_wm)
+        elif self._pending_debounce and self._work_mode == MODE_SINGLE_RIVEN:
             txt = I18N.t("debounce_badge_single", self._lang)
         elif self._pending_debounce and self._work_mode == MODE_REROLL:
             txt = I18N.t("debounce_badge_reroll", self._lang)
@@ -1427,9 +1479,23 @@ class RivenOverlayWindow(QWidget):
     def reset_position(self) -> None:
         self._pos_x_ratio = None
         self._pos_y_ratio = None
+        self._size_w_ratio = None
+        self._size_h_ratio = None
         if self.isVisible():
-            self.apply_position()
-            self.force_topmost()
+            if self._display_mode == "preview":
+                self.show_preview_card(dual=self._drag_preview_dual)
+            elif self._display_mode == "cards" and self._last_cards:
+                self.update_cards(
+                    self._last_cards,
+                    elapsed_ms=self._last_elapsed_ms,
+                    layout_label=self._last_layout_label,
+                    comparison=self._last_comparison,
+                    lang=self._lang,
+                    force_redraw=True,
+                )
+            else:
+                self.apply_position()
+                self.force_topmost()
         if self._drag_unlocked:
             self.relic_window._anchor_ratios = None
         for companion in (self.wm_window, self.synergy_window, self.relic_window):
@@ -1681,6 +1747,7 @@ class RivenOverlayWindow(QWidget):
 
         self._shell_frame = QFrame()
         self._shell_frame.setObjectName("OverlayShell")
+        self._shell_frame.setMouseTracking(True)
         self._shell_frame.setStyleSheet(
             """
             QFrame#OverlayShell {
@@ -1801,9 +1868,16 @@ class RivenOverlayWindow(QWidget):
         self._footer.setFont(_make_px_font(fam, note_px))
 
     def _compute_card_widths(self, card_count: int) -> tuple[int, int]:
-        """Scale card width smoothly with font size while keeping inside screen width."""
+        """Scale card width smoothly with saved custom width or font size while keeping inside screen width."""
         screen = self.screen()
         avail_w = screen.availableGeometry().width() if screen is not None else 1920
+        if self._size_w_ratio is not None:
+            per_custom = int(round(self._size_w_ratio * avail_w))
+            if card_count >= 2:
+                per_w = max(240, min(per_custom, (avail_w - 68) // 2))
+            else:
+                per_w = max(260, min(per_custom, avail_w - 48))
+            return per_w, per_w
         scale = self._font_size_px / float(DEFAULT_OVERLAY_FONT_PX)
         if card_count >= 2:
             raw_max = int(round((350 if avail_w < 1500 else 410) * scale))
@@ -1817,6 +1891,9 @@ class RivenOverlayWindow(QWidget):
 
     def _clear_cards(self) -> None:
         self._compare_banner.hide()
+        if self._f9_working_spinner is not None:
+            self._f9_working_spinner.stop()
+            self._f9_working_spinner = None
         for cw in self._active_card_widgets:
             cw.stop_rec_rotation()
         self._active_card_widgets.clear()
@@ -1827,6 +1904,53 @@ class RivenOverlayWindow(QWidget):
                 widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
+
+    def show_f9_working(
+        self,
+        mode: str,
+        anchor_ratios: Optional[tuple[float, float, float, float]] = None,
+    ) -> None:
+        """Show immediate animated Warframe working feedback right after F9 screenshot capture."""
+        if mode == MODE_RELIC_REWARDS:
+            self._collapse_timer.stop()
+            self.relic_window.show_relic_loading(anchor_ratios=anchor_ratios)
+            return
+
+        # Chat Riven (or generic manual F9 capture): show sleek spinner card on main overlay
+        self._last_rendered_signature = None
+        self._display_mode = "working"
+        self.expand_from_pill(restart_timer=False)
+        self._clear_cards()
+        lang = self._lang
+        bg = hex_to_rgba(self._theme_colors["bg"], 236)
+        border = self._theme_colors["border"]
+        box = QFrame()
+        box.setObjectName("F9WorkingCard")
+        box.setStyleSheet(
+            f"""
+            QFrame#F9WorkingCard {{
+                background-color: {bg};
+                border: 1.5px solid {border};
+                border-radius: 10px;
+            }}
+            """
+        )
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(14, 10, 16, 10)
+        lay.setSpacing(10)
+        spinner = WorkingSpinnerWidget(size_px=max(20, self._font_size_px + 7))
+        self._f9_working_spinner = spinner
+        lay.addWidget(spinner)
+        lbl_key = "f9_working_riven" if mode == MODE_RIVEN_UNIFIED else "f9_working_chat"
+        lbl = QLabel(I18N.t(lbl_key, lang))
+        lbl.setFont(_make_px_font(_ui_font_family(lang), self._font_size_px, QFont.Weight.DemiBold))
+        lbl.setStyleSheet("color: #F8FAFC; background: transparent; border: none;")
+        lay.addWidget(lbl)
+        self._cards_row.addWidget(box)
+        spinner.start()
+        self._footer.hide()
+        self.apply_position()
+        self.force_topmost()
 
     def _lookup_wm_top10(self, weapon_name: str = "", weapon_slug: str = "") -> tuple[List[str], List[str]]:
         for key in ((weapon_slug or "").strip().lower(), (weapon_name or "").strip().lower()):
@@ -2300,10 +2424,51 @@ class RivenOverlayWindow(QWidget):
         ry = max(0.0, min(1.0, round((self.y() - geo.top()) / float(h), 5)))
         return rx, ry
 
-    # ---- Mouse drag handling (active ONLY while `_drag_unlocked` is True) ----
+    # ---- Mouse drag & edge-resize handling (active ONLY while `_drag_unlocked` is True) ----
+
+    def event(self, ev) -> bool:
+        if (
+            self._drag_unlocked
+            and not self._dragging
+            and not self._resizing_edges
+            and ev.type() == QEvent.Type.HoverMove
+        ):
+            edges = detect_resize_edges(ev.position().toPoint(), self.rect(), RESIZE_MARGIN_PX)
+            self.setCursor(cursor_for_resize_edges(edges))
+        return super().event(ev)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        if self._drag_unlocked:
+            painter = QPainter(self)
+            draw_resize_corner_grips(painter, self.rect(), self._theme_colors.get("accent", "#FFD166"))
+            painter.end()
+
+    def _apply_live_resize_px(self, total_w: int, total_h: Optional[int] = None) -> None:
+        n_cards = max(1, len(self._active_card_widgets))
+        pad_w = 16 if self._drag_unlocked else 0
+        gap_w = 10 * (n_cards - 1)
+        per_w = max(240, (int(total_w) - pad_w - gap_w) // n_cards)
+        for cw in self._active_card_widgets:
+            cw.setMinimumWidth(per_w)
+            cw.setMaximumWidth(per_w)
+            if total_h is not None:
+                overhead = 54 if self._drag_unlocked else 16
+                cw.setMinimumHeight(max(120, int(total_h) - overhead))
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         if self._drag_unlocked and event.button() == Qt.MouseButton.LeftButton:
+            pos = event.position().toPoint()
+            edges = detect_resize_edges(pos, self.rect(), RESIZE_MARGIN_PX)
+            if edges:
+                self._resizing_edges = edges
+                self._dragging = False
+                self._resize_start_global = event.globalPosition().toPoint()
+                self._resize_start_geo = QRect(self.frameGeometry())
+                self.setCursor(cursor_for_resize_edges(edges))
+                event.accept()
+                return
+            self._resizing_edges = ""
             self._dragging = True
             self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
@@ -2312,6 +2477,48 @@ class RivenOverlayWindow(QWidget):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self._drag_unlocked and self._resizing_edges and (event.buttons() & Qt.MouseButton.LeftButton):
+            cur = event.globalPosition().toPoint()
+            dx = cur.x() - self._resize_start_global.x()
+            dy = cur.y() - self._resize_start_global.y()
+            g = QRect(self._resize_start_geo)
+            screen = self.screen()
+            avail = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+            n_cards = max(1, len(self._active_card_widgets))
+            min_w = 520 if n_cards >= 2 else 280
+            max_w = avail.width() - 24
+            min_h = 180
+            max_h = avail.height() - 24
+
+            new_left, new_right = g.left(), g.right()
+            new_top, new_bottom = g.top(), g.bottom()
+
+            if "r" in self._resizing_edges:
+                new_right = g.left() + max(min_w, min(g.width() + dx, max_w)) - 1
+            elif "l" in self._resizing_edges:
+                w_clamped = max(min_w, min(g.width() - dx, max_w))
+                new_left = g.right() - w_clamped + 1
+
+            resized_v = ("t" in self._resizing_edges) or ("b" in self._resizing_edges)
+            if "b" in self._resizing_edges:
+                new_bottom = g.top() + max(min_h, min(g.height() + dy, max_h)) - 1
+            elif "t" in self._resizing_edges:
+                h_clamped = max(min_h, min(g.height() - dy, max_h))
+                new_top = g.bottom() - h_clamped + 1
+
+            new_w = max(min_w, new_right - new_left + 1)
+            new_h = max(min_h, new_bottom - new_top + 1) if resized_v else None
+            self._apply_live_resize_px(new_w, new_h)
+            self._root.activate()
+            self._outer.activate()
+            self.adjustSize()
+            final_h = max(new_h, self.sizeHint().height()) if new_h is not None else self.sizeHint().height()
+            self.resize(new_w, final_h)
+            cx, cy = self._clamp_to_screen(new_left, new_top)
+            self.move(cx, cy)
+            event.accept()
+            return
+
         if self._drag_unlocked and self._dragging and (event.buttons() & Qt.MouseButton.LeftButton):
             target = event.globalPosition().toPoint() - self._drag_offset
             screen = self.screen()
@@ -2330,9 +2537,42 @@ class RivenOverlayWindow(QWidget):
             self.move(cx, cy)
             event.accept()
             return
+
+        if self._drag_unlocked and not (event.buttons() & Qt.MouseButton.LeftButton):
+            edges = detect_resize_edges(event.position().toPoint(), self.rect(), RESIZE_MARGIN_PX)
+            self.setCursor(cursor_for_resize_edges(edges))
+            return
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self._drag_unlocked and self._resizing_edges and event.button() == Qt.MouseButton.LeftButton:
+            edges = self._resizing_edges
+            self._resizing_edges = ""
+            screen = self.screen()
+            geo = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+            n_cards = max(1, len(self._active_card_widgets))
+            pad_w = 16 if self._drag_unlocked else 0
+            gap_w = 10 * (n_cards - 1)
+            per_w = max(240, (self.width() - pad_w - gap_w) // n_cards)
+            rw = max(0.08, min(0.98, round(per_w / float(max(1, geo.width())), 5)))
+            resized_v = ("t" in edges) or ("b" in edges)
+            rh = (
+                max(0.05, min(0.95, round(self.height() / float(max(1, geo.height())), 5)))
+                if resized_v
+                else float(self._size_h_ratio or 0.0)
+            )
+            self._size_w_ratio = rw
+            self._size_h_ratio = rh if rh > 0.0 else None
+            self.window_size_changed.emit("riven", rw, rh)
+            rx, ry = self._compute_current_ratios()
+            self._pos_x_ratio = rx
+            self._pos_y_ratio = ry
+            self.position_changed.emit(rx, ry)
+            self.window_position_changed.emit("riven", rx, ry)
+            self.setCursor(cursor_for_resize_edges(detect_resize_edges(event.position().toPoint(), self.rect(), RESIZE_MARGIN_PX)))
+            event.accept()
+            return
+
         if self._drag_unlocked and self._dragging and event.button() == Qt.MouseButton.LeftButton:
             self._dragging = False
             self.setCursor(Qt.CursorShape.OpenHandCursor)

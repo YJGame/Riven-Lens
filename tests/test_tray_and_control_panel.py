@@ -224,7 +224,9 @@ class TestTrayAndControlPanel(unittest.TestCase):
         panel._cmb_lang.setCurrentIndex(en_idx)  # en_US
         self.assertEqual(lang_events, ["en_US"])
         panel.retranslate_ui("en_US")
-        self.assertEqual(panel.windowTitle(), "Riven Lens")
+        from src.version_info import APP_BUILD_DATE
+
+        self.assertEqual(panel.windowTitle(), f"Riven Lens ({APP_BUILD_DATE})")
 
         panel._chk_start_monitor.setChecked(True)
         self.assertEqual(start_events, [True])

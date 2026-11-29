@@ -484,6 +484,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         MODE_PAUSED,
         MODE_RELIC_REWARDS,
         MODE_REROLL,
+        MODE_RIVEN_UNIFIED,
         MODE_SINGLE_RIVEN,
         ROI_MANAGER,
         ModeStateMachine,
@@ -494,6 +495,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     from src.build_optimizer_dialog import BuildOptimizerDialog
     from src.favorite_stats_dialog import FavoriteStatsDialog
     from src.user_manual_dialog import UserManualDialog
+    from src.version_info import fetch_latest_update_date
     from src.wfsim_bridge import build_wfsim_url
     from src.wayland_support import (
         WaylandIPCServer,
@@ -518,6 +520,16 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 f"prime={res.get('prime_status')} ({res.get('prime_count')} items)"
             )
             self.sync_finished.emit(res)
+
+    class VersionCheckWorker(QThread):
+        """Lightweight startup thread fetching the latest published update date (never blocks UI)."""
+
+        checked = pyqtSignal(object, str)  # (Optional[str], release_url)
+
+        def run(self) -> None:
+            latest_date, release_url = fetch_latest_update_date(timeout=5)
+            _debug_log(f"Remote latest update date check -> date={latest_date!r}, url={release_url}")
+            self.checked.emit(latest_date, release_url)
 
     class WMFetchWorker(QThread):
         """On-demand background thread invoked strictly by F9 / Control Panel to query Warframe.market."""
@@ -665,6 +677,10 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         wm_pos=settings.get_window_pos("wm"),
         synergy_pos=settings.get_window_pos("synergy"),
         relic_pos=settings.get_window_pos("relic"),
+        riven_size=settings.get_window_size("riven"),
+        wm_size=settings.get_window_size("wm"),
+        synergy_size=settings.get_window_size("synergy"),
+        relic_size=settings.get_window_size("relic"),
         auto_collapse_seconds=0,
         theme_colors=settings.theme_colors,
         wm_top10_cache_path=DEFAULT_WM_TOP10_CACHE_PATH,
@@ -773,6 +789,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     state = {
         "monitoring": False,
+        "riven_detect_active": False,
         "session_id": 0,
         "worker": None,
         "manual_req_id": 0,
@@ -986,6 +1003,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         if no_detect_hint_timer.isActive():
             no_detect_hint_timer.stop()
         control_panel.set_no_detect_hint(False)
+        state["riven_detect_active"] = False
         state["session_id"] += 1  # Invalidate any in-flight MonitorWorker signals
         worker = state["worker"]
         state["worker"] = None
@@ -1010,14 +1028,17 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         if was_active:
             _debug_log(f"Work mode -> PAUSED (reason={reason})")
 
-    def _start_auto_ocr_worker(target_mode: str) -> None:
-        """Actually launch MonitorWorker after the 2-second mode-switch debounce completes."""
+    def _start_auto_ocr_worker(target_mode: str, *, show_waiting_pill: bool = True) -> None:
+        """Launch MonitorWorker for auto/unified Riven detection."""
         if mode_machine.current_mode != target_mode or not mode_machine.is_auto_ocr(target_mode):
             return
         sid = state["session_id"]
-        window.set_work_mode(target_mode, pending_debounce=False)
-        window.show_monitoring_waiting(keep_pill_if_collapsed=True)
-        _debug_log(f"2s debounce elapsed -> starting MonitorWorker(mode={target_mode}, session={sid})")
+        is_unified = target_mode == MODE_RIVEN_UNIFIED
+        state["riven_detect_active"] = is_unified
+        window.set_work_mode(target_mode, pending_debounce=False, detect_active=is_unified)
+        if show_waiting_pill:
+            window.show_monitoring_waiting(keep_pill_if_collapsed=True)
+        _debug_log(f"Starting MonitorWorker(mode={target_mode}, session={sid})")
 
         worker = MonitorWorker(
             session_id=sid,
@@ -1035,6 +1056,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             miss_debounce=max(2, int(args.miss_debounce or settings.miss_collapse_count)),
             logger=_debug_log,
         )
+
+        def on_scan_started(session_id: int) -> None:
+            if not mode_machine.is_auto_ocr() or session_id != state["session_id"]:
+                return
+            if is_unified and not show_waiting_pill:
+                window.show_f9_working(MODE_RIVEN_UNIFIED)
 
         def on_cards(
             session_id: int,
@@ -1061,6 +1088,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 return
             window.show_error(err)
 
+        worker.scan_started.connect(on_scan_started)
         worker.cards_updated.connect(on_cards)
         worker.waiting_for_riven.connect(on_waiting)
         worker.failed.connect(on_fail)
@@ -1177,21 +1205,22 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             f"Work mode switched -> {new_mode} ({format_mode_badge(new_mode, 'zh_CN', settings.hotkey_fetch_wm)}) [source={source}]"
         )
 
-        # Modes 3 & 4: ZERO background OCR — wait quietly for explicit F9 capture trigger!
-        if mode_machine.is_manual_f9_capture(new_mode):
-            window.set_work_mode(new_mode, pending_debounce=False)
+        # Unified Riven mode (Single/Dual/Chat) & Manual F9 modes: ZERO background OCR until user presses F9!
+        if new_mode == MODE_RIVEN_UNIFIED or mode_machine.is_manual_f9_capture(new_mode):
+            state["riven_detect_active"] = False
+            window.set_work_mode(new_mode, pending_debounce=False, detect_active=False)
             window.show_manual_mode_standby(new_mode)
             _sync_esc_timer()
             return
 
-        # Modes 1 & 2 (`single_riven` / `reroll`): arm 2.0-second debounce timer before launching OCR!
+        # Legacy direct single/reroll mode fallback (if invoked directly)
         window.show_debounce_waiting(new_mode)
         _sync_esc_timer()
         auto_ocr_debouncer.schedule(new_mode)
         _debug_log(f"Armed 2.0s debounce timer for {new_mode} (prevents wasted OCR on rapid F8 cycling).")
 
     def start_monitor() -> None:
-        set_work_mode(MODE_SINGLE_RIVEN, source="LaunchPref")
+        set_work_mode(MODE_RIVEN_UNIFIED, source="LaunchPref")
 
     def handle_language_change(new_mode: str, persist: bool = True) -> None:
         if new_mode not in LANG_MODES:
@@ -1369,12 +1398,23 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                     anchor_ratios=anchor_ratios,
                 )
 
+        def on_manual_ocr_started(rid: int, started_mode: str) -> None:
+            if rid != state["manual_req_id"] or mode_machine.current_mode != work_mode:
+                return
+            window.show_f9_working(
+                started_mode,
+                anchor_ratios=m_worker.captured_anchor_ratios,
+            )
+
         def on_manual_fail(rid: int, err: str) -> None:
             if rid != state["manual_req_id"] or mode_machine.current_mode != work_mode:
                 return
             _stop_f9_page_watcher(release_hold=True)
+            if work_mode == MODE_RELIC_REWARDS:
+                window.relic_window.clear_relic()
             window.show_error(err)
 
+        m_worker.ocr_started.connect(on_manual_ocr_started)
         m_worker.chat_riven_ready.connect(on_chat_ready)
         m_worker.relic_ready.connect(on_relic_ready)
         m_worker.failed.connect(on_manual_fail)
@@ -1385,7 +1425,22 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     def handle_f9_trigger(source: str) -> None:
         """Differentiated F9 dispatcher based on active work mode."""
         action = mode_machine.f9_action_type()
-        if action == "capture_chat_riven":
+        if action == "riven_detect_or_wm":
+            if not state["riven_detect_active"] or not QThreadRetainer.is_running(state["worker"]):
+                # First F9 press in Unified Riven mode arms & launches live auto-detection (Single/Dual/Chat)
+                _stop_auto_worker_only()
+                state["last_rendered_signature"] = None
+                _start_auto_ocr_worker(MODE_RIVEN_UNIFIED, show_waiting_pill=False)
+                _debug_log(f"Unified Riven auto-detection armed & started via {settings.hotkey_fetch_wm} (source={source})")
+            elif state["last_cards"]:
+                # Already auto-detecting and a Riven card is recognized -> pull WM market price & Top-10 stats!
+                handle_fetch_wm(source)
+            else:
+                # Already auto-detecting but no card yet -> pulse fresh immediate scan with working spinner
+                _stop_auto_worker_only()
+                state["last_rendered_signature"] = None
+                _start_auto_ocr_worker(MODE_RIVEN_UNIFIED, show_waiting_pill=False)
+        elif action == "capture_chat_riven":
             handle_manual_f9_capture(MODE_CHAT_RIVEN, source)
         elif action == "capture_relic_rewards":
             handle_manual_f9_capture(MODE_RELIC_REWARDS, source)
@@ -1401,7 +1456,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         control_panel.hide()
         hotkey_manager.unregister_all()
 
-        init_cal_mode = prev_mode if prev_mode != MODE_PAUSED else MODE_SINGLE_RIVEN
+        init_cal_mode = prev_mode if prev_mode not in (MODE_PAUSED, MODE_RIVEN_UNIFIED) else MODE_SINGLE_RIVEN
         cal = RegionCalibratorOverlay(
             roi_manager=roi_manager,
             capturer=capturer,
@@ -1678,7 +1733,15 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             return
 
         # Shrink into compact standby pill WITHOUT exiting the active work mode!
+        # In Unified Riven mode, pressing ESC also disarms auto-detection back to 0% CPU standby until next F9.
         _stop_f9_page_watcher(release_hold=False)
+        if cur_mode == MODE_RIVEN_UNIFIED and state["riven_detect_active"]:
+            _stop_auto_worker_only()
+            state["last_rendered_signature"] = None
+            window.set_work_mode(MODE_RIVEN_UNIFIED, pending_debounce=False, detect_active=False)
+            window.enter_standby_pill()
+            _sync_esc_timer()
+            return
         if mode_machine.is_manual_f9_capture(cur_mode):
             state["last_rendered_signature"] = None
 
@@ -1711,6 +1774,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             control_panel.set_position_status(settings.overlay_pos_x_ratio, settings.overlay_pos_y_ratio)
         _debug_log(
             f"Saved independent overlay position [{win_key}]: x_ratio={rx:.4f}, y_ratio={ry:.4f}"
+        )
+
+    def handle_window_size_changed(win_key: str, rw: float, rh: float) -> None:
+        settings.set_window_size(win_key, rw, rh)
+        save_user_settings(settings)
+        _debug_log(
+            f"Saved independent overlay size [{win_key}]: w_ratio={rw:.4f}, h_ratio={rh:.4f}"
         )
 
     def handle_reset_position() -> None:
@@ -2042,6 +2112,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _debug_log(f"Initial hotkey registration had errors: {init_report.errors}")
 
     window.window_position_changed.connect(handle_window_position_changed)
+    window.window_size_changed.connect(handle_window_size_changed)
+    control_panel.open_release_page_requested.connect(_safe_open_url)
+
+    # Silently check remote latest update date in background
+    ver_worker = VersionCheckWorker()
+    ver_worker.checked.connect(control_panel.set_latest_update_info)
+    thread_retainer.track(ver_worker)
+    ver_worker.start()
     control_panel.hotkeys_all_apply_requested.connect(handle_apply_hotkeys)
     control_panel.wm_fetch_requested.connect(lambda q: handle_fetch_wm("ControlPanel", manual_weapon=q))
     control_panel.open_wm_browser_requested.connect(handle_open_wm_browser)

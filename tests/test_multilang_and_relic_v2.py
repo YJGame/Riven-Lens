@@ -120,8 +120,10 @@ class TestMultilangAndRelicV2(unittest.TestCase):
             combo_codes = [panel._cmb_lang.itemData(i) for i in range(1, panel._cmb_lang.count())]
             self.assertEqual(combo_codes, list(SUPPORTED_LANGS))
 
-            # Verify minimalist Chinese labels & hidden verbose paragraphs (Requirement 3)
-            self.assertEqual(panel.windowTitle(), "裂罅透镜")
+            # Verify minimalist Chinese labels & build date in Settings title
+            from src.version_info import APP_BUILD_DATE
+
+            self.assertEqual(panel.windowTitle(), f"裂罅透镜 ({APP_BUILD_DATE})")
             self.assertEqual(panel._lbl_hk_toggle.text(), "切换模式")
             self.assertEqual(panel._lbl_hk_wm.text(), "触发识别 / 查价")
             self.assertEqual(panel._lbl_hk_hide.text(), "隐藏悬浮窗")
@@ -199,7 +201,9 @@ class TestMultilangAndRelicV2(unittest.TestCase):
                     self.assertIn("Сменить режим", joined)
                     self.assertIn("Настройки", joined)
                 if target_lang == "en_US":
-                    self.assertEqual(panel.windowTitle(), "Riven Lens")
+                    from src.version_info import APP_BUILD_DATE
+
+                    self.assertEqual(panel.windowTitle(), f"Riven Lens ({APP_BUILD_DATE})")
                     self.assertIn("Switch Mode", joined)
                     self.assertEqual(tr("panel.hk_toggle_label", "en_US"), "Switch Mode")
         finally:

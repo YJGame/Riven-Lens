@@ -25,7 +25,8 @@ from src.data_updater import get_data_dir
 
 DEFAULT_ROI_PROFILES_FILENAME = "roi_profiles.json"
 
-# 4 calibration / operational business modes
+# 4 calibration boxes + unified operational Riven mode
+MODE_RIVEN_UNIFIED = "riven_unified"
 MODE_SINGLE_RIVEN = "single_riven"
 MODE_REROLL = "reroll"
 MODE_CHAT_RIVEN = "chat_riven"
@@ -39,17 +40,23 @@ CALIBRATION_MODES: Tuple[str, ...] = (
     MODE_RELIC_REWARDS,
 )
 
-# 5-state F8 rotation cycle
+# 3-state F8 rotation cycle: Unified Riven (Single/Dual/Chat) -> Relic Rewards -> Paused
 MODE_CYCLE_ORDER: Tuple[str, ...] = (
+    MODE_RIVEN_UNIFIED,
+    MODE_RELIC_REWARDS,
+    MODE_PAUSED,
+)
+
+AUTO_OCR_MODES = frozenset({MODE_RIVEN_UNIFIED, MODE_SINGLE_RIVEN, MODE_REROLL})
+MANUAL_F9_CAPTURE_MODES = frozenset({MODE_CHAT_RIVEN, MODE_RELIC_REWARDS})
+ALL_VALID_MODES = frozenset({
+    MODE_RIVEN_UNIFIED,
     MODE_SINGLE_RIVEN,
     MODE_REROLL,
     MODE_CHAT_RIVEN,
     MODE_RELIC_REWARDS,
     MODE_PAUSED,
-)
-
-AUTO_OCR_MODES = frozenset({MODE_SINGLE_RIVEN, MODE_REROLL})
-MANUAL_F9_CAPTURE_MODES = frozenset({MODE_CHAT_RIVEN, MODE_RELIC_REWARDS})
+})
 
 
 @dataclass(frozen=True)
@@ -109,6 +116,7 @@ ROI_BOX_SPECS: Dict[str, ROIBoxSpec] = {
 }
 
 MODE_BOX_KEYS: Dict[str, Tuple[str, ...]] = {
+    MODE_RIVEN_UNIFIED: ("reroll_left", "reroll_right", "single_riven", "chat_riven"),
     MODE_SINGLE_RIVEN: ("single_riven",),
     MODE_REROLL: ("reroll_left", "reroll_right"),
     MODE_CHAT_RIVEN: ("chat_riven",),
@@ -116,32 +124,39 @@ MODE_BOX_KEYS: Dict[str, Tuple[str, ...]] = {
 }
 
 MODE_META: Dict[str, Dict[str, str]] = {
+    MODE_RIVEN_UNIFIED: {
+        "short_zh": "紫卡识别",
+        "short_en": "Riven Scan",
+        "badge_zh": "[模式 1/2] 紫卡识别（单卡/双卡/聊天 · 按 {f9} 启动侦测）",
+        "badge_en": "[Mode 1/2] Riven Scan (Single/Dual/Chat · {f9} to Start)",
+        "color": "#A855F7",
+    },
     MODE_SINGLE_RIVEN: {
         "short_zh": "单张紫卡",
         "short_en": "Single Riven",
-        "badge_zh": "[模式 1/4] 单张紫卡（实时自动识别）",
-        "badge_en": "[Mode 1/4] Single Riven (Auto OCR)",
+        "badge_zh": "[单卡] 单张紫卡（自动识别）",
+        "badge_en": "[Single] Single Riven (Auto OCR)",
         "color": "#22C55E",
     },
     MODE_REROLL: {
         "short_zh": "洗卡双卡对比",
         "short_en": "Dual Reroll Compare",
-        "badge_zh": "[模式 2/4] 洗卡双卡对比（实时自动识别）",
-        "badge_en": "[Mode 2/4] Dual Reroll (Auto OCR)",
+        "badge_zh": "[双卡] 洗卡双卡对比（自动识别）",
+        "badge_en": "[Dual] Dual Reroll (Auto OCR)",
         "color": "#A855F7",
     },
     MODE_CHAT_RIVEN: {
         "short_zh": "聊天链接紫卡",
         "short_en": "Chat Link Riven",
-        "badge_zh": "[模式 3/4] 聊天链接紫卡（按 {f9} 截图识别）",
-        "badge_en": "[Mode 3/4] Chat Riven (Press {f9} to Scan)",
+        "badge_zh": "[聊天] 聊天链接紫卡（按 {f9} 截图识别）",
+        "badge_en": "[Chat] Chat Riven (Press {f9} to Scan)",
         "color": "#F97316",
     },
     MODE_RELIC_REWARDS: {
         "short_zh": "开核桃奖励比价",
         "short_en": "Relic Rewards",
-        "badge_zh": "[模式 4/4] 开核桃奖励比价（按 {f9} 截图识别）",
-        "badge_en": "[Mode 4/4] Relic Rewards (Press {f9} to Scan)",
+        "badge_zh": "[模式 2/2] 开核桃奖励比价（按 {f9} 截图识别）",
+        "badge_en": "[Mode 2/2] Relic Rewards (Press {f9} to Scan)",
         "color": "#06B6D4",
     },
     MODE_PAUSED: {
@@ -173,25 +188,25 @@ def get_mode_accent_color(mode: str) -> str:
 
 
 class ModeStateMachine:
-    """5-state work mode state machine cycled by F8 (or directly selected from Tray/Panel)."""
+    """3-state work mode state machine cycled by F8: Unified Riven -> Relic Rewards -> Paused."""
 
     def __init__(self, initial_mode: str = MODE_PAUSED) -> None:
-        self._mode: str = initial_mode if initial_mode in MODE_CYCLE_ORDER else MODE_PAUSED
+        self._mode: str = initial_mode if initial_mode in ALL_VALID_MODES else MODE_PAUSED
 
     @property
     def current_mode(self) -> str:
         return self._mode
 
     def set_mode(self, mode: str) -> str:
-        if mode not in MODE_CYCLE_ORDER:
+        if mode not in ALL_VALID_MODES:
             raise ValueError(f"Invalid work mode '{mode}'. Valid: {MODE_CYCLE_ORDER}")
         self._mode = mode
         return self._mode
 
     def cycle_next(self) -> str:
-        """Advance to the next mode in the 5-state F8 rotation."""
-        if self._mode == MODE_PAUSED:
-            self._mode = MODE_SINGLE_RIVEN
+        """Advance to the next mode in the 3-state F8 rotation (Unified Riven -> Relic -> Paused)."""
+        if self._mode == MODE_PAUSED or self._mode not in MODE_CYCLE_ORDER:
+            self._mode = MODE_RIVEN_UNIFIED
             return self._mode
         idx = MODE_CYCLE_ORDER.index(self._mode)
         self._mode = MODE_CYCLE_ORDER[(idx + 1) % len(MODE_CYCLE_ORDER)]
@@ -209,8 +224,10 @@ class ModeStateMachine:
         return (mode or self._mode) == MODE_PAUSED
 
     def f9_action_type(self, mode: Optional[str] = None) -> str:
-        """Return what F9 should do in the given mode: 'wm_price' | 'capture_chat_riven' | 'capture_relic_rewards'."""
+        """Return what F9 triggers in the given mode."""
         m = mode or self._mode
+        if m == MODE_RIVEN_UNIFIED:
+            return "riven_detect_or_wm"
         if m == MODE_CHAT_RIVEN:
             return "capture_chat_riven"
         if m == MODE_RELIC_REWARDS:

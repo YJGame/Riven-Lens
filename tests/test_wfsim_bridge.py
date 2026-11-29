@@ -164,8 +164,10 @@ class TestWFSimShareLinkCompliance(unittest.TestCase):
         panel = RivenControlPanel(settings=settings, initial_ui_lang="zh_CN")
         dlg = BuildOptimizerDialog(settings=settings, lang="zh_CN")
         try:
-            # Window title MUST remain plain "裂罅透镜" (never "WFSim 联动版" / "WFSim Edition")
-            self.assertEqual(panel.windowTitle(), "裂罅透镜")
+            # Window title MUST remain plain "裂罅透镜 (<build date>)" (never "WFSim 联动版" / "WFSim Edition")
+            from src.version_info import APP_BUILD_DATE
+
+            self.assertEqual(panel.windowTitle(), f"裂罅透镜 ({APP_BUILD_DATE})")
             self.assertNotIn("WFSim", panel.windowTitle())
 
             # WFSim export is integrated inside BuildOptimizerDialog (not duplicated on Control Panel)

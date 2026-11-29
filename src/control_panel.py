@@ -75,6 +75,7 @@ from src.settings_manager import (
     resolve_theme_colors,
 )
 from src.tray_manager import load_app_icon
+from src.version_info import APP_BUILD_DATE, DEFAULT_RELEASE_URL, is_newer_build_date
 from src.wm_client import WMMarketReport
 
 # Map Qt.Key values to canonical hotkey names accepted by `parse_hotkey_string`
@@ -218,6 +219,7 @@ class RivenControlPanel(QWidget):
     preview_overlay_requested = pyqtSignal()
     factory_reset_requested = pyqtSignal()
     first_minimize_to_tray = pyqtSignal()
+    open_release_page_requested = pyqtSignal(str)        # release_url
     theme_changed = pyqtSignal(str, dict)                # (preset_key, colors_dict)
     panel_geometry_changed = pyqtSignal(int, int, int, int)  # x, y, width, height
     panel_closed = pyqtSignal()
@@ -234,6 +236,9 @@ class RivenControlPanel(QWidget):
         self._settings = settings
         self._is_admin = bool(is_admin)
         self._hotkeys_dirty = False
+        self._latest_update_date: Optional[str] = None
+        self._latest_update_checked = False
+        self._latest_release_url: str = DEFAULT_RELEASE_URL
         self._monitoring = False
         self._current_mode = MODE_PAUSED
         self._wm_busy = False
@@ -598,6 +603,26 @@ class RivenControlPanel(QWidget):
         self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
         env_lay.addWidget(self._btn_preview_overlay)
         root.addWidget(self._env_bar)
+
+        # Compact Latest Update Date Strip (shows latest remote update date + optional Download button)
+        self._version_bar = QFrame()
+        self._version_bar.setObjectName("VersionBar")
+        self._version_bar.setStyleSheet(
+            "QFrame#VersionBar { background-color: rgba(255, 255, 255, 8); border: 1px solid rgba(168, 118, 255, 55); border-radius: 7px; }"
+        )
+        ver_lay = QHBoxLayout(self._version_bar)
+        ver_lay.setContentsMargins(10, 4, 10, 4)
+        ver_lay.setSpacing(8)
+        self._lbl_latest_update = QLabel("")
+        self._lbl_latest_update.setWordWrap(True)
+        self._lbl_latest_update.setStyleSheet("color: #C4B5FD; font-size: 11px; background: transparent; border: none;")
+        ver_lay.addWidget(self._lbl_latest_update, stretch=1)
+        self._btn_open_release = QPushButton("")
+        self._btn_open_release.setObjectName("AccentBtn")
+        self._btn_open_release.clicked.connect(lambda: self.open_release_page_requested.emit(self._latest_release_url))
+        self._btn_open_release.hide()
+        ver_lay.addWidget(self._btn_open_release)
+        root.addWidget(self._version_bar)
 
         # Gentle 20s zero-detection guidance banner (hidden by default; never interrupts gameplay)
         self._lbl_no_detect_hint = QLabel("")
@@ -1312,9 +1337,12 @@ class RivenControlPanel(QWidget):
         if lang not in SUPPORTED_LANGS:
             lang = "en_US"
         self._ui_lang = lang
-        self.setWindowTitle(I18N.t("panel.window_title", lang))
-        self._header_title.setText(I18N.t("panel.header_title", lang))
+        titled_name = f"{I18N.t('panel.window_title', lang)} ({APP_BUILD_DATE})"
+        hdr_name = f"{I18N.t('panel.header_title', lang)} ({APP_BUILD_DATE})"
+        self.setWindowTitle(titled_name)
+        self._header_title.setText(hdr_name)
         self._update_header_status()
+        self._refresh_latest_update_ui()
 
         self._grp_hotkeys.setTitle(I18N.t("panel.sec_hotkeys", lang))
         self._lbl_hk_toggle.setText(I18N.t("panel.hk_toggle_label", lang))
@@ -1411,6 +1439,42 @@ class RivenControlPanel(QWidget):
             self._lbl_no_detect_hint.show()
         else:
             self._lbl_no_detect_hint.hide()
+
+    def set_latest_update_info(
+        self,
+        latest_date: Optional[str],
+        release_url: str = DEFAULT_RELEASE_URL,
+    ) -> None:
+        """Update the displayed remote latest-update date in Control Panel."""
+        self._latest_update_checked = True
+        self._latest_update_date = (latest_date or "").strip() or None
+        if release_url and release_url.startswith("http"):
+            self._latest_release_url = release_url
+        self._refresh_latest_update_ui()
+
+    def _refresh_latest_update_ui(self) -> None:
+        if not hasattr(self, "_lbl_latest_update"):
+            return
+        lang = self._ui_lang
+        self._btn_open_release.setText(I18N.t("panel.latest_update_download_btn", lang))
+        if not self._latest_update_checked:
+            self._lbl_latest_update.setStyleSheet("color: #C4B5FD; font-size: 11px; background: transparent; border: none;")
+            self._lbl_latest_update.setText(I18N.t("panel.latest_update_checking", lang))
+            self._btn_open_release.hide()
+            return
+        if not self._latest_update_date:
+            self._lbl_latest_update.setStyleSheet("color: #94A3B8; font-size: 11px; background: transparent; border: none;")
+            self._lbl_latest_update.setText(I18N.t("panel.latest_update_offline", lang))
+            self._btn_open_release.hide()
+            return
+        if is_newer_build_date(self._latest_update_date, APP_BUILD_DATE):
+            self._lbl_latest_update.setStyleSheet("color: #FFD166; font-size: 11px; font-weight: bold; background: transparent; border: none;")
+            self._lbl_latest_update.setText(I18N.t("panel.latest_update_available", lang, date=self._latest_update_date))
+            self._btn_open_release.show()
+        else:
+            self._lbl_latest_update.setStyleSheet("color: #6EE7B7; font-size: 11px; background: transparent; border: none;")
+            self._lbl_latest_update.setText(I18N.t("panel.latest_update_up_to_date", lang, date=self._latest_update_date))
+            self._btn_open_release.hide()
 
     def _update_header_status(self) -> None:
         lang = self._ui_lang

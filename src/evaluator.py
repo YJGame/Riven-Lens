@@ -2407,8 +2407,8 @@ def should_play_reroll_rare_sound(
     cards: Sequence[Any],
     work_mode: str,
 ) -> bool:
-    """Strictly limit automatic gameplay audio cues to dual-card (`reroll`) mode with unlocked S stats."""
-    if work_mode != "reroll" or len(cards) != 2:
+    """Strictly limit automatic gameplay audio cues to dual-card (`reroll` / unified 2-card) with unlocked S stats."""
+    if work_mode not in ("reroll", "riven_unified") or len(cards) != 2:
         return False
     left_ev = getattr(cards[0], "evaluation", None)
     right_ev = getattr(cards[1], "evaluation", None)

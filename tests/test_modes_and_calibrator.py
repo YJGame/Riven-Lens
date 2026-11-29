@@ -21,6 +21,7 @@ from src.roi_manager import (
     MODE_PAUSED,
     MODE_RELIC_REWARDS,
     MODE_REROLL,
+    MODE_RIVEN_UNIFIED,
     MODE_SINGLE_RIVEN,
     ModeStateMachine,
     ROIManager,
@@ -30,43 +31,31 @@ from src.settings_manager import UserSettings
 
 
 class TestModeStateMachineAndROIManager(unittest.TestCase):
-    def test_f8_five_state_rotation_and_differentiated_triggers(self) -> None:
+    def test_f8_three_state_unified_rotation_and_f9_triggers(self) -> None:
         sm = ModeStateMachine(initial_mode=MODE_PAUSED)
         self.assertTrue(sm.is_paused())
         self.assertFalse(sm.is_auto_ocr())
         self.assertFalse(sm.is_manual_f9_capture())
 
-        # 1st F8 -> single_riven (auto OCR; F9 = WM price)
-        self.assertEqual(sm.cycle_next(), MODE_SINGLE_RIVEN)
+        # 1st F8 -> riven_unified (Single/Dual/Chat unified; armed only after pressing F9!)
+        self.assertEqual(sm.cycle_next(), MODE_RIVEN_UNIFIED)
         self.assertTrue(sm.is_auto_ocr())
         self.assertFalse(sm.is_manual_f9_capture())
-        self.assertEqual(sm.f9_action_type(), "wm_price")
+        self.assertEqual(sm.f9_action_type(), "riven_detect_or_wm")
 
-        # 2nd F8 -> reroll (auto OCR; F9 = WM price)
-        self.assertEqual(sm.cycle_next(), MODE_REROLL)
-        self.assertTrue(sm.is_auto_ocr())
-        self.assertFalse(sm.is_manual_f9_capture())
-        self.assertEqual(sm.f9_action_type(), "wm_price")
-
-        # 3rd F8 -> chat_riven (STRICTLY NO auto OCR; F9 = capture_chat_riven)
-        self.assertEqual(sm.cycle_next(), MODE_CHAT_RIVEN)
-        self.assertFalse(sm.is_auto_ocr())
-        self.assertTrue(sm.is_manual_f9_capture())
-        self.assertEqual(sm.f9_action_type(), "capture_chat_riven")
-
-        # 4th F8 -> relic_rewards (STRICTLY NO auto OCR; F9 = capture_relic_rewards)
+        # 2nd F8 -> relic_rewards (STRICTLY NO auto OCR; F9 = capture_relic_rewards)
         self.assertEqual(sm.cycle_next(), MODE_RELIC_REWARDS)
         self.assertFalse(sm.is_auto_ocr())
         self.assertTrue(sm.is_manual_f9_capture())
         self.assertEqual(sm.f9_action_type(), "capture_relic_rewards")
 
-        # 5th F8 -> paused (standby)
+        # 3rd F8 -> paused (standby)
         self.assertEqual(sm.cycle_next(), MODE_PAUSED)
         self.assertTrue(sm.is_paused())
         self.assertFalse(sm.is_auto_ocr())
 
-        # 6th F8 wraps back to single_riven
-        self.assertEqual(sm.cycle_next(), MODE_SINGLE_RIVEN)
+        # 4th F8 wraps back to riven_unified
+        self.assertEqual(sm.cycle_next(), MODE_RIVEN_UNIFIED)
 
     def test_roi_manager_per_resolution_and_cross_res_ratio_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -156,13 +145,18 @@ class TestRegionCalibratorAndModeUI(unittest.TestCase):
 
     def test_overlay_and_control_panel_mode_badges_and_relic_view(self) -> None:
         win = RivenOverlayWindow(click_through=True, lang="zh_CN")
-        win.show_manual_mode_standby(MODE_CHAT_RIVEN)
+        win.set_work_mode(MODE_RIVEN_UNIFIED, detect_active=False)
+        win.show_manual_mode_standby(MODE_RIVEN_UNIFIED)
         self.assertEqual(win.display_mode, "manual_standby")
-        self.assertIn("模式 3/4", win._mode_badge.text())
+        self.assertIn("模式 1/2", win._mode_badge.text())
+        self.assertIn("F9", win._pill_label.text())
+
+        win.set_work_mode(MODE_RIVEN_UNIFIED, detect_active=True)
+        self.assertIn("自动侦测中", win._pill_label.text())
 
         win.show_relic_rewards(["托里德 Prime 蓝图", "Forma 蓝图", "伯斯顿 Prime 枪管"], elapsed_ms=95.0)
         self.assertEqual(win.display_mode, "relic")
-        self.assertIn("模式 4/4", win._mode_badge.text())
+        self.assertIn("模式 2/2", win._mode_badge.text())
         win.hide()
 
         panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
@@ -171,14 +165,14 @@ class TestRegionCalibratorAndModeUI(unittest.TestCase):
         panel.mode_selected.connect(lambda m: mode_events.append(m))
         panel.calibrate_regions_requested.connect(lambda: cal_events.append(True))
 
-        idx_chat = panel._cmb_mode.findData(MODE_CHAT_RIVEN)
-        self.assertGreaterEqual(idx_chat, 0)
-        panel._cmb_mode.setCurrentIndex(idx_chat)
-        self.assertEqual(mode_events, [MODE_CHAT_RIVEN])
+        idx_unified = panel._cmb_mode.findData(MODE_RIVEN_UNIFIED)
+        self.assertGreaterEqual(idx_unified, 0)
+        panel._cmb_mode.setCurrentIndex(idx_unified)
+        self.assertEqual(mode_events, [MODE_RIVEN_UNIFIED])
 
         panel._btn_calibrate_roi.click()
         self.assertEqual(cal_events, [True])
-        self.assertIn("模式 1/4", format_mode_badge(MODE_SINGLE_RIVEN, "zh_CN"))
+        self.assertIn("模式 1/2", format_mode_badge(MODE_RIVEN_UNIFIED, "zh_CN"))
 
 
 if __name__ == "__main__":

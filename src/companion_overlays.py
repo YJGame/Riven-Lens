@@ -16,8 +16,8 @@ import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import QPoint, QRect, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont, QMouseEvent, QPixmap
+from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -215,6 +215,205 @@ def make_currency_icon_label(kind: str, size_px: int) -> QLabel:
 SNAP_THRESHOLD_PX = 16
 SNAP_SCREEN_MARGIN_PX = 8
 SNAP_SIBLING_GAP_PX = 6
+RESIZE_MARGIN_PX = 12
+
+
+def detect_resize_edges(pos: QPoint, rect: QRect, margin: int = RESIZE_MARGIN_PX) -> str:
+    """Return active resize edge code ('', 'l', 'r', 't', 'b', 'tl', 'tr', 'bl', 'br')."""
+    x, y = pos.x(), pos.y()
+    m = max(6, int(margin))
+    left = x <= rect.left() + m
+    right = x >= rect.right() - m
+    top = y <= rect.top() + m
+    bottom = y >= rect.bottom() - m
+    edges = ""
+    if top:
+        edges += "t"
+    elif bottom:
+        edges += "b"
+    if left:
+        edges += "l"
+    elif right:
+        edges += "r"
+    return edges
+
+
+def cursor_for_resize_edges(edges: str) -> Qt.CursorShape:
+    if edges in ("tl", "br"):
+        return Qt.CursorShape.SizeFDiagCursor
+    if edges in ("tr", "bl"):
+        return Qt.CursorShape.SizeBDiagCursor
+    if edges in ("l", "r"):
+        return Qt.CursorShape.SizeHorCursor
+    if edges in ("t", "b"):
+        return Qt.CursorShape.SizeVerCursor
+    return Qt.CursorShape.OpenHandCursor
+
+
+def draw_resize_corner_grips(painter: QPainter, rect: QRect, color_hex: str = "#FFD166") -> None:
+    """Draw crisp corner resize grip indicators in Drag Mode so users know edges are resizable."""
+    col = QColor(color_hex)
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    pen = QPen(col, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    painter.setPen(pen)
+    r = rect.adjusted(3, 3, -3, -3)
+    arm = 10
+    # Four subtle corner L-brackets
+    painter.drawLine(r.left(), r.top() + arm, r.left(), r.top())
+    painter.drawLine(r.left(), r.top(), r.left() + arm, r.top())
+    painter.drawLine(r.right() - arm, r.top(), r.right(), r.top())
+    painter.drawLine(r.right(), r.top(), r.right(), r.top() + arm)
+    painter.drawLine(r.left(), r.bottom() - arm, r.left(), r.bottom())
+    painter.drawLine(r.left(), r.bottom(), r.left() + arm, r.bottom())
+    painter.drawLine(r.right() - arm, r.bottom(), r.right(), r.bottom())
+    painter.drawLine(r.right(), r.bottom() - arm, r.right(), r.bottom())
+    # Extra diagonal grip ticks in bottom-right corner
+    pen_thin = QPen(col, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    painter.setPen(pen_thin)
+    for d in (6, 10, 14):
+        painter.drawLine(r.right() - d, r.bottom() - 2, r.right() - 2, r.bottom() - d)
+    painter.restore()
+
+
+_WORKING_GIF_CACHE: Dict[int, List[Tuple[QPixmap, int]]] = {}
+
+
+def get_working_spinner_gif_path() -> Path:
+    """Resolve optional `assets/icons/working_spinner.gif` (supports PyInstaller `_MEIPASS`)."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        cand = Path(meipass) / "assets" / "icons" / "working_spinner.gif"
+        if cand.is_file():
+            return cand
+    return Path(__file__).resolve().parent.parent / "assets" / "icons" / "working_spinner.gif"
+
+
+def _load_working_gif_frames(size_px: int) -> List[Tuple[QPixmap, int]]:
+    sz = max(14, int(size_px))
+    if sz in _WORKING_GIF_CACHE:
+        return _WORKING_GIF_CACHE[sz]
+    path = get_working_spinner_gif_path()
+    frames: List[Tuple[QPixmap, int]] = []
+    if path.is_file():
+        try:
+            from PIL import Image, ImageSequence
+
+            with Image.open(path) as im:
+                for frame in ImageSequence.Iterator(im):
+                    rgba = frame.convert("RGBA")
+                    dur = int(frame.info.get("duration") or 55)
+                    dur = max(25, min(250, dur))
+                    data = rgba.tobytes("raw", "RGBA")
+                    qimg = QImage(data, rgba.width, rgba.height, rgba.width * 4, QImage.Format.Format_RGBA8888).copy()
+                    pm = QPixmap.fromImage(qimg).scaled(
+                        sz, sz, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+                    )
+                    if not pm.isNull():
+                        frames.append((pm, dur))
+        except Exception:
+            frames = []
+    _WORKING_GIF_CACHE[sz] = frames
+    return frames
+
+
+class WorkingSpinnerWidget(QWidget):
+    """Warframe-styled rotating white working indicator (plays custom GIF if present, else crisp vector arcs).
+
+    Automatically stops its animation timer on hide (0% idle CPU).
+    """
+
+    def __init__(self, size_px: int = 22, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._size_px = max(14, int(size_px))
+        self.setFixedSize(self._size_px, self._size_px)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self._angle_deg: float = 0.0
+        self._gif_frames: List[Tuple[QPixmap, int]] = _load_working_gif_frames(self._size_px)
+        self._gif_index: int = 0
+
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._on_tick)
+
+    def set_icon_size(self, size_px: int) -> None:
+        sz = max(14, int(size_px))
+        if sz == self._size_px:
+            return
+        self._size_px = sz
+        self.setFixedSize(sz, sz)
+        self._gif_frames = _load_working_gif_frames(sz)
+        self._gif_index = 0
+        self.update()
+
+    def start(self) -> None:
+        self.show()
+        if self._gif_frames:
+            self._gif_index = 0
+            self._timer.start(self._gif_frames[0][1])
+        else:
+            self._timer.start(25)  # smooth ~40 FPS vector rotation
+        self.update()
+
+    def stop(self) -> None:
+        if self._timer.isActive():
+            self._timer.stop()
+
+    @property
+    def is_spinning(self) -> bool:
+        return self._timer.isActive()
+
+    def _on_tick(self) -> None:
+        if self._gif_frames:
+            self._gif_index = (self._gif_index + 1) % len(self._gif_frames)
+            self._timer.setInterval(self._gif_frames[self._gif_index][1])
+        else:
+            self._angle_deg = (self._angle_deg + 9.0) % 360.0
+        self.update()
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        self.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if self._gif_frames:
+            pm = self._gif_frames[self._gif_index % len(self._gif_frames)][0]
+            x = (self.width() - pm.width()) // 2
+            y = (self.height() - pm.height()) // 2
+            painter.drawPixmap(x, y, pm)
+            painter.end()
+            return
+
+        # Iconic Warframe Research-in-Progress white rotating concentric rings & center diamond
+        w = float(self.width())
+        h = float(self.height())
+        cx, cy = w / 2.0, h / 2.0
+        outer_r = min(w, h) * 0.42
+        inner_r = min(w, h) * 0.25
+
+        # Outer 3 rotating crisp white arcs (clockwise)
+        pen_outer = QPen(QColor(255, 255, 255, 240), max(1.8, w * 0.095), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen_outer)
+        outer_rect = QRectF(cx - outer_r, cy - outer_r, outer_r * 2.0, outer_r * 2.0)
+        for i in range(3):
+            start_deg = -(self._angle_deg + i * 120.0)
+            painter.drawArc(outer_rect, int(start_deg * 16), int(76 * 16))
+
+        # Inner 2 counter-rotating translucent white arcs
+        pen_inner = QPen(QColor(226, 242, 255, 190), max(1.3, w * 0.068), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen_inner)
+        inner_rect = QRectF(cx - inner_r, cy - inner_r, inner_r * 2.0, inner_r * 2.0)
+        for i in range(2):
+            start_deg = (self._angle_deg * 1.45) + i * 180.0
+            painter.drawArc(inner_rect, int(start_deg * 16), int(105 * 16))
+
+        # Center bright white pulse dot
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 235))
+        dot_r = max(1.6, min(w, h) * 0.085)
+        painter.drawEllipse(QRectF(cx - dot_r, cy - dot_r, dot_r * 2.0, dot_r * 2.0))
+        painter.end()
 
 
 def snap_window_position(
@@ -291,10 +490,11 @@ def snap_window_position(
 
 
 class DraggableOverlayBase(QWidget):
-    """Shared base for click-through translucent overlays with independent drag & position memory."""
+    """Shared base for click-through translucent overlays with independent drag, edge-resize & geometry memory."""
 
     position_changed = pyqtSignal(float, float)             # (rx, ry)
     window_position_changed = pyqtSignal(str, float, float) # (window_key, rx, ry)
+    window_size_changed = pyqtSignal(str, float, float)     # (window_key, rw, rh)
 
     def __init__(
         self,
@@ -305,6 +505,8 @@ class DraggableOverlayBase(QWidget):
         font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
         pos_x_ratio: Optional[float] = None,
         pos_y_ratio: Optional[float] = None,
+        width_ratio: Optional[float] = None,
+        height_ratio: Optional[float] = None,
         default_anchor: Tuple[float, float] = (0.04, 0.08),
         drag_banner_key: str = "drag_banner",
         theme_colors: Optional[Dict[str, str]] = None,
@@ -314,16 +516,27 @@ class DraggableOverlayBase(QWidget):
         self._click_through = click_through
         self._drag_unlocked = False
         self._dragging = False
+        self._resizing_edges: str = ""
+        self._resize_start_global = QPoint(0, 0)
+        self._resize_start_geo = QRect()
         self._drag_offset = QPoint(0, 0)
         self._lang = lang
         self._font_size_px = clamp_overlay_font_size(font_size_px)
         self._pos_x_ratio = pos_x_ratio
         self._pos_y_ratio = pos_y_ratio
+        self._size_w_ratio: Optional[float] = width_ratio
+        self._size_h_ratio: Optional[float] = height_ratio
+        self._min_resize_w: int = 240
+        self._max_resize_w: int = 1600
+        self._min_resize_h: int = 48
+        self._max_resize_h: int = 900
         self._default_anchor = default_anchor
         self._drag_banner_key = drag_banner_key
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
         self._snap_siblings_provider: Optional[Callable[[], Sequence[QRect]]] = None
 
+        self.setMouseTracking(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self._init_window_flags()
         title_map = {
             "wm": "RivenLensWM",
@@ -449,6 +662,7 @@ class DraggableOverlayBase(QWidget):
 
         self._shell_frame = QFrame()
         self._shell_frame.setObjectName("CompanionShell")
+        self._shell_frame.setMouseTracking(True)
         self._shell_frame.setStyleSheet(
             "QFrame#CompanionShell { background: transparent; border: none; }"
         )
@@ -524,9 +738,48 @@ class DraggableOverlayBase(QWidget):
         if self.isVisible():
             self.apply_position()
 
+    def set_saved_size_ratio(
+        self,
+        w_ratio: Optional[float],
+        h_ratio: Optional[float] = None,
+    ) -> None:
+        if w_ratio is None:
+            self._size_w_ratio = None
+            self._size_h_ratio = None
+            self._on_size_reset()
+        else:
+            self._size_w_ratio = max(0.08, min(0.98, float(w_ratio)))
+            self._size_h_ratio = None if (h_ratio is None or float(h_ratio) <= 0.0) else max(0.03, min(0.95, float(h_ratio)))
+        if self.isVisible():
+            self.apply_position()
+
+    def _resolved_custom_size_px(self) -> Tuple[Optional[int], Optional[int]]:
+        if self._size_w_ratio is None:
+            return None, None
+        screen = self.screen()
+        avail = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+        cw = max(self._min_resize_w, min(int(round(self._size_w_ratio * avail.width())), avail.width() - 16))
+        ch = (
+            max(self._min_resize_h, min(int(round(self._size_h_ratio * avail.height())), avail.height() - 16))
+            if (self._size_h_ratio is not None and self._size_h_ratio > 0.0)
+            else None
+        )
+        return cw, ch
+
+    def _apply_custom_size_px(self, target_w: int, target_h: Optional[int] = None) -> None:
+        """Subclass hook to resize inner content cleanly when the user drags edges/corners."""
+        pass
+
+    def _on_size_reset(self) -> None:
+        """Subclass hook invoked when saved custom size is cleared back to defaults."""
+        pass
+
     def reset_position(self) -> None:
         self._pos_x_ratio = None
         self._pos_y_ratio = None
+        self._size_w_ratio = None
+        self._size_h_ratio = None
+        self._on_size_reset()
         if self.isVisible():
             self.apply_position()
 
@@ -574,8 +827,47 @@ class DraggableOverlayBase(QWidget):
         ry = max(0.0, min(1.0, round((self.y() - geo.top()) / float(h), 5)))
         return rx, ry
 
+    def event(self, ev) -> bool:
+        if (
+            self._drag_unlocked
+            and not self._dragging
+            and not self._resizing_edges
+            and ev.type() == QEvent.Type.HoverMove
+        ):
+            edges = detect_resize_edges(ev.position().toPoint(), self.rect(), RESIZE_MARGIN_PX)
+            self.setCursor(cursor_for_resize_edges(edges))
+        return super().event(ev)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        if self._drag_unlocked:
+            painter = QPainter(self)
+            draw_resize_corner_grips(painter, self.rect(), self._theme_colors.get("accent", "#FFD166"))
+            painter.end()
+
+    def _compute_current_size_ratios(self, include_height: bool = False) -> Tuple[float, float]:
+        screen = self.screen()
+        geo = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+        rw = max(0.08, min(0.98, round(self.width() / float(max(1, geo.width())), 5)))
+        if include_height:
+            rh = max(0.03, min(0.95, round(self.height() / float(max(1, geo.height())), 5)))
+        else:
+            rh = float(self._size_h_ratio or 0.0)
+        return rw, rh
+
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         if self._drag_unlocked and event.button() == Qt.MouseButton.LeftButton:
+            pos = event.position().toPoint()
+            edges = detect_resize_edges(pos, self.rect(), RESIZE_MARGIN_PX)
+            if edges:
+                self._resizing_edges = edges
+                self._dragging = False
+                self._resize_start_global = event.globalPosition().toPoint()
+                self._resize_start_geo = QRect(self.frameGeometry())
+                self.setCursor(cursor_for_resize_edges(edges))
+                event.accept()
+                return
+            self._resizing_edges = ""
             self._dragging = True
             self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
@@ -584,6 +876,45 @@ class DraggableOverlayBase(QWidget):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self._drag_unlocked and self._resizing_edges and (event.buttons() & Qt.MouseButton.LeftButton):
+            cur = event.globalPosition().toPoint()
+            dx = cur.x() - self._resize_start_global.x()
+            dy = cur.y() - self._resize_start_global.y()
+            g = QRect(self._resize_start_geo)
+            screen = self.screen()
+            avail = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+            max_w = min(self._max_resize_w, avail.width() - 16)
+            max_h = min(self._max_resize_h, avail.height() - 16)
+
+            new_left, new_right = g.left(), g.right()
+            new_top, new_bottom = g.top(), g.bottom()
+
+            if "r" in self._resizing_edges:
+                new_right = g.left() + max(self._min_resize_w, min(g.width() + dx, max_w)) - 1
+            elif "l" in self._resizing_edges:
+                w_clamped = max(self._min_resize_w, min(g.width() - dx, max_w))
+                new_left = g.right() - w_clamped + 1
+
+            resized_v = ("t" in self._resizing_edges) or ("b" in self._resizing_edges)
+            if "b" in self._resizing_edges:
+                new_bottom = g.top() + max(self._min_resize_h, min(g.height() + dy, max_h)) - 1
+            elif "t" in self._resizing_edges:
+                h_clamped = max(self._min_resize_h, min(g.height() - dy, max_h))
+                new_top = g.bottom() - h_clamped + 1
+
+            new_w = max(self._min_resize_w, new_right - new_left + 1)
+            new_h = max(self._min_resize_h, new_bottom - new_top + 1) if resized_v else None
+            self._apply_custom_size_px(new_w, new_h)
+            self._shell_layout.activate()
+            self._outer.activate()
+            self.adjustSize()
+            final_h = max(new_h, self.sizeHint().height()) if new_h is not None else self.sizeHint().height()
+            self.resize(new_w, final_h)
+            cx, cy = self._clamp_to_screen(new_left, new_top)
+            self.move(cx, cy)
+            event.accept()
+            return
+
         if self._drag_unlocked and self._dragging and (event.buttons() & Qt.MouseButton.LeftButton):
             target = event.globalPosition().toPoint() - self._drag_offset
             screen = self.screen()
@@ -602,9 +933,32 @@ class DraggableOverlayBase(QWidget):
             self.move(cx, cy)
             event.accept()
             return
+
+        if self._drag_unlocked and not (event.buttons() & Qt.MouseButton.LeftButton):
+            edges = detect_resize_edges(event.position().toPoint(), self.rect(), RESIZE_MARGIN_PX)
+            self.setCursor(cursor_for_resize_edges(edges))
+            return
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self._drag_unlocked and self._resizing_edges and event.button() == Qt.MouseButton.LeftButton:
+            edges = self._resizing_edges
+            self._resizing_edges = ""
+            resized_v = ("t" in edges) or ("b" in edges)
+            rw, rh = self._compute_current_size_ratios(include_height=resized_v)
+            self._size_w_ratio = rw
+            self._size_h_ratio = rh if rh > 0.0 else None
+            self.window_size_changed.emit(self._window_key, rw, rh)
+            # Also save position because dragging left/top edge shifts top-left anchor!
+            rx, ry = self._compute_current_ratios()
+            self._pos_x_ratio = rx
+            self._pos_y_ratio = ry
+            self.position_changed.emit(rx, ry)
+            self.window_position_changed.emit(self._window_key, rx, ry)
+            self.setCursor(cursor_for_resize_edges(detect_resize_edges(event.position().toPoint(), self.rect(), RESIZE_MARGIN_PX)))
+            event.accept()
+            return
+
         if self._drag_unlocked and self._dragging and event.button() == Qt.MouseButton.LeftButton:
             self._dragging = False
             self.setCursor(Qt.CursorShape.OpenHandCursor)
@@ -629,6 +983,8 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
         pos_x_ratio: Optional[float] = None,
         pos_y_ratio: Optional[float] = None,
+        width_ratio: Optional[float] = None,
+        height_ratio: Optional[float] = None,
         theme_colors: Optional[Dict[str, str]] = None,
     ) -> None:
         super().__init__(
@@ -638,10 +994,15 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
             font_size_px=font_size_px,
             pos_x_ratio=pos_x_ratio,
             pos_y_ratio=pos_y_ratio,
+            width_ratio=width_ratio,
+            height_ratio=height_ratio,
             default_anchor=(0.56, 0.56),
             drag_banner_key="drag_banner_wm",
             theme_colors=theme_colors,
         )
+        self._min_resize_w = 280
+        self._max_resize_w = 960
+        self._min_resize_h = 80
         self._last_report: Optional[WMMarketReport] = None
         self._last_weapon_display: Optional[str] = None
         self._is_drag_preview: bool = False
@@ -667,10 +1028,18 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         wm_lay.setContentsMargins(14, 10, 14, 10)
         wm_lay.setSpacing(4)
 
+        wm_title_row = QHBoxLayout()
+        wm_title_row.setContentsMargins(0, 0, 0, 0)
+        wm_title_row.setSpacing(7)
+        self._wm_spinner = WorkingSpinnerWidget(size_px=18)
+        self._wm_spinner.hide()
+        wm_title_row.addWidget(self._wm_spinner, alignment=Qt.AlignmentFlag.AlignVCenter)
+
         self._wm_title = QLabel("")
         self._wm_title.setStyleSheet("color: #38BDF8;")
         self._wm_title.setWordWrap(True)
-        wm_lay.addWidget(self._wm_title)
+        wm_title_row.addWidget(self._wm_title, stretch=1)
+        wm_lay.addLayout(wm_title_row)
 
         self._wm_body = QLabel("")
         self._wm_body.setStyleSheet("color: #BAE6FD;")
@@ -714,10 +1083,19 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         scale = base_px / float(DEFAULT_OVERLAY_FONT_PX)
         screen = self.screen()
         avail_w = screen.availableGeometry().width() if screen is not None else 1920
-        max_w = max(320, min(int(round(520 * scale)), avail_w - 48))
-        min_w = max(280, min(int(round(360 * scale)), max_w))
-        self._wm_panel.setMinimumWidth(min_w)
-        self._wm_panel.setMaximumWidth(max_w)
+        cw, ch = self._resolved_custom_size_px()
+        if cw is not None:
+            pad_w = 14 if self._drag_unlocked else 0
+            inner_w = max(self._min_resize_w - pad_w, cw - pad_w)
+            self._wm_panel.setMinimumWidth(inner_w)
+            self._wm_panel.setMaximumWidth(inner_w)
+        else:
+            max_w = max(320, min(int(round(520 * scale)), avail_w - 48))
+            min_w = max(280, min(int(round(360 * scale)), max_w))
+            self._wm_panel.setMinimumWidth(min_w)
+            self._wm_panel.setMaximumWidth(max_w)
+        self._wm_panel.setMinimumHeight(max(0, ch - (44 if self._drag_unlocked else 0)) if ch is not None else 0)
+        self._wm_spinner.set_icon_size(max(16, base_px + 5))
         self._drag_banner.setFont(_make_px_font(fam, note_px, QFont.Weight.Bold))
         self._wm_title.setFont(_make_px_font(fam, base_px, QFont.Weight.Bold))
         self._wm_body.setFont(_make_px_font(fam, note_px))
@@ -758,9 +1136,24 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         if self.isVisible():
             self.apply_position()
 
+    def _apply_custom_size_px(self, target_w: int, target_h: Optional[int] = None) -> None:
+        pad_w = 14 if self._drag_unlocked else 0
+        inner_w = max(260, int(target_w) - pad_w)
+        self._wm_panel.setMinimumWidth(inner_w)
+        self._wm_panel.setMaximumWidth(inner_w)
+        if target_h is not None:
+            banner_h = (self._drag_banner.sizeHint().height() + 20) if self._drag_unlocked else 0
+            self._wm_panel.setMinimumHeight(max(60, int(target_h) - banner_h))
+
+    def _on_size_reset(self) -> None:
+        self._wm_panel.setMinimumHeight(0)
+        self._apply_fonts()
+
     def clear_wm_panel(self) -> None:
         self._last_report = None
         self._is_drag_preview = False
+        self._wm_spinner.stop()
+        self._wm_spinner.hide()
         self._wm_panel.hide()
         self.hide()
 
@@ -828,6 +1221,7 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         )
         self._wm_title.setStyleSheet("color: #38BDF8;")
         self._wm_title.setText(I18N.t("wm_loading_title", lang, weapon=weapon_display))
+        self._wm_spinner.start()
         self._wm_body.setText(I18N.t("wm_loading_body", lang))
         self._wm_body.show()
         self._wm_price.hide()
@@ -841,6 +1235,8 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         self._last_report = report
         self._last_weapon_display = weapon_display
         self._is_drag_preview = False
+        self._wm_spinner.stop()
+        self._wm_spinner.hide()
         lang = self._lang
         self._apply_fonts()
         self._wm_panel.setStyleSheet(
@@ -945,6 +1341,8 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         self.force_topmost()
 
     def show_wm_notice(self, message: str, is_warning: bool = True, auto_hide_ms: int = 3500) -> None:
+        self._wm_spinner.stop()
+        self._wm_spinner.hide()
         lang = self._lang
         self._apply_fonts()
         border = "rgba(251, 191, 36, 210)" if is_warning else "rgba(56, 189, 248, 200)"
@@ -988,6 +1386,8 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
         font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
         pos_x_ratio: Optional[float] = None,
         pos_y_ratio: Optional[float] = None,
+        width_ratio: Optional[float] = None,
+        height_ratio: Optional[float] = None,
         theme_colors: Optional[Dict[str, str]] = None,
     ) -> None:
         super().__init__(
@@ -997,10 +1397,15 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
             font_size_px=font_size_px,
             pos_x_ratio=pos_x_ratio,
             pos_y_ratio=pos_y_ratio,
+            width_ratio=width_ratio,
+            height_ratio=height_ratio,
             default_anchor=(0.03, 0.08),
             drag_banner_key="drag_banner_synergy",
             theme_colors=theme_colors,
         )
+        self._min_resize_w = 260
+        self._max_resize_w = 880
+        self._min_resize_h = 90
         self._last_alert: Optional[RerollSynergyAlert] = None
         self._is_drag_preview: bool = False
         self._build_synergy_ui()
@@ -1080,10 +1485,18 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
         scale = base_px / float(DEFAULT_OVERLAY_FONT_PX)
         screen = self.screen()
         avail_w = screen.availableGeometry().width() if screen is not None else 1920
-        max_w = max(300, min(int(round(450 * scale)), avail_w - 48))
-        min_w = max(260, min(int(round(320 * scale)), max_w))
-        self._card.setMinimumWidth(min_w)
-        self._card.setMaximumWidth(max_w)
+        cw, ch = self._resolved_custom_size_px()
+        if cw is not None:
+            pad_w = 14 if self._drag_unlocked else 0
+            inner_w = max(self._min_resize_w - pad_w, cw - pad_w)
+            self._card.setMinimumWidth(inner_w)
+            self._card.setMaximumWidth(inner_w)
+        else:
+            max_w = max(300, min(int(round(450 * scale)), avail_w - 48))
+            min_w = max(260, min(int(round(320 * scale)), max_w))
+            self._card.setMinimumWidth(min_w)
+            self._card.setMaximumWidth(max_w)
+        self._card.setMinimumHeight(max(0, ch - (44 if self._drag_unlocked else 0)) if ch is not None else 0)
         self._drag_banner.setFont(_make_px_font(fam, note_px, QFont.Weight.Bold))
         self._title_lbl.setFont(_make_px_font(fam, base_px + 1, QFont.Weight.Bold))
         self._meta_lbl.setFont(_make_px_font(fam, note_px, QFont.Weight.Bold))
@@ -1141,6 +1554,19 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
         self.apply_position()
         self.force_topmost()
 
+    def _apply_custom_size_px(self, target_w: int, target_h: Optional[int] = None) -> None:
+        pad_w = 14 if self._drag_unlocked else 0
+        inner_w = max(240, int(target_w) - pad_w)
+        self._card.setMinimumWidth(inner_w)
+        self._card.setMaximumWidth(inner_w)
+        if target_h is not None:
+            banner_h = (self._drag_banner.sizeHint().height() + 20) if self._drag_unlocked else 0
+            self._card.setMinimumHeight(max(70, int(target_h) - banner_h))
+
+    def _on_size_reset(self) -> None:
+        self._card.setMinimumHeight(0)
+        self._apply_fonts()
+
     def clear_alert(self) -> None:
         self._last_alert = None
         self._is_drag_preview = False
@@ -1187,6 +1613,8 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
         pos_x_ratio: Optional[float] = None,
         pos_y_ratio: Optional[float] = None,
+        width_ratio: Optional[float] = None,
+        height_ratio: Optional[float] = None,
         theme_colors: Optional[Dict[str, str]] = None,
     ) -> None:
         super().__init__(
@@ -1196,14 +1624,21 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
             font_size_px=font_size_px,
             pos_x_ratio=pos_x_ratio,
             pos_y_ratio=pos_y_ratio,
+            width_ratio=width_ratio,
+            height_ratio=height_ratio,
             default_anchor=(0.24, 0.14),
             drag_banner_key="drag_banner_relic",
             theme_colors=theme_colors,
         )
+        self._min_resize_w = 240
+        self._max_resize_w = 1860
+        self._min_resize_h = 46
+        self._max_resize_h = 260
         self._last_items: List[object] = []
         self._last_elapsed_ms: Optional[float] = None
         self._anchor_ratios: Optional[Tuple[float, float, float, float]] = None
         self._row_widgets: List[QFrame] = []
+        self._loading_spinner: Optional[WorkingSpinnerWidget] = None
         self._is_drag_preview: bool = False
         self._build_relic_ui()
 
@@ -1225,6 +1660,9 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         self._shell_layout.addWidget(self._box)
 
     def _clear_rows(self) -> None:
+        if self._loading_spinner is not None:
+            self._loading_spinner.stop()
+            self._loading_spinner = None
         self._row_widgets.clear()
         while self._rows_container.count():
             item = self._rows_container.takeAt(0)
@@ -1233,6 +1671,66 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                 w.hide()
                 w.setParent(None)
                 w.deleteLater()
+
+    def _apply_custom_size_px(self, target_w: int, target_h: Optional[int] = None) -> None:
+        pad_w = 14 if self._drag_unlocked else 0
+        inner_w = max(220, int(target_w) - pad_w)
+        self._box.setMinimumWidth(inner_w)
+        self._box.setMaximumWidth(inner_w)
+        if target_h is not None:
+            banner_h = (self._drag_banner.sizeHint().height() + 20) if self._drag_unlocked else 0
+            card_h = max(34, int(target_h) - banner_h)
+            for cw in self._row_widgets:
+                cw.setMinimumHeight(card_h)
+
+    def _on_size_reset(self) -> None:
+        self._box.setMinimumWidth(0)
+        self._box.setMaximumWidth(16777215)
+        for cw in self._row_widgets:
+            cw.setMinimumHeight(0)
+
+    def show_relic_loading(
+        self,
+        anchor_ratios: Optional[Tuple[float, float, float, float]] = None,
+    ) -> None:
+        """Display animated Warframe working spinner immediately after F9 capture while OCR runs."""
+        if anchor_ratios is not None:
+            self._anchor_ratios = anchor_ratios
+        self._is_drag_preview = False
+        self._clear_rows()
+        lang = self._lang
+        fam = _ui_font_family(lang)
+        base_px = self._font_size_px
+        bg_card = hex_to_rgba(self._theme_colors["bg"], 238)
+        border = self._theme_colors["border"]
+
+        self._box.setMinimumWidth(0)
+        self._box.setMaximumWidth(520)
+        card = QFrame()
+        card.setObjectName("RelicLoadingCard")
+        card.setStyleSheet(
+            f"""
+            QFrame#RelicLoadingCard {{
+                background-color: {bg_card};
+                border: 1.5px solid {border};
+                border-radius: 9px;
+            }}
+            """
+        )
+        lay = QHBoxLayout(card)
+        lay.setContentsMargins(14, 8, 14, 8)
+        lay.setSpacing(9)
+        spinner = WorkingSpinnerWidget(size_px=max(18, base_px + 7))
+        self._loading_spinner = spinner
+        lay.addWidget(spinner)
+        lbl = QLabel(I18N.t("f9_working_relic", lang))
+        lbl.setFont(_make_px_font(fam, base_px, QFont.Weight.DemiBold))
+        lbl.setStyleSheet("color: #F8FAFC; background: transparent; border: none;")
+        lay.addWidget(lbl)
+        self._rows_container.addWidget(card)
+        spinner.start()
+        self.apply_position()
+        self.force_topmost()
 
     @property
     def row_count(self) -> int:
@@ -1408,10 +1906,16 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                     )
                 )
 
-        # Compute target strip width proportionally to actual relic count (1, 2, 3, or 4)
+        # Compute target strip width: honor user-resized custom width first, else proportional to calibrated ROI
         screen = self.screen()
         target_strip_w: Optional[int] = None
-        if self._anchor_ratios is not None and screen is not None and matches:
+        custom_w, custom_h = self._resolved_custom_size_px()
+        if custom_w is not None and matches:
+            pad_w = 14 if self._drag_unlocked else 0
+            n_cards = max(1, min(4, len(matches)))
+            full_inner = max(220, custom_w - pad_w)
+            target_strip_w = max(120 * n_cards, int(round(full_inner * (n_cards / 4.0))))
+        elif self._anchor_ratios is not None and screen is not None and matches:
             geo = screen.geometry()
             roi_w = max(240, int(round(self._anchor_ratios[2] * geo.width())))
             n_cards = max(1, min(4, len(matches)))
@@ -1420,7 +1924,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
 
         if matches:
             self._box.setMinimumWidth(target_strip_w if target_strip_w else 0)
-            self._box.setMaximumWidth(16777215)
+            self._box.setMaximumWidth(target_strip_w if (custom_w is not None and target_strip_w) else 16777215)
 
             # Determine effective Rank 1 (Gold) & Rank 2 (Silver) if caller did not pre-assign ranks
             top_matches = matches[:4]
@@ -1544,6 +2048,9 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                     c_lay.addWidget(make_vaulted_chest_label(max(18, base_px + 5)))
 
                 c_lay.addStretch(1)
+                if custom_h is not None:
+                    banner_h = (self._drag_banner.sizeHint().height() + 20) if self._drag_unlocked else 0
+                    card.setMinimumHeight(max(34, custom_h - banner_h))
                 self._rows_container.addWidget(card, stretch=1)
                 self._row_widgets.append(card)
         else:

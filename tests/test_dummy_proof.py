@@ -416,6 +416,202 @@ class TestDummyProofSafeguards(unittest.TestCase):
             panel.hide()
             self.app.processEvents()
 
+    def test_overlay_resizing_persistence_and_f9_working_spinner(self) -> None:
+        from PyQt6.QtCore import QPoint, QRect
+
+        from src.companion_overlays import WorkingSpinnerWidget, cursor_for_resize_edges, detect_resize_edges
+        from src.overlay_ui import RivenOverlayWindow
+        from src.relic_prices import RelicRewardMatch
+        from src.roi_manager import MODE_CHAT_RIVEN, MODE_RELIC_REWARDS
+        from src.settings_manager import save_user_settings
+
+        # 1. Resize edge detection & cursor mapping
+        rect = QRect(0, 0, 400, 120)
+        self.assertEqual(detect_resize_edges(QPoint(4, 60), rect), "l")
+        self.assertEqual(detect_resize_edges(QPoint(396, 60), rect), "r")
+        self.assertEqual(detect_resize_edges(QPoint(396, 116), rect), "br")
+        self.assertEqual(detect_resize_edges(QPoint(200, 60), rect), "")
+        self.assertEqual(cursor_for_resize_edges("r"), Qt.CursorShape.SizeHorCursor)
+        self.assertEqual(cursor_for_resize_edges("br"), Qt.CursorShape.SizeFDiagCursor)
+
+        # 2. UserSettings persists all 4 window custom sizes & resets them cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            sp = Path(tmp) / "user_settings.json"
+            s = UserSettings()
+            s.set_window_size("relic", 0.56, 0.08)
+            s.set_window_size("riven", 0.24, 0.0)
+            s.set_window_size("wm", 0.28, 0.0)
+            s.set_window_size("synergy", 0.22, 0.0)
+            save_user_settings(s, sp)
+            s2 = load_user_settings(sp)
+            self.assertEqual(s2.get_window_size("relic"), (0.56, 0.08))
+            self.assertEqual(s2.get_window_size("riven"), (0.24, 0.0))
+            self.assertEqual(s2.get_window_size("wm"), (0.28, 0.0))
+            self.assertEqual(s2.get_window_size("synergy"), (0.22, 0.0))
+            s2.reset_all_positions()
+            self.assertEqual(s2.get_window_size("relic"), (None, None))
+            self.assertEqual(s2.get_window_size("riven"), (None, None))
+
+        # 3. WorkingSpinnerWidget starts and auto-stops on hide
+        sp_w = WorkingSpinnerWidget(size_px=24)
+        sp_w.start()
+        self.assertTrue(sp_w.is_spinning)
+        sp_w.hide()
+        self.assertFalse(sp_w.is_spinning)
+
+        # 4. All 4 overlays accept saved custom sizes, support live resize, and show F9 working spinner!
+        win = RivenOverlayWindow(
+            click_through=True,
+            lang="zh_CN",
+            riven_size=(0.25, 0.0),
+            wm_size=(0.26, 0.0),
+            synergy_size=(0.24, 0.0),
+            relic_size=(0.60, 0.0),
+        )
+        try:
+            # Custom saved relic size scales 4-card strip cleanly (proportional to active screen width)
+            win.set_drag_unlocked(True, show_preview_if_empty=True)
+            self.assertIn("调大小", win._drag_banner.text())
+            self.assertIn("对齐 4 卡", win.relic_window._drag_banner.text())
+            avail_w = win.relic_window.screen().availableGeometry().width() if win.relic_window.screen() else 800
+            self.assertGreaterEqual(win.relic_window.width(), int(avail_w * 0.55))
+
+            # Live resize helper adjusts width on all 4 windows
+            win.relic_window._apply_custom_size_px(960, 96)
+            self.assertEqual(win.relic_window._box.minimumWidth(), 946)
+            win.wm_window._apply_custom_size_px(480, None)
+            self.assertEqual(win.wm_window._wm_panel.minimumWidth(), 466)
+            win.synergy_window._apply_custom_size_px(420, None)
+            self.assertEqual(win.synergy_window._card.minimumWidth(), 406)
+            win._apply_live_resize_px(460, None)
+            self.assertEqual(win._active_card_widgets[0].minimumWidth(), 444)
+
+            win.set_drag_unlocked(False)
+
+            # F9 working feedback in Relic mode -> animated spinner shown, then stopped when results arrive
+            win.show_f9_working(MODE_RELIC_REWARDS)
+            self.assertTrue(win.relic_window.isVisible())
+            self.assertIsNotNone(win.relic_window._loading_spinner)
+            self.assertTrue(win.relic_window._loading_spinner.is_spinning)
+
+            win.show_relic_rewards(
+                [RelicRewardMatch(raw_text="A", matched_zh="战刃 Prime 蓝图", matched_en="Glaive Prime Blueprint", plat_price=90, ducats=100)]
+            )
+            self.assertIsNone(win.relic_window._loading_spinner)
+
+            # F9 working feedback in Chat Riven mode -> animated spinner shown on main overlay
+            win.show_f9_working(MODE_CHAT_RIVEN)
+            self.assertEqual(win.display_mode, "working")
+            self.assertIsNotNone(win._f9_working_spinner)
+            self.assertTrue(win._f9_working_spinner.is_spinning)
+
+            # WM loading also activates animated spinner and stops on notice
+            win.show_wm_loading("托里德")
+            self.assertTrue(win.wm_window._wm_spinner.is_spinning)
+            win.show_wm_notice("测试结束")
+            self.assertFalse(win.wm_window._wm_spinner.is_spinning)
+        finally:
+            win.close()
+            self.app.processEvents()
+
+    def test_build_date_in_settings_title_and_remote_latest_date_display(self) -> None:
+        from src.version_info import (
+            APP_BUILD_DATE,
+            fetch_latest_update_date,
+            is_newer_build_date,
+        )
+
+        # 1. Version date comparison & fallback parsing (version.json + GitHub Release API)
+        self.assertTrue(is_newer_build_date("2026-12-01", "2026-11-29"))
+        self.assertFalse(is_newer_build_date("2026-11-29", "2026-11-29"))
+        self.assertFalse(is_newer_build_date("2026-11-28", "2026-11-29"))
+
+        d1, u1 = fetch_latest_update_date(
+            urls=("https://a", "https://b"),
+            fetcher=lambda u, _t: (
+                (_ for _ in ()).throw(TimeoutError("timeout"))
+                if u == "https://a"
+                else {"updated_date": "2026-12-05", "release_url": "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0"}
+            ),
+        )
+        self.assertEqual(d1, "2026-12-05")
+        self.assertIn("releases/tag/v3.0.0", u1)
+
+        d2, _ = fetch_latest_update_date(
+            urls=("https://api",),
+            fetcher=lambda _u, _t: {
+                "html_url": "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0",
+                "published_at": "2026-11-20T00:00:00Z",
+                "assets": [{"updated_at": "2026-12-03T12:00:00Z"}],
+            },
+        )
+        self.assertEqual(d2, "2026-12-03")
+
+        # 2. Control Panel shows build date in title & updates latest-date strip cleanly
+        panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
+        try:
+            self.assertIn(APP_BUILD_DATE, panel.windowTitle())
+            self.assertIn(APP_BUILD_DATE, panel._header_title.text())
+            self.assertIn("检测中", panel._lbl_latest_update.text())
+            self.assertTrue(panel._btn_open_release.isHidden())
+
+            # Up-to-date
+            panel.set_latest_update_info(APP_BUILD_DATE)
+            self.assertIn(APP_BUILD_DATE, panel._lbl_latest_update.text())
+            self.assertIn("已是最新", panel._lbl_latest_update.text())
+            self.assertTrue(panel._btn_open_release.isHidden())
+
+            # Newer remote date shows Download button
+            panel.set_latest_update_info("2099-01-01")
+            self.assertIn("2099-01-01", panel._lbl_latest_update.text())
+            self.assertIn("新版本", panel._lbl_latest_update.text())
+            self.assertFalse(panel._btn_open_release.isHidden())
+
+            # Offline fallback
+            panel.set_latest_update_info(None)
+            self.assertIn("暂无法联网", panel._lbl_latest_update.text())
+            self.assertTrue(panel._btn_open_release.isHidden())
+        finally:
+            panel.hide()
+            self.app.processEvents()
+
+    def test_unified_riven_mode_dedup_single_dual_transition_and_working_feedback(self) -> None:
+        from src.evaluator import should_play_reroll_rare_sound
+        from src.ocr_worker import RivenFrameDeduplicator
+        from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
+        from src.roi_manager import MODE_RIVEN_UNIFIED
+
+        parser = RivenParser()
+        ev = RivenEvaluator()
+        r1 = parser.parse(["托里德 Crita-satiata", "+196.4% 暴击几率", "+118.2% 多重射击", "-58.6% 变焦", "段位 16 O 12"])
+        e1 = ev.evaluate(r1)
+        r2 = parser.parse(["托里德 Visi-acri", "+190.0% 伤害", "+156.8% 暴击伤害", "-55.0% 变焦", "段位 16 O 13"])
+        e2 = ev.evaluate(r2)
+
+        # Unified deduplicator transitions cleanly between 1-card (Single/Chat) and 2-card (Dual Reroll)!
+        dedup = RivenFrameDeduplicator(work_mode=MODE_RIVEN_UNIFIED, change_debounce_frames=1, miss_debounce=2)
+        self.assertEqual(dedup.process_frame([(r1, e1)]), "emit")
+        self.assertEqual(dedup.process_frame([(r1, e1)]), "skip_duplicate")
+        self.assertEqual(dedup.process_frame([(r1, e1), (r2, e2)]), "emit")
+        self.assertEqual(dedup.process_frame([(r1, e1), (r2, e2)]), "skip_duplicate")
+        self.assertEqual(dedup.process_frame([(r2, e2)]), "emit")
+
+        # Rare drop audio triggers ONLY on 2-card dual reroll in unified mode, NEVER on 1-card!
+        c1 = EvaluatedRivenCard(label="[当前]", riven=r1, evaluation=e1)
+        c2 = EvaluatedRivenCard(label="[新循环]", riven=r2, evaluation=e2)
+        self.assertFalse(should_play_reroll_rare_sound([c1], MODE_RIVEN_UNIFIED))
+
+        # Unified F9 working feedback shows animated spinner
+        win = RivenOverlayWindow(click_through=True, lang="zh_CN")
+        try:
+            win.show_f9_working(MODE_RIVEN_UNIFIED)
+            self.assertEqual(win.display_mode, "working")
+            self.assertIsNotNone(win._f9_working_spinner)
+            self.assertTrue(win._f9_working_spinner.is_spinning)
+        finally:
+            win.close()
+            self.app.processEvents()
+
 
 if __name__ == "__main__":
     unittest.main()
