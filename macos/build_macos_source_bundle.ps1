@@ -17,6 +17,8 @@ New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 $copyItems = @(
     "main.py",
     "README.md",
+    "LICENSE",
+    "version.json",
     "requirements-macos.txt",
     "RivenOverlay_macos.spec",
     "src",
@@ -37,6 +39,8 @@ foreach ($item in $copyItems) {
 $dataDst = Join-Path $StageDir "data"
 New-Item -ItemType Directory -Force -Path $dataDst | Out-Null
 foreach ($jsonName in @(
+    "archimedea_dict.json",
+    "bounty_challenges.json",
     "custom_riven_stats.json",
     "optimizer_catalog.json",
     "prime_prices.json",
