@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -25,6 +26,24 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from src.data_updater import get_data_dir
 from src.dummy_proof import format_friendly_network_error
+from src.weekly_vendors import (
+    CalendarDay,
+    CalendarEventItem,
+    CalendarInfo,
+    CircuitInfo,
+    DescendiaFloor,
+    DescendiaInfo,
+    ValenceShopRotation,
+    build_coda_and_tenet_rotations,
+    compute_bird3_shard_key,
+    compute_next_weekly_reset_utc,
+    fetch_wiki_weekly_extras,
+    localize_calendar_reward,
+    localize_circuit_incarnon,
+    localize_descendia_challenge,
+    localize_descendia_mission,
+    localize_warframe_name,
+)
 
 WORLDSTATE_API_BASE = "https://api.warframestat.us/pc"
 ORACLE_BOUNTY_CYCLE_URL = "https://oracle.browse.wf/bounty-cycle"
@@ -415,10 +434,15 @@ BOUNTY_JOB_ZH: Dict[str, str] = {
     "served cold": "冷酷复仇",
     "dog boards": "悬浮板追击",
     "financial liberation": "财政解放",
+    "falling star": "陨落之星",
 }
 
 NIGHTWAVE_TITLE_ZH: Dict[str, str] = {
     "builder's touch": "工匠之触",
+    "antiquarian": "古董收藏家",
+    "jailer": "狱卒",
+    "season weekly hard elementary my dear": "赛季精英 · 元素精通",
+    "season weekly shotgun offense": "赛季每周 · 霰弹攻势",
     "thrill rider": "刺激骑手",
     "topping off the tank": "加满油箱",
     "mission complete": "任务完成",
@@ -504,7 +528,11 @@ NIGHTWAVE_DESC_EXACT_ZH: Dict[str, str] = {
     "help clem with his weekly mission": "协助 Clem 完成他的每周任务",
     "successfully defend an excavator without allowing it to run out of power": "成功保护一台挖掘机且全程不断电",
     "kill 20 enemies while riding a k-drive, kaithe, velocipod or merulina.": "骑乘 K 式悬浮板、凯骏、迅敏节虫或浪漪珊瑚击杀 20 名敌人",
+    "open one of each era/tier of relic (lith, meso, neo, axi)": "开启古纪、前纪、中纪、后纪遗物各 1 个",
+    "suspend 5 or more enemies in the air at once with a heavy slam melee attack": "使用近战重击震地攻击一次性将 5 名及以上敌人浮空",
     "[ph] season weekly beast slayer desc": "完成本周赛季野兽击杀挑战",
+    "[ph] season weekly hard elementary my dear desc": "使用指定元素伤害完成本周精英挑战",
+    "[ph] season weekly shotgun offense desc": "使用霰弹枪击杀敌人完成本周挑战",
 }
 
 _ROMAN_SUFFIX_RE = re.compile(r"^(.+?)\s+([IVXLC]+)$")
@@ -560,20 +588,44 @@ HIGH_VALUE_REWARD_KEYWORDS = (
 
 # High-frequency Warframe item / reward / Primed Mod / Incarnon Chinese translations
 ITEM_EXACT_ZH: Dict[str, str] = {
-    "orokin catalyst blueprint": "奥罗金催化剂蓝图（蓝土豆）",
-    "orokin catalyst": "奥罗金催化剂（蓝土豆）",
-    "orokin reactor blueprint": "奥罗金反应堆蓝图（金土豆）",
-    "orokin reactor": "奥罗金反应堆（金土豆）",
-    "umbra forma blueprint": "Umbra Forma 蓝图（暗影福马）",
-    "umbra forma": "Umbra Forma（暗影福马）",
-    "aura forma blueprint": "光环 Forma 蓝图",
-    "stance forma blueprint": "架式 Forma 蓝图",
-    "forma blueprint": "Forma 蓝图（福马）",
-    "forma": "Forma（福马）",
-    "exilus warframe adapter": "战甲赋能槽连接器",
-    "exilus warframe adapter blueprint": "战甲赋能槽连接器蓝图",
-    "exilus weapon adapter": "武器赋能槽连接器",
-    "exilus weapon adapter blueprint": "武器赋能槽连接器蓝图",
+    "orokin catalyst blueprint": "奥罗金催化剂蓝图",
+    "orokin catalyst": "奥罗金催化剂",
+    "orokin reactor blueprint": "奥罗金反应堆蓝图",
+    "orokin reactor": "奥罗金反应堆",
+    "umbra forma blueprint": "暗影福马蓝图",
+    "umbra forma": "暗影福马",
+    "aura forma blueprint": "光环福马蓝图",
+    "stance forma blueprint": "架式福马蓝图",
+    "forma blueprint": "福马蓝图",
+    "forma": "福马",
+    "exilus warframe adapter": "战甲特殊功能槽连接器",
+    "exilus warframe adapter blueprint": "战甲特殊功能槽连接器蓝图",
+    "exilus weapon adapter": "武器特殊功能槽连接器",
+    "exilus weapon adapter blueprint": "武器特殊功能槽连接器蓝图",
+    "omni forma blueprint": "全能福马蓝图",
+    "omni forma": "全能福马",
+    "archon shard": "执刑官源力石",
+    "vosfor": "沃斯佛",
+    "ignia": "炽燃核",
+    "maphica": "玛菲卡",
+    "steel essence": "钢铁精华",
+    "credits cache": "星币箱",
+    "riven mod": "裂罅 Mod",
+    "veiled riven cipher": "未开裂罅破解器",
+    "arcane strike": "赋能·打击",
+    "arcane acceleration": "赋能·加速",
+    "arcane tempo": "赋能·节奏",
+    "arcane circumvent": "赋能·规避",
+    "arcane expertise": "赋能·专精",
+    "melee careen": "近战·倾侧",
+    "arcane avenger": "赋能·复仇者",
+    "arcane rage": "赋能·狂怒",
+    "arcane energize": "赋能·充沛",
+    "arcane eruption": "赋能·爆发",
+    "arcane ice": "赋能·冰冷",
+    "primary bulwark": "主要·壁垒",
+    "primary overcharge": "主要·过载",
+    "secondary irradiate": "次要·辐射",
     "fieldron": "电磁力场装置",
     "detonite injector": "爆燃喷射器",
     "mutagen mass": "突变原聚合物",
@@ -689,9 +741,71 @@ ITEM_EXACT_ZH: Dict[str, str] = {
     "prisma angstrum": "棱晶 安格斯壮",
     "prisma ohma": "棱晶 欧玛",
     "mara detron": "玛拉 德特昂",
+    # Invasion / Wraith / Vandal base weapons
+    "snipetron": "狙击特昂",
+    "karak": "卡拉克",
+    "sheev": "希芙",
+    "machete": "马谢特砍刀",
+    "twin vipers": "双子蝰蛇",
+    "viper": "蝰蛇",
+    "vulkar": "火神",
+    "supra": "苏普拉",
+    "glaxion": "冷冻光束步枪",
+    "spectra": "光谱切割器",
+    "quanta": "量子切割器",
+    "prova": "普罗沃",
+    "imperator": "凯旋将军",
+    "penta": "潘塔",
+    "lanka": "兰卡",
+    "ferrox": "铁磁式激光步枪",
+    "lenz": "楞次弓",
+    "hek": "海克",
+    "sobek": "鳄神",
+    "grakata": "葛拉卡达",
+    "twin grakatas": "双子葛拉卡达",
+    "dual cestra": "双持锡斯特",
+    "ignis": "伊格尼斯",
+    "opticor": "奥堤克光子枪",
 }
 
+# Ordered longest-first so multi-word suffixes match before single-word suffixes
+ITEM_PART_SUFFIX_ZH: Tuple[Tuple[str, str], ...] = (
+    (" upper limb", "上弓臂"),
+    (" lower limb", "下弓臂"),
+    (" blueprint", "蓝图"),
+    (" neuroptics", "头部神经光元"),
+    (" subcortex", "副皮层"),
+    (" heatsink", "散热器"),
+    (" receiver", "枪机"),
+    (" gauntlet", "拳套"),
+    (" ornament", "饰物"),
+    (" carapace", "甲壳"),
+    (" cerebrum", "脑池"),
+    (" chassis", "机体"),
+    (" systems", "系统"),
+    (" harness", "外甲"),
+    (" barrel", "枪管"),
+    (" handle", "握柄"),
+    (" blades", "刀刃"),
+    (" string", "弓弦"),
+    (" motors", "引擎"),
+    (" stock", "枪托"),
+    (" blade", "刀刃"),
+    (" guard", "护手"),
+    (" pouch", "镖袋"),
+    (" stars", "飞镖"),
+    (" wings", "机翼"),
+    (" hilt", "握柄"),
+    (" link", "连接件"),
+    (" grip", "握把"),
+    (" head", "锤头"),
+    (" limb", "弓臂"),
+    (" boot", "战靴"),
+    (" disc", "圆盘"),
+)
+
 _COUNT_PREFIX_RE = re.compile(r"^(\d[\d,]*\s*x?\s+)(.+)$", re.IGNORECASE)
+_PLUS_SPLIT_RE = re.compile(r"\s+\+\s+")
 _NODE_PLANET_RE = re.compile(r"^(.+?)\s*\(([^)]+)\)\s*$")
 
 
@@ -804,9 +918,9 @@ def localize_item_name(raw: str, lang: str = "zh_CN") -> str:
     txt = (raw or "").strip()
     if not txt or lang not in ("zh_CN", "zh_TW"):
         return txt
-    # Handle compound `+` reward summaries recursively
-    if " + " in txt:
-        return " + ".join(localize_item_name(part, lang) for part in txt.split(" + "))
+    # Handle compound `+` reward summaries recursively (even with double spaces)
+    if _PLUS_SPLIT_RE.search(txt):
+        return " + ".join(localize_item_name(part, lang) for part in _PLUS_SPLIT_RE.split(txt))
     low = txt.lower()
     if low in ITEM_EXACT_ZH:
         return ITEM_EXACT_ZH[low]
@@ -823,27 +937,35 @@ def localize_item_name(raw: str, lang: str = "zh_CN") -> str:
         rest_tr = localize_item_name(rest, lang)
         if rest_tr != rest:
             return f"{prefix}{rest_tr}"
-    # Pattern suffix / prefix translations
-    out = txt
-    if low.endswith(" blueprint"):
-        base = txt[:-10].strip()
-        base_zh = ITEM_EXACT_ZH.get(base.lower()) or wp_map.get(base.lower())
-        if base_zh:
-            return f"{base_zh} 蓝图"
-        out = f"{base} 蓝图"
-    elif low.endswith(" wraith"):
+    # Strip weapon/Warframe component suffixes recursively (e.g. "Latron Wraith Barrel" -> "拉特昂 亡魂 枪管")
+    for suf, suf_zh in ITEM_PART_SUFFIX_ZH:
+        if low.endswith(suf) and len(txt) > len(suf):
+            base = txt[: -len(suf)].strip()
+            base_zh = localize_item_name(base, lang)
+            return f"{base_zh} {suf_zh}"
+    # Variant suffix / prefix translations
+    if low.endswith(" wraith") and len(txt) > 7:
         base = txt[:-7].strip()
-        base_zh = ITEM_EXACT_ZH.get(base.lower()) or wp_map.get(base.lower()) or base
+        base_zh = localize_item_name(base, lang)
         return f"{base_zh} 亡魂"
-    elif low.endswith(" vandal"):
+    if low.endswith(" vandal") and len(txt) > 7:
         base = txt[:-7].strip()
-        base_zh = ITEM_EXACT_ZH.get(base.lower()) or wp_map.get(base.lower()) or base
+        base_zh = localize_item_name(base, lang)
         return f"{base_zh} 破坏者"
-    elif low.startswith("prisma "):
+    if low.endswith(" prime") and len(txt) > 6:
+        base = txt[:-6].strip()
+        base_zh = localize_item_name(base, lang)
+        if base_zh != base:
+            return f"{base_zh} Prime"
+    if low.startswith("prisma ") and len(txt) > 7:
         base = txt[7:].strip()
-        base_zh = ITEM_EXACT_ZH.get(base.lower()) or wp_map.get(base.lower()) or base
+        base_zh = localize_item_name(base, lang)
         return f"棱晶 {base_zh}"
-    return out
+    if low.startswith("dex ") and len(txt) > 4:
+        base = txt[4:].strip()
+        base_zh = localize_item_name(base, lang)
+        return f"Dex {base_zh}"
+    return txt
 
 
 def localize_faction(raw: str, lang: str = "zh_CN") -> str:
@@ -1128,7 +1250,22 @@ def localize_archimedea_modifier(
     """Return `(name, description)` for an Archimedea deviation, risk variable, or personal modifier."""
     is_zh = lang in ("zh_CN", "zh_TW")
     db = _get_archimedea_dict()
-    ent = db.get((key or "").strip())
+    k_clean = (key or "").strip()
+    ent = db.get(k_clean)
+    if not isinstance(ent, dict) and (k_clean or fallback_name):
+        target_norm = re.sub(r"[^a-z0-9]+", "", (k_clean or fallback_name).lower())
+        fb_norm = re.sub(r"[^a-z0-9]+", "", (fallback_name or "").lower())
+        for dk, dv in db.items():
+            if not isinstance(dv, dict):
+                continue
+            dk_norm = re.sub(r"[^a-z0-9]+", "", dk.lower())
+            en_norm = re.sub(r"[^a-z0-9]+", "", str(dv.get("name_en") or "").lower())
+            if target_norm and target_norm in (dk_norm, en_norm):
+                ent = dv
+                break
+            if fb_norm and fb_norm in (dk_norm, en_norm):
+                ent = dv
+                break
     if isinstance(ent, dict):
         nm = str(ent.get("name_zh" if is_zh else "name_en") or "").strip()
         ds = str(ent.get("desc_zh" if is_zh else "desc_en") or "").strip()
@@ -1348,6 +1485,13 @@ class WorldstateSnapshot:
     daily_deals: List[DailyDealInfo] = field(default_factory=list)
     news: List[NewsItem] = field(default_factory=list)
     steel_path: Optional[SteelPathInfo] = None
+    circuit: Optional[CircuitInfo] = None
+    descendia: Optional[DescendiaInfo] = None
+    calendar: Optional[CalendarInfo] = None
+    coda_rotation: Optional[ValenceShopRotation] = None
+    tenet_rotation: Optional[ValenceShopRotation] = None
+    acrithis_items: List[str] = field(default_factory=list)
+    bird3_shard_key: str = ""
     raw_payload: Optional[Dict[str, Any]] = field(default=None, repr=False)
 
     def age_minutes(self, now: Optional[datetime] = None) -> float:
@@ -1497,11 +1641,17 @@ def parse_worldstate_payload(
         )
 
     # 4b. Weekly Archimedea (深层科研 Deep Archimedea + 时光科研 Temporal Archimedea)
+    # Deduplicate by `kind` (API may emit both current + upcoming/duplicate entries for CT_LAB / CT_HEX)
     arch_raw_list = raw.get("archimedeas") or []
     if isinstance(arch_raw_list, list):
+        seen_arch: Dict[str, Tuple[int, float, int, ArchimedeaInfo]] = {}
         for ar in arch_raw_list:
             if not isinstance(ar, dict):
                 continue
+            exp_utc = parse_iso_utc(ar.get("expiry"))
+            if is_expired(exp_utc, now=now_utc):
+                continue
+            act_utc = parse_iso_utc(ar.get("activation"))
             raw_type = str(ar.get("typeKey") or ar.get("type") or "")
             kind = re.sub(r"\s+", "", raw_type).upper()
             if kind == "CT_LAB":
@@ -1564,16 +1714,23 @@ def parse_worldstate_payload(
                 pmods.append(ArchimedeaModifier(key=pk, name=pname, description=pdesc))
 
             if missions or pmods:
-                snap.archimedeas.append(
-                    ArchimedeaInfo(
-                        kind=kind,
-                        title_zh=t_zh,
-                        title_en=t_en,
-                        expiry_utc=parse_iso_utc(ar.get("expiry")),
-                        missions=missions,
-                        personal_modifiers=pmods,
-                    )
+                info = ArchimedeaInfo(
+                    kind=kind,
+                    title_zh=t_zh,
+                    title_en=t_en,
+                    expiry_utc=exp_utc,
+                    missions=missions,
+                    personal_modifiers=pmods,
                 )
+                # Prefer currently active entry -> earlier expiry (current week) -> richer details
+                is_active_rank = 0 if (act_utc is None or act_utc <= now_utc) else 1
+                exp_rank = exp_utc.timestamp() if exp_utc is not None else float("inf")
+                richness = -(len(missions) * 10 + sum(len(m.risks) for m in missions) + len(pmods))
+                cand_key = (is_active_rank, exp_rank, richness)
+                prev = seen_arch.get(kind)
+                if prev is None or cand_key < prev[:3]:
+                    seen_arch[kind] = (is_active_rank, exp_rank, richness, info)
+        snap.archimedeas = [v[3] for v in seen_arch.values()]
         snap.archimedeas.sort(key=lambda a: (0 if a.kind == "CT_LAB" else (1 if a.kind == "CT_HEX" else 2)))
 
     # 5. Void Fissures (active only, sorted by Steel Path / Storm / Tier)
@@ -1736,7 +1893,7 @@ def parse_worldstate_payload(
                         title=node_disp,
                         mission_type=mtype,
                         node_name=node_disp,
-                        difficulty="both",
+                        difficulty="",
                         level_range=lv_str,
                         standing_reward=rew_str,
                         ally=ally,
@@ -1859,6 +2016,129 @@ def parse_worldstate_payload(
     )
     snap.news = news_items[:12]
 
+    # 14. Duviri Circuit (无尽回廊 — Normal 3 Warframes + Steel Path 5 Incarnon Genesis Adapters)
+    duv_raw = raw.get("duviriCycle")
+    if isinstance(duv_raw, dict) and isinstance(duv_raw.get("choices"), list):
+        norm_frames: List[str] = []
+        sp_incarnons: List[str] = []
+        for ch_grp in duv_raw.get("choices") or []:
+            if not isinstance(ch_grp, dict):
+                continue
+            cat = str(ch_grp.get("category") or ch_grp.get("categoryKey") or "").lower()
+            items = [str(x).strip() for x in (ch_grp.get("choices") or []) if str(x).strip()]
+            if "normal" in cat:
+                norm_frames = [localize_warframe_name(x, lang) for x in items]
+            elif "hard" in cat:
+                sp_incarnons = [localize_circuit_incarnon(x, lang) for x in items]
+        if norm_frames or sp_incarnons:
+            snap.circuit = CircuitInfo(
+                normal_frames=norm_frames,
+                steel_path_incarnons=sp_incarnons,
+                expiry_utc=compute_next_weekly_reset_utc(now_utc),
+            )
+
+    # 15. The Descendia (沉沦之地 — 21-floor weekly gauntlet + Normal & Steel Path rewards)
+    wiki_extras = raw.get("_wikiExtras") if isinstance(raw.get("_wikiExtras"), dict) else {}
+    wiki_desc_rewards = (
+        wiki_extras.get("descendia_rewards")
+        if isinstance(wiki_extras.get("descendia_rewards"), dict)
+        else {}
+    )
+    desc_raw = raw.get("descendia")
+    if isinstance(desc_raw, dict):
+        d_floors: List[DescendiaFloor] = []
+        norm_rews: List[str] = []
+        sp_rews: List[str] = []
+        for ch in desc_raw.get("challenges") or []:
+            if not isinstance(ch, dict):
+                continue
+            fl_idx = int(ch.get("index") or 0)
+            mtype = localize_descendia_mission(str(ch.get("typeKey") or ch.get("type") or ""), lang)
+            raw_chal = str(ch.get("challenge") or ch.get("challengeKey") or "").strip()
+            chal_name = localize_descendia_challenge(raw_chal, lang)
+            wr = wiki_desc_rewards.get(str(fl_idx))
+            nr = localize_item_name(str(wr[0]), lang) if isinstance(wr, list) and len(wr) >= 1 and wr[0] else ""
+            sr = localize_item_name(str(wr[1]), lang) if isinstance(wr, list) and len(wr) >= 2 and wr[1] else ""
+            if nr:
+                norm_rews.append(f"#{fl_idx} {nr}")
+            if sr:
+                sp_rews.append(f"#{fl_idx} {sr}")
+            d_floors.append(
+                DescendiaFloor(
+                    index=fl_idx,
+                    mission_type=mtype,
+                    challenge=chal_name,
+                    normal_reward=nr,
+                    steel_path_reward=sr,
+                )
+            )
+        d_floors.sort(key=lambda f: f.index)
+        has_live_desc = bool(norm_rews or sp_rews)
+        snap.descendia = DescendiaInfo(
+            expiry_utc=parse_iso_utc(desc_raw.get("expiry")) or compute_next_weekly_reset_utc(now_utc),
+            total_floors=len(d_floors) or 21,
+            floors=d_floors,
+            normal_rewards_summary=norm_rews,
+            steel_path_rewards_summary=sp_rews,
+            is_live_rewards=has_live_desc,
+        )
+
+    # 16. 1999 POM-2 Calendar (季节、待办挑战、大奖 2 选 1、覆写增益)
+    cal_raw = raw.get("calendar")
+    if isinstance(cal_raw, dict):
+        c_days: List[CalendarDay] = []
+        for d in cal_raw.get("days") or []:
+            if not isinstance(d, dict):
+                continue
+            evs: List[CalendarEventItem] = []
+            for ev in d.get("events") or []:
+                if not isinstance(ev, dict):
+                    continue
+                etype = str(ev.get("type") or "").strip()
+                if etype == "To Do":
+                    ch = ev.get("challenge") if isinstance(ev.get("challenge"), dict) else {}
+                    evs.append(
+                        CalendarEventItem(
+                            event_type="To Do",
+                            title=str(ch.get("title") or "").strip(),
+                            description=str(ch.get("description") or "").strip(),
+                        )
+                    )
+                elif "Prize" in etype or ev.get("reward"):
+                    raw_r = str(ev.get("reward") or "").strip()
+                    loc_r = localize_calendar_reward(raw_r, lang)
+                    if loc_r == raw_r:
+                        loc_r = localize_item_name(raw_r, lang)
+                    evs.append(CalendarEventItem(event_type="Big Prize!", title=loc_r, reward=loc_r))
+                elif etype == "Override" or isinstance(ev.get("upgrade"), dict):
+                    up = ev.get("upgrade") if isinstance(ev.get("upgrade"), dict) else {}
+                    evs.append(
+                        CalendarEventItem(
+                            event_type="Override",
+                            title=str(up.get("title") or "").strip(),
+                            description=str(up.get("description") or "").strip().replace("\n", " · "),
+                        )
+                    )
+            if evs:
+                date_str = str(d.get("date") or "")[:10]
+                c_days.append(CalendarDay(date_str=date_str, events=evs))
+        snap.calendar = CalendarInfo(
+            season=str(cal_raw.get("season") or "").strip(),
+            year_iteration=int(cal_raw.get("yearIteration") or 0),
+            expiry_utc=parse_iso_utc(cal_raw.get("expiry")) or compute_next_weekly_reset_utc(now_utc),
+            days=c_days,
+        )
+
+    # 17. Coda (Eleanor), Tenet (Ergo Glast), and live weekly Acrithis offerings
+    coda_rot, tenet_rot = build_coda_and_tenet_rotations(wiki_extras, lang=lang, now=now_utc)
+    snap.coda_rotation = coda_rot
+    snap.tenet_rotation = tenet_rot
+    raw_ac = wiki_extras.get("acrithis_items") if isinstance(wiki_extras, dict) else None
+    if isinstance(raw_ac, list):
+        snap.acrithis_items = [str(x).strip() for x in raw_ac if str(x).strip()]
+    wiki_b3 = str(wiki_extras.get("bird3_shard") or "").strip() if isinstance(wiki_extras, dict) else ""
+    snap.bird3_shard_key = compute_bird3_shard_key(now_utc, wiki_shard_key=wiki_b3)
+
     return snap
 
 
@@ -1942,6 +2222,16 @@ def fetch_worldstate(
                         raw["_oracleBounties"] = ob_data
                 except Exception:
                     pass
+            # Supplement live Coda %, Tenet %, and current-week Descendia reward rows from official Warframe Wiki
+            # (single batched request inside background QThread; fail-silent fallback to deterministic rosters)
+            if fetcher is None and "_wikiExtras" not in raw:
+                try:
+                    desc_act = None
+                    if isinstance(raw.get("descendia"), dict):
+                        desc_act = parse_iso_utc(raw["descendia"].get("activation"))
+                    raw["_wikiExtras"] = fetch_wiki_weekly_extras(expected_week_utc=desc_act)
+                except Exception:
+                    pass
             _save_worldstate_cache(raw, cache_path=cache_path)
             return parse_worldstate_payload(
                 raw,
@@ -1969,13 +2259,54 @@ class WorldstateAlertEvent:
 
 
 class WorldstateAlertEvaluator:
-    """Evaluates live Worldstate snapshots for user-selected high-value tray alerts (deduplicated)."""
+    """Evaluates live Worldstate snapshots for user-selected high-value tray alerts (persisted & deduplicated)."""
 
-    def __init__(self) -> None:
-        self._notified_keys: set[str] = set()
+    _RETENTION_SEC = 14 * 86400
+
+    def __init__(self, state_path: Optional[Path] = None) -> None:
+        self._state_path: Optional[Path] = Path(state_path) if state_path is not None else None
+        self._notified_ts: Dict[str, float] = {}
+        self._load_state()
+
+    def _load_state(self) -> None:
+        if self._state_path is None or not self._state_path.is_file():
+            return
+        try:
+            raw = json.loads(self._state_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                cutoff = time.time() - self._RETENTION_SEC
+                self._notified_ts = {
+                    str(k): float(v)
+                    for k, v in raw.items()
+                    if isinstance(k, str) and isinstance(v, (int, float)) and float(v) >= cutoff
+                }
+        except Exception:
+            self._notified_ts = {}
+
+    def _save_state(self) -> None:
+        if self._state_path is None:
+            return
+        try:
+            cutoff = time.time() - self._RETENTION_SEC
+            pruned = {k: v for k, v in self._notified_ts.items() if v >= cutoff}
+            self._notified_ts = pruned
+            self._state_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._state_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(pruned, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(self._state_path)
+        except Exception:
+            pass
+
+    def _mark_notified(self, dkey: str) -> bool:
+        """Return True if `dkey` has NEVER been notified before, and record it."""
+        if dkey in self._notified_ts:
+            return False
+        self._notified_ts[dkey] = time.time()
+        return True
 
     def clear_history(self) -> None:
-        self._notified_keys.clear()
+        self._notified_ts.clear()
+        self._save_state()
 
     def evaluate(
         self,
@@ -1997,10 +2328,10 @@ class WorldstateAlertEvaluator:
                 if cyc.key != "cetus" or cyc.expiry_utc is None:
                     continue
                 rem_sec = (cyc.expiry_utc - ref).total_seconds()
+                exp_min = int(cyc.expiry_utc.timestamp()) // 60
                 if cyc.state_raw == "day" and 0 < rem_sec <= 300:
-                    dkey = f"cetus_pre_night:{int(cyc.expiry_utc.timestamp())}"
-                    if dkey not in self._notified_keys:
-                        self._notified_keys.add(dkey)
+                    dkey = f"cetus_pre_night:{exp_min}"
+                    if self._mark_notified(dkey):
                         mins = max(1, int(round(rem_sec / 60.0)))
                         events.append(
                             WorldstateAlertEvent(
@@ -2014,9 +2345,8 @@ class WorldstateAlertEvaluator:
                             )
                         )
                 elif cyc.state_raw == "night" and rem_sec >= 2400:
-                    dkey = f"cetus_night_start:{int(cyc.expiry_utc.timestamp())}"
-                    if dkey not in self._notified_keys:
-                        self._notified_keys.add(dkey)
+                    dkey = f"cetus_night_start:{exp_min}"
+                    if self._mark_notified(dkey):
                         events.append(
                             WorldstateAlertEvent(
                                 dedup_key=dkey,
@@ -2035,9 +2365,8 @@ class WorldstateAlertEvaluator:
                 if not (is_high_value_reward(iv.attacker_reward) or is_high_value_reward(iv.defender_reward)):
                     continue
                 dkey = f"inv:{iv.node}|{iv.attacker_reward}|{iv.defender_reward}"
-                if dkey in self._notified_keys:
+                if not self._mark_notified(dkey):
                     continue
-                self._notified_keys.add(dkey)
                 att_r = localize_item_name(iv.attacker_reward, lang) or "-"
                 def_r = localize_item_name(iv.defender_reward, lang) or "-"
                 rew_txt = def_r if iv.vs_infested else f"{att_r} vs {def_r}"
@@ -2056,11 +2385,10 @@ class WorldstateAlertEvaluator:
                     continue
                 if not (is_high_value_reward(al.reward) or "lotus" in (al.description or "").lower()):
                     continue
-                exp_ts = int(al.expiry_utc.timestamp()) if al.expiry_utc else 0
-                dkey = f"alert:{al.node}|{al.reward}|{exp_ts}"
-                if dkey in self._notified_keys:
+                exp_min = (int(al.expiry_utc.timestamp()) // 60) if al.expiry_utc else 0
+                dkey = f"alert:{al.node}|{al.reward}|{exp_min}"
+                if not self._mark_notified(dkey):
                     continue
-                self._notified_keys.add(dkey)
                 rew_txt = localize_item_name(al.reward, lang) or localize_event_desc(al.description, lang)
                 events.append(
                     WorldstateAlertEvent(
@@ -2077,10 +2405,9 @@ class WorldstateAlertEvaluator:
         # 4. Void Trader (Baro Ki'Teer) arrived at Relay
         if prefs.get("baro_arrived", True) and snap.void_trader is not None and snap.void_trader.is_active:
             vt = snap.void_trader
-            exp_ts = int(vt.expiry_utc.timestamp()) if vt.expiry_utc else 0
-            dkey = f"baro:{exp_ts}"
-            if dkey not in self._notified_keys:
-                self._notified_keys.add(dkey)
+            exp_min = (int(vt.expiry_utc.timestamp()) // 60) if vt.expiry_utc else 0
+            dkey = f"baro:{exp_min}"
+            if self._mark_notified(dkey):
                 loc = localize_planet_node(vt.location, lang) or "-"
                 events.append(
                     WorldstateAlertEvent(
@@ -2094,4 +2421,6 @@ class WorldstateAlertEvaluator:
                     )
                 )
 
+        if events:
+            self._save_state()
         return events

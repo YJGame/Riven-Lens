@@ -616,5 +616,11 @@
     "desc_zh": "重击电犬的冲锋攻击会制造磁力奇点，拉扯玩家并造成磁力异常状态。",
     "name_en": "Alluring Arcocanids",
     "desc_en": "Rogue Arcocanids' charge attacks create magnetic singularities that pull players in and inflict Magnetic status."
+  },
+  "TechrotSpeedRun": {
+    "name_zh": "科腐者极速冲刺",
+    "desc_zh": "任务中必须快速击杀科腐者敌人以维持推进节奏。",
+    "name_en": "Techrot Speed Run",
+    "desc_en": "Eliminate Techrot targets rapidly to stay ahead of the timer."
   }
 }

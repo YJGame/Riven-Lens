@@ -241,6 +241,46 @@ class TestCompoundSynergyRelicAndWindows(unittest.TestCase):
             finally:
                 win.close()
 
+    def test_relic_overlay_auto_centers_and_shrinks_for_three_or_fewer_options(self) -> None:
+        """When <= 3 Void Relic choices appear, strip shrinks proportionally and stays centered."""
+        from src.relic_prices import RelicRewardMatch
+
+        win = RivenOverlayWindow(
+            click_through=True,
+            relic_pos=(0.20, 0.25),
+            relic_size=(0.60, 0.0),
+        )
+        try:
+            items = [
+                RelicRewardMatch(raw_text="A", matched_zh="A", matched_en="A", plat_price=80, ducats=100),
+                RelicRewardMatch(raw_text="B", matched_zh="B", matched_en="B", plat_price=40, ducats=45),
+                RelicRewardMatch(raw_text="C", matched_zh="C", matched_en="C", plat_price=20, ducats=15),
+                RelicRewardMatch(raw_text="D", matched_zh="D", matched_en="D", plat_price=10, ducats=15),
+            ]
+            win.show_relic_rewards(items, elapsed_ms=50.0)
+            w4 = win.relic_window.width()
+            c4 = win.relic_window.x() + w4 // 2
+
+            win.show_relic_rewards(items[:3], elapsed_ms=50.0)
+            w3 = win.relic_window.width()
+            c3 = win.relic_window.x() + w3 // 2
+            self.assertLess(w3, w4)
+            self.assertLessEqual(abs(c3 - c4), 2)
+
+            win.show_relic_rewards(items[:2], elapsed_ms=50.0)
+            w2 = win.relic_window.width()
+            c2 = win.relic_window.x() + w2 // 2
+            self.assertLess(w2, w3)
+            self.assertLessEqual(abs(c2 - c4), 2)
+
+            win.show_relic_rewards(items[:1], elapsed_ms=50.0)
+            w1 = win.relic_window.width()
+            c1 = win.relic_window.x() + w1 // 2
+            self.assertLess(w1, w2)
+            self.assertLessEqual(abs(c1 - c4), 2)
+        finally:
+            win.close()
+
 
 if __name__ == "__main__":
     unittest.main()

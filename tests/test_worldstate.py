@@ -10,6 +10,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QCheckBox, QFrame, QLabel, QProgressBar, QPushButton
 
 from src.control_panel import RivenControlPanel
@@ -47,10 +48,15 @@ from src.worldstate_tab import (
 )
 
 
+_QAPP_REF: QApplication | None = None
+
+
 def _ensure_qapp() -> QApplication:
+    global _QAPP_REF
     app = QApplication.instance()
     if app is None:
         app = QApplication([])
+    _QAPP_REF = app
     return app
 
 
@@ -316,7 +322,8 @@ class TestWorldstateClient(unittest.TestCase):
         self.assertFalse(is_high_value_reward("3x Fieldron"))
 
         # High-frequency item, weapon DB, relay, boss, faction, bounty & Nightwave localization
-        self.assertIn("蓝土豆", localize_item_name("Orokin Catalyst Blueprint", "zh_CN"))
+        self.assertEqual(localize_item_name("Orokin Catalyst Blueprint", "zh_CN"), "奥罗金催化剂蓝图")
+        self.assertNotIn("银土豆", localize_item_name("Orokin Catalyst Blueprint", "zh_CN"))
         self.assertEqual(localize_item_name("Primed Continuity", "zh_CN"), "持久力 Prime")
         self.assertEqual(localize_item_name("3x Fieldron", "zh_CN"), "3x 电磁力场装置")
         self.assertEqual(localize_item_name("Torid", "zh_CN"), "托里德")
@@ -705,6 +712,682 @@ class TestWorldstateTabUI(unittest.TestCase):
         )
         self.assertEqual([a.dedup_key.split(":", 1)[0] for a in only_cetus], ["cetus_pre_night"])
         self.assertIn("Cetus", only_cetus[0].title)
+
+    def test_archimedea_dedup_invasion_zh_bounty_badges_and_persistent_single_alert(self) -> None:
+        from src.worldstate_client import WorldstateAlertEvaluator
+        from src.worldstate_tab import WorldstateTabWidget
+
+        _ensure_qapp()
+        now = datetime.now(tz=timezone.utc)
+        iso = lambda dt: dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        payload = _sample_worldstate_payload(now)
+
+        # 1. Inject duplicate CT_LAB and CT_HEX (current + upcoming next week) -> must deduplicate to 2 total
+        dup_lab = dict(payload["archimedeas"][0])
+        dup_lab["activation"] = iso(now + timedelta(days=2))
+        dup_lab["expiry"] = iso(now + timedelta(days=9))
+        dup_hex = dict(payload["archimedeas"][1])
+        dup_hex["activation"] = iso(now + timedelta(days=2))
+        dup_hex["expiry"] = iso(now + timedelta(days=9))
+        payload["archimedeas"].extend([dup_lab, dup_hex])
+
+        snap = parse_worldstate_payload(payload, lang="zh_CN")
+        self.assertEqual(len(snap.archimedeas), 2)
+        self.assertEqual([a.kind for a in snap.archimedeas], ["CT_LAB", "CT_HEX"])
+
+        # 2. Invasion & Alert item Chinese translations (zero untranslated Wraith/Vandal/Forma parts)
+        self.assertEqual(localize_item_name("Latron Wraith Barrel", "zh_CN"), "拉特昂 亡魂 枪管")
+        self.assertEqual(localize_item_name("Snipetron Vandal Stock", "zh_CN"), "狙击特昂 破坏者 枪托")
+        self.assertEqual(localize_item_name("Karak Wraith Blueprint", "zh_CN"), "卡拉克 亡魂 蓝图")
+        self.assertEqual(localize_item_name("Forma + 10,000 Credits", "zh_CN"), "福马 + 10,000 星币")
+        self.assertEqual(localize_item_name("Sheev Heatsink", "zh_CN"), "希芙 散热器")
+
+        # 3. Zariman (The Holdfasts), Cavia & 1999 (The Hex) bounties omit Normal/SP difficulty tags
+        for hub_name in ("The Holdfasts", "Cavia", "The Hex"):
+            syn = next((s for s in snap.syndicates if s.syndicate == hub_name), None)
+            self.assertIsNotNone(syn, f"Missing hub {hub_name}")
+            self.assertTrue(all(j.difficulty == "" for j in syn.jobs))
+
+        # 4. Persistent alert deduplication across restarts + single coalesced tray toast
+        payload["voidTrader"]["active"] = True
+        payload["voidTrader"]["activation"] = iso(now - timedelta(hours=1))
+        payload["voidTrader"]["expiry"] = iso(now + timedelta(hours=30))
+        snap_alert = parse_worldstate_payload(payload, lang="zh_CN")
+
+        with tempfile.TemporaryDirectory() as td:
+            st_path = Path(td) / "notified.json"
+            prefs = {
+                "enabled": True,
+                "cetus_night": True,
+                "potato_invasion": True,
+                "forma_alert": True,
+                "baro_arrived": True,
+            }
+            ev1 = WorldstateAlertEvaluator(state_path=st_path)
+            first = ev1.evaluate(snap_alert, prefs, lang="zh_CN", now=now)
+            self.assertGreaterEqual(len(first), 2)
+            self.assertTrue(st_path.is_file())
+
+            # Fresh evaluator loading persisted file (simulates app restart) -> 0 duplicate alerts!
+            ev2 = WorldstateAlertEvaluator(state_path=st_path)
+            self.assertEqual(ev2.evaluate(snap_alert, prefs, lang="zh_CN", now=now), [])
+
+        # Tab coalesces multiple simultaneous new alerts into ONE single popup, and never repeats
+        popups = []
+        tab = WorldstateTabWidget(
+            initial_lang="zh_CN",
+            auto_fetch=False,
+            initial_alerts={
+                "enabled": True,
+                "cetus_night": True,
+                "potato_invasion": True,
+                "forma_alert": True,
+                "baro_arrived": True,
+            },
+        )
+        tab.tray_alert_requested.connect(lambda t, b: popups.append((t, b)))
+        tab._evaluate_and_emit_alerts(snap_alert)
+        self.assertEqual(len(popups), 1)
+        tab._evaluate_and_emit_alerts(snap_alert)
+        self.assertEqual(len(popups), 1)
+        tab.shutdown()
+
+    def test_daily_weekly_circuit_descendia_calendar_and_renaming(self) -> None:
+        _ensure_qapp()
+        now = datetime.now(tz=timezone.utc)
+        iso = lambda dt: dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        payload = _sample_worldstate_payload(now)
+        payload["duviriCycle"] = {
+            "state": "joy",
+            "activation": iso(now - timedelta(minutes=30)),
+            "expiry": iso(now + timedelta(minutes=90)),
+            "choices": [
+                {"categoryKey": "EXC_NORMAL", "choices": ["Excalibur", "Trinity", "Ember"]},
+                {"categoryKey": "EXC_HARD", "choices": ["Torid", "DualToxocyst", "DualIchor", "Miter", "Atomos"]},
+            ],
+        }
+        payload["descendia"] = {
+            "activation": iso(now - timedelta(days=1)),
+            "expiry": iso(now + timedelta(days=6)),
+            "challenges": [
+                {"index": i, "typeKey": "DT_EXTERMINATE" if i < 21 else "DT_PROTOFRAME", "challenge": f"Floor {i} Challenge"}
+                for i in range(1, 22)
+            ],
+        }
+        payload["_wikiExtras"] = {
+            "descendia_rewards": {
+                "7": ["Forma Blueprint", "Archon Shard"],
+                "14": ["Exilus Weapon Adapter", "Omni Forma Blueprint"],
+                "21": ["Endo", "Riven Mod"],
+            },
+            "coda": [
+                {"weapon": "Coda Catabolyst", "element": "Heat", "pct": 60.0},
+                {"weapon": "Dual Coda Torxica", "element": "Toxin", "pct": 52.0},
+            ],
+            "tenet": [
+                {"weapon": "Tenet Ferrox", "element": "Magnetic", "pct": 58.0},
+                {"weapon": "Tenet Livia", "element": "Cold", "pct": 34.0},
+            ],
+        }
+        payload["calendar"] = {
+            "season": "Spring",
+            "yearIteration": 12,
+            "expiry": iso(now + timedelta(days=5)),
+            "days": [
+                {
+                    "date": "1999-01-01T00:00:00.000Z",
+                    "events": [
+                        {"type": "Big Prize!", "reward": "Orokin Catalyst Blueprint"},
+                        {"type": "Big Prize!", "reward": "6,000 Endo"},
+                    ],
+                },
+                {
+                    "date": "1999-01-02T00:00:00.000Z",
+                    "events": [
+                        {"type": "Big Prize!", "reward": "3 Day Affinity Booster"},
+                        {"type": "Big Prize!", "reward": "Emerald Archon Shard"},
+                    ],
+                },
+                {
+                    "date": "1999-01-03T00:00:00.000Z",
+                    "events": [
+                        {"type": "Big Prize!", "reward": "Arcane Enhancements: Double Pack"},
+                        {"type": "Big Prize!", "reward": "Arcane Enhancements"},
+                    ],
+                },
+                {
+                    "date": "1999-01-05T00:00:00.000Z",
+                    "events": [
+                        {"type": "Big Prize!", "reward": "Weapon Primary Arcane Unlocker"},
+                        {"type": "Big Prize!", "reward": "Forma Blueprint"},
+                    ],
+                },
+                {
+                    "date": "1999-01-04T00:00:00.000Z",
+                    "events": [
+                        {"type": "To Do", "challenge": {"title": "Clear the Streets", "description": "Eliminate 150 Techrot"}},
+                        {"type": "Override", "upgrade": {"title": "Overclocked", "description": "+50% Fire Rate"}},
+                    ],
+                },
+            ],
+        }
+
+        snap = parse_worldstate_payload(payload, lang="zh_CN")
+        self.assertIsNotNone(snap.circuit)
+        self.assertIn("Excalibur (圣剑)", snap.circuit.normal_frames)
+        self.assertIn("双子毒囊", snap.circuit.steel_path_incarnons)
+        self.assertIn("恶脓双斧", snap.circuit.steel_path_incarnons)
+
+        self.assertIsNotNone(snap.descendia)
+        self.assertEqual(snap.descendia.total_floors, 21)
+        self.assertTrue(any("福马" in r for r in snap.descendia.normal_rewards_summary))
+        self.assertTrue(any("执刑官源力石" in r or "Archon" in r for r in snap.descendia.steel_path_rewards_summary))
+
+        self.assertIsNotNone(snap.calendar)
+        self.assertEqual(snap.calendar.season, "Spring")
+        self.assertEqual(len(snap.calendar.days), 5)
+
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        tab.set_snapshot(snap)
+        self.assertEqual(tab._subview_btns["sortie"].text(), "⚔ 日常 / 周常")
+        self.assertEqual(tab._subview_btns["baro_news"].text(), "💎 奸商 · 兑换 · 新闻")
+
+        tab.set_subview("sortie")
+        all_lbls = tab._scroll_body.findChildren(QLabel)
+        body_texts = [lbl.text() for lbl in all_lbls] + [
+            b.text() for b in tab._scroll_body.findChildren(QPushButton)
+        ]
+        joined = "\n".join(body_texts)
+        self.assertIn("无尽回廊", joined)
+        self.assertIn("双子毒囊", joined)
+        self.assertIn("沉沦之地", joined)
+        self.assertIn("1999 日历", joined)
+        self.assertIn("奥罗金催化剂蓝图", joined)
+        self.assertNotIn("银土豆", joined)
+        self.assertNotIn("蓝土豆", joined)
+        self.assertIn("6,000", joined)
+
+        # Booster & Archon Shard keywords are color-highlighted in RichText
+        self.assertIn("#38BDF8", joined)  # 经验值 highlight
+        self.assertIn("#34D399", joined)  # 翠绿 highlight
+        aff_hl, ok1 = WorldstateTabWidget._highlight_reward_rich_text("3 天经验值加成", "zh_CN")
+        self.assertTrue(ok1)
+        self.assertIn("#38BDF8", aff_hl)
+        sh_hl, ok2 = WorldstateTabWidget._highlight_reward_rich_text("紫晶执刑官源力石", "zh_CN")
+        self.assertTrue(ok2)
+        self.assertIn("#C084FC", sh_hl)
+
+        # 1999 Calendar: Overrides & To Do deleted, dates removed, rewards centered with icons
+        self.assertNotIn("覆写增益", joined)
+        self.assertNotIn("Overclocked", joined)
+        self.assertNotIn("待办挑战", joined)
+        self.assertNotIn("Clear the Streets", joined)
+        self.assertNotIn("01-01", joined)
+
+        # Circuit options are boxed in WsRewardBox with centered text and no colored pill background
+        for opt_txt in ("Excalibur (圣剑)", "双子毒囊"):
+            opt_lbl = next((l for l in all_lbls if l.text() == opt_txt), None)
+            self.assertIsNotNone(opt_lbl)
+            self.assertEqual(opt_lbl.styleSheet(), "")
+            self.assertTrue(bool(opt_lbl.alignment() & Qt.AlignmentFlag.AlignHCenter))
+
+        # Circuit (8) + Descendia (6) + Calendar (4) rewards/options are all wrapped in WsRewardBox frames
+        reward_boxes = [f for f in tab._scroll_body.findChildren(QFrame) if f.objectName() == "WsRewardBox"]
+        self.assertGreaterEqual(len(reward_boxes), 18)
+
+        # Verify Catalyst, Endo, Booster, Emerald Shard, Arcane Pack, and Primary Adapter icons + compact labels
+        icon_names = {l.objectName() for l in all_lbls if l.pixmap() is not None and not l.pixmap().isNull()}
+        for expected_ic in (
+            "ItemIcon_catalyst",
+            "ItemIcon_endo",
+            "ItemIcon_booster_affinity",
+            "ItemIcon_shard_emerald",
+            "ItemIcon_arcane_icon",
+            "ItemIcon_adapter_primary_arcane",
+            "ItemIcon_forma",
+        ):
+            self.assertIn(expected_ic, icon_names)
+        self.assertIn("×2", joined)
+        self.assertIn("主要武器", joined)
+        self.assertNotIn("主要武器赋能槽连接器", joined)
+        self.assertIn("源力石", joined)
+        self.assertNotIn("翠绿执刑官源力石", joined)
+        self.assertNotIn("1999 赋能双倍包", joined)
+        self.assertNotIn("1999 赋能随机包", joined)
+
+        # Toggle 21-floor Descendia breakdown (when live rewards exist)
+        tab._on_toggle_descendia_floors()
+        expanded_txt = "\n".join(lbl.text() for lbl in tab._scroll_body.findChildren(QLabel))
+        self.assertIn("#01", expanded_txt)
+        self.assertIn("#21", expanded_txt)
+
+        # When Descendia has NO live rewards for the week -> show ONLY `未更新` (zero fallback boxes)
+        payload_stale = dict(payload)
+        payload_stale["_wikiExtras"] = {"coda": [], "tenet": [], "descendia_rewards": {}, "acrithis_items": []}
+        snap_stale = parse_worldstate_payload(payload_stale, lang="zh_CN")
+        self.assertFalse(snap_stale.descendia.is_live_rewards)
+        self.assertEqual(snap_stale.descendia.normal_rewards_summary, [])
+        self.assertEqual(snap_stale.descendia.steel_path_rewards_summary, [])
+        tab.set_snapshot(snap_stale)
+        stale_joined = "\n".join(l.text() for l in tab._scroll_body.findChildren(QLabel))
+        self.assertIn("未更新", stale_joined)
+        self.assertNotIn("常驻周常奖池", stale_joined)
+        tab.set_snapshot(snap)
+
+        # Non-Chinese (ja_JP) must have zero Simplified Chinese character leaks in Daily/Weekly view
+        tab.set_language("ja_JP")
+        self.assertEqual(tab._subview_btns["sortie"].text(), "⚔ Daily & Weekly")
+        ja_texts = [lbl.text() for lbl in tab._scroll_body.findChildren(QLabel)] + [
+            b.text() for b in tab._scroll_body.findChildren(QPushButton)
+        ]
+        for txt in ja_texts:
+            self.assertFalse(
+                any("\u4e00" <= ch <= "\u9fff" for ch in txt),
+                f"Simplified Chinese leaked in ja_JP Daily/Weekly view: {txt!r}",
+            )
+        tab.shutdown()
+
+    def test_weekly_vendors_claim_hide_reset_and_coda_tenet_valence(self) -> None:
+        from src.weekly_vendors import (
+            WeeklyVendorClaimStore,
+            build_coda_and_tenet_rotations,
+            build_weekly_vendor_items,
+            compute_bird3_shard_key,
+            parse_wiki_acrithis_offerings,
+            parse_wiki_bird3_shard,
+            parse_wiki_descendia_rewards,
+            parse_wiki_valence_rows,
+        )
+
+        _ensure_qapp()
+        # 1. Wiki wikitext parsers for Coda / Tenet valence % and Descendia reward rows
+        sample_coda_wiki = """
+        <tr><td>{{Weapon|Coda Catabolyst}}</td><td>{{D|Heat}}</td><td>{{ValenceBonusPercentageColor|60}}</td></tr>
+        <tr><td>{{Weapon|Dual Coda Torxica}}</td><td>{{D|Toxin}}</td><td>{{ValenceBonusPercentageColor|52.4}}</td></tr>
+        """
+        coda_rows = parse_wiki_valence_rows(sample_coda_wiki)
+        self.assertEqual(len(coda_rows), 2)
+        self.assertEqual(coda_rows[0]["weapon"], "Coda Catabolyst")
+        self.assertEqual(coda_rows[0]["element"], "Heat")
+        self.assertEqual(coda_rows[0]["pct"], 60.0)
+        self.assertAlmostEqual(coda_rows[1]["pct"], 52.4, places=1)
+
+        sample_desc_wiki = """
+        ===This Week's Missions (11/30/2026)===
+        ! colspan="6" |Week Of: 11/30/2026
+        ! Floor !! Tile !! Mission !! Challenge !! Normal Reward !! Steel Path Reward
+        |-
+        | 7 || Crypt || Exterminate || Speed || {{Item|Forma Blueprint}} || [[Archon Shard]]
+        |}
+        """
+        desc_map = parse_wiki_descendia_rewards(
+            sample_desc_wiki,
+            expected_week_utc=datetime(2026, 11, 30, 0, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(desc_map[7], ("Forma Blueprint", "Archon Shard"))
+
+        # Stale Wiki table (marked UpdateMe or >6 days old) must be rejected so outdated drops never show
+        stale_desc_wiki = """
+        ===This Week's Missions (11/1/2026)===
+        {{UpdateMe|Needs updating}}
+        ! colspan="6" |Week Of: 11/1/2026
+        ! Floor !! Tile !! Mission !! Challenge !! Normal Reward !! Steel Path Reward
+        |-
+        | 7 || Crypt || Exterminate || Speed || {{Item|Forma Blueprint}} || [[Archon Shard]]
+        |}
+        """
+        self.assertEqual(
+            parse_wiki_descendia_rewards(
+                stale_desc_wiki,
+                expected_week_utc=datetime(2026, 11, 30, 0, 0, tzinfo=timezone.utc),
+            ),
+            {},
+        )
+
+        # Offline fallback vs live Wiki rotations
+        coda_fb, tenet_fb = build_coda_and_tenet_rotations(None, lang="zh_CN")
+        self.assertFalse(coda_fb.has_live_pct)
+        self.assertFalse(tenet_fb.has_live_pct)
+        self.assertEqual(len(coda_fb.weapons), 7)
+        self.assertEqual(len(tenet_fb.weapons), 5)
+
+        coda_live, tenet_live = build_coda_and_tenet_rotations(
+            {
+                "coda": coda_rows,
+                "tenet": [{"weapon": "Tenet Ferrox", "element": "Magnetic", "pct": 59.0}],
+            },
+            lang="zh_CN",
+        )
+        self.assertTrue(coda_live.has_live_pct)
+        self.assertEqual(coda_live.weapons[0].weapon_zh, "终幕·异化者")
+        self.assertEqual(tenet_live.weapons[0].weapon_zh, "信条·铁晶磁轨炮")
+
+        # Bird 3 deterministic 3-week cycle (Crimson -> Azure -> Amber -> Crimson) + Wiki parser
+        w_amber = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        w_crimson = w_amber + timedelta(days=7)
+        w_azure = w_crimson + timedelta(days=7)
+        w_amber2 = w_azure + timedelta(days=7)
+        self.assertEqual(compute_bird3_shard_key(w_amber), "amber")
+        self.assertEqual(compute_bird3_shard_key(w_crimson), "crimson")
+        self.assertEqual(compute_bird3_shard_key(w_azure), "azure")
+        self.assertEqual(compute_bird3_shard_key(w_amber2), "amber")
+
+        sample_bird3_wiki = """
+        {{#vardefine:RotatingRewardsIndex|{{#expr: floor ((({{#time: U | now }} - {{#time: U | 2022-9-12 }}) mod (604800 * 3)) / 604800)}}}}
+        {{OfferingsBox|AzureArchonShard.png|Azure Archon Shard|Azure Archon Shard|Standing|30,000|styleoverride={{#ifeq: {{#var:RotatingRewardsIndex}} | 0 | border:5px solid green;}}}}
+        {{OfferingsBox|AmberArchonShard.png|Amber Archon Shard|Amber Archon Shard|Standing|30,000|styleoverride={{#ifeq: {{#var:RotatingRewardsIndex}} | 1 | border:5px solid green;}}}}
+        {{OfferingsBox|CrimsonArchonShard.png|Crimson Archon Shard|Crimson Archon Shard|Standing|30,000|styleoverride={{#ifeq: {{#var:RotatingRewardsIndex}} | 2 | border:5px solid green;}}}}
+        """
+        self.assertEqual(parse_wiki_bird3_shard(sample_bird3_wiki, now=w_amber), "amber")
+        self.assertEqual(parse_wiki_bird3_shard(sample_bird3_wiki, now=w_crimson), "crimson")
+        self.assertEqual(parse_wiki_bird3_shard(sample_bird3_wiki, now=w_azure), "azure")
+
+        # All 31 icon assets load cleanly
+        for icon_key in (
+            "kuva", "catalyst", "reactor", "riven", "riven_cipher", "riven_transmuter",
+            "forma", "forma_omni", "forma_umbra", "forma_stance", "credits", "endo",
+            "arcane_icon", "shard_crimson", "shard_azure", "shard_amber",
+            "shard_emerald", "shard_topaz", "shard_violet",
+            "booster_affinity", "booster_credit", "booster_resource",
+            "booster_resource_drop", "booster_mod_drop",
+            "adapter_primary_arcane", "adapter_secondary_arcane", "adapter_melee_arcane",
+            "adapter_amp_arcane", "adapter_archgun_arcane",
+            "adapter_exilus_warframe", "adapter_exilus_weapon",
+        ):
+            self.assertFalse(load_worldstate_icon_pixmap(icon_key, 20).isNull(), f"Missing icon: {icon_key}")
+
+        # Acrithis live weekly parser: matches current week, rejects stale previous week
+        sample_ac_wiki = """
+        {{#vardefine:AcrithisObserved|November 30, 2026}}
+        {{#vardefine:AcrithisItem1|Orokin Catalyst}}
+        {{#vardefine:AcrithisItem2|Orokin Reactor}}
+        {{#vardefine:AcrithisItem3|Forma}}
+        {{#vardefine:AcrithisItem4|10,000 Kuva}}
+        {{#vardefine:AcrithisItem5|Shotgun Riven Mod}}
+        """
+        ac_live = parse_wiki_acrithis_offerings(
+            sample_ac_wiki,
+            expected_week_utc=datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(len(ac_live), 5)
+        self.assertEqual(ac_live[0], "Orokin Catalyst")
+        self.assertEqual(
+            parse_wiki_acrithis_offerings(
+                sample_ac_wiki,
+                expected_week_utc=datetime(2026, 12, 7, 1, 0, tzinfo=timezone.utc),
+            ),
+            [],
+        )
+
+        # 2. Weekly vendor catalog contains all requested vendors; Acrithis only populated when live
+        items_no_ac = build_weekly_vendor_items(
+            teshin_reward_zh="暗影福马蓝图",
+            teshin_reward_en="Umbra Forma Blueprint",
+            teshin_cost=150,
+            acrithis_items=[],
+        )
+        self.assertNotIn("acrithis", {it.vendor_key for it in items_no_ac})
+
+        items = build_weekly_vendor_items(
+            teshin_reward_zh="暗影福马蓝图",
+            teshin_reward_en="Umbra Forma Blueprint",
+            teshin_cost=150,
+            acrithis_items=ac_live,
+        )
+        vkeys = {it.vendor_key for it in items}
+        for required in (
+            "ironwake",
+            "acrithis",
+            "yonta",
+            "bird3",
+            "melica",
+            "teshin",
+            "flare",
+            "nightcap",
+            "zorba",
+            "hunhow",
+        ):
+            self.assertIn(required, vkeys)
+        self.assertNotIn("kaya", vkeys)
+        self.assertNotIn("cavalero", vkeys)
+
+        # 3. Persisted WeeklyVendorClaimStore: claim -> persist -> reload -> auto-reset on next Monday
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "weekly_claims.json"
+            st1 = WeeklyVendorClaimStore(path=p)
+            st1.mark_claimed("yonta_kuva", week_key="2026-11-23")
+            st1.mark_claimed("bird3_shard", week_key="2026-11-23")
+            self.assertTrue(p.is_file())
+
+            st2 = WeeklyVendorClaimStore(path=p)
+            self.assertTrue(st2.is_claimed("yonta_kuva", week_key="2026-11-23"))
+            self.assertTrue(st2.is_claimed("bird3_shard", week_key="2026-11-23"))
+            # Unmark one item
+            st2.unmark_claimed("bird3_shard", week_key="2026-11-23")
+            self.assertFalse(st2.is_claimed("bird3_shard", week_key="2026-11-23"))
+            # Roll to next Monday -> all claims auto-cleared!
+            self.assertFalse(st2.is_claimed("yonta_kuva", week_key="2026-11-30"))
+            self.assertEqual(st2.claimed_ids(week_key="2026-11-30"), set())
+
+        # 4. UI verification in Baro & Vendors view: claim hides vendor, Show Claimed restores it, ja_JP has 0 zh leaks
+        now = datetime.now(tz=timezone.utc)
+        payload = _sample_worldstate_payload(now)
+        payload["_wikiExtras"] = {
+            "coda": coda_rows,
+            "tenet": [{"weapon": "Tenet Ferrox", "element": "Magnetic", "pct": 59.0}],
+            "acrithis_items": ac_live,
+        }
+        snap = parse_worldstate_payload(payload, lang="zh_CN")
+
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        tab.set_snapshot(snap)
+        tab.set_subview("baro_news")
+
+        def _body_text() -> str:
+            return "\n".join(
+                [lbl.text() for lbl in tab._scroll_body.findChildren(QLabel)]
+                + [b.text() for b in tab._scroll_body.findChildren(QPushButton)]
+            )
+
+        # Verify unupdated Acrithis renders ONLY `未更新` with zero placeholder wares
+        payload_no_ac = dict(payload)
+        payload_no_ac["_wikiExtras"] = {
+            "coda": coda_rows,
+            "tenet": [{"weapon": "Tenet Ferrox", "element": "Magnetic", "pct": 59.0}],
+            "acrithis_items": [],
+        }
+        tab.set_snapshot(parse_worldstate_payload(payload_no_ac, lang="zh_CN"))
+        txt_no_ac = _body_text()
+        self.assertIn("言录使", txt_no_ac)
+        self.assertIn("未更新", txt_no_ac)
+        self.assertNotIn("每周稀有轮换", txt_no_ac)
+
+        # Restore live Acrithis snapshot for full icon & claim verification
+        tab.set_snapshot(snap)
+
+        txt_before = _body_text()
+        for expected in (
+            "钢铁守望",
+            "言录使",
+            "扬塔",
+            "鸟三",
+            "中枢梅利卡",
+            "终幕·异化者",
+            "信条·铁晶磁轨炮",
+            "60%",
+            "59%",
+        ):
+            self.assertIn(expected, txt_before)
+        self.assertNotIn("卡娅", txt_before)
+        self.assertNotIn("卡瓦莱罗", txt_before)
+
+        # All 8 uploaded item icons load cleanly and render inside Baro & Vendors view
+        for icon_key in ("kuva", "catalyst", "reactor", "riven", "riven_cipher", "forma", "credits", "endo"):
+            pm = load_worldstate_icon_pixmap(icon_key, 18)
+            self.assertFalse(pm.isNull(), f"Missing icon asset: {icon_key}.png")
+        rendered_icons = {
+            lbl.objectName()
+            for lbl in tab._scroll_body.findChildren(QLabel)
+            if lbl.pixmap() is not None and not lbl.pixmap().isNull()
+        }
+        for exp_obj in (
+            "KuvaIcon",
+            "ItemIcon_riven",
+            "ItemIcon_riven_cipher",
+            "ItemIcon_credits",
+            "ItemIcon_endo",
+            "ItemIcon_catalyst",
+            "ItemIcon_reactor",
+            "ItemIcon_forma",
+            "ItemIcon_shard_amber",
+        ):
+            self.assertIn(exp_obj, rendered_icons)
+
+        # Claiming a vendor item preserves scroll position (must NOT jump to bottom!)
+        tab.resize(580, 420)
+        tab.show()
+        QApplication.processEvents()
+        sb = tab._scroll_area.verticalScrollBar()
+        self.assertGreater(sb.maximum(), 100)
+        sb.setValue(120)
+        QApplication.processEvents()
+        tab._on_claim_weekly_vendor("yonta_kuva")
+        for _ in range(3):
+            QApplication.processEvents()
+        self.assertTrue(tab.weekly_claims_store.is_claimed("yonta_kuva"))
+        self.assertNotIn("扎里曼 · 羽化之穹", _body_text())
+        self.assertEqual(sb.value(), 120)
+        self.assertLess(sb.value(), sb.maximum())
+        tab.hide()
+
+        # Toggle Show Claimed -> Yonta reappears with Restore button
+        tab._on_toggle_show_claimed_vendors()
+        txt_shown = _body_text()
+        self.assertIn("扎里曼 · 羽化之穹", txt_shown)
+        self.assertIn("恢复", txt_shown)
+
+        # Unclaim restores normal visibility even when Show Claimed is off
+        tab._on_unclaim_weekly_vendor("yonta_kuva")
+        tab._on_toggle_show_claimed_vendors()
+        self.assertIn("扎里曼 · 羽化之穹", _body_text())
+
+        # Zero Simplified Chinese leak in ja_JP on baro_news view
+        tab.set_language("ja_JP")
+        ja_texts = [lbl.text() for lbl in tab._scroll_body.findChildren(QLabel)] + [
+            b.text() for b in tab._scroll_body.findChildren(QPushButton)
+        ]
+        for txt in ja_texts:
+            self.assertFalse(
+                any("\u4e00" <= ch <= "\u9fff" for ch in txt),
+                f"Simplified Chinese leaked in ja_JP Baro & Vendors view: {txt!r}",
+            )
+        tab.shutdown()
+
+    def test_draggable_main_tabs_and_worldstate_subtabs_persistence(self) -> None:
+        _ensure_qapp()
+        # 1. Settings sanitization + roundtrip
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "settings.json"
+            s = UserSettings(
+                main_tab_order=["arbitration", "invalid_key", "worldstate", "arbitration"],
+                worldstate_subview_order=["baro_news", "sortie", "bogus"],
+            )
+            self.assertEqual(s.main_tab_order, ["arbitration", "worldstate", "settings"])
+            self.assertEqual(
+                s.worldstate_subview_order,
+                ["baro_news", "sortie", "overview", "fissures", "invasions", "nightwave"],
+            )
+            save_user_settings(s, p)
+            loaded = load_user_settings(p)
+            self.assertEqual(loaded.main_tab_order, s.main_tab_order)
+            self.assertEqual(loaded.worldstate_subview_order, s.worldstate_subview_order)
+
+        # 2. Top-level QTabWidget is movable, tracks widget identity after move, retranslates cleanly, and persists
+        moved_orders = []
+        subview_orders = []
+        panel = RivenControlPanel(UserSettings(), initial_ui_lang="zh_CN")
+        panel._worldstate_tab._auto_fetch = False
+        panel._arbitration_tab._auto_fetch = False
+        panel.main_tab_order_changed.connect(lambda o: moved_orders.append(list(o)))
+        panel.worldstate_subview_order_changed.connect(lambda o: subview_orders.append(list(o)))
+
+        self.assertTrue(panel._main_tabs.isMovable())
+        self.assertEqual(panel.main_tab_order(), ["settings", "worldstate", "arbitration"])
+
+        # Simulate mouse dragging Arbitration tab (index 2) to slot 0
+        panel._main_tabs.tabBar().moveTab(2, 0)
+        self.assertEqual(panel.main_tab_order(), ["arbitration", "settings", "worldstate"])
+        self.assertEqual(moved_orders[-1], ["arbitration", "settings", "worldstate"])
+
+        # Switching to index 0 now activates Arbitration (not Settings!), and index 2 activates Worldstate
+        panel._main_tabs.setCurrentIndex(0)
+        self.assertTrue(panel._arbitration_tab.is_tab_active)
+        self.assertFalse(panel._worldstate_tab.is_tab_active)
+        panel._main_tabs.setCurrentIndex(2)
+        self.assertTrue(panel._worldstate_tab.is_tab_active)
+        self.assertFalse(panel._arbitration_tab.is_tab_active)
+
+        # Retranslating after drag must keep labels matched to moved widgets (never scrambled)
+        panel.retranslate_ui("en_US")
+        self.assertIn("Arbitration", panel._main_tabs.tabText(0))
+        self.assertIn("Worldstate", panel._main_tabs.tabText(2))
+        self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._main_tabs.tabToolTip(0)))
+
+        # 3. Worldstate 3x2 sub-tabs reorder cleanly & emit persistence signal
+        self.assertTrue(panel._worldstate_tab.reorder_subview("baro_news", "overview"))
+        self.assertEqual(panel._worldstate_tab.subview_order[0], "baro_news")
+        self.assertEqual(subview_orders[-1][0], "baro_news")
+        # Verify grid slot (0, 0) now holds baro_news button
+        top_left_item = panel._worldstate_tab._nav_grid.itemAtPosition(0, 0)
+        self.assertIsNotNone(top_left_item)
+        self.assertIs(top_left_item.widget(), panel._worldstate_tab._subview_btns["baro_news"])
+        panel.close()
+
+        # 4. Restoring a new ControlPanel from saved settings launches with user's exact dragged order
+        saved_settings = UserSettings(
+            main_tab_order=["arbitration", "settings", "worldstate"],
+            worldstate_subview_order=["baro_news", "sortie", "overview", "fissures", "invasions", "nightwave"],
+        )
+        panel2 = RivenControlPanel(saved_settings, initial_ui_lang="zh_CN")
+        panel2._worldstate_tab._auto_fetch = False
+        panel2._arbitration_tab._auto_fetch = False
+        self.assertEqual(panel2.main_tab_order(), ["arbitration", "settings", "worldstate"])
+        self.assertIn("仲裁", panel2._main_tabs.tabText(0))
+        self.assertEqual(panel2._worldstate_tab.subview_order[0], "baro_news")
+        panel2.close()
+
+    def test_wheel_never_changes_font_size_in_control_panel(self) -> None:
+        from PyQt6.QtCore import QPoint, QPointF, Qt
+        from PyQt6.QtGui import QWheelEvent
+
+        _ensure_qapp()
+        panel = RivenControlPanel(UserSettings(overlay_font_size=14), initial_ui_lang="zh_CN")
+        panel._worldstate_tab._auto_fetch = False
+        panel._arbitration_tab._auto_fetch = False
+
+        emitted_fonts = []
+        panel.font_size_changed.connect(lambda px: emitted_fonts.append(px))
+        self.assertEqual(panel._slider_font.value(), 14)
+        self.assertEqual(panel._spin_font.value(), 14)
+
+        for target in (panel._slider_font, panel._spin_font):
+            ev = QWheelEvent(
+                QPointF(10.0, 10.0),
+                QPointF(10.0, 10.0),
+                QPoint(0, 0),
+                QPoint(0, 120),
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+                Qt.ScrollPhase.NoScrollPhase,
+                False,
+            )
+            QApplication.sendEvent(target, ev)
+            self.assertFalse(ev.isAccepted())
+
+        self.assertEqual(panel._slider_font.value(), 14)
+        self.assertEqual(panel._spin_font.value(), 14)
+        self.assertEqual(emitted_fonts, [])
+        panel.close()
 
 
 if __name__ == "__main__":

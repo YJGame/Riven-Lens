@@ -312,7 +312,8 @@
     "latest_update_offline": "Latest Update: Offline",
     "latest_update_download_btn": "Download",
     "tab_settings": "⚙ Settings & Control",
-    "tab_worldstate": "🌌 Live Worldstate"
+    "tab_worldstate": "🌌 Live Worldstate",
+    "tab_arbitration": "⚖ Arbitration"
   },
   "weapon_classes": {
     "rifle": "Rifle",

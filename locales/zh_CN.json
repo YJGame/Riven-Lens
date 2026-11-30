@@ -312,7 +312,8 @@
     "latest_update_offline": "最新更新日期：暂无法联网检测",
     "latest_update_download_btn": "前往下载",
     "tab_settings": "⚙ 设置与控制",
-    "tab_worldstate": "🌌 实时世界状态"
+    "tab_worldstate": "🌌 实时世界状态",
+    "tab_arbitration": "⚖ 仲裁"
   },
   "weapon_classes": {
     "rifle": "步枪",

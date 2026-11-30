@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QMoveEvent, QPixmap, QResizeEvent, QShowEvent
+from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QMoveEvent, QPixmap, QResizeEvent, QShowEvent, QWheelEvent
 from PyQt6.QtWidgets import (
     QCheckBox,
     QColorDialog,
@@ -62,6 +62,7 @@ from src.roi_manager import (
 )
 from src.settings_manager import (
     DEFAULT_EE_LOG_DELAY_MS,
+    DEFAULT_MAIN_TAB_ORDER,
     DEFAULT_PANEL_HEIGHT,
     DEFAULT_PANEL_WIDTH,
     DEFAULT_THEME_PRESET,
@@ -77,11 +78,13 @@ from src.settings_manager import (
     clamp_overlay_font_size,
     normalize_ee_log_delay_ms,
     normalize_hex_color,
+    normalize_tab_order,
     resolve_theme_colors,
     scale_ui_font_px,
 )
 from src.tray_manager import load_app_icon
 from src.version_info import APP_BUILD_DATE, DEFAULT_RELEASE_URL, is_newer_build_date
+from src.arbitration_tab import ArbitrationTabWidget
 from src.wm_client import WMMarketReport
 from src.worldstate_tab import WorldstateTabWidget
 
@@ -135,6 +138,27 @@ def read_local_db_metadata(data_dir: Optional[Path] = None) -> tuple[Optional[st
         return None, count
     except Exception:
         return None, 0
+
+
+class _NoWheelSlider(QSlider):
+    """QSlider that ignores mouse-wheel events so scrolling never alters font size."""
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
+        event.ignore()
+
+
+class _NoWheelSpinBox(QSpinBox):
+    """QSpinBox that ignores mouse-wheel events so scrolling never alters font size."""
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
+        event.ignore()
+
+
+class _NoWheelComboBox(QComboBox):
+    """QComboBox that ignores mouse-wheel events inside scrollable settings panels."""
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
+        event.ignore()
 
 
 class HotkeyInput(QLineEdit):
@@ -232,6 +256,8 @@ class RivenControlPanel(QWidget):
     open_release_page_requested = pyqtSignal(str)        # release_url
     worldstate_prefs_changed = pyqtSignal(str, dict)     # (mirror_url, fissure_filters)
     worldstate_state_changed = pyqtSignal(list, dict)    # (collapsed_sections, alerts_dict)
+    worldstate_subview_order_changed = pyqtSignal(list)  # ordered worldstate sub-tab keys
+    main_tab_order_changed = pyqtSignal(list)            # ordered top-level tab keys
     worldstate_tray_alert_requested = pyqtSignal(str, str)  # (title, body)
     theme_changed = pyqtSignal(str, dict)                # (preset_key, colors_dict)
     panel_geometry_changed = pyqtSignal(int, int, int, int)  # x, y, width, height
@@ -287,6 +313,8 @@ class RivenControlPanel(QWidget):
         self._apply_stylesheet()
         if hasattr(self, "_worldstate_tab"):
             self._worldstate_tab.set_font_size(self._font_px)
+        if hasattr(self, "_arbitration_tab"):
+            self._arbitration_tab.set_font_size(self._font_px)
 
     @staticmethod
     def _blend_hex(c1_hex: str, c2_hex: str, ratio: float) -> str:
@@ -576,6 +604,8 @@ class RivenControlPanel(QWidget):
 
         if hasattr(self, "_worldstate_tab"):
             self._worldstate_tab.set_theme_colors(colors)
+        if hasattr(self, "_arbitration_tab"):
+            self._arbitration_tab.set_theme_colors(colors)
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
@@ -732,11 +762,13 @@ class RivenControlPanel(QWidget):
         content_lay.setSpacing(22)  # Clear visual breathing space between major sections
         self._scroll_area.setWidget(self._scroll_content)
 
-        # Top-level Tab Container: Tab 0 = Settings & Control, Tab 1 = Live Worldstate
+        # Top-level Tab Container (drag-and-drop movable tabs; order persisted in user_settings.json)
+        self._reordering_main_tabs = False
         self._main_tabs = QTabWidget()
         self._main_tabs.setObjectName("MainTabs")
         self._main_tabs.setDocumentMode(False)
-        self._main_tabs.addTab(self._scroll_area, "")
+        self._main_tabs.setMovable(True)
+        self._main_tabs.tabBar().setCursor(Qt.CursorShape.PointingHandCursor)
 
         self._worldstate_tab = WorldstateTabWidget(
             initial_lang=self._ui_lang,
@@ -745,14 +777,36 @@ class RivenControlPanel(QWidget):
             initial_fissure_filters=self._settings.worldstate_fissure_filters,
             initial_collapsed_sections=self._settings.worldstate_collapsed_sections,
             initial_alerts=self._settings.worldstate_alerts,
+            initial_subview_order=self._settings.worldstate_subview_order,
             font_px=self._font_px,
             parent=self,
         )
         self._worldstate_tab.open_url_requested.connect(self.open_release_page_requested.emit)
         self._worldstate_tab.preferences_changed.connect(self._on_worldstate_prefs_changed)
         self._worldstate_tab.state_changed.connect(self._on_worldstate_state_changed)
+        self._worldstate_tab.subview_order_changed.connect(self._on_worldstate_subview_order_changed)
         self._worldstate_tab.tray_alert_requested.connect(self.worldstate_tray_alert_requested.emit)
-        self._main_tabs.addTab(self._worldstate_tab, "")
+
+        self._arbitration_tab = ArbitrationTabWidget(
+            initial_lang=self._ui_lang,
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self,
+        )
+
+        self._main_tab_widgets: dict[str, QWidget] = {
+            "settings": self._scroll_area,
+            "worldstate": self._worldstate_tab,
+            "arbitration": self._arbitration_tab,
+        }
+        self._main_tab_i18n_keys: dict[str, str] = {
+            "settings": "panel.tab_settings",
+            "worldstate": "panel.tab_worldstate",
+            "arbitration": "panel.tab_arbitration",
+        }
+        for tab_key in normalize_tab_order(self._settings.main_tab_order, DEFAULT_MAIN_TAB_ORDER):
+            self._main_tabs.addTab(self._main_tab_widgets[tab_key], "")
+        self._main_tabs.tabBar().tabMoved.connect(self._on_main_tab_moved)
         self._main_tabs.currentChanged.connect(self._on_main_tab_changed)
         root.addWidget(self._main_tabs, stretch=1)
 
@@ -1056,7 +1110,7 @@ class RivenControlPanel(QWidget):
         self._lbl_relic_delay.setObjectName("PanelMeta12")
         relic_auto_row.addWidget(self._lbl_relic_delay)
 
-        self._cmb_relic_delay = QComboBox()
+        self._cmb_relic_delay = _NoWheelComboBox()
         self._cmb_relic_delay.setMinimumWidth(112)
         for ms in VALID_EE_LOG_DELAYS_MS:
             self._cmb_relic_delay.addItem("", ms)
@@ -1064,21 +1118,23 @@ class RivenControlPanel(QWidget):
         relic_auto_row.addWidget(self._cmb_relic_delay)
         pref_lay.addLayout(relic_auto_row)
 
-        # Font size slider + spinbox row (10px ~ 24px, default 13px)
+        # Font size slider + spinbox row (10px ~ 24px, default 13px; wheel ignored so scrolling never changes font)
         font_row = QHBoxLayout()
         font_row.setSpacing(10)
         self._lbl_font_size = QLabel("")
         self._lbl_font_size.setStyleSheet("font-weight: normal;")
         font_row.addWidget(self._lbl_font_size)
 
-        self._slider_font = QSlider(Qt.Orientation.Horizontal)
+        self._slider_font = _NoWheelSlider(Qt.Orientation.Horizontal)
+        self._slider_font.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._slider_font.setRange(MIN_OVERLAY_FONT_PX, MAX_OVERLAY_FONT_PX)
         self._slider_font.setTickPosition(QSlider.TickPosition.TicksBelow)
         self._slider_font.setTickInterval(2)
         self._slider_font.valueChanged.connect(self._on_font_slider_changed)
         font_row.addWidget(self._slider_font, stretch=1)
 
-        self._spin_font = QSpinBox()
+        self._spin_font = _NoWheelSpinBox()
+        self._spin_font.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._spin_font.setRange(MIN_OVERLAY_FONT_PX, MAX_OVERLAY_FONT_PX)
         self._spin_font.setSuffix(" px")
         self._spin_font.setFixedWidth(82)
@@ -1093,7 +1149,7 @@ class RivenControlPanel(QWidget):
         self._lbl_theme.setStyleSheet("font-weight: normal;")
         theme_row.addWidget(self._lbl_theme)
 
-        self._cmb_theme_preset = QComboBox()
+        self._cmb_theme_preset = _NoWheelComboBox()
         for pkey in THEME_PRESET_ORDER:
             self._cmb_theme_preset.addItem(self._make_preset_icon(THEME_PRESETS[pkey]), "", pkey)
         self._cmb_theme_preset.addItem("", "custom")
@@ -1124,7 +1180,7 @@ class RivenControlPanel(QWidget):
         self._lbl_lang.setStyleSheet("font-weight: normal;")
         lang_row.addWidget(self._lbl_lang)
 
-        self._cmb_lang = QComboBox()
+        self._cmb_lang = _NoWheelComboBox()
         self._cmb_lang.addItem("", "auto")
         for code in SUPPORTED_LANGS:
             self._cmb_lang.addItem(LANGUAGE_DISPLAY_NAMES.get(code, code), code)
@@ -1227,7 +1283,11 @@ class RivenControlPanel(QWidget):
                 fissure_filters=settings.worldstate_fissure_filters,
                 collapsed_sections=settings.worldstate_collapsed_sections,
                 alerts=settings.worldstate_alerts,
+                subview_order=settings.worldstate_subview_order,
             )
+        if hasattr(self, "_arbitration_tab"):
+            self._arbitration_tab.set_font_size(self._font_px)
+        self.apply_main_tab_order(settings.main_tab_order)
 
     def refresh_favorite_stats_count(self, count: Optional[int] = None) -> None:
         n = len(self._settings.favorite_weapon_stats) if count is None else max(0, int(count))
@@ -1490,11 +1550,21 @@ class RivenControlPanel(QWidget):
         self._header_title.setText(hdr_name)
         self._update_header_status()
         self._refresh_latest_update_ui()
-        if hasattr(self, "_main_tabs"):
-            self._main_tabs.setTabText(0, I18N.t("panel.tab_settings", lang))
-            self._main_tabs.setTabText(1, I18N.t("panel.tab_worldstate", lang))
+        if hasattr(self, "_main_tabs") and hasattr(self, "_main_tab_widgets"):
+            drag_tip = (
+                "按住鼠标左键拖动可调整标签位置"
+                if lang in ("zh_CN", "zh_TW")
+                else "Hold and drag to reorder tabs"
+            )
+            for tab_key, tab_widget in self._main_tab_widgets.items():
+                idx = self._main_tabs.indexOf(tab_widget)
+                if idx >= 0:
+                    self._main_tabs.setTabText(idx, I18N.t(self._main_tab_i18n_keys[tab_key], lang))
+                    self._main_tabs.setTabToolTip(idx, drag_tip)
         if hasattr(self, "_worldstate_tab"):
             self._worldstate_tab.set_language(lang)
+        if hasattr(self, "_arbitration_tab"):
+            self._arbitration_tab.set_language(lang)
 
         self._grp_hotkeys.setTitle(I18N.t("panel.sec_hotkeys", lang))
         self._lbl_hk_toggle.setText(I18N.t("panel.hk_toggle_label", lang))
@@ -1717,13 +1787,64 @@ class RivenControlPanel(QWidget):
         if self._geometry_tracking_ready and self.isVisible():
             self._geo_save_timer.start()
 
-    def _on_main_tab_changed(self, index: int) -> None:
-        if not hasattr(self, "_worldstate_tab"):
+    def main_tab_order(self) -> list[str]:
+        """Return the current visual order of top-level tabs as canonical keys."""
+        if not hasattr(self, "_main_tabs") or not hasattr(self, "_main_tab_widgets"):
+            return list(DEFAULT_MAIN_TAB_ORDER)
+        widget_to_key = {w: k for k, w in self._main_tab_widgets.items()}
+        order: list[str] = []
+        for idx in range(self._main_tabs.count()):
+            k = widget_to_key.get(self._main_tabs.widget(idx))
+            if k:
+                order.append(k)
+        return normalize_tab_order(order, DEFAULT_MAIN_TAB_ORDER)
+
+    def apply_main_tab_order(self, order: list[str]) -> None:
+        """Apply a persisted top-level tab order without emitting duplicate change signals."""
+        if not hasattr(self, "_main_tabs") or not hasattr(self, "_main_tab_widgets"):
             return
-        if int(index) == 1:
-            self._worldstate_tab.activate_tab()
-        else:
-            self._worldstate_tab.deactivate_tab()
+        target_order = normalize_tab_order(order, DEFAULT_MAIN_TAB_ORDER)
+        if target_order == self.main_tab_order():
+            return
+        cur_widget = self._main_tabs.currentWidget()
+        self._reordering_main_tabs = True
+        try:
+            tab_bar = self._main_tabs.tabBar()
+            for target_idx, key in enumerate(target_order):
+                w = self._main_tab_widgets.get(key)
+                if w is None:
+                    continue
+                cur_idx = self._main_tabs.indexOf(w)
+                if cur_idx >= 0 and cur_idx != target_idx:
+                    tab_bar.moveTab(cur_idx, target_idx)
+            if cur_widget is not None:
+                self._main_tabs.setCurrentWidget(cur_widget)
+        finally:
+            self._reordering_main_tabs = False
+
+    def _on_main_tab_moved(self, _from_idx: int, _to_idx: int) -> None:
+        if self._reordering_main_tabs:
+            return
+        order = self.main_tab_order()
+        self._settings.main_tab_order = list(order)
+        self.main_tab_order_changed.emit(list(order))
+
+    def _on_worldstate_subview_order_changed(self, order: list) -> None:
+        self._settings.worldstate_subview_order = list(order)
+        self.worldstate_subview_order_changed.emit(list(order))
+
+    def _on_main_tab_changed(self, index: int) -> None:
+        cur_w = self._main_tabs.widget(int(index)) if hasattr(self, "_main_tabs") else None
+        if hasattr(self, "_worldstate_tab"):
+            if cur_w is self._worldstate_tab:
+                self._worldstate_tab.activate_tab()
+            else:
+                self._worldstate_tab.deactivate_tab()
+        if hasattr(self, "_arbitration_tab"):
+            if cur_w is self._arbitration_tab:
+                self._arbitration_tab.activate_tab()
+            else:
+                self._arbitration_tab.deactivate_tab()
 
     def _on_worldstate_prefs_changed(self, mirror_url: str, fissure_filters: dict) -> None:
         self._settings.worldstate_mirror_url = str(mirror_url or "").strip()
@@ -1754,13 +1875,19 @@ class RivenControlPanel(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
-        if hasattr(self, "_main_tabs") and self._main_tabs.currentIndex() == 1:
-            self._worldstate_tab.activate_tab()
+        if hasattr(self, "_main_tabs"):
+            cur_w = self._main_tabs.currentWidget()
+            if hasattr(self, "_worldstate_tab") and cur_w is self._worldstate_tab:
+                self._worldstate_tab.activate_tab()
+            elif hasattr(self, "_arbitration_tab") and cur_w is self._arbitration_tab:
+                self._arbitration_tab.activate_tab()
 
     def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
         super().hideEvent(event)
         if hasattr(self, "_worldstate_tab"):
             self._worldstate_tab.deactivate_tab()
+        if hasattr(self, "_arbitration_tab"):
+            self._arbitration_tab.deactivate_tab()
 
     def shutdown(self) -> None:
         """Stop all background timers and detach/wait child workers cleanly before app exit."""
@@ -1768,11 +1895,15 @@ class RivenControlPanel(QWidget):
             self._geo_save_timer.stop()
         if hasattr(self, "_worldstate_tab"):
             self._worldstate_tab.shutdown()
+        if hasattr(self, "_arbitration_tab"):
+            self._arbitration_tab.shutdown()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Hide to system tray, save current window size/position, and re-lock overlay click-through."""
         if hasattr(self, "_worldstate_tab"):
             self._worldstate_tab.deactivate_tab()
+        if hasattr(self, "_arbitration_tab"):
+            self._arbitration_tab.deactivate_tab()
         if self._geo_save_timer.isActive():
             self._geo_save_timer.stop()
         if self._geometry_tracking_ready:

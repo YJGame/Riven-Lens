@@ -25,6 +25,15 @@ DEFAULT_WORLDSTATE_ALERTS: Dict[str, bool] = {
     "forma_alert": True,
     "baro_arrived": True,
 }
+DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration")
+DEFAULT_WORLDSTATE_SUBVIEW_ORDER: Tuple[str, ...] = (
+    "overview",
+    "fissures",
+    "sortie",
+    "invasions",
+    "nightwave",
+    "baro_news",
+)
 DEFAULT_PANEL_WIDTH = 600
 DEFAULT_PANEL_HEIGHT = 800
 MIN_PANEL_WIDTH = 600
@@ -283,6 +292,24 @@ def _parse_worldstate_alerts(value: Any) -> Dict[str, bool]:
     return base
 
 
+def normalize_tab_order(value: Any, allowed: Tuple[str, ...]) -> List[str]:
+    """Sanitize a persisted tab order list so every allowed key appears exactly once."""
+    out: List[str] = []
+    seen: set[str] = set()
+    allowed_set = set(allowed)
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            key = str(item or "").strip()
+            if key in allowed_set and key not in seen:
+                out.append(key)
+                seen.add(key)
+    for key in allowed:
+        if key not in seen:
+            out.append(key)
+            seen.add(key)
+    return out
+
+
 def get_settings_path() -> Path:
     return get_data_dir() / DEFAULT_SETTINGS_FILENAME
 
@@ -336,6 +363,8 @@ class UserSettings:
     )
     worldstate_collapsed_sections: List[str] = field(default_factory=list)
     worldstate_alerts: Dict[str, bool] = field(default_factory=lambda: dict(DEFAULT_WORLDSTATE_ALERTS))
+    main_tab_order: List[str] = field(default_factory=lambda: list(DEFAULT_MAIN_TAB_ORDER))
+    worldstate_subview_order: List[str] = field(default_factory=lambda: list(DEFAULT_WORLDSTATE_SUBVIEW_ORDER))
 
     def __post_init__(self) -> None:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
@@ -345,6 +374,10 @@ class UserSettings:
         self.worldstate_fissure_filters = _parse_worldstate_fissure_filters(self.worldstate_fissure_filters)
         self.worldstate_collapsed_sections = _parse_worldstate_collapsed_sections(self.worldstate_collapsed_sections)
         self.worldstate_alerts = _parse_worldstate_alerts(self.worldstate_alerts)
+        self.main_tab_order = normalize_tab_order(self.main_tab_order, DEFAULT_MAIN_TAB_ORDER)
+        self.worldstate_subview_order = normalize_tab_order(
+            self.worldstate_subview_order, DEFAULT_WORLDSTATE_SUBVIEW_ORDER
+        )
         # Keep legacy `overlay_pos_x_ratio`/`overlay_pos_y_ratio` synchronized with `riven_pos`
         if self.riven_pos is None and self.overlay_pos_x_ratio is not None and self.overlay_pos_y_ratio is not None:
             self.riven_pos = [round(float(self.overlay_pos_x_ratio), 5), round(float(self.overlay_pos_y_ratio), 5)]
@@ -515,6 +548,10 @@ class UserSettings:
                 raw.get("worldstate_collapsed_sections")
             ),
             worldstate_alerts=_parse_worldstate_alerts(raw.get("worldstate_alerts")),
+            main_tab_order=normalize_tab_order(raw.get("main_tab_order"), DEFAULT_MAIN_TAB_ORDER),
+            worldstate_subview_order=normalize_tab_order(
+                raw.get("worldstate_subview_order"), DEFAULT_WORLDSTATE_SUBVIEW_ORDER
+            ),
         )
 
 

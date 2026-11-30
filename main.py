@@ -2027,6 +2027,16 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             f"alerts_enabled={settings.worldstate_alerts.get('enabled', False)}"
         )
 
+    def handle_main_tab_order_changed(order: list) -> None:
+        settings.main_tab_order = [str(x).strip() for x in (order or []) if str(x).strip()]
+        _schedule_settings_save()
+        _debug_log(f"Main tab order queued: {settings.main_tab_order}")
+
+    def handle_worldstate_subview_order_changed(order: list) -> None:
+        settings.worldstate_subview_order = [str(x).strip() for x in (order or []) if str(x).strip()]
+        _schedule_settings_save()
+        _debug_log(f"Worldstate sub-tab order queued: {settings.worldstate_subview_order}")
+
     def handle_worldstate_tray_alert(title: str, body: str) -> None:
         if state["tray"] is not None:
             state["tray"].show_message(title, body, duration_ms=5000)
@@ -2371,6 +2381,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.panel_geometry_changed.connect(handle_panel_geometry_changed)
     control_panel.worldstate_prefs_changed.connect(handle_worldstate_prefs_changed)
     control_panel.worldstate_state_changed.connect(handle_worldstate_state_changed)
+    control_panel.worldstate_subview_order_changed.connect(handle_worldstate_subview_order_changed)
+    control_panel.main_tab_order_changed.connect(handle_main_tab_order_changed)
     control_panel.worldstate_tray_alert_requested.connect(handle_worldstate_tray_alert)
     control_panel.panel_closed.connect(handle_panel_closed)
 

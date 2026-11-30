@@ -22,16 +22,19 @@ Zero-idle guarantee:
 
 from __future__ import annotations
 
+import html as _html
 import math
+import re
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtCore import QMimeData, QPoint, QPointF, QRectF, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -53,6 +56,7 @@ from src.settings_manager import (
     DEFAULT_THEME_PRESET,
     DEFAULT_WORLDSTATE_ALERTS,
     clamp_overlay_font_size,
+    normalize_tab_order,
     resolve_theme_colors,
     scale_ui_font_px,
 )
@@ -82,6 +86,13 @@ from src.worldstate_client import (
     localize_syndicate,
     localize_tier,
     parse_worldstate_payload,
+)
+from src.weekly_vendors import (
+    ValenceShopRotation,
+    WeeklyVendorClaimStore,
+    build_weekly_vendor_items,
+    compute_next_weekly_reset_utc,
+    localize_calendar_season,
 )
 
 SUBVIEW_ORDER: Tuple[str, ...] = (
@@ -523,12 +534,105 @@ class WorldstateAlertDialog(QDialog):
         return out
 
 
+class _DraggableSubTabButton(QPushButton):
+    """Checkable sub-tab pill that supports mouse press-and-drag reordering."""
+
+    MIME_TYPE = "application/x-rivenlens-ws-subtab"
+    reorder_requested = pyqtSignal(str, str)  # (src_key, dst_key)
+
+    def __init__(self, subview_key: str, text: str = "", parent: Optional[QWidget] = None) -> None:
+        super().__init__(text, parent)
+        self.subview_key: str = subview_key
+        self._drag_start_pos: Optional[QPoint] = None
+        self._did_drag: bool = False
+        self.setAcceptDrops(True)
+
+    def _set_drop_highlight(self, active: bool) -> None:
+        if bool(self.property("dropTarget")) == active:
+            return
+        self.setProperty("dropTarget", active)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
+
+    def mousePressEvent(self, event: Any) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_start_pos = event.position().toPoint()
+            self._did_drag = False
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: Any) -> None:  # noqa: N802
+        if (
+            self._drag_start_pos is not None
+            and (event.buttons() & Qt.MouseButton.LeftButton)
+        ):
+            pos = event.position().toPoint()
+            thresh = max(8, QApplication.startDragDistance())
+            if (pos - self._drag_start_pos).manhattanLength() >= thresh:
+                self._did_drag = True
+                self._drag_start_pos = None
+                self.setDown(False)
+                drag = QDrag(self)
+                mime = QMimeData()
+                mime.setData(self.MIME_TYPE, self.subview_key.encode("utf-8"))
+                drag.setMimeData(mime)
+                pm = self.grab()
+                if not pm.isNull():
+                    drag.setPixmap(pm)
+                    drag.setHotSpot(pos)
+                drag.exec(Qt.DropAction.MoveAction)
+                self._did_drag = False
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: Any) -> None:  # noqa: N802
+        self._drag_start_pos = None
+        if self._did_drag:
+            self._did_drag = False
+            self.setDown(False)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def dragEnterEvent(self, event: Any) -> None:  # noqa: N802
+        if event.mimeData().hasFormat(self.MIME_TYPE):
+            src_key = bytes(event.mimeData().data(self.MIME_TYPE)).decode("utf-8", errors="ignore")
+            if src_key and src_key != self.subview_key:
+                self._set_drop_highlight(True)
+                event.acceptProposedAction()
+                return
+        event.ignore()
+
+    def dragMoveEvent(self, event: Any) -> None:  # noqa: N802
+        if event.mimeData().hasFormat(self.MIME_TYPE):
+            src_key = bytes(event.mimeData().data(self.MIME_TYPE)).decode("utf-8", errors="ignore")
+            if src_key and src_key != self.subview_key:
+                event.acceptProposedAction()
+                return
+        event.ignore()
+
+    def dragLeaveEvent(self, event: Any) -> None:  # noqa: N802
+        self._set_drop_highlight(False)
+        super().dragLeaveEvent(event)
+
+    def dropEvent(self, event: Any) -> None:  # noqa: N802
+        self._set_drop_highlight(False)
+        if event.mimeData().hasFormat(self.MIME_TYPE):
+            src_key = bytes(event.mimeData().data(self.MIME_TYPE)).decode("utf-8", errors="ignore")
+            if src_key and src_key != self.subview_key:
+                self.reorder_requested.emit(src_key, self.subview_key)
+                event.acceptProposedAction()
+                return
+        event.ignore()
+
+
 class WorldstateTabWidget(QWidget):
     """Interactive Live Worldstate tab embedded inside `RivenControlPanel`."""
 
     open_url_requested = pyqtSignal(str)
     preferences_changed = pyqtSignal(str, dict)  # (mirror_url, fissure_filters_dict)
     state_changed = pyqtSignal(list, dict)       # (collapsed_sections_list, alerts_dict)
+    subview_order_changed = pyqtSignal(list)     # ordered list of SUBVIEW_ORDER keys
     tray_alert_requested = pyqtSignal(str, str)  # (title, body)
 
     def __init__(
@@ -540,6 +644,7 @@ class WorldstateTabWidget(QWidget):
         initial_fissure_filters: Optional[Dict[str, Any]] = None,
         initial_collapsed_sections: Optional[List[str]] = None,
         initial_alerts: Optional[Dict[str, bool]] = None,
+        initial_subview_order: Optional[List[str]] = None,
         font_px: int = DEFAULT_OVERLAY_FONT_PX,
         cache_path: Optional[str | Path] = None,
         fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
@@ -556,6 +661,7 @@ class WorldstateTabWidget(QWidget):
         self._auto_fetch = bool(auto_fetch)
 
         self._snapshot: Optional[WorldstateSnapshot] = None
+        self._subview_order: List[str] = normalize_tab_order(initial_subview_order, SUBVIEW_ORDER)
         self._active_subview: str = "overview"
         self._tab_active: bool = False
         self._is_fetching: bool = False
@@ -576,7 +682,18 @@ class WorldstateTabWidget(QWidget):
             for k in self._alerts_prefs:
                 if k in initial_alerts:
                     self._alerts_prefs[k] = bool(initial_alerts[k])
-        self._alert_evaluator = WorldstateAlertEvaluator()
+        alert_state_path: Optional[Path] = None
+        weekly_claims_path: Optional[Path] = None
+        if self._auto_fetch:
+            from src.data_updater import get_data_dir
+
+            alert_state_path = get_data_dir() / "worldstate_notified_alerts.json"
+            weekly_claims_path = get_data_dir() / "weekly_vendor_claims.json"
+        self._alert_evaluator = WorldstateAlertEvaluator(state_path=alert_state_path)
+        self._weekly_claims = WeeklyVendorClaimStore(path=weekly_claims_path)
+        self._show_claimed_vendors: bool = False
+        self._descendia_floors_expanded: bool = False
+        self._pending_scroll_restore: Optional[int] = None
 
         # Fissure filters (restored from persisted settings; fast_only removed)
         ff = initial_fissure_filters if isinstance(initial_fissure_filters, dict) else {}
@@ -647,6 +764,31 @@ class WorldstateTabWidget(QWidget):
     def is_section_collapsed(self, section_key: str) -> bool:
         return section_key in self._collapsed_sections
 
+    @property
+    def weekly_claims_store(self) -> WeeklyVendorClaimStore:
+        return self._weekly_claims
+
+    def _on_claim_weekly_vendor(self, item_id: str) -> None:
+        self._weekly_claims.mark_claimed(item_id)
+        self._render_current_view()
+
+    def _on_unclaim_weekly_vendor(self, item_id: str) -> None:
+        self._weekly_claims.unmark_claimed(item_id)
+        self._render_current_view()
+
+    def _on_toggle_show_claimed_vendors(self) -> None:
+        self._show_claimed_vendors = not self._show_claimed_vendors
+        self._render_current_view()
+
+    def _on_reset_weekly_claims(self) -> None:
+        self._weekly_claims.reset_week()
+        self._show_claimed_vendors = False
+        self._render_current_view()
+
+    def _on_toggle_descendia_floors(self) -> None:
+        self._descendia_floors_expanded = not self._descendia_floors_expanded
+        self._render_current_view()
+
     def _emit_state_changed(self) -> None:
         self.state_changed.emit(sorted(self._collapsed_sections), dict(self._alerts_prefs))
 
@@ -716,6 +858,7 @@ class WorldstateTabWidget(QWidget):
         fissure_filters: Optional[Dict[str, Any]] = None,
         collapsed_sections: Optional[List[str]] = None,
         alerts: Optional[Dict[str, bool]] = None,
+        subview_order: Optional[List[str]] = None,
     ) -> None:
         self._mirror_url = str(mirror_url or "").strip()
         if hasattr(self, "_inp_mirror"):
@@ -737,7 +880,46 @@ class WorldstateTabWidget(QWidget):
             self._collapsed_sections = {str(x).strip() for x in collapsed_sections if str(x).strip()}
         if alerts is not None:
             self.set_alerts_prefs(alerts, emit_change=False)
+        if subview_order is not None:
+            self.apply_subview_order(subview_order)
         self._render_current_view()
+
+    @property
+    def subview_order(self) -> List[str]:
+        return list(self._subview_order)
+
+    def apply_subview_order(self, order: Optional[List[str]]) -> None:
+        norm = normalize_tab_order(order, SUBVIEW_ORDER)
+        if norm == self._subview_order:
+            return
+        self._subview_order = norm
+        self._rebuild_nav_grid()
+
+    def reorder_subview(self, src_key: str, dst_key: str) -> bool:
+        """Move `src_key` to `dst_key`'s position in the 3x2 sub-tab grid and persist."""
+        if src_key == dst_key or src_key not in self._subview_order or dst_key not in self._subview_order:
+            return False
+        new_order = list(self._subview_order)
+        src_idx = new_order.index(src_key)
+        dst_idx = new_order.index(dst_key)
+        moved = new_order.pop(src_idx)
+        new_order.insert(dst_idx, moved)
+        if new_order == self._subview_order:
+            return False
+        self._subview_order = new_order
+        self._rebuild_nav_grid()
+        self.subview_order_changed.emit(list(self._subview_order))
+        return True
+
+    def _rebuild_nav_grid(self) -> None:
+        if not hasattr(self, "_nav_grid"):
+            return
+        for btn in self._subview_btns.values():
+            self._nav_grid.removeWidget(btn)
+        for idx, key in enumerate(self._subview_order):
+            btn = self._subview_btns.get(key)
+            if btn is not None:
+                self._nav_grid.addWidget(btn, idx // 3, idx % 3)
 
     def activate_tab(self) -> None:
         """Called when the Worldstate tab becomes visible; starts timers & loads data."""
@@ -839,7 +1021,7 @@ class WorldstateTabWidget(QWidget):
             btn.blockSignals(True)
             btn.setChecked(key == subview_key)
             btn.blockSignals(False)
-        self._render_current_view()
+        self._render_current_view(preserve_scroll=False)
         self._scroll_area.verticalScrollBar().setValue(0)
 
     def refresh_now(self, force: bool = False) -> None:
@@ -938,22 +1120,23 @@ class WorldstateTabWidget(QWidget):
         self._mirror_bar.hide()
         root.addWidget(self._mirror_bar)
 
-        # Sub-view navigation pills (3 columns x 2 rows)
-        nav_grid = QGridLayout()
-        nav_grid.setContentsMargins(0, 0, 0, 0)
-        nav_grid.setHorizontalSpacing(6)
-        nav_grid.setVerticalSpacing(6)
+        # Sub-view navigation pills (3 columns x 2 rows; mouse press-and-drag to reorder)
+        self._nav_grid = QGridLayout()
+        self._nav_grid.setContentsMargins(0, 0, 0, 0)
+        self._nav_grid.setHorizontalSpacing(6)
+        self._nav_grid.setVerticalSpacing(6)
         self._subview_btns: Dict[str, QPushButton] = {}
-        for idx, key in enumerate(SUBVIEW_ORDER):
-            btn = QPushButton("")
+        for idx, key in enumerate(self._subview_order):
+            btn = _DraggableSubTabButton(key, "")
             btn.setObjectName("WsSubTabBtn")
             btn.setCheckable(True)
             btn.setChecked(key == self._active_subview)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _checked=False, k=key: self.set_subview(k))
+            btn.reorder_requested.connect(self.reorder_subview)
             self._subview_btns[key] = btn
-            nav_grid.addWidget(btn, idx // 3, idx % 3)
-        root.addLayout(nav_grid)
+            self._nav_grid.addWidget(btn, idx // 3, idx % 3)
+        root.addLayout(self._nav_grid)
 
         # Main scrollable card container
         self._scroll_area = QScrollArea()
@@ -968,6 +1151,7 @@ class WorldstateTabWidget(QWidget):
         self._body_lay.setContentsMargins(2, 4, 6, 12)
         self._body_lay.setSpacing(10)
         self._scroll_area.setWidget(self._scroll_body)
+        self._scroll_area.verticalScrollBar().rangeChanged.connect(self._on_scroll_range_changed)
         root.addWidget(self._scroll_area, stretch=1)
 
     @staticmethod
@@ -1036,6 +1220,10 @@ class WorldstateTabWidget(QWidget):
                 background-color: {accent};
                 color: {checked_fg};
                 border: 1px solid {accent};
+            }}
+            QPushButton#WsSubTabBtn[dropTarget="true"] {{
+                border: 2px dashed {accent};
+                background-color: {surface_alt};
             }}
             QPushButton#WsFilterPill {{
                 background-color: {surface};
@@ -1116,6 +1304,11 @@ class WorldstateTabWidget(QWidget):
                 border: 1px solid {border_soft};
                 border-radius: 7px;
             }}
+            QFrame#WsRewardBox {{
+                background-color: {surface};
+                border: 1px solid {border_soft};
+                border-radius: 6px;
+            }}
             QLabel#WsSectionTitle {{
                 color: {accent};
                 font-size: {f13}px;
@@ -1151,13 +1344,15 @@ class WorldstateTabWidget(QWidget):
         labels = {
             "overview": _t(lang, "🌍 总览 · 时间循环", "🌍 Overview & Cycles"),
             "fissures": _t(lang, "🌀 虚空裂缝", "🌀 Void Fissures"),
-            "sortie": _t(lang, "⚔ 突击 · 执刑官 · 科研", "⚔ Sortie / Archon / Lab"),
+            "sortie": _t(lang, "⚔ 日常 / 周常", "⚔ Daily & Weekly"),
             "invasions": _t(lang, "🚨 入侵 · 警报 · 活动", "🚨 Invasions & Alerts"),
             "nightwave": _t(lang, "📻 电波 · 赏金", "📻 Nightwave & Bounties"),
-            "baro_news": _t(lang, "💎 奸商 · 特惠 · 新闻", "💎 Baro, Deals & News"),
+            "baro_news": _t(lang, "💎 奸商 · 兑换 · 新闻", "💎 Baro & Vendors"),
         }
+        drag_tip = _t(lang, "按住鼠标左键拖动可调整标签位置", "Hold and drag to reorder tabs")
         for k, btn in self._subview_btns.items():
             btn.setText(labels[k])
+            btn.setToolTip(drag_tip)
         self._btn_mirror_cfg.setText(_t(lang, "⚙ 备用源", "⚙ Mirror"))
         self._inp_mirror.setPlaceholderText(
             _t(
@@ -1331,8 +1526,28 @@ class WorldstateTabWidget(QWidget):
     def _evaluate_and_emit_alerts(self, snap: WorldstateSnapshot) -> None:
         if not self._alerts_prefs.get("enabled", False):
             return
-        for ev in self._alert_evaluator.evaluate(snap, self._alerts_prefs, lang=self._lang):
-            self.tray_alert_requested.emit(ev.title, ev.body)
+        events = self._alert_evaluator.evaluate(snap, self._alerts_prefs, lang=self._lang)
+        if not events:
+            return
+        if len(events) == 1:
+            self.tray_alert_requested.emit(events[0].title, events[0].body)
+            return
+        # Coalesce multiple simultaneous new alerts into ONE single concise tray popup (never spams!)
+        title = _t(
+            self._lang,
+            f"🔔 发现 {len(events)} 项高价值世界状态提醒",
+            f"🔔 {len(events)} High-Value Worldstate Alerts",
+        )
+        lines = [f"• {ev.title}：{ev.body}" if _is_zh_lang(self._lang) else f"• {ev.title}: {ev.body}" for ev in events[:4]]
+        if len(events) > 4:
+            lines.append(
+                _t(
+                    self._lang,
+                    f"… 另有 {len(events) - 4} 项，请在「实时世界状态」查看",
+                    f"... and {len(events) - 4} more in Live Worldstate",
+                )
+            )
+        self.tray_alert_requested.emit(title, "\n".join(lines))
 
     def _on_bg_alert_timeout(self) -> None:
         if self._alerts_prefs.get("enabled", False) and not self._is_fetching and not self._tab_active:
@@ -1476,6 +1691,7 @@ class WorldstateTabWidget(QWidget):
         hint = _t(self._lang, "展开" if collapsed else "收起", "Expand" if collapsed else "Collapse")
         btn = QPushButton(f"{arrow} {title_text}   [{hint}]")
         btn.setObjectName("WsSectionToggle")
+        btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.clicked.connect(lambda _c=False, sk=section_key: self.toggle_section(sk))
         self._body_lay.addWidget(btn)
@@ -1541,56 +1757,408 @@ class WorldstateTabWidget(QWidget):
         )
         return b
 
+    def _make_icon_lbl(self, icon_key: str, tip: str, *, size_px: Optional[int] = None) -> Optional[QLabel]:
+        sz = size_px if size_px is not None else max(18, self._fpx(19))
+        pm = load_worldstate_icon_pixmap(icon_key, sz)
+        if pm.isNull():
+            return None
+        ic = QLabel()
+        ic.setObjectName("KuvaIcon" if icon_key == "kuva" else f"ItemIcon_{icon_key}")
+        ic.setPixmap(pm)
+        ic.setFixedSize(pm.width(), pm.height())
+        ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ic.setStyleSheet("background: transparent; border: none;")
+        ic.setToolTip(tip)
+        return ic
+
+    @staticmethod
+    def _highlight_reward_rich_text(raw: str, lang: str) -> Tuple[str, bool]:
+        """Color-highlight Booster types & Archon Shard colors for instant visual recognition."""
+        if not raw:
+            return raw, False
+        is_zh = _is_zh_lang(lang)
+        rules: Tuple[Tuple[str, str], ...]
+        if is_zh:
+            rules = (
+                # Boosters (longest first)
+                (r"资源掉落几率(?=加成)", "#FB923C"),
+                (r"Mod\s*掉落几率(?=加成)", "#C084FC"),
+                (r"经验值?(?=加成)", "#38BDF8"),
+                (r"资源数量(?=加成)", "#F59E0B"),
+                (r"星币(?=加成)", "#FACC15"),
+                # Archon Shards (all 6 colors + Tauforged)
+                (r"陶融(?=.*源力石)", "#FDE047"),
+                (r"翠绿(?=.*源力石)", "#34D399"),
+                (r"(?:深红|赤红)(?=.*源力石)", "#F87171"),
+                (r"琥珀(?=.*源力石)", "#FBBF24"),
+                (r"蔚蓝(?=.*源力石)", "#38BDF8"),
+                (r"黄玉(?=.*源力石)", "#FB923C"),
+                (r"紫晶(?=.*源力石)", "#C084FC"),
+            )
+        else:
+            rules = (
+                (r"\bResource\s+Drop\s+Chance(?=\s+Booster\b)", "#FB923C"),
+                (r"\bMod\s+Drop\s+Chance(?=\s+Booster\b)", "#C084FC"),
+                (r"\bAffinity(?=\s+Booster\b)", "#38BDF8"),
+                (r"\bResource(?=\s+Booster\b)", "#F59E0B"),
+                (r"\bCredit(?=\s+Booster\b)", "#FACC15"),
+                (r"\bTauforged(?=\b.*Archon\s+Shard\b)", "#FDE047"),
+                (r"\bEmerald(?=\b.*Archon\s+Shard\b)", "#34D399"),
+                (r"\bCrimson(?=\b.*Archon\s+Shard\b)", "#F87171"),
+                (r"\bAmber(?=\b.*Archon\s+Shard\b)", "#FBBF24"),
+                (r"\bAzure(?=\b.*Archon\s+Shard\b)", "#38BDF8"),
+                (r"\bTopaz(?=\b.*Archon\s+Shard\b)", "#FB923C"),
+                (r"\bViolet(?=\b.*Archon\s+Shard\b)", "#C084FC"),
+            )
+
+        pat = "|".join(f"(?P<hl{i}>{p})" for i, (p, _col) in enumerate(rules))
+        matches = list(re.finditer(pat, raw, flags=re.IGNORECASE))
+        if not matches:
+            return raw, False
+        parts: List[str] = []
+        pos = 0
+        for m in matches:
+            if m.start() > pos:
+                parts.append(_html.escape(raw[pos : m.start()]))
+            color = "#FFFFFF"
+            for i, (_p, col) in enumerate(rules):
+                if m.group(f"hl{i}") is not None:
+                    color = col
+                    break
+            parts.append(f'<span style="color:{color}; font-weight:bold;">{_html.escape(m.group(0))}</span>')
+            pos = m.end()
+        if pos < len(raw):
+            parts.append(_html.escape(raw[pos:]))
+        return "".join(parts), True
+
+    def _make_item_icon_widget(
+        self,
+        text: str,
+        *,
+        object_name: str = "WsCardTitle",
+        strikethrough: bool = False,
+        centered: bool = False,
+    ) -> QWidget:
+        """Render item/reward text with official Warframe icons and Booster/Archon Shard color highlights."""
+        raw = str(text or "")
+        is_zh = _is_zh_lang(self._lang)
+        strike_css = (
+            f"text-decoration: line-through; color: #94A3B8; font-size: {self._fpx(12)}px; "
+            f"background: transparent; border: none;"
+        )
+
+        def _make_text_lbl(
+            seg_text: str,
+            *,
+            allow_wrap: bool = True,
+            force_color: str = "",
+        ) -> QLabel:
+            if strikethrough:
+                disp, is_rich = seg_text, False
+            elif force_color:
+                disp = f'<span style="color:{force_color}; font-weight:bold;">{_html.escape(seg_text)}</span>'
+                is_rich = True
+            else:
+                disp, is_rich = self._highlight_reward_rich_text(seg_text, self._lang)
+            lbl = QLabel(disp)
+            lbl.setObjectName(object_name)
+            if is_rich:
+                lbl.setTextFormat(Qt.TextFormat.RichText)
+            lbl.setWordWrap(allow_wrap)
+            if centered:
+                lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            if strikethrough:
+                lbl.setStyleSheet(strike_css)
+            return lbl
+
+        def _make_icon_row(
+            icon_key: str,
+            icon_tip: str,
+            label_text: str,
+            *,
+            force_color: str = "",
+            icon_px: Optional[int] = None,
+        ) -> QWidget:
+            box = QWidget()
+            box.setStyleSheet("background: transparent; border: none;")
+            box.setToolTip(raw)
+            row = QHBoxLayout(box)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(5)
+            if centered:
+                row.addStretch(1)
+            ic = self._make_icon_lbl(icon_key, icon_tip, size_px=icon_px or max(20, self._fpx(21)))
+            if ic is not None:
+                row.addWidget(ic)
+            if label_text:
+                row.addWidget(
+                    _make_text_lbl(
+                        label_text,
+                        allow_wrap=(not centered or len(label_text) > 20),
+                        force_color=force_color,
+                    )
+                )
+            row.addStretch(1)
+            return box
+
+        # Fast-path compact icon replacements (Arcane Packs, 6 Archon Shards, 7 Adapters, 5 Boosters, Special Formas)
+        low = raw.lower()
+        if "/" not in raw:
+            # 1. 1999 Arcane Packs -> `[arcane_icon.png]` or `[arcane_icon.png] ×2`
+            if "1999 赋能双倍包" in raw or "arcane enhancements: double pack" in low:
+                return _make_icon_row("arcane_icon", raw, "×2", icon_px=max(22, self._fpx(22)))
+            if "1999 赋能随机包" in raw or low == "arcane enhancements":
+                return _make_icon_row("arcane_icon", raw, "", icon_px=max(22, self._fpx(22)))
+
+            # 2. All 6 Archon Shards -> `[shard_<color>.png]` + color-styled `源力石` (`Shard`)
+            shard_rules = (
+                (("翠绿", "emerald"), "shard_emerald", "#34D399"),
+                (("深红", "赤红", "crimson"), "shard_crimson", "#F87171"),
+                (("琥珀", "amber"), "shard_amber", "#FBBF24"),
+                (("蔚蓝", "azure"), "shard_azure", "#38BDF8"),
+                (("黄玉", "topaz"), "shard_topaz", "#FB923C"),
+                (("紫晶", "violet"), "shard_violet", "#C084FC"),
+            )
+            if "源力石" in raw or "archon shard" in low:
+                is_tau = "陶融" in raw or "tauforged" in low
+                for tokens, skey, scol in shard_rules:
+                    if any(tok in raw or tok in low for tok in tokens):
+                        short_txt = _t(
+                            self._lang,
+                            "陶融源力石" if is_tau else "源力石",
+                            "Tauforged Shard" if is_tau else "Shard",
+                        )
+                        return _make_icon_row(skey, raw, short_txt, force_color=scol, icon_px=max(22, self._fpx(22)))
+
+            # 3. 5 Arcane Adapters + 2 Exilus Adapters -> `[adapter_*.png]` + short clear slot name
+            adapter_rules = (
+                (("主要武器赋能槽", "primary arcane"), "adapter_primary_arcane", _t(self._lang, "主要武器", "Primary")),
+                (("次要武器赋能槽", "secondary arcane"), "adapter_secondary_arcane", _t(self._lang, "次要武器", "Secondary")),
+                (("近战武器赋能槽", "melee arcane"), "adapter_melee_arcane", _t(self._lang, "近战武器", "Melee")),
+                (("增幅器赋能槽", "amp arcane"), "adapter_amp_arcane", _t(self._lang, "增幅器", "Amp")),
+                (("空战武器赋能槽", "archgun arcane"), "adapter_archgun_arcane", _t(self._lang, "空战武器", "Archgun")),
+                (("战甲特殊功能槽", "exilus warframe"), "adapter_exilus_warframe", _t(self._lang, "战甲功能槽", "Warframe Exilus")),
+                (("武器特殊功能槽", "exilus weapon"), "adapter_exilus_weapon", _t(self._lang, "武器功能槽", "Weapon Exilus")),
+            )
+            for tokens, akey, short_lbl in adapter_rules:
+                if any(tok in raw or tok in low for tok in tokens):
+                    return _make_icon_row(akey, raw, short_lbl, icon_px=max(22, self._fpx(22)))
+
+            # 4. 5 Boosters -> `[booster_*.png]` + color-highlighted booster label
+            booster_rules = (
+                (("资源掉落几率加成", "resource drop chance booster"), "booster_resource_drop"),
+                (("mod 掉落几率加成", "mod drop chance booster"), "booster_mod_drop"),
+                (("经验值加成", "经验加成", "affinity booster"), "booster_affinity"),
+                (("资源数量加成", "resource booster"), "booster_resource"),
+                (("星币加成", "credit booster"), "booster_credit"),
+            )
+            for tokens, bkey in booster_rules:
+                if any(tok in raw or tok in low for tok in tokens):
+                    return _make_icon_row(bkey, raw, raw, icon_px=max(20, self._fpx(21)))
+
+        # Inline token replacement map: replaces currency words (and multi-item slash tokens) with crisp icons
+        inline_specs = (
+            (
+                r"(?<!熵能)赤毒" if is_zh else r"(?<!Entropic )\bKuva\b",
+                "kuva",
+                _t(self._lang, "赤毒", "Kuva"),
+            ),
+            (
+                r"星币箱?(?!加成)" if is_zh else r"\bCredits(?:\s+Cache)?\b",
+                "credits",
+                _t(self._lang, "星币", "Credits"),
+            ),
+            (
+                r"内融核心" if is_zh else r"\bEndo\b",
+                "endo",
+                _t(self._lang, "内融核心", "Endo"),
+            ),
+        )
+        multi_specs = (
+            (r"银土豆" if is_zh else r"\bCatalyst\b", "catalyst", _t(self._lang, "奥罗金催化剂", "Orokin Catalyst")),
+            (r"金土豆" if is_zh else r"\bReactor\b", "reactor", _t(self._lang, "奥罗金反应堆", "Orokin Reactor")),
+            (r"紫卡" if is_zh else r"\bRiven\b", "riven", _t(self._lang, "裂罅 Mod", "Riven Mod")),
+        )
+        active_inline = inline_specs + (multi_specs if "/" in raw else ())
+
+        combined_pat = "|".join(f"(?P<tok{i}>{pat})" for i, (pat, _, _) in enumerate(active_inline))
+        matches = list(re.finditer(combined_pat, raw, flags=re.IGNORECASE)) if combined_pat else []
+
+        # Prefix icon for single named items (Riven Transmuter, Riven Cipher, Riven Mod, Catalyst, Reactor, 4 Formas)
+        prefix_icon_key = ""
+        prefix_icon_tip = ""
+        if "/" not in raw:
+            if "裂罅转换器" in raw or "riven transmuter" in low:
+                prefix_icon_key, prefix_icon_tip = "riven_transmuter", _t(self._lang, "裂罅转换器", "Riven Transmuter")
+            elif "裂罅破解器" in raw or "riven cipher" in low:
+                prefix_icon_key, prefix_icon_tip = "riven_cipher", _t(self._lang, "裂罅破解器", "Veiled Riven Cipher")
+            elif "裂罅" in raw or "紫卡" in raw or "riven" in low:
+                prefix_icon_key, prefix_icon_tip = "riven", _t(self._lang, "裂罅 Mod", "Riven Mod")
+            elif "银土豆" in raw or "催化剂" in raw or "catalyst" in low:
+                prefix_icon_key, prefix_icon_tip = "catalyst", _t(self._lang, "奥罗金催化剂", "Orokin Catalyst")
+            elif "金土豆" in raw or "反应堆" in raw or "reactor" in low:
+                prefix_icon_key, prefix_icon_tip = "reactor", _t(self._lang, "奥罗金反应堆", "Orokin Reactor")
+            elif "全能福马" in raw or "omni forma" in low:
+                prefix_icon_key, prefix_icon_tip = "forma_omni", _t(self._lang, "全能福马", "Omni Forma")
+            elif "暗影福马" in raw or "umbra forma" in low:
+                prefix_icon_key, prefix_icon_tip = "forma_umbra", _t(self._lang, "暗影福马", "Umbra Forma")
+            elif "架式福马" in raw or "stance forma" in low:
+                prefix_icon_key, prefix_icon_tip = "forma_stance", _t(self._lang, "架式福马", "Stance Forma")
+            elif "福马" in raw or "forma" in low:
+                prefix_icon_key, prefix_icon_tip = "forma", _t(self._lang, "福马", "Forma")
+
+        if not matches and not prefix_icon_key:
+            return _make_text_lbl(raw, allow_wrap=(not centered or len(raw) > 20))
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent; border: none;")
+        box.setToolTip(raw)
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        if centered:
+            row.addStretch(1)
+
+        if prefix_icon_key:
+            ic_pre = self._make_icon_lbl(prefix_icon_key, prefix_icon_tip, size_px=max(20, self._fpx(20)))
+            if ic_pre is not None:
+                row.addWidget(ic_pre)
+
+        if matches:
+            pos = 0
+            for m in matches:
+                seg = raw[pos : m.start()].strip()
+                if seg:
+                    row.addWidget(_make_text_lbl(seg, allow_wrap=False))
+                for i, (_pat, ikey, itip) in enumerate(active_inline):
+                    if m.group(f"tok{i}") is not None:
+                        ic = self._make_icon_lbl(ikey, itip, size_px=max(18, self._fpx(19)))
+                        if ic is not None:
+                            row.addWidget(ic)
+                        else:
+                            row.addWidget(_make_text_lbl(m.group(0), allow_wrap=False))
+                        break
+                pos = m.end()
+            tail = raw[pos:].strip()
+            if tail:
+                row.addWidget(_make_text_lbl(tail, allow_wrap=False))
+        else:
+            row.addWidget(_make_text_lbl(raw, allow_wrap=(not centered or len(raw) > 20)))
+
+        row.addStretch(1)
+        return box
+
+    def _make_reward_box(
+        self,
+        text: str,
+        *,
+        object_name: str = "WsCardTitle",
+        centered: bool = True,
+    ) -> QFrame:
+        """Wrap an individual reward or option inside a clean centered bordered box (with item icons)."""
+        box = QFrame()
+        box.setObjectName("WsRewardBox")
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(8, 5, 8, 5)
+        lay.setSpacing(4)
+        lay.addWidget(self._make_item_icon_widget(text, object_name=object_name, centered=centered), stretch=1)
+        return box
+
+    def _on_scroll_range_changed(self, _min_val: int, max_val: int) -> None:
+        if self._pending_scroll_restore is not None and max_val > 0:
+            target = self._pending_scroll_restore
+            self._pending_scroll_restore = None
+            self._restore_scroll_value(target)
+
+    def _finish_pending_scroll_restore(self, target_val: int) -> None:
+        if self._pending_scroll_restore == target_val:
+            self._pending_scroll_restore = None
+            self._restore_scroll_value(target_val)
+
+    def _restore_scroll_value(self, target_val: int) -> None:
+        if not hasattr(self, "_scroll_area"):
+            return
+        sb = self._scroll_area.verticalScrollBar()
+        if sb is None:
+            return
+        clamped = max(sb.minimum(), min(sb.maximum(), int(target_val)))
+        sb.setValue(clamped)
+
     # ---- Sub-View Rendering ----
 
-    def _render_current_view(self) -> None:
-        self._clear_body()
-        lang = self._lang
+    def _render_current_view(self, *, preserve_scroll: bool = True) -> None:
+        saved_scroll = (
+            self._scroll_area.verticalScrollBar().value()
+            if preserve_scroll and hasattr(self, "_scroll_area")
+            else 0
+        )
+        self._pending_scroll_restore = saved_scroll if (preserve_scroll and saved_scroll > 0) else None
+        # Clear focus inside scroll body before deleting widgets so Qt never
+        # auto-focuses a bottom button (e.g. News Open) and jumps to the bottom!
+        fw = QApplication.focusWidget()
+        if fw is not None and hasattr(self, "_scroll_body") and self._scroll_body.isAncestorOf(fw):
+            fw.clearFocus()
 
-        if self._snapshot is None:
-            card, lay = self._make_card()
-            if self._is_fetching:
-                msg = _t(lang, "正在连接 WarframeStatus 获取实时数据…", "Connecting to WarframeStatus for live data...")
-            elif self._last_error:
-                msg = _t(
-                    lang,
-                    f"拉取失败：{self._last_error}\n请检查网络连接（或点击右上角「⚙ 备用源」配置镜像地址），然后重试。",
-                    f"Fetch failed: {self._last_error}\nCheck your connection or configure a backup Mirror URL, then retry.",
-                )
-            else:
-                msg = _t(lang, "点击右上角「刷新」加载实时世界状态。", "Click Refresh above to load live Worldstate.")
-            lbl = QLabel(msg)
-            lbl.setWordWrap(True)
-            lbl.setObjectName("WsCardMeta")
-            lay.addWidget(lbl)
-            if self._last_error and not self._is_fetching:
-                btn_row = QHBoxLayout()
-                btn_retry = QPushButton(_t(lang, "🔄 立即重试", "🔄 Retry Now"))
-                btn_retry.setObjectName("AccentBtn")
-                btn_retry.clicked.connect(lambda: self.refresh_now(force=True))
-                btn_row.addWidget(btn_retry)
-                btn_row.addStretch(1)
-                lay.addLayout(btn_row)
-            self._body_lay.addWidget(card)
+        if hasattr(self, "_scroll_body"):
+            self._scroll_body.setUpdatesEnabled(False)
+        try:
+            self._clear_body()
+            lang = self._lang
+
+            if self._snapshot is None:
+                card, lay = self._make_card()
+                if self._is_fetching:
+                    msg = _t(lang, "正在连接 WarframeStatus 获取实时数据…", "Connecting to WarframeStatus for live data...")
+                elif self._last_error:
+                    msg = _t(
+                        lang,
+                        f"拉取失败：{self._last_error}\n请检查网络连接（或点击右上角「⚙ 备用源」配置镜像地址），然后重试。",
+                        f"Fetch failed: {self._last_error}\nCheck your connection or configure a backup Mirror URL, then retry.",
+                    )
+                else:
+                    msg = _t(lang, "点击右上角「刷新」加载实时世界状态。", "Click Refresh above to load live Worldstate.")
+                lbl = QLabel(msg)
+                lbl.setWordWrap(True)
+                lbl.setObjectName("WsCardMeta")
+                lay.addWidget(lbl)
+                if self._last_error and not self._is_fetching:
+                    btn_row = QHBoxLayout()
+                    btn_retry = QPushButton(_t(lang, "🔄 立即重试", "🔄 Retry Now"))
+                    btn_retry.setObjectName("AccentBtn")
+                    btn_retry.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_retry.clicked.connect(lambda: self.refresh_now(force=True))
+                    btn_row.addWidget(btn_retry)
+                    btn_row.addStretch(1)
+                    lay.addLayout(btn_row)
+                self._body_lay.addWidget(card)
+                self._body_lay.addStretch(1)
+                self._update_toggle_all_btn()
+                return
+
+            if self._active_subview == "overview":
+                self._render_overview(self._snapshot)
+            elif self._active_subview == "fissures":
+                self._render_fissures(self._snapshot)
+            elif self._active_subview == "sortie":
+                self._render_sortie_and_archon(self._snapshot)
+            elif self._active_subview == "invasions":
+                self._render_invasions_alerts_events(self._snapshot)
+            elif self._active_subview == "nightwave":
+                self._render_nightwave_and_syndicates(self._snapshot)
+            elif self._active_subview == "baro_news":
+                self._render_baro_deals_news(self._snapshot)
+
             self._body_lay.addStretch(1)
             self._update_toggle_all_btn()
-            return
+        finally:
+            if hasattr(self, "_scroll_body"):
+                self._scroll_body.setUpdatesEnabled(True)
 
-        if self._active_subview == "overview":
-            self._render_overview(self._snapshot)
-        elif self._active_subview == "fissures":
-            self._render_fissures(self._snapshot)
-        elif self._active_subview == "sortie":
-            self._render_sortie_and_archon(self._snapshot)
-        elif self._active_subview == "invasions":
-            self._render_invasions_alerts_events(self._snapshot)
-        elif self._active_subview == "nightwave":
-            self._render_nightwave_and_syndicates(self._snapshot)
-        elif self._active_subview == "baro_news":
-            self._render_baro_deals_news(self._snapshot)
-
-        self._body_lay.addStretch(1)
-        self._update_toggle_all_btn()
+        if preserve_scroll and saved_scroll > 0:
+            sb = self._scroll_area.verticalScrollBar()
+            if sb is not None and sb.maximum() > 0:
+                self._restore_scroll_value(saved_scroll)
+            QTimer.singleShot(50, lambda v=saved_scroll: self._finish_pending_scroll_restore(v))
 
     # 1. Overview (All sections collapsible/expandable)
     def _render_overview(self, snap: WorldstateSnapshot) -> None:
@@ -1819,12 +2387,18 @@ class WorldstateTabWidget(QWidget):
                     ),
                 ),
             ]
-            if snap.sortie or snap.archon_hunt or snap.archimedeas:
+            if snap.sortie or snap.archon_hunt or snap.archimedeas or snap.circuit or snap.descendia or snap.calendar:
                 parts = []
                 if snap.sortie:
                     parts.append(_t(lang, f"突击：{localize_boss(snap.sortie.boss, lang)}", f"Sortie: {snap.sortie.boss}"))
                 if snap.archon_hunt:
                     parts.append(_t(lang, f"执刑官：{localize_boss(snap.archon_hunt.boss, lang)}", f"Archon: {snap.archon_hunt.boss}"))
+                if snap.circuit:
+                    parts.append(_t(lang, "无尽回廊", "Circuit"))
+                if snap.descendia:
+                    parts.append(_t(lang, "沉沦之地", "Descendia"))
+                if snap.calendar:
+                    parts.append(_t(lang, "1999日历", "1999 Calendar"))
                 if snap.archimedeas:
                     parts.append(_t(lang, f"科研：{len(snap.archimedeas)} 项", f"Archimedea: {len(snap.archimedeas)}"))
                 jump_items.append(("sortie", "⚔ " + "  ·  ".join(parts) + "  →"))
@@ -2198,7 +2772,7 @@ class WorldstateTabWidget(QWidget):
 
         self._add_collapsible_section(
             "sec_sortie",
-            _t(lang, "⚔ 每日突击 (Sortie)", "⚔ Daily Sortie"),
+            _t(lang, "⚔ 每日突击", "⚔ Daily Sortie"),
             _build_sortie,
         )
 
@@ -2240,7 +2814,7 @@ class WorldstateTabWidget(QWidget):
 
         self._add_collapsible_section(
             "sec_archon",
-            _t(lang, "🦅 每周执刑官猎杀 (Archon Hunt)", "🦅 Weekly Archon Hunt"),
+            _t(lang, "🦅 每周执刑官猎杀", "🦅 Weekly Archon Hunt"),
             _build_archon,
         )
 
@@ -2321,7 +2895,7 @@ class WorldstateTabWidget(QWidget):
                         pm_lay = QVBoxLayout(pm_box)
                         pm_lay.setContentsMargins(8, 6, 8, 6)
                         pm_lay.setSpacing(3)
-                        pm_hdr = QLabel(_t(lang, "⚠ 个人限制条件（Personal Modifiers）", "⚠ Personal Modifiers"))
+                        pm_hdr = QLabel(_t(lang, "⚠ 个人限制条件", "⚠ Personal Modifiers"))
                         pm_hdr.setObjectName("WsCardTitle")
                         pm_lay.addWidget(pm_hdr)
                         sep = "：" if _is_zh_lang(lang) else ": "
@@ -2340,6 +2914,279 @@ class WorldstateTabWidget(QWidget):
                     f"{ar_icon} {ar_title}",
                     _build_one_archimedea,
                 )
+
+        # Weekly Duviri Circuit (无尽回廊 — Normal Warframes + Steel Path Incarnon Genesis)
+        def _build_circuit() -> None:
+            ci = snap.circuit
+            if ci is None or (not ci.normal_frames and not ci.steel_path_incarnons):
+                c, l = self._make_card()
+                lbl = QLabel(_t(lang, "暂无本周无尽回廊轮换数据。", "No Duviri Circuit rotation data available."))
+                lbl.setObjectName("WsCardMeta")
+                l.addWidget(lbl)
+                self._body_lay.addWidget(c)
+                return
+
+            card, lay = self._make_card()
+            hdr = QHBoxLayout()
+            hdr.setSpacing(6)
+            sub_ttl = QLabel(
+                _t(lang, "双衍王境每周奖励轮换（普通 3 选 1 战甲 · 钢铁 5 选 2 灵化之源）", "Weekly Duviri rewards (Normal: pick 1 Frame · Steel Path: pick 2 Incarnons)")
+            )
+            sub_ttl.setObjectName("WsCardMeta")
+            sub_ttl.setWordWrap(True)
+            hdr.addWidget(sub_ttl, stretch=1)
+            hdr.addWidget(self._make_countdown_label(ci.expiry_utc or compute_next_weekly_reset_utc(), zh_prefix="重置：", en_prefix="Resets: "))
+            lay.addLayout(hdr)
+
+            if ci.normal_frames:
+                norm_box = QFrame()
+                norm_box.setObjectName("WsBountyBox")
+                nb_lay = QVBoxLayout(norm_box)
+                nb_lay.setContentsMargins(8, 6, 8, 6)
+                nb_lay.setSpacing(6)
+                nh = QHBoxLayout()
+                nh.setSpacing(6)
+                nh.addWidget(self._make_badge(_t(lang, "普通难度 · 战甲 3 选 1", "Normal · Pick 1 Warframe"), "#0284C7"))
+                nh.addStretch(1)
+                nb_lay.addLayout(nh)
+                ng = QGridLayout()
+                ng.setHorizontalSpacing(6)
+                ng.setVerticalSpacing(5)
+                for idx, wf in enumerate(ci.normal_frames):
+                    ng.addWidget(self._make_reward_box(wf, object_name="WsCardTitle", centered=True), idx // 3, idx % 3)
+                nb_lay.addLayout(ng)
+                lay.addWidget(norm_box)
+
+            if ci.steel_path_incarnons:
+                sp_box = QFrame()
+                sp_box.setObjectName("WsBountyBox")
+                sb_lay = QVBoxLayout(sp_box)
+                sb_lay.setContentsMargins(8, 6, 8, 6)
+                sb_lay.setSpacing(6)
+                sh = QHBoxLayout()
+                sh.setSpacing(6)
+                sh.addWidget(self._make_badge(_t(lang, "钢铁之路 · 灵化之源 5 选 2", "Steel Path · Pick 2 Incarnon Adapters"), "#991B1B"))
+                sh.addStretch(1)
+                sb_lay.addLayout(sh)
+                sg = QGridLayout()
+                sg.setHorizontalSpacing(6)
+                sg.setVerticalSpacing(5)
+                for idx, inc in enumerate(ci.steel_path_incarnons):
+                    sg.addWidget(self._make_reward_box(inc, object_name="WsCardTitle", centered=True), idx // 3, idx % 3)
+                sb_lay.addLayout(sg)
+                lay.addWidget(sp_box)
+
+            self._body_lay.addWidget(card)
+
+        self._add_collapsible_section(
+            "sec_circuit",
+            _t(lang, "🌀 无尽回廊", "🌀 Duviri Circuit"),
+            _build_circuit,
+        )
+
+        # Weekly The Descendia (沉沦之地 — 21-floor weekly gauntlet; if unupdated, show ONLY `未更新`)
+        def _build_descendia() -> None:
+            ds = snap.descendia
+            if ds is None or not ds.is_live_rewards:
+                card, lay = self._make_card()
+                hdr = QHBoxLayout()
+                hdr.setSpacing(6)
+                hdr.addWidget(self._make_badge(_t(lang, "未更新", "Not Updated"), "#475569", "#F8FAFC"))
+                hdr.addStretch(1)
+                exp = (ds.expiry_utc if ds is not None else None) or compute_next_weekly_reset_utc()
+                hdr.addWidget(self._make_countdown_label(exp, zh_prefix="重置：", en_prefix="Resets: "))
+                lay.addLayout(hdr)
+                self._body_lay.addWidget(card)
+                return
+
+            card, lay = self._make_card()
+            hdr = QHBoxLayout()
+            hdr.setSpacing(6)
+            sub_ttl = QLabel(
+                _t(
+                    lang,
+                    f"共 {ds.total_floors} 层每周限时挑战（本周逐层奖励）",
+                    f"{ds.total_floors}-floor weekly gauntlet (This week's floor rewards)",
+                )
+            )
+            sub_ttl.setObjectName("WsCardMeta")
+            sub_ttl.setWordWrap(True)
+            hdr.addWidget(sub_ttl, stretch=1)
+            hdr.addWidget(self._make_countdown_label(ds.expiry_utc or compute_next_weekly_reset_utc(), zh_prefix="重置：", en_prefix="Resets: "))
+            lay.addLayout(hdr)
+
+            if ds.normal_rewards_summary:
+                n_box = QFrame()
+                n_box.setObjectName("WsBountyBox")
+                nl = QVBoxLayout(n_box)
+                nl.setContentsMargins(8, 6, 8, 6)
+                nl.setSpacing(6)
+                nh = QHBoxLayout()
+                nh.addWidget(self._make_badge(_t(lang, "普通难度奖励", "Normal Rewards"), "#0284C7"))
+                nh.addStretch(1)
+                nl.addLayout(nh)
+                ng = QGridLayout()
+                ng.setHorizontalSpacing(6)
+                ng.setVerticalSpacing(5)
+                for idx, rew in enumerate(ds.normal_rewards_summary):
+                    ng.addWidget(self._make_reward_box(rew, object_name="WsCardTitle", centered=True), idx // 2, idx % 2)
+                nl.addLayout(ng)
+                lay.addWidget(n_box)
+
+            if ds.steel_path_rewards_summary:
+                s_box = QFrame()
+                s_box.setObjectName("WsBountyBox")
+                sl = QVBoxLayout(s_box)
+                sl.setContentsMargins(8, 6, 8, 6)
+                sl.setSpacing(6)
+                sh = QHBoxLayout()
+                sh.addWidget(self._make_badge(_t(lang, "钢铁之路奖励", "Steel Path Rewards"), "#991B1B"))
+                sh.addStretch(1)
+                sl.addLayout(sh)
+                sg = QGridLayout()
+                sg.setHorizontalSpacing(6)
+                sg.setVerticalSpacing(5)
+                for idx, rew in enumerate(ds.steel_path_rewards_summary):
+                    sg.addWidget(self._make_reward_box(rew, object_name="WsCardTitle", centered=True), idx // 2, idx % 2)
+                sl.addLayout(sg)
+                lay.addWidget(s_box)
+
+            if ds.floors:
+                fl_row = QHBoxLayout()
+                btn_fl = QPushButton(
+                    _t(
+                        lang,
+                        f"{'▾ 收起' if self._descendia_floors_expanded else '▸ 展开'} {len(ds.floors)} 层任务明细",
+                        f"{'▾ Hide' if self._descendia_floors_expanded else '▸ Show'} {len(ds.floors)}-Floor Breakdown",
+                    )
+                )
+                btn_fl.setObjectName("WsMiniLink")
+                btn_fl.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_fl.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_fl.clicked.connect(self._on_toggle_descendia_floors)
+                fl_row.addWidget(btn_fl)
+                fl_row.addStretch(1)
+                lay.addLayout(fl_row)
+
+                if self._descendia_floors_expanded:
+                    for fl in ds.floors:
+                        f_box = QFrame()
+                        f_box.setObjectName("WsBountyBox")
+                        fl_lay = QVBoxLayout(f_box)
+                        fl_lay.setContentsMargins(8, 5, 8, 5)
+                        fl_lay.setSpacing(4)
+                        fh = QHBoxLayout()
+                        fh.setSpacing(6)
+                        fh.addWidget(self._make_badge(f"#{fl.index:02d}", "#334155", "#F8FAFC"))
+                        fh.addWidget(self._make_badge(fl.mission_type, "#7C3AED"))
+                        if fl.challenge:
+                            ch_lbl = QLabel(fl.challenge)
+                            ch_lbl.setObjectName("WsCardMeta")
+                            ch_lbl.setWordWrap(True)
+                            fh.addWidget(ch_lbl, stretch=1)
+                        else:
+                            fh.addStretch(1)
+                        fl_lay.addLayout(fh)
+                        if fl.normal_reward or fl.steel_path_reward:
+                            r_row = QHBoxLayout()
+                            r_row.setSpacing(6)
+                            if fl.normal_reward:
+                                r_row.addWidget(
+                                    self._make_reward_box(
+                                        _t(lang, f"普通：{fl.normal_reward}", f"Normal: {fl.normal_reward}"),
+                                        object_name="WsCardMeta",
+                                        centered=True,
+                                    ),
+                                    stretch=1,
+                                )
+                            if fl.steel_path_reward:
+                                r_row.addWidget(
+                                    self._make_reward_box(
+                                        _t(lang, f"钢铁：{fl.steel_path_reward}", f"SP: {fl.steel_path_reward}"),
+                                        object_name="WsCardMeta",
+                                        centered=True,
+                                    ),
+                                    stretch=1,
+                                )
+                            fl_lay.addLayout(r_row)
+                        lay.addWidget(f_box)
+
+            self._body_lay.addWidget(card)
+
+        self._add_collapsible_section(
+            "sec_descendia",
+            _t(lang, "🔥 沉沦之地", "🔥 The Descendia"),
+            _build_descendia,
+        )
+
+        # Weekly 1999 POM-2 Calendar (1999 日历 — 季节与本周 2 选 1 奖励)
+        cal_season_lbl = (
+            localize_calendar_season(snap.calendar.season, lang)
+            if snap.calendar and snap.calendar.season
+            else _t(lang, "1999 日历", "1999 Calendar")
+        )
+
+        def _build_calendar() -> None:
+            cal = snap.calendar
+            if cal is None or not cal.days:
+                c, l = self._make_card()
+                lbl = QLabel(_t(lang, "暂无 1999 日历数据。", "No 1999 Calendar data available."))
+                lbl.setObjectName("WsCardMeta")
+                l.addWidget(lbl)
+                self._body_lay.addWidget(c)
+                return
+
+            card, lay = self._make_card()
+            hdr = QHBoxLayout()
+            hdr.setSpacing(6)
+            hdr.addWidget(self._make_badge(cal_season_lbl, "#0D9488"))
+            if cal.year_iteration > 0:
+                hdr.addWidget(self._make_badge(_t(lang, f"第 {cal.year_iteration} 轮", f"Cycle {cal.year_iteration}"), "#334155", "#F8FAFC"))
+            hdr.addStretch(1)
+            hdr.addWidget(self._make_countdown_label(cal.expiry_utc or compute_next_weekly_reset_utc(), zh_prefix="换季重置：", en_prefix="Season resets: "))
+            lay.addLayout(hdr)
+
+            prizes_groups: List[List[str]] = []
+            for d in cal.days:
+                day_prizes: List[str] = []
+                for ev in d.events:
+                    if ev.event_type == "Big Prize!":
+                        day_prizes.append(ev.reward or ev.title)
+                if day_prizes:
+                    prizes_groups.append(day_prizes)
+
+            if prizes_groups:
+                p_box = QFrame()
+                p_box.setObjectName("WsBountyBox")
+                pl = QVBoxLayout(p_box)
+                pl.setContentsMargins(8, 6, 8, 6)
+                pl.setSpacing(6)
+                ph = QHBoxLayout()
+                ph.addWidget(self._make_badge(_t(lang, "🎁 本周奖励（每组 2 选 1）", "🎁 Big Prizes (Pick 1 of 2)"), "#D97706"))
+                ph.addStretch(1)
+                pl.addLayout(ph)
+                or_txt = _t(lang, "或", "or")
+                for idx, opts in enumerate(prizes_groups, start=1):
+                    row_l = QHBoxLayout()
+                    row_l.setSpacing(6)
+                    num_b = self._make_badge(f"#{idx}", "#334155", "#F8FAFC")
+                    row_l.addWidget(num_b)
+                    for o_idx, opt in enumerate(opts):
+                        if o_idx > 0:
+                            or_lbl = QLabel(or_txt)
+                            or_lbl.setObjectName("WsCardMeta")
+                            row_l.addWidget(or_lbl)
+                        row_l.addWidget(self._make_reward_box(opt, object_name="WsCardTitle", centered=True), stretch=1)
+                    pl.addLayout(row_l)
+                lay.addWidget(p_box)
+
+            self._body_lay.addWidget(card)
+
+        self._add_collapsible_section(
+            "sec_calendar",
+            _t(lang, f"📅 1999 日历 · {cal_season_lbl}", f"📅 1999 Calendar · {cal_season_lbl}"),
+            _build_calendar,
+        )
 
     # 4. Invasions, Alerts & Timed Events (Collapsible + Faction Icons + Full Localization)
     def _render_invasions_alerts_events(self, snap: WorldstateSnapshot) -> None:
@@ -2557,13 +3404,10 @@ class WorldstateTabWidget(QWidget):
 
                             top_r = QHBoxLayout()
                             top_r.setSpacing(5)
-                            # Difficulty badges: Normal / Steel Path (combined cleanly!)
+                            # Difficulty badges: Normal / Steel Path (omitted for Zariman/Cavia/1999 where Normal & SP share the same mission)
                             if bj.difficulty == "sp":
                                 top_r.addWidget(self._make_badge(_t(lang, "钢铁", "SP"), "#991B1B"))
-                            elif bj.difficulty == "both":
-                                top_r.addWidget(self._make_badge(_t(lang, "普通", "Normal"), "#0284C7"))
-                                top_r.addWidget(self._make_badge(_t(lang, "钢铁", "SP"), "#991B1B"))
-                            else:
+                            elif bj.difficulty == "normal":
                                 top_r.addWidget(self._make_badge(_t(lang, "普通", "Normal"), "#0284C7"))
 
                             # Explicit mission-type badge (Zariman / Cavia / 1999)
@@ -2671,6 +3515,216 @@ class WorldstateTabWidget(QWidget):
             _build_baro_full,
         )
 
+        # Weekly-Limited Vendor Exchanges (auto-resets every Monday 00:00 UTC)
+        teshin_rew_en = snap.steel_path.reward_name if snap.steel_path else ""
+        teshin_rew_zh = localize_item_name(teshin_rew_en, "zh_CN") if teshin_rew_en else ""
+        teshin_cost = snap.steel_path.cost if snap.steel_path else 0
+        has_live_acrithis = bool(snap.acrithis_items)
+        all_weekly_items = build_weekly_vendor_items(
+            teshin_reward_zh=teshin_rew_zh,
+            teshin_reward_en=teshin_rew_en,
+            teshin_cost=teshin_cost,
+            acrithis_items=snap.acrithis_items,
+            bird3_shard_key=snap.bird3_shard_key,
+        )
+        claimed_ids = self._weekly_claims.claimed_ids()
+        claimed_count = sum(1 for it in all_weekly_items if it.item_id in claimed_ids)
+        remaining_count = len(all_weekly_items) - claimed_count
+
+        def _build_weekly_vendors() -> None:
+            ctrl_card, ctrl_lay = self._make_card()
+            ctrl_row = QHBoxLayout()
+            ctrl_row.setSpacing(6)
+            ctrl_row.addWidget(
+                self._make_countdown_label(
+                    compute_next_weekly_reset_utc(),
+                    zh_prefix="下周一刷新：",
+                    en_prefix="Next Monday reset: ",
+                )
+            )
+            ctrl_row.addStretch(1)
+
+            btn_show_claimed = QPushButton(
+                _t(
+                    lang,
+                    f"{'🙈 隐藏已兑换' if self._show_claimed_vendors else '👁 显示已兑换'} ({claimed_count})",
+                    f"{'🙈 Hide Claimed' if self._show_claimed_vendors else '👁 Show Claimed'} ({claimed_count})",
+                )
+            )
+            btn_show_claimed.setObjectName("SecondaryBtn")
+            btn_show_claimed.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_show_claimed.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_show_claimed.clicked.connect(self._on_toggle_show_claimed_vendors)
+            ctrl_row.addWidget(btn_show_claimed)
+
+            if claimed_count > 0:
+                btn_reset_claims = QPushButton(_t(lang, "↺ 全部恢复", "↺ Reset All"))
+                btn_reset_claims.setObjectName("SecondaryBtn")
+                btn_reset_claims.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_reset_claims.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_reset_claims.clicked.connect(self._on_reset_weekly_claims)
+                ctrl_row.addWidget(btn_reset_claims)
+
+            ctrl_lay.addLayout(ctrl_row)
+            tip_lbl = QLabel(
+                _t(
+                    lang,
+                    "点击任意兑换项右侧「✓ 已兑换」即可隐藏直至下周一 00:00 UTC 自动恢复；误点可点上方「👁 显示已兑换」恢复。",
+                    "Click '✓ Claimed' to hide an exchange until the next Monday 00:00 UTC reset. Toggle 'Show Claimed' above to restore.",
+                )
+            )
+            tip_lbl.setWordWrap(True)
+            tip_lbl.setObjectName("WsCardMeta")
+            ctrl_lay.addWidget(tip_lbl)
+            self._body_lay.addWidget(ctrl_card)
+
+            # Group by vendor preserving deterministic order (user's 5 named vendors first)
+            vendor_groups: List[Tuple[str, List[Any]]] = []
+            vendor_idx_map: Dict[str, int] = {}
+            for it in all_weekly_items:
+                if it.vendor_key not in vendor_idx_map:
+                    vendor_idx_map[it.vendor_key] = len(vendor_groups)
+                    vendor_groups.append((it.vendor_key, []))
+                vendor_groups[vendor_idx_map[it.vendor_key]][1].append(it)
+
+            # If Acrithis has not updated for this week yet, insert an explicit `未更新` slot right after Iron Wake
+            if not has_live_acrithis and "acrithis" not in vendor_idx_map:
+                insert_pos = 1 if (vendor_groups and vendor_groups[0][0] == "ironwake") else 0
+                vendor_groups.insert(insert_pos, ("acrithis_unupdated", []))
+
+            visible_vendor_cards = 0
+            for vkey, items in vendor_groups:
+                if vkey == "acrithis_unupdated":
+                    visible_vendor_cards += 1
+                    vcard, vlay = self._make_card()
+                    vhdr = QHBoxLayout()
+                    vhdr.setSpacing(6)
+                    v_name = QLabel(_t(lang, "言录使", "Acrithis"))
+                    v_name.setObjectName("WsCardTitle")
+                    vhdr.addWidget(v_name)
+                    vhdr.addWidget(self._make_badge(_t(lang, "未更新", "Not Updated"), "#475569", "#F8FAFC"))
+                    vhdr.addStretch(1)
+                    v_loc = QLabel(_t(lang, "双衍王境 / 居住舱", "Duviri / Dormizone"))
+                    v_loc.setObjectName("WsCardMeta")
+                    vhdr.addWidget(v_loc)
+                    vlay.addLayout(vhdr)
+                    self._body_lay.addWidget(vcard)
+                    continue
+
+                shown_items = [
+                    it for it in items
+                    if self._show_claimed_vendors or (it.item_id not in claimed_ids)
+                ]
+                if not shown_items:
+                    continue
+                visible_vendor_cards += 1
+                first = shown_items[0]
+                vcard, vlay = self._make_card()
+                vhdr = QHBoxLayout()
+                vhdr.setSpacing(6)
+                v_name = QLabel(first.vendor_zh if _is_zh_lang(lang) else first.vendor_en)
+                v_name.setObjectName("WsCardTitle")
+                vhdr.addWidget(v_name, stretch=1)
+                v_loc = QLabel(first.location_zh if _is_zh_lang(lang) else first.location_en)
+                v_loc.setObjectName("WsCardMeta")
+                vhdr.addWidget(v_loc)
+                vlay.addLayout(vhdr)
+
+                for it in shown_items:
+                    is_done = it.item_id in claimed_ids
+                    box = QFrame()
+                    box.setObjectName("WsBountyBox")
+                    bl = QHBoxLayout(box)
+                    bl.setContentsMargins(8, 5, 8, 5)
+                    bl.setSpacing(8)
+
+                    info_col = QVBoxLayout()
+                    info_col.setSpacing(2)
+                    top_r = QHBoxLayout()
+                    top_r.setSpacing(6)
+                    lim_txt = it.limit_zh if _is_zh_lang(lang) else it.limit_en
+                    top_r.addWidget(
+                        self._make_badge(
+                            lim_txt,
+                            "#475569" if is_done else "#7C3AED",
+                            "#CBD5E1" if is_done else "#FFFFFF",
+                        )
+                    )
+                    it_text = it.item_zh if _is_zh_lang(lang) else it.item_en
+                    it_widget = self._make_item_icon_widget(
+                        it_text,
+                        object_name="WsCardMeta" if is_done else "WsCardTitle",
+                        strikethrough=is_done,
+                        centered=False,
+                    )
+                    top_r.addWidget(it_widget, stretch=1)
+                    info_col.addLayout(top_r)
+
+                    cost_txt = it.cost_zh if _is_zh_lang(lang) else it.cost_en
+                    c_lbl = QLabel(_t(lang, f"兑换消耗：{cost_txt}", f"Cost: {cost_txt}"))
+                    c_lbl.setObjectName("WsCardMeta")
+                    c_lbl.setWordWrap(True)
+                    info_col.addWidget(c_lbl)
+                    bl.addLayout(info_col, stretch=1)
+
+                    if is_done:
+                        btn_act = QPushButton(_t(lang, "↩ 恢复", "↩ Restore"))
+                        btn_act.setObjectName("SecondaryBtn")
+                        btn_act.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                        btn_act.setCursor(Qt.CursorShape.PointingHandCursor)
+                        btn_act.setProperty("weekly_item_id", it.item_id)
+                        btn_act.clicked.connect(lambda _c=False, iid=it.item_id: self._on_unclaim_weekly_vendor(iid))
+                    else:
+                        btn_act = QPushButton(_t(lang, "✓ 已兑换", "✓ Claimed"))
+                        btn_act.setObjectName("SecondaryBtn")
+                        btn_act.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                        btn_act.setCursor(Qt.CursorShape.PointingHandCursor)
+                        btn_act.setToolTip(
+                            _t(lang, "标记已兑换并隐藏，下周一 00:00 UTC 自动刷新恢复", "Hide until next Monday 00:00 UTC reset")
+                        )
+                        btn_act.setProperty("weekly_item_id", it.item_id)
+                        btn_act.clicked.connect(lambda _c=False, iid=it.item_id: self._on_claim_weekly_vendor(iid))
+                    bl.addWidget(btn_act)
+                    vlay.addWidget(box)
+
+                self._body_lay.addWidget(vcard)
+
+            if visible_vendor_cards == 0:
+                done_card, done_lay = self._make_card(highlight=True)
+                done_lbl = QLabel(
+                    _t(
+                        lang,
+                        "🎉 本周全部限购兑换均已完成！将于下周一 00:00 UTC 自动刷新并恢复显示。",
+                        "🎉 All weekly-limited vendor exchanges claimed! They will reappear next Monday at 00:00 UTC.",
+                    )
+                )
+                done_lbl.setWordWrap(True)
+                done_lbl.setObjectName("WsCardTitle")
+                done_lay.addWidget(done_lbl)
+                self._body_lay.addWidget(done_card)
+
+        self._add_collapsible_section(
+            "sec_weekly_vendors",
+            _t(
+                lang,
+                f"🛒 每周限购兑换（待换 {remaining_count}/{len(all_weekly_items)}）",
+                f"🛒 Weekly-Limited Vendors ({remaining_count}/{len(all_weekly_items)} left)",
+            ),
+            _build_weekly_vendors,
+        )
+
+        # Coda (Eleanor) & Tenet (Ergo Glast) Valence % Weapons
+        def _build_coda_tenet() -> None:
+            for rot in (snap.coda_rotation, snap.tenet_rotation):
+                if rot is not None:
+                    self._render_valence_shop_card(rot)
+
+        self._add_collapsible_section(
+            "sec_coda_tenet",
+            _t(lang, "🧬 终幕武器 & 💠 信条武器（当前属性 %）", "🧬 Coda & 💠 Tenet Weapons (Valence %)"),
+            _build_coda_tenet,
+        )
+
         def _build_deals() -> None:
             if snap.daily_deals:
                 for dd in snap.daily_deals:
@@ -2711,7 +3765,7 @@ class WorldstateTabWidget(QWidget):
 
         self._add_collapsible_section(
             "sec_deals",
-            _t(lang, "🏷 每日特惠 (Darvo)", "🏷 Daily Deals (Darvo)"),
+            _t(lang, "🏷 每日特惠 · 达尔沃", "🏷 Daily Deals (Darvo)"),
             _build_deals,
         )
 
@@ -2740,6 +3794,7 @@ class WorldstateTabWidget(QWidget):
                     if n.link.startswith(("http://", "https://")):
                         btn_open = QPushButton(_t(lang, "🔗 打开", "🔗 Open"))
                         btn_open.setObjectName("SecondaryBtn")
+                        btn_open.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                         btn_open.clicked.connect(lambda _c=False, u=n.link: self.open_url_requested.emit(u))
                         row.addWidget(btn_open)
                     lay.addLayout(row)
@@ -2756,6 +3811,82 @@ class WorldstateTabWidget(QWidget):
             _t(lang, f"📰 官方新闻与公告（{len(snap.news)}）", f"📰 Official News ({len(snap.news)})"),
             _build_news,
         )
+
+    def _render_valence_shop_card(self, rot: ValenceShopRotation) -> None:
+        lang = self._lang
+        is_zh = _is_zh_lang(lang)
+        has_high_roll = any((w.bonus_pct or 0.0) >= 55.0 for w in rot.weapons)
+        card, lay = self._make_card(highlight=has_high_roll)
+
+        hdr = QHBoxLayout()
+        hdr.setSpacing(6)
+        icon = "🧬" if rot.shop_key == "coda" else "💠"
+        vendor_txt = rot.vendor_zh if is_zh else rot.vendor_en
+        ttl = QLabel(f"{icon} {vendor_txt}")
+        ttl.setObjectName("WsCardTitle")
+        ttl.setWordWrap(True)
+        hdr.addWidget(ttl, stretch=1)
+
+        batch_txt = rot.batch_label_zh if is_zh else rot.batch_label_en
+        if batch_txt:
+            hdr.addWidget(self._make_badge(batch_txt, "#7C3AED"))
+
+        hdr.addWidget(
+            self._make_countdown_label(
+                rot.expiry_utc,
+                zh_prefix="轮换重置：",
+                en_prefix="Rotates: ",
+            )
+        )
+        lay.addLayout(hdr)
+
+        if not rot.has_live_pct:
+            note = QLabel(
+                _t(
+                    lang,
+                    "暂未获取到 Wiki 实时属性 %，以下为当前 4 天周期固定轮换武器（刷新后自动补全 %）：",
+                    "Live Wiki % currently unavailable; showing deterministic 4-day roster (refresh to sync %):",
+                )
+            )
+            note.setWordWrap(True)
+            note.setObjectName("WsCardMeta")
+            lay.addWidget(note)
+
+        for w in rot.weapons:
+            box = QFrame()
+            box.setObjectName("WsBountyBox")
+            row = QHBoxLayout(box)
+            row.setContentsMargins(8, 5, 8, 5)
+            row.setSpacing(8)
+
+            w_name = w.weapon_zh if is_zh else w.weapon_en
+            nm_lbl = QLabel(w_name)
+            nm_lbl.setObjectName("WsCardTitle")
+            nm_lbl.setWordWrap(True)
+            if is_zh and w.weapon_en and w_name != w.weapon_en:
+                nm_lbl.setToolTip(w.weapon_en)
+            row.addWidget(nm_lbl, stretch=1)
+
+            if w.element_en:
+                el_txt = w.element_zh if is_zh else w.element_en.capitalize()
+                row.addWidget(self._make_badge(el_txt, w.element_bg, w.element_fg))
+
+            if w.bonus_pct is not None:
+                pct_val = float(w.bonus_pct)
+                pct_str = f"{pct_val:.0f}%" if abs(pct_val - round(pct_val)) < 0.05 else f"{pct_val:.1f}%"
+                if pct_val >= 58.0:
+                    badge_txt = _t(lang, f"★ {pct_str} 满值", f"★ {pct_str} MAX")
+                    row.addWidget(self._make_badge(badge_txt, "#D97706", "#FFFFFF"))
+                elif pct_val >= 50.0:
+                    row.addWidget(self._make_badge(f"★ {pct_str}", "#059669", "#FFFFFF"))
+                else:
+                    row.addWidget(self._make_badge(pct_str, "#334155", "#F8FAFC"))
+            else:
+                row.addWidget(self._make_badge("--%", "#334155", "#94A3B8"))
+
+            lay.addWidget(box)
+
+        self._body_lay.addWidget(card)
 
     def _populate_baro_inventory(self, inventory: List[Any]) -> None:
         lang = self._lang

@@ -1638,6 +1638,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         self._last_elapsed_ms: Optional[float] = None
         self._anchor_ratios: Optional[Tuple[float, float, float, float]] = None
         self._row_widgets: List[QFrame] = []
+        self._last_full_4card_width: int = 0
         self._loading_spinner: Optional[WorkingSpinnerWidget] = None
         self._is_drag_preview: bool = False
         self._build_relic_ui()
@@ -1817,11 +1818,24 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         if screen is None:
             return
 
-        # If user manually dragged & saved a custom position, respect it
+        # If user manually dragged & saved a custom position, respect it.
+        # When <= 3 reward cards are detected, automatically center the narrower strip
+        # around the saved 4-card horizontal center so it aligns over Warframe's centered cards!
+        n_cards = len(self._row_widgets)
         if self._pos_x_ratio is not None and self._pos_y_ratio is not None:
             geo = screen.availableGeometry()
-            x = geo.left() + int(round(self._pos_x_ratio * geo.width()))
+            saved_x = geo.left() + int(round(self._pos_x_ratio * geo.width()))
             y = geo.top() + int(round(self._pos_y_ratio * geo.height()))
+            if not self._drag_unlocked and 1 <= n_cards <= 3:
+                if self._last_full_4card_width > 0:
+                    ref_4_w = self._last_full_4card_width
+                else:
+                    custom_w, _ = self._resolved_custom_size_px()
+                    ref_4_w = custom_w if custom_w is not None else int(round(self.width() * (4.0 / n_cards)))
+                saved_center_x = saved_x + ref_4_w // 2
+                x = saved_center_x - self.width() // 2
+            else:
+                x = saved_x
             x, y = self._clamp_to_screen(x, y)
             self.move(x, y)
             return
@@ -1836,12 +1850,12 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
             roi_w = max(240, int(round(rw * geo.width())))
             roi_h = max(40, int(round(rh * geo.height())))
 
-            n_cards = max(1, min(4, len(self._row_widgets)))
+            clamped_n = max(1, min(4, n_cards)) if n_cards > 0 else 1
             # Warframe keeps each reward card a fixed ~1/4 of the 4-slot ROI width whether N=1,2,3, or 4
             single_slot_w = roi_w / 4.0
             items_top = roi_y if roi_h >= single_slot_w * 0.65 else (roi_y + roi_h - int(round(single_slot_w * 1.05)))
 
-            desired_w = int(round(single_slot_w * n_cards)) if self._row_widgets else min(460, roi_w)
+            desired_w = int(round(single_slot_w * clamped_n)) if self._row_widgets else min(460, roi_w)
             target_w = max(self.sizeHint().width(), min(desired_w, roi_w, geo.width() - 24))
             if target_w != self.width():
                 self.setFixedWidth(target_w)
@@ -1857,8 +1871,11 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                 if getattr(it, "column_center_x_ratio", None) is not None
             ]
             if col_ratios:
-                avg_cx = sum(col_ratios) / len(col_ratios)
-                center_x = roi_x + int(round(avg_cx * roi_w))
+                mid_ratio = (min(col_ratios) + max(col_ratios)) / 2.0
+                if 1 <= n_cards <= 3 and abs(mid_ratio - 0.5) <= 0.08:
+                    center_x = roi_x + roi_w // 2
+                else:
+                    center_x = roi_x + int(round(mid_ratio * roi_w))
             else:
                 center_x = roi_x + roi_w // 2
 
@@ -1868,7 +1885,12 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
             self.move(x, y)
             return
 
-        super().apply_position()
+        # Fallback without custom pos or ROI anchor: always center horizontally on screen!
+        geo = screen.availableGeometry()
+        x = geo.left() + (geo.width() - self.width()) // 2
+        y = geo.top() + int(round(self._default_anchor[1] * geo.height()))
+        x, y = self._clamp_to_screen(x, y)
+        self.move(x, y)
 
     def show_relic_rewards(
         self,
@@ -1907,25 +1929,31 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                     )
                 )
 
-        # Compute target strip width: honor user-resized custom width first, else proportional to calibrated ROI
+        # Compute target strip width: honor user-resized custom width first, else calibrated ROI or screen baseline,
+        # scaling proportionally (1/4, 2/4, 3/4, 4/4) so <=3 cards automatically shrink & center cleanly!
         screen = self.screen()
         target_strip_w: Optional[int] = None
         custom_w, custom_h = self._resolved_custom_size_px()
-        if custom_w is not None and matches:
+        avail_max_w = (screen.availableGeometry().width() - 24) if screen is not None else 1860
+        if matches:
+            n_cards = max(1, min(4, len(matches)))
             pad_w = 14 if self._drag_unlocked else 0
-            n_cards = max(1, min(4, len(matches)))
-            full_inner = max(220, custom_w - pad_w)
-            target_strip_w = max(120 * n_cards, int(round(full_inner * (n_cards / 4.0))))
-        elif self._anchor_ratios is not None and screen is not None and matches:
-            geo = screen.geometry()
-            roi_w = max(240, int(round(self._anchor_ratios[2] * geo.width())))
-            n_cards = max(1, min(4, len(matches)))
-            prop_w = int(round((roi_w / 4.0) * n_cards))
-            target_strip_w = max(150 * n_cards, min(prop_w, roi_w, geo.width() - 24))
+            if custom_w is not None:
+                full_4_w = max(220, custom_w - pad_w)
+            elif self._anchor_ratios is not None and screen is not None:
+                full_4_w = max(240, int(round(self._anchor_ratios[2] * screen.geometry().width())))
+            elif screen is not None:
+                full_4_w = max(480, int(round(screen.availableGeometry().width() * 0.60)))
+            else:
+                full_4_w = 720
+            eff_4_w = min(avail_max_w, max(130 * 4, full_4_w))
+            self._last_full_4card_width = eff_4_w
+            prop_w = int(round(eff_4_w * (n_cards / 4.0)))
+            target_strip_w = max(130 * n_cards, min(prop_w, avail_max_w))
 
         if matches:
             self._box.setMinimumWidth(target_strip_w if target_strip_w else 0)
-            self._box.setMaximumWidth(target_strip_w if (custom_w is not None and target_strip_w) else 16777215)
+            self._box.setMaximumWidth(target_strip_w if target_strip_w else 16777215)
 
             # Determine effective Rank 1 (Gold) & Rank 2 (Silver) if caller did not pre-assign ranks
             top_matches = matches[:4]
