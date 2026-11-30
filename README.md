@@ -112,4 +112,4 @@ bash linux/build_linux.sh
 - **开源协议**：本项目基于 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 开源发布（与项目依赖的 `PyQt6` 协议保持一致）。任何人在遵守 GPL-3.0 协议的前提下可免费使用、修改与分发，衍生修改版在对外分发时亦须以 GPL-3.0 开源；本软件按“原样（AS-IS）”提供，不附带任何明示或暗示担保。
 - **游戏与商标声明**：*Warframe* 及相关游戏名称、图标与数据版权归 **Digital Extremes Ltd.** 所有；**裂罅透镜 (Riven Lens)** 为非官方免费开源工具，与 Digital Extremes Ltd. 无官方隶属或背书关系。
 - **技术与数据源声明**：本工具仅通过操作系统公开截屏接口进行图像文字识别（OCR），并可选只读监听本地 `EE.log` 文本行，不读取游戏进程内存、不修改游戏文件、不执行任何自动输入操作。游戏数据、实时世界状态与市场价格来自 `warframe.market`、`WFCD/warframe-items`、`warframestat.us` 与 `oracle.browse.wf`。
-- **WFSim 兼容性声明**：本工具兼容 [WFSim (wfsim.app)](https://wfsim.app) 分享链接（`?b=`）跳转，仅在用户手动点击面板按钮时打开本地浏览器；**裂罅透镜 (Riven Lens)** 为独立开源项目，与 WFSim 及其作者无官方隶属或背书关系。
+- **WFSim 兼容性声明**：本工具兼容 [WFSim (wfsim.app)](https://wfsim.app) ，仅在用户手动点击面板按钮时打开本地浏览器；**裂罅透镜 (Riven Lens)** 为独立开源项目，与 WFSim 及其作者无官方隶属或背书关系。
