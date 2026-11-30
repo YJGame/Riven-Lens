@@ -65,6 +65,7 @@ from src.worldstate_client import (
     FissureInfo,
     WorldstateAlertEvaluator,
     WorldstateSnapshot,
+    advance_cycle_to_now,
     compute_cycle_progress,
     fetch_worldstate,
     format_countdown,
@@ -984,6 +985,7 @@ class WorldstateTabWidget(QWidget):
                 from_cache=self._snapshot.from_cache,
                 fetched_at_utc=self._snapshot.fetched_at_utc,
                 source_label=self._snapshot.source_label,
+                clock_offset_sec=self._snapshot.clock_offset_sec,
             )
         self._retranslate_chrome()
         self._update_status_bar()
@@ -1033,6 +1035,7 @@ class WorldstateTabWidget(QWidget):
         self._is_fetching = True
         self._last_error = ""
         self._btn_refresh.setEnabled(False)
+        self._spinner.show()
         self._spinner.start()
         self._update_status_bar()
 
@@ -1470,11 +1473,24 @@ class WorldstateTabWidget(QWidget):
                 if self._snapshot.source_label == "Mirror"
                 else _t(lang, "PC 国际服实时同步", "PC Live Sync")
             )
+            sync_badges: List[str] = []
+            if self._snapshot.official_synced:
+                sync_badges.append(_t(lang, "官方源校准", "Official Sync"))
+            if abs(self._snapshot.clock_offset_sec) >= 10.0:
+                off_s = int(round(self._snapshot.clock_offset_sec))
+                sign = "+" if off_s > 0 else ""
+                sync_badges.append(
+                    _t(lang, f"时钟自动校准 {sign}{off_s}s", f"Clock {sign}{off_s}s")
+                )
+            sync_suffix = (
+                f"（{' · '.join(sync_badges)}）" if (_is_zh_lang(lang) and sync_badges)
+                else (f" ({' · '.join(sync_badges)})" if sync_badges else "")
+            )
             self._lbl_status.setText(
                 _t(
                     lang,
-                    f"● {src_tag} · 更新于 {local_ts}（倒计时与进度每秒推进）",
-                    f"● {src_tag} · Updated {local_ts} (live local countdown)",
+                    f"● {src_tag}{sync_suffix} · 更新于 {local_ts}（倒计时与进度每秒推进）",
+                    f"● {src_tag}{sync_suffix} · Updated {local_ts} (live local countdown)",
                 )
             )
             self._lbl_status.setStyleSheet(f"color: #6EE7B7; font-size: {f11}px; background: transparent; border: none;")
@@ -1523,10 +1539,20 @@ class WorldstateTabWidget(QWidget):
         self._render_current_view()
         self._evaluate_and_emit_alerts(snap)
 
+    def _aligned_now_utc(self) -> datetime:
+        if self._snapshot is not None:
+            return self._snapshot.aligned_now_utc()
+        return datetime.now(tz=timezone.utc)
+
     def _evaluate_and_emit_alerts(self, snap: WorldstateSnapshot) -> None:
         if not self._alerts_prefs.get("enabled", False):
             return
-        events = self._alert_evaluator.evaluate(snap, self._alerts_prefs, lang=self._lang)
+        events = self._alert_evaluator.evaluate(
+            snap,
+            self._alerts_prefs,
+            lang=self._lang,
+            now=snap.aligned_now_utc(),
+        )
         if not events:
             return
         if len(events) == 1:
@@ -1588,8 +1614,28 @@ class WorldstateTabWidget(QWidget):
             self.refresh_now(force=True)
 
     def _tick_countdowns(self) -> None:
-        now_utc = datetime.now(tz=timezone.utc)
+        now_utc = self._aligned_now_utc()
         any_just_expired = False
+
+        # Immediately roll over any expired open-world/planet cycle so UI switches phase in 0ms (never shows "已结束")
+        if self._snapshot is not None and self._cycle_progress_entries:
+            cycle_rolled = False
+            for _bar, cyc in self._cycle_progress_entries:
+                if cyc.expiry_utc is not None and cyc.expiry_utc <= now_utc:
+                    cycle_rolled = True
+                    break
+            if cycle_rolled:
+                self._snapshot.cycles = [advance_cycle_to_now(c, now=now_utc) for c in self._snapshot.cycles]
+                self._render_current_view()
+                if (
+                    self._tab_active
+                    and self._auto_fetch
+                    and not self._is_fetching
+                    and not self._zero_refetch_timer.isActive()
+                    and (time.monotonic() - self._last_fetch_monotonic) >= ZERO_CROSS_MIN_FETCH_GAP_SEC
+                ):
+                    self._zero_refetch_timer.start()
+                return
 
         alive_cd: List[List[Any]] = []
         for entry in self._countdown_entries:
@@ -1711,7 +1757,7 @@ class WorldstateTabWidget(QWidget):
         if target_utc is None:
             lbl.setText(f"{pre}-")
         else:
-            now_utc = datetime.now(tz=timezone.utc)
+            now_utc = self._aligned_now_utc()
             lbl.setText(f"{pre}{format_countdown(target_utc, now=now_utc, lang=self._lang)}")
             was_pos = (target_utc - now_utc).total_seconds() > 0
             self._countdown_entries.append([lbl, target_utc, zh_prefix, en_prefix, was_pos])
@@ -1720,7 +1766,7 @@ class WorldstateTabWidget(QWidget):
     def _make_cycle_progress_bar(self, cyc: CycleInfo) -> QProgressBar:
         bar = QProgressBar()
         bar.setRange(0, 1000)
-        frac = compute_cycle_progress(cyc)
+        frac = compute_cycle_progress(cyc, now=self._aligned_now_utc())
         bar.setValue(int(round(frac * 1000.0)))
         bar.setTextVisible(False)
         bar.setFixedHeight(6)
@@ -2163,7 +2209,9 @@ class WorldstateTabWidget(QWidget):
     # 1. Overview (All sections collapsible/expandable)
     def _render_overview(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
-        now_utc = datetime.now(tz=timezone.utc)
+        now_utc = self._aligned_now_utc()
+        if snap.cycles:
+            snap.cycles = [advance_cycle_to_now(c, now=now_utc) for c in snap.cycles]
 
         # Collapsible Open-World Cycles
         def _build_cycles() -> None:
@@ -2429,7 +2477,7 @@ class WorldstateTabWidget(QWidget):
     # 2. Void Fissures (No fast-run option; collapsible filter panel + multi-select planets & missions + faction icons)
     def _render_fissures(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
-        now_utc = datetime.now(tz=timezone.utc)
+        now_utc = self._aligned_now_utc()
         live_fissures = [f for f in snap.fissures if not is_expired(f.expiry_utc, now=now_utc)]
         hidden_expired = len(snap.fissures) - len(live_fissures)
 
@@ -2736,7 +2784,7 @@ class WorldstateTabWidget(QWidget):
     def _on_fissure_search_edited(self, text: str) -> None:
         self._fissure_search = text
         if self._snapshot is not None and hasattr(self, "_fissure_list_lay"):
-            now_utc = datetime.now(tz=timezone.utc)
+            now_utc = self._aligned_now_utc()
             live = [f for f in self._snapshot.fissures if not is_expired(f.expiry_utc, now=now_utc)]
             self._populate_fissure_list(live, len(self._snapshot.fissures) - len(live))
 
@@ -3191,7 +3239,7 @@ class WorldstateTabWidget(QWidget):
     # 4. Invasions, Alerts & Timed Events (Collapsible + Faction Icons + Full Localization)
     def _render_invasions_alerts_events(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
-        now_utc = datetime.now(tz=timezone.utc)
+        now_utc = self._aligned_now_utc()
 
         live_events = [ev for ev in snap.events if not is_expired(ev.expiry_utc, now=now_utc)]
 

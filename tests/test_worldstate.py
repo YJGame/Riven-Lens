@@ -352,7 +352,7 @@ class TestWorldstateClient(unittest.TestCase):
         self.assertEqual(format_countdown(now - timedelta(seconds=5), now=now, lang="en_US"), "Expired")
         self.assertEqual(format_countdown(now + timedelta(minutes=12, seconds=5), now=now, lang="zh_CN"), "12分 05秒")
 
-        snap = parse_worldstate_payload(_sample_worldstate_payload(now), lang="zh_CN")
+        snap = parse_worldstate_payload(_sample_worldstate_payload(now), lang="zh_CN", now=now)
         cetus = next(c for c in snap.cycles if c.key == "cetus")
         # 15m elapsed out of 50m total = 0.30; 10m later = 0.50 (fills over time!)
         p0 = compute_cycle_progress(cetus, now=now)
@@ -426,7 +426,7 @@ class TestWorldstateTabUI(unittest.TestCase):
     def test_cycle_icons_progress_fine_filters_search_and_zero_leak(self) -> None:
         _ensure_qapp()
         now = datetime.now(tz=timezone.utc)
-        snap = parse_worldstate_payload(_sample_worldstate_payload(now), lang="zh_CN")
+        snap = parse_worldstate_payload(_sample_worldstate_payload(now), lang="zh_CN", now=now)
 
         tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
         tab.set_snapshot(snap)
@@ -1388,6 +1388,144 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertEqual(panel._spin_font.value(), 14)
         self.assertEqual(emitted_fonts, [])
         panel.close()
+
+    def test_stale_upstream_cycle_rollover_official_sync_and_bugfixes(self) -> None:
+        from src.worldstate_client import (
+            CycleInfo,
+            advance_cycle_to_now,
+            localize_bounty_job,
+            localize_modifier,
+        )
+
+        _ensure_qapp()
+        ref_now = datetime(2026, 11, 30, 20, 32, 0, tzinfo=timezone.utc)
+        # Simulate a 75-minute-frozen WarframeStatus payload whose 6 cycles are ALL expired
+        stale_payload = _sample_worldstate_payload(ref_now)
+        stale_payload["timestamp"] = "2026-11-30T19:17:42.000Z"
+        stale_payload["cetusCycle"] = {
+            "state": "night",
+            "activation": "2026-11-30T19:15:00.000Z",
+            "expiry": "2026-11-30T20:05:00.000Z",
+        }
+        stale_payload["vallisCycle"] = {
+            "state": "cold",
+            "activation": "2026-11-30T19:00:00.000Z",
+            "expiry": "2026-11-30T19:20:08.000Z",
+        }
+        stale_payload["cambionCycle"] = {
+            "state": "vome",
+            "activation": "2026-11-30T19:15:00.000Z",
+            "expiry": "2026-11-30T20:05:00.000Z",
+        }
+        stale_payload["duviriCycle"] = {
+            "state": "anger",
+            "activation": "2026-11-30T18:00:00.000Z",
+            "expiry": "2026-11-30T20:00:00.000Z",
+            "choices": [
+                {"category": "hard", "choices": ["Torid", "DualToxocyst", "DualIchor", "Miter", "Atomos"]},
+            ],
+        }
+        stale_payload["zarimanCycle"] = {
+            "state": "corpus",
+            "activation": "2026-11-30T17:35:00.000Z",
+            "expiry": "2026-11-30T20:05:00.000Z",
+        }
+        stale_payload["earthCycle"] = {
+            "state": "day",
+            "activation": "2026-11-30T16:00:00.000Z",
+            "expiry": "2026-11-30T20:00:00.000Z",
+        }
+        # Hub bounty dedup: put an EXPIRED Solaris United entry BEFORE the active one
+        stale_payload["syndicateMissions"] = [
+            {
+                "syndicate": "Solaris United",
+                "activation": "2026-11-30T17:35:00.000Z",
+                "expiry": "2026-11-30T20:05:00.000Z",
+                "jobs": [{"type": "Old Expired Bounty", "enemyLevels": [5, 15]}],
+            },
+            {
+                "syndicate": "Solaris United",
+                "activation": "2026-11-30T20:05:25.000Z",
+                "expiry": "2026-11-30T22:35:23.000Z",
+                "jobs": [{"type": "Scorched Earth", "enemyLevels": [10, 30]}],
+            },
+        ]
+
+        # 1. Pure mathematical roll-forward (even without _officialSync)
+        snap = parse_worldstate_payload(stale_payload, lang="zh_CN", now=ref_now)
+        by_key = {c.key: c for c in snap.cycles}
+        self.assertEqual(by_key["cetus"].state_raw, "day")
+        self.assertFalse(by_key["cetus"].highlight_alert)
+        self.assertGreater(by_key["cetus"].expiry_utc, ref_now)
+        self.assertEqual(by_key["cambion"].state_raw, "fass")
+        self.assertEqual(by_key["vallis"].state_raw, "cold")
+        self.assertGreater(by_key["vallis"].expiry_utc, ref_now)
+        self.assertEqual(by_key["duviri"].state_raw, "envy")
+        self.assertEqual(by_key["zariman"].state_raw, "grineer")
+        self.assertEqual(by_key["earth"].state_raw, "night")
+
+        # Duviri card Incarnon note must translate CamelCase DualToxocyst / DualIchor
+        self.assertIn("双子毒囊", by_key["duviri"].extra_note)
+        self.assertIn("恶脓双斧", by_key["duviri"].extra_note)
+        self.assertNotIn("DualToxocyst", by_key["duviri"].extra_note)
+        self.assertNotIn("DualIchor", by_key["duviri"].extra_note)
+
+        # Hub bounty dedup must select the active Solaris United entry over the expired first entry
+        sol = next(s for s in snap.syndicates if s.syndicate == "Solaris United")
+        self.assertEqual(sol.job_titles, ["Scorched Earth"])
+
+        # 2. Official DE worldState.php sync anchor snaps Cetus/Cambion/Zariman to exact official window
+        official_exp = datetime(2026, 11, 30, 22, 35, 23, tzinfo=timezone.utc).timestamp()
+        official_act = datetime(2026, 11, 30, 20, 5, 25, tzinfo=timezone.utc).timestamp()
+        stale_payload["_officialSync"] = {
+            "cetus_act": official_act,
+            "cetus_exp": official_exp,
+            "entrati_act": official_act,
+            "entrati_exp": official_exp,
+            "zariman_act": official_act,
+            "zariman_exp": official_exp,
+        }
+        snap_off = parse_worldstate_payload(stale_payload, lang="zh_CN", now=ref_now)
+        self.assertTrue(snap_off.official_synced)
+        off_by_key = {c.key: c for c in snap_off.cycles}
+        self.assertEqual(off_by_key["cetus"].state_raw, "day")
+        self.assertEqual(int(off_by_key["cetus"].expiry_utc.timestamp()), int(official_exp - 3000))
+        self.assertEqual(off_by_key["zariman"].state_raw, "grineer")
+        self.assertEqual(int(off_by_key["zariman"].expiry_utc.timestamp()), int(official_exp))
+
+        # 3. Sortie Environmental Hazard & Solaris/Entrati bounty localization
+        self.assertEqual(localize_modifier("Environmental Hazard: Radiation Pockets", "zh_CN"), "环境灾害：辐射区域")
+        self.assertEqual(localize_bounty_job("Scorched Earth", "zh_CN"), "焦土政策")
+        self.assertEqual(localize_bounty_job("Dirt Unit", "zh_CN"), "脏污小队")
+        self.assertEqual(localize_bounty_job("Anomaly Retrieval (Endless)", "zh_CN"), "异象回收（无尽）")
+
+        # 4. Live UI rollover: when a cycle reaches expiry in _tick_countdowns, it advances in 0ms (never "已结束")
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        live_now = datetime.now(tz=timezone.utc)
+        live_snap = parse_worldstate_payload(_sample_worldstate_payload(live_now), lang="zh_CN", now=live_now)
+        # Force cetus cycle to expire 1 second ago and ensure _render_overview / _tick_countdowns rolls it forward
+        for idx, cyc in enumerate(live_snap.cycles):
+            if cyc.key == "cetus":
+                live_snap.cycles[idx] = CycleInfo(
+                    key="cetus",
+                    name_zh=cyc.name_zh,
+                    name_en=cyc.name_en,
+                    state_raw="night",
+                    activation_utc=live_now - timedelta(minutes=50, seconds=1),
+                    expiry_utc=live_now - timedelta(seconds=1),
+                    highlight_alert=True,
+                )
+        tab.set_snapshot(live_snap)
+        # _render_overview already advanced it to "day" with positive countdown
+        cetus_after = next(c for c in tab.snapshot.cycles if c.key == "cetus")
+        self.assertEqual(cetus_after.state_raw, "day")
+        self.assertGreater(cetus_after.expiry_utc, live_now)
+        # No cycle label should show "已结束"
+        cycle_cd_texts = [lbl.text() for lbl in tab.findChildren(QLabel) if "距离切换：" in lbl.text()]
+        self.assertTrue(cycle_cd_texts)
+        for txt in cycle_cd_texts:
+            self.assertNotIn("已结束", txt)
+        tab.shutdown()
 
 
 if __name__ == "__main__":

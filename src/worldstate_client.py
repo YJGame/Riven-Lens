@@ -14,13 +14,15 @@ Design principles:
 
 from __future__ import annotations
 
+import email.utils
+import gzip
 import json
 import re
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -47,9 +49,12 @@ from src.weekly_vendors import (
 
 WORLDSTATE_API_BASE = "https://api.warframestat.us/pc"
 ORACLE_BOUNTY_CYCLE_URL = "https://oracle.browse.wf/bounty-cycle"
+OFFICIAL_WORLDSTATE_URL = "https://api.warframe.com/cdn/worldState.php"
 DEFAULT_WORLDSTATE_CACHE_PATH = get_data_dir() / "worldstate_cache.json"
 WORLDSTATE_TIMEOUT_SEC = 12
 ORACLE_BOUNTY_TIMEOUT_SEC = 6
+OFFICIAL_SYNC_TIMEOUT_SEC = 7
+UPSTREAM_STALE_TRIGGER_SEC = 180.0
 CACHE_STALE_WARN_MINUTES = 15.0
 
 CLASSIC_SIX_SYNDICATES = frozenset(
@@ -132,6 +137,16 @@ HEX_TIER_SPECS: Tuple[Tuple[str, str, str], ...] = (
     ("115-120", "6000/9000 声望", "6000/9000 Rep"),
     ("125-130", "7500/11250 声望", "7500/11250 Rep"),
 )
+
+# Canonical deterministic phase sequences `(state_raw, duration_sec)` for open-world/planet cycles
+CYCLE_PHASES: Dict[str, Tuple[Tuple[str, int], ...]] = {
+    "cetus": (("day", 6000), ("night", 3000)),
+    "cambion": (("fass", 6000), ("vome", 3000)),
+    "vallis": (("warm", 400), ("cold", 1200)),
+    "duviri": (("joy", 7200), ("anger", 7200), ("envy", 7200), ("sorrow", 7200), ("fear", 7200)),
+    "earth": (("day", 14400), ("night", 14400)),
+    "zariman": (("corpus", 9000), ("grineer", 9000)),
+}
 
 # Canonical cycle durations (seconds) used as fallback if `activation` is absent
 CYCLE_DEFAULT_DURATION_SEC: Dict[Tuple[str, str], int] = {
@@ -276,6 +291,21 @@ MODIFIER_ZH: Dict[str, str] = {
     "Enemy Physical Enhancement: Slash": "敌人物理强化：切割",
     "Enemy Physical Enhancement": "敌人物理强化",
     "Radiation Hazard": "辐射灾害",
+    "Environmental Hazard: Radiation Pockets": "环境灾害：辐射区域",
+    "Environmental Hazard: Electromagnetic Anomalies": "环境灾害：电磁异常",
+    "Environmental Hazard: Magnetic Anomalies": "环境灾害：磁力异常",
+    "Environmental Hazard: Extreme Cold": "环境灾害：极寒",
+    "Environmental Hazard: Cryogenic Leakage": "环境灾害：低温泄漏",
+    "Environmental Hazard: Fire": "环境灾害：火焰",
+    "Environmental Hazard: Dense Fog": "环境灾害：浓雾",
+    "Environmental Hazard: Low Gravity": "环境灾害：低重力",
+    "Environmental Effect: Radiation Pockets": "环境影响：辐射区域",
+    "Environmental Effect: Electromagnetic Anomalies": "环境影响：电磁异常",
+    "Environmental Effect: Extreme Cold": "环境影响：极寒",
+    "Environmental Effect: Cryogenic Leakage": "环境影响：低温泄漏",
+    "Environmental Effect: Fire": "环境影响：火焰",
+    "Environmental Effect: Dense Fog": "环境影响：浓雾",
+    "Environmental Effect: Low Gravity": "环境影响：低重力",
     "Electromagnetic Anomalies": "电磁异常",
     "Magnetic Anomalies": "磁力异常",
     "Extreme Cold": "极寒",
@@ -397,6 +427,7 @@ BOUNTY_JOB_ZH: Dict[str, str] = {
     "assassinate the commander": "刺杀指挥官",
     "reclaim the stolen artifact": "夺回被盗神器",
     "capture the new grineer commander": "捕获新任 Grineer 指挥官",
+    "anomaly retrieval (endless)": "异象回收（无尽）",
     "anomaly retrieval": "异象回收",
     "salvage": "打捞回收",
     "strip mining (endless)": "露天采矿（无尽）",
@@ -435,6 +466,10 @@ BOUNTY_JOB_ZH: Dict[str, str] = {
     "dog boards": "悬浮板追击",
     "financial liberation": "财政解放",
     "falling star": "陨落之星",
+    "scorched earth": "焦土政策",
+    "dirt unit": "脏污小队",
+    "seems legit": "看起来挺合法",
+    "courier ambush": "伏击信使",
 }
 
 NIGHTWAVE_TITLE_ZH: Dict[str, str] = {
@@ -1129,6 +1164,63 @@ class CycleInfo:
     highlight_alert: bool = False  # e.g. Eidolon Night in Cetus!
 
 
+def advance_cycle_to_now(
+    cycle: CycleInfo,
+    *,
+    now: Optional[datetime] = None,
+) -> CycleInfo:
+    """Deterministically roll an expired open-world/planet cycle forward to the active phase at `now`.
+
+    Protects users against upstream API cache stalls (e.g. `api.warframestat.us` freezing for
+    30–120+ minutes) and local countdown boundary crossings so cycles never get stuck on `已结束`.
+    """
+    if cycle.expiry_utc is None:
+        return cycle
+    ref = now or datetime.now(tz=timezone.utc)
+    if cycle.expiry_utc > ref:
+        return cycle
+    phases = CYCLE_PHASES.get(cycle.key)
+    if not phases:
+        return cycle
+    st_low = (cycle.state_raw or "").strip().lower()
+    cur_idx = -1
+    for i, (st_name, _dur) in enumerate(phases):
+        if st_name == st_low:
+            cur_idx = i
+            break
+    if cur_idx < 0:
+        return cycle
+
+    elapsed = max(0.0, (ref - cycle.expiry_utc).total_seconds())
+    total_period = sum(dur for _, dur in phases)
+    if total_period <= 0:
+        return cycle
+    full_loops = int(elapsed // total_period)
+    rem = elapsed - full_loops * total_period
+    cursor_ts = cycle.expiry_utc.timestamp() + full_loops * total_period
+    step_idx = (cur_idx + 1) % len(phases)
+
+    for _ in range(len(phases) + 1):
+        st_name, dur = phases[step_idx]
+        if rem < dur:
+            new_act = datetime.fromtimestamp(cursor_ts, tz=timezone.utc)
+            new_exp = datetime.fromtimestamp(cursor_ts + dur, tz=timezone.utc)
+            return CycleInfo(
+                key=cycle.key,
+                name_zh=cycle.name_zh,
+                name_en=cycle.name_en,
+                state_raw=st_name,
+                activation_utc=new_act,
+                expiry_utc=new_exp,
+                extra_note=cycle.extra_note,
+                highlight_alert=(cycle.key == "cetus" and st_name == "night"),
+            )
+        rem -= dur
+        cursor_ts += dur
+        step_idx = (step_idx + 1) % len(phases)
+    return cycle
+
+
 def compute_cycle_progress(
     cycle: CycleInfo,
     *,
@@ -1492,7 +1584,16 @@ class WorldstateSnapshot:
     tenet_rotation: Optional[ValenceShopRotation] = None
     acrithis_items: List[str] = field(default_factory=list)
     bird3_shard_key: str = ""
+    clock_offset_sec: float = 0.0
+    upstream_timestamp_utc: Optional[datetime] = None
+    official_synced: bool = False
     raw_payload: Optional[Dict[str, Any]] = field(default=None, repr=False)
+
+    def aligned_now_utc(self, now: Optional[datetime] = None) -> datetime:
+        ref = now or datetime.now(tz=timezone.utc)
+        if abs(self.clock_offset_sec) < 0.001:
+            return ref
+        return ref + timedelta(seconds=self.clock_offset_sec)
 
     def age_minutes(self, now: Optional[datetime] = None) -> float:
         ref = now or datetime.now(tz=timezone.utc)
@@ -1502,6 +1603,67 @@ class WorldstateSnapshot:
         return self.age_minutes(now) >= CACHE_STALE_WARN_MINUTES
 
 
+def _apply_official_cycle_sync(
+    cycle: CycleInfo,
+    official_sync: Dict[str, Any],
+    *,
+    now: datetime,
+) -> Tuple[CycleInfo, bool]:
+    """Snap Cetus, Cambion Drift, or Zariman to DE's live `worldState.php` syndicate window."""
+    if not isinstance(official_sync, dict) or not official_sync:
+        return cycle, False
+    now_ts = now.timestamp()
+    if cycle.key in ("cetus", "cambion"):
+        exp_key = "cetus_exp" if cycle.key == "cetus" else "entrati_exp"
+        exp_ts = float(official_sync.get(exp_key) or official_sync.get("cetus_exp") or 0.0)
+        if exp_ts > now_ts:
+            night_start = exp_ts - 3000.0
+            day_start = exp_ts - 9000.0
+            if now_ts < night_start:
+                st = "day" if cycle.key == "cetus" else "fass"
+                act_dt = datetime.fromtimestamp(day_start, tz=timezone.utc)
+                exp_dt = datetime.fromtimestamp(night_start, tz=timezone.utc)
+            else:
+                st = "night" if cycle.key == "cetus" else "vome"
+                act_dt = datetime.fromtimestamp(night_start, tz=timezone.utc)
+                exp_dt = datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+            return (
+                CycleInfo(
+                    key=cycle.key,
+                    name_zh=cycle.name_zh,
+                    name_en=cycle.name_en,
+                    state_raw=st,
+                    activation_utc=act_dt,
+                    expiry_utc=exp_dt,
+                    extra_note=cycle.extra_note,
+                    highlight_alert=(cycle.key == "cetus" and st == "night"),
+                ),
+                True,
+            )
+    elif cycle.key == "zariman":
+        z_act = float(official_sync.get("zariman_act") or 0.0)
+        z_exp = float(official_sync.get("zariman_exp") or 0.0)
+        if z_exp > now_ts:
+            # Advance first so corpus/grineer parity matches the current 150-min slot
+            rolled = advance_cycle_to_now(cycle, now=now)
+            act_dt = datetime.fromtimestamp(z_act if z_act > 0 else (z_exp - 9000.0), tz=timezone.utc)
+            exp_dt = datetime.fromtimestamp(z_exp, tz=timezone.utc)
+            return (
+                CycleInfo(
+                    key=rolled.key,
+                    name_zh=rolled.name_zh,
+                    name_en=rolled.name_en,
+                    state_raw=rolled.state_raw,
+                    activation_utc=act_dt,
+                    expiry_utc=exp_dt,
+                    extra_note=rolled.extra_note,
+                    highlight_alert=False,
+                ),
+                True,
+            )
+    return cycle, False
+
+
 def parse_worldstate_payload(
     raw: Dict[str, Any],
     *,
@@ -1509,14 +1671,23 @@ def parse_worldstate_payload(
     from_cache: bool = False,
     fetched_at_utc: Optional[datetime] = None,
     source_label: str = "WarframeStatus",
+    clock_offset_sec: float = 0.0,
+    now: Optional[datetime] = None,
 ) -> WorldstateSnapshot:
     """Parse WarframeStatus `/pc` JSON payload into a clean `WorldstateSnapshot`."""
-    now_utc = datetime.now(tz=timezone.utc)
-    fetched = fetched_at_utc or parse_iso_utc(raw.get("timestamp")) or now_utc
+    base_now = now or datetime.now(tz=timezone.utc)
+    eff_offset = float(clock_offset_sec or 0.0)
+    official_sync = raw.get("_officialSync") if isinstance(raw.get("_officialSync"), dict) else None
+    now_utc = base_now + timedelta(seconds=eff_offset) if abs(eff_offset) >= 0.001 else base_now
+    upstream_ts = parse_iso_utc(raw.get("timestamp"))
+    fetched = fetched_at_utc or upstream_ts or base_now
     snap = WorldstateSnapshot(
         fetched_at_utc=fetched,
         from_cache=from_cache,
         source_label="Cache" if from_cache else source_label,
+        clock_offset_sec=eff_offset,
+        upstream_timestamp_utc=upstream_ts,
+        official_synced=bool(official_sync),
         raw_payload=raw,
     )
 
@@ -1529,6 +1700,7 @@ def parse_worldstate_payload(
         ("zarimanCycle", "zariman", "扎里曼号", "Zariman Ten Zero"),
         ("earthCycle", "earth", "地球常规节点", "Earth"),
     )
+    any_official_cycle = False
     for field_name, ckey, zh_name, en_name in cycle_specs:
         cobj = raw.get(field_name)
         if not isinstance(cobj, dict):
@@ -1541,7 +1713,7 @@ def parse_worldstate_payload(
             for ch in cobj.get("choices") or []:
                 if isinstance(ch, dict) and str(ch.get("category") or "").lower() == "hard":
                     items = [
-                        localize_item_name(str(x), lang)
+                        localize_circuit_incarnon(str(x), lang)
                         for x in (ch.get("choices") or [])
                         if str(x).strip()
                     ]
@@ -1549,18 +1721,24 @@ def parse_worldstate_payload(
                         lbl = "钢铁回廊灵化：" if lang in ("zh_CN", "zh_TW") else "SP Circuit: "
                         extra = lbl + " / ".join(items[:5])
                         break
-        snap.cycles.append(
-            CycleInfo(
-                key=ckey,
-                name_zh=zh_name,
-                name_en=en_name,
-                state_raw=state_raw,
-                activation_utc=activation,
-                expiry_utc=expiry,
-                extra_note=extra,
-                highlight_alert=(ckey == "cetus" and state_raw == "night"),
-            )
+        cyc = CycleInfo(
+            key=ckey,
+            name_zh=zh_name,
+            name_en=en_name,
+            state_raw=state_raw,
+            activation_utc=activation,
+            expiry_utc=expiry,
+            extra_note=extra,
+            highlight_alert=(ckey == "cetus" and state_raw == "night"),
         )
+        if official_sync:
+            cyc, snapped = _apply_official_cycle_sync(cyc, official_sync, now=now_utc)
+            if snapped:
+                any_official_cycle = True
+        cyc = advance_cycle_to_now(cyc, now=now_utc)
+        snap.cycles.append(cyc)
+    if any_official_cycle:
+        snap.official_synced = True
 
     # 2. Void Trader (Baro Ki'Teer)
     vt = raw.get("voidTrader")
@@ -1797,6 +1975,7 @@ def parse_worldstate_payload(
 
     # 8. Open-World & Hub Bounties ONLY (Classic 6 Relay Syndicates removed; deduplicated; Normal + SP combined)
     seen_hubs: Dict[str, SyndicateInfo] = {}
+    seen_hub_rank: Dict[str, Tuple[int, float]] = {}
     is_zh = lang in ("zh_CN", "zh_TW")
     for syn in raw.get("syndicateMissions") or []:
         if not isinstance(syn, dict):
@@ -1809,11 +1988,13 @@ def parse_worldstate_payload(
             continue
         exp_utc = parse_iso_utc(syn.get("expiry"))
         act_utc = parse_iso_utc(syn.get("activation"))
-        # Deduplicate upcoming/duplicate rotations: prefer currently active entry
-        if name in seen_hubs:
-            if act_utc is not None and act_utc > now_utc:
-                continue
+        # Deduplicate upcoming/expired rotations: prefer currently active (0) -> upcoming (1) -> expired (2)
+        is_exp = exp_utc is not None and exp_utc <= now_utc
+        is_future = act_utc is not None and act_utc > now_utc
+        rank = (2 if is_exp else (1 if is_future else 0), exp_utc.timestamp() if exp_utc else float("inf"))
+        if name in seen_hubs and rank >= seen_hub_rank[name]:
             continue
+        seen_hub_rank[name] = rank
 
         bjobs: List[BountyJob] = []
         for j in raw_jobs:
@@ -2156,24 +2337,127 @@ def load_cached_worldstate(
             return None
         payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else raw
         fetched = parse_iso_utc(raw.get("fetched_at_iso"))
-        return parse_worldstate_payload(payload, lang=lang, from_cache=True, fetched_at_utc=fetched)
+        clock_off = float(raw.get("clock_offset_sec") or 0.0)
+        return parse_worldstate_payload(
+            payload,
+            lang=lang,
+            from_cache=True,
+            fetched_at_utc=fetched,
+            clock_offset_sec=clock_off,
+        )
     except Exception:
         return None
 
 
-def _save_worldstate_cache(payload: Dict[str, Any], cache_path: Optional[str | Path] = None) -> None:
+def _save_worldstate_cache(
+    payload: Dict[str, Any],
+    cache_path: Optional[str | Path] = None,
+    *,
+    clock_offset_sec: float = 0.0,
+) -> None:
     path = Path(cache_path) if cache_path else DEFAULT_WORLDSTATE_CACHE_PATH
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         now_iso = datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(
-            json.dumps({"fetched_at_iso": now_iso, "payload": payload}, ensure_ascii=False),
+            json.dumps(
+                {
+                    "fetched_at_iso": now_iso,
+                    "clock_offset_sec": round(float(clock_offset_sec), 3),
+                    "payload": payload,
+                },
+                ensure_ascii=False,
+            ),
             encoding="utf-8",
         )
         tmp.replace(path)
     except Exception:
         pass
+
+
+def _parse_http_date_header(date_hdr: Optional[str]) -> Optional[datetime]:
+    if not date_hdr:
+        return None
+    try:
+        dt = email.utils.parsedate_to_datetime(date_hdr)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def _needs_official_cycle_sync(raw: Dict[str, Any], *, aligned_now: datetime) -> bool:
+    """Return True if WarframeStatus snapshot timestamp is stale or any open-world cycle has expired."""
+    up_ts = parse_iso_utc(raw.get("timestamp"))
+    if up_ts is not None and (aligned_now - up_ts).total_seconds() >= UPSTREAM_STALE_TRIGGER_SEC:
+        return True
+    for field_name in ("cetusCycle", "vallisCycle", "cambionCycle", "duviriCycle", "zarimanCycle", "earthCycle"):
+        cobj = raw.get(field_name)
+        if isinstance(cobj, dict):
+            exp = parse_iso_utc(cobj.get("expiry"))
+            if exp is not None and exp <= aligned_now:
+                return True
+    return False
+
+
+def _fetch_official_worldstate_sync(timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC) -> Tuple[Dict[str, Any], Optional[float]]:
+    """Fetch DE's official `worldState.php` CDN for live server UTC & syndicate cycle anchors."""
+    req = urllib.request.Request(
+        OFFICIAL_WORLDSTATE_URL,
+        headers={
+            "Accept": "application/json",
+            "Accept-Encoding": "gzip",
+            "User-Agent": "RivenLens/3.0",
+        },
+    )
+    local_before = time.time()
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw_bytes = resp.read()
+        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+            raw_bytes = gzip.decompress(raw_bytes)
+        date_utc = _parse_http_date_header(resp.headers.get("Date"))
+    local_after = time.time()
+    local_mid = (local_before + local_after) / 2.0
+
+    data = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+    if not isinstance(data, dict):
+        return {}, None
+    sync: Dict[str, Any] = {}
+    server_offset: Optional[float] = None
+    raw_t = data.get("Time")
+    if isinstance(raw_t, (int, float)) and raw_t > 1_500_000_000:
+        sync["server_time"] = float(raw_t)
+    # Prefer live HTTP `Date` header over CDN-cached `Time` JSON field (which lags 0–60s on DE's CDN)
+    if date_utc is not None:
+        server_offset = date_utc.timestamp() - local_mid
+    elif "server_time" in sync:
+        server_offset = float(sync["server_time"]) - local_mid
+
+    tag_map = {
+        "CetusSyndicate": ("cetus_act", "cetus_exp"),
+        "EntratiSyndicate": ("entrati_act", "entrati_exp"),
+        "ZarimanSyndicate": ("zariman_act", "zariman_exp"),
+        "SolarisSyndicate": ("solaris_act", "solaris_exp"),
+    }
+    for sm in data.get("SyndicateMissions") or []:
+        if not isinstance(sm, dict):
+            continue
+        tag = str(sm.get("Tag") or "")
+        if tag not in tag_map:
+            continue
+        act_k, exp_k = tag_map[tag]
+        try:
+            act_ms = float(((sm.get("Activation") or {}).get("$date") or {}).get("$numberLong") or 0)
+            exp_ms = float(((sm.get("Expiry") or {}).get("$date") or {}).get("$numberLong") or 0)
+            if act_ms > 0:
+                sync[act_k] = act_ms / 1000.0
+            if exp_ms > 0:
+                sync[exp_k] = exp_ms / 1000.0
+        except Exception:
+            continue
+    return sync, server_offset
 
 
 def fetch_worldstate(
@@ -2184,11 +2468,11 @@ def fetch_worldstate(
     mirror_url: str = "",
     fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
 ) -> WorldstateSnapshot:
-    """Fetch live PC Worldstate from WarframeStatus API (with optional mirror fallback)."""
+    """Fetch live PC Worldstate from WarframeStatus API (with official DE cycle sync & mirror fallback)."""
     api_lang = "zh" if lang in ("zh_CN", "zh_TW") else "en"
     primary_url = f"{WORLDSTATE_API_BASE}?language={api_lang}"
 
-    def _default_get(target_url: str, to_sec: int) -> Dict[str, Any]:
+    def _default_get_with_date(target_url: str, to_sec: int) -> Tuple[Dict[str, Any], Optional[datetime]]:
         req = urllib.request.Request(
             target_url,
             headers={
@@ -2198,9 +2482,13 @@ def fetch_worldstate(
             },
         )
         with urllib.request.urlopen(req, timeout=to_sec) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            server_dt = _parse_http_date_header(resp.headers.get("Date"))
+            return json.loads(resp.read().decode("utf-8")), server_dt
 
-    get_fn = fetcher or _default_get
+    def _default_get(target_url: str, to_sec: int) -> Dict[str, Any]:
+        payload, _dt = _default_get_with_date(target_url, to_sec)
+        return payload
+
     candidates: List[Tuple[str, str]] = [("WarframeStatus", primary_url)]
     mirror_clean = str(mirror_url or "").strip()
     if mirror_clean.startswith(("http://", "https://")):
@@ -2211,9 +2499,32 @@ def fetch_worldstate(
     last_exc: Optional[Exception] = None
     for src_label, target_url in candidates:
         try:
-            raw = get_fn(target_url, timeout)
+            clock_offset = 0.0
+            if fetcher is not None:
+                raw = fetcher(target_url, timeout)
+            else:
+                local_before = time.time()
+                raw, server_dt = _default_get_with_date(target_url, timeout)
+                local_after = time.time()
+                if server_dt is not None:
+                    clock_offset = server_dt.timestamp() - ((local_before + local_after) / 2.0)
             if not isinstance(raw, dict):
                 raise RuntimeError("Invalid Worldstate JSON response")
+
+            aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=clock_offset)
+
+            # When WarframeStatus upstream lags or returns expired cycles, auto-sync directly with DE official CDN
+            if fetcher is None and "_officialSync" not in raw and _needs_official_cycle_sync(raw, aligned_now=aligned_now):
+                try:
+                    off_sync, off_clock = _fetch_official_worldstate_sync()
+                    if off_sync:
+                        raw["_officialSync"] = off_sync
+                    if off_clock is not None:
+                        clock_offset = off_clock
+                        aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=clock_offset)
+                except Exception:
+                    pass
+
             # Supplement Zariman / Sanctum Anatomica / 1999 Hex bounties when fetching live
             if fetcher is None and "_oracleBounties" not in raw:
                 try:
@@ -2229,16 +2540,17 @@ def fetch_worldstate(
                     desc_act = None
                     if isinstance(raw.get("descendia"), dict):
                         desc_act = parse_iso_utc(raw["descendia"].get("activation"))
-                    raw["_wikiExtras"] = fetch_wiki_weekly_extras(expected_week_utc=desc_act)
+                    raw["_wikiExtras"] = fetch_wiki_weekly_extras(expected_week_utc=desc_act or aligned_now)
                 except Exception:
                     pass
-            _save_worldstate_cache(raw, cache_path=cache_path)
+            _save_worldstate_cache(raw, cache_path=cache_path, clock_offset_sec=clock_offset)
             return parse_worldstate_payload(
                 raw,
                 lang=lang,
                 from_cache=False,
                 fetched_at_utc=datetime.now(tz=timezone.utc),
                 source_label=src_label,
+                clock_offset_sec=clock_offset,
             )
         except Exception as exc:
             last_exc = exc

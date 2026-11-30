@@ -488,11 +488,15 @@ def fetch_arbitration_schedule(
         save_cached_arbitration(sched, cache_path=cache_path)
         return sched
     except Exception as exc:
+        svc = (
+            "仲裁排期源 (browse.wf/arbys.txt)"
+            if lang in ("zh_CN", "zh_TW")
+            else "Arbitration schedule (browse.wf/arbys.txt)"
+        )
         friendly = format_friendly_network_error(
             exc,
+            service=svc,
             lang=lang,
-            service_zh="仲裁排期源 (browse.wf/arbys.txt)",
-            service_en="Arbitration schedule (browse.wf/arbys.txt)",
         )
         raise RuntimeError(friendly) from exc
 

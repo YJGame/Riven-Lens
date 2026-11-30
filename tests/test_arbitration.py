@@ -224,6 +224,14 @@ class TestArbitrationTabUI(unittest.TestCase):
         panel.shutdown()
         panel.close()
 
+    def test_fetch_error_formats_friendly_runtime_error_without_type_error(self) -> None:
+        def _boom(_url: str, _timeout: int):
+            raise TimeoutError("timed out")
+
+        with self.assertRaises(RuntimeError) as ctx:
+            fetch_arbitration_schedule(fetcher=_boom, lang="zh_CN")
+        self.assertIn("仲裁排期源", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
