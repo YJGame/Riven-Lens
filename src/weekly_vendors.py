@@ -135,6 +135,263 @@ WARFRAME_ZH: Dict[str, str] = {
     "hildryn": "Hildryn (盾姐)",
 }
 
+# Normal Duviri Circuit Warframe farming difficulty tiers (hard -> easy: gold -> silver -> bronze)
+WARFRAME_FARM_TIER: Dict[str, str] = {
+    # Gold: Hardest / most tedious normal farm
+    "ash": "gold",
+    "harrow": "gold",
+    "khora": "gold",
+    "ivara": "gold",
+    "nidus": "gold",
+    "mesa": "gold",
+    "trinity": "gold",
+    "baruuk": "gold",
+    "hildryn": "gold",
+    "octavia": "gold",
+    "saryn": "gold",
+    "nekros": "gold",
+    # Silver: Medium difficulty / quest or syndicate farm
+    "atlas": "silver",
+    "chroma": "silver",
+    "garuda": "silver",
+    "gara": "silver",
+    "limbo": "silver",
+    "mirage": "silver",
+    "titania": "silver",
+    "vauban": "silver",
+    "nova": "silver",
+    "revenant": "silver",
+    "hydroid": "silver",
+    "oberon": "silver",
+    # Bronze: Easiest / quick star-chart boss farm
+    "excalibur": "bronze",
+    "mag": "bronze",
+    "frost": "bronze",
+    "rhino": "bronze",
+    "ember": "bronze",
+    "loki": "bronze",
+    "nyx": "bronze",
+    "valkyr": "bronze",
+    "inaros": "bronze",
+}
+
+# Steel Path Circuit Incarnon Genesis popularity tiers (high -> low: rainbow -> gold -> silver -> bronze -> gray)
+INCARNON_POPULARITY_TIER: Dict[str, str] = {
+    # Rainbow: Top meta S+ must-pick weapons
+    "torid": "rainbow",
+    "burston": "rainbow",
+    "dualtoxocyst": "rainbow",
+    "latron": "rainbow",
+    "magistar": "rainbow",
+    "dualichor": "rainbow",
+    "strun": "rainbow",
+    "ceramicdagger": "rainbow",
+    "furis": "rainbow",
+    "hate": "rainbow",
+    "boar": "rainbow",
+    "okina": "rainbow",
+    "namisolo": "rainbow",
+    # Gold: S-tier popular strong picks
+    "lex": "gold",
+    "braton": "gold",
+    "miter": "gold",
+    "sicarus": "gold",
+    "dread": "gold",
+    "angstrum": "gold",
+    "boltor": "gold",
+    "paris": "gold",
+    "vasto": "gold",
+    "sybaris": "gold",
+    "atomos": "gold",
+    # Silver: A-tier solid picks
+    "soma": "silver",
+    "skana": "silver",
+    "bo": "silver",
+    "despair": "silver",
+    "furax": "silver",
+    "anku": "silver",
+    "dera": "silver",
+    "gorgon": "silver",
+    # Bronze: B-tier niche / fun picks
+    "bronco": "bronze",
+    "kunai": "bronze",
+    "gammacor": "bronze",
+    "ackandbrunt": "bronze",
+    "ack&brunt": "bronze",
+    "cestra": "bronze",
+    # Gray: C-tier lower priority
+    "lato": "gray",
+    "zylok": "gray",
+    "sibear": "gray",
+}
+
+
+# Numeric farming difficulty scores (higher = harder to farm; ranks each 3-frame week into Gold/Silver/Bronze)
+WARFRAME_FARM_SCORE: Dict[str, int] = {
+    "ash": 98,
+    "harrow": 96,
+    "khora": 95,
+    "ivara": 94,
+    "hildryn": 93,
+    "mesa": 92,
+    "nidus": 90,
+    "saryn": 88,
+    "baruuk": 86,
+    "trinity": 85,
+    "oberon": 84,
+    "octavia": 78,
+    "atlas": 68,
+    "garuda": 66,
+    "revenant": 64,
+    "nekros": 62,
+    "chroma": 60,
+    "mirage": 58,
+    "limbo": 56,
+    "vauban": 55,
+    "titania": 54,
+    "gara": 52,
+    "nova": 48,
+    "hydroid": 46,
+    "loki": 45,
+    "nyx": 42,
+    "inaros": 36,
+    "ember": 35,
+    "frost": 30,
+    "valkyr": 28,
+    "mag": 25,
+    "excalibur": 20,
+    "rhino": 15,
+}
+
+# Numeric Steel Path Incarnon Genesis community popularity scores (ranks each 5-item week 1..5 -> rainbow..gray)
+INCARNON_POPULARITY_SCORE: Dict[str, int] = {
+    "torid": 100,
+    "burston": 98,
+    "dualtoxocyst": 97,
+    "magistar": 96,
+    "latron": 95,
+    "hate": 94,
+    "dualichor": 93,
+    "okina": 93,
+    "furis": 92,
+    "namisolo": 91,
+    "boar": 91,
+    "ceramicdagger": 90,
+    "strun": 89,
+    "sicarus": 88,
+    "braton": 85,
+    "lex": 84,
+    "dread": 83,
+    "miter": 82,
+    "angstrum": 81,
+    "sybaris": 80,
+    "vasto": 79,
+    "paris": 76,
+    "boltor": 72,
+    "atomos": 70,
+    "anku": 68,
+    "soma": 66,
+    "skana": 64,
+    "despair": 62,
+    "dera": 60,
+    "furax": 58,
+    "gorgon": 52,
+    "lato": 48,
+    "bo": 46,
+    "gammacor": 44,
+    "ackandbrunt": 42,
+    "ack&brunt": 42,
+    "bronco": 40,
+    "zylok": 38,
+    "cestra": 36,
+    "kunai": 34,
+    "sibear": 28,
+}
+
+
+def _warframe_farm_score(name: str) -> int:
+    raw = (name or "").strip().lower()
+    if not raw:
+        return 0
+    base = raw.split("(", 1)[0].strip()
+    if base in WARFRAME_FARM_SCORE:
+        return WARFRAME_FARM_SCORE[base]
+    for k, score in WARFRAME_FARM_SCORE.items():
+        if k in raw:
+            return score
+    return 50
+
+
+def _incarnon_popularity_score(name: str) -> int:
+    raw = (name or "").strip()
+    if not raw:
+        return 0
+    compact = re.sub(r"[\s_\-&]+", "", raw).lower()
+    if compact in INCARNON_POPULARITY_SCORE:
+        return INCARNON_POPULARITY_SCORE[compact]
+    for key, (zh_nm, en_nm) in CIRCUIT_INCARNON_ZH.items():
+        if raw == zh_nm or raw.lower() == en_nm.lower() or zh_nm in raw:
+            norm_k = re.sub(r"[\s_\-&]+", "", key).lower()
+            return INCARNON_POPULARITY_SCORE.get(norm_k, INCARNON_POPULARITY_SCORE.get(key, 50))
+    return 50
+
+
+def rank_circuit_warframes(frames: Sequence[str]) -> List[str]:
+    """Rank weekly Duviri Normal Circuit Warframes by farming difficulty: High=gold, Mid=silver, Low=bronze."""
+    n = len(frames)
+    if n == 0:
+        return []
+    tiers_by_rank = ("gold", "silver", "bronze")
+    order = sorted(range(n), key=lambda i: (-_warframe_farm_score(frames[i]), i))
+    result = ["bronze"] * n
+    for rank_idx, orig_idx in enumerate(order):
+        result[orig_idx] = tiers_by_rank[min(rank_idx, len(tiers_by_rank) - 1)]
+    return result
+
+
+def rank_circuit_incarnons(incarnons: Sequence[str]) -> List[str]:
+    """Rank weekly Steel Path Circuit Incarnon Genesis adapters 1..5 -> rainbow, gold, silver, bronze, gray."""
+    n = len(incarnons)
+    if n == 0:
+        return []
+    tiers_by_rank = ("rainbow", "gold", "silver", "bronze", "gray")
+    order = sorted(range(n), key=lambda i: (-_incarnon_popularity_score(incarnons[i]), i))
+    result = ["gray"] * n
+    for rank_idx, orig_idx in enumerate(order):
+        result[orig_idx] = tiers_by_rank[min(rank_idx, len(tiers_by_rank) - 1)]
+    return result
+
+
+def get_warframe_farm_tier(name: str) -> str:
+    """Return `'gold' | 'silver' | 'bronze'` farming difficulty tier for a Duviri Circuit Warframe."""
+    raw = (name or "").strip().lower()
+    if not raw:
+        return "bronze"
+    # Handle formatted names like "Excalibur (圣剑)" -> "excalibur"
+    base = raw.split("(", 1)[0].strip()
+    if base in WARFRAME_FARM_TIER:
+        return WARFRAME_FARM_TIER[base]
+    for k, tier in WARFRAME_FARM_TIER.items():
+        if k in raw:
+            return tier
+    return "silver"
+
+
+def get_incarnon_popularity_tier(name: str) -> str:
+    """Return `'rainbow' | 'gold' | 'silver' | 'bronze' | 'gray'` popularity tier for a Circuit Incarnon."""
+    raw = (name or "").strip()
+    if not raw:
+        return "gray"
+    compact = re.sub(r"[\s_\-&]+", "", raw).lower()
+    if compact in INCARNON_POPULARITY_TIER:
+        return INCARNON_POPULARITY_TIER[compact]
+    # Also support matching localized Chinese display names back to canonical Incarnon keys
+    for key, (zh_nm, en_nm) in CIRCUIT_INCARNON_ZH.items():
+        if raw == zh_nm or raw.lower() == en_nm.lower() or zh_nm in raw:
+            norm_k = re.sub(r"[\s_\-&]+", "", key).lower()
+            return INCARNON_POPULARITY_TIER.get(norm_k, INCARNON_POPULARITY_TIER.get(key, "silver"))
+    return "silver"
+
 # CamelCase / compact Incarnon keys from `duviriCycle.choices` -> canonical Chinese + English
 CIRCUIT_INCARNON_ZH: Dict[str, Tuple[str, str]] = {
     "torid": ("托里德", "Torid"),
@@ -733,11 +990,11 @@ def fetch_wiki_weekly_extras(
     fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
     expected_week_utc: Optional[datetime] = None,
 ) -> Dict[str, Any]:
-    """Single batched Wiki API request fetching live Coda %, Tenet %, Descendia, Acrithis & Bird 3 shard."""
+    """Single batched Wiki API request fetching live Coda %, Tenet %, Acrithis & Bird 3 shard."""
     q = urllib.parse.urlencode(
         {
             "action": "query",
-            "titles": "Coda_Weapons|Tenet_Weapons|The_Descendia|Acrithis/Current_Offerings|Bird_3",
+            "titles": "Coda_Weapons|Tenet_Weapons|Acrithis/Current_Offerings|Bird_3",
             "prop": "revisions",
             "rvprop": "content",
             "rvslots": "main",
@@ -919,6 +1176,7 @@ def build_weekly_vendor_items(
     items: List[WeeklyVendorItem] = [
         # 1. Iron Wake · Palladino (钢铁守望)
         WeeklyVendorItem("ironwake_riven", "ironwake", "钢铁守望 · 帕拉迪诺", "Iron Wake · Palladino", "地球 · 钢铁守望", "Earth · Iron Wake", "未开裂罅 Mod ×2", "Veiled Riven Mod ×2", "10 裂罅碎片/张", "10 Riven Slivers ea", "限 2 次/周", "2 / week"),
+        WeeklyVendorItem("ironwake_cipher", "ironwake", "钢铁守望 · 帕拉迪诺", "Iron Wake · Palladino", "地球 · 钢铁守望", "Earth · Iron Wake", "裂罅破解器", "Riven Cipher", "20 裂罅碎片", "20 Riven Slivers", "限 1 次/周", "1 / week"),
         WeeklyVendorItem("ironwake_kuva", "ironwake", "钢铁守望 · 帕拉迪诺", "Iron Wake · Palladino", "地球 · 钢铁守望", "Earth · Iron Wake", "35,000 赤毒", "35,000 Kuva", "10 裂罅碎片", "10 Riven Slivers", "限 1 次/周", "1 / week"),
         WeeklyVendorItem("ironwake_credits", "ironwake", "钢铁守望 · 帕拉迪诺", "Iron Wake · Palladino", "地球 · 钢铁守望", "Earth · Iron Wake", "150,000 星币", "150,000 Credits", "5 裂罅碎片", "5 Riven Slivers", "限 1 次/周", "1 / week"),
         WeeklyVendorItem("ironwake_endo", "ironwake", "钢铁守望 · 帕拉迪诺", "Iron Wake · Palladino", "地球 · 钢铁守望", "Earth · Iron Wake", "6,000 内融核心", "6,000 Endo", "5 裂罅碎片", "5 Riven Slivers", "限 1 次/周", "1 / week"),
@@ -964,12 +1222,12 @@ def build_weekly_vendor_items(
             WeeklyVendorItem("melica_kuva", "melica", "中枢梅利卡", "Cephalon Melica", "尤万峰 / 扎里曼", "Yuvan Peak / Zariman", "10,500 赤毒 ×4（共 42,000 赤毒）", "10,500 Kuva ×4 (42,000 total)", "150 熵能赤毒/次", "150 Entropic Kuva ea", "限 4 次/周", "4 / week"),
             # 6. Teshin (泰辛 · 钢铁之路荣誉)
             WeeklyVendorItem("teshin_featured", "teshin", "泰辛 · 钢铁之路", "Teshin (Steel Path Honors)", "任意中继站", "Any Relay", t_zh, t_en, t_cost_zh, t_cost_en, "限 1 次/周", "1 / week"),
-            WeeklyVendorItem("teshin_cipher", "teshin", "泰辛 · 钢铁之路", "Teshin (Steel Path Honors)", "任意中继站", "Any Relay", "未开裂罅破解器", "Veiled Riven Cipher", "20 钢铁精华", "20 Steel Essence", "限 1 次/周", "1 / week"),
+            WeeklyVendorItem("teshin_cipher", "teshin", "泰辛 · 钢铁之路", "Teshin (Steel Path Honors)", "任意中继站", "Any Relay", "裂罅破解器", "Riven Cipher", "20 钢铁精华", "20 Steel Essence", "限 1 次/周", "1 / week"),
             WeeklyVendorItem("teshin_kuva", "teshin", "泰辛 · 钢铁之路", "Teshin (Steel Path Honors)", "任意中继站", "Any Relay", "10,000 赤毒 ×25（共 250,000 赤毒）", "10,000 Kuva ×25 (250,000 total)", "15 钢铁精华/次", "15 Steel Essence ea", "限 25 次/周", "25 / week"),
             # 7. Flare (弗莱尔 · 1999)
             WeeklyVendorItem("flare_kuva", "flare", "弗莱尔", "Flare", "1999 · 霍瓦尼亚中央商场", "1999 · Höllvania Mall", "14,000 赤毒 ×3（共 42,000 赤毒）", "14,000 Kuva ×3 (42,000 total)", "100 跳动心弦/次", "100 Beating Heartstrings ea", "限 3 次/周", "3 / week"),
             # 8. Nightcap (夜帽 · 福尔图纳)
-            WeeklyVendorItem("nightcap_kuva", "nightcap", "夜帽", "Nightcap", "金星 · 福尔图纳", "Venus · Fortuna", "14,000 赤毒 ×3（共 42,000 赤毒）", "14,000 Kuva ×3 (42,000 total)", "75 费戈莱特/次", "75 Fergolyte ea", "限 3 次/周", "3 / week"),
+            WeeklyVendorItem("nightcap_kuva", "nightcap", "夜帽", "Nightcap", "金星 · 福尔图纳", "Venus · Fortuna", "14,000 赤毒 ×3（共 42,000 赤毒）", "14,000 Kuva ×3 (42,000 total)", "75 铁离石/次", "75 Fergolyte ea", "限 3 次/周", "3 / week"),
             # 9. Aspirant Zorba (见习生佐巴 · 中继站)
             WeeklyVendorItem("zorba_kuva", "zorba", "见习生佐巴", "Aspirant Zorba", "中继站", "Relays", "6,000 赤毒 ×7（共 42,000 赤毒）", "6,000 Kuva ×7 (42,000 total)", "500 墨髓/次", "500 Atramentum ea", "限 7 次/周", "7 / week"),
             # 10. Hunhow (浑郝 · 庞蒂斯塔)
@@ -1051,4 +1309,127 @@ class WeeklyVendorClaimStore:
     def reset_week(self, *, week_key: Optional[str] = None) -> None:
         self._week_key = week_key or current_weekly_reset_key()
         self._claimed.clear()
+        self._save()
+
+
+DEFAULT_TASK_COMPLETIONS_FILENAME = "worldstate_completed_tasks.json"
+
+
+class WorldstateTaskCompletionStore:
+    """Persists completed Daily/Weekly/Nightwave/Alert/Invasion task IDs with automatic UTC expiry."""
+
+    def __init__(self, path: Optional[str | Path] = None) -> None:
+        self._path: Optional[Path] = Path(path) if path is not None else None
+        self._entries: Dict[str, str] = {}  # task_key -> expiry ISO-8601 UTC string
+        self._load()
+
+    @staticmethod
+    def _parse_iso(raw: str) -> Optional[datetime]:
+        s = (raw or "").strip()
+        if not s:
+            return None
+        try:
+            if s.endswith("Z"):
+                s = s[:-1] + "+00:00"
+            dt = datetime.fromisoformat(s)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc)
+        except Exception:
+            return None
+
+    def _load(self) -> None:
+        if self._path is None or not self._path.is_file():
+            return
+        try:
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                comp = raw.get("completed")
+                if isinstance(comp, dict):
+                    self._entries = {
+                        str(k).strip(): str(v or "").strip()
+                        for k, v in comp.items()
+                        if str(k).strip()
+                    }
+        except Exception:
+            self._entries = {}
+
+    def _save(self) -> None:
+        if self._path is None:
+            return
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._path.with_suffix(".tmp")
+            tmp.write_text(
+                json.dumps({"completed": dict(sorted(self._entries.items()))}, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            tmp.replace(self._path)
+        except Exception:
+            pass
+
+    def prune_expired(self, *, now: Optional[datetime] = None) -> int:
+        ref = now or datetime.now(tz=timezone.utc)
+        if ref.tzinfo is None:
+            ref = ref.replace(tzinfo=timezone.utc)
+        removed = 0
+        for key in list(self._entries.keys()):
+            exp = self._parse_iso(self._entries[key])
+            if exp is not None and exp <= ref:
+                self._entries.pop(key, None)
+                removed += 1
+        if removed > 0:
+            self._save()
+        return removed
+
+    def is_completed(self, task_key: str, *, now: Optional[datetime] = None) -> bool:
+        key = str(task_key or "").strip()
+        if not key or key not in self._entries:
+            return False
+        exp = self._parse_iso(self._entries[key])
+        if exp is not None:
+            ref = now or datetime.now(tz=timezone.utc)
+            if ref.tzinfo is None:
+                ref = ref.replace(tzinfo=timezone.utc)
+            if exp <= ref:
+                self._entries.pop(key, None)
+                self._save()
+                return False
+        return True
+
+    def completed_ids(self, *, now: Optional[datetime] = None) -> set[str]:
+        self.prune_expired(now=now)
+        return set(self._entries.keys())
+
+    def mark_completed(
+        self,
+        task_key: str,
+        *,
+        expiry_utc: Optional[datetime] = None,
+        now: Optional[datetime] = None,
+    ) -> None:
+        key = str(task_key or "").strip()
+        if not key:
+            return
+        ref = now or datetime.now(tz=timezone.utc)
+        if ref.tzinfo is None:
+            ref = ref.replace(tzinfo=timezone.utc)
+        exp = expiry_utc
+        if exp is None:
+            exp = ref + timedelta(days=7)
+        elif exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        else:
+            exp = exp.astimezone(timezone.utc)
+        self._entries[key] = exp.strftime("%Y-%m-%dT%H:%M:%SZ")
+        self._save()
+
+    def unmark_completed(self, task_key: str) -> None:
+        key = str(task_key or "").strip()
+        if key in self._entries:
+            self._entries.pop(key, None)
+            self._save()
+
+    def clear_all(self) -> None:
+        self._entries.clear()
         self._save()

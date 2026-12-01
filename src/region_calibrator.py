@@ -690,3 +690,187 @@ class RegionCalibratorOverlay(QWidget):
         if entries:
             dlg = OCRPreviewDialog(entries=entries, lang=self._lang, parent=self)
             dlg.exec()
+
+
+class ScreenSnipOverlay(QWidget):
+    """Fullscreen frozen-frame drag-to-select snipper for instant Platinum & Ducat price lookup."""
+
+    region_captured = pyqtSignal(object, object)  # (crop_bgr: np.ndarray, logical_rect: QRect)
+    snip_cancelled = pyqtSignal()
+
+    MIN_LOGICAL_W = 20
+    MIN_LOGICAL_H = 14
+
+    def __init__(
+        self,
+        full_bgr: np.ndarray,
+        *,
+        lang: str = "zh_CN",
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._full_bgr = full_bgr.copy()
+        self._lang = lang
+        self._phys_h, self._phys_w = self._full_bgr.shape[:2]
+
+        screen = QApplication.primaryScreen()
+        geo = screen.geometry() if screen is not None else QRect(0, 0, max(1, self._phys_w), max(1, self._phys_h))
+        self._logical_geo = geo
+        self._logical_w = max(1, geo.width())
+        self._logical_h = max(1, geo.height())
+
+        # Convert frozen BGR frame to QPixmap scaled cleanly to logical display geometry
+        rgb = cv2.cvtColor(self._full_bgr, cv2.COLOR_BGR2RGB)
+        h, w, ch = rgb.shape
+        qimg = QImage(rgb.data, w, h, ch * w, QImage.Format.Format_RGB888).copy()
+        self._bg_pixmap = QPixmap.fromImage(qimg).scaled(
+            self._logical_w,
+            self._logical_h,
+            Qt.AspectRatioMode.IgnoreAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+        self._dragging = False
+        self._start_pt = QPoint(0, 0)
+        self._curr_pt = QPoint(0, 0)
+        self._finished = False
+
+        self.setWindowIcon(load_app_icon())
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
+        self.setCursor(Qt.CursorShape.CrossCursor)
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setGeometry(self._logical_geo)
+
+    def _selection_rect(self) -> QRect:
+        return QRect(self._start_pt, self._curr_pt).normalized().intersected(self.rect())
+
+    def crop_for_logical_rect(self, logical_rect: QRect) -> Optional[np.ndarray]:
+        r = logical_rect.normalized().intersected(QRect(0, 0, self._logical_w, self._logical_h))
+        if r.width() < self.MIN_LOGICAL_W or r.height() < self.MIN_LOGICAL_H:
+            return None
+        sx = self._phys_w / float(self._logical_w)
+        sy = self._phys_h / float(self._logical_h)
+        x0 = max(0, min(self._phys_w - 1, int(round(r.left() * sx))))
+        y0 = max(0, min(self._phys_h - 1, int(round(r.top() * sy))))
+        x1 = max(x0 + 1, min(self._phys_w, int(round((r.left() + r.width()) * sx))))
+        y1 = max(y0 + 1, min(self._phys_h, int(round((r.top() + r.height()) * sy))))
+        return self._full_bgr[y0:y1, x0:x1].copy()
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        # Draw frozen background screenshot
+        painter.drawPixmap(0, 0, self._bg_pixmap)
+
+        # Dim entire screen, leaving selected rectangle bright & crystal clear
+        sel = self._selection_rect() if self._dragging else QRect()
+        dim_path = QPainterPath()
+        dim_path.addRect(0.0, 0.0, float(self.width()), float(self.height()))
+        if sel.width() > 2 and sel.height() > 2:
+            hole = QPainterPath()
+            hole.addRect(float(sel.x()), float(sel.y()), float(sel.width()), float(sel.height()))
+            dim_path = dim_path.subtracted(hole)
+        painter.fillPath(dim_path, QColor(8, 10, 18, 120))
+
+        # Top compact instruction pill
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        tip = (
+            "🔍 拖动鼠标框选任意 Prime 物品查价（白金 & 杜卡）  ·  右键 / ESC 取消"
+            if is_zh
+            else "🔍 Drag to select any Prime item(s) for Plat & Ducat prices  ·  Right-Click / ESC to cancel"
+        )
+        font = QFont("Microsoft YaHei UI" if is_zh else "Segoe UI")
+        font.setPixelSize(13)
+        font.setBold(True)
+        painter.setFont(font)
+        fm = painter.fontMetrics()
+        tw = fm.horizontalAdvance(tip) + 28
+        th = fm.height() + 14
+        pill_x = max(12, (self.width() - tw) // 2)
+        pill_y = 18
+        painter.setBrush(QColor(18, 12, 32, 232))
+        painter.setPen(QPen(QColor("#FFD166"), 1.5))
+        painter.drawRoundedRect(pill_x, pill_y, tw, th, 8, 8)
+        painter.setPen(QColor("#FFFBEB"))
+        painter.drawText(QRect(pill_x, pill_y, tw, th), Qt.AlignmentFlag.AlignCenter, tip)
+
+        if sel.width() > 2 and sel.height() > 2:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#38BDF8"), 2.0))
+            painter.drawRect(sel)
+
+            # Live pixel dimensions badge
+            sx = self._phys_w / float(self._logical_w)
+            sy = self._phys_h / float(self._logical_h)
+            pw = int(round(sel.width() * sx))
+            ph = int(round(sel.height() * sy))
+            dim_txt = f"{pw} × {ph}"
+            dw = fm.horizontalAdvance(dim_txt) + 16
+            dh = fm.height() + 8
+            dx = min(self.width() - dw - 8, max(8, sel.left()))
+            dy = sel.top() - dh - 6 if sel.top() - dh - 6 >= 60 else min(self.height() - dh - 8, sel.bottom() + 6)
+            painter.setBrush(QColor(15, 23, 42, 230))
+            painter.setPen(QPen(QColor("#38BDF8"), 1.2))
+            painter.drawRoundedRect(dx, dy, dw, dh, 5, 5)
+            painter.setPen(QColor("#E0F2FE"))
+            painter.drawText(QRect(dx, dy, dw, dh), Qt.AlignmentFlag.AlignCenter, dim_txt)
+
+        painter.end()
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.RightButton:
+            self._cancel()
+            event.accept()
+            return
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._dragging = True
+            self._start_pt = event.position().toPoint()
+            self._curr_pt = self._start_pt
+            self.update()
+            event.accept()
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self._dragging:
+            self._curr_pt = event.position().toPoint()
+            self.update()
+            event.accept()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self._dragging:
+            self._dragging = False
+            self._curr_pt = event.position().toPoint()
+            sel = self._selection_rect()
+            crop = self.crop_for_logical_rect(sel)
+            if crop is None:
+                self._cancel()
+            else:
+                self._finished = True
+                global_rect = QRect(
+                    self._logical_geo.left() + sel.left(),
+                    self._logical_geo.top() + sel.top(),
+                    sel.width(),
+                    sel.height(),
+                )
+                self.close()
+                self.region_captured.emit(crop, global_rect)
+            event.accept()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
+        if event.key() == Qt.Key.Key_Escape:
+            self._cancel()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def _cancel(self) -> None:
+        if self._finished:
+            return
+        self._finished = True
+        self.close()
+        self.snip_cancelled.emit()

@@ -208,8 +208,9 @@ class TestArbitrationTabUI(unittest.TestCase):
         panel = RivenControlPanel(UserSettings(), initial_ui_lang="zh_CN")
         panel._worldstate_tab._auto_fetch = False
         panel._arbitration_tab._auto_fetch = False
-        self.assertEqual(panel._main_tabs.count(), 3)
+        self.assertEqual(panel._main_tabs.count(), 4)
         self.assertIn("仲裁", panel._main_tabs.tabText(2))
+        self.assertIn("手册", panel._main_tabs.tabText(3))
         self.assertFalse(panel._arbitration_tab.is_tab_active)
 
         panel._main_tabs.setCurrentIndex(2)

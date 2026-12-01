@@ -537,9 +537,10 @@ class SingleRivenCardWidget(QFrame):
         self._builtin_rec_pos: List[str] = list(card.evaluation.recommended_positives[:4])
         self._builtin_rec_neg: List[str] = list(card.evaluation.recommended_negatives[:2])
         self._builtin_rec_source: str = card.evaluation.recommendation_source or "builtin"
-        self._wm_rec_pos: List[str] = list(wm_rec_positives[:4])
-        self._wm_rec_neg: List[str] = list(wm_rec_negatives[:2])
-        self._rec_showing_wm: bool = False
+        self._wm_rec_pos: List[str] = [str(s) for s in wm_rec_positives[:4] if str(s).strip()]
+        self._wm_rec_neg: List[str] = [str(s) for s in wm_rec_negatives[:2] if str(s).strip()]
+        # Whenever WM recommendation data is available, close built-in recommendation and show WM exclusively
+        self._rec_showing_wm: bool = bool(self._wm_rec_pos or self._wm_rec_neg)
 
         self._rec_box: Optional[QFrame] = None
         self._rec_header_lbl: Optional[QLabel] = None
@@ -653,6 +654,7 @@ class SingleRivenCardWidget(QFrame):
         meta_parts = [
             I18N.weapon_class(ev.weapon_class, lang),
             f"{I18N.t('disposition', lang)} {ev.disposition:.2f}",
+            f"{I18N.t('mod_rank', lang)} {int(getattr(ev, 'mod_rank', 8))}/8",
         ]
         if riven.mastery_rank is not None:
             meta_parts.append(f"{I18N.t('mastery_rank', lang)} {riven.mastery_rank}")
@@ -800,13 +802,13 @@ class SingleRivenCardWidget(QFrame):
         return False
 
     def set_wm_recommendations(self, positives: Sequence[str], negatives: Sequence[str]) -> None:
-        """Attach WM Top-10 high-price recommendations and enable 5-second rotation live."""
+        """Attach WM Top-10 high-price recommendations and close built-in recommendations when WM data is present."""
         self._wm_rec_pos = [str(s) for s in positives[:4] if str(s).strip()]
         self._wm_rec_neg = [str(s) for s in negatives[:2] if str(s).strip()]
-        if not self._wm_rec_pos and not self._wm_rec_neg:
-            self._rec_showing_wm = False
+        has_wm = bool(self._wm_rec_pos or self._wm_rec_neg)
+        self._rec_showing_wm = has_wm
         if self._rec_box is not None:
-            if self._builtin_rec_pos or self._wm_rec_pos or self._wm_rec_neg:
+            if has_wm or self._builtin_rec_pos:
                 self._rec_box.show()
             else:
                 self._rec_box.hide()
@@ -817,34 +819,27 @@ class SingleRivenCardWidget(QFrame):
         return bool(self._builtin_rec_pos) and bool(self._wm_rec_pos or self._wm_rec_neg)
 
     def _sync_rec_rotation_timer(self) -> None:
-        if self._has_both_rec_sources():
-            if not self._rec_rotate_timer.isActive():
-                self._rec_rotate_timer.start(self.REC_ROTATE_INTERVAL_MS)
-        else:
-            if self._rec_rotate_timer.isActive():
-                self._rec_rotate_timer.stop()
+        # Built-in recommendation is disabled whenever WM data is available -> never rotate back to built-in
+        if self._rec_rotate_timer.isActive():
+            self._rec_rotate_timer.stop()
 
     def _on_rec_rotate_tick(self) -> None:
-        if not self._has_both_rec_sources():
-            self._rec_showing_wm = False
+        self._rec_showing_wm = bool(self._wm_rec_pos or self._wm_rec_neg)
+        if self._rec_rotate_timer.isActive():
             self._rec_rotate_timer.stop()
-            return
-        self._rec_showing_wm = not self._rec_showing_wm
         self._render_rec_view()
 
     def _render_rec_view(self) -> None:
         if self._rec_header_lbl is None or self._rec_pos_lbl is None or self._rec_neg_lbl is None:
             return
         lang = self._lang
-        show_wm = self._rec_showing_wm and bool(self._wm_rec_pos or self._wm_rec_neg)
-        has_rot = self._has_both_rec_sources()
+        has_wm = bool(self._wm_rec_pos or self._wm_rec_neg)
+        self._rec_showing_wm = has_wm
 
-        if show_wm:
+        if has_wm:
             pos_list = self._wm_rec_pos
             neg_list = self._wm_rec_neg
             hdr = f"✦ {I18N.t('rec_source_wm_top10', lang)}"
-            if has_rot:
-                hdr += "  (2/2)"
             hdr_color = "#38BDF8"
             border_rgba = "rgba(56, 189, 248, 125)"
         else:
@@ -853,8 +848,6 @@ class SingleRivenCardWidget(QFrame):
             src_sub = I18N.rec_source(self._builtin_rec_source, lang)
             base_lbl = I18N.t("rec_source_builtin_label", lang)
             hdr = f"✦ {base_lbl} · {src_sub}" if src_sub and src_sub != base_lbl else f"✦ {base_lbl}"
-            if has_rot:
-                hdr += "  (1/2)"
             hdr_color = "#D8B4FE"
             border_rgba = "rgba(168, 118, 255, 95)"
 

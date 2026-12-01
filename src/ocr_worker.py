@@ -43,7 +43,7 @@ from src.evaluator import (
     is_complete_riven_frame,
     reroll_stat_numbers_equivalent,
 )
-from src.ocr_engine import RivenOCREngine
+from src.ocr_engine import RivenOCREngine, detect_riven_rank_dots
 from src.overlay_ui import EvaluatedRivenCard
 from src.relic_prices import PrimePriceStore
 from src.riven_parser import RivenData, RivenParser
@@ -526,6 +526,14 @@ class ManualCaptureWorker(QThread):
                     raise RuntimeError("聊天紫卡区域截图为空")
                 ocr_res = self.ocr.recognize(img, fallback_to_raw=self.fallback_to_raw)
                 riven_data = self.parser.parse(ocr_res.lines)
+                if riven_data.mod_rank is None:
+                    dot_rank = detect_riven_rank_dots(
+                        img,
+                        ocr_boxes=ocr_res.boxes,
+                        ocr_image_height=ocr_res.image_height,
+                    )
+                    if dot_rank is not None:
+                        riven_data.mod_rank = dot_rank
                 eval_data = self.evaluator.evaluate(
                     riven_data, disposition_override=self.disposition_override
                 )
@@ -554,6 +562,50 @@ class ManualCaptureWorker(QThread):
                     matches = [ln.strip() for ln in ocr_res.lines if ln and len(ln.strip()) >= 2]
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 self.relic_ready.emit(self.req_id, matches, elapsed_ms)
+        except Exception as exc:
+            self.failed.emit(self.req_id, str(exc))
+
+
+class SnipPriceWorker(QThread):
+    """One-shot background OCR + Platinum/Ducat lookup worker for a manually snipped region."""
+
+    snip_ready = pyqtSignal(int, object, object, float)  # (req_id, matches_list, logical_rect, elapsed_ms)
+    failed = pyqtSignal(int, str)
+
+    def __init__(
+        self,
+        req_id: int,
+        crop_bgr: np.ndarray,
+        logical_rect: object,
+        ocr: RivenOCREngine,
+        prime_prices: PrimePriceStore,
+        fallback_to_raw: bool = True,
+    ) -> None:
+        super().__init__()
+        self.req_id = req_id
+        self.crop_bgr = crop_bgr
+        self.logical_rect = logical_rect
+        self.ocr = ocr
+        self.prime_prices = prime_prices
+        self.fallback_to_raw = fallback_to_raw
+
+    def run(self) -> None:
+        try:
+            t0 = time.perf_counter()
+            if self.crop_bgr is None or self.crop_bgr.size == 0:
+                raise RuntimeError("截图区域为空")
+            ocr_res = self.ocr.recognize(self.crop_bgr, mode="raw", fallback_to_raw=False)
+            if not ocr_res.boxes:
+                ocr_res = self.ocr.recognize(self.crop_bgr, fallback_to_raw=self.fallback_to_raw)
+            matches = self.prime_prices.match_snip_ocr(
+                ocr_res.boxes,
+                ocr_res.lines,
+                image_width=ocr_res.image_width or int(self.crop_bgr.shape[1]),
+                image_height=ocr_res.image_height or int(self.crop_bgr.shape[0]),
+                max_items=36,
+            )
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            self.snip_ready.emit(self.req_id, matches, self.logical_rect, elapsed_ms)
         except Exception as exc:
             self.failed.emit(self.req_id, str(exc))
 
@@ -956,6 +1008,14 @@ class MonitorWorker(QThread):
                 debug_dir=sub_debug,
             )
             riven_data = self.parser.parse(ocr_res.lines)
+            if riven_data.mod_rank is None:
+                dot_rank = detect_riven_rank_dots(
+                    crop_img,
+                    ocr_boxes=ocr_res.boxes,
+                    ocr_image_height=ocr_res.image_height,
+                )
+                if dot_rank is not None:
+                    riven_data.mod_rank = dot_rank
             eval_data = self.evaluator.evaluate(
                 riven_data, disposition_override=self.disposition_override
             )

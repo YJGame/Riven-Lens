@@ -32,6 +32,7 @@ foreach ($relDrop in @(
     "_internal\data\worldstate_notified_alerts.json",
     "_internal\data\arbitration_cache.json",
     "_internal\data\weekly_vendor_claims.json",
+    "_internal\data\worldstate_completed_tasks.json",
     "_internal\data\ocr_models"
 )) {
     $p = Join-Path $StageApp $relDrop

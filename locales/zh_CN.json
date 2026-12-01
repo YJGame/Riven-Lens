@@ -13,6 +13,7 @@
     "unknown_weapon": "未知武器",
     "disposition": "倾向",
     "mastery_rank": "段位",
+    "mod_rank": "等级",
     "rerolls": "循环",
     "avg_roll": "均分",
     "range_prefix": "范围",
@@ -151,6 +152,7 @@
     "hk_wm_label": "触发识别 / 查价",
     "hk_hide_label": "隐藏悬浮窗",
     "hk_open_panel_label": "打开设置面板",
+    "hk_snip_price_label": "框选截图查价",
     "hk_lock_label": "锁定快捷键",
     "hk_export_label": "紫卡截图导出",
     "wfsim_open_btn": "🚀 在 WFSim 中打开（wfsim.app）",
@@ -227,6 +229,9 @@
     "relic_auto_delay_600": "0.6s（极速）",
     "relic_auto_delay_1000": "1.0s（推荐）",
     "relic_auto_delay_1400": "1.4s（稳妥）",
+    "whisper_popup_chk": "私聊跳窗提醒（只读监听 EE.log）",
+    "whisper_popup_tip": "检测到其他玩家发来游戏内私聊时在右下角弹出非抢焦悬浮窗，支持一键复制 /w 回复与 /invite 邀请。",
+    "whisper_test_btn": "测试私聊跳窗",
     "ee_log_dialog_title": "核桃自动识别 · EE.log 状态检测",
     "ee_log_found_msg": "✓ 已检测到 Warframe 日志文件：\n{path}\n\n上次写入：{modified}（约 {age} 分钟前）\n检测到开核桃结算界面后将自动延迟截屏识别（若首次未命中还会自动补拍一次），并保留 F9 手动兜底。",
     "ee_log_missing_msg": "⚠ 未找到默认 EE.log 日志文件：\n{path}\n\n请先启动一次国际服 Warframe，或点击下方「选择 EE.log」手动定位。\n（未定位前仍可随时按 F9 手动识别开核桃。）",
@@ -313,7 +318,8 @@
     "latest_update_download_btn": "前往下载",
     "tab_settings": "⚙ 设置与控制",
     "tab_worldstate": "🌌 实时世界状态",
-    "tab_arbitration": "⚖ 仲裁"
+    "tab_arbitration": "⚖ 仲裁",
+    "tab_manual": "📖 用户手册"
   },
   "weapon_classes": {
     "rifle": "步枪",

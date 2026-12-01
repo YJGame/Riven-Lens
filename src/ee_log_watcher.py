@@ -14,11 +14,12 @@ Design & Compliance Guarantees:
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Dict, List, Optional, Union
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
@@ -26,7 +27,51 @@ DEFAULT_POLL_INTERVAL_MS = 350
 DEFAULT_CAPTURE_DELAY_MS = 1000   # Wait 1.0s (within 0.8~1.2s) for 4 reward cards to animate in
 DEFAULT_TRIGGER_COOLDOWN_SEC = 12.0
 DEFAULT_POST_SUCCESS_SILENCE_SEC = 20.0  # Stay silent 20s after auto-capture succeeds unless manually triggered
+DEFAULT_WHISPER_DEBOUNCE_SEC = 3.0
 MAX_READ_CHUNK_BYTES = 262_144    # 256 KB cap per poll tick
+
+_WHISPER_ADDTAB_RE = re.compile(
+    r"ChatRedux::AddTab:\s*Adding tab with channel name:\s*(.+?)\s+to index\b",
+    re.IGNORECASE,
+)
+_WHISPER_ALT_RE = re.compile(
+    r"(?:Received whisper from|Whisper from|ChatRedux::OnWhisper[^:]*:)\s*([^\s,;:()\[\]]+)",
+    re.IGNORECASE,
+)
+_PLATFORM_GLYPH_RE = re.compile(r"[\ue000-\uf8ff]+")
+_SYSTEM_CHANNEL_CODE_RE = re.compile(r"^[A-Z]_[A-Za-z0-9_]+$")
+_OBJECT_ID_CHANNEL_RE = re.compile(r"^[CASDHU][0-9a-f]{12,}$", re.IGNORECASE)
+_SQUAD_ID_CHANNEL_RE = re.compile(r"^(?:S|Sq|Squad)[_-]?[0-9a-f]{8,}$", re.IGNORECASE)
+_SYSTEM_CHANNEL_NAMES = frozenset(
+    {
+        "region",
+        "trade",
+        "trading",
+        "recruiting",
+        "q&a",
+        "qa",
+        "clan",
+        "alliance",
+        "squad",
+        "council",
+        "relay",
+        "dojo",
+        "system",
+        "global",
+        "general",
+        "conclave",
+        "区域",
+        "交易",
+        "招募",
+        "问答",
+        "氏族",
+        "联盟",
+        "小队",
+        "中继站",
+        "道场",
+        "系统",
+    }
+)
 
 
 @dataclass
@@ -67,22 +112,82 @@ def inspect_ee_log_status(custom_path: Optional[Union[str, Path]] = "") -> EELog
 
 
 def is_relic_reward_trigger_line(line: str) -> bool:
-    """Return True if a single `EE.log` line signals the Void Relic reward choice screen opening."""
+    """Return True ONLY when a Warframe `EE.log` line signals the actual Void Relic reward screen.
+
+    Strictly rejects mission-entry asset preloads (`Resloader ... ProjectionRewardChoice.swf starting`),
+    generic SWF creation (`Created /Lotus/Interface/ProjectionRewardChoice.swf` which also fires during
+    in-mission endless next-relic selection), countdown finish (`Selection countdown done`), and screen
+    teardown (`Relic reward screen shut down` / `Relic timer closed`).
+    """
     if not line:
         return False
     low = line.lower()
-    # Explicitly ignore screen teardown/unload lines
-    if any(neg in low for neg in ("unload", "destroy", "closing", "closed", "shutdown")):
+    # Explicitly ignore asset preloads, screen teardown, countdown end, and in-mission relic picker lines
+    if any(
+        neg in low
+        for neg in (
+            "resloader",
+            "unload",
+            "destroy",
+            "closing",
+            "closed",
+            "shut down",
+            "shutdown",
+            "selection countdown done",
+            "relic timer closed",
+        )
+    ):
         return False
-    # 1. Canonical WFInfo trigger emitted when the fissure reward roll payload arrives
+    # Canonical WFInfo triggers emitted strictly when Void Fissure rewards actually populate/unlock:
+    # 1. `Script [Info]: ProjectionRewardChoice.lua: Got rewards` (or `... Got rewards`)
     if "got rewards" in low:
         return True
-    # 2. UI creation trigger for the Void Relic reward selection screen
-    if "projectionrewardchoice.swf" in low and ("created" in low or "pausegame" in low or "start" in low):
-        return True
-    if "projectionrewardchoice.lua" in low and ("show" in low or "initialize" in low or "reward" in low):
+    # 2. `Script [Info]: ProjectionRewardChoice.lua: Pause countdown done`
+    if "pause countdown done" in low:
         return True
     return False
+
+
+def parse_whisper_line(line: str) -> Optional[str]:
+    """Extract sender player name from a Warframe `EE.log` private whisper line, or None.
+
+    Warframe writes `ChatRedux::AddTab: Adding tab with channel name: F<PlayerName> to index <N>`
+    when a new private whisper tab is opened. Public/clan/squad/relay system channels are excluded.
+    """
+    if not line:
+        return None
+    raw_chan = ""
+    m = _WHISPER_ADDTAB_RE.search(line)
+    if m:
+        raw_chan = m.group(1).strip()
+    else:
+        m_alt = _WHISPER_ALT_RE.search(line)
+        if m_alt:
+            raw_chan = m_alt.group(1).strip()
+        else:
+            return None
+
+    # Strip trailing console/PC platform icon glyphs (Unicode PUA U+E000..U+F8FF)
+    cleaned = _PLATFORM_GLYPH_RE.sub("", raw_chan).strip().strip("'\"")
+    if not cleaned:
+        return None
+
+    low = cleaned.lower()
+    if low in _SYSTEM_CHANNEL_NAMES:
+        return None
+    if _SYSTEM_CHANNEL_CODE_RE.match(cleaned):
+        return None
+    if _OBJECT_ID_CHANNEL_RE.match(cleaned) or _SQUAD_ID_CHANNEL_RE.match(cleaned):
+        return None
+
+    # Warframe prefixes private whisper channel tabs in `ChatRedux::AddTab` with leading 'F'
+    # (e.g. `FTennoBuyer` -> `TennoBuyer`, `FFaker` -> `Faker`)
+    if m is not None and len(cleaned) >= 2 and cleaned[0] == "F" and cleaned[1] not in ("_", " "):
+        candidate = cleaned[1:].strip()
+        if candidate and candidate.lower() not in _SYSTEM_CHANNEL_NAMES:
+            return candidate
+
+    return cleaned if len(cleaned) >= 2 else None
 
 
 class EELogTailReader:
@@ -184,9 +289,10 @@ class EELogTailReader:
 
 
 class EELogRelicWatcher(QObject):
-    """Optional QTimer-driven `EE.log` watcher emitting `relic_screen_triggered(reason)`."""
+    """Read-only QTimer-driven `EE.log` watcher for Relic auto-recognition and Whisper popups."""
 
     relic_screen_triggered = pyqtSignal(str)
+    whisper_received = pyqtSignal(str, str)  # (player_name, raw_line)
 
     def __init__(
         self,
@@ -195,15 +301,19 @@ class EELogRelicWatcher(QObject):
         poll_interval_ms: int = DEFAULT_POLL_INTERVAL_MS,
         capture_delay_ms: int = DEFAULT_CAPTURE_DELAY_MS,
         cooldown_sec: float = DEFAULT_TRIGGER_COOLDOWN_SEC,
+        whisper_debounce_sec: float = DEFAULT_WHISPER_DEBOUNCE_SEC,
         parent: Optional[QObject] = None,
     ) -> None:
         super().__init__(parent)
         self._reader = EELogTailReader(log_path)
         self._enabled: bool = False
+        self._whisper_enabled: bool = False
         self._cooldown_sec: float = max(1.0, float(cooldown_sec))
+        self._whisper_debounce_sec: float = max(0.5, float(whisper_debounce_sec))
         self._last_trigger_ts: float = 0.0
         self._silence_until_ts: float = 0.0
         self._pending_reason: str = ""
+        self._recent_whispers: Dict[str, float] = {}
 
         self._poll_timer = QTimer(self)
         self._poll_timer.setInterval(max(100, int(poll_interval_ms)))
@@ -217,6 +327,14 @@ class EELogRelicWatcher(QObject):
     @property
     def is_enabled(self) -> bool:
         return self._enabled
+
+    @property
+    def is_whisper_enabled(self) -> bool:
+        return self._whisper_enabled
+
+    @property
+    def is_polling_active(self) -> bool:
+        return self._enabled or self._whisper_enabled
 
     @property
     def log_path(self) -> Path:
@@ -252,19 +370,40 @@ class EELogRelicWatcher(QObject):
         if target == self._reader.path:
             return
         self._reader = EELogTailReader(target)
-        if self._enabled:
+        if self.is_polling_active:
             self._reader.reset_to_end()
+
+    def _sync_poll_timer(self, *, was_active: bool) -> None:
+        now_active = self.is_polling_active
+        if now_active and not was_active:
+            self._reader.reset_to_end()
+            self._poll_timer.start()
+        elif not now_active:
+            if self._poll_timer.isActive():
+                self._poll_timer.stop()
 
     def set_enabled(self, enabled: bool) -> None:
         want = bool(enabled)
         if want == self._enabled:
             return
+        was_active = self.is_polling_active
         self._enabled = want
-        if want:
-            self._reader.reset_to_end()
-            self._poll_timer.start()
-        else:
-            self.stop()
+        if not want:
+            if self._delay_timer.isActive():
+                self._delay_timer.stop()
+            self._pending_reason = ""
+            self._silence_until_ts = 0.0
+        self._sync_poll_timer(was_active=was_active)
+
+    def set_whisper_enabled(self, enabled: bool) -> None:
+        want = bool(enabled)
+        if want == self._whisper_enabled:
+            return
+        was_active = self.is_polling_active
+        self._whisper_enabled = want
+        if not want:
+            self._recent_whispers.clear()
+        self._sync_poll_timer(was_active=was_active)
 
     def notify_manual_capture(self) -> None:
         """Called when user manually presses F9 for Relic capture; lifts 20s auto-silence and prevents imminent duplicate auto-trigger."""
@@ -276,20 +415,42 @@ class EELogRelicWatcher(QObject):
 
     def stop(self) -> None:
         self._enabled = False
+        self._whisper_enabled = False
         if self._poll_timer.isActive():
             self._poll_timer.stop()
         if self._delay_timer.isActive():
             self._delay_timer.stop()
         self._pending_reason = ""
         self._silence_until_ts = 0.0
+        self._recent_whispers.clear()
 
     def _on_poll_tick(self) -> None:
-        if not self._enabled:
+        if not self.is_polling_active:
             return
         lines = self._reader.poll_new_lines()
         if not lines:
             return
         now = time.monotonic()
+
+        # 1. Whisper notifications (never blocked by Relic auto-capture silence!)
+        if self._whisper_enabled:
+            for ln in lines:
+                sender = parse_whisper_line(ln)
+                if sender:
+                    key = sender.lower()
+                    prev_ts = self._recent_whispers.get(key, 0.0)
+                    if (now - prev_ts) >= self._whisper_debounce_sec:
+                        self._recent_whispers[key] = now
+                        self.whisper_received.emit(sender, ln.strip()[:220])
+            # Trim stale debounce entries
+            if len(self._recent_whispers) > 64:
+                self._recent_whispers = {
+                    k: ts for k, ts in self._recent_whispers.items() if (now - ts) < 60.0
+                }
+
+        # 2. Void Relic reward choice auto-trigger
+        if not self._enabled:
+            return
         # Drain & discard log lines during post-success silence so stale lines never fire retroactively
         if now < self._silence_until_ts:
             return

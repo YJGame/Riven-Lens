@@ -433,3 +433,109 @@ class RivenOCREngine:
                 return fallback
 
         return primary
+
+
+def detect_riven_rank_dots(
+    bgr_image: Optional[np.ndarray],
+    ocr_boxes: Optional[Sequence[OCRBox]] = None,
+    ocr_image_height: int = 0,
+) -> Optional[int]:
+    """Detect lit blue/cyan rank pips (0..8) along the bottom edge of a Warframe Riven card.
+
+    Returns an integer in `0..8` ONLY when a clear bottom pip strip beneath the Mastery Rank
+    row is visible inside `bgr_image`; returns `None` safely if the crop cuts off the bottom bar
+    or lacks a clear pip strip.
+    """
+    if bgr_image is None or getattr(bgr_image, "size", 0) == 0:
+        return None
+    h, w = bgr_image.shape[:2]
+    if h < 120 or w < 100:
+        return None
+
+    # Locate the MR/reroll bar if OCR boxes are available so we sample strictly below it
+    strip_y0 = int(h * 0.87)
+    strip_y1 = int(h * 0.96)
+    strip_x0 = int(w * 0.24)
+    strip_x1 = int(w * 0.76)
+
+    if ocr_boxes and ocr_image_height > 0:
+        scale_y = float(h) / float(ocr_image_height)
+        mr_box: Optional[OCRBox] = None
+        for b in ocr_boxes:
+            t_low = (b.text or "").lower()
+            if any(k in t_low for k in ("段位", "mastery", "mr")):
+                mr_box = b
+                break
+        if mr_box is not None:
+            mr_y1 = int(round(mr_box.y_max * scale_y))
+            mr_h = max(8, int(round(mr_box.height * scale_y)))
+            if mr_y1 + int(mr_h * 1.1) > h:
+                # Bottom pip strip was cropped out below the MR row
+                return None
+            strip_y0 = max(0, mr_y1 + max(2, int(mr_h * 0.25)))
+            strip_y1 = min(h, mr_y1 + int(mr_h * 2.15))
+
+    if strip_y1 - strip_y0 < 6 or strip_x1 - strip_x0 < 40:
+        return None
+
+    strip = bgr_image[strip_y0:strip_y1, strip_x0:strip_x1]
+    hsv = cv2.cvtColor(strip, cv2.COLOR_BGR2HSV)
+    h_ch = hsv[:, :, 0]
+    s_ch = hsv[:, :, 1]
+    v_ch = hsv[:, :, 2]
+
+    # Lit Warframe rank pips are bright cyan/blue/white dots (H in cyan-blue 78..135 OR very bright low-sat core)
+    lit_mask = (
+        ((v_ch >= 185) & (h_ch >= 75) & (h_ch <= 135) & (s_ch >= 35))
+        | ((v_ch >= 235) & (s_ch <= 70))
+    ).astype(np.uint8) * 255
+
+    # Clean tiny 1px speckles while preserving small circular pips
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    lit_clean = cv2.morphologyEx(lit_mask, cv2.MORPH_OPEN, kernel)
+    num_labels, _labels, stats, centroids = cv2.connectedComponentsWithStats(lit_clean, connectivity=8)
+
+    strip_h = float(strip_y1 - strip_y0)
+    strip_w = float(strip_x1 - strip_x0)
+    max_dot_area = max(120.0, (strip_h * 0.65) ** 2)
+    min_dot_area = max(4.0, (strip_h * 0.08) ** 2)
+
+    dots: List[Tuple[float, float]] = []
+    for lbl_idx in range(1, num_labels):
+        area = float(stats[lbl_idx, cv2.CC_STAT_AREA])
+        bw = float(stats[lbl_idx, cv2.CC_STAT_WIDTH])
+        bh = float(stats[lbl_idx, cv2.CC_STAT_HEIGHT])
+        if not (min_dot_area <= area <= max_dot_area):
+            continue
+        aspect = bw / max(1.0, bh)
+        if not (0.45 <= aspect <= 2.3):
+            continue
+        cx, cy = float(centroids[lbl_idx][0]), float(centroids[lbl_idx][1])
+        dots.append((cx, cy))
+
+    if not dots:
+        return None
+
+    # Keep only horizontally aligned dots sitting on the dominant pip row
+    dots.sort(key=lambda pt: pt[1])
+    best_row: List[Tuple[float, float]] = []
+    y_tol = max(3.0, strip_h * 0.22)
+    for pt in dots:
+        row = [q for q in dots if abs(q[1] - pt[1]) <= y_tol]
+        if len(row) > len(best_row):
+            best_row = row
+
+    if not best_row or len(best_row) > 8:
+        return None
+
+    best_row.sort(key=lambda pt: pt[0])
+    # Verify spacing consistency when >= 3 dots are lit
+    if len(best_row) >= 3:
+        gaps = [best_row[i + 1][0] - best_row[i][0] for i in range(len(best_row) - 1)]
+        med_gap = float(np.median(gaps))
+        if med_gap < 3.0 or med_gap > strip_w * 0.22:
+            return None
+        if any(g < med_gap * 0.45 or g > med_gap * 2.1 for g in gaps):
+            return None
+
+    return int(len(best_row))

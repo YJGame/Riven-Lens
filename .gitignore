@@ -28,6 +28,7 @@ data/worldstate_cache.json
 data/worldstate_notified_alerts.json
 data/arbitration_cache.json
 data/weekly_vendor_claims.json
+data/worldstate_completed_tasks.json
 data/ocr_models/
 
 # Python / IDE / OS cache

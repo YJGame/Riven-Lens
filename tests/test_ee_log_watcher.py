@@ -18,6 +18,7 @@ from src.ee_log_watcher import (
     EELogTailReader,
     inspect_ee_log_status,
     is_relic_reward_trigger_line,
+    parse_whisper_line,
 )
 from src.settings_manager import (
     DEFAULT_EE_LOG_DELAY_MS,
@@ -40,14 +41,129 @@ class TestEELogWatcher(unittest.TestCase):
         self.assertTrue(is_relic_reward_trigger_line("123.456 Script [Info]: ProjectionRewardChoice.lua: Got rewards"))
         self.assertTrue(is_relic_reward_trigger_line("123.456 Net [Info]: Got rewards for void fissure"))
         self.assertTrue(
+            is_relic_reward_trigger_line("123.900 Script [Info]: ProjectionRewardChoice.lua: Pause countdown done")
+        )
+        # Mission entry preload, in-mission relic selector, countdown end, and teardown MUST NOT trigger
+        self.assertFalse(
+            is_relic_reward_trigger_line(
+                "18356.248 Sys [Info]: Resloader 0x00000194AD4003E0 (/Lotus/Interface/ProjectionRewardChoice.swf) starting"
+            )
+        )
+        self.assertFalse(
             is_relic_reward_trigger_line("123.456 Sys [Info]: Created /Lotus/Interface/ProjectionRewardChoice.swf")
         )
-        # Teardown / unrelated lines must NOT trigger
+        self.assertFalse(
+            is_relic_reward_trigger_line("10462.188 Script [Info]: ProjectionRewardChoice.lua: Selection countdown done")
+        )
+        self.assertFalse(
+            is_relic_reward_trigger_line("10318.023 Script [Info]: ProjectionRewardChoice.lua: Relic reward screen shut down")
+        )
         self.assertFalse(
             is_relic_reward_trigger_line("125.000 Sys [Info]: Unloading /Lotus/Interface/ProjectionRewardChoice.swf")
         )
         self.assertFalse(is_relic_reward_trigger_line("125.000 Sys [Info]: Destroy ProjectionRewardChoice.swf"))
         self.assertFalse(is_relic_reward_trigger_line("125.000 Game [Info]: Normal mission log line"))
+
+    def test_whisper_line_parsing_popup_snip_and_panel_layout(self) -> None:
+        import numpy as np
+        from PyQt6.QtCore import QRect
+        from src.companion_overlays import SnipPricePopupWindow, WhisperPopupWindow
+        from src.hotkey_manager import DynamicHotkeyManager
+        from src.region_calibrator import ScreenSnipOverlay
+        from src.relic_prices import PrimeItemPrice, PrimePriceStore
+
+        app = _ensure_qapp()
+
+        # 1. Whisper EE.log parsing + system channel exclusions
+        self.assertEqual(
+            parse_whisper_line("1743.266 Script [Info]: ChatRedux::AddTab: Adding tab with channel name: FTennoBuyer to index 6."),
+            "TennoBuyer",
+        )
+        self.assertEqual(
+            parse_whisper_line("1744.100 Script [Info]: ChatRedux::AddTab: Adding tab with channel name: FFaker\ue000 to index 7."),
+            "Faker",
+        )
+        self.assertIsNone(
+            parse_whisper_line("10.000 Script [Info]: ChatRedux::AddTab: Adding tab with channel name: R_ZH_AS to index 1.")
+        )
+        self.assertIsNone(
+            parse_whisper_line("10.000 Script [Info]: ChatRedux::AddTab: Adding tab with channel name: T_EN_NA to index 2.")
+        )
+        self.assertIsNone(
+            parse_whisper_line("10.000 Script [Info]: ChatRedux::AddTab: Adding tab with channel name: C64a1b2c3d4e5f67890123456 to index 3.")
+        )
+        self.assertIsNone(
+            parse_whisper_line("10.000 Script [Info]: ChatRedux::AddTab: Adding tab with channel name: Region to index 0.")
+        )
+
+        # 2. Whisper emits even when Relic auto-scan is disabled or silenced
+        with tempfile.TemporaryDirectory() as td:
+            log_file = Path(td) / "EE.log"
+            log_file.write_text("0.001 Boot\n", encoding="utf-8")
+            watcher = EELogRelicWatcher(log_file, poll_interval_ms=40, whisper_debounce_sec=1.0)
+            whispers = []
+            watcher.whisper_received.connect(lambda p, raw: whispers.append(p))
+            watcher.set_whisper_enabled(True)
+            watcher.silence_after_success(20.0)
+            with log_file.open("a", encoding="utf-8") as fh:
+                fh.write("20.000 Script [Info]: ChatRedux::AddTab: Adding tab with channel name: FMarketBuyer to index 6.\n")
+            loop = QEventLoop()
+            QTimer.singleShot(180, loop.quit)
+            loop.exec()
+            self.assertEqual(whispers, ["MarketBuyer"])
+            watcher.stop()
+
+        # 3. WhisperPopupWindow quick-copy commands
+        wpop = WhisperPopupWindow(lang="zh_CN")
+        wpop.show_whisper("MarketBuyer", timestamp_str="12:34:56")
+        self.assertEqual(wpop.current_player, "MarketBuyer")
+        wpop._copy_whisper_cmd()
+        self.assertEqual(QApplication.clipboard().text(), "/w MarketBuyer ")
+        wpop._copy_invite_cmd()
+        self.assertEqual(QApplication.clipboard().text(), "/invite MarketBuyer")
+        wpop.dismiss()
+
+        # 4. Manual snip region crop + Prime price/Ducat matching + SnipPricePopupWindow
+        dummy_frame = np.zeros((200, 300, 3), dtype=np.uint8)
+        snipper = ScreenSnipOverlay(dummy_frame, lang="zh_CN")
+        crop = snipper.crop_for_logical_rect(QRect(10, 10, 80, 50))
+        self.assertIsNotNone(crop)
+        self.assertGreater(crop.shape[0], 0)
+        self.assertGreater(crop.shape[1], 0)
+        snipper.close()
+
+        with tempfile.TemporaryDirectory() as td_pp:
+            store = PrimePriceStore(cache_path=Path(td_pp) / "prime_prices.json")
+            store.items = [
+                PrimeItemPrice("1", "glaive_prime_blueprint", "战刃 Prime 蓝图", "Glaive Prime Blueprint", 95.0, 100, 10, True),
+                PrimeItemPrice("2", "wisp_prime_chassis", "Wisp Prime 机体", "Wisp Prime Chassis", 28.0, 45, 20, False),
+            ]
+            store._rebuild_indices()
+            matches = store.match_snip_ocr([], ["战刃 Prime 蓝图", "Wisp Prime 机体"])
+            self.assertEqual(len(matches), 2)
+            self.assertEqual(matches[0].plat_price, 95.0)
+            self.assertEqual(matches[0].ducats, 100)
+            spop = SnipPricePopupWindow(lang="zh_CN")
+            spop.show_results(matches, anchor_rect=QRect(100, 120, 200, 80), elapsed_ms=35.0)
+            self.assertEqual(spop.item_count, 2)
+            self.assertIn("123", spop._footer_lbl.text())
+            self.assertIn("145", spop._footer_lbl.text())
+            spop.dismiss()
+
+        # 5. Snip hotkey dispatch + admin/preview moved inside Settings & Control tab
+        hkm = DynamicHotkeyManager()
+        fired = []
+        hkm.snip_price_triggered.connect(fired.append)
+        self.assertTrue(hkm.dispatch_action_name("snip_price", "UnitTest"))
+        self.assertEqual(fired, ["UnitTest"])
+
+        panel = RivenControlPanel(UserSettings(), initial_ui_lang="zh_CN", is_admin=False)
+        self.assertIs(panel._admin_banner.parentWidget(), panel._scroll_content)
+        self.assertIs(panel._env_bar.parentWidget(), panel._scroll_content)
+        self.assertEqual(panel._inp_hk_snip_price.text(), "Alt+X")
+        self.assertTrue(panel._chk_whisper_popup.isChecked())
+        panel.close()
+        app.processEvents()
 
     def test_tail_reader_ignores_history_reads_appends_and_handles_truncation(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -341,6 +457,116 @@ class TestEELogWatcher(unittest.TestCase):
         al_dlg = WorldstateAlertDialog({"enabled": False}, lang="zh_CN", font_px=18)
         self.assertIn("font-size: 17px;", al_dlg.styleSheet())
         al_dlg.close()
+
+    def test_snip_price_under_text_badges_and_persistent_esc_close(self) -> None:
+        from PyQt6.QtCore import QRect
+        from src.companion_overlays import SnipPricePopupWindow
+        from src.relic_prices import PrimeItemPrice, PrimePriceStore
+
+        _ensure_qapp()
+        with tempfile.TemporaryDirectory() as td:
+            store = PrimePriceStore(cache_path=Path(td) / "prime_prices.json")
+            store.items = [
+                PrimeItemPrice(
+                    item_id="1",
+                    slug="rhino_prime_blueprint",
+                    en_name="Rhino Prime Blueprint",
+                    zh_name="Rhino Prime 蓝图",
+                    plat_price=45.0,
+                    ducats=45,
+                    vaulted=True,
+                ),
+                PrimeItemPrice(
+                    item_id="2",
+                    slug="wisp_prime_chassis_blueprint",
+                    en_name="Wisp Prime Chassis Blueprint",
+                    zh_name="Wisp Prime 机体蓝图",
+                    plat_price=18.0,
+                    ducats=100,
+                    vaulted=False,
+                ),
+            ]
+            store._rebuild_indices()
+
+            # Simulate a 2-column warehouse grid screenshot (600x300)
+            boxes = [
+                {"text": "Rhino Prime 蓝图", "bbox": [[30, 120], [220, 120], [220, 145], [30, 145]]},
+                {"text": "Wisp Prime 机体蓝图", "bbox": [[330, 120], [540, 120], [540, 145], [330, 145]]},
+            ]
+            lines = ["Rhino Prime 蓝图", "Wisp Prime 机体蓝图"]
+            matches = store.match_snip_ocr(boxes, lines, image_width=600, image_height=300)
+            self.assertEqual(len(matches), 2)
+            for m in matches:
+                self.assertIsNotNone(m.box_norm_rect)
+                x0_r, y0_r, x1_r, y1_r = m.box_norm_rect
+                self.assertGreater(x1_r, x0_r)
+                self.assertGreater(y1_r, y0_r)
+
+            # SnipPricePopupWindow places compact Plat+Ducat badges underneath each text box
+            # and has NO auto-hide timer (stays open until ESC / hide_popup())
+            popup = SnipPricePopupWindow(lang="zh_CN")
+            anchor = QRect(100, 100, 600, 300)
+            popup.show_results(matches, anchor_rect=anchor, elapsed_ms=35.0)
+            self.assertTrue(popup.isVisible())
+            # 1 top ESC-hint pill + 2 per-item price badges
+            self.assertEqual(len(popup._badge_widgets), 3)
+            self.assertFalse(hasattr(popup, "_auto_hide_timer"))
+            # Each price badge must sit below the text bottom (global y1 = 100 + 145 = 245)
+            from PyQt6.QtWidgets import QLabel as _QLabel
+
+            all_badge_txts = []
+            for badge in popup._badge_widgets[1:]:
+                global_top = popup.geometry().top() + badge.geometry().top()
+                self.assertGreaterEqual(global_top, 240)
+                badge_txt = " ".join(lbl.text() for lbl in badge.findChildren(_QLabel))
+                all_badge_txts.append(badge_txt)
+            joined_badges = " ".join(all_badge_txts)
+            self.assertIn("45", joined_badges)
+            self.assertIn("18", joined_badges)
+            self.assertIn("100", joined_badges)
+            popup.dismiss()
+            self.assertFalse(popup.isVisible())
+            popup.close()
+
+    def test_snip_multi_prime_box_presplit_and_single_cjk_wrap_recovery(self) -> None:
+        from src.relic_prices import PrimeItemPrice, PrimePriceStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = PrimePriceStore(cache_path=Path(tmp) / "prime_prices.json")
+            store.load_records_in_memory(
+                [
+                    PrimeItemPrice(
+                        item_id="z1",
+                        slug="zephyr_prime_blueprint",
+                        zh_name="Zephyr Prime 蓝图",
+                        en_name="Zephyr Prime Blueprint",
+                        plat_price=43.0,
+                        ducats=100,
+                        vaulted=True,
+                    ),
+                    PrimeItemPrice(
+                        item_id="z2",
+                        slug="zephyr_prime_neuroptics_blueprint",
+                        zh_name="Zephyr Prime 头部神经光元 蓝图",
+                        en_name="Zephyr Prime Neuroptics Blueprint",
+                        plat_price=8.0,
+                        ducats=15,
+                        vaulted=True,
+                    ),
+                ]
+            )
+            # Simulate RapidOCR gluing two adjacent cards into one wide box + single-char '图' wrap
+            boxes = [
+                {"text": "Zephyr Prime 蓝·Zephyr Prime头", "bbox": [[919, 217], [1469, 217], [1469, 259], [919, 259]]},
+                {"text": "图", "bbox": [[1043, 253], [1079, 253], [1079, 281], [1043, 281]]},
+                {"text": "部神经光元蓝图", "bbox": [[1230, 250], [1464, 250], [1464, 283], [1230, 283]]},
+            ]
+            matches = store.match_snip_ocr(boxes, [], image_width=1800, image_height=960)
+            self.assertEqual(len(matches), 2)
+            names = [m.matched_zh for m in matches]
+            self.assertEqual(names, ["Zephyr Prime 蓝图", "Zephyr Prime 头部神经光元 蓝图"])
+            # Both share the same aligned row bottom below the wrapped '图' / '部神经光元蓝图'
+            self.assertAlmostEqual(matches[0].box_norm_rect[3], matches[1].box_norm_rect[3], places=3)
 
 
 if __name__ == "__main__":

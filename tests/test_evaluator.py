@@ -234,6 +234,75 @@ class TestRivenEvaluator(unittest.TestCase):
         self.assertAlmostEqual(mm["重击准备速度"].min_value, 121.2, places=1)
         self.assertAlmostEqual(mm["重击准备速度"].max_value, 148.1, places=1)
 
+    def test_riven_rank_scales_stat_bounds_from_drain_and_ratio_fallback(self) -> None:
+        """Unranked/partial-rank Rivens must scale theoretical min/max bounds by (rank + 1) / 9."""
+        # 1. Rank 0 via top-right drain '10V' (scale = 1/9):
+        #    3+1 rifle at dispo 1.20: CC rank 8 mid = 150 * 0.9375 * 1.2 = 168.75 -> rank 0 mid = 18.75 [16.9 ~ 20.6]
+        r0 = self.parser.parse([
+            "10V",
+            "托里德 Crita-acrican",
+            "+19.8% 暴击几率",
+            "+15.6% 暴击伤害",
+            "+11.8% 多重射击",
+            "-6.5% 变焦",
+            "段位 14 O 0",
+        ])
+        self.assertEqual(r0.drain, 10)
+        self.assertEqual(r0.mod_rank, 0)
+        ev0 = self.evaluator.evaluate(r0, weapon_class_override="rifle")
+        self.assertEqual(ev0.mod_rank, 0)
+        self.assertEqual(ev0.rank_source, "drain")
+        s0 = {se.stat_name: se for se in ev0.stat_evaluations}
+        self.assertAlmostEqual(s0["暴击几率"].min_value, 16.9, places=1)
+        self.assertAlmostEqual(s0["暴击几率"].max_value, 20.6, places=1)
+        self.assertGreater(s0["暴击几率"].roll_pct, 70.0)
+        self.assertIn(s0["暴击几率"].grade, ("S", "A"))
+
+        # 2. Rank 4 via drain '14-' (scale = 5/9):
+        #    CC rank 4 mid = 168.75 * 5/9 = 93.75 [84.4 ~ 103.1]
+        r4 = self.parser.parse([
+            "14-",
+            "托里德 Crita-acrican",
+            "+98.0% 暴击几率",
+            "+78.0% 暴击伤害",
+            "+58.0% 多重射击",
+            "-34.0% 变焦",
+            "段位 14 O 3",
+        ])
+        self.assertEqual(r4.mod_rank, 4)
+        ev4 = self.evaluator.evaluate(r4, weapon_class_override="rifle")
+        self.assertEqual(ev4.mod_rank, 4)
+        s4 = {se.stat_name: se for se in ev4.stat_evaluations}
+        self.assertAlmostEqual(s4["暴击几率"].min_value, 84.4, places=1)
+        self.assertAlmostEqual(s4["暴击几率"].max_value, 103.1, places=1)
+
+        # 3. Missing drain on Rank 0 Riven -> stat-ratio fallback infers Rank 0 accurately!
+        r0_nodrain = self.parser.parse([
+            "托里德 Crita-acrican",
+            "+19.5% 暴击几率",
+            "+15.2% 暴击伤害",
+            "+11.4% 多重射击",
+            "-6.6% 变焦",
+            "段位 14 O 0",
+        ])
+        self.assertIsNone(r0_nodrain.drain)
+        ev0_fb = self.evaluator.evaluate(r0_nodrain, weapon_class_override="rifle")
+        self.assertEqual(ev0_fb.mod_rank, 0)
+        self.assertEqual(ev0_fb.rank_source, "inferred")
+
+        # 4. Misread low drain '10' on a clearly Maxed (Rank 8) card -> sanity check rejects bad drain & keeps Rank 8!
+        r8_bad_drain = self.parser.parse([
+            "10",
+            "托里德 Crita-acrican",
+            "+175.0% 暴击几率",
+            "+138.0% 暴击伤害",
+            "+104.0% 多重射击",
+            "-56.0% 变焦",
+            "段位 14 O 12",
+        ])
+        ev8_safe = self.evaluator.evaluate(r8_bad_drain, weapon_class_override="rifle")
+        self.assertEqual(ev8_safe.mod_rank, 8)
+
 
 if __name__ == "__main__":
     unittest.main()

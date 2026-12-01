@@ -13,15 +13,18 @@ from __future__ import annotations
 import ctypes
 import html
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
+    QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -2105,3 +2108,663 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
 
         self.apply_position()
         self.force_topmost()
+
+
+class WhisperPopupWindow(QWidget):
+    """Non-focus-stealing topmost floating popup when a Warframe private whisper arrives.
+
+    Anchored cleanly at the bottom-right corner above the taskbar with 1-click copy buttons
+    for `/w <Player>` and `/invite <Player>`, auto-dismissing after 10s (paused on hover).
+    """
+
+    def __init__(
+        self,
+        *,
+        lang: str = "zh_CN",
+        font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
+        theme_colors: Optional[Dict[str, str]] = None,
+        auto_hide_ms: int = 10000,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._lang = lang if lang in SUPPORTED_LANGS else "zh_CN"
+        self._font_size_px = clamp_overlay_font_size(font_size_px)
+        self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._auto_hide_ms = max(2000, int(auto_hide_ms))
+        self._current_player: str = ""
+        self._current_time_str: str = ""
+        self._hovered: bool = False
+
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+            | Qt.WindowType.WindowDoesNotAcceptFocus
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+
+        self._hide_timer = QTimer(self)
+        self._hide_timer.setSingleShot(True)
+        self._hide_timer.timeout.connect(self._on_auto_hide_timeout)
+
+        self._build_ui()
+        self._apply_theme()
+
+    @property
+    def current_player(self) -> str:
+        return self._current_player
+
+    def _build_ui(self) -> None:
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(6, 6, 6, 6)
+        self._card = QFrame()
+        self._card.setObjectName("WhisperPopupCard")
+        lay = QVBoxLayout(self._card)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(7)
+
+        hdr = QHBoxLayout()
+        hdr.setSpacing(8)
+        self._badge_lbl = QLabel("")
+        self._badge_lbl.setObjectName("WhisperBadge")
+        hdr.addWidget(self._badge_lbl)
+
+        self._time_lbl = QLabel("")
+        self._time_lbl.setObjectName("WhisperTime")
+        hdr.addWidget(self._time_lbl)
+        hdr.addStretch(1)
+
+        self._btn_close = QPushButton("✕")
+        self._btn_close.setObjectName("WhisperCloseBtn")
+        self._btn_close.setFixedSize(22, 22)
+        self._btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_close.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_close.clicked.connect(self.dismiss)
+        hdr.addWidget(self._btn_close)
+        lay.addLayout(hdr)
+
+        self._player_lbl = QLabel("")
+        self._player_lbl.setObjectName("WhisperPlayer")
+        self._player_lbl.setWordWrap(True)
+        lay.addWidget(self._player_lbl)
+
+        self._hint_lbl = QLabel("")
+        self._hint_lbl.setObjectName("WhisperHint")
+        self._hint_lbl.setWordWrap(True)
+        lay.addWidget(self._hint_lbl)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(6)
+        self._btn_copy_w = QPushButton("")
+        self._btn_copy_w.setObjectName("WhisperActionBtn")
+        self._btn_copy_w.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_copy_w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_copy_w.clicked.connect(self._copy_whisper_cmd)
+        btn_row.addWidget(self._btn_copy_w, stretch=1)
+
+        self._btn_copy_inv = QPushButton("")
+        self._btn_copy_inv.setObjectName("WhisperActionBtn")
+        self._btn_copy_inv.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_copy_inv.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_copy_inv.clicked.connect(self._copy_invite_cmd)
+        btn_row.addWidget(self._btn_copy_inv, stretch=1)
+        lay.addLayout(btn_row)
+
+        outer.addWidget(self._card)
+
+    def _apply_theme(self) -> None:
+        bg = hex_to_rgba(self._theme_colors["bg"], 244)
+        border = self._theme_colors["border"]
+        accent = self._theme_colors["accent"]
+        text = self._theme_colors["text"]
+        fam = _ui_font_family(self._lang)
+        base_px = self._font_size_px
+        meta_px = max(10, base_px - 1)
+        scale = base_px / float(DEFAULT_OVERLAY_FONT_PX)
+        min_w = max(290, int(round(320 * scale)))
+        max_w = max(min_w + 40, int(round(410 * scale)))
+        self._card.setMinimumWidth(min_w)
+        self._card.setMaximumWidth(max_w)
+
+        self._card.setStyleSheet(
+            f"""
+            QFrame#WhisperPopupCard {{
+                background-color: {bg};
+                border: 2px solid {accent};
+                border-radius: 12px;
+            }}
+            QLabel#WhisperBadge {{
+                background-color: {accent};
+                color: #0B0F19;
+                border-radius: 5px;
+                padding: 2px 8px;
+                font-weight: bold;
+            }}
+            QLabel#WhisperTime {{
+                color: #94A3B8;
+                background: transparent;
+            }}
+            QLabel#WhisperPlayer {{
+                color: {text};
+                background: transparent;
+            }}
+            QLabel#WhisperHint {{
+                color: #CBD5E1;
+                background: transparent;
+            }}
+            QPushButton#WhisperActionBtn {{
+                background-color: rgba(255, 255, 255, 16);
+                color: {text};
+                border: 1px solid {border};
+                border-radius: 6px;
+                padding: 4px 10px;
+                font-weight: 600;
+            }}
+            QPushButton#WhisperActionBtn:hover {{
+                background-color: {border};
+                color: #FFFFFF;
+            }}
+            QPushButton#WhisperCloseBtn {{
+                background: transparent;
+                color: #94A3B8;
+                border: none;
+                font-weight: bold;
+            }}
+            QPushButton#WhisperCloseBtn:hover {{
+                color: #FFFFFF;
+            }}
+            """
+        )
+        self._badge_lbl.setFont(_make_px_font(fam, meta_px, QFont.Weight.Bold))
+        self._time_lbl.setFont(_make_px_font("Consolas", meta_px))
+        self._player_lbl.setFont(_make_px_font(fam, base_px + 2, QFont.Weight.Bold))
+        self._hint_lbl.setFont(_make_px_font(fam, meta_px))
+        self._btn_copy_w.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
+        self._btn_copy_inv.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
+
+    def _refresh_labels(self) -> None:
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        self._badge_lbl.setText("💬 收到私聊" if is_zh else "💬 Incoming Whisper")
+        self._time_lbl.setText(self._current_time_str)
+        self._player_lbl.setText(self._current_player or "-")
+        self._hint_lbl.setText(
+            "玩家向你发起了游戏内私聊，点击下方快捷复制指令："
+            if is_zh
+            else "A player opened a private chat with you. Quick-copy commands:"
+        )
+        self._btn_copy_w.setText("📋 复制 /w 玩家" if is_zh else "📋 Copy /w")
+        self._btn_copy_inv.setText("📨 复制 /invite" if is_zh else "📨 Copy /invite")
+
+    def set_theme_colors(self, colors: Dict[str, str]) -> None:
+        self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, colors)
+        self._apply_theme()
+
+    def set_font_size(self, px: int) -> None:
+        self._font_size_px = clamp_overlay_font_size(px)
+        self._apply_theme()
+        if self.isVisible():
+            self._position_bottom_right()
+
+    def set_language(self, lang: str) -> None:
+        if lang in SUPPORTED_LANGS:
+            self._lang = lang
+            self._apply_theme()
+            self._refresh_labels()
+            if self.isVisible():
+                self._position_bottom_right()
+
+    def show_whisper(self, player_name: str, *, timestamp_str: Optional[str] = None) -> None:
+        self._current_player = (player_name or "").strip()
+        if not self._current_player:
+            return
+        self._current_time_str = timestamp_str or datetime.now().strftime("%H:%M:%S")
+        self._apply_theme()
+        self._refresh_labels()
+        self.adjustSize()
+        self._position_bottom_right()
+        self.show()
+        self.raise_()
+        if sys.platform == "win32":
+            try:
+                hwnd = int(self.winId())
+                ctypes.windll.user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
+            except Exception:
+                pass
+        if not self._hovered:
+            self._hide_timer.start(self._auto_hide_ms)
+
+    def _position_bottom_right(self) -> None:
+        self.adjustSize()
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            return
+        geo = screen.availableGeometry()
+        margin = 18
+        x = max(geo.left() + 8, geo.right() - self.width() - margin)
+        y = max(geo.top() + 8, geo.bottom() - self.height() - margin)
+        self.move(x, y)
+
+    def _copy_to_clipboard(self, text: str, btn: QPushButton) -> None:
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(text)
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        btn.setText("✓ 已复制" if is_zh else "✓ Copied")
+        QTimer.singleShot(1400, self._refresh_labels)
+
+    def _copy_whisper_cmd(self) -> None:
+        if self._current_player:
+            self._copy_to_clipboard(f"/w {self._current_player} ", self._btn_copy_w)
+
+    def _copy_invite_cmd(self) -> None:
+        if self._current_player:
+            self._copy_to_clipboard(f"/invite {self._current_player}", self._btn_copy_inv)
+
+    def _on_auto_hide_timeout(self) -> None:
+        if not self._hovered:
+            self.hide()
+
+    def dismiss(self) -> None:
+        self._hide_timer.stop()
+        self.hide()
+
+    def enterEvent(self, event: QEvent) -> None:  # noqa: N802
+        self._hovered = True
+        self._hide_timer.stop()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event: QEvent) -> None:  # noqa: N802
+        self._hovered = False
+        if self.isVisible():
+            self._hide_timer.start(min(4000, self._auto_hide_ms))
+        super().leaveEvent(event)
+
+
+class SnipPricePopupWindow(QWidget):
+    """Persistent click-through floating HUD displaying Platinum & Ducat prices directly below each item's text.
+
+    Stays visible indefinitely until dismissed via `ESC` (no auto-hide timer).
+    When OCR bounding boxes (`box_norm_rect`) are available, each item's compact price badge
+    is anchored directly underneath that item's text on screen; otherwise falls back to a
+    compact card directly below the snipped rectangle.
+    """
+
+    def __init__(
+        self,
+        *,
+        lang: str = "zh_CN",
+        font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
+        theme_colors: Optional[Dict[str, str]] = None,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._lang = lang if lang in SUPPORTED_LANGS else "zh_CN"
+        self._font_size_px = clamp_overlay_font_size(font_size_px)
+        self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._last_matches: List[object] = []
+        self._last_anchor_rect: Optional[QRect] = None
+        self._last_elapsed_ms: float = 0.0
+        self._badge_widgets: List[QWidget] = []
+        self._loading_spinner: Optional[WorkingSpinnerWidget] = None
+        self._footer_lbl = QLabel("")
+        self._footer_lbl.hide()
+
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+            | Qt.WindowType.WindowDoesNotAcceptFocus
+            | Qt.WindowType.WindowTransparentForInput
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+    @property
+    def item_count(self) -> int:
+        return len(self._last_matches)
+
+    @property
+    def badge_widgets(self) -> List[QWidget]:
+        return list(self._badge_widgets)
+
+    def _clear_children(self) -> None:
+        if self._loading_spinner is not None:
+            self._loading_spinner.stop()
+            self._loading_spinner = None
+        for w in self._badge_widgets:
+            w.hide()
+            w.setParent(None)
+            w.deleteLater()
+        self._badge_widgets.clear()
+
+    def _make_price_badge(
+        self,
+        m: object,
+        *,
+        multi: bool,
+        include_name: bool = False,
+    ) -> QFrame:
+        bg = hex_to_rgba(self._theme_colors["bg"], 236)
+        border = self._theme_colors["border"]
+        text = self._theme_colors["text"]
+        fam = _ui_font_family(self._lang)
+        base_px = self._font_size_px
+        icon_sz = max(13, base_px + 1)
+
+        rank = int(getattr(m, "recommend_rank", 0) or 0)
+        is_forma = bool(getattr(m, "is_forma", False))
+        is_vaulted = bool(getattr(m, "is_vaulted", False))
+        plat = getattr(m, "plat_price", None)
+        duc = int(getattr(m, "ducats", 0) or 0)
+
+        bd_col = "#F5C542" if (multi and rank == 1) else ("#CBD5E1" if (multi and rank == 2) else border)
+        bd_w = "1.8px" if (multi and rank in (1, 2)) else "1.2px"
+
+        badge = QFrame(self)
+        badge.setObjectName("SnipPriceBadge")
+        badge.setStyleSheet(
+            f"""
+            QFrame#SnipPriceBadge {{
+                background-color: {bg};
+                border: {bd_w} solid {bd_col};
+                border-radius: 7px;
+            }}
+            QLabel {{
+                color: {text};
+                background: transparent;
+                border: none;
+            }}
+            """
+        )
+        rl = QHBoxLayout(badge)
+        rl.setContentsMargins(7, 3, 7, 3)
+        rl.setSpacing(5)
+
+        if multi and rank in (1, 2):
+            rl.addWidget(make_relic_rank_icon_label(rank, max(14, base_px + 2)))
+
+        if include_name:
+            disp = m.display_name(self._lang) if hasattr(m, "display_name") else str(m)
+            nm_lbl = QLabel(disp)
+            nm_lbl.setObjectName("SnipItemName")
+            nm_lbl.setFont(_make_px_font(fam, max(10, base_px - 1), QFont.Weight.DemiBold))
+            rl.addWidget(nm_lbl)
+
+        if not is_forma and plat is not None:
+            p_str = f"{int(round(plat))}"
+            p_col = "#F5C542" if (multi and rank == 1) else "#38BDF8"
+        else:
+            p_str = "-"
+            p_col = "#94A3B8"
+        p_lbl = QLabel(p_str)
+        p_lbl.setObjectName("SnipPlatLabel")
+        p_lbl.setFont(_make_px_font("Consolas", base_px, QFont.Weight.Bold))
+        p_lbl.setStyleSheet(f"color: {p_col}; background: transparent; border: none;")
+        rl.addWidget(p_lbl)
+        rl.addWidget(make_currency_icon_label("platinum", icon_sz))
+
+        sep = QLabel("|")
+        sep.setFont(_make_px_font("Consolas", max(10, base_px - 1)))
+        sep.setStyleSheet("color: #475569; background: transparent; border: none;")
+        rl.addWidget(sep)
+
+        if not is_forma and duc > 0:
+            d_str = f"{duc}"
+            d_col = "#FDE68A" if getattr(m, "is_best_ducats", False) else "#CBD5E1"
+        else:
+            d_str = "-"
+            d_col = "#94A3B8"
+        d_lbl = QLabel(d_str)
+        d_lbl.setObjectName("SnipDucatLabel")
+        d_lbl.setFont(_make_px_font("Consolas", max(10, base_px - 1), QFont.Weight.Bold))
+        d_lbl.setStyleSheet(f"color: {d_col}; background: transparent; border: none;")
+        rl.addWidget(d_lbl)
+        rl.addWidget(make_currency_icon_label("ducats", icon_sz))
+
+        if not is_forma and is_vaulted:
+            rl.addWidget(make_vaulted_chest_label(max(14, base_px + 2)))
+
+        badge.adjustSize()
+        return badge
+
+    def _make_hint_pill(self, text_str: str, *, is_error: bool = False) -> QFrame:
+        bg = hex_to_rgba(self._theme_colors["bg"], 236)
+        accent = "#FCA5A5" if is_error else self._theme_colors["accent"]
+        fam = _ui_font_family(self._lang)
+        meta_px = max(10, self._font_size_px - 1)
+        pill = QFrame(self)
+        pill.setObjectName("SnipHintPill")
+        pill.setStyleSheet(
+            f"""
+            QFrame#SnipHintPill {{
+                background-color: {bg};
+                border: 1.4px solid {accent};
+                border-radius: 7px;
+            }}
+            QLabel {{
+                color: {accent};
+                background: transparent;
+                border: none;
+            }}
+            """
+        )
+        pl = QHBoxLayout(pill)
+        pl.setContentsMargins(10, 4, 10, 4)
+        pl.setSpacing(6)
+        lbl = QLabel(text_str)
+        lbl.setFont(_make_px_font(fam, meta_px, QFont.Weight.Bold))
+        pl.addWidget(lbl)
+        pill.adjustSize()
+        return pill
+
+    def _setup_canvas_for_anchor(self, anchor_rect: Optional[QRect]) -> Tuple[QRect, int, int]:
+        screen = QApplication.primaryScreen()
+        geo = screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
+        if anchor_rect is not None and anchor_rect.isValid():
+            ar = QRect(anchor_rect)
+        else:
+            ar = QRect(geo.left() + 200, geo.top() + 140, 480, 260)
+
+        pad_l, pad_r, pad_t, pad_b = 64, 64, 42, 96
+        canvas = QRect(
+            max(geo.left(), ar.left() - pad_l),
+            max(geo.top(), ar.top() - pad_t),
+            min(geo.right(), ar.right() + pad_r) - max(geo.left(), ar.left() - pad_l) + 1,
+            min(geo.bottom(), ar.bottom() + pad_b) - max(geo.top(), ar.top() - pad_t) + 1,
+        )
+        canvas = canvas.intersected(geo)
+        self.setGeometry(canvas)
+        return ar, ar.left() - canvas.left(), ar.top() - canvas.top()
+
+    def set_theme_colors(self, colors: Dict[str, str]) -> None:
+        self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, colors)
+        if self.isVisible() and self._last_matches is not None:
+            self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
+
+    def set_font_size(self, px: int) -> None:
+        self._font_size_px = clamp_overlay_font_size(px)
+        if self.isVisible() and self._last_matches is not None:
+            self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
+
+    def set_language(self, lang: str) -> None:
+        if lang in SUPPORTED_LANGS:
+            self._lang = lang
+            if self.isVisible() and self._last_matches is not None:
+                self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
+
+    def show_loading(self, anchor_rect: Optional[QRect] = None) -> None:
+        self._last_anchor_rect = QRect(anchor_rect) if isinstance(anchor_rect, QRect) else None
+        self._clear_children()
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        ar, ox, oy = self._setup_canvas_for_anchor(self._last_anchor_rect)
+
+        bg = hex_to_rgba(self._theme_colors["bg"], 238)
+        border = self._theme_colors["border"]
+        fam = _ui_font_family(self._lang)
+        pill = QFrame(self)
+        pill.setObjectName("SnipLoadingPill")
+        pill.setStyleSheet(
+            f"QFrame#SnipLoadingPill {{ background-color: {bg}; border: 1.5px solid {border}; border-radius: 8px; }}"
+        )
+        rl = QHBoxLayout(pill)
+        rl.setContentsMargins(10, 6, 10, 6)
+        rl.setSpacing(8)
+        spinner = WorkingSpinnerWidget(size_px=max(16, self._font_size_px + 5))
+        self._loading_spinner = spinner
+        rl.addWidget(spinner)
+        lbl = QLabel("正在识别白金与杜卡价格..." if is_zh else "Recognizing Platinum & Ducat prices...")
+        lbl.setFont(_make_px_font(fam, self._font_size_px, QFont.Weight.DemiBold))
+        lbl.setStyleSheet("color: #F8FAFC; background: transparent; border: none;")
+        rl.addWidget(lbl)
+        pill.adjustSize()
+        px = max(4, min(self.width() - pill.width() - 4, ox + (ar.width() - pill.width()) // 2))
+        py = max(4, min(self.height() - pill.height() - 4, oy + (ar.height() - pill.height()) // 2))
+        pill.move(px, py)
+        pill.show()
+        self._badge_widgets.append(pill)
+        spinner.start()
+        self._present_topmost()
+
+    def show_results(
+        self,
+        matches: Sequence[object],
+        *,
+        anchor_rect: Optional[QRect] = None,
+        elapsed_ms: float = 0.0,
+    ) -> None:
+        self._last_matches = list(matches)
+        if isinstance(anchor_rect, QRect):
+            self._last_anchor_rect = QRect(anchor_rect)
+        self._last_elapsed_ms = float(elapsed_ms or 0.0)
+        self._clear_children()
+
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        ar, ox, oy = self._setup_canvas_for_anchor(self._last_anchor_rect)
+
+        total_plat = 0.0
+        total_ducats = 0
+        for m in self._last_matches:
+            if not getattr(m, "is_forma", False):
+                p = getattr(m, "plat_price", None)
+                if p is not None and p > 0:
+                    total_plat += float(p)
+                d = int(getattr(m, "ducats", 0) or 0)
+                if d > 0:
+                    total_ducats += d
+
+        if len(self._last_matches) >= 2 and (total_plat > 0 or total_ducats > 0):
+            self._footer_lbl.setText(
+                f"合计：{int(round(total_plat))} 白金 · {total_ducats} 杜卡"
+                if is_zh
+                else f"Total: {int(round(total_plat))} Plat · {total_ducats} Ducats"
+            )
+        else:
+            self._footer_lbl.setText("")
+
+        if not self._last_matches:
+            pill = self._make_hint_pill(
+                "🔍 未匹配到 Prime 物品 · 按 ESC 关闭" if is_zh else "🔍 No Prime item matched · Press ESC to close",
+                is_error=False,
+            )
+            px = max(4, min(self.width() - pill.width() - 4, ox + (ar.width() - pill.width()) // 2))
+            py = max(4, min(self.height() - pill.height() - 4, oy + ar.height() + 4))
+            pill.move(px, py)
+            pill.show()
+            self._badge_widgets.append(pill)
+            self._present_topmost()
+            return
+
+        # Compact top hint pill reminding user ESC closes this persistent HUD
+        sum_part = f" · {self._footer_lbl.text()}" if self._footer_lbl.text() else ""
+        hdr_txt = (
+            f"🔍 仓库查价 ({len(self._last_matches)} 项{sum_part}) · 按 ESC 关闭"
+            if is_zh
+            else f"🔍 Inventory Prices ({len(self._last_matches)}{sum_part}) · ESC to close"
+        )
+        hdr_pill = self._make_hint_pill(hdr_txt)
+        hx = max(4, min(self.width() - hdr_pill.width() - 4, ox + (ar.width() - hdr_pill.width()) // 2))
+        hy = max(2, oy - hdr_pill.height() - 6)
+        hdr_pill.move(hx, hy)
+        hdr_pill.show()
+        self._badge_widgets.append(hdr_pill)
+
+        multi = len(self._last_matches) >= 2
+        placed_rects: List[QRect] = [hdr_pill.geometry()]
+        fallback_items: List[object] = []
+
+        for m in self._last_matches:
+            bnr = getattr(m, "box_norm_rect", None)
+            if isinstance(bnr, (tuple, list)) and len(bnr) == 4:
+                rx0, ry0, rx1, ry1 = (float(v) for v in bnr)
+                badge = self._make_price_badge(m, multi=multi, include_name=False)
+                bw, bh = badge.width(), badge.height()
+                cx = ox + int(round(((rx0 + rx1) * 0.5) * ar.width()))
+                text_bottom = oy + int(round(ry1 * ar.height()))
+                bx = max(4, min(self.width() - bw - 4, cx - bw // 2))
+                by = max(4, min(self.height() - bh - 4, text_bottom + 3))
+                # Nudge vertically if overlapping an already-placed badge
+                cand = QRect(bx, by, bw, bh)
+                for _ in range(4):
+                    if not any(cand.intersects(pr) for pr in placed_rects):
+                        break
+                    by = min(self.height() - bh - 4, by + bh + 3)
+                    cand = QRect(bx, by, bw, bh)
+                badge.move(bx, by)
+                badge.show()
+                self._badge_widgets.append(badge)
+                placed_rects.append(badge.geometry())
+            else:
+                fallback_items.append(m)
+
+        # Fallback: items without OCR bboxes stack neatly right below the snipped rectangle
+        cur_y = min(self.height() - 32, oy + ar.height() + 4)
+        for m in fallback_items:
+            badge = self._make_price_badge(m, multi=multi, include_name=True)
+            bw, bh = badge.width(), badge.height()
+            bx = max(4, min(self.width() - bw - 4, ox + (ar.width() - bw) // 2))
+            if cur_y + bh > self.height() - 4:
+                self.resize(self.width(), cur_y + bh + 8)
+            badge.move(bx, cur_y)
+            badge.show()
+            self._badge_widgets.append(badge)
+            cur_y += bh + 4
+
+        self._present_topmost()
+
+    def show_error(self, message: str, *, anchor_rect: Optional[QRect] = None) -> None:
+        self._last_matches = []
+        if isinstance(anchor_rect, QRect):
+            self._last_anchor_rect = QRect(anchor_rect)
+        self._clear_children()
+        ar, ox, oy = self._setup_canvas_for_anchor(self._last_anchor_rect)
+        pill = self._make_hint_pill(f"⚠ {message} · ESC", is_error=True)
+        px = max(4, min(self.width() - pill.width() - 4, ox + (ar.width() - pill.width()) // 2))
+        py = max(4, min(self.height() - pill.height() - 4, oy + ar.height() + 4))
+        pill.move(px, py)
+        pill.show()
+        self._badge_widgets.append(pill)
+        self._present_topmost()
+
+    def _present_topmost(self) -> None:
+        self.show()
+        self.raise_()
+        if sys.platform == "win32":
+            try:
+                hwnd = int(self.winId())
+                GWL_EXSTYLE = -20
+                WS_EX_LAYERED = 0x00080000
+                WS_EX_TRANSPARENT = 0x00000020
+                WS_EX_NOACTIVATE = 0x08000000
+                cur = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+                ctypes.windll.user32.SetWindowLongW(
+                    hwnd, GWL_EXSTYLE, cur | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
+                )
+                ctypes.windll.user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
+            except Exception:
+                pass
+
+    def dismiss(self) -> None:
+        self._clear_children()
+        self.hide()

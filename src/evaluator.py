@@ -943,6 +943,8 @@ class RivenEvaluation:
     weapon_class_cn: str = "步枪"
     disposition: float = FIXED_GLOBAL_DISPOSITION
     disposition_source: str = "fixed_1.2"
+    mod_rank: int = 8  # 0..8 Riven upgrade rank (scales stat bounds by (mod_rank + 1) / 9)
+    rank_source: str = "default"  # "explicit" | "drain" | "dots" | "inferred" | "default"
     combo_pattern: str = ""
     overall_roll_pct: Optional[float] = None
     overall_grade: str = "?"
@@ -976,6 +978,8 @@ class RivenEvaluation:
             "weapon_class_cn": self.weapon_class_cn,
             "disposition": round(self.disposition, 2),
             "disposition_source": self.disposition_source,
+            "mod_rank": int(self.mod_rank),
+            "rank_source": self.rank_source,
             "combo_pattern": self.combo_pattern,
             "overall_roll_pct": round(self.overall_roll_pct, 1)
             if self.overall_roll_pct is not None
@@ -1591,6 +1595,76 @@ class RivenEvaluator:
             return "B"
         return "B"
 
+    def _resolve_riven_rank(
+        self,
+        riven: RivenData,
+        weapon_class: str,
+        db_disposition: float,
+        db_source: str,
+        pos_mult: float,
+        neg_mult: float,
+    ) -> Tuple[int, str]:
+        """Resolve Riven upgrade rank (0..8) from explicit rank, drain (10..18), visual dots, or stat ratios.
+
+        In Warframe, every unveiled Riven Mod has rank `r` in `0..8`, base drain `10 + r`,
+        and every stat scales linearly by `(r + 1) / 9.0` relative to max rank (8/8).
+        """
+        base_table = self.base_stats.get(weapon_class, self.base_stats["rifle"])
+        has_known_db_disp = db_source not in ("default", "estimated") and 0.45 <= db_disposition <= 1.65
+        ref_disp = db_disposition if has_known_db_disp else FIXED_GLOBAL_DISPOSITION
+
+        ratios_r8: List[float] = []
+        for s in riven.stats:
+            if s.is_hybrid:
+                continue
+            base_val = base_table.get(s.stat_name)
+            if not base_val:
+                continue
+            mult = neg_mult if s.is_negative else pos_mult
+            if mult <= 0:
+                continue
+            obs_mag = self._stat_magnitude(s)
+            denom = base_val * mult * ref_disp
+            if denom > 0 and obs_mag > 0:
+                ratios_r8.append(obs_mag / denom)
+
+        med_r8 = statistics.median(ratios_r8) if ratios_r8 else None
+
+        def _is_rank_plausible(cand_rank: int) -> bool:
+            if med_r8 is None:
+                return True
+            scale = (cand_rank + 1) / 9.0
+            rel = med_r8 / scale
+            if has_known_db_disp:
+                # Allow weapon variant disposition spread (e.g. Prime vs Base) around db_disp
+                return 0.38 <= rel <= 2.35
+            return 0.30 <= rel <= 3.10
+
+        # 1. Explicit rank / drain-derived rank / visual dot rank attached to RivenData
+        if riven.mod_rank is not None and 0 <= int(riven.mod_rank) <= 8:
+            cand = int(riven.mod_rank)
+            if _is_rank_plausible(cand):
+                src = "drain" if (riven.drain is not None and riven.drain == 10 + cand) else "explicit"
+                return cand, src
+
+        # 2. Drain in 10..18 directly maps to rank = drain - 10
+        if riven.drain is not None and 10 <= int(riven.drain) <= 18:
+            cand = int(riven.drain) - 10
+            if _is_rank_plausible(cand):
+                return cand, "drain"
+
+        # 3. Stat-magnitude fallback when drain/dots are absent or failed sanity check
+        if med_r8 is not None:
+            # Conservative threshold so low-disposition maxed weapons (0.50 dispo) never get misclassified as low rank
+            low_thresh = 0.76 if has_known_db_disp else 0.36
+            if med_r8 < low_thresh:
+                best_r = min(range(9), key=lambda r: abs(med_r8 - ((r + 1) / 9.0)))
+                expected_scale = (best_r + 1) / 9.0
+                if best_r < 8 and abs(med_r8 - expected_scale) / expected_scale <= 0.32:
+                    return best_r, "inferred"
+
+        return 8, "default"
+
     def _evaluate_single_stat(
         self,
         stat: RivenStat,
@@ -1600,6 +1674,7 @@ class RivenEvaluator:
         neg_mult: float,
         is_inverted_god_neg: bool = False,
         all_stats: Sequence[RivenStat] = (),
+        mod_rank: int = 8,
     ) -> StatEvaluation:
         base_table = self.base_stats.get(weapon_class, self.base_stats["rifle"])
         base_val = base_table.get(stat.stat_name)
@@ -1647,7 +1722,9 @@ class RivenEvaluator:
                 (pair_meta or {}).get("scale_factor", self.default_hybrid_scale)
             )
 
-        mid_mag = base_val * mult * disposition * hybrid_scale
+        rank_clamped = max(0, min(8, int(mod_rank)))
+        rank_scale = (rank_clamped + 1) / 9.0
+        mid_mag = base_val * mult * disposition * hybrid_scale * rank_scale
         min_mag = mid_mag * 0.90
         max_mag = mid_mag * 1.10
         obs_mag = self._stat_magnitude(stat)
@@ -1698,7 +1775,7 @@ class RivenEvaluator:
                 missing_base_range=False,
             )
 
-        digits = 2 if base_val < 10 else 1
+        digits = 2 if (base_val * rank_scale) < 10 else 1
         disp_min = round(min_mag, digits)
         disp_mid = round(mid_mag, digits)
         disp_max = round(max_mag, digits)
@@ -1896,6 +1973,16 @@ class RivenEvaluator:
         disposition = FIXED_GLOBAL_DISPOSITION
         source = "fixed_1.2"
 
+        # Resolve Riven upgrade rank (0..8) from explicit rank / drain (10..18) / dots / stat ratios
+        mod_rank, rank_source = self._resolve_riven_rank(
+            riven,
+            w_class,
+            _db_disp,
+            _source,
+            pos_mult,
+            neg_mult,
+        )
+
         final_weapon = canon_weapon or riven.weapon_name
         weapon_slug = self.resolve_wm_slug(final_weapon)
 
@@ -1913,6 +2000,7 @@ class RivenEvaluator:
                 neg_mult,
                 is_inverted_god_neg=(s.is_negative and s.stat_name in inv_neg_set),
                 all_stats=riven.stats,
+                mod_rank=mod_rank,
             )
             for s in riven.stats
         ]
@@ -2071,6 +2159,8 @@ class RivenEvaluator:
             weapon_class_cn=WEAPON_CLASS_CN.get(w_class, w_class),
             disposition=disposition,
             disposition_source=source,
+            mod_rank=mod_rank,
+            rank_source=rank_source,
             combo_pattern=combo_pattern,
             overall_roll_pct=overall_roll_pct,
             overall_grade=overall_grade,

@@ -13,6 +13,7 @@
     "unknown_weapon": "Unknown Weapon",
     "disposition": "Dispo",
     "mastery_rank": "MR",
+    "mod_rank": "Rank",
     "rerolls": "Rolls",
     "avg_roll": "Avg",
     "range_prefix": "Range",
@@ -151,6 +152,7 @@
     "hk_wm_label": "Scan / WM Price",
     "hk_hide_label": "Hide Overlay",
     "hk_open_panel_label": "Open Settings",
+    "hk_snip_price_label": "Snip Region Price",
     "hk_lock_label": "Lock Hotkeys",
     "hk_export_label": "Riven Screenshot",
     "wfsim_open_btn": "🚀 Open in WFSim (wfsim.app)",
@@ -227,6 +229,9 @@
     "relic_auto_delay_600": "0.6s (Fast)",
     "relic_auto_delay_1000": "1.0s (Default)",
     "relic_auto_delay_1400": "1.4s (Safe)",
+    "whisper_popup_chk": "Whisper Popup Notification (Read-only EE.log)",
+    "whisper_popup_tip": "Shows a non-focus-stealing bottom-right popup when another player whispers you in-game, with 1-click /w and /invite copy.",
+    "whisper_test_btn": "Test Whisper",
     "ee_log_dialog_title": "Auto-Scan Relics · EE.log Check",
     "ee_log_found_msg": "✓ Warframe log file detected:\n{path}\n\nLast modified: {modified} (~{age} min ago)\nVoid Relic rewards will auto-scan after the settle delay (with 1 automatic retry if missed) while F9 remains available as backup.",
     "ee_log_missing_msg": "⚠ Default EE.log not found:\n{path}\n\nPlease launch Warframe once or click Browse EE.log to locate it manually.\n(Manual F9 Relic scan remains fully available.)",
@@ -313,7 +318,8 @@
     "latest_update_download_btn": "Download",
     "tab_settings": "⚙ Settings & Control",
     "tab_worldstate": "🌌 Live Worldstate",
-    "tab_arbitration": "⚖ Arbitration"
+    "tab_arbitration": "⚖ Arbitration",
+    "tab_manual": "📖 User Manual"
   },
   "weapon_classes": {
     "rifle": "Rifle",

@@ -221,6 +221,14 @@ class SmartFocusWatcher:
     def last_title(self) -> str:
         return self._last_title
 
+    def is_warframe_focused(self) -> bool:
+        """Return True when the Warframe game client is currently the foreground window."""
+        if not self._is_supported():
+            return False
+        title = self._title_provider() or ""
+        self._last_title = title
+        return is_warframe_game_title(title)
+
     def set_enabled(self, enabled: bool) -> str:
         """Enable or disable focus-based auto-hide; returns `'restore'` if overlays should reappear."""
         self._enabled = bool(enabled)

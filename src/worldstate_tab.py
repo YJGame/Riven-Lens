@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from PyQt6.QtCore import QMimeData, QPoint, QPointF, QRectF, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QDrag, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtGui import QBrush, QColor, QConicalGradient, QDrag, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -89,10 +89,17 @@ from src.worldstate_client import (
     parse_worldstate_payload,
 )
 from src.weekly_vendors import (
+    DEFAULT_TASK_COMPLETIONS_FILENAME,
     ValenceShopRotation,
     WeeklyVendorClaimStore,
+    WorldstateTaskCompletionStore,
     build_weekly_vendor_items,
     compute_next_weekly_reset_utc,
+    current_weekly_reset_key,
+    get_incarnon_popularity_tier,
+    get_warframe_farm_tier,
+    rank_circuit_incarnons,
+    rank_circuit_warframes,
     localize_calendar_season,
 )
 
@@ -216,9 +223,6 @@ class FactionIconWidget(QWidget):
         self._size = max(16, int(size_px))
         self.setFixedSize(self._size, self._size)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        tip = localize_faction(self._faction_raw, lang) or self._faction_raw
-        if tip:
-            self.setToolTip(tip)
 
     def paintEvent(self, _event: Any) -> None:  # noqa: N802
         painter = QPainter(self)
@@ -318,8 +322,6 @@ class CycleStateIconWidget(QWidget):
         self._size = max(22, int(size_px))
         self.setFixedSize(self._size, self._size)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        if tooltip_text:
-            self.setToolTip(tooltip_text)
 
     @classmethod
     def accent_color_for_state(cls, state_raw: str) -> str:
@@ -535,6 +537,60 @@ class WorldstateAlertDialog(QDialog):
         return out
 
 
+class RainbowBorderFrame(QFrame):
+    """Animated flowing rainbow-gradient border frame for 60% max-valence weapons & T0 Incarnons.
+
+    Animation timer runs ONLY while visible and stops automatically on hideEvent (0% idle CPU).
+    """
+
+    def __init__(self, *, radius: float = 7.0, border_width: float = 2.4, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._radius = float(radius)
+        self._border_width = float(border_width)
+        self._angle: float = 0.0
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self._anim_timer = QTimer(self)
+        self._anim_timer.setInterval(55)
+        self._anim_timer.timeout.connect(self._advance_angle)
+
+    def _advance_angle(self) -> None:
+        self._angle = (self._angle + 8.0) % 360.0
+        self.update()
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802
+        super().showEvent(event)
+        if not self._anim_timer.isActive():
+            self._anim_timer.start()
+
+    def hideEvent(self, event: Any) -> None:  # noqa: N802
+        if self._anim_timer.isActive():
+            self._anim_timer.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, _event: Any) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = QRectF(self.rect()).adjusted(
+            self._border_width * 0.5,
+            self._border_width * 0.5,
+            -self._border_width * 0.5,
+            -self._border_width * 0.5,
+        )
+        # Subtle iridescent dark fill so text stays super readable
+        painter.setBrush(QColor(255, 255, 255, 16))
+        grad = QConicalGradient(r.center(), self._angle)
+        grad.setColorAt(0.00, QColor("#FF4D6D"))
+        grad.setColorAt(0.17, QColor("#FFB703"))
+        grad.setColorAt(0.33, QColor("#4ADE80"))
+        grad.setColorAt(0.50, QColor("#38BDF8"))
+        grad.setColorAt(0.67, QColor("#A855F7"))
+        grad.setColorAt(0.83, QColor("#F472B6"))
+        grad.setColorAt(1.00, QColor("#FF4D6D"))
+        painter.setPen(QPen(QBrush(grad), self._border_width))
+        painter.drawRoundedRect(r, self._radius, self._radius)
+        painter.end()
+
+
 class _DraggableSubTabButton(QPushButton):
     """Checkable sub-tab pill that supports mouse press-and-drag reordering."""
 
@@ -685,15 +741,18 @@ class WorldstateTabWidget(QWidget):
                     self._alerts_prefs[k] = bool(initial_alerts[k])
         alert_state_path: Optional[Path] = None
         weekly_claims_path: Optional[Path] = None
+        task_completions_path: Optional[Path] = None
         if self._auto_fetch:
             from src.data_updater import get_data_dir
 
             alert_state_path = get_data_dir() / "worldstate_notified_alerts.json"
             weekly_claims_path = get_data_dir() / "weekly_vendor_claims.json"
+            task_completions_path = get_data_dir() / DEFAULT_TASK_COMPLETIONS_FILENAME
         self._alert_evaluator = WorldstateAlertEvaluator(state_path=alert_state_path)
         self._weekly_claims = WeeklyVendorClaimStore(path=weekly_claims_path)
+        self._task_completions = WorldstateTaskCompletionStore(path=task_completions_path)
         self._show_claimed_vendors: bool = False
-        self._descendia_floors_expanded: bool = False
+        self._show_completed_groups: Set[str] = set()
         self._pending_scroll_restore: Optional[int] = None
 
         # Fissure filters (restored from persisted settings; fast_only removed)
@@ -769,6 +828,113 @@ class WorldstateTabWidget(QWidget):
     def weekly_claims_store(self) -> WeeklyVendorClaimStore:
         return self._weekly_claims
 
+    @property
+    def task_completions_store(self) -> WorldstateTaskCompletionStore:
+        return self._task_completions
+
+    @staticmethod
+    def _build_task_key(prefix: str, item_id: str, expiry_utc: Optional[datetime] = None) -> str:
+        exp_part = expiry_utc.astimezone(timezone.utc).strftime("%Y%m%d%H%M") if expiry_utc is not None else ""
+        ident = (item_id or "").strip()
+        if ident and exp_part:
+            return f"{prefix}:{ident}:{exp_part}"
+        return f"{prefix}:{ident or exp_part or current_weekly_reset_key()}"
+
+    def _on_mark_task_completed(
+        self,
+        task_key: str,
+        expiry_utc: Optional[datetime] = None,
+        *,
+        collapse_section_key: str = "",
+    ) -> None:
+        self._task_completions.mark_completed(
+            task_key,
+            expiry_utc=expiry_utc,
+            now=self._aligned_now_utc(),
+        )
+        if collapse_section_key:
+            self._collapsed_sections.add(collapse_section_key)
+            self._emit_state_changed()
+        self._render_current_view()
+
+    def _on_unmark_task_completed(
+        self,
+        task_key: str,
+        *,
+        expand_section_key: str = "",
+    ) -> None:
+        self._task_completions.unmark_completed(task_key)
+        if expand_section_key:
+            self._collapsed_sections.discard(expand_section_key)
+            self._emit_state_changed()
+        self._render_current_view()
+
+    def _on_toggle_show_completed_group(self, group_key: str) -> None:
+        if group_key in self._show_completed_groups:
+            self._show_completed_groups.discard(group_key)
+        else:
+            self._show_completed_groups.add(group_key)
+        self._render_current_view()
+
+    def _make_task_complete_btn(
+        self,
+        task_key: str,
+        *,
+        is_done: bool,
+        expiry_utc: Optional[datetime] = None,
+        section_key: str = "",
+    ) -> QPushButton:
+        lang = self._lang
+        btn = QPushButton(_t(lang, "↩ 恢复", "↩ Undo") if is_done else _t(lang, "✓ 完成", "✓ Done"))
+        btn.setObjectName("SecondaryBtn")
+        btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setProperty("task_complete_key", task_key)
+        if is_done:
+            btn.clicked.connect(
+                lambda _c=False, tk=task_key, sk=section_key: self._on_unmark_task_completed(
+                    tk, expand_section_key=sk
+                )
+            )
+        else:
+            btn.clicked.connect(
+                lambda _c=False, tk=task_key, exp=expiry_utc, sk=section_key: self._on_mark_task_completed(
+                    tk, exp, collapse_section_key=sk
+                )
+            )
+        return btn
+
+    def _make_completed_toggle_bar(self, group_key: str, completed_count: int) -> QFrame:
+        lang = self._lang
+        shown = group_key in self._show_completed_groups
+        card, lay = self._make_card()
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        hint = QLabel(
+            _t(
+                lang,
+                f"已标记完成 {completed_count} 项（重置或过期后自动恢复）",
+                f"{completed_count} completed (auto-resets on expiry)",
+            )
+        )
+        hint.setObjectName("WsCardMeta")
+        row.addWidget(hint, stretch=1)
+        btn = QPushButton(
+            _t(
+                lang,
+                f"{'🙈 隐藏已完成' if shown else '👁 显示已完成'} ({completed_count})",
+                f"{'🙈 Hide Done' if shown else '👁 Show Done'} ({completed_count})",
+            )
+        )
+        btn.setObjectName("SecondaryBtn")
+        btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setProperty("completed_toggle_group", group_key)
+        btn.clicked.connect(lambda _c=False, gk=group_key: self._on_toggle_show_completed_group(gk))
+        row.addWidget(btn)
+        lay.addLayout(row)
+        return card
+
     def _on_claim_weekly_vendor(self, item_id: str) -> None:
         self._weekly_claims.mark_claimed(item_id)
         self._render_current_view()
@@ -784,10 +950,6 @@ class WorldstateTabWidget(QWidget):
     def _on_reset_weekly_claims(self) -> None:
         self._weekly_claims.reset_week()
         self._show_claimed_vendors = False
-        self._render_current_view()
-
-    def _on_toggle_descendia_floors(self) -> None:
-        self._descendia_floors_expanded = not self._descendia_floors_expanded
         self._render_current_view()
 
     def _emit_state_changed(self) -> None:
@@ -1814,7 +1976,6 @@ class WorldstateTabWidget(QWidget):
         ic.setFixedSize(pm.width(), pm.height())
         ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ic.setStyleSheet("background: transparent; border: none;")
-        ic.setToolTip(tip)
         return ic
 
     @staticmethod
@@ -1927,7 +2088,6 @@ class WorldstateTabWidget(QWidget):
         ) -> QWidget:
             box = QWidget()
             box.setStyleSheet("background: transparent; border: none;")
-            box.setToolTip(raw)
             row = QHBoxLayout(box)
             row.setContentsMargins(0, 0, 0, 0)
             row.setSpacing(5)
@@ -2058,7 +2218,6 @@ class WorldstateTabWidget(QWidget):
 
         box = QWidget()
         box.setStyleSheet("background: transparent; border: none;")
-        box.setToolTip(raw)
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
@@ -2100,10 +2259,25 @@ class WorldstateTabWidget(QWidget):
         *,
         object_name: str = "WsCardTitle",
         centered: bool = True,
+        tier_border: str = "",
     ) -> QFrame:
-        """Wrap an individual reward or option inside a clean centered bordered box (with item icons)."""
-        box = QFrame()
+        """Wrap an individual reward or option inside a clean centered bordered box (with optional tier border)."""
+        tb = (tier_border or "").strip().lower()
+        if tb == "rainbow":
+            box: QFrame = RainbowBorderFrame(radius=7.0, border_width=2.4)
+        else:
+            box = QFrame()
         box.setObjectName("WsRewardBox")
+        if tb:
+            box.setProperty("tier_border", tb)
+        tier_css_map = {
+            "gold": "QFrame#WsRewardBox { background-color: rgba(245, 197, 66, 20); border: 2px solid #F5C542; border-radius: 7px; }",
+            "silver": "QFrame#WsRewardBox { background-color: rgba(203, 213, 225, 15); border: 2px solid #CBD5E1; border-radius: 7px; }",
+            "bronze": "QFrame#WsRewardBox { background-color: rgba(205, 127, 50, 18); border: 2px solid #CD7F32; border-radius: 7px; }",
+            "gray": "QFrame#WsRewardBox { background-color: rgba(100, 116, 139, 14); border: 1.5px solid #64748B; border-radius: 7px; }",
+        }
+        if tb in tier_css_map:
+            box.setStyleSheet(tier_css_map[tb])
         lay = QHBoxLayout(box)
         lay.setContentsMargins(8, 5, 8, 5)
         lay.setSpacing(4)
@@ -2262,14 +2436,26 @@ class WorldstateTabWidget(QWidget):
             _build_cycles,
         )
 
-        # Collapsible Pinned High-Value Rare Invasions / Alerts
-        rare_invs = [
+        # Collapsible Pinned High-Value Rare Invasions / Alerts (hide completed)
+        done_ids = self._task_completions.completed_ids(now=now_utc)
+        claimed_ids = self._weekly_claims.claimed_ids(week_key=current_weekly_reset_key(now_utc))
+
+        active_invs = [
             iv for iv in snap.invasions
+            if self._build_task_key("invasion", f"{iv.node}:{iv.desc}:{iv.attacker_reward}:{iv.defender_reward}") not in done_ids
+        ]
+        active_alerts = [
+            al for al in snap.alerts
+            if not is_expired(al.expiry_utc, now=now_utc)
+            and self._build_task_key("alert", f"{al.node}:{al.description}:{al.reward}", al.expiry_utc) not in done_ids
+        ]
+        rare_invs = [
+            iv for iv in active_invs
             if is_high_value_reward(iv.attacker_reward) or is_high_value_reward(iv.defender_reward)
         ]
         rare_alerts = [
-            al for al in snap.alerts
-            if not is_expired(al.expiry_utc, now=now_utc) and is_high_value_reward(al.reward)
+            al for al in active_alerts
+            if is_high_value_reward(al.reward)
         ]
         if rare_invs or rare_alerts:
             def _build_pinned() -> None:
@@ -2360,18 +2546,34 @@ class WorldstateTabWidget(QWidget):
                 _build_baro_quick,
             )
 
-        # Collapsible Steel Path Weekly & Darvo Daily Deal
-        if snap.steel_path or snap.daily_deals:
+        # Collapsible Steel Path Weekly & Darvo Daily Deal (hide if claimed/completed)
+        show_sp = bool(snap.steel_path) and ("teshin_featured" not in claimed_ids)
+        active_deals = [
+            dd for dd in snap.daily_deals
+            if self._build_task_key("darvo", dd.item, dd.expiry_utc) not in done_ids
+        ]
+        show_darvo = bool(active_deals)
+        if show_sp or show_darvo:
             def _build_sp_deal() -> None:
                 dual_grid = QGridLayout()
                 dual_grid.setSpacing(8)
                 col_idx = 0
-                if snap.steel_path:
+                if show_sp and snap.steel_path:
                     sp = snap.steel_path
                     c_sp, l_sp = self._make_card()
+                    sp_hdr = QHBoxLayout()
+                    sp_hdr.setSpacing(6)
                     t_sp = QLabel(_t(lang, "⚔ 泰辛钢铁精华周常", "⚔ Teshin Steel Path Weekly"))
                     t_sp.setObjectName("WsCardTitle")
-                    l_sp.addWidget(t_sp)
+                    sp_hdr.addWidget(t_sp, stretch=1)
+                    btn_sp_claim = QPushButton(_t(lang, "✓ 已兑换", "✓ Claimed"))
+                    btn_sp_claim.setObjectName("SecondaryBtn")
+                    btn_sp_claim.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_sp_claim.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_sp_claim.setProperty("weekly_item_id", "teshin_featured")
+                    btn_sp_claim.clicked.connect(lambda _c=False: self._on_claim_weekly_vendor("teshin_featured"))
+                    sp_hdr.addWidget(btn_sp_claim)
+                    l_sp.addLayout(sp_hdr)
                     sp_name = localize_item_name(sp.reward_name, lang)
                     v_sp = QLabel(
                         _t(lang, f"{sp_name}（{sp.cost} 钢铁精华）", f"{sp_name} ({sp.cost} Essence)")
@@ -2382,13 +2584,18 @@ class WorldstateTabWidget(QWidget):
                     l_sp.addWidget(self._make_countdown_label(sp.expiry_utc, zh_prefix="剩余：", en_prefix="Left: "))
                     dual_grid.addWidget(c_sp, 0, col_idx)
                     col_idx += 1
-                if snap.daily_deals:
-                    dd = snap.daily_deals[0]
+                if show_darvo and active_deals:
+                    dd = active_deals[0]
+                    dd_key = self._build_task_key("darvo", dd.item, dd.expiry_utc)
                     rem = max(0, dd.total - dd.sold)
                     c_dd, l_dd = self._make_card()
+                    dd_hdr = QHBoxLayout()
+                    dd_hdr.setSpacing(6)
                     t_dd = QLabel(_t(lang, f"🏷 Darvo 特惠 (-{dd.discount}%)", f"🏷 Darvo Deal (-{dd.discount}%)"))
                     t_dd.setObjectName("WsCardTitle")
-                    l_dd.addWidget(t_dd)
+                    dd_hdr.addWidget(t_dd, stretch=1)
+                    dd_hdr.addWidget(self._make_task_complete_btn(dd_key, is_done=False, expiry_utc=dd.expiry_utc))
+                    l_dd.addLayout(dd_hdr)
                     dd_name = localize_item_name(dd.item, lang)
                     v_dd = QLabel(
                         _t(
@@ -2410,14 +2617,14 @@ class WorldstateTabWidget(QWidget):
                 _build_sp_deal,
             )
 
-        # Collapsible Clickable Quick-Jump Overview Rows
-        def _build_summary() -> None:
-            live_fissures = [f for f in snap.fissures if not is_expired(f.expiry_utc, now=now_utc)]
-            live_alerts = [al for al in snap.alerts if not is_expired(al.expiry_utc, now=now_utc)]
-            live_events = [ev for ev in snap.events if not is_expired(ev.expiry_utc, now=now_utc)]
-            sp_fissures = sum(1 for f in live_fissures if f.is_hard)
+        # Collapsible Clickable Quick-Jump Overview Rows (hide completed/claimed items)
+        live_fissures = [f for f in snap.fissures if not is_expired(f.expiry_utc, now=now_utc)]
+        live_events = [ev for ev in snap.events if not is_expired(ev.expiry_utc, now=now_utc)]
+        sp_fissures = sum(1 for f in live_fissures if f.is_hard)
 
-            jump_items: List[Tuple[str, str]] = [
+        jump_items: List[Tuple[str, str]] = []
+        if live_fissures:
+            jump_items.append(
                 (
                     "fissures",
                     _t(
@@ -2425,54 +2632,82 @@ class WorldstateTabWidget(QWidget):
                         f"🌀 虚空裂缝：{len(live_fissures)} 个活跃（含钢铁之路 {sp_fissures} 个）  →",
                         f"🌀 Void Fissures: {len(live_fissures)} active ({sp_fissures} Steel Path)  →",
                     ),
-                ),
+                )
+            )
+        if active_invs or active_alerts or live_events:
+            jump_items.append(
                 (
                     "invasions",
                     _t(
                         lang,
-                        f"🚨 入侵 / 警报 / 活动：{len(snap.invasions)} 入侵（{len(rare_invs)} 稀有）· {len(live_alerts)} 警报 · {len(live_events)} 活动  →",
-                        f"🚨 Invasions / Alerts / Events: {len(snap.invasions)} invasions ({len(rare_invs)} rare) · {len(live_alerts)} alerts · {len(live_events)} events  →",
+                        f"🚨 入侵 / 警报 / 活动：{len(active_invs)} 入侵（{len(rare_invs)} 稀有）· {len(active_alerts)} 警报 · {len(live_events)} 活动  →",
+                        f"🚨 Invasions / Alerts / Events: {len(active_invs)} invasions ({len(rare_invs)} rare) · {len(active_alerts)} alerts · {len(live_events)} events  →",
                     ),
-                ),
-            ]
-            if snap.sortie or snap.archon_hunt or snap.archimedeas or snap.circuit or snap.descendia or snap.calendar:
-                parts = []
-                if snap.sortie:
+                )
+            )
+
+        if snap.sortie or snap.archon_hunt or snap.archimedeas or snap.circuit or snap.calendar:
+            parts: List[str] = []
+            if snap.sortie:
+                s_key = self._build_task_key("sortie", snap.sortie.boss, snap.sortie.expiry_utc)
+                if s_key not in done_ids:
                     parts.append(_t(lang, f"突击：{localize_boss(snap.sortie.boss, lang)}", f"Sortie: {snap.sortie.boss}"))
-                if snap.archon_hunt:
+            if snap.archon_hunt:
+                a_key = self._build_task_key("archon", snap.archon_hunt.boss, snap.archon_hunt.expiry_utc)
+                if a_key not in done_ids:
                     parts.append(_t(lang, f"执刑官：{localize_boss(snap.archon_hunt.boss, lang)}", f"Archon: {snap.archon_hunt.boss}"))
-                if snap.circuit:
+            if snap.circuit:
+                c_exp = snap.circuit.expiry_utc or compute_next_weekly_reset_utc(now_utc)
+                c_key = self._build_task_key("circuit", current_weekly_reset_key(now_utc), c_exp)
+                if c_key not in done_ids:
                     parts.append(_t(lang, "无尽回廊", "Circuit"))
-                if snap.descendia:
-                    parts.append(_t(lang, "沉沦之地", "Descendia"))
-                if snap.calendar:
+            if snap.calendar:
+                cal_exp = snap.calendar.expiry_utc or compute_next_weekly_reset_utc(now_utc)
+                cal_ident = f"{snap.calendar.season}_{snap.calendar.year_iteration}"
+                cal_key = self._build_task_key("calendar", cal_ident, cal_exp)
+                if cal_key not in done_ids:
                     parts.append(_t(lang, "1999日历", "1999 Calendar"))
-                if snap.archimedeas:
-                    parts.append(_t(lang, f"科研：{len(snap.archimedeas)} 项", f"Archimedea: {len(snap.archimedeas)}"))
+            if snap.archimedeas:
+                rem_arch = [
+                    ar for ar in snap.archimedeas
+                    if self._build_task_key("archimedea", ar.kind, ar.expiry_utc) not in done_ids
+                ]
+                if rem_arch:
+                    parts.append(_t(lang, f"科研：{len(rem_arch)} 项", f"Archimedea: {len(rem_arch)}"))
+            if parts:
                 jump_items.append(("sortie", "⚔ " + "  ·  ".join(parts) + "  →"))
-            if snap.nightwave:
+
+        if snap.nightwave:
+            rem_nw = [
+                ch for ch in (snap.nightwave.challenges or [])
+                if self._build_task_key("nightwave", ch.title, ch.expiry_utc) not in done_ids
+            ]
+            if rem_nw:
                 jump_items.append(
                     (
                         "nightwave",
                         _t(
                             lang,
-                            f"📻 午夜电波与赏金：{len(snap.nightwave.challenges)} 项挑战 · {len(snap.syndicates)} 个赏金枢纽  →",
-                            f"📻 Nightwave & Bounties: {len(snap.nightwave.challenges)} challenges · {len(snap.syndicates)} hubs  →",
+                            f"📻 午夜电波与赏金：{len(rem_nw)} 项待完成 · {len(snap.syndicates)} 个赏金枢纽  →",
+                            f"📻 Nightwave & Bounties: {len(rem_nw)} remaining · {len(snap.syndicates)} hubs  →",
                         ),
                     )
                 )
-            for target_view, text_lbl in jump_items:
-                jb = QPushButton(text_lbl)
-                jb.setObjectName("WsJumpRow")
-                jb.setCursor(Qt.CursorShape.PointingHandCursor)
-                jb.clicked.connect(lambda _c=False, tv=target_view: self.set_subview(tv))
-                self._body_lay.addWidget(jb)
 
-        self._add_collapsible_section(
-            "ov_summary",
-            _t(lang, "📌 当前活跃轮换速览（点击直达）", "📌 Active Rotations (Click to Jump)"),
-            _build_summary,
-        )
+        if jump_items:
+            def _build_summary() -> None:
+                for target_view, text_lbl in jump_items:
+                    jb = QPushButton(text_lbl)
+                    jb.setObjectName("WsJumpRow")
+                    jb.setCursor(Qt.CursorShape.PointingHandCursor)
+                    jb.clicked.connect(lambda _c=False, tv=target_view: self.set_subview(tv))
+                    self._body_lay.addWidget(jb)
+
+            self._add_collapsible_section(
+                "ov_summary",
+                _t(lang, "📌 当前活跃轮换速览（点击直达）", "📌 Active Rotations (Click to Jump)"),
+                _build_summary,
+            )
 
     # 2. Void Fissures (No fast-run option; collapsible filter panel + multi-select planets & missions + faction icons)
     def _render_fissures(self, snap: WorldstateSnapshot) -> None:
@@ -2791,6 +3026,19 @@ class WorldstateTabWidget(QWidget):
     # 3. Sortie & Archon Hunt (Collapsible + Faction Icon + Full Boss/Modifier Translation)
     def _render_sortie_and_archon(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
+        now_utc = self._aligned_now_utc()
+        done_ids = self._task_completions.completed_ids(now=now_utc)
+        done_tag = _t(lang, " · ✓ 已完成", " · ✓ Done")
+
+        # Collect (is_done, section_key, title, builder) so completed Daily/Weekly sections sort to the bottom
+        sections_to_add: List[Tuple[bool, str, str, Any]] = []
+
+        sortie_key = (
+            self._build_task_key("sortie", snap.sortie.boss, snap.sortie.expiry_utc)
+            if snap.sortie
+            else ""
+        )
+        sortie_done = bool(sortie_key and sortie_key in done_ids)
 
         def _build_sortie() -> None:
             if snap.sortie:
@@ -2798,38 +3046,81 @@ class WorldstateTabWidget(QWidget):
                 card, lay = self._make_card()
                 hdr = QHBoxLayout()
                 hdr.setSpacing(6)
+                if sortie_done:
+                    hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
                 ttl = QLabel(f"{localize_boss(so.boss, lang)} · {localize_faction(so.faction, lang)}")
-                ttl.setObjectName("WsCardTitle")
+                ttl.setObjectName("WsCardMeta" if sortie_done else "WsCardTitle")
                 hdr.addWidget(ttl, stretch=1)
                 hdr.addWidget(self._make_countdown_label(so.expiry_utc, zh_prefix="重置：", en_prefix="Resets: "))
-                lay.addLayout(hdr)
-                for idx, st in enumerate(so.steps, start=1):
-                    mod_txt = localize_modifier(st.modifier, lang)
-                    line = QLabel(
-                        f"  {idx}. [{localize_mission_type(st.mission_type, lang)}] {localize_planet_node(st.node, lang)}"
-                        + (f"  —  {mod_txt}" if mod_txt else "")
+                hdr.addWidget(
+                    self._make_task_complete_btn(
+                        sortie_key,
+                        is_done=sortie_done,
+                        expiry_utc=so.expiry_utc,
+                        section_key="sec_sortie",
                     )
-                    line.setWordWrap(True)
-                    line.setObjectName("WsCardMeta")
-                    lay.addWidget(line)
+                )
+                lay.addLayout(hdr)
+                if not sortie_done:
+                    for idx, st in enumerate(so.steps, start=1):
+                        box = QFrame()
+                        box.setObjectName("WsBountyBox")
+                        b_lay = QVBoxLayout(box)
+                        b_lay.setContentsMargins(8, 6, 8, 6)
+                        b_lay.setSpacing(4)
+
+                        m_hdr = QHBoxLayout()
+                        m_hdr.setSpacing(6)
+                        m_hdr.addWidget(self._make_badge(f"#{idx}", "#334155", "#F8FAFC"))
+                        m_hdr.addWidget(self._make_badge(localize_mission_type(st.mission_type, lang), "#7C3AED"))
+                        node_lbl = QLabel(localize_planet_node(st.node, lang))
+                        node_lbl.setObjectName("WsCardTitle")
+                        node_lbl.setWordWrap(True)
+                        m_hdr.addWidget(node_lbl, stretch=1)
+                        b_lay.addLayout(m_hdr)
+
+                        mod_txt = localize_modifier(st.modifier, lang)
+                        if mod_txt:
+                            r_row = QHBoxLayout()
+                            r_row.setSpacing(5)
+                            r_row.addWidget(self._make_badge(_t(lang, "突击条件", "Condition"), "#0284C7"))
+                            m_lbl = QLabel(mod_txt)
+                            m_lbl.setWordWrap(True)
+                            m_lbl.setObjectName("WsCardMeta")
+                            r_row.addWidget(m_lbl, stretch=1)
+                            b_lay.addLayout(r_row)
+
+                        lay.addWidget(box)
                 self._body_lay.addWidget(card)
             else:
                 c, l = self._make_card()
                 l.addWidget(QLabel(_t(lang, "暂无突击数据。", "No Sortie data available.")))
                 self._body_lay.addWidget(c)
 
-        self._add_collapsible_section(
-            "sec_sortie",
-            _t(lang, "⚔ 每日突击", "⚔ Daily Sortie"),
-            _build_sortie,
+        sections_to_add.append(
+            (
+                sortie_done,
+                "sec_sortie",
+                _t(lang, "⚔ 每日突击", "⚔ Daily Sortie") + (done_tag if sortie_done else ""),
+                _build_sortie,
+            )
         )
+
+        archon_key = (
+            self._build_task_key("archon", snap.archon_hunt.boss, snap.archon_hunt.expiry_utc)
+            if snap.archon_hunt
+            else ""
+        )
+        archon_done = bool(archon_key and archon_key in done_ids)
 
         def _build_archon() -> None:
             if snap.archon_hunt:
                 ah = snap.archon_hunt
-                card, lay = self._make_card(highlight=True)
+                card, lay = self._make_card(highlight=not archon_done)
                 hdr = QHBoxLayout()
                 hdr.setSpacing(6)
+                if archon_done:
+                    hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
                 if ah.shard_key:
                     pm_sh = load_worldstate_icon_pixmap(f"shard_{ah.shard_key}", 24)
                     if not pm_sh.isNull():
@@ -2839,31 +3130,61 @@ class WorldstateTabWidget(QWidget):
                         sh_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
                         sh_icon.setStyleSheet("background: transparent; border: none;")
                         sh_icon.setPixmap(pm_sh)
-                        sh_tip = ah.shard_zh if (_is_zh_lang(lang) and ah.shard_zh) else f"{ah.shard_key.capitalize()} Archon Shard"
-                        sh_icon.setToolTip(sh_tip)
                         hdr.addWidget(sh_icon)
                 ttl = QLabel(localize_boss(ah.boss, lang))
-                ttl.setObjectName("WsCardTitle")
+                ttl.setObjectName("WsCardMeta" if archon_done else "WsCardTitle")
                 hdr.addWidget(ttl, stretch=1)
                 hdr.addWidget(self._make_countdown_label(ah.expiry_utc, zh_prefix="重置：", en_prefix="Resets: "))
-                lay.addLayout(hdr)
-                for idx, st in enumerate(ah.steps, start=1):
-                    line = QLabel(
-                        f"  {idx}. [{localize_mission_type(st.mission_type, lang)}] {localize_planet_node(st.node, lang)}"
+                hdr.addWidget(
+                    self._make_task_complete_btn(
+                        archon_key,
+                        is_done=archon_done,
+                        expiry_utc=ah.expiry_utc,
+                        section_key="sec_archon",
                     )
-                    line.setWordWrap(True)
-                    line.setObjectName("WsCardMeta")
-                    lay.addWidget(line)
+                )
+                lay.addLayout(hdr)
+                if not archon_done:
+                    total_steps = len(ah.steps)
+                    for idx, st in enumerate(ah.steps, start=1):
+                        box = QFrame()
+                        box.setObjectName("WsBountyBox")
+                        b_lay = QVBoxLayout(box)
+                        b_lay.setContentsMargins(8, 6, 8, 6)
+                        b_lay.setSpacing(4)
+
+                        is_showdown = (idx == total_steps and total_steps >= 3) or ("assassination" in (st.mission_type or "").lower())
+                        m_hdr = QHBoxLayout()
+                        m_hdr.setSpacing(6)
+                        m_hdr.addWidget(self._make_badge(f"#{idx}", "#334155", "#F8FAFC"))
+                        m_hdr.addWidget(
+                            self._make_badge(
+                                localize_mission_type(st.mission_type, lang),
+                                "#991B1B" if is_showdown else "#7C3AED",
+                            )
+                        )
+                        node_lbl = QLabel(localize_planet_node(st.node, lang))
+                        node_lbl.setObjectName("WsCardTitle")
+                        node_lbl.setWordWrap(True)
+                        m_hdr.addWidget(node_lbl, stretch=1)
+                        if is_showdown:
+                            m_hdr.addWidget(self._make_badge(_t(lang, "执刑官决战", "Showdown"), "#D97706"))
+                        b_lay.addLayout(m_hdr)
+
+                        lay.addWidget(box)
                 self._body_lay.addWidget(card)
             else:
                 c, l = self._make_card()
                 l.addWidget(QLabel(_t(lang, "暂无执刑官猎杀数据。", "No Archon Hunt data available.")))
                 self._body_lay.addWidget(c)
 
-        self._add_collapsible_section(
-            "sec_archon",
-            _t(lang, "🦅 每周执刑官猎杀", "🦅 Weekly Archon Hunt"),
-            _build_archon,
+        sections_to_add.append(
+            (
+                archon_done,
+                "sec_archon",
+                _t(lang, "🦅 每周执刑官猎杀", "🦅 Weekly Archon Hunt") + (done_tag if archon_done else ""),
+                _build_archon,
+            )
         )
 
         # Weekly Archimedea (深层科研 Deep Archimedea + 时光科研 Temporal Archimedea)
@@ -2871,11 +3192,16 @@ class WorldstateTabWidget(QWidget):
             for ar in snap.archimedeas:
                 ar_icon = "🧪" if ar.kind == "CT_LAB" else "⏳"
                 ar_title = ar.title_zh if _is_zh_lang(lang) else ar.title_en
+                ar_key = self._build_task_key("archimedea", ar.kind, ar.expiry_utc)
+                ar_done = ar_key in done_ids
+                ar_sec_key = f"sec_archimedea_{ar.kind}"
 
-                def _build_one_archimedea(arch_item=ar) -> None:
+                def _build_one_archimedea(arch_item=ar, a_key=ar_key, a_done=ar_done, a_sec=ar_sec_key) -> None:
                     card, lay = self._make_card()
                     hdr = QHBoxLayout()
                     hdr.setSpacing(6)
+                    if a_done:
+                        hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
                     sub_ttl = QLabel(
                         _t(
                             lang,
@@ -2886,84 +3212,98 @@ class WorldstateTabWidget(QWidget):
                     sub_ttl.setObjectName("WsCardMeta")
                     hdr.addWidget(sub_ttl, stretch=1)
                     hdr.addWidget(self._make_countdown_label(arch_item.expiry_utc, zh_prefix="重置：", en_prefix="Resets: "))
+                    hdr.addWidget(
+                        self._make_task_complete_btn(
+                            a_key,
+                            is_done=a_done,
+                            expiry_utc=arch_item.expiry_utc or compute_next_weekly_reset_utc(now_utc),
+                            section_key=a_sec,
+                        )
+                    )
                     lay.addLayout(hdr)
 
-                    # 3 framed mission boxes
-                    for idx, ms in enumerate(arch_item.missions, start=1):
-                        box = QFrame()
-                        box.setObjectName("WsBountyBox")
-                        b_lay = QVBoxLayout(box)
-                        b_lay.setContentsMargins(8, 6, 8, 6)
-                        b_lay.setSpacing(4)
+                    if not a_done:
+                        # 3 framed mission boxes
+                        for idx, ms in enumerate(arch_item.missions, start=1):
+                            box = QFrame()
+                            box.setObjectName("WsBountyBox")
+                            b_lay = QVBoxLayout(box)
+                            b_lay.setContentsMargins(8, 6, 8, 6)
+                            b_lay.setSpacing(4)
 
-                        m_hdr = QHBoxLayout()
-                        m_hdr.setSpacing(6)
-                        m_hdr.addWidget(self._make_badge(f"#{idx}", "#334155", "#F8FAFC"))
-                        m_hdr.addWidget(self._make_badge(localize_mission_type(ms.mission_type, lang), "#7C3AED"))
-                        if ms.deviation is not None:
-                            dev_lbl = QLabel(
-                                _t(lang, f"偏差：{ms.deviation.name}", f"Deviation: {ms.deviation.name}")
-                            )
-                            dev_lbl.setObjectName("WsCardTitle")
-                            dev_lbl.setWordWrap(True)
-                            if ms.deviation.description:
-                                dev_lbl.setToolTip(ms.deviation.description)
-                            m_hdr.addWidget(dev_lbl, stretch=1)
-                        else:
-                            m_hdr.addStretch(1)
-                        b_lay.addLayout(m_hdr)
-
-                        if ms.deviation is not None and ms.deviation.description:
-                            dd = QLabel(f"  {ms.deviation.description}")
-                            dd.setWordWrap(True)
-                            dd.setObjectName("WsCardMeta")
-                            b_lay.addWidget(dd)
-
-                        for rk in ms.risks:
-                            r_row = QHBoxLayout()
-                            r_row.setSpacing(5)
-                            if rk.is_hard:
-                                r_row.addWidget(self._make_badge(_t(lang, "精英风险", "Elite Risk"), "#991B1B"))
+                            m_hdr = QHBoxLayout()
+                            m_hdr.setSpacing(6)
+                            m_hdr.addWidget(self._make_badge(f"#{idx}", "#334155", "#F8FAFC"))
+                            m_hdr.addWidget(self._make_badge(localize_mission_type(ms.mission_type, lang), "#7C3AED"))
+                            if ms.deviation is not None:
+                                dev_lbl = QLabel(
+                                    _t(lang, f"偏差：{ms.deviation.name}", f"Deviation: {ms.deviation.name}")
+                                )
+                                dev_lbl.setObjectName("WsCardTitle")
+                                dev_lbl.setWordWrap(True)
+                                m_hdr.addWidget(dev_lbl, stretch=1)
                             else:
-                                r_row.addWidget(self._make_badge(_t(lang, "风险变量", "Risk"), "#0284C7"))
+                                m_hdr.addStretch(1)
+                            b_lay.addLayout(m_hdr)
+
+                            if ms.deviation is not None and ms.deviation.description:
+                                dd = QLabel(f"  {ms.deviation.description}")
+                                dd.setWordWrap(True)
+                                dd.setObjectName("WsCardMeta")
+                                b_lay.addWidget(dd)
+
+                            for rk in ms.risks:
+                                r_row = QHBoxLayout()
+                                r_row.setSpacing(5)
+                                if rk.is_hard:
+                                    r_row.addWidget(self._make_badge(_t(lang, "精英风险", "Elite Risk"), "#991B1B"))
+                                else:
+                                    r_row.addWidget(self._make_badge(_t(lang, "风险变量", "Risk"), "#0284C7"))
+                                sep = "：" if _is_zh_lang(lang) else ": "
+                                r_txt = f"{rk.name}{sep}{rk.description}" if rk.description else rk.name
+                                r_lbl = QLabel(r_txt)
+                                r_lbl.setWordWrap(True)
+                                r_lbl.setObjectName("WsCardMeta")
+                                r_row.addWidget(r_lbl, stretch=1)
+                                b_lay.addLayout(r_row)
+
+                            lay.addWidget(box)
+
+                        # Personal Modifiers framed box
+                        if arch_item.personal_modifiers:
+                            pm_box = QFrame()
+                            pm_box.setObjectName("WsBountyBox")
+                            pm_lay = QVBoxLayout(pm_box)
+                            pm_lay.setContentsMargins(8, 6, 8, 6)
+                            pm_lay.setSpacing(3)
+                            pm_hdr = QLabel(_t(lang, "⚠ 个人限制条件", "⚠ Personal Modifiers"))
+                            pm_hdr.setObjectName("WsCardTitle")
+                            pm_lay.addWidget(pm_hdr)
                             sep = "：" if _is_zh_lang(lang) else ": "
-                            r_txt = f"{rk.name}{sep}{rk.description}" if rk.description else rk.name
-                            r_lbl = QLabel(r_txt)
-                            r_lbl.setWordWrap(True)
-                            r_lbl.setObjectName("WsCardMeta")
-                            r_row.addWidget(r_lbl, stretch=1)
-                            b_lay.addLayout(r_row)
-
-                        lay.addWidget(box)
-
-                    # Personal Modifiers framed box
-                    if arch_item.personal_modifiers:
-                        pm_box = QFrame()
-                        pm_box.setObjectName("WsBountyBox")
-                        pm_lay = QVBoxLayout(pm_box)
-                        pm_lay.setContentsMargins(8, 6, 8, 6)
-                        pm_lay.setSpacing(3)
-                        pm_hdr = QLabel(_t(lang, "⚠ 个人限制条件", "⚠ Personal Modifiers"))
-                        pm_hdr.setObjectName("WsCardTitle")
-                        pm_lay.addWidget(pm_hdr)
-                        sep = "：" if _is_zh_lang(lang) else ": "
-                        for pm in arch_item.personal_modifiers:
-                            p_txt = f"• {pm.name}{sep}{pm.description}" if pm.description else f"• {pm.name}"
-                            p_lbl = QLabel(p_txt)
-                            p_lbl.setWordWrap(True)
-                            p_lbl.setObjectName("WsCardMeta")
-                            pm_lay.addWidget(p_lbl)
-                        lay.addWidget(pm_box)
+                            for pm in arch_item.personal_modifiers:
+                                p_txt = f"• {pm.name}{sep}{pm.description}" if pm.description else f"• {pm.name}"
+                                p_lbl = QLabel(p_txt)
+                                p_lbl.setWordWrap(True)
+                                p_lbl.setObjectName("WsCardMeta")
+                                pm_lay.addWidget(p_lbl)
+                            lay.addWidget(pm_box)
 
                     self._body_lay.addWidget(card)
 
-                self._add_collapsible_section(
-                    f"sec_archimedea_{ar.kind}",
-                    f"{ar_icon} {ar_title}",
-                    _build_one_archimedea,
+                sections_to_add.append(
+                    (
+                        ar_done,
+                        ar_sec_key,
+                        f"{ar_icon} {ar_title}" + (done_tag if ar_done else ""),
+                        _build_one_archimedea,
+                    )
                 )
 
         # Weekly Duviri Circuit (无尽回廊 — Normal Warframes + Steel Path Incarnon Genesis)
+        circuit_exp = (snap.circuit.expiry_utc if snap.circuit else None) or compute_next_weekly_reset_utc(now_utc)
+        circuit_key = self._build_task_key("circuit", current_weekly_reset_key(now_utc), circuit_exp)
+        circuit_done = circuit_key in done_ids
+
         def _build_circuit() -> None:
             ci = snap.circuit
             if ci is None or (not ci.normal_frames and not ci.steel_path_incarnons):
@@ -2977,194 +3317,97 @@ class WorldstateTabWidget(QWidget):
             card, lay = self._make_card()
             hdr = QHBoxLayout()
             hdr.setSpacing(6)
+            if circuit_done:
+                hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
             sub_ttl = QLabel(
                 _t(lang, "双衍王境每周奖励轮换（普通 3 选 1 战甲 · 钢铁 5 选 2 灵化之源）", "Weekly Duviri rewards (Normal: pick 1 Frame · Steel Path: pick 2 Incarnons)")
             )
             sub_ttl.setObjectName("WsCardMeta")
             sub_ttl.setWordWrap(True)
             hdr.addWidget(sub_ttl, stretch=1)
-            hdr.addWidget(self._make_countdown_label(ci.expiry_utc or compute_next_weekly_reset_utc(), zh_prefix="重置：", en_prefix="Resets: "))
-            lay.addLayout(hdr)
-
-            if ci.normal_frames:
-                norm_box = QFrame()
-                norm_box.setObjectName("WsBountyBox")
-                nb_lay = QVBoxLayout(norm_box)
-                nb_lay.setContentsMargins(8, 6, 8, 6)
-                nb_lay.setSpacing(6)
-                nh = QHBoxLayout()
-                nh.setSpacing(6)
-                nh.addWidget(self._make_badge(_t(lang, "普通难度 · 战甲 3 选 1", "Normal · Pick 1 Warframe"), "#0284C7"))
-                nh.addStretch(1)
-                nb_lay.addLayout(nh)
-                ng = QGridLayout()
-                ng.setHorizontalSpacing(6)
-                ng.setVerticalSpacing(5)
-                for idx, wf in enumerate(ci.normal_frames):
-                    ng.addWidget(self._make_reward_box(wf, object_name="WsCardTitle", centered=True), idx // 3, idx % 3)
-                nb_lay.addLayout(ng)
-                lay.addWidget(norm_box)
-
-            if ci.steel_path_incarnons:
-                sp_box = QFrame()
-                sp_box.setObjectName("WsBountyBox")
-                sb_lay = QVBoxLayout(sp_box)
-                sb_lay.setContentsMargins(8, 6, 8, 6)
-                sb_lay.setSpacing(6)
-                sh = QHBoxLayout()
-                sh.setSpacing(6)
-                sh.addWidget(self._make_badge(_t(lang, "钢铁之路 · 灵化之源 5 选 2", "Steel Path · Pick 2 Incarnon Adapters"), "#991B1B"))
-                sh.addStretch(1)
-                sb_lay.addLayout(sh)
-                sg = QGridLayout()
-                sg.setHorizontalSpacing(6)
-                sg.setVerticalSpacing(5)
-                for idx, inc in enumerate(ci.steel_path_incarnons):
-                    sg.addWidget(self._make_reward_box(inc, object_name="WsCardTitle", centered=True), idx // 3, idx % 3)
-                sb_lay.addLayout(sg)
-                lay.addWidget(sp_box)
-
-            self._body_lay.addWidget(card)
-
-        self._add_collapsible_section(
-            "sec_circuit",
-            _t(lang, "🌀 无尽回廊", "🌀 Duviri Circuit"),
-            _build_circuit,
-        )
-
-        # Weekly The Descendia (沉沦之地 — 21-floor weekly gauntlet; if unupdated, show ONLY `未更新`)
-        def _build_descendia() -> None:
-            ds = snap.descendia
-            if ds is None or not ds.is_live_rewards:
-                card, lay = self._make_card()
-                hdr = QHBoxLayout()
-                hdr.setSpacing(6)
-                hdr.addWidget(self._make_badge(_t(lang, "未更新", "Not Updated"), "#475569", "#F8FAFC"))
-                hdr.addStretch(1)
-                exp = (ds.expiry_utc if ds is not None else None) or compute_next_weekly_reset_utc()
-                hdr.addWidget(self._make_countdown_label(exp, zh_prefix="重置：", en_prefix="Resets: "))
-                lay.addLayout(hdr)
-                self._body_lay.addWidget(card)
-                return
-
-            card, lay = self._make_card()
-            hdr = QHBoxLayout()
-            hdr.setSpacing(6)
-            sub_ttl = QLabel(
-                _t(
-                    lang,
-                    f"共 {ds.total_floors} 层每周限时挑战（本周逐层奖励）",
-                    f"{ds.total_floors}-floor weekly gauntlet (This week's floor rewards)",
+            hdr.addWidget(self._make_countdown_label(circuit_exp, zh_prefix="重置：", en_prefix="Resets: "))
+            hdr.addWidget(
+                self._make_task_complete_btn(
+                    circuit_key,
+                    is_done=circuit_done,
+                    expiry_utc=circuit_exp,
+                    section_key="sec_circuit",
                 )
             )
-            sub_ttl.setObjectName("WsCardMeta")
-            sub_ttl.setWordWrap(True)
-            hdr.addWidget(sub_ttl, stretch=1)
-            hdr.addWidget(self._make_countdown_label(ds.expiry_utc or compute_next_weekly_reset_utc(), zh_prefix="重置：", en_prefix="Resets: "))
             lay.addLayout(hdr)
 
-            if ds.normal_rewards_summary:
-                n_box = QFrame()
-                n_box.setObjectName("WsBountyBox")
-                nl = QVBoxLayout(n_box)
-                nl.setContentsMargins(8, 6, 8, 6)
-                nl.setSpacing(6)
-                nh = QHBoxLayout()
-                nh.addWidget(self._make_badge(_t(lang, "普通难度奖励", "Normal Rewards"), "#0284C7"))
-                nh.addStretch(1)
-                nl.addLayout(nh)
-                ng = QGridLayout()
-                ng.setHorizontalSpacing(6)
-                ng.setVerticalSpacing(5)
-                for idx, rew in enumerate(ds.normal_rewards_summary):
-                    ng.addWidget(self._make_reward_box(rew, object_name="WsCardTitle", centered=True), idx // 2, idx % 2)
-                nl.addLayout(ng)
-                lay.addWidget(n_box)
+            if not circuit_done:
+                if ci.normal_frames:
+                    norm_box = QFrame()
+                    norm_box.setObjectName("WsBountyBox")
+                    nb_lay = QVBoxLayout(norm_box)
+                    nb_lay.setContentsMargins(8, 6, 8, 6)
+                    nb_lay.setSpacing(6)
+                    nh = QHBoxLayout()
+                    nh.setSpacing(6)
+                    nh.addWidget(self._make_badge(_t(lang, "普通难度 · 战甲 3 选 1", "Normal · Pick 1 Warframe"), "#0284C7"))
+                    nh.addStretch(1)
+                    wf_leg = QLabel(_t(lang, "获取难度：高(金) · 中(银) · 低(铜)", "Farm: High(Gold) · Mid(Silver) · Low(Bronze)"))
+                    wf_leg.setObjectName("WsCardMeta")
+                    nh.addWidget(wf_leg)
+                    nb_lay.addLayout(nh)
+                    ng = QGridLayout()
+                    ng.setHorizontalSpacing(6)
+                    ng.setVerticalSpacing(5)
+                    wf_tiers = rank_circuit_warframes(ci.normal_frames)
+                    for idx, wf in enumerate(ci.normal_frames):
+                        wf_tier = wf_tiers[idx]
+                        ng.addWidget(
+                            self._make_reward_box(wf, object_name="WsCardTitle", centered=True, tier_border=wf_tier),
+                            idx // 3,
+                            idx % 3,
+                        )
+                    nb_lay.addLayout(ng)
+                    lay.addWidget(norm_box)
 
-            if ds.steel_path_rewards_summary:
-                s_box = QFrame()
-                s_box.setObjectName("WsBountyBox")
-                sl = QVBoxLayout(s_box)
-                sl.setContentsMargins(8, 6, 8, 6)
-                sl.setSpacing(6)
-                sh = QHBoxLayout()
-                sh.addWidget(self._make_badge(_t(lang, "钢铁之路奖励", "Steel Path Rewards"), "#991B1B"))
-                sh.addStretch(1)
-                sl.addLayout(sh)
-                sg = QGridLayout()
-                sg.setHorizontalSpacing(6)
-                sg.setVerticalSpacing(5)
-                for idx, rew in enumerate(ds.steel_path_rewards_summary):
-                    sg.addWidget(self._make_reward_box(rew, object_name="WsCardTitle", centered=True), idx // 2, idx % 2)
-                sl.addLayout(sg)
-                lay.addWidget(s_box)
-
-            if ds.floors:
-                fl_row = QHBoxLayout()
-                btn_fl = QPushButton(
-                    _t(
-                        lang,
-                        f"{'▾ 收起' if self._descendia_floors_expanded else '▸ 展开'} {len(ds.floors)} 层任务明细",
-                        f"{'▾ Hide' if self._descendia_floors_expanded else '▸ Show'} {len(ds.floors)}-Floor Breakdown",
+                if ci.steel_path_incarnons:
+                    sp_box = QFrame()
+                    sp_box.setObjectName("WsBountyBox")
+                    sb_lay = QVBoxLayout(sp_box)
+                    sb_lay.setContentsMargins(8, 6, 8, 6)
+                    sb_lay.setSpacing(6)
+                    sh = QHBoxLayout()
+                    sh.setSpacing(6)
+                    sh.addWidget(self._make_badge(_t(lang, "钢铁之路 · 灵化之源 5 选 2", "Steel Path · Pick 2 Incarnon Adapters"), "#991B1B"))
+                    sh.addStretch(1)
+                    inc_leg = QLabel(
+                        _t(
+                            lang,
+                            "热门排名：1(彩) · 2(金) · 3(银) · 4(铜) · 5(灰)",
+                            "Meta Rank: 1(Rainbow) · 2(Gold) · 3(Silver) · 4(Bronze) · 5(Gray)",
+                        )
                     )
-                )
-                btn_fl.setObjectName("WsMiniLink")
-                btn_fl.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-                btn_fl.setCursor(Qt.CursorShape.PointingHandCursor)
-                btn_fl.clicked.connect(self._on_toggle_descendia_floors)
-                fl_row.addWidget(btn_fl)
-                fl_row.addStretch(1)
-                lay.addLayout(fl_row)
-
-                if self._descendia_floors_expanded:
-                    for fl in ds.floors:
-                        f_box = QFrame()
-                        f_box.setObjectName("WsBountyBox")
-                        fl_lay = QVBoxLayout(f_box)
-                        fl_lay.setContentsMargins(8, 5, 8, 5)
-                        fl_lay.setSpacing(4)
-                        fh = QHBoxLayout()
-                        fh.setSpacing(6)
-                        fh.addWidget(self._make_badge(f"#{fl.index:02d}", "#334155", "#F8FAFC"))
-                        fh.addWidget(self._make_badge(fl.mission_type, "#7C3AED"))
-                        if fl.challenge:
-                            ch_lbl = QLabel(fl.challenge)
-                            ch_lbl.setObjectName("WsCardMeta")
-                            ch_lbl.setWordWrap(True)
-                            fh.addWidget(ch_lbl, stretch=1)
-                        else:
-                            fh.addStretch(1)
-                        fl_lay.addLayout(fh)
-                        if fl.normal_reward or fl.steel_path_reward:
-                            r_row = QHBoxLayout()
-                            r_row.setSpacing(6)
-                            if fl.normal_reward:
-                                r_row.addWidget(
-                                    self._make_reward_box(
-                                        _t(lang, f"普通：{fl.normal_reward}", f"Normal: {fl.normal_reward}"),
-                                        object_name="WsCardMeta",
-                                        centered=True,
-                                    ),
-                                    stretch=1,
-                                )
-                            if fl.steel_path_reward:
-                                r_row.addWidget(
-                                    self._make_reward_box(
-                                        _t(lang, f"钢铁：{fl.steel_path_reward}", f"SP: {fl.steel_path_reward}"),
-                                        object_name="WsCardMeta",
-                                        centered=True,
-                                    ),
-                                    stretch=1,
-                                )
-                            fl_lay.addLayout(r_row)
-                        lay.addWidget(f_box)
+                    inc_leg.setObjectName("WsCardMeta")
+                    sh.addWidget(inc_leg)
+                    sb_lay.addLayout(sh)
+                    sg = QGridLayout()
+                    sg.setHorizontalSpacing(6)
+                    sg.setVerticalSpacing(5)
+                    inc_tiers = rank_circuit_incarnons(ci.steel_path_incarnons)
+                    for idx, inc in enumerate(ci.steel_path_incarnons):
+                        inc_tier = inc_tiers[idx]
+                        sg.addWidget(
+                            self._make_reward_box(inc, object_name="WsCardTitle", centered=True, tier_border=inc_tier),
+                            idx // 3,
+                            idx % 3,
+                        )
+                    sb_lay.addLayout(sg)
+                    lay.addWidget(sp_box)
 
             self._body_lay.addWidget(card)
 
-        self._add_collapsible_section(
-            "sec_descendia",
-            _t(lang, "🔥 沉沦之地", "🔥 The Descendia"),
-            _build_descendia,
+        sections_to_add.append(
+            (
+                circuit_done,
+                "sec_circuit",
+                _t(lang, "🌀 无尽回廊", "🌀 Duviri Circuit") + (done_tag if circuit_done else ""),
+                _build_circuit,
+            )
         )
 
         # Weekly 1999 POM-2 Calendar (1999 日历 — 季节与本周 2 选 1 奖励)
@@ -3173,6 +3416,14 @@ class WorldstateTabWidget(QWidget):
             if snap.calendar and snap.calendar.season
             else _t(lang, "1999 日历", "1999 Calendar")
         )
+        cal_exp = (snap.calendar.expiry_utc if snap.calendar else None) or compute_next_weekly_reset_utc(now_utc)
+        cal_ident = (
+            f"{snap.calendar.season}_{snap.calendar.year_iteration}"
+            if snap.calendar
+            else current_weekly_reset_key(now_utc)
+        )
+        cal_key = self._build_task_key("calendar", cal_ident, cal_exp)
+        cal_done = cal_key in done_ids
 
         def _build_calendar() -> None:
             cal = snap.calendar
@@ -3187,54 +3438,73 @@ class WorldstateTabWidget(QWidget):
             card, lay = self._make_card()
             hdr = QHBoxLayout()
             hdr.setSpacing(6)
+            if cal_done:
+                hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
             hdr.addWidget(self._make_badge(cal_season_lbl, "#0D9488"))
             if cal.year_iteration > 0:
                 hdr.addWidget(self._make_badge(_t(lang, f"第 {cal.year_iteration} 轮", f"Cycle {cal.year_iteration}"), "#334155", "#F8FAFC"))
             hdr.addStretch(1)
-            hdr.addWidget(self._make_countdown_label(cal.expiry_utc or compute_next_weekly_reset_utc(), zh_prefix="换季重置：", en_prefix="Season resets: "))
+            hdr.addWidget(self._make_countdown_label(cal_exp, zh_prefix="换季重置：", en_prefix="Season resets: "))
+            hdr.addWidget(
+                self._make_task_complete_btn(
+                    cal_key,
+                    is_done=cal_done,
+                    expiry_utc=cal_exp,
+                    section_key="sec_calendar",
+                )
+            )
             lay.addLayout(hdr)
 
-            prizes_groups: List[List[str]] = []
-            for d in cal.days:
-                day_prizes: List[str] = []
-                for ev in d.events:
-                    if ev.event_type == "Big Prize!":
-                        day_prizes.append(ev.reward or ev.title)
-                if day_prizes:
-                    prizes_groups.append(day_prizes)
+            if not cal_done:
+                prizes_groups: List[List[str]] = []
+                for d in cal.days:
+                    day_prizes: List[str] = []
+                    for ev in d.events:
+                        if ev.event_type == "Big Prize!":
+                            day_prizes.append(ev.reward or ev.title)
+                    if day_prizes:
+                        prizes_groups.append(day_prizes)
 
-            if prizes_groups:
-                p_box = QFrame()
-                p_box.setObjectName("WsBountyBox")
-                pl = QVBoxLayout(p_box)
-                pl.setContentsMargins(8, 6, 8, 6)
-                pl.setSpacing(6)
-                ph = QHBoxLayout()
-                ph.addWidget(self._make_badge(_t(lang, "🎁 本周奖励（每组 2 选 1）", "🎁 Big Prizes (Pick 1 of 2)"), "#D97706"))
-                ph.addStretch(1)
-                pl.addLayout(ph)
-                or_txt = _t(lang, "或", "or")
-                for idx, opts in enumerate(prizes_groups, start=1):
-                    row_l = QHBoxLayout()
-                    row_l.setSpacing(6)
-                    num_b = self._make_badge(f"#{idx}", "#334155", "#F8FAFC")
-                    row_l.addWidget(num_b)
-                    for o_idx, opt in enumerate(opts):
-                        if o_idx > 0:
-                            or_lbl = QLabel(or_txt)
-                            or_lbl.setObjectName("WsCardMeta")
-                            row_l.addWidget(or_lbl)
-                        row_l.addWidget(self._make_reward_box(opt, object_name="WsCardTitle", centered=True), stretch=1)
-                    pl.addLayout(row_l)
-                lay.addWidget(p_box)
+                if prizes_groups:
+                    p_box = QFrame()
+                    p_box.setObjectName("WsBountyBox")
+                    pl = QVBoxLayout(p_box)
+                    pl.setContentsMargins(8, 6, 8, 6)
+                    pl.setSpacing(6)
+                    ph = QHBoxLayout()
+                    ph.addWidget(self._make_badge(_t(lang, "🎁 本周奖励（每组 2 选 1）", "🎁 Big Prizes (Pick 1 of 2)"), "#D97706"))
+                    ph.addStretch(1)
+                    pl.addLayout(ph)
+                    or_txt = _t(lang, "或", "or")
+                    for idx, opts in enumerate(prizes_groups, start=1):
+                        row_l = QHBoxLayout()
+                        row_l.setSpacing(6)
+                        num_b = self._make_badge(f"#{idx}", "#334155", "#F8FAFC")
+                        row_l.addWidget(num_b)
+                        for o_idx, opt in enumerate(opts):
+                            if o_idx > 0:
+                                or_lbl = QLabel(or_txt)
+                                or_lbl.setObjectName("WsCardMeta")
+                                row_l.addWidget(or_lbl)
+                            row_l.addWidget(self._make_reward_box(opt, object_name="WsCardTitle", centered=True), stretch=1)
+                        pl.addLayout(row_l)
+                    lay.addWidget(p_box)
 
             self._body_lay.addWidget(card)
 
-        self._add_collapsible_section(
-            "sec_calendar",
-            _t(lang, f"📅 1999 日历 · {cal_season_lbl}", f"📅 1999 Calendar · {cal_season_lbl}"),
-            _build_calendar,
+        sections_to_add.append(
+            (
+                cal_done,
+                "sec_calendar",
+                _t(lang, f"📅 1999 日历 · {cal_season_lbl}", f"📅 1999 Calendar · {cal_season_lbl}") + (done_tag if cal_done else ""),
+                _build_calendar,
+            )
         )
+
+        # Stable sort: incomplete sections first, completed sections automatically pushed to the bottom
+        sections_to_add.sort(key=lambda item: 1 if item[0] else 0)
+        for _is_done, sec_key, sec_title, sec_builder in sections_to_add:
+            self._add_collapsible_section(sec_key, sec_title, sec_builder)
 
     # 4. Invasions, Alerts & Timed Events (Collapsible + Faction Icons + Full Localization)
     def _render_invasions_alerts_events(self, snap: WorldstateSnapshot) -> None:
@@ -3280,27 +3550,54 @@ class WorldstateTabWidget(QWidget):
             _build_events,
         )
 
+        done_ids = self._task_completions.completed_ids(now=now_utc)
+
         live_alerts = [al for al in snap.alerts if not is_expired(al.expiry_utc, now=now_utc)]
+        alert_pairs = [
+            (al, self._build_task_key("alert", f"{al.node}:{al.description}:{al.reward}", al.expiry_utc))
+            for al in live_alerts
+        ]
+        alerts_done_count = sum(1 for _, tk in alert_pairs if tk in done_ids)
+        alerts_rem_count = len(alert_pairs) - alerts_done_count
+        show_done_alerts = "alerts" in self._show_completed_groups
 
         def _build_alerts() -> None:
-            if live_alerts:
-                for al in live_alerts:
-                    high = is_high_value_reward(al.reward)
+            if alert_pairs:
+                if alerts_done_count > 0:
+                    self._body_lay.addWidget(self._make_completed_toggle_bar("alerts", alerts_done_count))
+                shown_alerts = [
+                    (al, tk, tk in done_ids)
+                    for al, tk in alert_pairs
+                    if show_done_alerts or (tk not in done_ids)
+                ]
+                if not shown_alerts:
+                    c, l = self._make_card()
+                    lbl = QLabel(_t(lang, "🎉 当前活跃警报任务已全部完成！", "🎉 All active alerts completed!"))
+                    lbl.setObjectName("WsCardMeta")
+                    l.addWidget(lbl)
+                    self._body_lay.addWidget(c)
+                    return
+                for al, tk, is_done in shown_alerts:
+                    high = is_high_value_reward(al.reward) and not is_done
                     card, lay = self._make_card(highlight=high)
                     hdr = QHBoxLayout()
                     hdr.setSpacing(6)
-                    if high:
+                    if is_done:
+                        hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
+                    elif high:
                         hdr.addWidget(self._make_badge(_t(lang, "★ 稀有", "★ Rare"), "#D97706"))
                     if al.faction:
                         hdr.addWidget(FactionIconWidget(al.faction, lang=lang, size_px=18))
                     desc_loc = localize_event_desc(al.description, lang)
-                    ttl = QLabel(
-                        f"[{localize_mission_type(al.mission_type, lang)}] {localize_planet_node(al.node, lang)} — {desc_loc}"
-                    )
-                    ttl.setObjectName("WsCardTitle")
+                    ttl_txt = f"[{localize_mission_type(al.mission_type, lang)}] {localize_planet_node(al.node, lang)} — {desc_loc}"
+                    ttl = QLabel(f"<s>{_html.escape(ttl_txt)}</s>" if is_done else ttl_txt)
+                    if is_done:
+                        ttl.setTextFormat(Qt.TextFormat.RichText)
+                    ttl.setObjectName("WsCardMeta" if is_done else "WsCardTitle")
                     ttl.setWordWrap(True)
                     hdr.addWidget(ttl, stretch=1)
                     hdr.addWidget(self._make_countdown_label(al.expiry_utc))
+                    hdr.addWidget(self._make_task_complete_btn(tk, is_done=is_done, expiry_utc=al.expiry_utc))
                     lay.addLayout(hdr)
                     if al.reward:
                         rew_disp = localize_item_name(al.reward, lang)
@@ -3316,30 +3613,59 @@ class WorldstateTabWidget(QWidget):
                 l.addWidget(lbl)
                 self._body_lay.addWidget(c)
 
-        self._add_collapsible_section(
-            "sec_alerts",
-            _t(lang, f"🔔 警报任务（{len(live_alerts)}）", f"🔔 Alerts ({len(live_alerts)})"),
-            _build_alerts,
+        alerts_sec_title = (
+            _t(lang, f"🔔 警报任务（待完成 {alerts_rem_count}/{len(alert_pairs)}）", f"🔔 Alerts ({alerts_rem_count}/{len(alert_pairs)} left)")
+            if alerts_done_count > 0
+            else _t(lang, f"🔔 警报任务（{len(live_alerts)}）", f"🔔 Alerts ({len(live_alerts)})")
         )
+        self._add_collapsible_section("sec_alerts", alerts_sec_title, _build_alerts)
+
+        inv_pairs = [
+            (iv, self._build_task_key("invasion", f"{iv.node}:{iv.desc}:{iv.attacker_reward}:{iv.defender_reward}"))
+            for iv in snap.invasions
+        ]
+        inv_done_count = sum(1 for _, tk in inv_pairs if tk in done_ids)
+        inv_rem_count = len(inv_pairs) - inv_done_count
+        show_done_invs = "invasions" in self._show_completed_groups
 
         def _build_invasions() -> None:
-            if snap.invasions:
-                for iv in snap.invasions:
-                    high = is_high_value_reward(iv.attacker_reward) or is_high_value_reward(iv.defender_reward)
+            if inv_pairs:
+                if inv_done_count > 0:
+                    self._body_lay.addWidget(self._make_completed_toggle_bar("invasions", inv_done_count))
+                shown_invs = [
+                    (iv, tk, tk in done_ids)
+                    for iv, tk in inv_pairs
+                    if show_done_invs or (tk not in done_ids)
+                ]
+                if not shown_invs:
+                    c, l = self._make_card()
+                    lbl = QLabel(_t(lang, "🎉 当前进行中的入侵任务已全部完成！", "🎉 All active invasions completed!"))
+                    lbl.setObjectName("WsCardMeta")
+                    l.addWidget(lbl)
+                    self._body_lay.addWidget(c)
+                    return
+                for iv, tk, is_done in shown_invs:
+                    high = (is_high_value_reward(iv.attacker_reward) or is_high_value_reward(iv.defender_reward)) and not is_done
                     card, lay = self._make_card(highlight=high)
                     hdr = QHBoxLayout()
                     hdr.setSpacing(6)
-                    if high:
+                    if is_done:
+                        hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
+                    elif high:
                         hdr.addWidget(self._make_badge(_t(lang, "★ 高价值奖励", "★ High Value"), "#D97706"))
                     if iv.attacker_faction:
                         hdr.addWidget(FactionIconWidget(iv.attacker_faction, lang=lang, size_px=18))
-                    ttl = QLabel(f"{localize_planet_node(iv.node, lang)} · {localize_event_desc(iv.desc, lang)}")
-                    ttl.setObjectName("WsCardTitle")
+                    ttl_txt = f"{localize_planet_node(iv.node, lang)} · {localize_event_desc(iv.desc, lang)}"
+                    ttl = QLabel(f"<s>{_html.escape(ttl_txt)}</s>" if is_done else ttl_txt)
+                    if is_done:
+                        ttl.setTextFormat(Qt.TextFormat.RichText)
+                    ttl.setObjectName("WsCardMeta" if is_done else "WsCardTitle")
                     ttl.setWordWrap(True)
                     hdr.addWidget(ttl, stretch=1)
                     pct_lbl = QLabel(f"{iv.completion_pct:.1f}%")
                     pct_lbl.setObjectName("WsCountdown")
                     hdr.addWidget(pct_lbl)
+                    hdr.addWidget(self._make_task_complete_btn(tk, is_done=is_done, expiry_utc=None))
                     lay.addLayout(hdr)
 
                     att_r = localize_item_name(iv.attacker_reward, lang) or "-"
@@ -3369,41 +3695,95 @@ class WorldstateTabWidget(QWidget):
                 l.addWidget(lbl)
                 self._body_lay.addWidget(c)
 
-        self._add_collapsible_section(
-            "sec_invasions",
-            _t(lang, f"🚨 入侵任务（{len(snap.invasions)}）", f"🚨 Invasions ({len(snap.invasions)})"),
-            _build_invasions,
+        inv_sec_title = (
+            _t(lang, f"🚨 入侵任务（待完成 {inv_rem_count}/{len(inv_pairs)}）", f"🚨 Invasions ({inv_rem_count}/{len(inv_pairs)} left)")
+            if inv_done_count > 0
+            else _t(lang, f"🚨 入侵任务（{len(snap.invasions)}）", f"🚨 Invasions ({len(snap.invasions)})")
         )
+        self._add_collapsible_section("sec_invasions", inv_sec_title, _build_invasions)
 
     # 5. Nightwave & Syndicates (Collapsible + Localized Titles/Descriptions/Bounties)
     def _render_nightwave_and_syndicates(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
+        now_utc = self._aligned_now_utc()
+        done_ids = self._task_completions.completed_ids(now=now_utc)
         nw = snap.nightwave
-        nw_title = (
+        nw_pairs = [
+            (ch, self._build_task_key("nightwave", ch.title, ch.expiry_utc))
+            for ch in (nw.challenges if nw and nw.challenges else [])
+        ]
+        nw_done_count = sum(1 for _, tk in nw_pairs if tk in done_ids)
+        nw_rem_count = len(nw_pairs) - nw_done_count
+        show_done_nw = "nightwave" in self._show_completed_groups
+
+        nw_base_title = (
             _t(lang, f"📻 午夜电波 · 第 {nw.season} 季", f"📻 Nightwave · Season {nw.season}")
             if nw and nw.season > 0
             else _t(lang, "📻 午夜电波 (Nightwave)", "📻 Nightwave")
         )
+        nw_title = (
+            nw_base_title + _t(lang, f"（待完成 {nw_rem_count}/{len(nw_pairs)}）", f" ({nw_rem_count}/{len(nw_pairs)} left)")
+            if nw_done_count > 0
+            else nw_base_title
+        )
 
         def _build_nightwave() -> None:
-            if nw and nw.challenges:
-                for ch in nw.challenges:
-                    card, lay = self._make_card(highlight=ch.is_elite)
+            if nw_pairs:
+                if nw_done_count > 0:
+                    self._body_lay.addWidget(self._make_completed_toggle_bar("nightwave", nw_done_count))
+                shown_nw = [
+                    (ch, tk, tk in done_ids)
+                    for ch, tk in nw_pairs
+                    if show_done_nw or (tk not in done_ids)
+                ]
+                if not shown_nw:
+                    c, l = self._make_card()
+                    lbl = QLabel(_t(lang, "🎉 本期午夜电波挑战已全部完成！", "🎉 All Nightwave challenges completed!"))
+                    lbl.setObjectName("WsCardMeta")
+                    l.addWidget(lbl)
+                    self._body_lay.addWidget(c)
+                    return
+                for ch, tk, is_done in shown_nw:
+                    card, lay = self._make_card(highlight=ch.is_elite and not is_done)
                     hdr = QHBoxLayout()
                     hdr.setSpacing(6)
+                    if is_done:
+                        hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
                     if ch.is_elite:
-                        hdr.addWidget(self._make_badge(f"★ {ch.reputation:,}", "#D97706"))
+                        hdr.addWidget(
+                            self._make_badge(
+                                f"★ {ch.reputation:,}",
+                                "#475569" if is_done else "#D97706",
+                                "#CBD5E1" if is_done else "#FFFFFF",
+                            )
+                        )
                     elif ch.is_daily:
-                        hdr.addWidget(self._make_badge(f"{ch.reputation:,}", "#0284C7"))
+                        hdr.addWidget(
+                            self._make_badge(
+                                f"{ch.reputation:,}",
+                                "#475569" if is_done else "#0284C7",
+                                "#CBD5E1" if is_done else "#FFFFFF",
+                            )
+                        )
                     else:
-                        hdr.addWidget(self._make_badge(f"{ch.reputation:,}", "#7C3AED"))
-                    ttl = QLabel(localize_nightwave_title(ch.title, lang))
-                    ttl.setObjectName("WsCardTitle")
+                        hdr.addWidget(
+                            self._make_badge(
+                                f"{ch.reputation:,}",
+                                "#475569" if is_done else "#7C3AED",
+                                "#CBD5E1" if is_done else "#FFFFFF",
+                            )
+                        )
+                    ttl_txt = localize_nightwave_title(ch.title, lang)
+                    ttl = QLabel(f"<s>{_html.escape(ttl_txt)}</s>" if is_done else ttl_txt)
+                    if is_done:
+                        ttl.setTextFormat(Qt.TextFormat.RichText)
+                    ttl.setObjectName("WsCardMeta" if is_done else "WsCardTitle")
                     ttl.setWordWrap(True)
-                    if _is_zh_lang(lang) and ttl.text() != ch.title:
+                    if _is_zh_lang(lang) and ttl_txt != ch.title:
                         ttl.setToolTip(ch.title)
                     hdr.addWidget(ttl, stretch=1)
                     hdr.addWidget(self._make_countdown_label(ch.expiry_utc, zh_prefix="", en_prefix=""))
+                    hdr.addWidget(self._make_task_complete_btn(tk, is_done=is_done, expiry_utc=ch.expiry_utc))
                     lay.addLayout(hdr)
                     if ch.desc:
                         d = QLabel(localize_nightwave_desc(ch.desc, lang))
@@ -3774,18 +4154,24 @@ class WorldstateTabWidget(QWidget):
         )
 
         def _build_deals() -> None:
+            now_d = self._aligned_now_utc()
+            done_d = self._task_completions.completed_ids(now=now_d)
             if snap.daily_deals:
                 for dd in snap.daily_deals:
+                    dd_key = self._build_task_key("darvo", dd.item, dd.expiry_utc)
+                    dd_done = dd_key in done_d
                     rem = max(0, dd.total - dd.sold)
                     card, lay = self._make_card()
                     hdr = QHBoxLayout()
+                    hdr.setSpacing(6)
+                    if dd_done:
+                        hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
                     dd_name = localize_item_name(dd.item, lang)
                     ttl = QLabel(f"{dd_name}  (-{dd.discount}%)")
-                    ttl.setObjectName("WsCardTitle")
-                    if _is_zh_lang(lang) and dd_name != dd.item:
-                        ttl.setToolTip(dd.item)
+                    ttl.setObjectName("WsCardMeta" if dd_done else "WsCardTitle")
                     hdr.addWidget(ttl, stretch=1)
                     hdr.addWidget(self._make_countdown_label(dd.expiry_utc))
+                    hdr.addWidget(self._make_task_complete_btn(dd_key, is_done=dd_done, expiry_utc=dd.expiry_utc))
                     lay.addLayout(hdr)
                     meta = QLabel(
                         _t(
@@ -3863,8 +4249,8 @@ class WorldstateTabWidget(QWidget):
     def _render_valence_shop_card(self, rot: ValenceShopRotation) -> None:
         lang = self._lang
         is_zh = _is_zh_lang(lang)
-        has_high_roll = any((w.bonus_pct or 0.0) >= 55.0 for w in rot.weapons)
-        card, lay = self._make_card(highlight=has_high_roll)
+        # Highlight individual weapon boxes instead of the entire shop card
+        card, lay = self._make_card(highlight=False)
 
         hdr = QHBoxLayout()
         hdr.setSpacing(6)
@@ -3901,8 +4287,25 @@ class WorldstateTabWidget(QWidget):
             lay.addWidget(note)
 
         for w in rot.weapons:
-            box = QFrame()
-            box.setObjectName("WsBountyBox")
+            pct_val: Optional[float] = float(w.bonus_pct) if w.bonus_pct is not None else None
+            if pct_val is not None and pct_val >= 60.0:
+                box: QFrame = RainbowBorderFrame(radius=7.0, border_width=2.4)
+                box.setObjectName("WsValenceMaxBox")
+                box.setProperty("valence_tier", "max")
+            elif pct_val is not None and pct_val >= 55.0:
+                box = QFrame()
+                box.setObjectName("WsValenceGoldBox")
+                box.setProperty("valence_tier", "gold")
+                box.setStyleSheet(
+                    "QFrame#WsValenceGoldBox { "
+                    "background-color: rgba(245, 197, 66, 0.12); "
+                    "border: 2px solid #F5C542; border-radius: 7px; }"
+                )
+            else:
+                box = QFrame()
+                box.setObjectName("WsBountyBox")
+                box.setProperty("valence_tier", "normal")
+
             row = QHBoxLayout(box)
             row.setContentsMargins(8, 5, 8, 5)
             row.setSpacing(8)
@@ -3911,20 +4314,19 @@ class WorldstateTabWidget(QWidget):
             nm_lbl = QLabel(w_name)
             nm_lbl.setObjectName("WsCardTitle")
             nm_lbl.setWordWrap(True)
-            if is_zh and w.weapon_en and w_name != w.weapon_en:
-                nm_lbl.setToolTip(w.weapon_en)
             row.addWidget(nm_lbl, stretch=1)
 
             if w.element_en:
                 el_txt = w.element_zh if is_zh else w.element_en.capitalize()
                 row.addWidget(self._make_badge(el_txt, w.element_bg, w.element_fg))
 
-            if w.bonus_pct is not None:
-                pct_val = float(w.bonus_pct)
+            if pct_val is not None:
                 pct_str = f"{pct_val:.0f}%" if abs(pct_val - round(pct_val)) < 0.05 else f"{pct_val:.1f}%"
-                if pct_val >= 58.0:
+                if pct_val >= 60.0:
                     badge_txt = _t(lang, f"★ {pct_str} 满值", f"★ {pct_str} MAX")
                     row.addWidget(self._make_badge(badge_txt, "#D97706", "#FFFFFF"))
+                elif pct_val >= 55.0:
+                    row.addWidget(self._make_badge(f"★ {pct_str}", "#D97706", "#FFFFFF"))
                 elif pct_val >= 50.0:
                     row.addWidget(self._make_badge(f"★ {pct_str}", "#059669", "#FFFFFF"))
                 else:

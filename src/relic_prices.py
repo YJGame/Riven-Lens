@@ -127,6 +127,104 @@ def _is_forma_text(text: str) -> bool:
     )
 
 
+# Single-character Chinese wrap fragments that RapidOCR may emit on line 2/3 of inventory cards
+_SINGLE_CJK_WRAP_CHARS = frozenset(
+    "图圖蓝藍管机機托刃柄弦臂头頭体體统統元套壳殼饰飾物件盘盤翼尾首身"
+)
+
+
+def _pre_split_multi_prime_box(
+    text: str,
+    x0: float,
+    x1: float,
+    y0: float,
+    y1: float,
+) -> List[Tuple[str, float, float, float, float]]:
+    """Split a single OCR box horizontally if RapidOCR glued 2+ adjacent Prime cards into one box.
+
+    Example: `'Zephyr Prime 蓝·Zephyr Prime头'` spanning columns 4 & 5 splits cleanly into
+    `('Zephyr Prime 蓝', col4_x)` and `('Zephyr Prime头', col5_x)` proportional to character spans.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return []
+    prime_hits = list(re.finditer(r"prime", raw, re.IGNORECASE))
+    if len(prime_hits) < 2:
+        return [(raw, x0, x1, y0, y1)]
+
+    split_spans: List[Tuple[int, int]] = []
+    cur_start = 0
+    for idx in range(len(prime_hits) - 1):
+        p_cur = prime_hits[idx]
+        p_nxt = prime_hits[idx + 1]
+        between = raw[p_cur.end() : p_nxt.start()]
+        cut_rel: Optional[int] = None
+
+        # Prefer an explicit separator (dot/pipe/space) right before the next item's weapon name token
+        m_sep = re.search(
+            r"[\s·•|._,]+(?=[^\s·•|._,]+\s*$)",
+            between,
+        )
+        if m_sep is not None:
+            cut_rel = m_sep.start()
+            next_rel = m_sep.end()
+        else:
+            # Fallback: CJK-to-ASCII boundary (e.g. "蓝Zephyr")
+            m_b = re.search(r"(?<=[\u4e00-\u9fff])(?=[A-Za-z])", between)
+            if m_b is not None:
+                cut_rel = m_b.start()
+                next_rel = m_b.end()
+            else:
+                next_rel = 0
+
+        if cut_rel is not None:
+            seg_end = p_cur.end() + cut_rel
+            nxt_start = p_cur.end() + next_rel
+            if seg_end > cur_start:
+                split_spans.append((cur_start, seg_end))
+                cur_start = nxt_start
+
+    if cur_start < len(raw):
+        split_spans.append((cur_start, len(raw)))
+
+    if len(split_spans) < 2:
+        return [(raw, x0, x1, y0, y1)]
+
+    total_len = float(max(1, len(raw)))
+    box_w = max(1.0, x1 - x0)
+    out: List[Tuple[str, float, float, float, float]] = []
+    for s0, s1 in split_spans:
+        seg_txt = raw[s0:s1].strip(" ·•|._,")
+        if not seg_txt:
+            continue
+        sx0 = x0 + (s0 / total_len) * box_w
+        sx1 = x0 + (s1 / total_len) * box_w
+        out.append((seg_txt, sx0, sx1, y0, y1))
+    return out if len(out) >= 2 else [(raw, x0, x1, y0, y1)]
+
+
+def _is_snip_noise_box(text: str) -> bool:
+    """Noise filter for 2D snip OCR boxes (preserves single-char CJK wrapped suffixes like '图'/'管')."""
+    t = (text or "").strip()
+    if not t:
+        return True
+    if len(t) == 1:
+        return t not in _SINGLE_CJK_WRAP_CHARS
+    if _is_noise_line(t):
+        return True
+    low = t.lower()
+    if "prime" in low or "forma" in low or "福马" in t:
+        return False
+    if any(k in low for k in _PART_SUFFIX_KEYWORDS):
+        return False
+    # Filter short digit-heavy UI counters / badge artifacts (e.g. "014", "O15", "45业", "8|45", "业36")
+    compact = re.sub(r"\s+", "", t)
+    digits = sum(1 for ch in compact if ch.isdigit())
+    if digits > 0 and len(compact) <= 8 and (digits / float(len(compact))) >= 0.40:
+        return True
+    return False
+
+
 def _is_noise_line(text: str) -> bool:
     t = (text or "").strip()
     if len(t) < 2:
@@ -173,6 +271,7 @@ class RelicRewardMatch:
     recommend_rank: int = 0  # 1=1st recommendation (Gold), 2=2nd recommendation (Silver), 0=Normal
     match_score: float = 0.0
     column_center_x_ratio: Optional[float] = None
+    box_norm_rect: Optional[Tuple[float, float, float, float]] = None  # (x0_r, y0_r, x1_r, y1_r) in snip crop
 
     def display_name(self, lang: str = "zh_CN") -> str:
         if self.is_forma:
@@ -689,8 +788,15 @@ class PrimePriceStore:
         bk = _strip_blueprint_suffix(nk)
 
         with self._lock:
-            # 1. Exact O(1) match
-            hit = self._exact_index.get(nk) or self._exact_index.get(bk) or self._base_index.get(nk) or self._base_index.get(bk)
+            # 1. Exact O(1) match (including truncated trailing '蓝' -> '蓝图' wrap recovery)
+            nk_bp = f"{nk}图" if nk.endswith("蓝") else ""
+            hit = (
+                self._exact_index.get(nk)
+                or (self._exact_index.get(nk_bp) if nk_bp else None)
+                or self._exact_index.get(bk)
+                or self._base_index.get(nk)
+                or self._base_index.get(bk)
+            )
             if hit is not None:
                 return RelicRewardMatch(
                     raw_text=cleaned,
@@ -887,6 +993,264 @@ class PrimePriceStore:
                 results.append(self.lookup_single(cand))
 
         return self._highlight_best_rewards(results)
+
+    def match_snip_ocr(
+        self,
+        boxes: Sequence[Any],
+        lines: Sequence[str],
+        *,
+        image_width: int = 0,
+        image_height: int = 0,
+        max_items: int = 24,
+    ) -> List[RelicRewardMatch]:
+        """Match 1..N Prime/Forma items from a user-snipped region, preserving each item's text bbox.
+
+        Handles single tooltips, horizontal strips, vertical lists, and multi-row 2D inventory grids
+        so floating price badges can be placed directly underneath each recognized item's text.
+        """
+        cap = max(1, int(max_items))
+
+        # Strategy A: 2D spatial clustering of OCR boxes (preserves exact bbox for under-text placement)
+        spatial_hits: List[RelicRewardMatch] = []
+        if boxes:
+            parsed_boxes: List[Tuple[str, float, float, float, float, float, float, float]] = []
+            max_x_seen = 0.0
+            max_y_seen = 0.0
+            for b in boxes:
+                raw_txt, bx0, bx1, by0, by1 = _extract_box_geometry(b)
+                if not raw_txt or _is_snip_noise_box(raw_txt):
+                    continue
+                for txt, x0, x1, y0, y1 in _pre_split_multi_prime_box(raw_txt, bx0, bx1, by0, by1):
+                    if not txt or _is_snip_noise_box(txt):
+                        continue
+                    max_x_seen = max(max_x_seen, x1)
+                    max_y_seen = max(max_y_seen, y1)
+                    xc = (x0 + x1) * 0.5
+                    yc = (y0 + y1) * 0.5
+                    bh = max(8.0, y1 - y0)
+                    parsed_boxes.append((txt, x0, x1, y0, y1, xc, yc, bh))
+
+            eff_w = float(image_width) if image_width and image_width > 0 else max(1.0, max_x_seen)
+            eff_h = float(image_height) if image_height and image_height > 0 else max(1.0, max_y_seen)
+
+            # Group boxes into 2D item cells with strict horizontal card-boundary separation
+            # and tight vertical alignment so adjacent cards in multi-column grids never merge.
+            parsed_boxes.sort(key=lambda p: (p[3], p[1]))
+            clusters: List[List[Tuple[str, float, float, float, float, float, float, float]]] = []
+            for item in parsed_boxes:
+                t_i, x0_i, x1_i, y0_i, y1_i, xc_i, yc_i, h_i = item
+                t_i_low = t_i.lower()
+                item_has_prime = "prime" in t_i_low
+                item_is_single_wrap = len(t_i.strip()) == 1 and t_i.strip() in _SINGLE_CJK_WRAP_CHARS
+
+                best_cl: Optional[List[Tuple[str, float, float, float, float, float, float, float]]] = None
+                best_dist = float("inf")
+                for cl in clusters:
+                    cl_x0 = min(p[1] for p in cl)
+                    cl_x1 = max(p[2] for p in cl)
+                    cl_y0 = min(p[3] for p in cl)
+                    cl_y1 = max(p[4] for p in cl)
+                    cl_xc = (cl_x0 + cl_x1) * 0.5
+                    avg_h = sum(p[7] for p in cl) / len(cl)
+                    ref_h = max(avg_h, h_i)
+                    cl_text_low = " ".join(p[0] for p in cl).lower()
+                    cl_has_prime = "prime" in cl_text_low
+
+                    # Hard guard: NEVER merge two distinct Prime items together
+                    if item_has_prime and cl_has_prime:
+                        continue
+
+                    # 1. Same horizontal line, tight X gap (within one card line, never across adjacent cards)
+                    # Compare against the vertical center of boxes in `cl` that sit near `yc_i`
+                    same_row_boxes = [p for p in cl if abs(yc_i - p[6]) <= max(p[7], h_i) * 0.55]
+                    if same_row_boxes and not item_is_single_wrap:
+                        row_x0 = min(p[1] for p in same_row_boxes)
+                        row_x1 = max(p[2] for p in same_row_boxes)
+                        x_gap = max(0.0, max(x0_i - row_x1, row_x0 - x1_i))
+                        if x_gap <= ref_h * 0.55:
+                            dist = x_gap
+                            if dist < best_dist:
+                                best_dist = dist
+                                best_cl = cl
+                            continue
+
+                    # 2. Vertically wrapped line belonging to the SAME item card directly above
+                    # A line containing "Prime" always starts a new item card rather than wrapping below a part line
+                    if item_has_prime:
+                        continue
+                    v_gap = y0_i - cl_y1
+                    horiz_overlap = min(x1_i, cl_x1) - max(x0_i, cl_x0)
+                    item_center_inside = (cl_x0 - ref_h * 0.15) <= xc_i <= (cl_x1 + ref_h * 0.15)
+                    cl_center_inside = (x0_i - ref_h * 0.15) <= cl_xc <= (x1_i + ref_h * 0.15)
+                    if -ref_h * 0.25 <= v_gap <= ref_h * 0.95 and (
+                        horiz_overlap >= 0.0 or item_center_inside or cl_center_inside
+                    ):
+                        dist = abs(xc_i - cl_xc) + max(0.0, v_gap) * 0.65
+                        if dist < best_dist:
+                            best_dist = dist
+                            best_cl = cl
+
+                if best_cl is not None:
+                    best_cl.append(item)
+                elif not item_is_single_wrap:
+                    clusters.append([item])
+
+            # Sort clusters in reading order (top-to-bottom bands, left-to-right within each band)
+            clusters.sort(key=lambda cl: (round(min(p[3] for p in cl) / 48.0), min(p[1] for p in cl)))
+
+            raw_spatial_entries: List[Tuple[RelicRewardMatch, float, float, float, float, float, int]] = []
+            for cl in clusters:
+                # Stable visual-row grouping (never quantizes by per-box height, preventing vertical line swaps)
+                by_y = sorted(cl, key=lambda p: (p[6], p[1]))
+                v_rows: List[List[Tuple[str, float, float, float, float, float, float, float]]] = []
+                for p in by_y:
+                    placed = False
+                    for r in v_rows:
+                        r_yc = sum(q[6] for q in r) / len(r)
+                        r_h = min(q[7] for q in r)
+                        if abs(p[6] - r_yc) <= min(r_h, p[7]) * 0.48:
+                            r.append(p)
+                            placed = True
+                            break
+                    if not placed:
+                        v_rows.append([p])
+                v_rows.sort(key=lambda r: sum(q[6] for q in r) / len(r))
+                row_texts: List[str] = []
+                for r in v_rows:
+                    r.sort(key=lambda q: q[1])
+                    row_texts.append(" ".join(q[0].strip() for q in r if q[0].strip()))
+
+                joined = re.sub(r"\s+", " ", " ".join(row_texts)).strip()
+                if not joined or _is_noise_line(joined):
+                    continue
+                cl_x0 = min(p[1] for p in cl)
+                cl_x1 = max(p[2] for p in cl)
+                cl_y0 = min(p[3] for p in cl)
+                cl_y1 = max(p[4] for p in cl)
+                avg_line_h = sum(p[7] for p in cl) / float(len(cl))
+
+                segs = [s for s in _split_glued_prime_string(joined) if s and not _is_noise_line(s)]
+                n_seg = max(1, len(segs))
+                seg_w = (cl_x1 - cl_x0) / float(n_seg)
+                for si, seg in enumerate(segs):
+                    m = self.lookup_single(seg)
+                    if m.is_matched or m.is_forma:
+                        sx0 = cl_x0 + si * seg_w
+                        sx1 = cl_x0 + (si + 1) * seg_w
+                        adj_y1 = cl_y1
+                        # If a wrapped 1-char bottom line ('图' / '管' / etc.) was missed by OCR,
+                        # pad bottom slightly so the floating price badge drops cleanly beneath it.
+                        seg_compact = re.sub(r"\s+", "", seg)
+                        zh_compact = re.sub(r"\s+", "", m.matched_zh or "")
+                        if (
+                            (seg_compact.endswith("蓝") and zh_compact.endswith("蓝图"))
+                            or (
+                                seg_compact.endswith("枪")
+                                and any(zh_compact.endswith(s) for s in ("枪管", "枪机", "枪托"))
+                            )
+                        ):
+                            adj_y1 = min(eff_h, cl_y1 + avg_line_h * 0.95)
+                        raw_spatial_entries.append((m, sx0, cl_y0, sx1, adj_y1, avg_line_h, len(v_rows)))
+
+            # Align badge vertical baselines cleanly across cards sharing the same horizontal inventory grid row
+            if len(raw_spatial_entries) >= 2:
+                grid_rows: List[List[int]] = []
+                for idx_e, ent in enumerate(raw_spatial_entries):
+                    ey0 = ent[2]
+                    eh = ent[5]
+                    placed = False
+                    for gr in grid_rows:
+                        ref_y0 = sum(raw_spatial_entries[k][2] for k in gr) / len(gr)
+                        ref_h_g = sum(raw_spatial_entries[k][5] for k in gr) / len(gr)
+                        if abs(ey0 - ref_y0) <= max(ref_h_g * 1.45, eff_h * 0.045):
+                            gr.append(idx_e)
+                            placed = True
+                            break
+                    if not placed:
+                        grid_rows.append([idx_e])
+
+                for gr in grid_rows:
+                    if len(gr) < 2:
+                        continue
+                    ys1 = [raw_spatial_entries[k][4] for k in gr]
+                    ref_h_g = sum(raw_spatial_entries[k][5] for k in gr) / len(gr)
+                    max_row_y1 = max(ys1)
+                    if max_row_y1 - min(ys1) <= max(ref_h_g * 2.2, eff_h * 0.08):
+                        for k in gr:
+                            m_k, x0_k, y0_k, x1_k, _y1_k, lh_k, nr_k = raw_spatial_entries[k]
+                            raw_spatial_entries[k] = (m_k, x0_k, y0_k, x1_k, max_row_y1, lh_k, nr_k)
+
+            for m, sx0, sy0, sx1, sy1, _lh, _nr in raw_spatial_entries:
+                m.box_norm_rect = (
+                    round(max(0.0, min(1.0, sx0 / eff_w)), 4),
+                    round(max(0.0, min(1.0, sy0 / eff_h)), 4),
+                    round(max(0.0, min(1.0, sx1 / eff_w)), 4),
+                    round(max(0.0, min(1.0, sy1 / eff_h)), 4),
+                )
+                m.column_center_x_ratio = round((m.box_norm_rect[0] + m.box_norm_rect[2]) * 0.5, 4)
+                spatial_hits.append(m)
+
+        # Strategy B: line-based matching (fallback when boxes are absent or fragmented)
+        line_matches = self.match_ocr_lines(lines, max_rewards=cap)
+        line_hits = [m for m in line_matches if m.is_matched or m.is_forma]
+
+        # Strategy C: single combined query (tight single-item snip)
+        combo_hits: List[RelicRewardMatch] = []
+        clean_lines = [ln.strip() for ln in lines if ln and not _is_noise_line(ln)]
+        if 1 <= len(clean_lines) <= 4:
+            joined_all = re.sub(r"\s+", " ", " ".join(clean_lines)).strip()
+            if joined_all:
+                m_all = self.lookup_single(joined_all)
+                if m_all.is_matched or m_all.is_forma:
+                    if boxes:
+                        xs0, xs1, ys0, ys1 = [], [], [], []
+                        for b in boxes:
+                            txt, x0, x1, y0, y1 = _extract_box_geometry(b)
+                            if txt and not _is_noise_line(txt):
+                                xs0.append(x0)
+                                xs1.append(x1)
+                                ys0.append(y0)
+                                ys1.append(y1)
+                        if xs0:
+                            ew = float(image_width) if image_width and image_width > 0 else max(1.0, max(xs1))
+                            eh = float(image_height) if image_height and image_height > 0 else max(1.0, max(ys1))
+                            m_all.box_norm_rect = (
+                                round(max(0.0, min(1.0, min(xs0) / ew)), 4),
+                                round(max(0.0, min(1.0, min(ys0) / eh)), 4),
+                                round(max(0.0, min(1.0, max(xs1) / ew)), 4),
+                                round(max(0.0, min(1.0, max(ys1) / eh)), 4),
+                            )
+                    combo_hits = [m_all]
+
+        # Prefer spatial_hits when it has >= as many matches (preserves exact under-text bboxes!)
+        candidates = [spatial_hits, line_hits, combo_hits]
+        best = max(
+            candidates,
+            key=lambda lst: (
+                len(lst),
+                1 if any(x.box_norm_rect is not None for x in lst) else 0,
+                sum(float(x.match_score or 0.0) for x in lst) / float(len(lst)) if lst else 0.0,
+            ),
+        )
+
+        # Preserve every distinct spatial occurrence (e.g. duplicate Prime parts in inventory grid);
+        # deduplicate only when items lack spatial bboxes.
+        out: List[RelicRewardMatch] = []
+        seen_keys: set[str] = set()
+        for m in best:
+            if m.box_norm_rect is not None or m.is_forma:
+                out.append(m)
+            else:
+                k = _normalize_key(m.matched_en or m.matched_zh or m.raw_text)
+                if k and k in seen_keys:
+                    continue
+                if k:
+                    seen_keys.add(k)
+                out.append(m)
+            if len(out) >= cap:
+                break
+
+        return self._highlight_best_rewards(out)
 
 
 # Shared singleton store

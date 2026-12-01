@@ -25,7 +25,7 @@ DEFAULT_WORLDSTATE_ALERTS: Dict[str, bool] = {
     "forma_alert": True,
     "baro_arrived": True,
 }
-DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration")
+DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "manual")
 DEFAULT_WORLDSTATE_SUBVIEW_ORDER: Tuple[str, ...] = (
     "overview",
     "fissures",
@@ -322,6 +322,7 @@ class UserSettings:
     hotkey_fetch_wm: str = "F9"
     hotkey_hide_overlay: str = "ESC"
     hotkey_open_panel: str = "Ctrl+Alt+D"
+    hotkey_snip_price: str = "Alt+X"
     language_mode: str = "auto"  # "auto" | any of 15 SUPPORTED_LANGS
     start_monitoring_on_launch: bool = False
     overlay_pos_x_ratio: Optional[float] = None
@@ -342,6 +343,7 @@ class UserSettings:
     ee_log_relic_auto_enabled: bool = False
     ee_log_capture_delay_ms: int = DEFAULT_EE_LOG_DELAY_MS
     ee_log_custom_path: str = ""
+    whisper_popup_enabled: bool = True
     custom_rare_sound_path: str = ""
     panel_geometry: Optional[List[int]] = None  # [x, y, width, height]
     theme_preset: str = DEFAULT_THEME_PRESET
@@ -509,6 +511,7 @@ class UserSettings:
             hotkey_fetch_wm=str(raw.get("hotkey_fetch_wm") or "F9").strip(),
             hotkey_hide_overlay=str(raw.get("hotkey_hide_overlay") or "ESC").strip(),
             hotkey_open_panel=str(raw.get("hotkey_open_panel") or "Ctrl+Alt+D").strip(),
+            hotkey_snip_price=str(raw.get("hotkey_snip_price") or "Alt+X").strip(),
             language_mode=lang,
             start_monitoring_on_launch=bool(raw.get("start_monitoring_on_launch", False)),
             overlay_pos_x_ratio=rx,
@@ -535,6 +538,7 @@ class UserSettings:
                 raw.get("ee_log_capture_delay_ms", DEFAULT_EE_LOG_DELAY_MS)
             ),
             ee_log_custom_path=str(raw.get("ee_log_custom_path") or "").strip(),
+            whisper_popup_enabled=bool(raw.get("whisper_popup_enabled", True)),
             custom_rare_sound_path=str(raw.get("custom_rare_sound_path") or "").strip(),
             panel_geometry=_parse_panel_geometry(raw.get("panel_geometry")),
             theme_preset=raw_preset,

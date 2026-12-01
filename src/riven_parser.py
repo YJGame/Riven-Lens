@@ -818,6 +818,7 @@ class RivenData:
     mastery_rank: Optional[int] = None
     reroll_count: Optional[int] = None
     drain: Optional[int] = None
+    mod_rank: Optional[int] = None  # 0..8 Riven upgrade rank (derived from drain 10..18, rank text, or visual dots)
     is_veiled: bool = False
     is_valid: bool = False
     validation_error: Optional[str] = None
@@ -842,6 +843,7 @@ class RivenData:
             "mastery_rank": self.mastery_rank,
             "reroll_count": self.reroll_count,
             "drain": self.drain,
+            "mod_rank": self.mod_rank,
             "is_veiled": self.is_veiled,
             "is_valid": self.is_valid,
             "validation_error": self.validation_error,
@@ -934,10 +936,16 @@ class RivenParser:
         r"^(?:[^\d\s]{1,2}\s*)?(\d{1,4})$"
     )
 
-    # Top-right drain line (may include trailing glyph noise like "18-", "18 V", "18")
-    # Kept purely to extract drain and prevent top-right noise from polluting weapon_name.
+    # Top-right drain line (may include trailing polarity glyph noise like "18-", "18 V", "18r", "10一", "14人")
+    # Kept to extract drain (10..18 -> Riven rank 0..8) and prevent top-right noise from polluting weapon_name.
     DRAIN_LINE_RE = re.compile(
-        r"^(?P<drain>1[0-8]|[89])(?:\s*[^\u4e00-\u9fff0-9\s]{1,2}|\s*一)?$",
+        r"^(?P<drain>1[0-8]|[5-9])(?:\s*(?:[^\u4e00-\u9fff0-9\s]{1,2}|[一人口入]))?$",
+        re.IGNORECASE,
+    )
+
+    # Explicit rank text pattern (optional): "等级 5", "等级 0/8", "Rank 6", "Rank 6/8"
+    EXPLICIT_RANK_RE = re.compile(
+        r"(?:紫卡等级|等级|级别|Mod\s*Rank|Rank)\s*[:：]?\s*([0-8])(?:\s*/\s*8)?\b",
         re.IGNORECASE,
     )
 
@@ -1431,14 +1439,24 @@ class RivenParser:
         mr_line_idx: Optional[int] = None
         next_hybrid_gid = 1
 
-        # Pass 1: Extract stats (including hybrid dual-stat splits), MR, explicit rerolls, and top drain
+        # Pass 1: Extract stats (including hybrid dual-stat splits), MR, explicit rerolls, rank, and top drain
         for idx, ln in enumerate(lines):
-            # Top-right drain (usually within first 2 lines)
-            if idx <= 1 and result.drain is None:
+            # Top-right drain (usually within first 2-3 header lines before stats)
+            if idx <= 2 and first_stat_idx is None and result.drain is None:
                 m_drain = self.DRAIN_LINE_RE.match(ln)
                 if m_drain:
                     result.drain = int(m_drain.group("drain"))
+                    if 10 <= result.drain <= 18 and result.mod_rank is None:
+                        result.mod_rank = result.drain - 10
                     continue
+
+            # Explicit rank line if present (e.g. "等级 4/8", "Rank 0")
+            if result.mod_rank is None:
+                m_rk = self.EXPLICIT_RANK_RE.search(ln)
+                if m_rk:
+                    result.mod_rank = int(m_rk.group(1))
+                    if self.EXPLICIT_RANK_RE.fullmatch(ln.strip()):
+                        continue
 
             # Stat line (may yield 1 standard stat or 2+ split hybrid sub-stats)
             parsed_stats = self._parse_stat_line_entries(ln, next_hybrid_group_id=next_hybrid_gid)

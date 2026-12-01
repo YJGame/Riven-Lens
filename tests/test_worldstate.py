@@ -900,12 +900,11 @@ class TestWorldstateTabUI(unittest.TestCase):
         joined = "\n".join(body_texts)
         self.assertIn("无尽回廊", joined)
         self.assertIn("双子毒囊", joined)
-        self.assertIn("沉沦之地", joined)
+        self.assertNotIn("沉沦之地", joined)
         self.assertIn("1999 日历", joined)
         self.assertIn("奥罗金催化剂蓝图", joined)
         self.assertNotIn("银土豆", joined)
         self.assertNotIn("蓝土豆", joined)
-        self.assertIn("6,000", joined)
 
         # Booster & Archon Shard keywords are color-highlighted in RichText
         self.assertIn("#38BDF8", joined)  # 经验值 highlight
@@ -931,20 +930,18 @@ class TestWorldstateTabUI(unittest.TestCase):
             self.assertEqual(opt_lbl.styleSheet(), "")
             self.assertTrue(bool(opt_lbl.alignment() & Qt.AlignmentFlag.AlignHCenter))
 
-        # Circuit (8) + Descendia (6) + Calendar (4) rewards/options are all wrapped in WsRewardBox frames
+        # Circuit (8) + Calendar (4) rewards/options are all wrapped in WsRewardBox frames (Descendia removed)
         reward_boxes = [f for f in tab._scroll_body.findChildren(QFrame) if f.objectName() == "WsRewardBox"]
-        self.assertGreaterEqual(len(reward_boxes), 18)
+        self.assertGreaterEqual(len(reward_boxes), 12)
 
-        # Verify Catalyst, Endo, Booster, Emerald Shard, Arcane Pack, and Primary Adapter icons + compact labels
+        # Verify Catalyst, Booster, Emerald Shard, Arcane Pack, and Primary Adapter icons + compact labels
         icon_names = {l.objectName() for l in all_lbls if l.pixmap() is not None and not l.pixmap().isNull()}
         for expected_ic in (
             "ItemIcon_catalyst",
-            "ItemIcon_endo",
             "ItemIcon_booster_affinity",
             "ItemIcon_shard_emerald",
             "ItemIcon_arcane_icon",
             "ItemIcon_adapter_primary_arcane",
-            "ItemIcon_forma",
         ):
             self.assertIn(expected_ic, icon_names)
         self.assertIn("×2", joined)
@@ -955,24 +952,39 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertNotIn("1999 赋能双倍包", joined)
         self.assertNotIn("1999 赋能随机包", joined)
 
-        # Toggle 21-floor Descendia breakdown (when live rewards exist)
-        tab._on_toggle_descendia_floors()
-        expanded_txt = "\n".join(lbl.text() for lbl in tab._scroll_body.findChildren(QLabel))
-        self.assertIn("#01", expanded_txt)
-        self.assertIn("#21", expanded_txt)
+        # Verify "完成" buttons exist on Daily/Weekly, Alerts, Invasions, and Nightwave, and toggle cleanly
+        done_btns_sortie = [
+            b for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("task_complete_key")
+        ]
+        self.assertGreaterEqual(len(done_btns_sortie), 4)
+        first_key = done_btns_sortie[0].property("task_complete_key")
+        done_btns_sortie[0].click()
+        self.assertTrue(tab.task_completions_store.is_completed(first_key))
+        tab._on_unmark_task_completed(first_key)
+        self.assertFalse(tab.task_completions_store.is_completed(first_key))
 
-        # When Descendia has NO live rewards for the week -> show ONLY `未更新` (zero fallback boxes)
-        payload_stale = dict(payload)
-        payload_stale["_wikiExtras"] = {"coda": [], "tenet": [], "descendia_rewards": {}, "acrithis_items": []}
-        snap_stale = parse_worldstate_payload(payload_stale, lang="zh_CN")
-        self.assertFalse(snap_stale.descendia.is_live_rewards)
-        self.assertEqual(snap_stale.descendia.normal_rewards_summary, [])
-        self.assertEqual(snap_stale.descendia.steel_path_rewards_summary, [])
-        tab.set_snapshot(snap_stale)
-        stale_joined = "\n".join(l.text() for l in tab._scroll_body.findChildren(QLabel))
-        self.assertIn("未更新", stale_joined)
-        self.assertNotIn("常驻周常奖池", stale_joined)
-        tab.set_snapshot(snap)
+        tab.set_subview("invasions")
+        inv_done_btns = [
+            b for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("task_complete_key")
+        ]
+        self.assertGreaterEqual(len(inv_done_btns), 2)
+        inv_key = inv_done_btns[0].property("task_complete_key")
+        inv_done_btns[0].click()
+        self.assertTrue(tab.task_completions_store.is_completed(inv_key))
+
+        tab.set_subview("nightwave")
+        nw_done_btns = [
+            b for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("task_complete_key")
+        ]
+        self.assertGreaterEqual(len(nw_done_btns), 1)
+        nw_key = nw_done_btns[0].property("task_complete_key")
+        nw_done_btns[0].click()
+        self.assertTrue(tab.task_completions_store.is_completed(nw_key))
+
+        tab.set_subview("sortie")
 
         # Non-Chinese (ja_JP) must have zero Simplified Chinese character leaks in Daily/Weekly view
         tab.set_language("ja_JP")
@@ -1151,6 +1163,29 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertNotIn("kaya", vkeys)
         self.assertNotIn("cavalero", vkeys)
 
+        # Verify Iron Wake includes 裂罅破解器, no vendor uses 未开裂罅破解器, and Nightcap uses 铁离石
+        by_id = {it.item_id: it for it in items}
+        self.assertIn("ironwake_cipher", by_id)
+        self.assertEqual(by_id["ironwake_cipher"].item_zh, "裂罅破解器")
+        self.assertEqual(by_id["teshin_cipher"].item_zh, "裂罅破解器")
+        self.assertFalse(any("未开裂罅破解器" in it.item_zh for it in items))
+        self.assertIn("铁离石", by_id["nightcap_kuva"].cost_zh)
+        self.assertNotIn("铁离石头", by_id["nightcap_kuva"].cost_zh)
+
+        # Verify WorldstateTaskCompletionStore persistence & automatic UTC expiry pruning
+        from src.weekly_vendors import WorldstateTaskCompletionStore
+
+        with tempfile.TemporaryDirectory() as td_tc:
+            tc_path = Path(td_tc) / "completed_tasks.json"
+            now_ref = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+            tc1 = WorldstateTaskCompletionStore(path=tc_path)
+            tc1.mark_completed("sortie:boss:202612011700", expiry_utc=now_ref + timedelta(hours=7), now=now_ref)
+            tc1.mark_completed("alert:old", expiry_utc=now_ref - timedelta(minutes=5), now=now_ref)
+            tc2 = WorldstateTaskCompletionStore(path=tc_path)
+            self.assertTrue(tc2.is_completed("sortie:boss:202612011700", now=now_ref))
+            self.assertFalse(tc2.is_completed("alert:old", now=now_ref))
+            self.assertFalse(tc2.is_completed("sortie:boss:202612011700", now=now_ref + timedelta(hours=8)))
+
         # 3. Persisted WeeklyVendorClaimStore: claim -> persist -> reload -> auto-reset on next Monday
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "weekly_claims.json"
@@ -1292,7 +1327,7 @@ class TestWorldstateTabUI(unittest.TestCase):
                 main_tab_order=["arbitration", "invalid_key", "worldstate", "arbitration"],
                 worldstate_subview_order=["baro_news", "sortie", "bogus"],
             )
-            self.assertEqual(s.main_tab_order, ["arbitration", "worldstate", "settings"])
+            self.assertEqual(s.main_tab_order, ["arbitration", "worldstate", "settings", "manual"])
             self.assertEqual(
                 s.worldstate_subview_order,
                 ["baro_news", "sortie", "overview", "fissures", "invasions", "nightwave"],
@@ -1312,12 +1347,12 @@ class TestWorldstateTabUI(unittest.TestCase):
         panel.worldstate_subview_order_changed.connect(lambda o: subview_orders.append(list(o)))
 
         self.assertTrue(panel._main_tabs.isMovable())
-        self.assertEqual(panel.main_tab_order(), ["settings", "worldstate", "arbitration"])
+        self.assertEqual(panel.main_tab_order(), ["settings", "worldstate", "arbitration", "manual"])
 
         # Simulate mouse dragging Arbitration tab (index 2) to slot 0
         panel._main_tabs.tabBar().moveTab(2, 0)
-        self.assertEqual(panel.main_tab_order(), ["arbitration", "settings", "worldstate"])
-        self.assertEqual(moved_orders[-1], ["arbitration", "settings", "worldstate"])
+        self.assertEqual(panel.main_tab_order(), ["arbitration", "settings", "worldstate", "manual"])
+        self.assertEqual(moved_orders[-1], ["arbitration", "settings", "worldstate", "manual"])
 
         # Switching to index 0 now activates Arbitration (not Settings!), and index 2 activates Worldstate
         panel._main_tabs.setCurrentIndex(0)
@@ -1331,6 +1366,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         panel.retranslate_ui("en_US")
         self.assertIn("Arbitration", panel._main_tabs.tabText(0))
         self.assertIn("Worldstate", panel._main_tabs.tabText(2))
+        self.assertIn("Manual", panel._main_tabs.tabText(3))
         self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._main_tabs.tabToolTip(0)))
 
         # 3. Worldstate 3x2 sub-tabs reorder cleanly & emit persistence signal
@@ -1345,13 +1381,13 @@ class TestWorldstateTabUI(unittest.TestCase):
 
         # 4. Restoring a new ControlPanel from saved settings launches with user's exact dragged order
         saved_settings = UserSettings(
-            main_tab_order=["arbitration", "settings", "worldstate"],
+            main_tab_order=["arbitration", "settings", "worldstate", "manual"],
             worldstate_subview_order=["baro_news", "sortie", "overview", "fissures", "invasions", "nightwave"],
         )
         panel2 = RivenControlPanel(saved_settings, initial_ui_lang="zh_CN")
         panel2._worldstate_tab._auto_fetch = False
         panel2._arbitration_tab._auto_fetch = False
-        self.assertEqual(panel2.main_tab_order(), ["arbitration", "settings", "worldstate"])
+        self.assertEqual(panel2.main_tab_order(), ["arbitration", "settings", "worldstate", "manual"])
         self.assertIn("仲裁", panel2._main_tabs.tabText(0))
         self.assertEqual(panel2._worldstate_tab.subview_order[0], "baro_news")
         panel2.close()
@@ -1526,6 +1562,157 @@ class TestWorldstateTabUI(unittest.TestCase):
         for txt in cycle_cd_texts:
             self.assertNotIn("已结束", txt)
         tab.shutdown()
+
+    def test_latest_ui_batch_icon_tooltips_overview_hide_sort_tiers_valence_and_manual_tab(self) -> None:
+        from PyQt6.QtWidgets import QFrame, QLabel, QPushButton
+        from src.weekly_vendors import (
+            WeeklyVendorClaimStore,
+            WorldstateTaskCompletionStore,
+            get_incarnon_popularity_tier,
+            get_warframe_farm_tier,
+        )
+        from src.worldstate_tab import CycleStateIconWidget, FactionIconWidget, RainbowBorderFrame
+
+        _ensure_qapp()
+        now = datetime.now(tz=timezone.utc)
+        payload = _sample_worldstate_payload(now)
+        payload["_wikiExtras"] = {
+            "coda": [
+                {"weapon": "Coda Sporothrix", "element": "Toxin", "pct": 60.0},
+                {"weapon": "Coda Catabolyst", "element": "Heat", "pct": 56.5},
+                {"weapon": "Coda Mire", "element": "Cold", "pct": 42.0},
+            ],
+            "tenet": [
+                {"weapon": "Tenet Ferrox", "element": "Magnetic", "pct": 60.0},
+                {"weapon": "Tenet Grigori", "element": "Electricity", "pct": 55.0},
+                {"weapon": "Tenet Livia", "element": "Impact", "pct": 33.0},
+            ],
+            "acrithis_items": [],
+        }
+        snap = parse_worldstate_payload(payload, lang="zh_CN", now=now)
+
+        # 1. Duviri Warframe & Incarnon tier classification helpers
+        self.assertEqual(get_warframe_farm_tier("Khora"), "gold")
+        self.assertEqual(get_warframe_farm_tier("Atlas"), "silver")
+        self.assertEqual(get_warframe_farm_tier("Excalibur"), "bronze")
+        self.assertEqual(get_incarnon_popularity_tier("Torid"), "rainbow")
+        self.assertEqual(get_incarnon_popularity_tier("Lex"), "gold")
+        self.assertEqual(get_incarnon_popularity_tier("Soma"), "silver")
+        self.assertEqual(get_incarnon_popularity_tier("Bronco"), "bronze")
+        self.assertEqual(get_incarnon_popularity_tier("Sibear"), "gray")
+
+        with tempfile.TemporaryDirectory() as td:
+            tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+            tab._weekly_claims = WeeklyVendorClaimStore(path=Path(td) / "claims.json")
+            tab._task_completions = WorldstateTaskCompletionStore(path=Path(td) / "tasks.json")
+            tab.set_snapshot(snap)
+
+            # 2. Zero hover tooltip black boxes on icon widgets
+            for ic in tab._scroll_body.findChildren(CycleStateIconWidget):
+                self.assertEqual(ic.toolTip(), "")
+            for fic in tab._scroll_body.findChildren(FactionIconWidget):
+                self.assertEqual(fic.toolTip(), "")
+
+            # 3. Overview hides Steel Path & Darvo when claimed/completed, and hides completed items in ov_summary
+            def _ov_text() -> str:
+                return "\n".join(
+                    [l.text() for l in tab._scroll_body.findChildren(QLabel)]
+                    + [b.text() for b in tab._scroll_body.findChildren(QPushButton)]
+                )
+
+            txt0 = _ov_text()
+            self.assertIn("本周钢铁奖励", txt0)
+            self.assertIn("Darvo 特惠", txt0)
+            self.assertIn("当前活跃轮换速览", txt0)
+
+            tab._on_claim_weekly_vendor("teshin_featured")
+            txt1 = _ov_text()
+            self.assertNotIn("泰辛钢铁精华周常", txt1)
+            self.assertIn("Darvo 特惠", txt1)
+
+            dd = snap.daily_deals[0]
+            dd_key = tab._build_task_key("darvo", dd.item, dd.expiry_utc)
+            tab._on_mark_task_completed(dd_key, dd.expiry_utc)
+            txt2 = _ov_text()
+            self.assertNotIn("本周钢铁奖励", txt2)
+            self.assertNotIn("Darvo 特惠", txt2)
+
+            # 4. Daily/Weekly: Sortie & Archon use Archimedea-style WsBountyBox; ArchonShardIcon has no tooltip;
+            #    Circuit Warframes & Incarnons carry tier_border properties; completing auto-collapses & sorts to bottom
+            tab.set_subview("sortie")
+            for sh_lbl in tab._scroll_body.findChildren(QLabel, "ArchonShardIcon"):
+                self.assertEqual(sh_lbl.toolTip(), "")
+
+            bounty_boxes = tab._scroll_body.findChildren(QFrame, "WsBountyBox")
+            self.assertGreaterEqual(len(bounty_boxes), 6)
+
+            tier_frames = [
+                f for f in tab._scroll_body.findChildren(QFrame)
+                if f.property("tier_border") in ("rainbow", "gold", "silver", "bronze", "gray")
+            ]
+            self.assertGreaterEqual(len(tier_frames), 1)
+
+            # Mark Daily Sortie completed with collapse_section_key -> auto-collapsed AND sorted after incomplete sections
+            sortie_key = tab._build_task_key("sortie", snap.sortie.boss, snap.sortie.expiry_utc)
+            tab._on_mark_task_completed(sortie_key, snap.sortie.expiry_utc, collapse_section_key="sec_sortie")
+            self.assertIn("sec_sortie", tab._collapsed_sections)
+
+            sec_headers = [
+                b.text() for b in tab._scroll_body.findChildren(QPushButton)
+                if b.objectName() == "WsSectionToggle"
+            ]
+            self.assertTrue(sec_headers)
+            self.assertIn("每日突击", sec_headers[-1])
+            self.assertIn("已完成", sec_headers[-1])
+
+            # Undo completion expands & moves Sortie back to the top
+            tab._on_unmark_task_completed(sortie_key, expand_section_key="sec_sortie")
+            self.assertNotIn("sec_sortie", tab._collapsed_sections)
+            sec_headers_after = [
+                b.text() for b in tab._scroll_body.findChildren(QPushButton)
+                if b.objectName() == "WsSectionToggle"
+            ]
+            self.assertIn("每日突击", sec_headers_after[0])
+
+            # 5. Coda & Tenet individual weapon highlights: 60% RainbowBorderFrame, 55%+ Gold, <55% Normal
+            tab.set_subview("baro_news")
+            max_boxes = tab._scroll_body.findChildren(RainbowBorderFrame, "WsValenceMaxBox")
+            gold_boxes = tab._scroll_body.findChildren(QFrame, "WsValenceGoldBox")
+            self.assertEqual(len(max_boxes), 2)
+            self.assertEqual(len(gold_boxes), 2)
+            for mb in max_boxes:
+                self.assertEqual(mb.property("valence_tier"), "max")
+            for gb in gold_boxes:
+                self.assertEqual(gb.property("valence_tier"), "gold")
+
+            tab.shutdown()
+
+        # 6. User Manual moved to top-level tab + themed QToolTip rule + updated content
+        panel = RivenControlPanel(UserSettings(), initial_ui_lang="zh_CN")
+        panel._worldstate_tab._auto_fetch = False
+        panel._arbitration_tab._auto_fetch = False
+        self.assertIn("QToolTip", panel.styleSheet())
+        self.assertIn("manual", panel.main_tab_order())
+        manual_idx = panel._main_tabs.indexOf(panel._manual_tab)
+        self.assertGreaterEqual(manual_idx, 0)
+        self.assertIn("用户手册", panel._main_tabs.tabText(manual_idx))
+        self.assertTrue(panel._btn_user_manual.isHidden())
+        manual_html = panel._manual_tab._browser.toHtml()
+        self.assertIn("Alt+X", manual_html)
+        self.assertIn("铁离石", manual_html)
+        self.assertIn("彩色流光", manual_html)
+        panel.close()
+
+    def test_duviri_circuit_weekly_relative_ranking_tiers(self) -> None:
+        from src.weekly_vendors import rank_circuit_incarnons, rank_circuit_warframes
+
+        # Weekly 3 Warframes -> strictly 1 gold (hard), 1 silver (mid), 1 bronze (easy)
+        wf_tiers = rank_circuit_warframes(["Excalibur (圣剑)", "Ember (火鸡)", "Trinity (奶妈)"])
+        self.assertEqual(wf_tiers, ["bronze", "silver", "gold"])
+
+        # Weekly 5 Incarnons -> strictly 1=rainbow, 2=gold, 3=silver, 4=bronze, 5=gray
+        inc_tiers = rank_circuit_incarnons(["原子矿融炮", "托里德", "米特尔", "恶脓双斧", "双子毒囊"])
+        self.assertEqual(inc_tiers, ["gray", "rainbow", "bronze", "silver", "gold"])
 
 
 if __name__ == "__main__":

@@ -159,8 +159,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--trigger",
         type=str,
         default=None,
-        choices=["toggle", "wm", "hide", "open_panel", "lock", "export", "quit"],
-        help="Linux/Wayland/macOS 快捷键 IPC 触发器：向已运行的裂罅透镜发送动作指令（toggle/wm/hide/open_panel/lock/export/quit）",
+        choices=["toggle", "wm", "hide", "open_panel", "snip_price", "lock", "export", "quit"],
+        help="Linux/Wayland/macOS 快捷键 IPC 触发器：向已运行的裂罅透镜发送动作指令（toggle/wm/hide/open_panel/snip_price/lock/export/quit）",
     )
 
     parser.add_argument(
@@ -463,6 +463,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     from src.audio_cue import AUDIO_CUE
     from src.card_exporter import export_riven_showcase
+    from src.companion_overlays import SnipPricePopupWindow, WhisperPopupWindow
     from src.control_panel import RivenControlPanel
     from src.evaluator import analyze_reroll_synergy_alert, should_play_reroll_rare_sound
     from src.focus_watcher import SmartFocusWatcher
@@ -476,10 +477,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         MonitorWorker,
         OCRModelDownloadWorker,
         QThreadRetainer,
+        SnipPriceWorker,
     )
     from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
     from src.ee_log_watcher import EELogRelicWatcher
-    from src.region_calibrator import RegionCalibratorOverlay
+    from src.region_calibrator import RegionCalibratorOverlay, ScreenSnipOverlay
     from src.relic_prices import PRIME_PRICE_STORE
     from src.roi_manager import (
         MODE_CHAT_RIVEN,
@@ -719,6 +721,16 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         lang=initial_ui_lang,
     )
     build_optimizer_dialog = BuildOptimizerDialog(settings=settings, lang=initial_ui_lang)
+    whisper_popup = WhisperPopupWindow(
+        lang=initial_ui_lang,
+        font_size_px=settings.overlay_font_size,
+        theme_colors=settings.theme_colors,
+    )
+    snip_popup = SnipPricePopupWindow(
+        lang=initial_ui_lang,
+        font_size_px=settings.overlay_font_size,
+        theme_colors=settings.theme_colors,
+    )
 
     # Silent 7-day auto-sync in background (never blocks startup; falls back to local cache on error)
     def _on_bg_data_synced(sync_res: dict) -> None:
@@ -793,6 +805,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     def _apply_pending_overlay_theme() -> None:
         window.set_theme_colors(settings.theme_colors)
+        whisper_popup.set_theme_colors(settings.theme_colors)
+        snip_popup.set_theme_colors(settings.theme_colors)
         user_manual_dialog.set_theme_colors(settings.theme_colors)
         favorite_stats_dialog.set_theme_colors(settings.theme_colors)
         if build_optimizer_dialog is not None:
@@ -811,6 +825,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         fpx = clamp_overlay_font_size(px)
         _set_app_default_font(fpx)
         window.set_font_size(fpx)
+        whisper_popup.set_font_size(fpx)
+        snip_popup.set_font_size(fpx)
         control_panel.set_font_size(fpx)
         user_manual_dialog.set_font_size(fpx)
         favorite_stats_dialog.set_font_size(fpx)
@@ -839,6 +855,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         "ocr_model_req_id": 0,
         "ocr_model_pending_lang": None,
         "calibrator": None,
+        "snipper": None,
+        "snip_req_id": 0,
+        "snip_worker": None,
         "last_toggle_ts": 0.0,
         "last_wm_ts": 0.0,
         "esc_was_down": False,
@@ -987,10 +1006,17 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     esc_timer.setInterval(60)
 
     def _sync_esc_timer() -> None:
-        need_esc = (
+        hide_is_esc = (
             hotkey_manager.active_hide is not None
             and hotkey_manager.active_hide.is_plain_esc
-            and (state["monitoring"] or window.has_any_visible_overlay())
+        )
+        need_esc = snip_popup.isVisible() or (
+            hide_is_esc
+            and (
+                state["monitoring"]
+                or window.has_any_visible_overlay()
+                or whisper_popup.isVisible()
+            )
         )
         if need_esc:
             if not esc_timer.isActive():
@@ -1303,6 +1329,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         ui_lang = state["active_lang"]
         I18N.set_current_language(ui_lang)
         window.set_language(ui_lang)
+        whisper_popup.set_language(ui_lang)
+        snip_popup.set_language(ui_lang)
         control_panel.retranslate_ui(ui_lang)
         user_manual_dialog.set_language(ui_lang)
         favorite_stats_dialog.set_language(ui_lang)
@@ -1343,14 +1371,17 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         wm_str: str,
         hide_str: str,
         open_panel_str: Optional[str] = None,
+        snip_price_str: Optional[str] = None,
     ) -> None:
         op_str = open_panel_str or settings.hotkey_open_panel
-        report = hotkey_manager.apply_hotkeys(toggle_str, wm_str, hide_str, op_str)
+        sp_str = snip_price_str or settings.hotkey_snip_price
+        report = hotkey_manager.apply_hotkeys(toggle_str, wm_str, hide_str, op_str, sp_str)
         if report.ok:
             settings.hotkey_toggle_monitor = report.toggle_hotkey
             settings.hotkey_fetch_wm = report.wm_hotkey
             settings.hotkey_hide_overlay = report.hide_hotkey
             settings.hotkey_open_panel = report.open_panel_hotkey
+            settings.hotkey_snip_price = report.snip_price_hotkey
             save_user_settings(settings)
             window.set_hotkey_labels(report.toggle_hotkey, report.wm_hotkey, report.hide_hotkey)
             user_manual_dialog.refresh_hotkeys(
@@ -1358,6 +1389,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 report.wm_hotkey,
                 report.hide_hotkey,
                 report.open_panel_hotkey,
+                report.snip_price_hotkey,
+            )
+            control_panel.refresh_manual_hotkeys(
+                report.toggle_hotkey,
+                report.wm_hotkey,
+                report.hide_hotkey,
+                report.open_panel_hotkey,
+                report.snip_price_hotkey,
             )
             _sync_esc_timer()
             _sync_tray_and_panel()
@@ -1374,7 +1413,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 window.show_monitoring_waiting()
             _debug_log(
                 f"Hotkeys hot-reloaded & saved: toggle={report.toggle_hotkey}, "
-                f"wm={report.wm_hotkey}, hide={report.hide_hotkey}, open_panel={report.open_panel_hotkey}"
+                f"wm={report.wm_hotkey}, hide={report.hide_hotkey}, "
+                f"open_panel={report.open_panel_hotkey}, snip_price={report.snip_price_hotkey}"
             )
         control_panel.show_hotkey_report(report, show_dialog_on_issue=True)
 
@@ -1572,6 +1612,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 settings.hotkey_fetch_wm,
                 settings.hotkey_hide_overlay,
                 settings.hotkey_open_panel,
+                settings.hotkey_snip_price,
             )
             control_panel.show_and_activate()
 
@@ -1815,7 +1856,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         db_worker.start()
 
     def handle_hide(source: str) -> None:
+        if snip_popup.isVisible():
+            snip_popup.dismiss()
+        if whisper_popup.isVisible():
+            whisper_popup.dismiss()
         if not state["monitoring"] and not window.has_any_visible_overlay():
+            _sync_esc_timer()
             return
         if window.is_drag_unlocked:
             control_panel.set_drag_unlocked_ui(False)
@@ -1936,8 +1982,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 f"({ee_log_watcher.silence_remaining_sec:.1f}s remaining)."
             )
             return
-        if window.is_drag_unlocked or state["calibrator"] is not None:
-            _debug_log("EE.log relic trigger skipped (drag mode or calibrator active).")
+        if window.is_drag_unlocked or state["calibrator"] is not None or state["snipper"] is not None:
+            _debug_log("EE.log relic trigger skipped (drag mode, calibrator, or snipper active).")
             return
         # Ensure mode machine is in MODE_RELIC_REWARDS so capture results are never dropped
         # even if the user started Warframe in Standby or Riven mode without pressing F8.
@@ -1949,6 +1995,99 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             f"(restore_target={state.get('ee_auto_restore_mode')}): {reason}"
         )
         handle_manual_f9_capture(MODE_RELIC_REWARDS, "EELogAuto", retry_used=False)
+
+    def handle_whisper_popup_changed(enabled: bool) -> None:
+        settings.whisper_popup_enabled = bool(enabled)
+        save_user_settings(settings)
+        ee_log_watcher.set_whisper_enabled(settings.whisper_popup_enabled)
+        _debug_log(f"EE.log whisper popup notification updated & saved: {settings.whisper_popup_enabled}")
+
+    def handle_whisper_received(player_name: str, raw_line: str) -> None:
+        if not settings.whisper_popup_enabled:
+            return
+        _debug_log(f"Incoming Warframe whisper detected: player={player_name!r} | line={raw_line}")
+        whisper_popup.show_whisper(player_name)
+        _sync_esc_timer()
+        if state["tray"] is not None and not focus_watcher.is_warframe_focused():
+            is_zh = state["active_lang"] in ("zh_CN", "zh_TW")
+            title = "💬 收到 Warframe 私聊" if is_zh else "💬 Warframe Whisper"
+            body = (
+                f"玩家 {player_name} 向你发起了私聊（已在右下角弹窗提供快捷复制）"
+                if is_zh
+                else f"{player_name} whispered you in Warframe."
+            )
+            state["tray"].show_message(title, body, duration_ms=5000)
+
+    def handle_whisper_test() -> None:
+        sample_name = "TennoTrader"
+        whisper_popup.show_whisper(sample_name)
+        _sync_esc_timer()
+        _debug_log("Whisper popup test preview triggered from Control Panel.")
+
+    def handle_snip_price_hotkey(source: str) -> None:
+        """Freeze screen and let user drag a rectangle to query Platinum & Ducat prices."""
+        if state["snipper"] is not None or state["calibrator"] is not None:
+            return
+        _debug_log(f"Manual snip-price hotkey triggered ({settings.hotkey_snip_price}, source={source})")
+        if snip_popup.isVisible():
+            snip_popup.dismiss()
+            app.processEvents()
+        try:
+            full_bgr, _meta = capturer.capture_screen(preset="full")
+        except Exception as exc:
+            _debug_log(f"Snip fullscreen capture failed: {exc!r}")
+            snip_popup.show_error(str(exc))
+            return
+
+        snipper = ScreenSnipOverlay(full_bgr, lang=state["active_lang"])
+
+        def _on_snip_captured(crop_bgr: object, global_rect: object) -> None:
+            state["snipper"] = None
+            state["snip_req_id"] += 1
+            rid = state["snip_req_id"]
+            snip_popup.show_loading(global_rect)  # type: ignore[arg-type]
+            _sync_esc_timer()
+
+            s_worker = SnipPriceWorker(
+                req_id=rid,
+                crop_bgr=crop_bgr,  # type: ignore[arg-type]
+                logical_rect=global_rect,
+                ocr=ocr,
+                prime_prices=PRIME_PRICE_STORE,
+                fallback_to_raw=not args.no_fallback,
+            )
+
+            def _on_snip_ready(res_rid: int, matches_obj: object, rect_obj: object, elapsed_ms: float) -> None:
+                if res_rid != state["snip_req_id"]:
+                    return
+                matches = list(matches_obj)  # type: ignore[arg-type]
+                _debug_log(f"Snip price OCR finished ({len(matches)} matches, {elapsed_ms:.0f}ms)")
+                snip_popup.show_results(matches, anchor_rect=rect_obj, elapsed_ms=elapsed_ms)  # type: ignore[arg-type]
+                _sync_esc_timer()
+
+            def _on_snip_failed(res_rid: int, err: str) -> None:
+                if res_rid != state["snip_req_id"]:
+                    return
+                _debug_log(f"Snip price OCR failed: {err}")
+                snip_popup.show_error(err, anchor_rect=global_rect)  # type: ignore[arg-type]
+                _sync_esc_timer()
+
+            s_worker.snip_ready.connect(_on_snip_ready)
+            s_worker.failed.connect(_on_snip_failed)
+            state["snip_worker"] = s_worker
+            thread_retainer.track(s_worker, on_finished=lambda w=s_worker: _clear_worker_slot("snip_worker", w))
+            s_worker.start()
+
+        def _on_snip_cancelled() -> None:
+            state["snipper"] = None
+            _debug_log("Manual snip-price cancelled by user.")
+
+        snipper.region_captured.connect(_on_snip_captured)
+        snipper.snip_cancelled.connect(_on_snip_cancelled)
+        state["snipper"] = snipper
+        snipper.showFullScreen()
+        snipper.raise_()
+        snipper.activateWindow()
 
     def handle_audio_cue_changed(enabled: bool) -> None:
         settings.audio_cue_enabled = bool(enabled)
@@ -2072,6 +2211,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             settings.hotkey_fetch_wm,
             settings.hotkey_hide_overlay,
             settings.hotkey_open_panel,
+            settings.hotkey_snip_price,
+        )
+        control_panel.refresh_manual_hotkeys(
+            settings.hotkey_toggle_monitor,
+            settings.hotkey_fetch_wm,
+            settings.hotkey_hide_overlay,
+            settings.hotkey_open_panel,
+            settings.hotkey_snip_price,
         )
         user_manual_dialog.show_and_activate()
 
@@ -2253,6 +2400,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         favorite_stats_dialog.hide()
         user_manual_dialog.hide()
         control_panel.hide()
+        whisper_popup.dismiss()
+        snip_popup.dismiss()
         window.hide_all_overlays()
         if state["tray"] is not None:
             state["tray"].hide()
@@ -2265,18 +2414,21 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     hotkey_manager.lock_toggled.connect(handle_toggle_hotkey_lock)
     hotkey_manager.export_triggered.connect(handle_export_card)
     hotkey_manager.open_panel_triggered.connect(handle_toggle_control_panel)
+    hotkey_manager.snip_price_triggered.connect(handle_snip_price_hotkey)
 
     init_report = hotkey_manager.apply_hotkeys(
         settings.hotkey_toggle_monitor,
         settings.hotkey_fetch_wm,
         settings.hotkey_hide_overlay,
         settings.hotkey_open_panel,
+        settings.hotkey_snip_price,
     )
     if init_report.ok:
         settings.hotkey_toggle_monitor = init_report.toggle_hotkey
         settings.hotkey_fetch_wm = init_report.wm_hotkey
         settings.hotkey_hide_overlay = init_report.hide_hotkey
         settings.hotkey_open_panel = init_report.open_panel_hotkey
+        settings.hotkey_snip_price = init_report.snip_price_hotkey
         window.set_hotkey_labels(
             settings.hotkey_toggle_monitor,
             settings.hotkey_fetch_wm,
@@ -2294,7 +2446,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     ver_worker.checked.connect(control_panel.set_latest_update_info)
     thread_retainer.track(ver_worker)
     ver_worker.start()
-    control_panel.hotkeys_all_apply_requested.connect(handle_apply_hotkeys)
+    control_panel.hotkeys_five_apply_requested.connect(handle_apply_hotkeys)
     control_panel.wm_fetch_requested.connect(lambda q: handle_fetch_wm("ControlPanel", manual_weapon=q))
     control_panel.open_wm_browser_requested.connect(handle_open_wm_browser)
     control_panel.db_update_requested.connect(lambda: handle_update_db("ControlPanel"))
@@ -2310,8 +2462,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.relic_auto_ee_log_changed.connect(handle_relic_auto_ee_log_changed)
     control_panel.relic_auto_delay_changed.connect(handle_relic_auto_delay_changed)
     control_panel.ee_log_path_changed.connect(handle_ee_log_path_changed)
+    control_panel.whisper_popup_changed.connect(handle_whisper_popup_changed)
+    control_panel.whisper_test_requested.connect(handle_whisper_test)
     ee_log_watcher.relic_screen_triggered.connect(handle_ee_log_relic_triggered)
+    ee_log_watcher.whisper_received.connect(handle_whisper_received)
     ee_log_watcher.set_enabled(settings.ee_log_relic_auto_enabled)
+    ee_log_watcher.set_whisper_enabled(settings.whisper_popup_enabled)
     window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
     control_panel.audio_cue_changed.connect(handle_audio_cue_changed)
     control_panel.audio_test_requested.connect(handle_audio_test)
@@ -2361,12 +2517,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             settings.hotkey_fetch_wm,
             settings.hotkey_hide_overlay,
             settings.hotkey_open_panel,
+            settings.hotkey_snip_price,
         )
         _apply_global_font_size(settings.overlay_font_size, show_overlay_preview=False)
         window.reset_position()
         ee_log_watcher.set_capture_delay_ms(settings.ee_log_capture_delay_ms)
         ee_log_watcher.set_log_path(settings.ee_log_custom_path)
         ee_log_watcher.set_enabled(settings.ee_log_relic_auto_enabled)
+        ee_log_watcher.set_whisper_enabled(settings.whisper_popup_enabled)
         window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
         _apply_pending_overlay_theme()
         control_panel.set_export_feedback(I18N.t("panel.factory_reset_done", state["active_lang"]), is_error=False)
@@ -2407,7 +2565,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     focus_timer.setInterval(450)
 
     def poll_foreground_focus() -> None:
-        if state["calibrator"] is not None:
+        if state["calibrator"] is not None or state["snipper"] is not None:
             return
         if state["monitoring"] and mode_machine.current_mode != MODE_PAUSED:
             pause_act, new_await = focus_watcher.evaluate_game_focus_for_standby(
@@ -2431,16 +2589,29 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     focus_timer.start()
 
     def poll_esc_key() -> None:
-        if not state["monitoring"] and not window.has_any_visible_overlay():
+        if (
+            not state["monitoring"]
+            and not window.has_any_visible_overlay()
+            and not snip_popup.isVisible()
+            and not whisper_popup.isVisible()
+        ):
             state["esc_was_down"] = False
             return
-        if hotkey_manager.active_hide is None or not hotkey_manager.active_hide.is_plain_esc:
+        hide_is_esc = (
+            hotkey_manager.active_hide is not None
+            and hotkey_manager.active_hide.is_plain_esc
+        )
+        if not hide_is_esc and not snip_popup.isVisible():
             return
         if sys.platform == "win32":
             esc_down = bool(ctypes.windll.user32.GetAsyncKeyState(VK_ESCAPE) & 0x8000)
             if esc_down and not state["esc_was_down"]:
                 state["esc_was_down"] = True
-                handle_hide("Win32 GetAsyncKeyState")
+                if hide_is_esc:
+                    handle_hide("Win32 GetAsyncKeyState")
+                elif snip_popup.isVisible():
+                    snip_popup.dismiss()
+                    _sync_esc_timer()
             elif not esc_down:
                 state["esc_was_down"] = False
 

@@ -32,10 +32,12 @@ HOTKEY_ID_HIDE = 2003
 HOTKEY_ID_LOCK = 2004
 HOTKEY_ID_EXPORT = 2005
 HOTKEY_ID_OPEN_PANEL = 2006
+HOTKEY_ID_SNIP_PRICE = 2007
 
 DEFAULT_LOCK_HOTKEY = "Ctrl+Alt+L"
 DEFAULT_EXPORT_HOTKEY = "Ctrl+Alt+S"
 DEFAULT_OPEN_PANEL_HOTKEY = "Ctrl+Alt+D"
+DEFAULT_SNIP_PRICE_HOTKEY = "Alt+X"
 
 VK_ESCAPE = 0x1B
 
@@ -142,6 +144,7 @@ class HotkeyApplyReport:
     wm_hotkey: str = ""
     hide_hotkey: str = ""
     open_panel_hotkey: str = DEFAULT_OPEN_PANEL_HOTKEY
+    snip_price_hotkey: str = DEFAULT_SNIP_PRICE_HOTKEY
     conflicts: List[str] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
 
@@ -533,6 +536,7 @@ _ACTION_NAME_TO_ID: Dict[str, int] = {
     "wm": HOTKEY_ID_WM,
     "hide": HOTKEY_ID_HIDE,
     "open_panel": HOTKEY_ID_OPEN_PANEL,
+    "snip_price": HOTKEY_ID_SNIP_PRICE,
     "lock": HOTKEY_ID_LOCK,
     "export": HOTKEY_ID_EXPORT,
 }
@@ -545,6 +549,7 @@ class DynamicHotkeyManager(QObject):
     wm_triggered = pyqtSignal(str)
     hide_triggered = pyqtSignal(str)
     open_panel_triggered = pyqtSignal(str)
+    snip_price_triggered = pyqtSignal(str)
     lock_toggled = pyqtSignal(str)
     export_triggered = pyqtSignal(str)
 
@@ -559,6 +564,7 @@ class DynamicHotkeyManager(QObject):
         self.active_wm: Optional[ParsedHotkey] = None
         self.active_hide: Optional[ParsedHotkey] = None
         self.active_open_panel: Optional[ParsedHotkey] = None
+        self.active_snip_price: Optional[ParsedHotkey] = None
         self._hotkeys_locked: bool = False
         self.linux_hotkey_backend: str = ""
         self.macos_hotkey_backend: str = ""
@@ -613,6 +619,7 @@ class DynamicHotkeyManager(QObject):
         wm_str: str,
         hide_str: str,
         open_panel_str: str = DEFAULT_OPEN_PANEL_HOTKEY,
+        snip_price_str: str = DEFAULT_SNIP_PRICE_HOTKEY,
     ) -> HotkeyApplyReport:
         """Validate, unregister old hotkeys, and register new hotkeys live (no restart needed)."""
         report = HotkeyApplyReport(ok=False)
@@ -621,6 +628,7 @@ class DynamicHotkeyManager(QObject):
             p_wm = parse_hotkey_string(wm_str)
             p_hide = parse_hotkey_string(hide_str)
             p_open_panel = parse_hotkey_string(open_panel_str or DEFAULT_OPEN_PANEL_HOTKEY)
+            p_snip_price = parse_hotkey_string(snip_price_str or DEFAULT_SNIP_PRICE_HOTKEY)
         except ValueError as exc:
             report.errors.append(str(exc))
             return report
@@ -633,18 +641,20 @@ class DynamicHotkeyManager(QObject):
             ("拉取 WM", p_wm),
             ("隐藏悬浮窗", p_hide),
             ("打开设置面板", p_open_panel),
+            ("框选截图查价", p_snip_price),
         ):
             safe, safe_msg = is_safe_global_hotkey(parsed_hk)
             if not safe:
                 report.errors.append(f"「{action_lbl}」{safe_msg}")
                 return report
 
-        # Prevent duplicate bindings across the 4 customizable actions
+        # Prevent duplicate bindings across the 5 customizable actions
         displays = [
             ("自动监控", p_toggle.display),
             ("拉取 WM", p_wm.display),
             ("隐藏悬浮窗", p_hide.display),
             ("打开设置面板", p_open_panel.display),
+            ("框选截图查价", p_snip_price.display),
         ]
         seen: Dict[str, str] = {}
         for label, disp in displays:
@@ -660,10 +670,12 @@ class DynamicHotkeyManager(QObject):
         self.active_wm = p_wm
         self.active_hide = p_hide
         self.active_open_panel = p_open_panel
+        self.active_snip_price = p_snip_price
         report.toggle_hotkey = p_toggle.display
         report.wm_hotkey = p_wm.display
         report.hide_hotkey = p_hide.display
         report.open_panel_hotkey = p_open_panel.display
+        report.snip_price_hotkey = p_snip_price.display
 
         p_lock = parse_hotkey_string(DEFAULT_LOCK_HOTKEY)
         p_export = parse_hotkey_string(DEFAULT_EXPORT_HOTKEY)
@@ -675,6 +687,7 @@ class DynamicHotkeyManager(QObject):
                 HOTKEY_ID_WM: p_wm,
                 HOTKEY_ID_HIDE: p_hide,
                 HOTKEY_ID_OPEN_PANEL: p_open_panel,
+                HOTKEY_ID_SNIP_PRICE: p_snip_price,
                 HOTKEY_ID_LOCK: p_lock,
                 HOTKEY_ID_EXPORT: p_export,
             }
@@ -687,14 +700,14 @@ class DynamicHotkeyManager(QObject):
                 self.macos_hotkey_backend = "pynput+ipc"
                 self._log(
                     f"macOS Quartz global hotkeys active (non-suppressing): "
-                    f"{p_toggle.display} / {p_wm.display} / {p_hide.display} / {p_open_panel.display}"
+                    f"{p_toggle.display} / {p_wm.display} / {p_hide.display} / {p_open_panel.display} / {p_snip_price.display}"
                 )
             else:
                 self._macos_thread = None
                 self.macos_hotkey_backend = "ipc_only"
                 self._log(
                     f"macOS Quartz listener unavailable ({mac_thread.error_reason}); "
-                    "global hotkeys available via IPC (`--trigger toggle|wm|hide|open_panel`)."
+                    "global hotkeys available via IPC (`--trigger toggle|wm|hide|open_panel|snip_price`)."
                 )
             report.ok = True
             return report
@@ -706,6 +719,7 @@ class DynamicHotkeyManager(QObject):
                 HOTKEY_ID_WM: p_wm,
                 HOTKEY_ID_HIDE: p_hide,
                 HOTKEY_ID_OPEN_PANEL: p_open_panel,
+                HOTKEY_ID_SNIP_PRICE: p_snip_price,
                 HOTKEY_ID_LOCK: p_lock,
                 HOTKEY_ID_EXPORT: p_export,
             }
@@ -718,14 +732,14 @@ class DynamicHotkeyManager(QObject):
                 self.linux_hotkey_backend = "evdev+ipc"
                 self._log(
                     f"Linux evdev global hotkeys active (non-suppressing): "
-                    f"{p_toggle.display} / {p_wm.display} / {p_hide.display} / {p_open_panel.display}"
+                    f"{p_toggle.display} / {p_wm.display} / {p_hide.display} / {p_open_panel.display} / {p_snip_price.display}"
                 )
             else:
                 self._evdev_thread = None
                 self.linux_hotkey_backend = "ipc_only"
                 self._log(
                     f"Linux evdev unavailable ({ev_thread.error_reason}); "
-                    "global hotkeys available via Wayland IPC (`--trigger toggle|wm|hide|open_panel`)."
+                    "global hotkeys available via Wayland IPC (`--trigger toggle|wm|hide|open_panel|snip_price`)."
                 )
             report.ok = True
             return report
@@ -736,6 +750,7 @@ class DynamicHotkeyManager(QObject):
             HOTKEY_ID_TOGGLE: p_toggle,
             HOTKEY_ID_WM: p_wm,
             HOTKEY_ID_OPEN_PANEL: p_open_panel,
+            HOTKEY_ID_SNIP_PRICE: p_snip_price,
             HOTKEY_ID_LOCK: p_lock,
             HOTKEY_ID_EXPORT: p_export,
         }
@@ -753,6 +768,7 @@ class DynamicHotkeyManager(QObject):
             (HOTKEY_ID_TOGGLE, p_toggle, "自动监控", False),
             (HOTKEY_ID_WM, p_wm, "拉取 WM", False),
             (HOTKEY_ID_OPEN_PANEL, p_open_panel, "打开设置面板", True),
+            (HOTKEY_ID_SNIP_PRICE, p_snip_price, "框选截图查价", True),
             (HOTKEY_ID_LOCK, p_lock, "热键锁定", True),
             (HOTKEY_ID_EXPORT, p_export, "导出展示图", True),
         ]
@@ -806,6 +822,9 @@ class DynamicHotkeyManager(QObject):
     def _dispatch_hotkey(self, hk_id: int, source: str) -> None:
         if hk_id == HOTKEY_ID_OPEN_PANEL:
             self.open_panel_triggered.emit(source)
+            return
+        if hk_id == HOTKEY_ID_SNIP_PRICE:
+            self.snip_price_triggered.emit(source)
             return
         if hk_id == HOTKEY_ID_LOCK:
             self.lock_toggled.emit(source)

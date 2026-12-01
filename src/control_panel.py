@@ -50,6 +50,7 @@ from src.hotkey_manager import (
     DEFAULT_EXPORT_HOTKEY,
     DEFAULT_LOCK_HOTKEY,
     DEFAULT_OPEN_PANEL_HOTKEY,
+    DEFAULT_SNIP_PRICE_HOTKEY,
     HotkeyApplyReport,
     parse_hotkey_string,
 )
@@ -85,6 +86,7 @@ from src.settings_manager import (
 from src.tray_manager import load_app_icon
 from src.version_info import APP_BUILD_DATE, DEFAULT_RELEASE_URL, is_newer_build_date
 from src.arbitration_tab import ArbitrationTabWidget
+from src.user_manual_dialog import UserManualTabWidget
 from src.wm_client import WMMarketReport
 from src.worldstate_tab import WorldstateTabWidget
 
@@ -224,7 +226,8 @@ class RivenControlPanel(QWidget):
     """Normal interactive Settings & Control Panel window (hides to tray on close)."""
 
     hotkeys_apply_requested = pyqtSignal(str, str, str)  # toggle, wm, hide (legacy)
-    hotkeys_all_apply_requested = pyqtSignal(str, str, str, str)  # toggle, wm, hide, open_panel
+    hotkeys_all_apply_requested = pyqtSignal(str, str, str, str)  # toggle, wm, hide, open_panel (legacy)
+    hotkeys_five_apply_requested = pyqtSignal(str, str, str, str, str)  # toggle, wm, hide, open_panel, snip_price
     wm_fetch_requested = pyqtSignal(str)                 # weapon_query (empty = current/last)
     open_wm_browser_requested = pyqtSignal(str)          # weapon_query (empty = use last search URL)
     db_update_requested = pyqtSignal()
@@ -241,6 +244,8 @@ class RivenControlPanel(QWidget):
     relic_auto_ee_log_changed = pyqtSignal(bool)
     relic_auto_delay_changed = pyqtSignal(int)
     ee_log_path_changed = pyqtSignal(str)
+    whisper_popup_changed = pyqtSignal(bool)
+    whisper_test_requested = pyqtSignal()
     audio_cue_changed = pyqtSignal(bool)
     audio_test_requested = pyqtSignal()
     custom_rare_sound_changed = pyqtSignal(str)
@@ -315,6 +320,8 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.set_font_size(self._font_px)
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_font_size(self._font_px)
+        if hasattr(self, "_manual_tab"):
+            self._manual_tab.set_font_size(self._font_px)
 
     @staticmethod
     def _blend_hex(c1_hex: str, c2_hex: str, ratio: float) -> str:
@@ -380,6 +387,14 @@ class RivenControlPanel(QWidget):
                 color: {text};
                 font-family: "Microsoft YaHei UI", "Segoe UI";
                 font-size: {f13}px;
+            }}
+            QToolTip {{
+                background-color: {surface_hdr};
+                color: {text};
+                border: 1px solid {border};
+                border-radius: 6px;
+                padding: 4px 8px;
+                font-size: {f12}px;
             }}
             QLabel#PanelMeta12 {{
                 font-size: {f12}px;
@@ -606,6 +621,8 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.set_theme_colors(colors)
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_theme_colors(colors)
+        if hasattr(self, "_manual_tab"):
+            self._manual_tab.set_theme_colors(colors)
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
@@ -674,49 +691,6 @@ class RivenControlPanel(QWidget):
         hdr_lay.addWidget(self._btn_quick_toggle)
         root.addWidget(self._header_box)
 
-        # Compact Admin Elevation Warning Banner (visible ONLY on Windows when not running as Administrator)
-        self._admin_banner = QFrame()
-        self._admin_banner.setObjectName("AdminWarnBanner")
-        self._admin_banner.setStyleSheet(
-            "QFrame#AdminWarnBanner { background-color: #2B1F0A; border: 1px solid #F59E0B; border-radius: 8px; }"
-        )
-        adm_lay = QHBoxLayout(self._admin_banner)
-        adm_lay.setContentsMargins(10, 6, 10, 6)
-        adm_lay.setSpacing(8)
-        self._lbl_admin_warn = QLabel("")
-        self._lbl_admin_warn.setObjectName("PanelMeta12")
-        self._lbl_admin_warn.setWordWrap(True)
-        self._lbl_admin_warn.setStyleSheet("color: #FDE68A; background: transparent; border: none;")
-        adm_lay.addWidget(self._lbl_admin_warn, stretch=1)
-        self._btn_relaunch_admin = QPushButton("")
-        self._btn_relaunch_admin.setObjectName("AccentBtn")
-        self._btn_relaunch_admin.clicked.connect(self.relaunch_admin_requested.emit)
-        adm_lay.addWidget(self._btn_relaunch_admin)
-        import sys as _sys
-        if _sys.platform != "win32" or self._is_admin:
-            self._admin_banner.hide()
-        root.addWidget(self._admin_banner)
-
-        # Compact Environment Self-Check Strip (Admin + Borderless Fullscreen tip + 1-click Overlay Test Preview)
-        self._env_bar = QFrame()
-        self._env_bar.setObjectName("EnvBar")
-        self._env_bar.setStyleSheet(
-            "QFrame#EnvBar { background-color: rgba(255, 255, 255, 10); border: 1px solid rgba(168, 118, 255, 70); border-radius: 7px; }"
-        )
-        env_lay = QHBoxLayout(self._env_bar)
-        env_lay.setContentsMargins(10, 5, 10, 5)
-        env_lay.setSpacing(8)
-        self._lbl_env_status = QLabel("")
-        self._lbl_env_status.setObjectName("PanelHint11")
-        self._lbl_env_status.setWordWrap(True)
-        self._lbl_env_status.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
-        env_lay.addWidget(self._lbl_env_status, stretch=1)
-        self._btn_preview_overlay = QPushButton("")
-        self._btn_preview_overlay.setObjectName("SecondaryBtn")
-        self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
-        env_lay.addWidget(self._btn_preview_overlay)
-        root.addWidget(self._env_bar)
-
         # Compact Latest Update Date Strip (shows latest remote update date + optional Download button)
         self._version_bar = QFrame()
         self._version_bar.setObjectName("VersionBar")
@@ -762,6 +736,49 @@ class RivenControlPanel(QWidget):
         content_lay.setSpacing(22)  # Clear visual breathing space between major sections
         self._scroll_area.setWidget(self._scroll_content)
 
+        # Compact Admin Elevation Warning Banner + Environment / Preview Overlay Strip
+        # Placed inside the "设置与控制" tab so Worldstate & Arbitration tabs stay uncluttered.
+        self._admin_banner = QFrame()
+        self._admin_banner.setObjectName("AdminWarnBanner")
+        self._admin_banner.setStyleSheet(
+            "QFrame#AdminWarnBanner { background-color: #2B1F0A; border: 1px solid #F59E0B; border-radius: 8px; }"
+        )
+        adm_lay = QHBoxLayout(self._admin_banner)
+        adm_lay.setContentsMargins(10, 6, 10, 6)
+        adm_lay.setSpacing(8)
+        self._lbl_admin_warn = QLabel("")
+        self._lbl_admin_warn.setObjectName("PanelMeta12")
+        self._lbl_admin_warn.setWordWrap(True)
+        self._lbl_admin_warn.setStyleSheet("color: #FDE68A; background: transparent; border: none;")
+        adm_lay.addWidget(self._lbl_admin_warn, stretch=1)
+        self._btn_relaunch_admin = QPushButton("")
+        self._btn_relaunch_admin.setObjectName("AccentBtn")
+        self._btn_relaunch_admin.clicked.connect(self.relaunch_admin_requested.emit)
+        adm_lay.addWidget(self._btn_relaunch_admin)
+        import sys as _sys
+        if _sys.platform != "win32" or self._is_admin:
+            self._admin_banner.hide()
+        content_lay.addWidget(self._admin_banner)
+
+        self._env_bar = QFrame()
+        self._env_bar.setObjectName("EnvBar")
+        self._env_bar.setStyleSheet(
+            "QFrame#EnvBar { background-color: rgba(255, 255, 255, 10); border: 1px solid rgba(168, 118, 255, 70); border-radius: 7px; }"
+        )
+        env_lay = QHBoxLayout(self._env_bar)
+        env_lay.setContentsMargins(10, 5, 10, 5)
+        env_lay.setSpacing(8)
+        self._lbl_env_status = QLabel("")
+        self._lbl_env_status.setObjectName("PanelHint11")
+        self._lbl_env_status.setWordWrap(True)
+        self._lbl_env_status.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
+        env_lay.addWidget(self._lbl_env_status, stretch=1)
+        self._btn_preview_overlay = QPushButton("")
+        self._btn_preview_overlay.setObjectName("SecondaryBtn")
+        self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
+        env_lay.addWidget(self._btn_preview_overlay)
+        content_lay.addWidget(self._env_bar)
+
         # Top-level Tab Container (drag-and-drop movable tabs; order persisted in user_settings.json)
         self._reordering_main_tabs = False
         self._main_tabs = QTabWidget()
@@ -794,15 +811,23 @@ class RivenControlPanel(QWidget):
             parent=self,
         )
 
+        self._manual_tab = UserManualTabWidget(
+            settings=self._settings,
+            lang=self._ui_lang,
+            parent=self,
+        )
+
         self._main_tab_widgets: dict[str, QWidget] = {
             "settings": self._scroll_area,
             "worldstate": self._worldstate_tab,
             "arbitration": self._arbitration_tab,
+            "manual": self._manual_tab,
         }
         self._main_tab_i18n_keys: dict[str, str] = {
             "settings": "panel.tab_settings",
             "worldstate": "panel.tab_worldstate",
             "arbitration": "panel.tab_arbitration",
+            "manual": "panel.tab_manual",
         }
         for tab_key in normalize_tab_order(self._settings.main_tab_order, DEFAULT_MAIN_TAB_ORDER):
             self._main_tabs.addTab(self._main_tab_widgets[tab_key], "")
@@ -839,7 +864,17 @@ class RivenControlPanel(QWidget):
         self._inp_hk_open_panel = HotkeyInput(self._settings.hotkey_open_panel)
         form.addRow(self._lbl_hk_open_panel, self._inp_hk_open_panel)
 
-        for _hk_inp in (self._inp_hk_toggle, self._inp_hk_wm, self._inp_hk_hide, self._inp_hk_open_panel):
+        self._lbl_hk_snip_price = QLabel("")
+        self._inp_hk_snip_price = HotkeyInput(self._settings.hotkey_snip_price)
+        form.addRow(self._lbl_hk_snip_price, self._inp_hk_snip_price)
+
+        for _hk_inp in (
+            self._inp_hk_toggle,
+            self._inp_hk_wm,
+            self._inp_hk_hide,
+            self._inp_hk_open_panel,
+            self._inp_hk_snip_price,
+        ):
             _hk_inp.hotkey_changed.connect(self._mark_hotkeys_dirty)
             _hk_inp.unsafe_hotkey_rejected.connect(self._on_unsafe_hotkey_rejected)
 
@@ -1035,7 +1070,8 @@ class RivenControlPanel(QWidget):
         self._lbl_pos_info = QLabel("")
         self._lbl_pos_info.hide()
 
-        # Quick QoL action row: Export Showcase PNG (Ctrl+Alt+S) + User Manual
+        # Quick QoL action row: Export Showcase PNG (Ctrl+Alt+S)
+        # (User Manual now lives in the top-level tab bar; hidden button retained for test compatibility)
         qol_btn_row = QHBoxLayout()
         qol_btn_row.setSpacing(8)
         self._btn_export_card = QPushButton("")
@@ -1045,8 +1081,8 @@ class RivenControlPanel(QWidget):
 
         self._btn_user_manual = QPushButton("")
         self._btn_user_manual.setObjectName("SecondaryBtn")
-        self._btn_user_manual.clicked.connect(self.user_manual_requested.emit)
-        qol_btn_row.addWidget(self._btn_user_manual)
+        self._btn_user_manual.clicked.connect(self._on_legacy_user_manual_clicked)
+        self._btn_user_manual.hide()
         qol_btn_row.addStretch(1)
         pref_lay.addLayout(qol_btn_row)
 
@@ -1117,6 +1153,19 @@ class RivenControlPanel(QWidget):
         self._cmb_relic_delay.currentIndexChanged.connect(self._on_relic_delay_combo_changed)
         relic_auto_row.addWidget(self._cmb_relic_delay)
         pref_lay.addLayout(relic_auto_row)
+
+        # Read-only EE.log Whisper Popup Notification toggle + 1-click test preview button
+        whisper_row = QHBoxLayout()
+        whisper_row.setSpacing(8)
+        self._chk_whisper_popup = QCheckBox("")
+        self._chk_whisper_popup.toggled.connect(self._on_whisper_popup_toggled)
+        whisper_row.addWidget(self._chk_whisper_popup, stretch=1)
+
+        self._btn_whisper_test = QPushButton("")
+        self._btn_whisper_test.setObjectName("SecondaryBtn")
+        self._btn_whisper_test.clicked.connect(self.whisper_test_requested.emit)
+        whisper_row.addWidget(self._btn_whisper_test)
+        pref_lay.addLayout(whisper_row)
 
         # Font size slider + spinbox row (10px ~ 24px, default 13px; wheel ignored so scrolling never changes font)
         font_row = QHBoxLayout()
@@ -1225,6 +1274,7 @@ class RivenControlPanel(QWidget):
         self._inp_hk_wm.setText(settings.hotkey_fetch_wm)
         self._inp_hk_hide.setText(settings.hotkey_hide_overlay)
         self._inp_hk_open_panel.setText(settings.hotkey_open_panel)
+        self._inp_hk_snip_price.setText(settings.hotkey_snip_price)
         self._set_hotkeys_dirty(False)
 
         font_px = clamp_overlay_font_size(settings.overlay_font_size)
@@ -1260,6 +1310,10 @@ class RivenControlPanel(QWidget):
         self._cmb_relic_delay.setEnabled(bool(settings.ee_log_relic_auto_enabled))
         self._cmb_relic_delay.blockSignals(False)
 
+        self._chk_whisper_popup.blockSignals(True)
+        self._chk_whisper_popup.setChecked(bool(settings.whisper_popup_enabled))
+        self._chk_whisper_popup.blockSignals(False)
+
         self._chk_audio_cue.blockSignals(True)
         self._chk_audio_cue.setChecked(settings.audio_cue_enabled)
         self._chk_audio_cue.blockSignals(False)
@@ -1287,7 +1341,43 @@ class RivenControlPanel(QWidget):
             )
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_font_size(self._font_px)
+        if hasattr(self, "_manual_tab"):
+            self._manual_tab.set_font_size(self._font_px)
+            self._manual_tab.refresh_hotkeys(
+                settings.hotkey_toggle_monitor,
+                settings.hotkey_fetch_wm,
+                settings.hotkey_hide_overlay,
+                settings.hotkey_open_panel,
+                settings.hotkey_snip_price,
+            )
         self.apply_main_tab_order(settings.main_tab_order)
+
+    def refresh_manual_hotkeys(
+        self,
+        toggle_hotkey: str,
+        wm_hotkey: str,
+        hide_hotkey: str,
+        open_panel_hotkey: str,
+        snip_price_hotkey: Optional[str] = None,
+    ) -> None:
+        if hasattr(self, "_manual_tab"):
+            self._manual_tab.refresh_hotkeys(
+                toggle_hotkey,
+                wm_hotkey,
+                hide_hotkey,
+                open_panel_hotkey,
+                snip_price_hotkey,
+            )
+
+    def show_manual_tab(self) -> None:
+        if hasattr(self, "_main_tabs") and hasattr(self, "_manual_tab"):
+            idx = self._main_tabs.indexOf(self._manual_tab)
+            if idx >= 0:
+                self._main_tabs.setCurrentIndex(idx)
+
+    def _on_legacy_user_manual_clicked(self) -> None:
+        self.show_manual_tab()
+        self.user_manual_requested.emit()
 
     def refresh_favorite_stats_count(self, count: Optional[int] = None) -> None:
         n = len(self._settings.favorite_weapon_stats) if count is None else max(0, int(count))
@@ -1395,6 +1485,7 @@ class RivenControlPanel(QWidget):
         self._inp_hk_wm.setText(report.wm_hotkey)
         self._inp_hk_hide.setText(report.hide_hotkey)
         self._inp_hk_open_panel.setText(report.open_panel_hotkey)
+        self._inp_hk_snip_price.setText(report.snip_price_hotkey)
         self._set_hotkeys_dirty(False)
 
         if report.conflicts:
@@ -1565,12 +1656,15 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.set_language(lang)
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_language(lang)
+        if hasattr(self, "_manual_tab"):
+            self._manual_tab.set_language(lang)
 
         self._grp_hotkeys.setTitle(I18N.t("panel.sec_hotkeys", lang))
         self._lbl_hk_toggle.setText(I18N.t("panel.hk_toggle_label", lang))
         self._lbl_hk_wm.setText(I18N.t("panel.hk_wm_label", lang))
         self._lbl_hk_hide.setText(I18N.t("panel.hk_hide_label", lang))
         self._lbl_hk_open_panel.setText(I18N.t("panel.hk_open_panel_label", lang))
+        self._lbl_hk_snip_price.setText(I18N.t("panel.hk_snip_price_label", lang))
         self._lbl_hk_export.setText(I18N.t("panel.hk_export_label", lang))
         self._lbl_hk_lock.setText(I18N.t("panel.hk_lock_label", lang))
         self._refresh_apply_hotkey_btn()
@@ -1632,6 +1726,9 @@ class RivenControlPanel(QWidget):
             if isinstance(ms, int):
                 self._cmb_relic_delay.setItemText(i, I18N.t(f"panel.relic_auto_delay_{ms}", lang))
         self._cmb_relic_delay.blockSignals(False)
+        self._chk_whisper_popup.setText(I18N.t("panel.whisper_popup_chk", lang))
+        self._chk_whisper_popup.setToolTip(I18N.t("panel.whisper_popup_tip", lang))
+        self._btn_whisper_test.setText(I18N.t("panel.whisper_test_btn", lang))
         self._chk_audio_cue.setText(I18N.t("panel.audio_cue_chk", lang))
         self._btn_audio_test.setText(I18N.t("panel.audio_test_btn", lang))
         self._btn_replace_sound.setText(I18N.t("panel.audio_replace_btn", lang))
@@ -1870,6 +1967,7 @@ class RivenControlPanel(QWidget):
             self._inp_hk_wm.setText(self._settings.hotkey_fetch_wm)
             self._inp_hk_hide.setText(self._settings.hotkey_hide_overlay)
             self._inp_hk_open_panel.setText(self._settings.hotkey_open_panel)
+            self._inp_hk_snip_price.setText(self._settings.hotkey_snip_price)
             self._set_hotkeys_dirty(False)
             self._lbl_hk_feedback.hide()
         self.showNormal()
@@ -1958,16 +2056,20 @@ class RivenControlPanel(QWidget):
         w = self._inp_hk_wm.text().strip()
         h = self._inp_hk_hide.text().strip()
         op = self._inp_hk_open_panel.text().strip() or DEFAULT_OPEN_PANEL_HOTKEY
+        sp = self._inp_hk_snip_price.text().strip() or DEFAULT_SNIP_PRICE_HOTKEY
         self.hotkeys_apply_requested.emit(t, w, h)
         self.hotkeys_all_apply_requested.emit(t, w, h, op)
+        self.hotkeys_five_apply_requested.emit(t, w, h, op, sp)
 
     def _on_reset_hotkeys_clicked(self) -> None:
         self._inp_hk_toggle.setText("F8")
         self._inp_hk_wm.setText("F9")
         self._inp_hk_hide.setText("ESC")
         self._inp_hk_open_panel.setText(DEFAULT_OPEN_PANEL_HOTKEY)
+        self._inp_hk_snip_price.setText(DEFAULT_SNIP_PRICE_HOTKEY)
         self.hotkeys_apply_requested.emit("F8", "F9", "ESC")
         self.hotkeys_all_apply_requested.emit("F8", "F9", "ESC", DEFAULT_OPEN_PANEL_HOTKEY)
+        self.hotkeys_five_apply_requested.emit("F8", "F9", "ESC", DEFAULT_OPEN_PANEL_HOTKEY, DEFAULT_SNIP_PRICE_HOTKEY)
 
     def _on_fetch_wm_clicked(self) -> None:
         if self._wm_busy:
@@ -2031,6 +2133,11 @@ class RivenControlPanel(QWidget):
         if isinstance(ms, int):
             self._settings.ee_log_capture_delay_ms = normalize_ee_log_delay_ms(ms)
             self.relic_auto_delay_changed.emit(self._settings.ee_log_capture_delay_ms)
+
+    def _on_whisper_popup_toggled(self, checked: bool) -> None:
+        enabled = bool(checked)
+        self._settings.whisper_popup_enabled = enabled
+        self.whisper_popup_changed.emit(enabled)
 
     def _show_ee_log_status_dialog(self) -> None:
         """Popup a clean dialog checking EE.log availability when user enables Auto Relic Scan."""

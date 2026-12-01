@@ -310,7 +310,7 @@ class TestDummyProofSafeguards(unittest.TestCase):
             self.assertNotIn("推荐负", cw._rec_pos_lbl.text())
 
             # Show WM report -> WM overlay omits pos/neg (_wm_body hidden) & omits tip (_wm_hint hidden),
-            # AND injects Top-10 WM stats into Riven card with 5000ms rotation timer!
+            # AND immediately closes built-in recommendation on the Riven card (showing WM Top-10 exclusively, no rotation)!
             report = analyze_auctions_payload(
                 weapon_name="托里德",
                 weapon_slug="torid",
@@ -322,22 +322,18 @@ class TestDummyProofSafeguards(unittest.TestCase):
             win.show_wm_report(report, weapon_display="托里德")
             self.assertTrue(win.wm_window._wm_body.isHidden())
             self.assertTrue(win.wm_window._wm_hint.isHidden())
-            self.assertEqual(cw._rec_rotate_timer.interval(), 5000)
-            self.assertTrue(cw._rec_rotate_timer.isActive())
-            self.assertIn("自带推荐", cw._rec_header_lbl.text())
-            self.assertIn("1/2", cw._rec_header_lbl.text())
-
-            # Simulate 5s tick -> switches to WM Top-10 recommendations!
-            cw._on_rec_rotate_tick()
+            self.assertFalse(cw._rec_rotate_timer.isActive())
             self.assertIn("WM", cw._rec_header_lbl.text())
-            self.assertIn("2/2", cw._rec_header_lbl.text())
+            self.assertNotIn("自带推荐", cw._rec_header_lbl.text())
+            self.assertNotIn("1/2", cw._rec_header_lbl.text())
+            self.assertNotIn("2/2", cw._rec_header_lbl.text())
             self.assertIn("多重射击", cw._rec_pos_lbl.text())
             self.assertIn("变焦", cw._rec_neg_lbl.text())
 
-            # Next 5s tick -> rotates back to Built-in recommendations!
-            cw._on_rec_rotate_tick()
+            # Clearing WM recommendations restores built-in recommendation fallback
+            cw.set_wm_recommendations([], [])
+            self.assertFalse(cw._rec_rotate_timer.isActive())
             self.assertIn("自带推荐", cw._rec_header_lbl.text())
-            self.assertIn("1/2", cw._rec_header_lbl.text())
         finally:
             win.close()
             self.app.processEvents()
