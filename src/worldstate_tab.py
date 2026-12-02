@@ -46,6 +46,7 @@ from PyQt6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -731,6 +732,8 @@ class WorldstateTabWidget(QWidget):
         self._collapsed_sections: Set[str] = {
             str(x).strip() for x in (initial_collapsed_sections or []) if str(x).strip()
         }
+        self._empty_section_keys: Set[str] = set()
+        self._user_expanded_empty_sections: Set[str] = set()
         self._current_view_section_keys: List[str] = []
 
         # Persisted optional high-value tray alert preferences (default OFF)
@@ -822,6 +825,8 @@ class WorldstateTabWidget(QWidget):
         return self._mirror_url
 
     def is_section_collapsed(self, section_key: str) -> bool:
+        if section_key in self._empty_section_keys:
+            return section_key not in self._user_expanded_empty_sections
         return section_key in self._collapsed_sections
 
     @property
@@ -956,6 +961,13 @@ class WorldstateTabWidget(QWidget):
         self.state_changed.emit(sorted(self._collapsed_sections), dict(self._alerts_prefs))
 
     def toggle_section(self, section_key: str) -> None:
+        if section_key in self._empty_section_keys:
+            if section_key in self._user_expanded_empty_sections:
+                self._user_expanded_empty_sections.discard(section_key)
+            else:
+                self._user_expanded_empty_sections.add(section_key)
+            self._render_current_view()
+            return
         if section_key in self._collapsed_sections:
             self._collapsed_sections.remove(section_key)
         else:
@@ -968,10 +980,13 @@ class WorldstateTabWidget(QWidget):
         keys = list(dict.fromkeys(self._current_view_section_keys))
         if not keys:
             return
-        all_collapsed = all(k in self._collapsed_sections for k in keys)
+        all_collapsed = all(self.is_section_collapsed(k) for k in keys)
         if all_collapsed:
             for k in keys:
-                self._collapsed_sections.discard(k)
+                if k in self._empty_section_keys:
+                    self._user_expanded_empty_sections.add(k)
+                else:
+                    self._collapsed_sections.discard(k)
             if "fissure_filter_box" in keys:
                 self._collapsed_sections.discard("fissure_planets")
                 self._collapsed_sections.discard("fissure_missions")
@@ -981,7 +996,10 @@ class WorldstateTabWidget(QWidget):
                         self._collapsed_sections.discard(k)
         else:
             for k in keys:
-                self._collapsed_sections.add(k)
+                if k in self._empty_section_keys:
+                    self._user_expanded_empty_sections.discard(k)
+                else:
+                    self._collapsed_sections.add(k)
         self._emit_state_changed()
         self._render_current_view()
 
@@ -1218,15 +1236,15 @@ class WorldstateTabWidget(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(2, 6, 2, 4)
-        root.setSpacing(8)
+        root.setContentsMargins(2, 4, 2, 4)
+        root.setSpacing(6)
 
         # Top status & compact action toolbar (2 clean rows so 600px width never crowds status text)
         self._toolbar_frame = QFrame()
         self._toolbar_frame.setObjectName("WsToolbar")
         tb_outer = QVBoxLayout(self._toolbar_frame)
-        tb_outer.setContentsMargins(10, 6, 10, 6)
-        tb_outer.setSpacing(5)
+        tb_outer.setContentsMargins(8, 4, 8, 4)
+        tb_outer.setSpacing(3)
 
         tb_row1 = QHBoxLayout()
         tb_row1.setSpacing(6)
@@ -1285,11 +1303,11 @@ class WorldstateTabWidget(QWidget):
         self._mirror_bar.hide()
         root.addWidget(self._mirror_bar)
 
-        # Sub-view navigation pills (3 columns x 2 rows; mouse press-and-drag to reorder)
+        # Sub-view navigation pills (compact 3x2 capsule grid; mouse press-and-drag to reorder)
         self._nav_grid = QGridLayout()
         self._nav_grid.setContentsMargins(0, 0, 0, 0)
-        self._nav_grid.setHorizontalSpacing(6)
-        self._nav_grid.setVerticalSpacing(6)
+        self._nav_grid.setHorizontalSpacing(4)
+        self._nav_grid.setVerticalSpacing(3)
         self._subview_btns: Dict[str, QPushButton] = {}
         for idx, key in enumerate(self._subview_order):
             btn = _DraggableSubTabButton(key, "")
@@ -1341,12 +1359,15 @@ class WorldstateTabWidget(QWidget):
         accent = c.get("accent", "#FFD166")
         text = c.get("text", "#F3ECFF")
 
-        surface = self._blend_hex(bg, "#FFFFFF", 0.06)
-        surface_alt = self._blend_hex(bg, border, 0.12)
-        border_soft = self._blend_hex(bg, border, 0.50)
+        surface = self._blend_hex(bg, "#FFFFFF", 0.055)
+        surface_alt = self._blend_hex(bg, border, 0.11)
+        surface_inner = self._blend_hex(bg, text, 0.045)
+        border_soft = self._blend_hex(bg, border, 0.42)
+        border_dim = self._blend_hex(bg, border, 0.24)
         muted = self._blend_hex(text, border, 0.38)
         checked_fg = self._contrast_fg(accent)
         highlight_bg = self._blend_hex(bg, accent, 0.14)
+        f10 = self._fpx(10)
         f11 = self._fpx(11)
         f12 = self._fpx(12)
         f13 = self._fpx(13)
@@ -1359,7 +1380,7 @@ class WorldstateTabWidget(QWidget):
             }}
             QFrame#WsToolbar {{
                 background-color: {surface_alt};
-                border: 1px solid {border_soft};
+                border: 1px solid {border_dim};
                 border-radius: 8px;
             }}
             QLabel#WsStatusLabel {{
@@ -1370,21 +1391,23 @@ class WorldstateTabWidget(QWidget):
             }}
             QPushButton#WsSubTabBtn {{
                 background-color: {surface};
-                color: {text};
-                border: 1px solid {border_soft};
-                border-radius: 7px;
-                padding: 5px 8px;
-                font-size: {f12}px;
+                color: {muted};
+                border: 1px solid {border_dim};
+                border-radius: 10px;
+                padding: 3px 6px;
+                font-size: {f11}px;
                 font-weight: 600;
             }}
             QPushButton#WsSubTabBtn:hover {{
                 background-color: {surface_alt};
-                border-color: {border};
+                color: {text};
+                border-color: {border_soft};
             }}
             QPushButton#WsSubTabBtn:checked {{
                 background-color: {accent};
                 color: {checked_fg};
                 border: 1px solid {accent};
+                font-weight: bold;
             }}
             QPushButton#WsSubTabBtn[dropTarget="true"] {{
                 border: 2px dashed {accent};
@@ -1393,9 +1416,9 @@ class WorldstateTabWidget(QWidget):
             QPushButton#WsFilterPill {{
                 background-color: {surface};
                 color: {text};
-                border: 1px solid {border_soft};
+                border: 1px solid {border_dim};
                 border-radius: 6px;
-                padding: 4px 9px;
+                padding: 3px 8px;
                 font-size: {f11}px;
                 font-weight: 600;
             }}
@@ -1408,9 +1431,9 @@ class WorldstateTabWidget(QWidget):
                 background-color: transparent;
                 color: {accent};
                 border: none;
-                border-bottom: 1px solid {border_soft};
+                border-bottom: 1px solid {border_dim};
                 border-radius: 0px;
-                padding: 4px 2px;
+                padding: 3px 2px;
                 font-size: {f13}px;
                 font-weight: bold;
                 text-align: left;
@@ -1419,10 +1442,31 @@ class WorldstateTabWidget(QWidget):
                 color: {text};
                 border-bottom: 1px solid {accent};
             }}
+            QPushButton#WsMiniResetBtn {{
+                background-color: {surface_alt};
+                color: {accent};
+                border: 1px solid {border_dim};
+                border-radius: 5px;
+                padding: 2px 7px;
+                font-size: {f10}px;
+                font-weight: 600;
+            }}
+            QPushButton#WsMiniResetBtn:hover {{
+                background-color: {border_soft};
+                color: {text};
+                border-color: {accent};
+            }}
+            QLabel#WsActiveFilterTags {{
+                color: {accent};
+                font-size: {f11}px;
+                font-weight: 600;
+                background: transparent;
+                border: none;
+            }}
             QPushButton#WsJumpRow {{
                 background-color: {surface};
                 color: {text};
-                border: 1px solid {border_soft};
+                border: 1px solid {border_dim};
                 border-radius: 7px;
                 padding: 6px 10px;
                 font-size: {f12}px;
@@ -1456,22 +1500,22 @@ class WorldstateTabWidget(QWidget):
             }}
             QFrame#WsCard {{
                 background-color: {surface};
-                border: 1px solid {border_soft};
+                border: 1px solid {border_dim};
                 border-radius: 9px;
             }}
             QFrame#WsCardHighlight {{
                 background-color: {highlight_bg};
-                border: 1.5px solid {accent};
+                border: 1px solid {accent};
                 border-radius: 9px;
             }}
             QFrame#WsBountyBox {{
-                background-color: {bg};
-                border: 1px solid {border_soft};
+                background-color: {surface_inner};
+                border: none;
                 border-radius: 7px;
             }}
             QFrame#WsRewardBox {{
-                background-color: {surface};
-                border: 1px solid {border_soft};
+                background-color: {surface_inner};
+                border: 1px solid {border_dim};
                 border-radius: 6px;
             }}
             QLabel#WsSectionTitle {{
@@ -1548,7 +1592,7 @@ class WorldstateTabWidget(QWidget):
         if not hasattr(self, "_btn_toggle_all"):
             return
         keys = self._current_view_section_keys
-        all_collapsed = bool(keys) and all(k in self._collapsed_sections for k in keys)
+        all_collapsed = bool(keys) and all(self.is_section_collapsed(k) for k in keys)
         self._btn_toggle_all.setText(
             _t(
                 self._lang,
@@ -1851,6 +1895,7 @@ class WorldstateTabWidget(QWidget):
         self._countdown_entries.clear()
         self._cycle_progress_entries.clear()
         self._current_view_section_keys.clear()
+        self._empty_section_keys.clear()
         while self._body_lay.count():
             item = self._body_lay.takeAt(0)
             w = item.widget()
@@ -1875,10 +1920,33 @@ class WorldstateTabWidget(QWidget):
     def _make_card(self, highlight: bool = False) -> Tuple[QFrame, QVBoxLayout]:
         card = QFrame()
         card.setObjectName("WsCardHighlight" if highlight else "WsCard")
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         lay = QVBoxLayout(card)
         lay.setContentsMargins(11, 9, 11, 9)
         lay.setSpacing(5)
         return card, lay
+
+    def _make_wrapped_label(self, text: str, object_name: str = "WsCardMeta") -> QLabel:
+        """Create a word-wrapped QLabel that expands vertically without clipping or overlapping siblings."""
+        lbl = QLabel(text)
+        lbl.setObjectName(object_name)
+        lbl.setWordWrap(True)
+        lbl.setMinimumWidth(0)
+        lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        return lbl
+
+    def _make_badge_text_row(self, badge: QWidget, text: str, object_name: str = "WsCardMeta") -> QGridLayout:
+        """Place a fixed badge beside a wrapped QLabel using QGridLayout so Qt6 heightForWidth never clips/overlaps."""
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 1, 0, 1)
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(0)
+        grid.addWidget(badge, 0, 0, Qt.AlignmentFlag.AlignTop)
+        lbl = self._make_wrapped_label(text, object_name)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(lbl, 0, 1)
+        grid.setColumnStretch(1, 1)
+        return grid
 
     def _make_section_title(self, text: str) -> QLabel:
         lbl = QLabel(text)
@@ -1890,11 +1958,16 @@ class WorldstateTabWidget(QWidget):
         section_key: str,
         title_text: str,
         populate_fn: Callable[[], None],
+        *,
+        auto_collapse_empty: bool = False,
+        header_extra_builder: Optional[Callable[[QHBoxLayout], None]] = None,
     ) -> None:
         """Add a clickable collapsible/expandable section header + optional body."""
         if section_key not in self._current_view_section_keys:
             self._current_view_section_keys.append(section_key)
-        collapsed = section_key in self._collapsed_sections
+        if auto_collapse_empty:
+            self._empty_section_keys.add(section_key)
+        collapsed = self.is_section_collapsed(section_key)
         arrow = "▸" if collapsed else "▾"
         hint = _t(self._lang, "展开" if collapsed else "收起", "Expand" if collapsed else "Collapse")
         btn = QPushButton(f"{arrow} {title_text}   [{hint}]")
@@ -1902,7 +1975,17 @@ class WorldstateTabWidget(QWidget):
         btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.clicked.connect(lambda _c=False, sk=section_key: self.toggle_section(sk))
-        self._body_lay.addWidget(btn)
+        if header_extra_builder is not None:
+            hdr_row = QHBoxLayout()
+            hdr_row.setContentsMargins(0, 0, 0, 0)
+            hdr_row.setSpacing(6)
+            btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+            hdr_row.addWidget(btn)
+            header_extra_builder(hdr_row)
+            self._body_lay.addLayout(hdr_row)
+        else:
+            btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            self._body_lay.addWidget(btn)
         if not collapsed:
             populate_fn()
 
@@ -1959,8 +2042,9 @@ class WorldstateTabWidget(QWidget):
     def _make_badge(self, text: str, bg_hex: str, fg_hex: str = "#FFFFFF") -> QLabel:
         b = QLabel(text)
         f11 = self._fpx(11)
+        b.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         b.setStyleSheet(
-            f"QLabel {{ background-color: {bg_hex}; color: {fg_hex}; "
+            f"QLabel {{ background-color: {bg_hex}; color: {fg_hex}; border: none; "
             f"border-radius: 4px; padding: 1px 6px; font-size: {f11}px; font-weight: bold; }}"
         )
         return b
@@ -2373,6 +2457,7 @@ class WorldstateTabWidget(QWidget):
         finally:
             if hasattr(self, "_scroll_body"):
                 self._scroll_body.setUpdatesEnabled(True)
+                self._scroll_body.updateGeometry()
 
         if preserve_scroll and saved_scroll > 0:
             sb = self._scroll_area.verticalScrollBar()
@@ -2709,6 +2794,27 @@ class WorldstateTabWidget(QWidget):
                 _build_summary,
             )
 
+    def _active_fissure_filter_tags(self) -> List[str]:
+        """Collect concise human-readable tags for all currently active fissure filters."""
+        lang = self._lang
+        tags: List[str] = []
+        mode_labels = {
+            "normal": _t(lang, "普通星图", "Normal"),
+            "sp": _t(lang, "钢铁之路", "Steel Path"),
+            "storm": _t(lang, "虚空风暴", "Void Storm"),
+        }
+        if self._fissure_mode in mode_labels:
+            tags.append(mode_labels[self._fissure_mode])
+        if self._fissure_tier != "all":
+            tags.append(localize_tier(self._fissure_tier, lang))
+        for ms in sorted(self._fissure_missions):
+            tags.append(localize_mission_type(ms, lang))
+        for pl in sorted(self._fissure_planets):
+            tags.append(localize_planet(pl, lang))
+        if self._fissure_search.strip():
+            tags.append(f'"{self._fissure_search.strip()}"')
+        return tags
+
     # 2. Void Fissures (No fast-run option; collapsible filter panel + multi-select planets & missions + faction icons)
     def _render_fissures(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
@@ -2716,8 +2822,12 @@ class WorldstateTabWidget(QWidget):
         live_fissures = [f for f in snap.fissures if not is_expired(f.expiry_utc, now=now_utc)]
         hidden_expired = len(snap.fissures) - len(live_fissures)
 
+        active_tags = self._active_fissure_filter_tags()
+        fissure_box_collapsed = self.is_section_collapsed("fissure_filter_box")
         sel_tag = ""
-        if self._fissure_planets or self._fissure_missions or self._fissure_mode != "all" or self._fissure_tier != "all":
+        if not fissure_box_collapsed and (
+            self._fissure_planets or self._fissure_missions or self._fissure_mode != "all" or self._fissure_tier != "all"
+        ):
             sel_tag = _t(
                 lang,
                 f"（已选星系 {len(self._fissure_planets)} · 任务 {len(self._fissure_missions)}）",
@@ -2856,10 +2966,32 @@ class WorldstateTabWidget(QWidget):
 
             self._body_lay.addWidget(filt_card)
 
+        def _build_collapsed_fissure_chips(hdr_row: QHBoxLayout) -> None:
+            shown = active_tags[:5]
+            extra_n = len(active_tags) - len(shown)
+            chip_txt = " ".join(f"[{t}]" for t in shown)
+            if extra_n > 0:
+                chip_txt += f" +{extra_n}"
+            lbl_tags = QLabel(chip_txt)
+            lbl_tags.setObjectName("WsActiveFilterTags")
+            lbl_tags.setWordWrap(True)
+            lbl_tags.setMinimumWidth(0)
+            lbl_tags.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+            lbl_tags.setToolTip(" · ".join(active_tags))
+            hdr_row.addWidget(lbl_tags, stretch=1)
+
+            btn_quick_reset = QPushButton(_t(lang, "↺ 重置", "↺ Reset"))
+            btn_quick_reset.setObjectName("WsMiniResetBtn")
+            btn_quick_reset.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_quick_reset.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_quick_reset.clicked.connect(self._reset_fissure_filters)
+            hdr_row.addWidget(btn_quick_reset)
+
         self._add_collapsible_section(
             "fissure_filter_box",
             _t(lang, f"🔍 裂缝筛选条件{sel_tag}", f"🔍 Fissure Filters{sel_tag}"),
             _build_fissure_filters,
+            header_extra_builder=_build_collapsed_fissure_chips if (fissure_box_collapsed and active_tags) else None,
         )
 
         self._fissure_list_container = QWidget()
@@ -3065,30 +3197,28 @@ class WorldstateTabWidget(QWidget):
                     for idx, st in enumerate(so.steps, start=1):
                         box = QFrame()
                         box.setObjectName("WsBountyBox")
+                        box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
                         b_lay = QVBoxLayout(box)
                         b_lay.setContentsMargins(8, 6, 8, 6)
                         b_lay.setSpacing(4)
 
                         m_hdr = QHBoxLayout()
                         m_hdr.setSpacing(6)
-                        m_hdr.addWidget(self._make_badge(f"#{idx}", "#334155", "#F8FAFC"))
-                        m_hdr.addWidget(self._make_badge(localize_mission_type(st.mission_type, lang), "#7C3AED"))
-                        node_lbl = QLabel(localize_planet_node(st.node, lang))
-                        node_lbl.setObjectName("WsCardTitle")
-                        node_lbl.setWordWrap(True)
+                        m_hdr.addWidget(self._make_badge(f"#{idx}", "#334155", "#F8FAFC"), 0, Qt.AlignmentFlag.AlignTop)
+                        m_hdr.addWidget(self._make_badge(localize_mission_type(st.mission_type, lang), "#7C3AED"), 0, Qt.AlignmentFlag.AlignTop)
+                        node_lbl = self._make_wrapped_label(localize_planet_node(st.node, lang), "WsCardTitle")
                         m_hdr.addWidget(node_lbl, stretch=1)
                         b_lay.addLayout(m_hdr)
 
                         mod_txt = localize_modifier(st.modifier, lang)
                         if mod_txt:
-                            r_row = QHBoxLayout()
-                            r_row.setSpacing(5)
-                            r_row.addWidget(self._make_badge(_t(lang, "突击条件", "Condition"), "#0284C7"))
-                            m_lbl = QLabel(mod_txt)
-                            m_lbl.setWordWrap(True)
-                            m_lbl.setObjectName("WsCardMeta")
-                            r_row.addWidget(m_lbl, stretch=1)
-                            b_lay.addLayout(r_row)
+                            b_lay.addLayout(
+                                self._make_badge_text_row(
+                                    self._make_badge(_t(lang, "突击条件", "Condition"), "#0284C7"),
+                                    mod_txt,
+                                    "WsCardMeta",
+                                )
+                            )
 
                         lay.addWidget(box)
                 self._body_lay.addWidget(card)
@@ -3202,14 +3332,14 @@ class WorldstateTabWidget(QWidget):
                     hdr.setSpacing(6)
                     if a_done:
                         hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
-                    sub_ttl = QLabel(
+                    sub_ttl = self._make_wrapped_label(
                         _t(
                             lang,
                             "3 阶段连续任务（含普通与精英科研风险变量）",
                             "3-stage weekly gauntlet (Normal & Elite risk variables)",
-                        )
+                        ),
+                        "WsCardMeta",
                     )
-                    sub_ttl.setObjectName("WsCardMeta")
                     hdr.addWidget(sub_ttl, stretch=1)
                     hdr.addWidget(self._make_countdown_label(arch_item.expiry_utc, zh_prefix="重置：", en_prefix="Resets: "))
                     hdr.addWidget(
@@ -3227,45 +3357,44 @@ class WorldstateTabWidget(QWidget):
                         for idx, ms in enumerate(arch_item.missions, start=1):
                             box = QFrame()
                             box.setObjectName("WsBountyBox")
+                            box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
                             b_lay = QVBoxLayout(box)
                             b_lay.setContentsMargins(8, 6, 8, 6)
-                            b_lay.setSpacing(4)
+                            b_lay.setSpacing(5)
 
-                            m_hdr = QHBoxLayout()
-                            m_hdr.setSpacing(6)
-                            m_hdr.addWidget(self._make_badge(f"#{idx}", "#334155", "#F8FAFC"))
-                            m_hdr.addWidget(self._make_badge(localize_mission_type(ms.mission_type, lang), "#7C3AED"))
+                            m_hdr = QGridLayout()
+                            m_hdr.setContentsMargins(0, 0, 0, 0)
+                            m_hdr.setHorizontalSpacing(6)
+                            m_hdr.setVerticalSpacing(0)
+                            m_hdr.addWidget(self._make_badge(f"#{idx}", "#334155", "#F8FAFC"), 0, 0, Qt.AlignmentFlag.AlignTop)
+                            m_hdr.addWidget(
+                                self._make_badge(localize_mission_type(ms.mission_type, lang), "#7C3AED"),
+                                0,
+                                1,
+                                Qt.AlignmentFlag.AlignTop,
+                            )
                             if ms.deviation is not None:
-                                dev_lbl = QLabel(
-                                    _t(lang, f"偏差：{ms.deviation.name}", f"Deviation: {ms.deviation.name}")
+                                dev_lbl = self._make_wrapped_label(
+                                    _t(lang, f"偏差：{ms.deviation.name}", f"Deviation: {ms.deviation.name}"),
+                                    "WsCardTitle",
                                 )
-                                dev_lbl.setObjectName("WsCardTitle")
-                                dev_lbl.setWordWrap(True)
-                                m_hdr.addWidget(dev_lbl, stretch=1)
-                            else:
-                                m_hdr.addStretch(1)
+                                m_hdr.addWidget(dev_lbl, 0, 2, Qt.AlignmentFlag.AlignTop)
+                            m_hdr.setColumnStretch(2, 1)
                             b_lay.addLayout(m_hdr)
 
                             if ms.deviation is not None and ms.deviation.description:
-                                dd = QLabel(f"  {ms.deviation.description}")
-                                dd.setWordWrap(True)
-                                dd.setObjectName("WsCardMeta")
+                                dd = self._make_wrapped_label(f"  {ms.deviation.description}", "WsCardMeta")
                                 b_lay.addWidget(dd)
 
                             for rk in ms.risks:
-                                r_row = QHBoxLayout()
-                                r_row.setSpacing(5)
-                                if rk.is_hard:
-                                    r_row.addWidget(self._make_badge(_t(lang, "精英风险", "Elite Risk"), "#991B1B"))
-                                else:
-                                    r_row.addWidget(self._make_badge(_t(lang, "风险变量", "Risk"), "#0284C7"))
+                                rk_badge = (
+                                    self._make_badge(_t(lang, "精英风险", "Elite Risk"), "#991B1B")
+                                    if rk.is_hard
+                                    else self._make_badge(_t(lang, "风险变量", "Risk"), "#0284C7")
+                                )
                                 sep = "：" if _is_zh_lang(lang) else ": "
                                 r_txt = f"{rk.name}{sep}{rk.description}" if rk.description else rk.name
-                                r_lbl = QLabel(r_txt)
-                                r_lbl.setWordWrap(True)
-                                r_lbl.setObjectName("WsCardMeta")
-                                r_row.addWidget(r_lbl, stretch=1)
-                                b_lay.addLayout(r_row)
+                                b_lay.addLayout(self._make_badge_text_row(rk_badge, r_txt, "WsCardMeta"))
 
                             lay.addWidget(box)
 
@@ -3273,18 +3402,17 @@ class WorldstateTabWidget(QWidget):
                         if arch_item.personal_modifiers:
                             pm_box = QFrame()
                             pm_box.setObjectName("WsBountyBox")
+                            pm_box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
                             pm_lay = QVBoxLayout(pm_box)
                             pm_lay.setContentsMargins(8, 6, 8, 6)
-                            pm_lay.setSpacing(3)
+                            pm_lay.setSpacing(4)
                             pm_hdr = QLabel(_t(lang, "⚠ 个人限制条件", "⚠ Personal Modifiers"))
                             pm_hdr.setObjectName("WsCardTitle")
                             pm_lay.addWidget(pm_hdr)
                             sep = "：" if _is_zh_lang(lang) else ": "
                             for pm in arch_item.personal_modifiers:
                                 p_txt = f"• {pm.name}{sep}{pm.description}" if pm.description else f"• {pm.name}"
-                                p_lbl = QLabel(p_txt)
-                                p_lbl.setWordWrap(True)
-                                p_lbl.setObjectName("WsCardMeta")
+                                p_lbl = self._make_wrapped_label(p_txt, "WsCardMeta")
                                 pm_lay.addWidget(p_lbl)
                             lay.addWidget(pm_box)
 
@@ -3548,6 +3676,7 @@ class WorldstateTabWidget(QWidget):
             "sec_events",
             _t(lang, f"🎉 限时活动（{len(live_events)}）", f"🎉 Timed Events ({len(live_events)})"),
             _build_events,
+            auto_collapse_empty=(len(live_events) == 0),
         )
 
         done_ids = self._task_completions.completed_ids(now=now_utc)
@@ -3618,7 +3747,12 @@ class WorldstateTabWidget(QWidget):
             if alerts_done_count > 0
             else _t(lang, f"🔔 警报任务（{len(live_alerts)}）", f"🔔 Alerts ({len(live_alerts)})")
         )
-        self._add_collapsible_section("sec_alerts", alerts_sec_title, _build_alerts)
+        self._add_collapsible_section(
+            "sec_alerts",
+            alerts_sec_title,
+            _build_alerts,
+            auto_collapse_empty=(len(live_alerts) == 0),
+        )
 
         inv_pairs = [
             (iv, self._build_task_key("invasion", f"{iv.node}:{iv.desc}:{iv.attacker_reward}:{iv.defender_reward}"))

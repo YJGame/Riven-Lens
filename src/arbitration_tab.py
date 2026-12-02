@@ -376,9 +376,10 @@ class ArbitrationTabWidget(QWidget):
         accent = c.get("accent", "#FFD166")
         text = c.get("text", "#F3ECFF")
 
-        surface = self._blend_hex(bg, "#FFFFFF", 0.06)
-        surface_alt = self._blend_hex(bg, border, 0.12)
-        border_soft = self._blend_hex(bg, border, 0.50)
+        surface = self._blend_hex(bg, "#FFFFFF", 0.055)
+        surface_alt = self._blend_hex(bg, border, 0.10)
+        border_soft = self._blend_hex(bg, border, 0.42)
+        border_dim = self._blend_hex(bg, border, 0.24)
         muted = self._blend_hex(text, border, 0.38)
         f11 = self._fpx(11)
         f12 = self._fpx(12)
@@ -393,7 +394,7 @@ class ArbitrationTabWidget(QWidget):
             }}
             QFrame#ArbToolbar {{
                 background-color: {surface_alt};
-                border: 1px solid {border_soft};
+                border: 1px solid {border_dim};
                 border-radius: 8px;
             }}
             QLabel#ArbStatusLabel {{
@@ -404,12 +405,12 @@ class ArbitrationTabWidget(QWidget):
             }}
             QFrame#ArbCard {{
                 background-color: {surface};
-                border: 1px solid {border_soft};
+                border: 1px solid {border_dim};
                 border-radius: 9px;
             }}
             QFrame#ArbRowCard {{
                 background-color: {surface};
-                border: 1px solid {border_soft};
+                border: none;
                 border-radius: 7px;
             }}
             QLabel#ArbSectionTitle {{
@@ -654,7 +655,7 @@ class ArbitrationTabWidget(QWidget):
     def _make_badge(self, text: str, bg_hex: str, fg_hex: str = "#FFFFFF", *, pad: str = "2px 7px") -> QLabel:
         b = QLabel(text)
         b.setStyleSheet(
-            f"QLabel {{ background-color: {bg_hex}; color: {fg_hex}; "
+            f"QLabel {{ background-color: {bg_hex}; color: {fg_hex}; border: none; "
             f"border-radius: 4px; padding: {pad}; font-size: {self._fpx(11)}px; font-weight: bold; }}"
         )
         return b
@@ -740,8 +741,9 @@ class ArbitrationTabWidget(QWidget):
             tm = TIER_META.get(cur.tier, TIER_META["B"])
             hero_bg = self._blend_hex(self._theme_colors.get("bg", "#120C20"), tm["border"], 0.14)
             hero = QFrame()
+            hero.setObjectName("ArbHeroCard")
             hero.setStyleSheet(
-                f"QFrame {{ background-color: {hero_bg}; border: 1.5px solid {tm['border']}; border-radius: 10px; }}"
+                f"QFrame#ArbHeroCard {{ background-color: {hero_bg}; border: 1.5px solid {tm['border']}; border-radius: 10px; }}"
             )
             h_lay = QVBoxLayout(hero)
             h_lay.setContentsMargins(13, 11, 13, 11)
@@ -827,9 +829,10 @@ class ArbitrationTabWidget(QWidget):
         if w.next_s_tier is not None:
             ns = w.next_s_tier
             s_card = QFrame()
+            s_card.setObjectName("ArbNextSCard")
             s_bg = self._blend_hex(self._theme_colors.get("bg", "#120C20"), "#F59E0B", 0.10)
             s_card.setStyleSheet(
-                f"QFrame {{ background-color: {s_bg}; border: 1px solid #F59E0B; border-radius: 8px; }}"
+                f"QFrame#ArbNextSCard {{ background-color: {s_bg}; border: 1px solid rgba(245, 158, 11, 140); border-radius: 8px; }}"
             )
             s_lay = QHBoxLayout(s_card)
             s_lay.setContentsMargins(11, 8, 11, 8)
@@ -898,9 +901,10 @@ class ArbitrationTabWidget(QWidget):
             for ent in filtered_up:
                 row_card = QFrame()
                 if ent.tier == "S":
+                    row_card.setObjectName("ArbRowCardS")
                     rc_bg = self._blend_hex(self._theme_colors.get("bg", "#120C20"), "#F59E0B", 0.09)
                     row_card.setStyleSheet(
-                        f"QFrame {{ background-color: {rc_bg}; border: 1px solid #D97706; border-radius: 7px; }}"
+                        f"QFrame#ArbRowCardS {{ background-color: {rc_bg}; border: 1px solid rgba(217, 119, 6, 125); border-radius: 7px; }}"
                     )
                 else:
                     row_card.setObjectName("ArbRowCard")

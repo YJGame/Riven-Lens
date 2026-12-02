@@ -665,7 +665,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_jump_settings = QPushButton("")
         self._btn_jump_settings.setObjectName("SecondaryBtn")
         self._btn_jump_settings.clicked.connect(self.jump_to_settings_requested.emit)
-        row1.addWidget(self._btn_jump_settings)
+        self._btn_jump_settings.hide()
 
         self._btn_refresh_orders = QPushButton("")
         self._btn_refresh_orders.setObjectName("AccentBtn")
@@ -879,17 +879,17 @@ class MyOrdersTabWidget(QWidget):
             f"""
             QFrame#MyOrdersCtrlCard {{
                 background-color: {surface};
-                border: 1px solid {border_soft};
+                border: 1px solid {border_dim};
                 border-radius: 9px;
             }}
             QFrame#MyOrdersSummaryBar {{
                 background-color: {surface_hdr};
-                border: 1px solid {border_dim};
+                border: none;
                 border-radius: 7px;
             }}
             QFrame#MyOrdersEmptyCard {{
                 background-color: {surface};
-                border: 1px dashed {border_soft};
+                border: 1px dashed {border_dim};
                 border-radius: 10px;
             }}
             QLabel#MyOrdersMeta {{
@@ -1103,7 +1103,7 @@ class MyOrdersTabWidget(QWidget):
         self._inp_ign.blockSignals(True)
         self._inp_ign.setText(self._ign)
         self._inp_ign.blockSignals(False)
-        self._btn_jump_settings.setVisible(not bool(self._ign))
+        self._btn_jump_settings.hide()
 
     def _sync_filter_buttons(self) -> None:
         lang = self._lang
@@ -1605,8 +1605,16 @@ class MyOrdersTabWidget(QWidget):
             btn_best.setToolTip(
                 _t(
                     lang,
-                    f"点击一键复制价格数字 {best_p} 到剪贴板（切回网页直接 Ctrl+V 改价）",
-                    f"Click to copy {best_p} to clipboard for quick repricing",
+                    (
+                        f"点击复制 {best_p}p 到剪贴板（当前在线最低卖价），切回网页直接 Ctrl+V 改价"
+                        if is_sell
+                        else f"点击复制 {best_p}p 到剪贴板（当前在线最高买价），切回网页直接 Ctrl+V 改价"
+                    ),
+                    (
+                        f"Click to copy {best_p}p to clipboard (lowest online sell) — Ctrl+V on warframe.market"
+                        if is_sell
+                        else f"Click to copy {best_p}p to clipboard (highest online buy) — Ctrl+V on warframe.market"
+                    ),
                 )
             )
             btn_best.clicked.connect(lambda _=False, p=best_p: self._copy_target_price(p, undercut=False))
@@ -1621,8 +1629,16 @@ class MyOrdersTabWidget(QWidget):
             btn_step.setToolTip(
                 _t(
                     lang,
-                    f"一键复制压价目标 {target_p}（最低价 -1）" if is_sell else f"一键复制加价目标 {target_p}（最高价 +1）",
-                    f"Copy {target_p} (Min - 1)" if is_sell else f"Copy {target_p} (Max + 1)",
+                    (
+                        f"点击复制 {target_p}p 到剪贴板（最低价 -1 压价目标），切回网页直接 Ctrl+V 改价"
+                        if is_sell
+                        else f"点击复制 {target_p}p 到剪贴板（最高价 +1 加价目标），切回网页直接 Ctrl+V 改价"
+                    ),
+                    (
+                        f"Click to copy {target_p}p to clipboard (Min - 1 undercut) — Ctrl+V on warframe.market"
+                        if is_sell
+                        else f"Click to copy {target_p}p to clipboard (Max + 1 overbid) — Ctrl+V on warframe.market"
+                    ),
                 )
             )
             btn_step.clicked.connect(lambda _=False, p=target_p: self._copy_target_price(p, undercut=True))
@@ -1929,7 +1945,7 @@ class MyOrdersTabWidget(QWidget):
             return
         changed = cleaned != self._ign
         self._ign = cleaned
-        self._btn_jump_settings.setVisible(not bool(self._ign))
+        self._btn_jump_settings.hide()
         if changed:
             self._cancel_market_queue()
             self._orders = []

@@ -41,7 +41,7 @@ Download the latest build from the **[Releases](../../releases/latest)** page:
 
 ### 2. 📦 My Orders Dashboard · Whisper EN→ZH & Anti-Tamper Guard · Squad Alerts
 - **📦 Dedicated "My Orders" Main Tab (Zero-Auth Public WM Dashboard)**:
-  - Auto-discovers your In-Game Name from `EE.log` or binds it manually inline / in Settings (zero login, zero tokens). Displays your active **Selling (Sell)** and **Buying (Buy)** orders with a **Visible Only** toggle and live bilingual keyword search.
+  - Auto-discovers your In-Game Name from `EE.log` or binds it directly in the **My Orders** top bar (zero login, zero tokens; mirrored as a lightweight status strip in Settings). Displays your active **Selling (Sell)** and **Buying (Buy)** orders with a **Visible Only** toggle and live bilingual keyword search.
   - **Market Top-10 In-Game Average & 48h Closed Trade Volume**: Compares your price against the top 10 online (`ingame`) matching orders (strictly respecting `mod_rank`), showing average and min/max prices with color-coded price deviation (`±10%` Fair, `>+15%` High, `<-15%` Low / underpriced warning) and clickable **`▲ High X` / `▼ Low Y` filter pills** in the summary bar. Silently fetches **48-hour closed trade volume** in a non-blocking second phase with a **6-hour local disk+memory cache**.
   - **Full Column Header Sorting & One-Click Reprice Copy**: Sort ascending/descending by Item Name (EN / Chinese Pinyin), My Price, Quantity, Price Deviation, or **48h Volume** via clickable column headers or dropdown (bidirectionally synced). Click any market min/max price chip or adjacent `-1` / `+1` chip to copy the target integer straight to your clipboard for instant `Ctrl+V` repricing on `warframe.market`.
   - **Unified Global Rate Limiter & Lifecycle Protection**: All Warframe.market HTTP modules share a single process-wide serial limiter (`≥ 400ms` spacing, `≤ 2.5 req/s`, automatic HTTP 429 cooldown) and polite `User-Agent`; switching tabs or minimizing the Control Panel immediately pauses the background queue and resumes seamlessly on return.
@@ -54,13 +54,13 @@ Download the latest build from the **[Releases](../../releases/latest)** page:
 ### 3. Live Worldstate · Arbitration · Daily/Weekly · Vendors & Weekly Claims
 Integrated directly in the Control Panel (all network calls run in background threads with zero idle CPU usage, timers pause when hidden), backed by official DE CDN time synchronization, offline local cache fallback, optional custom mirror URL, and **31 official Warframe item icons**:
 - **Overview & Planetary Cycles**: Live icons, animated progress bars, and local 1-second countdowns for Earth, Plains of Eidolon (Cetus, highlighted at night), Orb Vallis, Cambion Drift (Fass / Vome), Zariman, and Duviri; Overview automatically hides completed/claimed items.
-- **Granular Void Fissure Filters**: Filter by Normal / Steel Path / Railjack Void Storms, Era dropdown, live keyword search, and multi-select checkboxes for **Planets** and **Mission Types** with faction icons (including Crossfire dual-swords).
+- **Granular Void Fissure Filters**: Filter by Normal / Steel Path / Railjack Void Storms, Era dropdown, live keyword search, and multi-select checkboxes for **Planets** and **Mission Types** with faction icons (including Crossfire dual-swords); when collapsed, active filters appear inline as chips with a 1-click **Reset** button.
 - **⚖ Arbitration Tracker (Dedicated Tab)**: Fetches live & upcoming Arbitration schedules from `browse.wf/arbys.txt`, featuring a built-in **88-node S / A / B / C / D efficiency tier dictionary**, HTTP server time alignment, and live countdowns.
 - **⚔ Daily / Weekly & Task Completion**:
-  - **Daily Sortie & Weekly Archon Hunt** rendered in clean Archimedea-style stage cards; **Deep Archimedea & Temporal Archimedea** include localized Bosses, Deviations, Risk Variables, and Personal Modifiers.
+  - **Daily Sortie & Weekly Archon Hunt** rendered in clean Archimedea-style stage cards; **Deep Archimedea & Temporal Archimedea** include localized Bosses, Deviations, Risk Variables, and Personal Modifiers with full multi-font word-wrapping.
   - **Duviri Circuit Weekly Relative Borders**: Normal Circuit (3 Warframes) uses **Gold / Silver / Bronze** borders ranked by farm difficulty; Steel Path Circuit (5 Incarnon Genesis) uses **Rainbow / Gold / Silver / Bronze / Gray** borders ranked #1 to #5 by meta popularity.
   - **1999 Calendar** and one-click `✓ Done` completion tracking across Daily/Weekly, Nightwave, Alerts, Invasions, and Darvo Deals.
-- **Invasions · Alerts · Events · Nightwave · Bounties**: Highlights Catalysts, Reactors, Forma, and Wraith/Vandal parts; covers Cetus, Fortuna, Necralisk, Chrysalith (Holdfasts), Sanctum Anatomica (Cavia), and 1999 (The Hex) bounties.
+- **Invasions · Alerts · Events · Nightwave · Bounties**: Highlights Catalysts, Reactors, Forma, and Wraith/Vandal parts, auto-collapsing empty 0-item Alert/Event sections to keep active rewards upfront; covers Cetus, Fortuna, Necralisk, Chrysalith (Holdfasts), Sanctum Anatomica (Cavia), and 1999 (The Hex) bounties.
 - **💎 Traders · Weekly Vendors · News**:
   - **Weekly-Limited Vendor Checklist**: Tracks Iron Wake (including Riven Cipher), Acrithis, Yonta, Bird 3 (3-week Archon Shard cycle), Cephalon Melica, Teshin, Flare, Nightcap (Fergolyte), Apprentice Zobba, and Hombask with Monday 00:00 UTC auto-reset;
   - **Coda & Tenet Weapon Live Valence `%` Highlights**: **60% Max** gets an animated **Rainbow border**, and **55%+** gets a **Gold border**;
@@ -73,9 +73,10 @@ Integrated directly in the Control Panel (all network calls run in background th
 - **Variant Preference & Valence Bonus**: Prefers top family variants (`Prime` / `Coda` / `Tenet` / `Kuva`) and includes editable **Valence Bonus** (`25%–60%`) factored into DPS math.
 - **One-Click WFSim Export (`wfsim.app`)**: Open the complete build or import just the Riven into WFSim via v2 share codes (independent unofficial integration).
 
-### 5. Global Customization & Quality of Life
+### 5. Clean Control Panel UI & Global Customization
+- **De-Boxed, Streamlined Control Panel**: Compact single-row status header with instant mode switching & overlay preview; **Common Toolbox** and **Core Toggles** sit upfront while **Custom Hotkeys** (with a live summary line) and **Advanced Settings & Appearance** collapse cleanly by default.
 - **Unified Global Font Scaling (`10px – 24px`)**: Scales **the entire application** — all overlays, all 5 Control Panel tabs, dialogs, and menus — while blocking accidental mouse-wheel changes on sliders, spinboxes, and dropdowns.
-- **5 Draggable Top-Level Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / User Manual** and all 6 Worldstate sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
+- **5 Draggable Top-Level Tabs & Compact Pill Sub-Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / User Manual** and all 6 Worldstate capsule sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
 - **Independent Overlay Drag, Resize & Preview**: Freely position and resize each overlay window with 16px magnetic edge & sibling snapping.
 - **6 Curated Themes + 4 Custom Color Slots**, **Auto-Standby on Alt-Tab**, **15 Official UI & OCR Languages**, **`Ctrl+Alt+S` Showcase PNG Export**, and **One-Click Reset to Defaults**.
 

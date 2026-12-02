@@ -337,6 +337,196 @@ class TestTrayAndControlPanel(unittest.TestCase):
         self.assertEqual(drag_events, [True, False])
         self.assertEqual(len(closed_events), 1)
 
+    def test_p0_p1_p2_ui_polish_deboxing_collapsibles_and_multifont(self) -> None:
+        from datetime import datetime, timezone
+        from PyQt6.QtWidgets import QLabel, QPushButton
+        from src.hotkey_manager import HotkeyApplyReport
+        from src.settings_manager import THEME_PRESET_ORDER
+        from src.version_info import APP_BUILD_DATE
+        from src.worldstate_client import (
+            ArchimedeaInfo,
+            ArchimedeaMission,
+            ArchimedeaModifier,
+            FissureInfo,
+            InvasionInfo,
+            WorldstateSnapshot,
+        )
+
+        settings = UserSettings(
+            hotkey_toggle_monitor="F1",
+            hotkey_fetch_wm="F2",
+            hotkey_snip_price="Alt+X",
+            wm_ign="TennoUI",
+        )
+        panel = RivenControlPanel(settings=settings, initial_ui_lang="zh_CN", is_admin=False)
+        panel._worldstate_tab._auto_fetch = False
+        panel._arbitration_tab._auto_fetch = False
+        panel._my_orders_tab._auto_fetch = False
+        try:
+            # P0.2: Admin warning dynamically reflects actual toggle hotkey (F1) & updates on hotkey apply
+            self.assertIn("F1", panel._lbl_admin_warn.text())
+            self.assertNotIn("F8", panel._lbl_admin_warn.text())
+            rep = HotkeyApplyReport(
+                ok=True,
+                toggle_hotkey="F6",
+                wm_hotkey="F7",
+                hide_hotkey="ESC",
+                open_panel_hotkey="Ctrl+Alt+D",
+                snip_price_hotkey="Alt+Q",
+            )
+            panel.show_hotkey_report(rep, show_dialog_on_issue=False)
+            self.assertIn("F6", panel._lbl_admin_warn.text())
+            self.assertIn("F6", panel._btn_toggle_hotkeys.text())
+            self.assertIn("F7", panel._btn_toggle_hotkeys.text())
+            self.assertIn("Alt+Q", panel._btn_toggle_hotkeys.text())
+
+            # P0.3: Version bar stays hidden for checking / up-to-date / offline; shows ONLY when newer exists
+            self.assertTrue(panel._version_bar.isHidden())
+            panel.set_latest_update_info(APP_BUILD_DATE)
+            self.assertTrue(panel._version_bar.isHidden())
+            panel.set_latest_update_info(None)
+            self.assertTrue(panel._version_bar.isHidden())
+            panel.set_latest_update_info("2099-01-01")
+            self.assertFalse(panel._version_bar.isHidden())
+
+            # P0.3: Duplicate buttons & duplicate editable IGN input hidden in Settings; read-only IGN jumps to My Orders
+            self.assertTrue(panel._btn_lock_hotkeys.isHidden())
+            self.assertTrue(panel._btn_export_card.isHidden())
+            self.assertTrue(panel._inp_wm_ign.isHidden())
+            self.assertIn("TennoUI", panel._lbl_wm_ign.text())
+            panel._btn_goto_my_orders_ign.click()
+            self.assertIs(panel._main_tabs.currentWidget(), panel._my_orders_tab)
+            panel._main_tabs.setCurrentIndex(0)
+
+            # P0.4: Weapon dropdown button has proper width & centered styling
+            self.assertEqual(panel._btn_weapon_dropdown.objectName(), "DropdownIconBtn")
+            self.assertGreaterEqual(panel._btn_weapon_dropdown.width(), 38)
+
+            # P1.1 & P1.2: Compact single-row header uses scoped #PanelHeaderBar (no child QLabel border leak)
+            self.assertTrue(panel._header_status.isHidden())
+            self.assertTrue(panel._btn_quick_toggle.isHidden())
+            self.assertIn("QFrame#PanelHeaderBar", panel._header_box.styleSheet())
+            self.assertIn("border: none", panel._header_title.styleSheet())
+
+            # P2: Hotkeys & Advanced sections collapsed by default and toggle cleanly
+            self.assertTrue(panel._hotkeys_body.isHidden())
+            self.assertTrue(panel._advanced_body.isHidden())
+            panel._btn_toggle_hotkeys.click()
+            self.assertFalse(panel._hotkeys_body.isHidden())
+            panel._btn_toggle_hotkeys.click()
+            self.assertTrue(panel._hotkeys_body.isHidden())
+            panel._btn_toggle_advanced.click()
+            self.assertFalse(panel._advanced_body.isHidden())
+            panel._btn_toggle_advanced.click()
+            self.assertTrue(panel._advanced_body.isHidden())
+
+            # P0.1, P0.3, P1.3: Worldstate Archimedea risk wrapping, 0-item auto-collapse, & collapsed fissure chips
+            ws = panel._worldstate_tab
+            now = datetime.now(tz=timezone.utc)
+            m1 = ArchimedeaMission(
+                mission_type="Mirror Defense",
+                deviation=ArchimedeaModifier("d1", "侵蚀感官", "防御目标持续损失护盾且敌人移速显著提高。"),
+                risks=[
+                    ArchimedeaModifier(
+                        "r1",
+                        "吸血鬼潮汐",
+                        "所有敌人在靠近玩家时每秒吸取大量生命值并在死亡后爆炸造成范围毒素异常状态与持续伤害效果，需要保持距离。",
+                        is_hard=False,
+                    ),
+                    ArchimedeaModifier(
+                        "r2",
+                        "超宏增幅协议",
+                        "所有卓越者与精英单位获得额外超宏防护护盾且移动速度显著提升，请优先集火击破护盾。",
+                        is_hard=True,
+                    ),
+                ],
+            )
+            snap = WorldstateSnapshot(
+                fetched_at_utc=now,
+                archimedeas=[
+                    ArchimedeaInfo(
+                        kind="CT_LAB",
+                        title_zh="深层科研 · 解剖圣所",
+                        title_en="Deep Archimedea",
+                        missions=[m1],
+                        personal_modifiers=[],
+                    )
+                ],
+                fissures=[
+                    FissureInfo("Hepit (Void)", "Capture", "Orokin", "Lith", 1, False, False, None),
+                    FissureInfo("Ukko (Void)", "Extermination", "Orokin", "Neo", 3, True, False, None),
+                ],
+                invasions=[
+                    InvasionInfo(
+                        node="Ceres",
+                        desc="Grineer Offensive",
+                        attacker_faction="Grineer",
+                        defender_faction="Corpus",
+                        attacker_reward="Orokin Catalyst Blueprint",
+                        defender_reward="Fieldron",
+                        completion_pct=52.0,
+                        vs_infested=False,
+                    )
+                ],
+                alerts=[],
+                events=[],
+            )
+            ws.set_snapshot(snap)
+            panel.resize(600, 800)
+            panel.show()
+            panel._main_tabs.setCurrentWidget(ws)
+            ws.set_subview("sortie")
+            self._app.processEvents()
+
+            # Verify Archimedea risk labels do not overlap vertically at 12px, 15px, and 20px
+            for fpx in (12, 15, 20):
+                panel.set_font_size(fpx)
+                self._app.processEvents()
+                self._app.processEvents()
+                r_lbls = [
+                    lbl for lbl in ws._scroll_body.findChildren(QLabel)
+                    if "吸血鬼潮汐" in lbl.text() or "超宏增幅协议" in lbl.text()
+                ]
+                self.assertEqual(len(r_lbls), 2)
+                g0 = r_lbls[0].geometry()
+                g1 = r_lbls[1].geometry()
+                self.assertGreater(g0.width(), 100)
+                self.assertLessEqual(g0.bottom(), g1.top(), f"Overlap at {fpx}px: {g0} vs {g1}")
+                self.assertGreaterEqual(g0.height(), r_lbls[0].heightForWidth(g0.width()))
+
+            # 0-item Timed Events (0) and Alerts (0) auto-collapse in Invasions subview
+            ws.set_subview("invasions")
+            self.assertTrue(ws.is_section_collapsed("sec_events"))
+            self.assertTrue(ws.is_section_collapsed("sec_alerts"))
+            self.assertFalse(ws.is_section_collapsed("sec_invasions"))
+
+            # Fissures collapsed active filter tags + 1-click Reset
+            ws.set_subview("fissures")
+            ws._fissure_missions = {"Capture", "Extermination"}
+            ws._collapsed_sections.add("fissure_filter_box")
+            ws._render_current_view()
+            tag_lbls = [w for w in ws._scroll_body.findChildren(QLabel) if w.objectName() == "WsActiveFilterTags"]
+            self.assertEqual(len(tag_lbls), 1)
+            self.assertIn("[捕获]", tag_lbls[0].text())
+            self.assertIn("[歼灭]", tag_lbls[0].text())
+            reset_btns = [b for b in ws._scroll_body.findChildren(QPushButton) if b.objectName() == "WsMiniResetBtn"]
+            self.assertEqual(len(reset_btns), 1)
+            reset_btns[0].click()
+            self.assertEqual(ws._fissure_missions, set())
+
+            # Multi-theme sweep across all 6 presets at 12px/15px/20px completes without error
+            for pkey in THEME_PRESET_ORDER:
+                idx = panel._cmb_theme_preset.findData(pkey)
+                if idx >= 0:
+                    panel._cmb_theme_preset.setCurrentIndex(idx)
+            panel.retranslate_ui("en_US")
+            self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._btn_toggle_hotkeys.text()))
+            self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._btn_toggle_advanced.text()))
+            self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._btn_goto_my_orders_ign.text()))
+        finally:
+            panel.shutdown()
+            panel.close()
+
 
 if __name__ == "__main__":
     unittest.main()

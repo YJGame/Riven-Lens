@@ -36,6 +36,7 @@ from PyQt6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QSpinBox,
     QTabWidget,
@@ -284,6 +285,8 @@ class RivenControlPanel(QWidget):
         self._settings = settings
         self._is_admin = bool(is_admin)
         self._hotkeys_dirty = False
+        self._hotkeys_expanded = False
+        self._advanced_expanded = False
         self._latest_update_date: Optional[str] = None
         self._latest_update_checked = False
         self._latest_release_url: str = DEFAULT_RELEASE_URL
@@ -353,13 +356,14 @@ class RivenControlPanel(QWidget):
         accent = colors.get("accent", "#FFD166")
         text = colors.get("text", "#F3ECFF")
 
-        surface = self._blend_hex(bg, "#FFFFFF", 0.06)
-        surface_hdr = self._blend_hex(bg, border, 0.14)
+        surface = self._blend_hex(bg, "#FFFFFF", 0.055)
+        surface_hdr = self._blend_hex(bg, border, 0.12)
+        surface_inner = self._blend_hex(bg, text, 0.045)
         input_bg = self._blend_hex(bg, "#000000", 0.22)
         focus_bg = self._blend_hex(bg, border, 0.12)
-        border_soft = self._blend_hex(bg, border, 0.55)
-        border_dim = self._blend_hex(bg, border, 0.32)
-        muted_text = self._blend_hex(text, border, 0.35)
+        border_soft = self._blend_hex(bg, border, 0.45)
+        border_dim = self._blend_hex(bg, border, 0.24)
+        muted_text = self._blend_hex(text, border, 0.36)
         title_text = self._blend_hex(text, accent, 0.25)
 
         btn_bg = self._blend_hex(bg, border, 0.68)
@@ -413,13 +417,52 @@ class RivenControlPanel(QWidget):
             }}
             QGroupBox {{
                 background-color: {surface};
-                border: 1px solid {border_soft};
+                border: 1px solid {border_dim};
                 border-radius: 10px;
-                margin-top: 12px;
-                padding: 16px 14px 14px 14px;
+                margin-top: 10px;
+                padding: 14px 12px 12px 12px;
                 font-size: {f13}px;
                 font-weight: bold;
                 color: {title_text};
+            }}
+            QFrame#CollapseBodyCard {{
+                background-color: {surface};
+                border: 1px solid {border_dim};
+                border-radius: 9px;
+            }}
+            QFrame#IgnStatusStrip, QFrame#EnvBar {{
+                background-color: {surface_inner};
+                border: none;
+                border-radius: 7px;
+            }}
+            QPushButton#CollapseSectionBtn {{
+                background-color: {surface};
+                color: {title_text};
+                border: 1px solid {border_dim};
+                border-radius: 9px;
+                padding: 8px 12px;
+                font-size: {f12}px;
+                font-weight: 600;
+                text-align: left;
+            }}
+            QPushButton#CollapseSectionBtn:hover {{
+                background-color: {sec_bg};
+                border-color: {border_soft};
+                color: {accent};
+            }}
+            QPushButton#DropdownIconBtn {{
+                background-color: {sec_bg};
+                color: {text};
+                border: 1px solid {border_soft};
+                border-radius: 6px;
+                padding: 4px 0px;
+                font-size: {f13}px;
+                font-weight: bold;
+                text-align: center;
+            }}
+            QPushButton#DropdownIconBtn:hover {{
+                background-color: {sec_hover};
+                border-color: {accent};
             }}
             QScrollArea {{
                 background-color: transparent;
@@ -472,8 +515,13 @@ class RivenControlPanel(QWidget):
                 border: 1.5px solid {border_soft};
                 border-radius: 6px;
                 padding: 5px 10px;
-                min-width: 170px;
+                min-width: 150px;
                 font-size: {f13}px;
+            }}
+            QComboBox#HeaderModeCombo {{
+                min-width: 165px;
+                padding: 4px 10px;
+                font-size: {f12}px;
             }}
             QComboBox QAbstractItemView {{
                 background-color: {surface};
@@ -635,7 +683,7 @@ class RivenControlPanel(QWidget):
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
-                f"QFrame {{ background-color: {surface_hdr}; border: 1px solid {border}; border-radius: 10px; }}"
+                f"QFrame#PanelHeaderBar {{ background-color: {surface_hdr}; border: 1px solid {border}; border-radius: 9px; }}"
             )
         if hasattr(self, "_header_title"):
             title_px = self._fpx(16)
@@ -644,8 +692,11 @@ class RivenControlPanel(QWidget):
             hdr_font.setBold(True)
             self._header_title.setFont(hdr_font)
             self._header_title.setStyleSheet(
-                f"color: {accent}; font-size: {title_px}px; font-weight: bold; background: transparent;"
+                f"color: {accent}; font-size: {title_px}px; font-weight: bold; background: transparent; border: none;"
             )
+        if hasattr(self, "_btn_weapon_dropdown"):
+            dd_w = max(38, f13 * 2 + 12)
+            self._btn_weapon_dropdown.setFixedWidth(dd_w)
         if hasattr(self, "_scroll_content"):
             self._scroll_content.setStyleSheet(f"background-color: {bg};")
         readonly_css = (
@@ -696,45 +747,61 @@ class RivenControlPanel(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 12, 14, 12)
-        root.setSpacing(12)
+        root.setContentsMargins(12, 10, 12, 10)
+        root.setSpacing(8)
 
-        # Header banner with quick monitor status & toggle (pinned at top)
+        # Compact single-row top bar: status dot + title on left, instant mode switcher + quick preview on right
         self._header_box = QFrame()
+        self._header_box.setObjectName("PanelHeaderBar")
         hdr_lay = QHBoxLayout(self._header_box)
-        hdr_lay.setContentsMargins(14, 10, 14, 10)
-        hdr_lay.setSpacing(10)
+        hdr_lay.setContentsMargins(12, 7, 12, 7)
+        hdr_lay.setSpacing(8)
 
-        title_col = QVBoxLayout()
-        title_col.setSpacing(2)
+        self._header_status_dot = QLabel("○")
+        self._header_status_dot.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
+        self._header_status_dot.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        hdr_lay.addWidget(self._header_status_dot)
+
         self._header_title = QLabel("")
         self._header_title.setFont(QFont("Microsoft YaHei UI", 12, QFont.Weight.Bold))
-        title_col.addWidget(self._header_title)
+        self._header_title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        hdr_lay.addWidget(self._header_title)
 
+        hdr_lay.addStretch(1)
+
+        # Legacy hidden status label & quick toggle button retained for API/test compatibility
         self._header_status = QLabel("")
         self._header_status.setObjectName("PanelMeta12")
-        self._header_status.setStyleSheet("color: #C4B5FD; background: transparent;")
-        self._header_status.setWordWrap(True)
-        title_col.addWidget(self._header_status)
-        hdr_lay.addLayout(title_col, stretch=1)
+        self._header_status.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
+        self._header_status.hide()
+
+        self._btn_quick_toggle = QPushButton("")
+        self._btn_quick_toggle.clicked.connect(self.toggle_monitor_requested.emit)
+        self._btn_quick_toggle.hide()
 
         self._cmb_mode = QComboBox()
-        self._cmb_mode.setMinimumWidth(185)
+        self._cmb_mode.setObjectName("HeaderModeCombo")
+        self._cmb_mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self._cmb_mode.setMinimumContentsLength(12)
+        self._cmb_mode.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._cmb_mode.setMaximumWidth(280)
         for m in MODE_CYCLE_ORDER:
             self._cmb_mode.addItem("", m)
         self._cmb_mode.currentIndexChanged.connect(self._on_mode_combo_changed)
         hdr_lay.addWidget(self._cmb_mode)
 
-        self._btn_quick_toggle = QPushButton("")
-        self._btn_quick_toggle.clicked.connect(self.toggle_monitor_requested.emit)
-        hdr_lay.addWidget(self._btn_quick_toggle)
+        self._btn_preview_overlay = QPushButton("")
+        self._btn_preview_overlay.setObjectName("SecondaryBtn")
+        self._btn_preview_overlay.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
+        hdr_lay.addWidget(self._btn_preview_overlay)
         root.addWidget(self._header_box)
 
-        # Compact Latest Update Date Strip (shows latest remote update date + optional Download button)
+        # Dynamic Update Notification Strip (hidden by default; shown ONLY when a newer version is available)
         self._version_bar = QFrame()
         self._version_bar.setObjectName("VersionBar")
         self._version_bar.setStyleSheet(
-            "QFrame#VersionBar { background-color: rgba(255, 255, 255, 8); border: 1px solid rgba(168, 118, 255, 55); border-radius: 7px; }"
+            "QFrame#VersionBar { background-color: rgba(245, 158, 11, 24); border: 1px solid rgba(251, 191, 36, 130); border-radius: 7px; }"
         )
         ver_lay = QHBoxLayout(self._version_bar)
         ver_lay.setContentsMargins(10, 4, 10, 4)
@@ -749,6 +816,7 @@ class RivenControlPanel(QWidget):
         self._btn_open_release.clicked.connect(lambda: self.open_release_page_requested.emit(self._latest_release_url))
         self._btn_open_release.hide()
         ver_lay.addWidget(self._btn_open_release)
+        self._version_bar.hide()
         root.addWidget(self._version_bar)
 
         # Gentle 20s zero-detection guidance banner (hidden by default; never interrupts gameplay)
@@ -762,7 +830,7 @@ class RivenControlPanel(QWidget):
         self._lbl_no_detect_hint.hide()
         root.addWidget(self._lbl_no_detect_hint)
 
-        # Scrollable container holding all major sections with clear generous spacing
+        # Scrollable container holding Settings & Control tab sections
         self._scroll_area = QScrollArea()
         self._scroll_area.setWidgetResizable(True)
         self._scroll_area.setFrameShape(QFrame.Shape.NoFrame)
@@ -772,11 +840,10 @@ class RivenControlPanel(QWidget):
         self._scroll_content = QWidget()
         content_lay = QVBoxLayout(self._scroll_content)
         content_lay.setContentsMargins(2, 4, 8, 12)
-        content_lay.setSpacing(22)  # Clear visual breathing space between major sections
+        content_lay.setSpacing(20)
         self._scroll_area.setWidget(self._scroll_content)
 
-        # Compact Admin Elevation Warning Banner + Environment / Preview Overlay Strip
-        # Placed inside the "设置与控制" tab so Worldstate & Arbitration tabs stay uncluttered.
+        # Compact Admin Elevation Warning Banner (shown inside Settings tab ONLY on Windows when non-admin)
         self._admin_banner = QFrame()
         self._admin_banner.setObjectName("AdminWarnBanner")
         self._admin_banner.setStyleSheet(
@@ -798,25 +865,6 @@ class RivenControlPanel(QWidget):
         if _sys.platform != "win32" or self._is_admin:
             self._admin_banner.hide()
         content_lay.addWidget(self._admin_banner)
-
-        self._env_bar = QFrame()
-        self._env_bar.setObjectName("EnvBar")
-        self._env_bar.setStyleSheet(
-            "QFrame#EnvBar { background-color: rgba(255, 255, 255, 10); border: 1px solid rgba(168, 118, 255, 70); border-radius: 7px; }"
-        )
-        env_lay = QHBoxLayout(self._env_bar)
-        env_lay.setContentsMargins(10, 5, 10, 5)
-        env_lay.setSpacing(8)
-        self._lbl_env_status = QLabel("")
-        self._lbl_env_status.setObjectName("PanelHint11")
-        self._lbl_env_status.setWordWrap(True)
-        self._lbl_env_status.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
-        env_lay.addWidget(self._lbl_env_status, stretch=1)
-        self._btn_preview_overlay = QPushButton("")
-        self._btn_preview_overlay.setObjectName("SecondaryBtn")
-        self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
-        env_lay.addWidget(self._btn_preview_overlay)
-        content_lay.addWidget(self._env_bar)
 
         # Top-level Tab Container (drag-and-drop movable tabs; order persisted in user_settings.json)
         self._reordering_main_tabs = False
@@ -887,96 +935,12 @@ class RivenControlPanel(QWidget):
         self._main_tabs.currentChanged.connect(self._on_main_tab_changed)
         root.addWidget(self._main_tabs, stretch=1)
 
-        # --- Section 1: Global Hotkey Customization ---
-        self._grp_hotkeys = QGroupBox("")
-        hk_outer = QVBoxLayout(self._grp_hotkeys)
-        hk_outer.setSpacing(9)
-
-        # Verbose hint removed per minimalist UI design (attribute retained hidden for compatibility)
-        self._hk_hint = QLabel("")
-        self._hk_hint.hide()
-
-        form = QFormLayout()
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        form.setSpacing(7)
-
-        self._lbl_hk_toggle = QLabel("")
-        self._inp_hk_toggle = HotkeyInput(self._settings.hotkey_toggle_monitor)
-        form.addRow(self._lbl_hk_toggle, self._inp_hk_toggle)
-
-        self._lbl_hk_wm = QLabel("")
-        self._inp_hk_wm = HotkeyInput(self._settings.hotkey_fetch_wm)
-        form.addRow(self._lbl_hk_wm, self._inp_hk_wm)
-
-        self._lbl_hk_hide = QLabel("")
-        self._inp_hk_hide = HotkeyInput(self._settings.hotkey_hide_overlay)
-        form.addRow(self._lbl_hk_hide, self._inp_hk_hide)
-
-        self._lbl_hk_open_panel = QLabel("")
-        self._inp_hk_open_panel = HotkeyInput(self._settings.hotkey_open_panel)
-        form.addRow(self._lbl_hk_open_panel, self._inp_hk_open_panel)
-
-        self._lbl_hk_snip_price = QLabel("")
-        self._inp_hk_snip_price = HotkeyInput(self._settings.hotkey_snip_price)
-        form.addRow(self._lbl_hk_snip_price, self._inp_hk_snip_price)
-
-        for _hk_inp in (
-            self._inp_hk_toggle,
-            self._inp_hk_wm,
-            self._inp_hk_hide,
-            self._inp_hk_open_panel,
-            self._inp_hk_snip_price,
-        ):
-            _hk_inp.hotkey_changed.connect(self._mark_hotkeys_dirty)
-            _hk_inp.unsafe_hotkey_rejected.connect(self._on_unsafe_hotkey_rejected)
-
-        self._lbl_hk_export = QLabel("")
-        self._inp_hk_export = QLineEdit(DEFAULT_EXPORT_HOTKEY)
-        self._inp_hk_export.setReadOnly(True)
-        self._inp_hk_export.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._inp_hk_export.setMinimumWidth(160)
-        self._inp_hk_export.setStyleSheet(
-            "QLineEdit { background-color: #161026; color: #C4B5FD; border: 1px solid #3D2B63; border-radius: 6px; padding: 5px 10px; font-size: 13px; font-weight: 600; }"
-        )
-        form.addRow(self._lbl_hk_export, self._inp_hk_export)
-
-        self._lbl_hk_lock = QLabel("")
-        self._inp_hk_lock = QLineEdit(DEFAULT_LOCK_HOTKEY)
-        self._inp_hk_lock.setReadOnly(True)
-        self._inp_hk_lock.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._inp_hk_lock.setMinimumWidth(160)
-        self._inp_hk_lock.setStyleSheet(
-            "QLineEdit { background-color: #161026; color: #C4B5FD; border: 1px solid #3D2B63; border-radius: 6px; padding: 5px 10px; font-size: 13px; font-weight: 600; }"
-        )
-        form.addRow(self._lbl_hk_lock, self._inp_hk_lock)
-
-        hk_outer.addLayout(form)
-
-        hk_btn_row = QHBoxLayout()
-        hk_btn_row.setSpacing(8)
-        self._btn_apply_hk = QPushButton("")
-        self._btn_apply_hk.clicked.connect(self._on_apply_hotkeys_clicked)
-        hk_btn_row.addWidget(self._btn_apply_hk)
-
-        self._btn_reset_hk = QPushButton("")
-        self._btn_reset_hk.setObjectName("SecondaryBtn")
-        self._btn_reset_hk.clicked.connect(self._on_reset_hotkeys_clicked)
-        hk_btn_row.addWidget(self._btn_reset_hk)
-        hk_btn_row.addStretch(1)
-        hk_outer.addLayout(hk_btn_row)
-
-        self._lbl_hk_feedback = QLabel("")
-        self._lbl_hk_feedback.setObjectName("PanelMeta12")
-        self._lbl_hk_feedback.setWordWrap(True)
-        self._lbl_hk_feedback.hide()
-        hk_outer.addWidget(self._lbl_hk_feedback)
-
-        content_lay.addWidget(self._grp_hotkeys)
-
-        # --- Section 2: Data & Market Actions ---
+        # =====================================================================
+        # Section 1 (Promoted to Top): Quick Toolbox (WM Lookup, Fav Stats, Optimizer, DB)
+        # =====================================================================
         self._grp_data = QGroupBox("")
         data_lay = QVBoxLayout(self._grp_data)
-        data_lay.setSpacing(10)
+        data_lay.setSpacing(9)
 
         wm_row = QHBoxLayout()
         wm_row.setSpacing(6)
@@ -997,8 +961,8 @@ class RivenControlPanel(QWidget):
         wm_row.addWidget(self._inp_weapon, stretch=1)
 
         self._btn_weapon_dropdown = QPushButton("▾")
-        self._btn_weapon_dropdown.setObjectName("SecondaryBtn")
-        self._btn_weapon_dropdown.setFixedWidth(34)
+        self._btn_weapon_dropdown.setObjectName("DropdownIconBtn")
+        self._btn_weapon_dropdown.setFixedWidth(38)
         self._btn_weapon_dropdown.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_weapon_dropdown.clicked.connect(self._on_weapon_dropdown_clicked)
         wm_row.addWidget(self._btn_weapon_dropdown)
@@ -1028,15 +992,15 @@ class RivenControlPanel(QWidget):
 
         wm_link_row = QHBoxLayout()
         wm_link_row.setSpacing(8)
-        self._btn_open_wm_browser = QPushButton("")
-        self._btn_open_wm_browser.setObjectName("SecondaryBtn")
-        self._btn_open_wm_browser.clicked.connect(self._on_open_wm_browser_clicked)
-        wm_link_row.addWidget(self._btn_open_wm_browser)
-
         self._btn_favorite_stats = QPushButton("")
         self._btn_favorite_stats.setObjectName("AccentBtn")
         self._btn_favorite_stats.clicked.connect(self.favorite_stats_requested.emit)
         wm_link_row.addWidget(self._btn_favorite_stats)
+
+        self._btn_open_wm_browser = QPushButton("")
+        self._btn_open_wm_browser.setObjectName("SecondaryBtn")
+        self._btn_open_wm_browser.clicked.connect(self._on_open_wm_browser_clicked)
+        wm_link_row.addWidget(self._btn_open_wm_browser)
         wm_link_row.addStretch(1)
         data_lay.addLayout(wm_link_row)
 
@@ -1089,119 +1053,17 @@ class RivenControlPanel(QWidget):
 
         content_lay.addWidget(self._grp_data)
 
-        # --- Section 3: Appearance, Position & Preferences ---
+        # =====================================================================
+        # Section 2: Core High-Frequency Switches (First-screen essentials only)
+        # =====================================================================
         self._grp_prefs = QGroupBox("")
         pref_lay = QVBoxLayout(self._grp_prefs)
-        pref_lay.setSpacing(11)
+        pref_lay.setSpacing(9)
 
-        # Overlay drag unlock + ROI calibrator row (never squished at 600px width)
-        pos_row = QHBoxLayout()
-        pos_row.setSpacing(8)
-        self._btn_calibrate_roi = QPushButton("")
-        self._btn_calibrate_roi.setObjectName("AccentBtn")
-        self._btn_calibrate_roi.clicked.connect(self.calibrate_regions_requested.emit)
-        pos_row.addWidget(self._btn_calibrate_roi)
+        self._chk_start_monitor = QCheckBox("")
+        self._chk_start_monitor.toggled.connect(self._on_start_monitor_toggled)
+        pref_lay.addWidget(self._chk_start_monitor)
 
-        self._btn_drag_unlock = QPushButton("")
-        self._btn_drag_unlock.setObjectName("DragToggleBtn")
-        self._btn_drag_unlock.setCheckable(True)
-        self._btn_drag_unlock.toggled.connect(self._on_drag_unlock_toggled)
-        pos_row.addWidget(self._btn_drag_unlock)
-        pos_row.addStretch(1)
-        pref_lay.addLayout(pos_row)
-
-        pos_row_2 = QHBoxLayout()
-        pos_row_2.setSpacing(8)
-        self._btn_reset_pos = QPushButton("")
-        self._btn_reset_pos.setObjectName("SecondaryBtn")
-        self._btn_reset_pos.clicked.connect(self._on_reset_pos_clicked)
-        pos_row_2.addWidget(self._btn_reset_pos)
-
-        self._btn_lock_hotkeys = QPushButton("")
-        self._btn_lock_hotkeys.setObjectName("SecondaryBtn")
-        self._btn_lock_hotkeys.setCheckable(True)
-        self._btn_lock_hotkeys.clicked.connect(self.hotkey_lock_toggled.emit)
-        pos_row_2.addWidget(self._btn_lock_hotkeys)
-        pos_row_2.addStretch(1)
-        pref_lay.addLayout(pos_row_2)
-
-        # Inline guidance banner shown ONLY while Drag Mode is unlocked
-        self._lbl_drag_active_hint = QLabel("")
-        self._lbl_drag_active_hint.setObjectName("PanelHint11")
-        self._lbl_drag_active_hint.setWordWrap(True)
-        self._lbl_drag_active_hint.setStyleSheet(
-            "QLabel { color: #FDE68A; background-color: rgba(245, 158, 11, 28); "
-            "border: 1px solid rgba(251, 191, 36, 150); border-radius: 6px; "
-            "padding: 5px 9px; }"
-        )
-        self._lbl_drag_active_hint.hide()
-        pref_lay.addWidget(self._lbl_drag_active_hint)
-
-        # Verbose position hint removed per minimalist UI design (attribute retained hidden)
-        self._lbl_pos_info = QLabel("")
-        self._lbl_pos_info.hide()
-
-        # Quick QoL action row: Export Showcase PNG (Ctrl+Alt+S)
-        # (User Manual now lives in the top-level tab bar; hidden button retained for test compatibility)
-        qol_btn_row = QHBoxLayout()
-        qol_btn_row.setSpacing(8)
-        self._btn_export_card = QPushButton("")
-        self._btn_export_card.setObjectName("AccentBtn")
-        self._btn_export_card.clicked.connect(self.export_card_requested.emit)
-        qol_btn_row.addWidget(self._btn_export_card)
-
-        self._btn_user_manual = QPushButton("")
-        self._btn_user_manual.setObjectName("SecondaryBtn")
-        self._btn_user_manual.clicked.connect(self._on_legacy_user_manual_clicked)
-        self._btn_user_manual.hide()
-        qol_btn_row.addStretch(1)
-        pref_lay.addLayout(qol_btn_row)
-
-        self._lbl_export_status = QLabel("")
-        self._lbl_export_status.setObjectName("PanelHint11")
-        self._lbl_export_status.setWordWrap(True)
-        self._lbl_export_status.setStyleSheet("color: #6EE7B7;")
-        self._lbl_export_status.hide()
-        pref_lay.addWidget(self._lbl_export_status)
-
-        self._sep_pref_1 = QFrame()
-        self._sep_pref_1.setFrameShape(QFrame.Shape.HLine)
-        pref_lay.addWidget(self._sep_pref_1)
-
-        # Audio cue toggle + preview + custom WAV replace/reset buttons
-        audio_row = QHBoxLayout()
-        audio_row.setSpacing(8)
-        self._chk_audio_cue = QCheckBox("")
-        self._chk_audio_cue.toggled.connect(self._on_audio_cue_toggled)
-        audio_row.addWidget(self._chk_audio_cue, stretch=1)
-        pref_lay.addLayout(audio_row)
-
-        audio_btn_row = QHBoxLayout()
-        audio_btn_row.setSpacing(8)
-        self._btn_audio_test = QPushButton("")
-        self._btn_audio_test.setObjectName("SecondaryBtn")
-        self._btn_audio_test.clicked.connect(self.audio_test_requested.emit)
-        audio_btn_row.addWidget(self._btn_audio_test)
-
-        self._btn_replace_sound = QPushButton("")
-        self._btn_replace_sound.setObjectName("SecondaryBtn")
-        self._btn_replace_sound.clicked.connect(self._on_replace_sound_clicked)
-        audio_btn_row.addWidget(self._btn_replace_sound)
-
-        self._btn_reset_sound = QPushButton("")
-        self._btn_reset_sound.setObjectName("SecondaryBtn")
-        self._btn_reset_sound.clicked.connect(self._on_reset_sound_clicked)
-        audio_btn_row.addWidget(self._btn_reset_sound)
-        audio_btn_row.addStretch(1)
-        pref_lay.addLayout(audio_btn_row)
-
-        self._lbl_sound_file = QLabel("")
-        self._lbl_sound_file.setObjectName("PanelHint11")
-        self._lbl_sound_file.setWordWrap(True)
-        self._lbl_sound_file.setStyleSheet("color: #A78BFA;")
-        pref_lay.addWidget(self._lbl_sound_file)
-
-        # Smart focus auto-hide checkbox
         self._chk_auto_hide_focus = QCheckBox("")
         self._chk_auto_hide_focus.toggled.connect(self._on_auto_hide_focus_toggled)
         pref_lay.addWidget(self._chk_auto_hide_focus)
@@ -1243,20 +1105,238 @@ class RivenControlPanel(QWidget):
         self._chk_squad_popup.toggled.connect(self._on_squad_popup_toggled)
         pref_lay.addWidget(self._chk_squad_popup)
 
-        # Optional player IGN (WM username) for read-only public WM anti-tamper price check
-        ign_row = QHBoxLayout()
-        ign_row.setSpacing(8)
+        # Lightweight read-only WM IGN status strip (primary binding lives in My Orders tab)
+        ign_strip = QFrame()
+        ign_strip.setObjectName("IgnStatusStrip")
+        ign_lay = QHBoxLayout(ign_strip)
+        ign_lay.setContentsMargins(10, 6, 10, 6)
+        ign_lay.setSpacing(8)
         self._lbl_wm_ign = QLabel("")
         self._lbl_wm_ign.setObjectName("PanelMeta12")
-        ign_row.addWidget(self._lbl_wm_ign)
+        self._lbl_wm_ign.setWordWrap(True)
+        self._lbl_wm_ign.setStyleSheet("background: transparent; border: none;")
+        ign_lay.addWidget(self._lbl_wm_ign, stretch=1)
 
+        self._btn_goto_my_orders_ign = QPushButton("")
+        self._btn_goto_my_orders_ign.setObjectName("SecondaryBtn")
+        self._btn_goto_my_orders_ign.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_goto_my_orders_ign.clicked.connect(self._focus_wm_ign_in_my_orders)
+        ign_lay.addWidget(self._btn_goto_my_orders_ign)
+        pref_lay.addWidget(ign_strip)
+
+        # Hidden synced IGN backing field + legacy duplicate buttons retained strictly for API/test compatibility
         self._inp_wm_ign = QLineEdit("")
-        self._inp_wm_ign.setClearButtonEnabled(True)
         self._inp_wm_ign.editingFinished.connect(self._on_wm_ign_editing_finished)
-        ign_row.addWidget(self._inp_wm_ign, stretch=1)
-        pref_lay.addLayout(ign_row)
+        self._inp_wm_ign.hide()
 
-        # Font size slider + spinbox row (10px ~ 24px, default 13px; wheel ignored so scrolling never changes font)
+        self._btn_lock_hotkeys = QPushButton("")
+        self._btn_lock_hotkeys.setObjectName("SecondaryBtn")
+        self._btn_lock_hotkeys.setCheckable(True)
+        self._btn_lock_hotkeys.clicked.connect(self.hotkey_lock_toggled.emit)
+        self._btn_lock_hotkeys.hide()
+
+        self._btn_export_card = QPushButton("")
+        self._btn_export_card.setObjectName("AccentBtn")
+        self._btn_export_card.clicked.connect(self.export_card_requested.emit)
+        self._btn_export_card.hide()
+
+        self._btn_user_manual = QPushButton("")
+        self._btn_user_manual.setObjectName("SecondaryBtn")
+        self._btn_user_manual.clicked.connect(self._on_legacy_user_manual_clicked)
+        self._btn_user_manual.hide()
+
+        self._lbl_pos_info = QLabel("")
+        self._lbl_pos_info.hide()
+
+        self._lbl_tray_tip = QLabel("")
+        self._lbl_tray_tip.hide()
+
+        self._hk_hint = QLabel("")
+        self._hk_hint.hide()
+
+        content_lay.addWidget(self._grp_prefs)
+
+        # =====================================================================
+        # Section 3 (Collapsed by Default): Global Hotkey Customization
+        # =====================================================================
+        self._btn_toggle_hotkeys = QPushButton("")
+        self._btn_toggle_hotkeys.setObjectName("CollapseSectionBtn")
+        self._btn_toggle_hotkeys.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_hotkeys.clicked.connect(self._toggle_hotkeys_section)
+        content_lay.addWidget(self._btn_toggle_hotkeys)
+
+        self._hotkeys_body = QFrame()
+        self._hotkeys_body.setObjectName("CollapseBodyCard")
+        self._grp_hotkeys = self._hotkeys_body  # compatibility alias
+        hk_outer = QVBoxLayout(self._hotkeys_body)
+        hk_outer.setContentsMargins(12, 10, 12, 10)
+        hk_outer.setSpacing(8)
+
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        form.setSpacing(7)
+
+        self._lbl_hk_toggle = QLabel("")
+        self._inp_hk_toggle = HotkeyInput(self._settings.hotkey_toggle_monitor)
+        form.addRow(self._lbl_hk_toggle, self._inp_hk_toggle)
+
+        self._lbl_hk_wm = QLabel("")
+        self._inp_hk_wm = HotkeyInput(self._settings.hotkey_fetch_wm)
+        form.addRow(self._lbl_hk_wm, self._inp_hk_wm)
+
+        self._lbl_hk_hide = QLabel("")
+        self._inp_hk_hide = HotkeyInput(self._settings.hotkey_hide_overlay)
+        form.addRow(self._lbl_hk_hide, self._inp_hk_hide)
+
+        self._lbl_hk_open_panel = QLabel("")
+        self._inp_hk_open_panel = HotkeyInput(self._settings.hotkey_open_panel)
+        form.addRow(self._lbl_hk_open_panel, self._inp_hk_open_panel)
+
+        self._lbl_hk_snip_price = QLabel("")
+        self._inp_hk_snip_price = HotkeyInput(self._settings.hotkey_snip_price)
+        form.addRow(self._lbl_hk_snip_price, self._inp_hk_snip_price)
+
+        for _hk_inp in (
+            self._inp_hk_toggle,
+            self._inp_hk_wm,
+            self._inp_hk_hide,
+            self._inp_hk_open_panel,
+            self._inp_hk_snip_price,
+        ):
+            _hk_inp.hotkey_changed.connect(self._mark_hotkeys_dirty)
+            _hk_inp.unsafe_hotkey_rejected.connect(self._on_unsafe_hotkey_rejected)
+
+        self._lbl_hk_export = QLabel("")
+        self._inp_hk_export = QLineEdit(DEFAULT_EXPORT_HOTKEY)
+        self._inp_hk_export.setReadOnly(True)
+        self._inp_hk_export.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._inp_hk_export.setMinimumWidth(160)
+        form.addRow(self._lbl_hk_export, self._inp_hk_export)
+
+        self._lbl_hk_lock = QLabel("")
+        self._inp_hk_lock = QLineEdit(DEFAULT_LOCK_HOTKEY)
+        self._inp_hk_lock.setReadOnly(True)
+        self._inp_hk_lock.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._inp_hk_lock.setMinimumWidth(160)
+        form.addRow(self._lbl_hk_lock, self._inp_hk_lock)
+
+        hk_outer.addLayout(form)
+
+        hk_btn_row = QHBoxLayout()
+        hk_btn_row.setSpacing(8)
+        self._btn_apply_hk = QPushButton("")
+        self._btn_apply_hk.clicked.connect(self._on_apply_hotkeys_clicked)
+        hk_btn_row.addWidget(self._btn_apply_hk)
+
+        self._btn_reset_hk = QPushButton("")
+        self._btn_reset_hk.setObjectName("SecondaryBtn")
+        self._btn_reset_hk.clicked.connect(self._on_reset_hotkeys_clicked)
+        hk_btn_row.addWidget(self._btn_reset_hk)
+        hk_btn_row.addStretch(1)
+        hk_outer.addLayout(hk_btn_row)
+
+        self._lbl_hk_feedback = QLabel("")
+        self._lbl_hk_feedback.setObjectName("PanelMeta12")
+        self._lbl_hk_feedback.setWordWrap(True)
+        self._lbl_hk_feedback.hide()
+        hk_outer.addWidget(self._lbl_hk_feedback)
+
+        self._hotkeys_body.hide()
+        content_lay.addWidget(self._hotkeys_body)
+
+        # =====================================================================
+        # Section 4 (Collapsed by Default): Advanced Settings & Appearance
+        # =====================================================================
+        self._btn_toggle_advanced = QPushButton("")
+        self._btn_toggle_advanced.setObjectName("CollapseSectionBtn")
+        self._btn_toggle_advanced.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_advanced.clicked.connect(self._toggle_advanced_section)
+        content_lay.addWidget(self._btn_toggle_advanced)
+
+        self._advanced_body = QFrame()
+        self._advanced_body.setObjectName("CollapseBodyCard")
+        adv_lay = QVBoxLayout(self._advanced_body)
+        adv_lay.setContentsMargins(12, 10, 12, 10)
+        adv_lay.setSpacing(10)
+
+        # Overlay position / calibration controls
+        pos_row = QHBoxLayout()
+        pos_row.setSpacing(8)
+        self._btn_calibrate_roi = QPushButton("")
+        self._btn_calibrate_roi.setObjectName("AccentBtn")
+        self._btn_calibrate_roi.clicked.connect(self.calibrate_regions_requested.emit)
+        pos_row.addWidget(self._btn_calibrate_roi)
+
+        self._btn_drag_unlock = QPushButton("")
+        self._btn_drag_unlock.setObjectName("DragToggleBtn")
+        self._btn_drag_unlock.setCheckable(True)
+        self._btn_drag_unlock.toggled.connect(self._on_drag_unlock_toggled)
+        pos_row.addWidget(self._btn_drag_unlock)
+
+        self._btn_reset_pos = QPushButton("")
+        self._btn_reset_pos.setObjectName("SecondaryBtn")
+        self._btn_reset_pos.clicked.connect(self._on_reset_pos_clicked)
+        pos_row.addWidget(self._btn_reset_pos)
+        pos_row.addStretch(1)
+        adv_lay.addLayout(pos_row)
+
+        # Inline guidance banner shown ONLY while Drag Mode is unlocked
+        self._lbl_drag_active_hint = QLabel("")
+        self._lbl_drag_active_hint.setObjectName("PanelHint11")
+        self._lbl_drag_active_hint.setWordWrap(True)
+        self._lbl_drag_active_hint.setStyleSheet(
+            "QLabel { color: #FDE68A; background-color: rgba(245, 158, 11, 28); "
+            "border: 1px solid rgba(251, 191, 36, 150); border-radius: 6px; "
+            "padding: 5px 9px; }"
+        )
+        self._lbl_drag_active_hint.hide()
+        adv_lay.addWidget(self._lbl_drag_active_hint)
+
+        self._lbl_export_status = QLabel("")
+        self._lbl_export_status.setObjectName("PanelHint11")
+        self._lbl_export_status.setWordWrap(True)
+        self._lbl_export_status.setStyleSheet("color: #6EE7B7;")
+        self._lbl_export_status.hide()
+        adv_lay.addWidget(self._lbl_export_status)
+
+        self._sep_pref_1 = QFrame()
+        self._sep_pref_1.setFrameShape(QFrame.Shape.HLine)
+        adv_lay.addWidget(self._sep_pref_1)
+
+        # Audio cue toggle + preview + custom WAV replace/reset buttons
+        audio_row = QHBoxLayout()
+        audio_row.setSpacing(8)
+        self._chk_audio_cue = QCheckBox("")
+        self._chk_audio_cue.toggled.connect(self._on_audio_cue_toggled)
+        audio_row.addWidget(self._chk_audio_cue, stretch=1)
+        adv_lay.addLayout(audio_row)
+
+        audio_btn_row = QHBoxLayout()
+        audio_btn_row.setSpacing(8)
+        self._btn_audio_test = QPushButton("")
+        self._btn_audio_test.setObjectName("SecondaryBtn")
+        self._btn_audio_test.clicked.connect(self.audio_test_requested.emit)
+        audio_btn_row.addWidget(self._btn_audio_test)
+
+        self._btn_replace_sound = QPushButton("")
+        self._btn_replace_sound.setObjectName("SecondaryBtn")
+        self._btn_replace_sound.clicked.connect(self._on_replace_sound_clicked)
+        audio_btn_row.addWidget(self._btn_replace_sound)
+
+        self._btn_reset_sound = QPushButton("")
+        self._btn_reset_sound.setObjectName("SecondaryBtn")
+        self._btn_reset_sound.clicked.connect(self._on_reset_sound_clicked)
+        audio_btn_row.addWidget(self._btn_reset_sound)
+        audio_btn_row.addStretch(1)
+        adv_lay.addLayout(audio_btn_row)
+
+        self._lbl_sound_file = QLabel("")
+        self._lbl_sound_file.setObjectName("PanelHint11")
+        self._lbl_sound_file.setWordWrap(True)
+        self._lbl_sound_file.setStyleSheet("color: #A78BFA;")
+        adv_lay.addWidget(self._lbl_sound_file)
+
+        # Font size slider + spinbox row (10px ~ 24px, default 13px)
         font_row = QHBoxLayout()
         font_row.setSpacing(10)
         self._lbl_font_size = QLabel("")
@@ -1278,7 +1358,7 @@ class RivenControlPanel(QWidget):
         self._spin_font.setFixedWidth(82)
         self._spin_font.valueChanged.connect(self._on_font_spin_changed)
         font_row.addWidget(self._spin_font)
-        pref_lay.addLayout(font_row)
+        adv_lay.addLayout(font_row)
 
         # Color Theme Presets + Free 4-Slot Custom Color Picker
         theme_row = QHBoxLayout()
@@ -1298,7 +1378,7 @@ class RivenControlPanel(QWidget):
         self._btn_reset_theme.setObjectName("SecondaryBtn")
         self._btn_reset_theme.clicked.connect(self._on_reset_theme_clicked)
         theme_row.addWidget(self._btn_reset_theme)
-        pref_lay.addLayout(theme_row)
+        adv_lay.addLayout(theme_row)
 
         color_btn_row = QHBoxLayout()
         color_btn_row.setSpacing(6)
@@ -1309,7 +1389,7 @@ class RivenControlPanel(QWidget):
             btn.clicked.connect(lambda _chk=False, k=ckey: self._on_pick_color_clicked(k))
             self._color_btns[ckey] = btn
             color_btn_row.addWidget(btn, stretch=1)
-        pref_lay.addLayout(color_btn_row)
+        adv_lay.addLayout(color_btn_row)
 
         # Language row (all 15 official Warframe languages + Auto)
         lang_row = QHBoxLayout()
@@ -1325,20 +1405,16 @@ class RivenControlPanel(QWidget):
         self._cmb_lang.currentIndexChanged.connect(self._on_lang_combo_changed)
         lang_row.addWidget(self._cmb_lang)
         lang_row.addStretch(1)
-        pref_lay.addLayout(lang_row)
+        adv_lay.addLayout(lang_row)
 
         self._lbl_ocr_model_status = QLabel("")
         self._lbl_ocr_model_status.setObjectName("PanelHint11")
         self._lbl_ocr_model_status.setWordWrap(True)
         self._lbl_ocr_model_status.setStyleSheet("color: #38BDF8;")
         self._lbl_ocr_model_status.hide()
-        pref_lay.addWidget(self._lbl_ocr_model_status)
+        adv_lay.addWidget(self._lbl_ocr_model_status)
 
-        self._chk_start_monitor = QCheckBox("")
-        self._chk_start_monitor.toggled.connect(self._on_start_monitor_toggled)
-        pref_lay.addWidget(self._chk_start_monitor)
-
-        # Factory Reset fallback button (with confirmation dialog) so misconfigured settings are always recoverable
+        # Factory Reset fallback button
         reset_all_row = QHBoxLayout()
         reset_all_row.setSpacing(8)
         self._btn_factory_reset = QPushButton("")
@@ -1346,13 +1422,24 @@ class RivenControlPanel(QWidget):
         self._btn_factory_reset.clicked.connect(self._on_factory_reset_clicked)
         reset_all_row.addWidget(self._btn_factory_reset)
         reset_all_row.addStretch(1)
-        pref_lay.addLayout(reset_all_row)
+        adv_lay.addLayout(reset_all_row)
 
-        # Verbose tray explanation removed per minimalist UI design (attribute retained hidden)
-        self._lbl_tray_tip = QLabel("")
-        self._lbl_tray_tip.hide()
+        self._advanced_body.hide()
+        content_lay.addWidget(self._advanced_body)
 
-        content_lay.addWidget(self._grp_prefs)
+        # Subtle borderless environment status footer inside Settings tab
+        self._env_bar = QFrame()
+        self._env_bar.setObjectName("EnvBar")
+        env_lay = QHBoxLayout(self._env_bar)
+        env_lay.setContentsMargins(10, 5, 10, 5)
+        env_lay.setSpacing(8)
+        self._lbl_env_status = QLabel("")
+        self._lbl_env_status.setObjectName("PanelHint11")
+        self._lbl_env_status.setWordWrap(True)
+        self._lbl_env_status.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
+        env_lay.addWidget(self._lbl_env_status, stretch=1)
+        content_lay.addWidget(self._env_bar)
+
         content_lay.addStretch(1)
 
     # ---- Public sync helpers ----
@@ -1410,6 +1497,9 @@ class RivenControlPanel(QWidget):
         self._inp_wm_ign.blockSignals(True)
         self._inp_wm_ign.setText(str(settings.wm_ign or "").strip())
         self._inp_wm_ign.blockSignals(False)
+        self._refresh_wm_ign_display()
+        self._refresh_admin_warn_text()
+        self._refresh_collapsible_headers()
 
         self._chk_audio_cue.blockSignals(True)
         self._chk_audio_cue.setChecked(settings.audio_cue_enabled)
@@ -1460,6 +1550,19 @@ class RivenControlPanel(QWidget):
         open_panel_hotkey: str,
         snip_price_hotkey: Optional[str] = None,
     ) -> None:
+        if toggle_hotkey:
+            self._settings.hotkey_toggle_monitor = toggle_hotkey
+        if wm_hotkey:
+            self._settings.hotkey_fetch_wm = wm_hotkey
+        if hide_hotkey:
+            self._settings.hotkey_hide_overlay = hide_hotkey
+        if open_panel_hotkey:
+            self._settings.hotkey_open_panel = open_panel_hotkey
+        if snip_price_hotkey:
+            self._settings.hotkey_snip_price = snip_price_hotkey
+        self._refresh_admin_warn_text()
+        self._refresh_collapsible_headers()
+        self._update_drag_button_text()
         if hasattr(self, "_manual_tab"):
             self._manual_tab.refresh_hotkeys(
                 toggle_hotkey,
@@ -1581,12 +1684,22 @@ class RivenControlPanel(QWidget):
                 QMessageBox.warning(self, I18N.t("panel.hk_conflict_title", lang), msg)
             return
 
+        self._settings.hotkey_toggle_monitor = report.toggle_hotkey
+        self._settings.hotkey_fetch_wm = report.wm_hotkey
+        self._settings.hotkey_hide_overlay = report.hide_hotkey
+        self._settings.hotkey_open_panel = report.open_panel_hotkey
+        self._settings.hotkey_snip_price = report.snip_price_hotkey
+
         self._inp_hk_toggle.setText(report.toggle_hotkey)
         self._inp_hk_wm.setText(report.wm_hotkey)
         self._inp_hk_hide.setText(report.hide_hotkey)
         self._inp_hk_open_panel.setText(report.open_panel_hotkey)
         self._inp_hk_snip_price.setText(report.snip_price_hotkey)
         self._set_hotkeys_dirty(False)
+        self._refresh_admin_warn_text()
+        self._refresh_collapsible_headers()
+        self._update_drag_button_text()
+        self._update_header_status()
 
         if report.conflicts:
             msg = "\n".join(report.conflicts)
@@ -1761,7 +1874,7 @@ class RivenControlPanel(QWidget):
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_language(lang)
 
-        self._grp_hotkeys.setTitle(I18N.t("panel.sec_hotkeys", lang))
+        self._refresh_collapsible_headers()
         self._lbl_hk_toggle.setText(I18N.t("panel.hk_toggle_label", lang))
         self._lbl_hk_wm.setText(I18N.t("panel.hk_wm_label", lang))
         self._lbl_hk_hide.setText(I18N.t("panel.hk_hide_label", lang))
@@ -1771,11 +1884,12 @@ class RivenControlPanel(QWidget):
         self._lbl_hk_lock.setText(I18N.t("panel.hk_lock_label", lang))
         self._refresh_apply_hotkey_btn()
         self._btn_reset_hk.setText(I18N.t("panel.hk_reset_btn", lang))
-        self._lbl_admin_warn.setText(I18N.t("panel.admin_warn_text", lang))
+        self._refresh_admin_warn_text()
         self._btn_relaunch_admin.setText(I18N.t("panel.admin_relaunch_btn", lang))
         adm_txt = I18N.t("panel.env_status_admin_ok" if self._is_admin else "panel.env_status_admin_no", lang)
         self._lbl_env_status.setText(f"{adm_txt}  ·  {I18N.t('panel.env_status_borderless', lang)}")
         self._btn_preview_overlay.setText(I18N.t("panel.preview_overlay_btn", lang))
+        self._btn_preview_overlay.setToolTip(I18N.t("panel.preview_overlay_tip", lang))
         self._btn_factory_reset.setText(I18N.t("panel.factory_reset_btn", lang))
         if hasattr(self, "_lbl_no_detect_hint") and self._lbl_no_detect_hint.isVisible():
             self._lbl_no_detect_hint.setText(I18N.t("panel.no_detect_hint", lang))
@@ -1835,7 +1949,7 @@ class RivenControlPanel(QWidget):
         self._btn_whisper_test.setText(I18N.t("panel.whisper_test_btn", lang))
         self._chk_squad_popup.setText(I18N.t("panel.squad_popup_chk", lang))
         self._chk_squad_popup.setToolTip(I18N.t("panel.squad_popup_tip", lang))
-        self._lbl_wm_ign.setText(I18N.t("panel.wm_ign_label", lang))
+        self._refresh_wm_ign_display()
         self._lbl_wm_ign.setToolTip(I18N.t("panel.wm_ign_tip", lang))
         self._inp_wm_ign.setPlaceholderText(I18N.t("panel.wm_ign_placeholder", lang))
         self._inp_wm_ign.setToolTip(I18N.t("panel.wm_ign_tip", lang))
@@ -1890,6 +2004,54 @@ class RivenControlPanel(QWidget):
             self._latest_release_url = release_url
         self._refresh_latest_update_ui()
 
+    def _toggle_hotkeys_section(self) -> None:
+        self._hotkeys_expanded = not self._hotkeys_expanded
+        self._hotkeys_body.setVisible(self._hotkeys_expanded)
+        self._refresh_collapsible_headers()
+
+    def _toggle_advanced_section(self) -> None:
+        self._advanced_expanded = not self._advanced_expanded
+        self._advanced_body.setVisible(self._advanced_expanded)
+        self._refresh_collapsible_headers()
+
+    def _refresh_collapsible_headers(self) -> None:
+        lang = self._ui_lang
+        if hasattr(self, "_btn_toggle_hotkeys"):
+            if self._hotkeys_expanded:
+                self._btn_toggle_hotkeys.setText(I18N.t("panel.hk_summary_expanded", lang))
+            else:
+                toggle_hk = (self._settings.hotkey_toggle_monitor or "F8").strip() or "F8"
+                wm_hk = (self._settings.hotkey_fetch_wm or "F9").strip() or "F9"
+                snip_hk = (self._settings.hotkey_snip_price or DEFAULT_SNIP_PRICE_HOTKEY).strip() or DEFAULT_SNIP_PRICE_HOTKEY
+                self._btn_toggle_hotkeys.setText(
+                    I18N.t("panel.hk_summary_collapsed", lang, toggle=toggle_hk, wm=wm_hk, snip=snip_hk)
+                )
+        if hasattr(self, "_btn_toggle_advanced"):
+            key = "panel.adv_summary_expanded" if self._advanced_expanded else "panel.adv_summary_collapsed"
+            self._btn_toggle_advanced.setText(I18N.t(key, lang))
+
+    def _refresh_admin_warn_text(self) -> None:
+        if not hasattr(self, "_lbl_admin_warn"):
+            return
+        toggle_hk = (self._settings.hotkey_toggle_monitor or "F8").strip() or "F8"
+        self._lbl_admin_warn.setText(I18N.t("panel.admin_warn_text", self._ui_lang, toggle=toggle_hk))
+
+    def _refresh_wm_ign_display(self) -> None:
+        if not hasattr(self, "_lbl_wm_ign"):
+            return
+        lang = self._ui_lang
+        ign = str(self._settings.wm_ign or "").strip()
+        prefix = I18N.t("panel.wm_ign_label", lang)
+        if ign:
+            self._lbl_wm_ign.setText(f"{prefix} {ign}")
+            if hasattr(self, "_btn_goto_my_orders_ign"):
+                self._btn_goto_my_orders_ign.setText(I18N.t("panel.wm_ign_goto_edit_btn", lang))
+        else:
+            unbound = I18N.t("panel.wm_ign_unbound", lang)
+            self._lbl_wm_ign.setText(f"{prefix} {unbound}")
+            if hasattr(self, "_btn_goto_my_orders_ign"):
+                self._btn_goto_my_orders_ign.setText(I18N.t("panel.wm_ign_goto_bind_btn", lang))
+
     def _refresh_latest_update_ui(self) -> None:
         if not hasattr(self, "_lbl_latest_update"):
             return
@@ -1899,20 +2061,24 @@ class RivenControlPanel(QWidget):
             self._lbl_latest_update.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
             self._lbl_latest_update.setText(I18N.t("panel.latest_update_checking", lang))
             self._btn_open_release.hide()
+            self._version_bar.hide()
             return
         if not self._latest_update_date:
             self._lbl_latest_update.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
             self._lbl_latest_update.setText(I18N.t("panel.latest_update_offline", lang))
             self._btn_open_release.hide()
+            self._version_bar.hide()
             return
         if is_newer_build_date(self._latest_update_date, APP_BUILD_DATE):
             self._lbl_latest_update.setStyleSheet("color: #FFD166; font-weight: bold; background: transparent; border: none;")
             self._lbl_latest_update.setText(I18N.t("panel.latest_update_available", lang, date=self._latest_update_date))
             self._btn_open_release.show()
+            self._version_bar.show()
         else:
             self._lbl_latest_update.setStyleSheet("color: #6EE7B7; background: transparent; border: none;")
             self._lbl_latest_update.setText(I18N.t("panel.latest_update_up_to_date", lang, date=self._latest_update_date))
             self._btn_open_release.hide()
+            self._version_bar.hide()
 
     def _update_header_status(self) -> None:
         lang = self._ui_lang
@@ -1929,12 +2095,24 @@ class RivenControlPanel(QWidget):
         mode_txt = format_mode_badge(self._current_mode, lang, f9_key=f9_key, relic_auto=relic_auto)
         if self._current_mode != MODE_PAUSED:
             self._header_status.setText(I18N.t("panel.status_on", lang, mode=mode_txt))
-            self._header_status.setStyleSheet("color: #6EE7B7; background: transparent;")
+            self._header_status.setStyleSheet("color: #6EE7B7; background: transparent; border: none;")
             self._btn_quick_toggle.setText(I18N.t("panel.btn_pause_monitor", lang))
+            if hasattr(self, "_header_status_dot"):
+                self._header_status_dot.setText("●")
+                self._header_status_dot.setStyleSheet(
+                    f"color: #34D399; font-size: {self._fpx(12)}px; background: transparent; border: none;"
+                )
+                self._header_status_dot.setToolTip(mode_txt)
         else:
             self._header_status.setText(I18N.t("panel.status_off", lang, mode=mode_txt))
-            self._header_status.setStyleSheet("color: #C4B5FD; background: transparent;")
+            self._header_status.setStyleSheet("color: #C4B5FD; background: transparent; border: none;")
             self._btn_quick_toggle.setText(I18N.t("panel.btn_start_monitor", lang))
+            if hasattr(self, "_header_status_dot"):
+                self._header_status_dot.setText("○")
+                self._header_status_dot.setStyleSheet(
+                    f"color: #94A3B8; font-size: {self._fpx(12)}px; background: transparent; border: none;"
+                )
+                self._header_status_dot.setToolTip(mode_txt)
 
     def _apply_initial_geometry(self, saved_geom: Optional[list[int]]) -> None:
         """Restore saved `(x, y, w, h)` safely on an available screen, or default to 600x800."""
@@ -2439,6 +2617,7 @@ class RivenControlPanel(QWidget):
         if cleaned == str(self._settings.wm_ign or "").strip():
             return
         self._settings.wm_ign = cleaned
+        self._refresh_wm_ign_display()
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.set_ign(cleaned, auto_refresh_if_active=True)
         self.wm_ign_changed.emit(cleaned)
@@ -2451,25 +2630,29 @@ class RivenControlPanel(QWidget):
         self._inp_wm_ign.blockSignals(True)
         self._inp_wm_ign.setText(cleaned)
         self._inp_wm_ign.blockSignals(False)
+        self._refresh_wm_ign_display()
         self.wm_ign_changed.emit(cleaned)
 
-    def _focus_wm_ign_in_settings(self) -> None:
-        if hasattr(self, "_main_tabs") and hasattr(self, "_scroll_area"):
-            idx = self._main_tabs.indexOf(self._scroll_area)
+    def _focus_wm_ign_in_my_orders(self) -> None:
+        if hasattr(self, "_main_tabs") and hasattr(self, "_my_orders_tab"):
+            idx = self._main_tabs.indexOf(self._my_orders_tab)
             if idx >= 0:
                 self._main_tabs.setCurrentIndex(idx)
-        if hasattr(self, "_scroll_area") and hasattr(self, "_inp_wm_ign"):
-            self._scroll_area.ensureWidgetVisible(self._inp_wm_ign)
-            self._inp_wm_ign.setFocus()
-            self._inp_wm_ign.selectAll()
+        if hasattr(self, "_my_orders_tab") and hasattr(self._my_orders_tab, "_inp_ign"):
+            self._my_orders_tab._inp_ign.setFocus()
+            self._my_orders_tab._inp_ign.selectAll()
+
+    def _focus_wm_ign_in_settings(self) -> None:
+        self._focus_wm_ign_in_my_orders()
 
     def set_wm_ign(self, ign: str) -> None:
-        """Update the WM IGN input field programmatically (e.g. auto-discovered from EE.log)."""
+        """Update the WM IGN field programmatically (e.g. auto-discovered from EE.log)."""
         cleaned = str(ign or "").strip()
         self._settings.wm_ign = cleaned
         self._inp_wm_ign.blockSignals(True)
         self._inp_wm_ign.setText(cleaned)
         self._inp_wm_ign.blockSignals(False)
+        self._refresh_wm_ign_display()
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.set_ign(cleaned, auto_refresh_if_active=True)
 
