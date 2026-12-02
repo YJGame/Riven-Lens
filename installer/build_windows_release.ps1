@@ -28,6 +28,8 @@ foreach ($relDrop in @(
     "_internal\data\user_settings.json",
     "_internal\data\roi_profiles.json",
     "_internal\data\wm_top10_cache.json",
+    "_internal\data\wm_riven_cache.json",
+    "_internal\data\wm_48h_volume_cache.json",
     "_internal\data\worldstate_cache.json",
     "_internal\data\worldstate_notified_alerts.json",
     "_internal\data\arbitration_cache.json",

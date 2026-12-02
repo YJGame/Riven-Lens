@@ -1,0 +1,1759 @@
+"""Local Warframe trade whisper translator & read-only Warframe.market anti-tamper price verifier.
+
+Strict Design Guarantees:
+  - Zero authentication / zero tokens: uses ONLY public read-only Warframe.market endpoints.
+  - Local dictionary first: resolves English item names to official Simplified Chinese names
+    in <1ms from bundled `data/wm_items_dict.json` (plus fallbacks to `prime_prices.json`,
+    `optimizer_catalog.json`, and `weapons_riven.json`).
+  - Rate-limit safe: enforces <= 3 req/s globally, caches user orders in memory (TTL 4 min),
+    handles HTTP 429 & network timeouts silently without ever blocking the GUI thread.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from src.data_updater import get_data_dir
+from src.wm_rate_limit import (
+    DEFAULT_WM_429_COOLDOWN_SEC,
+    DEFAULT_WM_RATE_LIMIT_INTERVAL_SEC,
+    WM_GLOBAL_RATE_LIMITER,
+    WM_USER_AGENT,
+    WMRateLimiter,
+    build_wm_headers,
+)
+
+WM_V2_USER_ORDERS_URL = "https://api.warframe.market/v2/orders/user/{slug}"
+WM_V1_USER_ORDERS_URL = "https://api.warframe.market/v1/profile/{slug}/orders"
+WM_V2_ITEM_ORDERS_URL = "https://api.warframe.market/v2/orders/item/{slug}"
+WM_V1_ITEM_ORDERS_URL = "https://api.warframe.market/v1/items/{slug}/orders"
+WM_V1_ITEM_STATS_URL = "https://api.warframe.market/v1/items/{slug}/statistics"
+WM_ITEM_WEB_URL = "https://warframe.market/items/{slug}"
+DEFAULT_ORDER_CACHE_TTL_SEC = 240.0       # 4 minutes memory cache for user orders
+DEFAULT_MARKET_CACHE_TTL_SEC = 720.0      # 12 minutes memory cache for item Top-10 market prices
+DEFAULT_STATS_48H_CACHE_TTL_SEC = 6 * 3600.0  # 6 hours local disk+memory cache for 48h closed volume
+DEFAULT_STATS_48H_CACHE_FILENAME = "wm_48h_volume_cache.json"
+DEFAULT_MIN_REFRESH_GAP_SEC = 10.0        # Prevent burst re-fetches within 10s
+DEFAULT_RATE_LIMIT_INTERVAL_SEC = DEFAULT_WM_RATE_LIMIT_INTERVAL_SEC  # >= 400ms (<= 2.5 req/s)
+DEFAULT_429_COOLDOWN_SEC = DEFAULT_WM_429_COOLDOWN_SEC
+DEFAULT_HTTP_TIMEOUT_SEC = 8
+
+_PLATFORM_GLYPH_RE = re.compile(r"[\ue000-\uf8ff]+")
+
+# Standard Warframe.market whisper templates (EN + ZH variants, with optional rank/qty/suffix)
+_WM_EN_TRADE_RE = re.compile(
+    r"(?:Hi!?\s*)?I\s+want\s+to\s+(?P<dir>buy|sell)\s*:\s*"
+    r"(?:[\"\u201c\u201d\[]\s*(?P<item_q>[^\"\u201c\u201d\[\]\r\n]+?)\s*[\"\u201c\u201d\]]|(?P<item_u>[^\r\n]+?))"
+    r"\s+for\s+(?P<price>\d{1,6})\s*(?:platinum|plat|p)\b"
+    r"(?:\s*(?:x|\*)\s*(?P<qty>\d{1,3}))?",
+    re.IGNORECASE,
+)
+
+_WM_ZH_TRADE_RE = re.compile(
+    r"(?:你好[!！]?\s*)?我想(?P<dir>购买|出售|买|卖)\s*[:：]\s*"
+    r"(?:[\"\u201c\u201d\[【]\s*(?P<item_q>[^\"\u201c\u201d\[\]【】\r\n]+?)\s*[\"\u201c\u201d\]】]|(?P<item_u>[^\r\n]+?))"
+    r"\s*(?:价格为|出价|为)?\s*(?P<price>\d{1,6})\s*(?:白金|p|platinum)\b",
+    re.IGNORECASE,
+)
+
+_ITEM_RANK_PAREN_RE = re.compile(
+    r"\s*\(\s*(?:rank|r|等级)\s*(?P<rank>\d{1,2})\s*\)\s*$",
+    re.IGNORECASE,
+)
+_ITEM_SUBTYPE_PAREN_RE = re.compile(
+    r"\s*\(\s*(?P<subtext>intact|exceptional|flawless|radiant|blueprint|crafted|unranked|max(?:ed)?)\s*\)\s*$",
+    re.IGNORECASE,
+)
+
+# Local high-frequency Warframe trade slang dictionary (ordered longest/most-specific first)
+TRADE_SLANG_RULES: Tuple[Tuple[re.Pattern[str], str, str], ...] = (
+    (re.compile(r"\bcan\s+(?:u|you)\s+inv(?:ite)?\b", re.IGNORECASE), "can u inv", "请求组队邀请"),
+    (re.compile(r"\b(?:plz|pls|please)\s+inv(?:ite)?\b", re.IGNORECASE), "pls inv", "请求组队邀请"),
+    (re.compile(r"\binv\s+me\b", re.IGNORECASE), "inv me", "请求组队邀请"),
+    (re.compile(r"\binv(?:ite)?\b", re.IGNORECASE), "inv", "请求组队邀请"),
+    (re.compile(r"\bon\s+my\s+way\b", re.IGNORECASE), "on my way", "正在路上"),
+    (re.compile(r"\bomw\b", re.IGNORECASE), "omw", "正在路上"),
+    (re.compile(r"\b(?:1\s*min|one\s+min|1m)\b", re.IGNORECASE), "1m", "稍等片刻"),
+    (re.compile(r"\b(?:1\s*sec|one\s+sec|1s|sec|moment|brb)\b", re.IGNORECASE), "sec", "稍等片刻"),
+    (re.compile(r"\b(?:squad|party)\s+full\b", re.IGNORECASE), "full", "队伍已满"),
+    (re.compile(r"\bfull\b", re.IGNORECASE), "full", "队伍已满"),
+    (re.compile(r"\b(?:tyvm|tysm|thank\s+you|thanks|thx|ty)\b", re.IGNORECASE), "ty", "谢谢"),
+    (re.compile(r"\bwts\b", re.IGNORECASE), "wts", "出售"),
+    (re.compile(r"\bwtb\b", re.IGNORECASE), "wtb", "求购"),
+    (re.compile(r"\bwtt\b", re.IGNORECASE), "wtt", "交换"),
+    (re.compile(r"\bin\s+(?:a\s+)?mission\b", re.IGNORECASE), "in mission", "任务中"),
+    (re.compile(r"\bsold\b", re.IGNORECASE), "sold", "已售出"),
+    (re.compile(r"\b(?:sorry|sry)\b", re.IGNORECASE), "sry", "抱歉"),
+)
+
+
+def _norm_lookup_key(text: str) -> str:
+    """Normalize an English/Chinese item name into a compact case-insensitive lookup key."""
+    return re.sub(r"[\s·•\-_'’:：()（）\[\]【】]+", "", (text or "").strip().lower())
+
+
+def derive_wm_item_slug(name_en: str) -> str:
+    """Best-effort conversion from an English item name to a WM `url_name` / `slug`."""
+    cleaned = (name_en or "").strip().lower()
+    cleaned = cleaned.replace("&", "and")
+    cleaned = re.sub(r"['’`]", "", cleaned)
+    cleaned = re.sub(r"[^a-z0-9]+", "_", cleaned)
+    return cleaned.strip("_")
+
+
+def normalize_wm_user_slug(ign: str) -> str:
+    """Convert a Warframe IGN into a safe Warframe.market user slug."""
+    cleaned = _PLATFORM_GLYPH_RE.sub("", str(ign or "")).strip()
+    if not cleaned:
+        return ""
+    # Strip trailing platform discriminator like `#123` if user pasted cross-play suffix
+    cleaned = re.sub(r"#\d+$", "", cleaned).strip()
+    return re.sub(r"\s+", "_", cleaned).lower()
+
+
+@dataclass(frozen=True)
+class WMItemEntry:
+    """One tradable Warframe item entry in the local ZH/EN dictionary."""
+
+    item_id: str
+    slug: str
+    en_name: str
+    zh_name: str
+    max_rank: Optional[int] = None
+
+
+@dataclass
+class ParsedTradeWhisper:
+    """Structured result parsed from an incoming Warframe trade whisper."""
+
+    direction: str                  # "buy" (other wants to buy -> match our sell) | "sell" (other wants to sell -> match our buy)
+    item_name_raw: str
+    item_name_en: str
+    item_name_zh: str
+    item_slug: str
+    item_id: str
+    offer_platinum: int
+    requested_rank: Optional[int] = None
+    requested_subtype: str = ""
+    quantity: int = 1
+    slang_notes: List[Tuple[str, str]] = field(default_factory=list)
+    raw_message: str = ""
+
+    @property
+    def expected_my_order_type(self) -> str:
+        """Return which of OUR WM order types matches the counterparty's whisper."""
+        return "sell" if self.direction == "buy" else "buy"
+
+
+@dataclass(frozen=True)
+class WMUserOrder:
+    """One active public Warframe.market order belonging to the local player."""
+
+    order_id: str
+    order_type: str                 # "sell" | "buy"
+    platinum: int
+    quantity: int
+    visible: bool
+    item_id: str = ""
+    item_slug: str = ""
+    mod_rank: Optional[int] = None
+    subtype: str = ""
+
+
+@dataclass
+class PriceCheckResult:
+    """Anti-tamper comparison result between incoming whisper price and player's WM order."""
+
+    status: str                     # "match" | "mismatch" | "favorable" | "no_order" | "no_ign" | "loading" | "rate_limited" | "error"
+    offer_platinum: int
+    listed_platinum: Optional[int] = None
+    diff_platinum: int = 0          # offer - listed
+    summary_zh: str = ""
+    summary_en: str = ""
+    rank_reference_zh: str = ""
+    rank_reference_en: str = ""
+    from_cache: bool = False
+
+
+class LocalItemDictionary:
+    """Zero-latency local EN<->ZH Warframe item dictionary backed by bundled JSON databases."""
+
+    def __init__(self, data_dir: Optional[str | Path] = None) -> None:
+        self._data_dir = Path(data_dir) if data_dir else get_data_dir()
+        self._lock = threading.RLock()
+        self._by_norm_en: Dict[str, WMItemEntry] = {}
+        self._by_norm_zh: Dict[str, WMItemEntry] = {}
+        self._by_slug: Dict[str, WMItemEntry] = {}
+        self._by_id: Dict[str, WMItemEntry] = {}
+        self._loaded: bool = False
+
+    @property
+    def item_count(self) -> int:
+        self._ensure_loaded()
+        return len(self._by_slug)
+
+    def _register(self, entry: WMItemEntry, *, overwrite: bool = False) -> None:
+        if not entry.slug and not entry.en_name:
+            return
+        slug = entry.slug or derive_wm_item_slug(entry.en_name)
+        norm_entry = WMItemEntry(
+            item_id=entry.item_id,
+            slug=slug,
+            en_name=entry.en_name,
+            zh_name=entry.zh_name,
+            max_rank=entry.max_rank,
+        )
+        if slug and (overwrite or slug not in self._by_slug):
+            self._by_slug[slug] = norm_entry
+        if norm_entry.item_id and (overwrite or norm_entry.item_id not in self._by_id):
+            self._by_id[norm_entry.item_id] = norm_entry
+        if norm_entry.en_name:
+            k_en = _norm_lookup_key(norm_entry.en_name)
+            if k_en and (overwrite or k_en not in self._by_norm_en):
+                self._by_norm_en[k_en] = norm_entry
+        if norm_entry.zh_name:
+            k_zh = _norm_lookup_key(norm_entry.zh_name)
+            if k_zh and (overwrite or k_zh not in self._by_norm_zh):
+                self._by_norm_zh[k_zh] = norm_entry
+
+    def reload(self) -> int:
+        """Load & merge local item dictionaries (non-fatal if any file is absent)."""
+        with self._lock:
+            self._by_norm_en.clear()
+            self._by_norm_zh.clear()
+            self._by_slug.clear()
+            self._by_id.clear()
+            self._loaded = True
+
+            # 1. Primary: full Warframe.market v2 items dictionary (~3,893 tradable items)
+            wm_dict_path = self._data_dir / "wm_items_dict.json"
+            if wm_dict_path.is_file():
+                try:
+                    raw = json.loads(wm_dict_path.read_text(encoding="utf-8"))
+                    for row in raw.get("items") or []:
+                        if isinstance(row, list) and len(row) >= 4:
+                            mr_raw = row[4] if len(row) >= 5 else None
+                            mr_val = (
+                                int(mr_raw)
+                                if isinstance(mr_raw, (int, float))
+                                and not isinstance(mr_raw, bool)
+                                and int(mr_raw) > 0
+                                else None
+                            )
+                            self._register(
+                                WMItemEntry(
+                                    item_id=str(row[0] or "").strip(),
+                                    slug=str(row[1] or "").strip().lower(),
+                                    en_name=str(row[2] or "").strip(),
+                                    zh_name=str(row[3] or "").strip(),
+                                    max_rank=mr_val,
+                                ),
+                                overwrite=True,
+                            )
+                        elif isinstance(row, dict):
+                            mr_raw = row.get("max_rank") if "max_rank" in row else row.get("maxRank")
+                            mr_val = (
+                                int(mr_raw)
+                                if isinstance(mr_raw, (int, float))
+                                and not isinstance(mr_raw, bool)
+                                and int(mr_raw) > 0
+                                else None
+                            )
+                            self._register(
+                                WMItemEntry(
+                                    item_id=str(row.get("id") or row.get("item_id") or "").strip(),
+                                    slug=str(row.get("slug") or "").strip().lower(),
+                                    en_name=str(row.get("en") or row.get("en_name") or "").strip(),
+                                    zh_name=str(row.get("zh") or row.get("zh_name") or "").strip(),
+                                    max_rank=mr_val,
+                                ),
+                                overwrite=True,
+                            )
+                except Exception:
+                    pass
+
+            # 2. Fallback/supplement: bundled `prime_prices.json`
+            prime_path = self._data_dir / "prime_prices.json"
+            if prime_path.is_file():
+                try:
+                    raw = json.loads(prime_path.read_text(encoding="utf-8"))
+                    for it in raw.get("items") or []:
+                        if not isinstance(it, dict):
+                            continue
+                        self._register(
+                            WMItemEntry(
+                                item_id=str(it.get("item_id") or "").strip(),
+                                slug=str(it.get("slug") or "").strip().lower(),
+                                en_name=str(it.get("en_name") or "").strip(),
+                                zh_name=str(it.get("zh_name") or "").strip(),
+                            ),
+                            overwrite=False,
+                        )
+                except Exception:
+                    pass
+
+            # 3. Fallback/supplement: bundled `optimizer_catalog.json` (Mods / Arcanes / Weapons)
+            opt_path = self._data_dir / "optimizer_catalog.json"
+            if opt_path.is_file():
+                try:
+                    raw = json.loads(opt_path.read_text(encoding="utf-8"))
+                    for section in ("mods", "arcanes"):
+                        bucket = raw.get(section)
+                        if isinstance(bucket, dict):
+                            for entries in bucket.values():
+                                if not isinstance(entries, list):
+                                    continue
+                                for it in entries:
+                                    if not isinstance(it, dict):
+                                        continue
+                                    en = str(it.get("name_en") or "").strip()
+                                    zh = str(it.get("name_zh") or "").strip()
+                                    if en and zh:
+                                        self._register(
+                                            WMItemEntry(
+                                                item_id="",
+                                                slug=derive_wm_item_slug(en),
+                                                en_name=en,
+                                                zh_name=zh,
+                                            ),
+                                            overwrite=False,
+                                        )
+                    weapons = raw.get("weapons")
+                    if isinstance(weapons, dict):
+                        for it in weapons.values():
+                            if not isinstance(it, dict):
+                                continue
+                            en = str(it.get("name_en") or "").strip()
+                            zh = str(it.get("name_zh") or "").strip()
+                            if en and zh:
+                                self._register(
+                                    WMItemEntry(
+                                        item_id="",
+                                        slug=derive_wm_item_slug(en),
+                                        en_name=en,
+                                        zh_name=zh,
+                                    ),
+                                    overwrite=False,
+                                )
+                except Exception:
+                    pass
+
+            # 4. Fallback/supplement: bundled `weapons_riven.json`
+            riven_path = self._data_dir / "weapons_riven.json"
+            if riven_path.is_file():
+                try:
+                    raw = json.loads(riven_path.read_text(encoding="utf-8"))
+                    weapons = raw.get("weapons")
+                    if isinstance(weapons, dict):
+                        for zh_k, meta in weapons.items():
+                            if not isinstance(meta, dict):
+                                continue
+                            en = str(meta.get("en_name") or "").strip()
+                            zh = str(zh_k or "").strip()
+                            if en and zh:
+                                self._register(
+                                    WMItemEntry(
+                                        item_id="",
+                                        slug=derive_wm_item_slug(en),
+                                        en_name=en,
+                                        zh_name=zh,
+                                    ),
+                                    overwrite=False,
+                                )
+                except Exception:
+                    pass
+
+            return len(self._by_slug)
+
+    def _ensure_loaded(self) -> None:
+        if not self._loaded:
+            self.reload()
+
+    def hydrate_for_tests(self, entries: Sequence[WMItemEntry]) -> None:
+        """Load entries directly into memory (used by unit tests)."""
+        with self._lock:
+            self._by_norm_en.clear()
+            self._by_norm_zh.clear()
+            self._by_slug.clear()
+            self._by_id.clear()
+            self._loaded = True
+            for e in entries:
+                self._register(e, overwrite=True)
+
+    def lookup_by_id(self, item_id: str) -> Optional[WMItemEntry]:
+        self._ensure_loaded()
+        key = str(item_id or "").strip()
+        if not key:
+            return None
+        with self._lock:
+            return self._by_id.get(key)
+
+    def lookup_by_slug(self, slug: str) -> Optional[WMItemEntry]:
+        self._ensure_loaded()
+        key = str(slug or "").strip().lower()
+        if not key:
+            return None
+        with self._lock:
+            return self._by_slug.get(key)
+
+    def lookup_by_name(self, name: str) -> Optional[WMItemEntry]:
+        """Lookup item by English name, Chinese name, or WM slug (<1ms)."""
+        self._ensure_loaded()
+        cleaned = (name or "").strip()
+        if not cleaned:
+            return None
+        nk = _norm_lookup_key(cleaned)
+        slug_cand = derive_wm_item_slug(cleaned)
+        with self._lock:
+            hit = (
+                self._by_norm_en.get(nk)
+                or self._by_norm_zh.get(nk)
+                or self._by_slug.get(slug_cand)
+            )
+            if hit is not None:
+                return hit
+            # Handle common WM blueprint/set suffix variants (e.g. "Wisp Prime Chassis Blueprint")
+            if cleaned.lower().endswith(" blueprint"):
+                base = cleaned[: -len(" blueprint")].strip()
+                hit = self._by_norm_en.get(_norm_lookup_key(base)) or self._by_slug.get(derive_wm_item_slug(base))
+                if hit is not None:
+                    return hit
+            if cleaned.lower().endswith(" set"):
+                base = cleaned[: -len(" set")].strip()
+                base_hit = self._by_norm_en.get(_norm_lookup_key(base))
+                if base_hit is not None:
+                    return WMItemEntry(
+                        item_id="",
+                        slug=derive_wm_item_slug(cleaned),
+                        en_name=cleaned,
+                        zh_name=f"{base_hit.zh_name} 套装",
+                    )
+        return None
+
+
+def translate_trade_slang(message: str) -> List[Tuple[str, str]]:
+    """Detect high-frequency English Warframe trade slang and return ordered `(token, zh_meaning)` pairs."""
+    text = (message or "").strip()
+    if not text:
+        return []
+    found: List[Tuple[str, str]] = []
+    seen_meanings: set[str] = set()
+    for pat, label, zh_meaning in TRADE_SLANG_RULES:
+        if zh_meaning in seen_meanings:
+            continue
+        if pat.search(text):
+            seen_meanings.add(zh_meaning)
+            found.append((label, zh_meaning))
+    return found
+
+
+def _extract_item_modifiers(raw_item: str) -> Tuple[str, Optional[int], str]:
+    """Strip trailing `(rank N)` or `(Radiant)` modifiers from a WM item string."""
+    item = (raw_item or "").strip()
+    rank: Optional[int] = None
+    subtype = ""
+
+    for _ in range(2):
+        m_rank = _ITEM_RANK_PAREN_RE.search(item)
+        if m_rank:
+            try:
+                rank = int(m_rank.group("rank"))
+            except ValueError:
+                rank = None
+            item = item[: m_rank.start()].strip()
+            continue
+        m_sub = _ITEM_SUBTYPE_PAREN_RE.search(item)
+        if m_sub:
+            sub = m_sub.group("subtext").strip().lower()
+            if sub == "unranked":
+                rank = 0
+            elif sub in ("intact", "exceptional", "flawless", "radiant", "blueprint", "crafted"):
+                subtype = sub
+            item = item[: m_sub.start()].strip()
+            continue
+        break
+
+    return item, rank, subtype
+
+
+def parse_trade_whisper(
+    message: str,
+    dictionary: Optional[LocalItemDictionary] = None,
+) -> Optional[ParsedTradeWhisper]:
+    """Parse a Warframe.market whisper template and translate item name via local dictionary."""
+    raw = (message or "").strip()
+    if not raw:
+        return None
+
+    m = _WM_EN_TRADE_RE.search(raw)
+    is_zh_tpl = False
+    if m is None:
+        m = _WM_ZH_TRADE_RE.search(raw)
+        is_zh_tpl = m is not None
+    if m is None:
+        return None
+
+    raw_dir = (m.group("dir") or "").strip().lower()
+    if raw_dir in ("buy", "购买", "买"):
+        direction = "buy"
+    elif raw_dir in ("sell", "出售", "卖"):
+        direction = "sell"
+    else:
+        return None
+
+    raw_item = (m.group("item_q") or m.group("item_u") or "").strip().strip("\"'[]【】“”")
+    if not raw_item:
+        return None
+
+    try:
+        price = int(m.group("price"))
+    except (TypeError, ValueError):
+        return None
+    if price <= 0:
+        return None
+
+    qty = 1
+    if not is_zh_tpl:
+        raw_qty = m.groupdict().get("qty")
+        if raw_qty:
+            try:
+                qty = max(1, int(raw_qty))
+            except ValueError:
+                qty = 1
+
+    clean_item, req_rank, req_subtype = _extract_item_modifiers(raw_item)
+    dict_obj = dictionary if dictionary is not None else LOCAL_ITEM_DICT
+    entry = dict_obj.lookup_by_name(clean_item)
+
+    if entry is not None:
+        en_name = entry.en_name or clean_item
+        zh_name = entry.zh_name or ""
+        item_slug = entry.slug or derive_wm_item_slug(en_name)
+        item_id = entry.item_id
+    else:
+        en_name = clean_item
+        zh_name = ""
+        item_slug = derive_wm_item_slug(clean_item)
+        item_id = ""
+
+    # Scan only text outside the matched WM template for extra player slang (e.g. "omw", "inv")
+    remainder = (raw[: m.start()] + " " + raw[m.end() :]).strip()
+    remainder = re.sub(r"\(\s*warframe\.market\s*\)", "", remainder, flags=re.IGNORECASE).strip()
+    slang = translate_trade_slang(remainder)
+
+    return ParsedTradeWhisper(
+        direction=direction,
+        item_name_raw=raw_item,
+        item_name_en=en_name,
+        item_name_zh=zh_name,
+        item_slug=item_slug,
+        item_id=item_id,
+        offer_platinum=price,
+        requested_rank=req_rank,
+        requested_subtype=req_subtype,
+        quantity=qty,
+        slang_notes=slang,
+        raw_message=raw,
+    )
+
+
+def parse_wm_user_orders_payload(
+    payload: Any,
+    *,
+    dictionary: Optional[LocalItemDictionary] = None,
+    include_hidden: bool = False,
+) -> List[WMUserOrder]:
+    """Parse either WM v2 `/v2/orders/user/{slug}` or v1 `/v1/profile/{slug}/orders` JSON payload."""
+    if not isinstance(payload, dict):
+        return []
+    dict_obj = dictionary if dictionary is not None else LOCAL_ITEM_DICT
+    out: List[WMUserOrder] = []
+
+    # Format 1: WM v2 `{ "data": [ { "id", "type", "platinum", "quantity", "visible", "itemId", "rank"? } ] }`
+    v2_rows = payload.get("data")
+    if isinstance(v2_rows, list):
+        for row in v2_rows:
+            if not isinstance(row, dict):
+                continue
+            visible = bool(row.get("visible", True))
+            if not visible and not include_hidden:
+                continue
+            otype = str(row.get("type") or "").strip().lower()
+            if otype not in ("sell", "buy"):
+                continue
+            raw_plat = row.get("platinum")
+            if not isinstance(raw_plat, (int, float)) or raw_plat <= 0:
+                continue
+            iid = str(row.get("itemId") or "").strip()
+            slug = str(row.get("itemSlug") or "").strip().lower()
+            if not slug and iid:
+                entry = dict_obj.lookup_by_id(iid)
+                if entry is not None:
+                    slug = entry.slug
+            raw_rank = row.get("rank")
+            rank_int = int(raw_rank) if isinstance(raw_rank, (int, float)) and not isinstance(raw_rank, bool) else None
+            qty_raw = row.get("quantity", 1)
+            qty_int = int(qty_raw) if isinstance(qty_raw, (int, float)) else 1
+            out.append(
+                WMUserOrder(
+                    order_id=str(row.get("id") or ""),
+                    order_type=otype,
+                    platinum=int(round(raw_plat)),
+                    quantity=max(1, qty_int),
+                    visible=visible,
+                    item_id=iid,
+                    item_slug=slug,
+                    mod_rank=rank_int,
+                    subtype=str(row.get("subtype") or "").strip().lower(),
+                )
+            )
+        return out
+
+    # Format 2: WM v1 `{ "payload": { "sell_orders": [...], "buy_orders": [...] } }`
+    v1_payload = payload.get("payload")
+    if isinstance(v1_payload, dict):
+        for list_key, fallback_type in (("sell_orders", "sell"), ("buy_orders", "buy")):
+            rows = v1_payload.get(list_key)
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                visible = bool(row.get("visible", True))
+                if not visible and not include_hidden:
+                    continue
+                otype = str(row.get("order_type") or fallback_type).strip().lower()
+                if otype not in ("sell", "buy"):
+                    continue
+                raw_plat = row.get("platinum")
+                if not isinstance(raw_plat, (int, float)) or raw_plat <= 0:
+                    continue
+                item_obj = row.get("item") if isinstance(row.get("item"), dict) else {}
+                slug = str(item_obj.get("url_name") or "").strip().lower()
+                iid = str(item_obj.get("id") or "").strip()
+                if not iid and slug:
+                    entry = dict_obj.lookup_by_slug(slug)
+                    if entry is not None:
+                        iid = entry.item_id
+                raw_rank = row.get("mod_rank")
+                rank_int = (
+                    int(raw_rank)
+                    if isinstance(raw_rank, (int, float)) and not isinstance(raw_rank, bool)
+                    else None
+                )
+                qty_raw = row.get("quantity", 1)
+                qty_int = int(qty_raw) if isinstance(qty_raw, (int, float)) else 1
+                out.append(
+                    WMUserOrder(
+                        order_id=str(row.get("id") or ""),
+                        order_type=otype,
+                        platinum=int(round(raw_plat)),
+                        quantity=max(1, qty_int),
+                        visible=visible,
+                        item_id=iid,
+                        item_slug=slug,
+                        mod_rank=rank_int,
+                        subtype=str(row.get("subtype") or "").strip().lower(),
+                    )
+                )
+    return out
+
+
+def _format_rank_references(orders: Sequence[WMUserOrder]) -> Tuple[str, str]:
+    """Build compact multi-rank reference lines when player has orders at multiple ranks/prices."""
+    ranked = [o for o in orders if o.mod_rank is not None]
+    unique_pairs = sorted(
+        {(o.mod_rank, o.platinum) for o in orders},
+        key=lambda p: (-1 if p[0] is None else p[0], p[1]),
+    )
+    if len(unique_pairs) <= 1 and not ranked:
+        return "", ""
+    if len(unique_pairs) <= 1:
+        r_val, p_val = unique_pairs[0]
+        if r_val is None:
+            return "", ""
+        return f"挂单等级：R{r_val} ({p_val}p)", f"Listed rank: R{r_val} ({p_val}p)"
+
+    zh_parts: List[str] = []
+    en_parts: List[str] = []
+    for r_val, p_val in unique_pairs[:5]:
+        if r_val is None:
+            zh_parts.append(f"默认 {p_val}p")
+            en_parts.append(f"Base {p_val}p")
+        else:
+            zh_parts.append(f"R{r_val}: {p_val}p")
+            en_parts.append(f"R{r_val}: {p_val}p")
+    return (
+        "不同等级挂单参考：" + " · ".join(zh_parts),
+        "Your listed ranks: " + " · ".join(en_parts),
+    )
+
+
+def verify_trade_offer(
+    trade: ParsedTradeWhisper,
+    orders: Sequence[WMUserOrder],
+    *,
+    from_cache: bool = False,
+) -> PriceCheckResult:
+    """Compare incoming whisper offer against the player's active public WM orders."""
+    wanted_type = trade.expected_my_order_type  # "sell" when buyer wants to buy, "buy" when seller wants to sell
+    offer = int(trade.offer_platinum)
+
+    # Filter matching visible orders by item_id or item_slug
+    matched: List[WMUserOrder] = []
+    for o in orders:
+        if not o.visible or o.order_type != wanted_type:
+            continue
+        id_hit = bool(trade.item_id and o.item_id and o.item_id == trade.item_id)
+        slug_hit = bool(trade.item_slug and o.item_slug and o.item_slug == trade.item_slug)
+        if id_hit or slug_hit:
+            matched.append(o)
+
+    if not matched:
+        return PriceCheckResult(
+            status="no_order",
+            offer_platinum=offer,
+            summary_zh="⚠️ 未找到该物品有效挂单",
+            summary_en="⚠️ No active WM order found for this item",
+            from_cache=from_cache,
+        )
+
+    rank_ref_zh, rank_ref_en = _format_rank_references(matched)
+
+    # Prefer orders matching requested rank / subtype if specified in whisper
+    candidates = list(matched)
+    if trade.requested_rank is not None:
+        rank_hits = [o for o in candidates if o.mod_rank == trade.requested_rank]
+        if rank_hits:
+            candidates = rank_hits
+    if trade.requested_subtype:
+        sub_hits = [o for o in candidates if o.subtype == trade.requested_subtype]
+        if sub_hits:
+            candidates = sub_hits
+
+    # Exact match check against any candidate order
+    exact_hit = next((o for o in candidates if o.platinum == offer), None)
+    if exact_hit is not None:
+        rank_tag = f"R{exact_hit.mod_rank} " if exact_hit.mod_rank is not None else ""
+        return PriceCheckResult(
+            status="match",
+            offer_platinum=offer,
+            listed_platinum=exact_hit.platinum,
+            diff_platinum=0,
+            summary_zh=f"✓ 价格一致 ({rank_tag}{exact_hit.platinum}p)",
+            summary_en=f"✓ Price matches ({rank_tag}{exact_hit.platinum}p)",
+            rank_reference_zh=rank_ref_zh if len(matched) > 1 else "",
+            rank_reference_en=rank_ref_en if len(matched) > 1 else "",
+            from_cache=from_cache,
+        )
+
+    # Otherwise compare against our baseline order price
+    if wanted_type == "sell":
+        # Buyer wants to buy our listed item -> baseline is our lowest matching sell price
+        baseline = min(candidates, key=lambda o: o.platinum)
+        diff = offer - baseline.platinum
+        if diff < 0:
+            short = abs(diff)
+            return PriceCheckResult(
+                status="mismatch",
+                offer_platinum=offer,
+                listed_platinum=baseline.platinum,
+                diff_platinum=diff,
+                summary_zh=f"⚠️ 疑似改价！对方出价 {offer}p，你的挂单为 {baseline.platinum}p（少 {short}p）",
+                summary_en=f"⚠️ Price altered! Offered {offer}p vs your {baseline.platinum}p (-{short}p)",
+                rank_reference_zh=rank_ref_zh,
+                rank_reference_en=rank_ref_en,
+                from_cache=from_cache,
+            )
+        return PriceCheckResult(
+            status="favorable",
+            offer_platinum=offer,
+            listed_platinum=baseline.platinum,
+            diff_platinum=diff,
+            summary_zh=f"✓ 高于挂单价！对方出价 {offer}p，挂单 {baseline.platinum}p（多 {diff}p）",
+            summary_en=f"✓ Above listed price! {offer}p vs {baseline.platinum}p (+{diff}p)",
+            rank_reference_zh=rank_ref_zh,
+            rank_reference_en=rank_ref_en,
+            from_cache=from_cache,
+        )
+    else:
+        # Seller wants to sell to our WTB order -> baseline is our highest matching buy price
+        baseline = max(candidates, key=lambda o: o.platinum)
+        diff = offer - baseline.platinum
+        if diff > 0:
+            return PriceCheckResult(
+                status="mismatch",
+                offer_platinum=offer,
+                listed_platinum=baseline.platinum,
+                diff_platinum=diff,
+                summary_zh=f"⚠️ 疑似改价！对方要价 {offer}p，你的求购为 {baseline.platinum}p（多 {diff}p）",
+                summary_en=f"⚠️ Price altered! Asking {offer}p vs your WTB {baseline.platinum}p (+{diff}p)",
+                rank_reference_zh=rank_ref_zh,
+                rank_reference_en=rank_ref_en,
+                from_cache=from_cache,
+            )
+        saved = abs(diff)
+        return PriceCheckResult(
+            status="favorable",
+            offer_platinum=offer,
+            listed_platinum=baseline.platinum,
+            diff_platinum=diff,
+            summary_zh=f"✓ 低于求购价！对方要价 {offer}p，求购 {baseline.platinum}p（省 {saved}p）",
+            summary_en=f"✓ Below WTB price! {offer}p vs {baseline.platinum}p (-{saved}p)",
+            rank_reference_zh=rank_ref_zh,
+            rank_reference_en=rank_ref_en,
+            from_cache=from_cache,
+        )
+
+
+def _default_wm_http_get_json(url: str, timeout: int) -> Tuple[int, Any]:
+    req = urllib.request.Request(
+        url,
+        headers=build_wm_headers(language="en", platform="pc"),
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            code = int(getattr(resp, "status", 200) or 200)
+            body = resp.read().decode("utf-8", errors="replace")
+            return code, json.loads(body)
+    except urllib.error.HTTPError as exc:
+        return int(exc.code), None
+
+
+def is_meaningful_subtype(subtype: str) -> bool:
+    """Return True if an order subtype has real distinguishing value (filters out 'regular')."""
+    cleaned = str(subtype or "").strip().lower()
+    if not cleaned:
+        return False
+    if cleaned == "regular":
+        return False
+    return True
+
+
+def extract_all_48h_volumes_from_statistics(payload: Any) -> Tuple[Optional[int], Dict[int, int], bool]:
+    """Extract total 48h volume and per-rank 48h volumes from WM v1 `/statistics` payload.
+
+    Returns `(total_volume_or_None, rank_volumes_dict, has_mod_rank_field)`.
+    """
+    if not isinstance(payload, dict):
+        return None, {}, False
+    inner = payload.get("payload")
+    if not isinstance(inner, dict):
+        return None, {}, False
+    closed = inner.get("statistics_closed")
+    if not isinstance(closed, dict):
+        return None, {}, False
+    rows = closed.get("48hours")
+    if not isinstance(rows, list):
+        return None, {}, False
+
+    total = 0
+    by_rank: Dict[int, int] = {}
+    has_rank_field = False
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        raw_vol = row.get("volume", 0)
+        try:
+            vol = max(0, int(round(float(raw_vol))))
+        except (TypeError, ValueError):
+            vol = 0
+        total += vol
+        raw_rank = row.get("mod_rank")
+        if isinstance(raw_rank, (int, float)) and not isinstance(raw_rank, bool):
+            has_rank_field = True
+            rk = int(raw_rank)
+            by_rank[rk] = by_rank.get(rk, 0) + vol
+    return total, by_rank, has_rank_field
+
+
+def parse_wm_48h_volume_from_statistics(
+    payload: Any,
+    *,
+    mod_rank: Optional[int] = None,
+) -> Optional[int]:
+    """Compute total 48h closed trade volume from WM v1 `/statistics` payload.
+
+    When `mod_rank` is given and entries carry `mod_rank`, sums only entries matching
+    that exact `mod_rank`; otherwise falls back to summing all `48hours` entries.
+    """
+    total, by_rank, has_rank_field = extract_all_48h_volumes_from_statistics(payload)
+    if total is None:
+        return None
+    if mod_rank is not None and has_rank_field:
+        return int(by_rank.get(int(mod_rank), 0))
+    return int(total)
+
+
+def _stats_cache_key(slug: str, mod_rank: Optional[int]) -> str:
+    s = str(slug or "").strip().lower()
+    if mod_rank is None:
+        return f"{s}::base"
+    return f"{s}::r{int(mod_rank)}"
+
+
+class WMItemVolumeCache:
+    """6-hour local disk + memory cache for Warframe.market 48h historical trade volume.
+
+    Uses `GET https://api.warframe.market/v1/items/{slug}/statistics` under the shared
+    global rate limiter (`<= 2.5 req/s`). Caches by `(slug, mod_rank)` and populates all
+    ranks returned in a single statistics response to minimize HTTP calls.
+    """
+
+    def __init__(
+        self,
+        *,
+        cache_path: Optional[str | Path] = None,
+        cache_ttl_sec: float = DEFAULT_STATS_48H_CACHE_TTL_SEC,
+        rate_limiter: Optional[WMRateLimiter] = None,
+        rate_limit_interval_sec: float = DEFAULT_RATE_LIMIT_INTERVAL_SEC,
+        timeout_sec: int = DEFAULT_HTTP_TIMEOUT_SEC,
+        http_getter: Optional[Callable[[str, int], Tuple[int, Any]]] = None,
+    ) -> None:
+        self._cache_path = (
+            Path(cache_path)
+            if cache_path is not None
+            else (get_data_dir() / DEFAULT_STATS_48H_CACHE_FILENAME)
+        )
+        self._cache_ttl_sec = max(60.0, float(cache_ttl_sec))
+        self._rate_limiter = (
+            rate_limiter
+            if rate_limiter is not None
+            else WMRateLimiter(min_interval_sec=rate_limit_interval_sec)
+        )
+        self._timeout_sec = max(2, int(timeout_sec))
+        self._http_getter = http_getter or _default_wm_http_get_json
+        self._lock = threading.Lock()
+        self._loaded_disk = False
+        # cache_key -> (wall_epoch_ts, volume_int)
+        self._entries: Dict[str, Tuple[float, int]] = {}
+
+    def _ensure_loaded_locked(self) -> None:
+        if self._loaded_disk:
+            return
+        self._loaded_disk = True
+        if not self._cache_path.is_file():
+            return
+        try:
+            raw = json.loads(self._cache_path.read_text(encoding="utf-8"))
+            items = raw.get("entries") if isinstance(raw, dict) else None
+            if not isinstance(items, dict):
+                return
+            now = time.time()
+            for k, v in items.items():
+                if not isinstance(k, str) or not isinstance(v, (list, tuple)) or len(v) < 2:
+                    continue
+                ts = float(v[0])
+                vol = int(v[1])
+                if (now - ts) <= self._cache_ttl_sec and vol >= 0:
+                    self._entries[k] = (ts, vol)
+        except Exception:
+            pass
+
+    def _save_disk_locked(self) -> None:
+        try:
+            now = time.time()
+            pruned = {
+                k: [round(ts, 1), int(vol)]
+                for k, (ts, vol) in self._entries.items()
+                if (now - ts) <= self._cache_ttl_sec
+            }
+            self._entries = {k: (float(v[0]), int(v[1])) for k, v in pruned.items()}
+            self._cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._cache_path.with_suffix(self._cache_path.suffix + ".tmp")
+            tmp.write_text(
+                json.dumps({"schema_version": 1, "entries": pruned}, ensure_ascii=False, separators=(",", ":")) + "\n",
+                encoding="utf-8",
+            )
+            tmp.replace(self._cache_path)
+        except Exception:
+            pass
+
+    def clear_cache(self, slug: Optional[str] = None) -> None:
+        with self._lock:
+            self._ensure_loaded_locked()
+            if slug is None:
+                self._entries.clear()
+            else:
+                prefix = f"{str(slug).strip().lower()}::"
+                for k in list(self._entries.keys()):
+                    if k.startswith(prefix):
+                        self._entries.pop(k, None)
+            self._save_disk_locked()
+
+    def get_cached_48h_volume(self, slug: str, mod_rank: Optional[int] = None) -> Optional[int]:
+        """Instant O(1) lookup from 6-hour local cache (returns None on miss/expiry)."""
+        s = str(slug or "").strip().lower()
+        if not s:
+            return None
+        key = _stats_cache_key(s, mod_rank)
+        now = time.time()
+        with self._lock:
+            self._ensure_loaded_locked()
+            hit = self._entries.get(key)
+            if hit is not None and (now - hit[0]) <= self._cache_ttl_sec:
+                return int(hit[1])
+        return None
+
+    def has_fresh_entry(self, slug: str, mod_rank: Optional[int] = None) -> bool:
+        return self.get_cached_48h_volume(slug, mod_rank=mod_rank) is not None
+
+    def fetch_48h_volume(
+        self,
+        slug: str,
+        *,
+        mod_rank: Optional[int] = None,
+        force_refresh: bool = False,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[str, Optional[int], bool]:
+        """Fetch (or reuse 6h cached) 48h closed trade volume under global rate limit.
+
+        Returns `(status, volume_or_None, from_cache)` where `status` is one of:
+        `"ok"`, `"cancelled"`, `"rate_limited"`, `"error"`.
+        """
+        s = str(slug or "").strip().lower()
+        if not s:
+            return "error", None, False
+
+        if not force_refresh:
+            cached = self.get_cached_48h_volume(s, mod_rank=mod_rank)
+            if cached is not None:
+                return "ok", cached, True
+
+        if not self._rate_limiter.acquire(cancel_event=cancel_event):
+            if cancel_event is not None and cancel_event.is_set():
+                return "cancelled", None, False
+            return "rate_limited", None, False
+
+        quoted = urllib.parse.quote(s, safe="-_.")
+        url = WM_V1_ITEM_STATS_URL.format(slug=quoted)
+        try:
+            code, payload = self._http_getter(url, self._timeout_sec)
+            if code == 429:
+                self._rate_limiter.mark_rate_limited()
+                return "rate_limited", None, False
+            if code == 200 and isinstance(payload, dict):
+                total, by_rank, has_rank_field = extract_all_48h_volumes_from_statistics(payload)
+                if total is not None:
+                    now = time.time()
+                    with self._lock:
+                        self._ensure_loaded_locked()
+                        self._entries[_stats_cache_key(s, None)] = (now, int(total))
+                        if has_rank_field:
+                            for rk, rvol in by_rank.items():
+                                self._entries[_stats_cache_key(s, rk)] = (now, int(rvol))
+                            if mod_rank is not None:
+                                req_vol = int(by_rank.get(int(mod_rank), 0))
+                                self._entries[_stats_cache_key(s, mod_rank)] = (now, req_vol)
+                            else:
+                                req_vol = int(total)
+                        else:
+                            req_vol = int(total)
+                            if mod_rank is not None:
+                                self._entries[_stats_cache_key(s, mod_rank)] = (now, req_vol)
+                        self._save_disk_locked()
+                    return "ok", req_vol, False
+        except Exception:
+            pass
+        return "error", None, False
+
+
+def chinese_pinyin_sort_key(text: str) -> Tuple[Any, ...]:
+    """Build a deterministic sort key sorting Simplified Chinese by GB2312 pinyin & ASCII A-Z.
+
+    Zero third-party dependencies: GBK Level-1 Chinese characters (`0xB0A1`..`0xD7F9`) are
+    natively ordered by Mandarin Pinyin A..Z; ASCII/Latin letters are lowercased cleanly.
+    """
+    s = (text or "").strip()
+    if not s:
+        return ((2, b""),)
+    tokens: List[Tuple[int, bytes]] = []
+    for ch in s:
+        if "a" <= ch.lower() <= "z" or ch.isdigit():
+            tokens.append((0, ch.lower().encode("ascii", errors="ignore")))
+        elif "\u4e00" <= ch <= "\u9fff":
+            try:
+                gb = ch.encode("gbk")
+                tokens.append((1, gb))
+            except UnicodeEncodeError:
+                tokens.append((2, ch.encode("utf-8", errors="ignore")))
+        elif not ch.isspace():
+            tokens.append((0, ch.lower().encode("utf-8", errors="ignore")))
+    return tuple(tokens) if tokens else ((2, b""),)
+
+
+@dataclass(frozen=True)
+class WMPublicItemOrder:
+    """One public Warframe.market market order returned by `/v2/orders/item/{slug}` or v1."""
+
+    order_type: str                 # "sell" | "buy"
+    platinum: int
+    quantity: int
+    visible: bool
+    user_status: str                # "ingame" | "online" | "offline"
+    mod_rank: Optional[int] = None
+    subtype: str = ""
+
+
+@dataclass(frozen=True)
+class WMMarketTop10Summary:
+    """Aggregated Top-10 online (`ingame`) market snapshot for an item + side + rank."""
+
+    item_slug: str
+    order_type: str                 # "sell" | "buy"
+    mod_rank: Optional[int] = None
+    subtype: str = ""
+    status: str = "ok"              # "ok" | "no_data" | "rate_limited" | "error"
+    sample_count: int = 0
+    avg_price: Optional[float] = None
+    best_price: Optional[int] = None  # lowest sell for "sell", highest buy for "buy"
+    fetched_at: float = 0.0           # wall-clock epoch seconds
+    from_cache: bool = False
+
+
+@dataclass(frozen=True)
+class PriceDeviation:
+    """Deviation between player's listed price and market Top-10 online average."""
+
+    diff_platinum: float            # my_price - avg_price
+    diff_pct: float                 # (my_price - avg_price) / avg_price * 100
+    level: str                      # "normal" | "slightly_high" | "high" | "slightly_low" | "low"
+
+
+def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
+    """Parse WM v2 `/v2/orders/item/{slug}` or v1 `/v1/items/{slug}/orders` payload."""
+    if not isinstance(payload, dict):
+        return []
+    out: List[WMPublicItemOrder] = []
+
+    # Format 1: WM v2 `{ "data": [ { "type", "platinum", "quantity", "visible", "rank"?, "user": {"status"} } ] }`
+    v2_rows = payload.get("data")
+    if isinstance(v2_rows, list):
+        for row in v2_rows:
+            if not isinstance(row, dict):
+                continue
+            visible = bool(row.get("visible", True))
+            if not visible:
+                continue
+            otype = str(row.get("type") or "").strip().lower()
+            if otype not in ("sell", "buy"):
+                continue
+            raw_plat = row.get("platinum")
+            if not isinstance(raw_plat, (int, float)) or raw_plat <= 0:
+                continue
+            user_obj = row.get("user") if isinstance(row.get("user"), dict) else {}
+            user_status = str(user_obj.get("status") or "").strip().lower()
+            raw_rank = row.get("rank")
+            rank_int = (
+                int(raw_rank)
+                if isinstance(raw_rank, (int, float)) and not isinstance(raw_rank, bool)
+                else None
+            )
+            qty_raw = row.get("quantity", 1)
+            qty_int = int(qty_raw) if isinstance(qty_raw, (int, float)) else 1
+            out.append(
+                WMPublicItemOrder(
+                    order_type=otype,
+                    platinum=int(round(raw_plat)),
+                    quantity=max(1, qty_int),
+                    visible=True,
+                    user_status=user_status,
+                    mod_rank=rank_int,
+                    subtype=str(row.get("subtype") or "").strip().lower(),
+                )
+            )
+        return out
+
+    # Format 2: WM v1 `{ "payload": { "orders": [ { "order_type", "platinum", "mod_rank"?, "user": {"status"} } ] } }`
+    v1_payload = payload.get("payload")
+    if isinstance(v1_payload, dict):
+        rows = v1_payload.get("orders")
+        if isinstance(rows, list):
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                if not bool(row.get("visible", True)):
+                    continue
+                otype = str(row.get("order_type") or "").strip().lower()
+                if otype not in ("sell", "buy"):
+                    continue
+                raw_plat = row.get("platinum")
+                if not isinstance(raw_plat, (int, float)) or raw_plat <= 0:
+                    continue
+                user_obj = row.get("user") if isinstance(row.get("user"), dict) else {}
+                user_status = str(user_obj.get("status") or "").strip().lower()
+                raw_rank = row.get("mod_rank")
+                rank_int = (
+                    int(raw_rank)
+                    if isinstance(raw_rank, (int, float)) and not isinstance(raw_rank, bool)
+                    else None
+                )
+                qty_raw = row.get("quantity", 1)
+                qty_int = int(qty_raw) if isinstance(qty_raw, (int, float)) else 1
+                out.append(
+                    WMPublicItemOrder(
+                        order_type=otype,
+                        platinum=int(round(raw_plat)),
+                        quantity=max(1, qty_int),
+                        visible=True,
+                        user_status=user_status,
+                        mod_rank=rank_int,
+                        subtype=str(row.get("subtype") or "").strip().lower(),
+                    )
+                )
+    return out
+
+
+def compute_market_top10_from_orders(
+    orders: Sequence[WMPublicItemOrder],
+    *,
+    item_slug: str,
+    order_type: str = "sell",
+    mod_rank: Optional[int] = None,
+    subtype: str = "",
+    top_n: int = 10,
+    fetched_at: float = 0.0,
+    from_cache: bool = False,
+) -> WMMarketTop10Summary:
+    """Compute Top-10 `ingame` average & best price from parsed market orders.
+
+    - For `"sell"`: lowest 10 online (`ingame`) sell orders.
+    - For `"buy"`: highest 10 online (`ingame`) buy orders.
+    - When `mod_rank` is specified, strictly filters matching `mod_rank`.
+    """
+    otype = "buy" if str(order_type).strip().lower() == "buy" else "sell"
+    sub_norm = str(subtype or "").strip().lower()
+    limit = max(1, int(top_n))
+
+    prices: List[int] = []
+    for o in orders:
+        if not o.visible or o.order_type != otype:
+            continue
+        if o.user_status != "ingame":
+            continue
+        if mod_rank is not None and o.mod_rank != mod_rank:
+            continue
+        if sub_norm and o.subtype and o.subtype != sub_norm:
+            continue
+        if o.platinum > 0:
+            prices.append(int(o.platinum))
+
+    if not prices:
+        return WMMarketTop10Summary(
+            item_slug=item_slug,
+            order_type=otype,
+            mod_rank=mod_rank,
+            subtype=sub_norm,
+            status="no_data",
+            sample_count=0,
+            avg_price=None,
+            best_price=None,
+            fetched_at=fetched_at,
+            from_cache=from_cache,
+        )
+
+    prices.sort(reverse=(otype == "buy"))
+    top = prices[:limit]
+    avg = round(sum(top) / float(len(top)), 1)
+    return WMMarketTop10Summary(
+        item_slug=item_slug,
+        order_type=otype,
+        mod_rank=mod_rank,
+        subtype=sub_norm,
+        status="ok",
+        sample_count=len(top),
+        avg_price=avg,
+        best_price=top[0],
+        fetched_at=fetched_at,
+        from_cache=from_cache,
+    )
+
+
+def compute_market_top10(
+    payload: Any,
+    *,
+    item_slug: str,
+    order_type: str = "sell",
+    mod_rank: Optional[int] = None,
+    subtype: str = "",
+    top_n: int = 10,
+    fetched_at: float = 0.0,
+    from_cache: bool = False,
+) -> WMMarketTop10Summary:
+    """Parse a raw WM v2/v1 item orders payload and compute its Top-10 ingame summary."""
+    parsed = parse_wm_item_orders_payload(payload)
+    return compute_market_top10_from_orders(
+        parsed,
+        item_slug=item_slug,
+        order_type=order_type,
+        mod_rank=mod_rank,
+        subtype=subtype,
+        top_n=top_n,
+        fetched_at=fetched_at,
+        from_cache=from_cache,
+    )
+
+
+def compute_price_deviation(my_price: int, avg_price: Optional[float]) -> Optional[PriceDeviation]:
+    """Compute signed difference & percentage deviation of `my_price` against market Top-10 avg."""
+    if avg_price is None or avg_price <= 0:
+        return None
+    diff = round(float(my_price) - float(avg_price), 1)
+    pct = round((float(my_price) - float(avg_price)) / float(avg_price) * 100.0, 1)
+    if pct > 15.0:
+        level = "high"
+    elif pct < -15.0:
+        level = "low"
+    elif pct > 10.0:
+        level = "slightly_high"
+    elif pct < -10.0:
+        level = "slightly_low"
+    else:
+        level = "normal"
+    return PriceDeviation(diff_platinum=diff, diff_pct=pct, level=level)
+
+
+class WMMarketPriceCache:
+    """Rate-limited, zero-auth Warframe.market item Top-10 online price cache (TTL 12 min).
+
+    Caches parsed item orders per `item_slug` so multi-rank orders (e.g. R0 & R5) or
+    Sell/Buy toggles of the same item reuse a single HTTP fetch without extra API traffic.
+    """
+
+    def __init__(
+        self,
+        *,
+        cache_ttl_sec: float = DEFAULT_MARKET_CACHE_TTL_SEC,
+        rate_limiter: Optional[WMRateLimiter] = None,
+        rate_limit_interval_sec: float = DEFAULT_RATE_LIMIT_INTERVAL_SEC,
+        timeout_sec: int = DEFAULT_HTTP_TIMEOUT_SEC,
+        http_getter: Optional[Callable[[str, int], Tuple[int, Any]]] = None,
+    ) -> None:
+        self._cache_ttl_sec = max(60.0, float(cache_ttl_sec))
+        self._rate_limiter = (
+            rate_limiter
+            if rate_limiter is not None
+            else WMRateLimiter(min_interval_sec=rate_limit_interval_sec)
+        )
+        self._timeout_sec = max(2, int(timeout_sec))
+        self._http_getter = http_getter or _default_wm_http_get_json
+        self._lock = threading.Lock()
+        # slug -> (monotonic_ts, wall_epoch_ts, parsed_orders)
+        self._slug_cache: Dict[str, Tuple[float, float, List[WMPublicItemOrder]]] = {}
+
+    def clear_cache(self, slug: Optional[str] = None) -> None:
+        with self._lock:
+            if slug is None:
+                self._slug_cache.clear()
+            else:
+                self._slug_cache.pop(str(slug).strip().lower(), None)
+
+    def has_fresh_slug(self, slug: str) -> bool:
+        key = str(slug or "").strip().lower()
+        if not key:
+            return False
+        now = time.monotonic()
+        with self._lock:
+            entry = self._slug_cache.get(key)
+            if entry is None:
+                return False
+            return (now - entry[0]) <= self._cache_ttl_sec
+
+    def _get_cached_raw(self, slug: str, *, allow_stale: bool = False) -> Optional[Tuple[float, List[WMPublicItemOrder]]]:
+        key = str(slug or "").strip().lower()
+        if not key:
+            return None
+        now = time.monotonic()
+        with self._lock:
+            entry = self._slug_cache.get(key)
+            if entry is None:
+                return None
+            mono_ts, wall_ts, orders = entry
+            if allow_stale or (now - mono_ts) <= self._cache_ttl_sec:
+                return wall_ts, list(orders)
+        return None
+
+    def get_cached_top10(
+        self,
+        item_slug: str,
+        *,
+        order_type: str = "sell",
+        mod_rank: Optional[int] = None,
+        subtype: str = "",
+        top_n: int = 10,
+    ) -> Optional[WMMarketTop10Summary]:
+        """Instant O(1) lookup from memory cache (returns None on miss/expiry)."""
+        slug = str(item_slug or "").strip().lower()
+        cached = self._get_cached_raw(slug, allow_stale=False)
+        if cached is None:
+            return None
+        wall_ts, orders = cached
+        return compute_market_top10_from_orders(
+            orders,
+            item_slug=slug,
+            order_type=order_type,
+            mod_rank=mod_rank,
+            subtype=subtype,
+            top_n=top_n,
+            fetched_at=wall_ts,
+            from_cache=True,
+        )
+
+    def fetch_slug_orders(
+        self,
+        item_slug: str,
+        *,
+        force_refresh: bool = False,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[str, List[WMPublicItemOrder], float, bool]:
+        """Fetch raw public orders for `item_slug` under global rate limit (background thread only).
+
+        Returns `(status, orders, fetched_wall_epoch, from_cache)` where `status` is one of:
+        `"ok"`, `"cancelled"`, `"rate_limited"`, `"error"`.
+        """
+        slug = str(item_slug or "").strip().lower()
+        if not slug:
+            return "error", [], 0.0, False
+
+        if not force_refresh:
+            cached = self._get_cached_raw(slug, allow_stale=False)
+            if cached is not None:
+                return "ok", cached[1], cached[0], True
+
+        if not self._rate_limiter.acquire(cancel_event=cancel_event):
+            if cancel_event is not None and cancel_event.is_set():
+                return "cancelled", [], 0.0, False
+            stale = self._get_cached_raw(slug, allow_stale=True)
+            if stale is not None:
+                return "ok", stale[1], stale[0], True
+            return "rate_limited", [], 0.0, False
+
+        quoted = urllib.parse.quote(slug, safe="-_.")
+        v2_url = WM_V2_ITEM_ORDERS_URL.format(slug=quoted)
+        try:
+            code, payload = self._http_getter(v2_url, self._timeout_sec)
+            if code == 429:
+                self._rate_limiter.mark_rate_limited()
+                stale = self._get_cached_raw(slug, allow_stale=True)
+                if stale is not None:
+                    return "ok", stale[1], stale[0], True
+                return "rate_limited", [], 0.0, False
+
+            if code == 200 and isinstance(payload, dict):
+                parsed = parse_wm_item_orders_payload(payload)
+                wall_ts = time.time()
+                with self._lock:
+                    self._slug_cache[slug] = (time.monotonic(), wall_ts, parsed)
+                return "ok", parsed, wall_ts, False
+
+            # Fallback to WM v1 public item orders endpoint
+            if code in (400, 404, 500, 502, 503):
+                if self._rate_limiter.acquire(cancel_event=cancel_event):
+                    v1_url = WM_V1_ITEM_ORDERS_URL.format(slug=quoted)
+                    v1_code, v1_payload = self._http_getter(v1_url, self._timeout_sec)
+                    if v1_code == 429:
+                        self._rate_limiter.mark_rate_limited()
+                        stale = self._get_cached_raw(slug, allow_stale=True)
+                        if stale is not None:
+                            return "ok", stale[1], stale[0], True
+                        return "rate_limited", [], 0.0, False
+                    if v1_code == 200 and isinstance(v1_payload, dict):
+                        parsed = parse_wm_item_orders_payload(v1_payload)
+                        wall_ts = time.time()
+                        with self._lock:
+                            self._slug_cache[slug] = (time.monotonic(), wall_ts, parsed)
+                        return "ok", parsed, wall_ts, False
+        except Exception:
+            pass
+
+        stale = self._get_cached_raw(slug, allow_stale=True)
+        if stale is not None:
+            return "ok", stale[1], stale[0], True
+        return "error", [], 0.0, False
+
+    def fetch_item_top10(
+        self,
+        item_slug: str,
+        *,
+        order_type: str = "sell",
+        mod_rank: Optional[int] = None,
+        subtype: str = "",
+        top_n: int = 10,
+        force_refresh: bool = False,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> WMMarketTop10Summary:
+        """Fetch (or reuse cached) Top-10 ingame market summary for an item."""
+        slug = str(item_slug or "").strip().lower()
+        otype = "buy" if str(order_type).strip().lower() == "buy" else "sell"
+        status, orders, wall_ts, from_cache = self.fetch_slug_orders(
+            slug,
+            force_refresh=force_refresh,
+            cancel_event=cancel_event,
+        )
+        if status == "ok":
+            return compute_market_top10_from_orders(
+                orders,
+                item_slug=slug,
+                order_type=otype,
+                mod_rank=mod_rank,
+                subtype=subtype,
+                top_n=top_n,
+                fetched_at=wall_ts,
+                from_cache=from_cache,
+            )
+        return WMMarketTop10Summary(
+            item_slug=slug,
+            order_type=otype,
+            mod_rank=mod_rank,
+            subtype=str(subtype or "").strip().lower(),
+            status="rate_limited" if status == "rate_limited" else "error",
+            sample_count=0,
+            avg_price=None,
+            best_price=None,
+            fetched_at=0.0,
+            from_cache=False,
+        )
+
+
+class WMUserOrderVerifier:
+    """Rate-limited, zero-auth public Warframe.market user order fetcher with memory caching."""
+
+    def __init__(
+        self,
+        *,
+        dictionary: Optional[LocalItemDictionary] = None,
+        cache_ttl_sec: float = DEFAULT_ORDER_CACHE_TTL_SEC,
+        min_refresh_gap_sec: float = DEFAULT_MIN_REFRESH_GAP_SEC,
+        rate_limit_interval_sec: float = DEFAULT_RATE_LIMIT_INTERVAL_SEC,
+        rate_limiter: Optional[WMRateLimiter] = None,
+        timeout_sec: int = DEFAULT_HTTP_TIMEOUT_SEC,
+        http_getter: Optional[Callable[[str, int], Tuple[int, Any]]] = None,
+    ) -> None:
+        self._dict = dictionary if dictionary is not None else LOCAL_ITEM_DICT
+        self._cache_ttl_sec = max(30.0, float(cache_ttl_sec))
+        self._min_refresh_gap_sec = max(0.0, float(min_refresh_gap_sec))
+        self._rate_limit_interval_sec = max(0.0, float(rate_limit_interval_sec))
+        self._rate_limiter = (
+            rate_limiter
+            if rate_limiter is not None
+            else WMRateLimiter(min_interval_sec=self._rate_limit_interval_sec)
+        )
+        self._timeout_sec = max(2, int(timeout_sec))
+        self._http_getter = http_getter or _default_wm_http_get_json
+
+        self._lock = threading.Lock()
+        # slug -> (monotonic_ts, wall_epoch_ts, all_orders_including_hidden)
+        self._cache: Dict[str, Tuple[float, float, List[WMUserOrder]]] = {}
+
+    @staticmethod
+    def _default_http_get_json(url: str, timeout: int) -> Tuple[int, Any]:
+        return _default_wm_http_get_json(url, timeout)
+
+    def get_cached_orders(
+        self,
+        ign: str,
+        *,
+        include_hidden: bool = False,
+    ) -> Optional[List[WMUserOrder]]:
+        """Return cached orders if present & within TTL, else None (O(1), non-blocking)."""
+        slug = normalize_wm_user_slug(ign)
+        if not slug:
+            return None
+        now = time.monotonic()
+        with self._lock:
+            entry = self._cache.get(slug)
+            if entry is None:
+                return None
+            fetched_ts, _wall_ts, orders = entry
+            if (now - fetched_ts) <= self._cache_ttl_sec:
+                return list(orders) if include_hidden else [o for o in orders if o.visible]
+        return None
+
+    def get_cached_orders_wall_time(self, ign: str) -> float:
+        """Return wall-clock epoch timestamp of the cached user orders (0.0 if absent)."""
+        slug = normalize_wm_user_slug(ign)
+        if not slug:
+            return 0.0
+        with self._lock:
+            entry = self._cache.get(slug)
+            return float(entry[1]) if entry is not None else 0.0
+
+    def should_background_refresh(self, ign: str) -> bool:
+        """Return True if a background refresh is allowed (respects 429 cooldown & burst gap)."""
+        slug = normalize_wm_user_slug(ign)
+        if not slug:
+            return False
+        if self._rate_limiter.is_in_cooldown():
+            return False
+        now = time.monotonic()
+        with self._lock:
+            entry = self._cache.get(slug)
+            if entry is None:
+                return True
+            fetched_ts = entry[0]
+            return (now - fetched_ts) >= self._min_refresh_gap_sec
+
+    def clear_cache(self, ign: Optional[str] = None) -> None:
+        with self._lock:
+            if ign is None:
+                self._cache.clear()
+            else:
+                self._cache.pop(normalize_wm_user_slug(ign), None)
+
+    def _respect_rate_limit(self) -> bool:
+        """Sleep briefly if needed to stay strictly under 3 req/s. Returns False if in 429 cooldown."""
+        return self._rate_limiter.acquire()
+
+    def fetch_user_orders(
+        self,
+        ign: str,
+        *,
+        force_refresh: bool = False,
+        include_hidden: bool = False,
+    ) -> Tuple[str, List[WMUserOrder], bool]:
+        """Fetch player's public WM orders synchronously (call from background thread only).
+
+        Returns `(fetch_status, orders, from_cache)` where `fetch_status` is one of:
+        `"ok"`, `"no_ign"`, `"rate_limited"`, `"not_found"`, `"error"`.
+        """
+        slug = normalize_wm_user_slug(ign)
+        if not slug:
+            return "no_ign", [], False
+
+        if not force_refresh:
+            cached = self.get_cached_orders(ign, include_hidden=include_hidden)
+            if cached is not None:
+                return "ok", cached, True
+
+        if not self._respect_rate_limit():
+            stale = self.get_cached_orders(ign, include_hidden=include_hidden)
+            if stale is not None:
+                return "ok", stale, True
+            return "rate_limited", [], False
+
+        quoted_slug = urllib.parse.quote(slug, safe="-_.")
+        v2_url = WM_V2_USER_ORDERS_URL.format(slug=quoted_slug)
+        try:
+            status_code, payload = self._http_getter(v2_url, self._timeout_sec)
+            if status_code == 429:
+                self._rate_limiter.mark_rate_limited()
+                stale = self.get_cached_orders(ign, include_hidden=include_hidden)
+                return ("ok", stale, True) if stale is not None else ("rate_limited", [], False)
+
+            if status_code == 200 and isinstance(payload, dict):
+                all_orders = parse_wm_user_orders_payload(
+                    payload, dictionary=self._dict, include_hidden=True
+                )
+                with self._lock:
+                    self._cache[slug] = (time.monotonic(), time.time(), all_orders)
+                result = list(all_orders) if include_hidden else [o for o in all_orders if o.visible]
+                return "ok", result, False
+
+            # Fallback to WM v1 public user orders endpoint when v2 returns 404 or non-200
+            if status_code in (404, 400, 500, 502, 503):
+                if self._respect_rate_limit():
+                    v1_url = WM_V1_USER_ORDERS_URL.format(slug=quoted_slug)
+                    v1_code, v1_payload = self._http_getter(v1_url, self._timeout_sec)
+                    if v1_code == 429:
+                        self._rate_limiter.mark_rate_limited()
+                        stale = self.get_cached_orders(ign, include_hidden=include_hidden)
+                        return ("ok", stale, True) if stale is not None else ("rate_limited", [], False)
+                    if v1_code == 200 and isinstance(v1_payload, dict):
+                        all_orders = parse_wm_user_orders_payload(
+                            v1_payload, dictionary=self._dict, include_hidden=True
+                        )
+                        with self._lock:
+                            self._cache[slug] = (time.monotonic(), time.time(), all_orders)
+                        result = (
+                            list(all_orders) if include_hidden else [o for o in all_orders if o.visible]
+                        )
+                        return "ok", result, False
+                    if v1_code == 404:
+                        return "not_found", [], False
+        except Exception:
+            pass
+
+        stale = self.get_cached_orders(ign, include_hidden=include_hidden)
+        if stale is not None:
+            return "ok", stale, True
+        return "error", [], False
+
+    def verify_cached(self, ign: str, trade: ParsedTradeWhisper) -> Optional[PriceCheckResult]:
+        """Instant 0ms verification from in-memory cache (returns None if cache miss)."""
+        if not normalize_wm_user_slug(ign):
+            return PriceCheckResult(
+                status="no_ign",
+                offer_platinum=trade.offer_platinum,
+                summary_zh="ℹ 未设置游戏 ID，暂未核对 WM 挂单",
+                summary_en="ℹ Set your IGN in Settings to verify WM order prices",
+                from_cache=False,
+            )
+        cached = self.get_cached_orders(ign, include_hidden=False)
+        if cached is None:
+            return None
+        return verify_trade_offer(trade, cached, from_cache=True)
+
+    def fetch_and_verify(
+        self,
+        ign: str,
+        trade: ParsedTradeWhisper,
+        *,
+        force_refresh: bool = True,
+    ) -> PriceCheckResult:
+        """Fetch/refresh public WM orders (respecting rate limits) and verify the trade offer."""
+        if not normalize_wm_user_slug(ign):
+            return PriceCheckResult(
+                status="no_ign",
+                offer_platinum=trade.offer_platinum,
+                summary_zh="ℹ 未设置游戏 ID，暂未核对 WM 挂单",
+                summary_en="ℹ Set your IGN in Settings to verify WM order prices",
+                from_cache=False,
+            )
+
+        status, orders, from_cache = self.fetch_user_orders(
+            ign, force_refresh=force_refresh, include_hidden=False
+        )
+        if status == "ok":
+            return verify_trade_offer(trade, orders, from_cache=from_cache)
+        if status == "rate_limited":
+            return PriceCheckResult(
+                status="rate_limited",
+                offer_platinum=trade.offer_platinum,
+                summary_zh="ℹ WM 接口限流中，稍后自动恢复核对",
+                summary_en="ℹ WM API rate-limited; skipping verification briefly",
+                from_cache=False,
+            )
+        if status == "not_found":
+            return PriceCheckResult(
+                status="no_order",
+                offer_platinum=trade.offer_platinum,
+                summary_zh=f"⚠️ 未找到 WM 用户「{ign.strip()}」的公开挂单",
+                summary_en=f"⚠️ WM user '{ign.strip()}' not found or no public orders",
+                from_cache=False,
+            )
+        return PriceCheckResult(
+            status="error",
+            offer_platinum=trade.offer_platinum,
+            summary_zh="ℹ WM 挂单核对超时（已静默忽略）",
+            summary_en="ℹ WM order check timed out (ignored)",
+            from_cache=False,
+        )
+
+
+# Shared module-level singletons reused across the application
+LOCAL_ITEM_DICT = LocalItemDictionary()
+WM_ORDER_VERIFIER = WMUserOrderVerifier(
+    dictionary=LOCAL_ITEM_DICT,
+    rate_limiter=WM_GLOBAL_RATE_LIMITER,
+)
+WM_MARKET_CACHE = WMMarketPriceCache(rate_limiter=WM_GLOBAL_RATE_LIMITER)
+WM_VOLUME_CACHE = WMItemVolumeCache(rate_limiter=WM_GLOBAL_RATE_LIMITER)

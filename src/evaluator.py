@@ -1052,38 +1052,255 @@ class RivenEvaluator:
                     cleaned[w_key] = {"positives": pos, "negatives": neg}
         self.user_favorite_stats = cleaned
 
+    _VARIANT_SUFFIXES_ZH_EN: Tuple[str, ...] = (
+        " Prime",
+        " 破坏者",
+        " 亡魂",
+        " Umbra",
+        " Vandal",
+        " Wraith",
+    )
+    _VARIANT_PREFIXES_ZH_EN: Tuple[str, ...] = (
+        "赤毒·",
+        "赤毒 ",
+        "赤毒",
+        "信条·",
+        "信条 ",
+        "信条",
+        "终幕·",
+        "终幕 ",
+        "终幕",
+        "棱晶 ",
+        "棱晶",
+        "玛拉 ",
+        "mara ",
+        "Dex ",
+        "MK1-",
+        "终极 ",
+        "枢议 ",
+        "保障 ",
+        "圣洁 ",
+        "绯红 ",
+        "勇气 ",
+        "Kuva ",
+        "Tenet ",
+        "Coda ",
+        "Prisma ",
+        "Mara ",
+        "Telos ",
+        "Synoid ",
+        "Secura ",
+        "Sancti ",
+        "Rakta ",
+        "Vaykor ",
+        "Carmine ",
+        "Prime ",
+    )
+
+    _KITGUN_TRIGGERS: Dict[str, str] = {
+        "gaze": "held",
+        "vermisplicer": "held",
+        "rattleguts": "auto",
+        "tombfinger": "semi",
+        "catchmoon": "semi",
+        "sporelacer": "semi",
+    }
+
+    def _strip_weapon_variant_name(self, name: str) -> List[str]:
+        """Generate candidate base weapon names by stripping variant prefixes/suffixes."""
+        out: List[str] = []
+        s = (name or "").strip()
+        if not s:
+            return out
+        for suf in self._VARIANT_SUFFIXES_ZH_EN:
+            if s.lower().endswith(suf.lower()) and len(s) > len(suf):
+                base = s[: -len(suf)].strip()
+                if base and base not in out:
+                    out.append(base)
+        for pre in self._VARIANT_PREFIXES_ZH_EN:
+            if s.lower().startswith(pre.lower()) and len(s) > len(pre):
+                base = s[len(pre) :].strip()
+                if base and base not in out:
+                    out.append(base)
+        return out
+
+    @staticmethod
+    def _is_companion_entry(entry: Dict[str, Any]) -> bool:
+        if entry.get("is_companion"):
+            return True
+        if str(entry.get("weapon_group") or "").strip().lower() == "sentinel":
+            return True
+        if str(entry.get("weapon_type") or "").strip().lower() == "companion weapon":
+            return True
+        un = str(entry.get("unique_name") or "").lower()
+        return "/sentinels/sentinelweapons/" in un or "/friendly/pets/" in un
+
+    @classmethod
+    def _normalize_trigger_key(cls, raw_trigger: str, slug: str = "") -> str:
+        t = (raw_trigger or "").strip().lower()
+        if t in ("auto",):
+            return "auto"
+        if t in ("semi",):
+            return "semi"
+        if t in ("burst", "auto burst"):
+            return "burst"
+        if t in ("held",):
+            return "held"
+        if t in ("charge",):
+            return "charge"
+        if t in ("duplex",):
+            return "duplex"
+        if t in ("active",):
+            return "active"
+        return cls._KITGUN_TRIGGERS.get((slug or "").strip().lower(), "")
+
+    @classmethod
+    def _derive_weapon_subtypes(cls, entry: Dict[str, Any]) -> List[str]:
+        """Compute clean normalized subtype/trigger tags for picker dropdown filtering."""
+        subtypes: List[str] = []
+        riven_cls = str(entry.get("class") or "rifle").strip().lower()
+        w_group = str(entry.get("weapon_group") or "").strip().lower()
+        w_type = str(entry.get("weapon_type") or "").strip().lower()
+        un = str(entry.get("unique_name") or "").lower()
+        slug = str(entry.get("slug") or "").strip().lower()
+        is_comp = cls._is_companion_entry(entry)
+        trig = cls._normalize_trigger_key(str(entry.get("trigger") or ""), slug=slug)
+
+        if is_comp:
+            subtypes.append(f"companion_{riven_cls}")
+            if trig:
+                subtypes.append(trig)
+            return list(dict.fromkeys(subtypes))
+
+        if w_type == "sniper":
+            subtypes.append("sniper")
+        elif w_type == "bow":
+            subtypes.append("bow")
+        elif w_type == "launcher":
+            subtypes.append("launcher")
+        elif w_type == "dual pistols":
+            subtypes.append("dual_pistols")
+        elif w_type == "throwing":
+            subtypes.append("throwing")
+
+        if w_group == "kitgun":
+            subtypes.append("kitgun")
+        if w_group == "zaw" or "zaw" in w_type:
+            subtypes.append("zaw")
+
+        if riven_cls == "melee":
+            if "glaive" in un or "boomerang" in un:
+                subtypes.append("glaive")
+            elif "gunblade" in un:
+                subtypes.append("gunblade")
+
+        if trig:
+            subtypes.append(trig)
+
+        return list(dict.fromkeys(subtypes))
+
     def _lookup_user_favorite_stats(self, weapon_name: Optional[str]) -> Optional[Dict[str, List[str]]]:
-        """Match user favorite stats by exact weapon name, base-variant stripped, or compact form."""
+        """Match user favorite stats by exact weapon name, variant-stripped base, alias, or compact form."""
         if not weapon_name or not self.user_favorite_stats:
             return None
         w = weapon_name.strip()
-        if w in self.user_favorite_stats:
-            return self.user_favorite_stats[w]
-        for suf in (" Prime", " 破坏者", " 亡魂", " Umbra"):
-            if w.endswith(suf):
-                base = w[: -len(suf)].strip()
-                if base in self.user_favorite_stats:
-                    return self.user_favorite_stats[base]
-        compact = w.replace(" ", "").replace("·", "").lower()
+        candidates: List[str] = [w]
+        # Resolve alias if present
+        al = self.ocr_aliases.get(w) or normalize_weapon_alias(w)
+        if al and al not in candidates:
+            candidates.append(al)
+
+        # Add variant-stripped base names for both Chinese and English names
+        for cand in list(candidates):
+            for base in self._strip_weapon_variant_name(cand):
+                if base not in candidates:
+                    candidates.append(base)
+
+        # Resolve any English candidate (e.g. "Kuva Hek", "Hek", "Verglas") via `weapons_by_en`
+        for cand in list(candidates):
+            zh_from_en = self.weapons_by_en.get(cand.lower())
+            if zh_from_en and zh_from_en not in candidates:
+                candidates.append(zh_from_en)
+                for base in self._strip_weapon_variant_name(zh_from_en):
+                    if base not in candidates:
+                        candidates.append(base)
+
+        # Also resolve via en_name (e.g., "赤毒·海克" -> en_name "Kuva Hek" -> base "Hek" -> zh "海克")
+        entry = self.weapons.get(w) or (self.weapons.get(al) if al else None)
+        if entry:
+            en_nm = str(entry.get("en_name") or "").strip()
+            if en_nm:
+                if en_nm not in candidates:
+                    candidates.append(en_nm)
+                for base_en in self._strip_weapon_variant_name(en_nm):
+                    zh_base = self.weapons_by_en.get(base_en.lower())
+                    if zh_base and zh_base not in candidates:
+                        candidates.append(zh_base)
+                    if base_en not in candidates:
+                        candidates.append(base_en)
+
+        for cand in candidates:
+            if cand in self.user_favorite_stats:
+                return self.user_favorite_stats[cand]
+
+        compact_set = {c.replace(" ", "").replace("·", "").lower() for c in candidates if c}
         for k, v in self.user_favorite_stats.items():
-            if k.replace(" ", "").replace("·", "").lower() == compact:
+            if k.replace(" ", "").replace("·", "").lower() in compact_set:
                 return v
         return None
 
-    def list_weapons_for_picker(self) -> List[Dict[str, str]]:
-        """Return sorted list of all database weapons for the visual weapon selector."""
-        items: List[Dict[str, str]] = []
+    def _is_canonical_picker_weapon(self, zh_name: str, info: Dict[str, Any]) -> bool:
+        """Return True if this entry is a canonical base/standalone Riven weapon (no shared-Riven variants)."""
+        if "is_canonical_riven" in info and info["is_canonical_riven"] is not None:
+            return bool(info["is_canonical_riven"])
+        # Backward-compatible fallback for older cached weapons_riven.json without `is_canonical_riven`
+        en_name = str(info.get("en_name") or "").strip()
+        if not en_name:
+            return False
+        if info.get("wfm_disposition") is not None:
+            return True
+        return False
+
+    def list_weapons_for_picker(self, *, include_variants: bool = False) -> List[Dict[str, Any]]:
+        """Return sorted list of weapons for the visual weapon selector.
+
+        By default (`include_variants=False`), excludes shared-Riven weapon variants
+        (Prime/Kuva/Tenet/Coda/Wraith/Vandal/Prisma/Dex/MK1/Syndicate/etc.) and OCR
+        alias duplicates, while keeping all standalone Riven weapons and companion weapons.
+        """
+        items: List[Dict[str, Any]] = []
+        seen_en: set[str] = set()
         for zh_name, info in self.weapons.items():
             clean_zh = (zh_name or "").strip()
             if not clean_zh:
                 continue
+            if not include_variants and not self._is_canonical_picker_weapon(clean_zh, info):
+                continue
+            en_name = (info.get("en_name") or "").strip()
+            if not include_variants and en_name:
+                en_low = en_name.lower()
+                if en_low in seen_en:
+                    continue
+                seen_en.add(en_low)
+            riven_cls = (info.get("class") or "rifle").strip().lower()
+            is_comp = self._is_companion_entry(info)
+            picker_cls = "companion" if is_comp else riven_cls
+            slug = (info.get("slug") or "").strip()
+            trig = self._normalize_trigger_key(str(info.get("trigger") or ""), slug=slug)
+            subtypes = self._derive_weapon_subtypes(info)
             items.append(
                 {
                     "weapon_key": zh_name,
                     "zh_name": clean_zh,
-                    "en_name": (info.get("en_name") or "").strip(),
-                    "weapon_class": (info.get("class") or "rifle").strip().lower(),
-                    "slug": (info.get("slug") or "").strip(),
+                    "en_name": en_name,
+                    "weapon_class": picker_cls,
+                    "riven_class": riven_cls,
+                    "is_companion": is_comp,
+                    "weapon_group": str(info.get("weapon_group") or "").strip().lower(),
+                    "weapon_type": str(info.get("weapon_type") or "").strip(),
+                    "trigger": trig,
+                    "subtypes": subtypes,
+                    "slug": slug,
                 }
             )
         items.sort(key=lambda x: (x["en_name"].lower() or x["zh_name"].lower(), x["zh_name"]))
@@ -1153,19 +1370,29 @@ class RivenEvaluator:
                 for name, entry in raw_weapons.items():
                     w_class = entry.get("riven_class") or entry.get("class") or "rifle"
                     en_raw = (entry.get("en_name") or "").strip()
+                    is_canon = entry.get("is_canonical_riven")
                     self.weapons[name] = {
                         "class": w_class,
                         "disposition": FIXED_GLOBAL_DISPOSITION,
                         "en_name": en_raw,
                         "slug": entry.get("slug", ""),
+                        "unique_name": entry.get("unique_name", ""),
+                        "weapon_group": entry.get("weapon_group", ""),
+                        "weapon_type": entry.get("weapon_type", ""),
+                        "trigger": entry.get("trigger", ""),
+                        "is_companion": bool(entry.get("is_companion", False)),
+                        "is_canonical_riven": is_canon,
                         "wfm_disposition": entry.get("wfm_disposition"),
                         "crit_chance": entry.get("crit_chance"),
                         "crit_mult": entry.get("crit_mult"),
                         "status_chance": entry.get("status_chance"),
                     }
                     en_name = en_raw.lower()
-                    if en_name and en_name not in self.weapons_by_en:
-                        self.weapons_by_en[en_name] = name
+                    if en_name:
+                        prev_key = self.weapons_by_en.get(en_name)
+                        prev_canon = bool(self.weapons.get(prev_key, {}).get("is_canonical_riven")) if prev_key else False
+                        if prev_key is None or (bool(is_canon) and not prev_canon):
+                            self.weapons_by_en[en_name] = name
                 self.ocr_aliases = dict(data.get("aliases") or data.get("ocr_aliases") or {})
             except Exception:
                 pass
@@ -1424,6 +1651,9 @@ class RivenEvaluator:
             return None, inferred_class, None, "estimated"
 
         cleaned = weapon_name.strip()
+        # Strip autocomplete display suffix like "托里德  (Torid)" or "Torid  (托里德)"
+        if "  (" in cleaned and cleaned.endswith(")"):
+            cleaned = cleaned.split("  (", 1)[0].strip()
         if cleaned in self.ocr_aliases:
             cleaned = self.ocr_aliases[cleaned]
         cleaned = normalize_weapon_alias(cleaned) or cleaned

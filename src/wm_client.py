@@ -810,12 +810,14 @@ def _http_get_auctions(
         buyout_policy=buyout_policy,
     )
     url = f"{WM_AUCTIONS_API_URL}?{urllib.parse.urlencode(params)}"
-    headers = {
-        "Accept": "application/json",
-        "Platform": "pc",
-        "Language": "en",
-        "User-Agent": "WarframeRivenOverlay/2.2",
-    }
+    from src.wm_rate_limit import WM_GLOBAL_RATE_LIMITER, build_wm_headers
+
+    if not WM_GLOBAL_RATE_LIMITER.acquire():
+        raise WMFetchError(
+            "WM 接口请求频繁被限流 (HTTP 429)，请稍后再试（已保留本地推荐词条）",
+            status_code=429,
+        )
+    headers = build_wm_headers(language="en", platform="pc")
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -823,6 +825,7 @@ def _http_get_auctions(
             return data.get("payload", {}).get("auctions", []) or []
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
+            WM_GLOBAL_RATE_LIMITER.mark_rate_limited()
             raise WMFetchError(
                 "WM 接口请求频繁被限流 (HTTP 429)，请稍后再试（已保留本地推荐词条）",
                 status_code=429,

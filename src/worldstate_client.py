@@ -672,7 +672,6 @@ ITEM_EXACT_ZH: Dict[str, str] = {
     "kuva": "赤毒",
     "endo": "内融核心",
     "credits": "星币",
-    "riven cipher": "裂罅破解器",
     "shotgun riven mod": "霰弹枪裂罅 Mod",
     "rifle riven mod": "步枪裂罅 Mod",
     "pistol riven mod": "手枪裂罅 Mod",

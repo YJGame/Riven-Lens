@@ -17,6 +17,8 @@ New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 $copyItems = @(
     "main.py",
     "README.md",
+    "README_CN.md",
+    "README_EN.md",
     "LICENSE",
     "version.json",
     "requirements-macos.txt",
@@ -48,7 +50,8 @@ foreach ($jsonName in @(
     "riven_attributes.json",
     "roi_profiles.json",
     "weapons.json",
-    "weapons_riven.json"
+    "weapons_riven.json",
+    "wm_items_dict.json"
 )) {
     $jp = Join-Path (Join-Path $Root "data") $jsonName
     if (Test-Path $jp) {

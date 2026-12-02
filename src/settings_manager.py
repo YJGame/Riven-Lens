@@ -25,7 +25,7 @@ DEFAULT_WORLDSTATE_ALERTS: Dict[str, bool] = {
     "forma_alert": True,
     "baro_arrived": True,
 }
-DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "manual")
+DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "my_orders", "manual")
 DEFAULT_WORLDSTATE_SUBVIEW_ORDER: Tuple[str, ...] = (
     "overview",
     "fissures",
@@ -344,6 +344,8 @@ class UserSettings:
     ee_log_capture_delay_ms: int = DEFAULT_EE_LOG_DELAY_MS
     ee_log_custom_path: str = ""
     whisper_popup_enabled: bool = True
+    squad_popup_enabled: bool = True
+    wm_ign: str = ""
     custom_rare_sound_path: str = ""
     panel_geometry: Optional[List[int]] = None  # [x, y, width, height]
     theme_preset: str = DEFAULT_THEME_PRESET
@@ -372,6 +374,7 @@ class UserSettings:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
         self.ee_log_capture_delay_ms = normalize_ee_log_delay_ms(self.ee_log_capture_delay_ms)
         self.ee_log_custom_path = str(self.ee_log_custom_path or "").strip()
+        self.wm_ign = str(self.wm_ign or "").strip()
         self.worldstate_mirror_url = _parse_worldstate_mirror_url(self.worldstate_mirror_url)
         self.worldstate_fissure_filters = _parse_worldstate_fissure_filters(self.worldstate_fissure_filters)
         self.worldstate_collapsed_sections = _parse_worldstate_collapsed_sections(self.worldstate_collapsed_sections)
@@ -539,6 +542,8 @@ class UserSettings:
             ),
             ee_log_custom_path=str(raw.get("ee_log_custom_path") or "").strip(),
             whisper_popup_enabled=bool(raw.get("whisper_popup_enabled", True)),
+            squad_popup_enabled=bool(raw.get("squad_popup_enabled", True)),
+            wm_ign=str(raw.get("wm_ign") or "").strip(),
             custom_rare_sound_path=str(raw.get("custom_rare_sound_path") or "").strip(),
             panel_geometry=_parse_panel_geometry(raw.get("panel_geometry")),
             theme_preset=raw_preset,

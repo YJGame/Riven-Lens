@@ -2111,7 +2111,8 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
 
 
 class WhisperPopupWindow(QWidget):
-    """Non-focus-stealing topmost floating popup when a Warframe private whisper arrives.
+    """Non-focus-stealing topmost floating popup for Warframe whispers, trade translation,
+    public WM anti-tamper price checks, and squad/dojo notifications.
 
     Anchored cleanly at the bottom-right corner above the taskbar with 1-click copy buttons
     for `/w <Player>` and `/invite <Player>`, auto-dismissing after 10s (paused on hover).
@@ -2131,8 +2132,14 @@ class WhisperPopupWindow(QWidget):
         self._font_size_px = clamp_overlay_font_size(font_size_px)
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
         self._auto_hide_ms = max(2000, int(auto_hide_ms))
+        self._mode: str = "whisper"  # "whisper" | "invite_received" | "player_joined" | "dojo_joined"
         self._current_player: str = ""
         self._current_time_str: str = ""
+        self._raw_message: str = ""
+        self._parsed_trade: Optional[object] = None
+        self._price_check: Optional[object] = None
+        self._slang_notes: List[Tuple[str, str]] = []
+        self._verify_request_id: int = 0
         self._hovered: bool = False
 
         self.setWindowFlags(
@@ -2155,6 +2162,14 @@ class WhisperPopupWindow(QWidget):
     def current_player(self) -> str:
         return self._current_player
 
+    @property
+    def current_mode(self) -> str:
+        return self._mode
+
+    @property
+    def current_price_check(self) -> Optional[object]:
+        return self._price_check
+
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
         outer.setContentsMargins(6, 6, 6, 6)
@@ -2162,7 +2177,7 @@ class WhisperPopupWindow(QWidget):
         self._card.setObjectName("WhisperPopupCard")
         lay = QVBoxLayout(self._card)
         lay.setContentsMargins(14, 10, 14, 10)
-        lay.setSpacing(7)
+        lay.setSpacing(6)
 
         hdr = QHBoxLayout()
         hdr.setSpacing(8)
@@ -2188,6 +2203,59 @@ class WhisperPopupWindow(QWidget):
         self._player_lbl.setObjectName("WhisperPlayer")
         self._player_lbl.setWordWrap(True)
         lay.addWidget(self._player_lbl)
+
+        # Structured WM trade box (ZH official name, EN original name, direction & platinum)
+        self._trade_box = QFrame()
+        self._trade_box.setObjectName("WhisperTradeBox")
+        t_lay = QVBoxLayout(self._trade_box)
+        t_lay.setContentsMargins(9, 6, 9, 6)
+        t_lay.setSpacing(3)
+
+        t_top = QHBoxLayout()
+        t_top.setSpacing(8)
+        self._trade_item_zh_lbl = QLabel("")
+        self._trade_item_zh_lbl.setObjectName("WhisperTradeItemZh")
+        self._trade_item_zh_lbl.setWordWrap(True)
+        t_top.addWidget(self._trade_item_zh_lbl, stretch=1)
+
+        self._trade_price_lbl = QLabel("")
+        self._trade_price_lbl.setObjectName("WhisperTradePrice")
+        t_top.addWidget(self._trade_price_lbl)
+        t_lay.addLayout(t_top)
+
+        self._trade_item_en_lbl = QLabel("")
+        self._trade_item_en_lbl.setObjectName("WhisperTradeItemEn")
+        self._trade_item_en_lbl.setWordWrap(True)
+        t_lay.addWidget(self._trade_item_en_lbl)
+
+        self._trade_box.hide()
+        lay.addWidget(self._trade_box)
+
+        # Public WM anti-tamper price verification banner + optional multi-rank reference
+        self._price_check_lbl = QLabel("")
+        self._price_check_lbl.setObjectName("WhisperPriceCheck")
+        self._price_check_lbl.setWordWrap(True)
+        self._price_check_lbl.hide()
+        lay.addWidget(self._price_check_lbl)
+
+        self._rank_ref_lbl = QLabel("")
+        self._rank_ref_lbl.setObjectName("WhisperRankRef")
+        self._rank_ref_lbl.setWordWrap(True)
+        self._rank_ref_lbl.hide()
+        lay.addWidget(self._rank_ref_lbl)
+
+        # Raw non-template message / local slang translation line
+        self._msg_lbl = QLabel("")
+        self._msg_lbl.setObjectName("WhisperMessage")
+        self._msg_lbl.setWordWrap(True)
+        self._msg_lbl.hide()
+        lay.addWidget(self._msg_lbl)
+
+        self._slang_lbl = QLabel("")
+        self._slang_lbl.setObjectName("WhisperSlang")
+        self._slang_lbl.setWordWrap(True)
+        self._slang_lbl.hide()
+        lay.addWidget(self._slang_lbl)
 
         self._hint_lbl = QLabel("")
         self._hint_lbl.setObjectName("WhisperHint")
@@ -2221,22 +2289,33 @@ class WhisperPopupWindow(QWidget):
         fam = _ui_font_family(self._lang)
         base_px = self._font_size_px
         meta_px = max(10, base_px - 1)
+        small_px = max(9, base_px - 2)
         scale = base_px / float(DEFAULT_OVERLAY_FONT_PX)
-        min_w = max(290, int(round(320 * scale)))
-        max_w = max(min_w + 40, int(round(410 * scale)))
+        min_w = max(300, int(round(340 * scale)))
+        max_w = max(min_w + 50, int(round(440 * scale)))
         self._card.setMinimumWidth(min_w)
         self._card.setMaximumWidth(max_w)
+
+        is_tamper = bool(
+            self._price_check is not None
+            and getattr(self._price_check, "status", "") == "mismatch"
+        )
+        card_border = "#EF4444" if is_tamper else accent
+        badge_bg = "#EF4444" if is_tamper else (
+            "#38BDF8" if self._mode in ("invite_received", "player_joined", "dojo_joined") else accent
+        )
+        badge_fg = "#FFFFFF" if is_tamper else "#0B0F19"
 
         self._card.setStyleSheet(
             f"""
             QFrame#WhisperPopupCard {{
                 background-color: {bg};
-                border: 2px solid {accent};
+                border: 2px solid {card_border};
                 border-radius: 12px;
             }}
             QLabel#WhisperBadge {{
-                background-color: {accent};
-                color: #0B0F19;
+                background-color: {badge_bg};
+                color: {badge_fg};
                 border-radius: 5px;
                 padding: 2px 8px;
                 font-weight: bold;
@@ -2248,6 +2327,41 @@ class WhisperPopupWindow(QWidget):
             QLabel#WhisperPlayer {{
                 color: {text};
                 background: transparent;
+            }}
+            QFrame#WhisperTradeBox {{
+                background-color: rgba(255, 255, 255, 14);
+                border: 1px solid {border};
+                border-radius: 8px;
+            }}
+            QLabel#WhisperTradeItemZh {{
+                color: {text};
+                background: transparent;
+            }}
+            QLabel#WhisperTradeItemEn {{
+                color: #94A3B8;
+                background: transparent;
+            }}
+            QLabel#WhisperTradePrice {{
+                color: {accent};
+                background: transparent;
+            }}
+            QLabel#WhisperRankRef {{
+                color: #CBD5E1;
+                background: transparent;
+                padding-left: 2px;
+            }}
+            QLabel#WhisperMessage {{
+                color: {text};
+                background-color: rgba(255, 255, 255, 10);
+                border-radius: 6px;
+                padding: 4px 8px;
+            }}
+            QLabel#WhisperSlang {{
+                color: #7DD3FC;
+                background-color: rgba(56, 189, 248, 22);
+                border: 1px solid rgba(56, 189, 248, 95);
+                border-radius: 6px;
+                padding: 3px 8px;
             }}
             QLabel#WhisperHint {{
                 color: #CBD5E1;
@@ -2279,22 +2393,185 @@ class WhisperPopupWindow(QWidget):
         self._badge_lbl.setFont(_make_px_font(fam, meta_px, QFont.Weight.Bold))
         self._time_lbl.setFont(_make_px_font("Consolas", meta_px))
         self._player_lbl.setFont(_make_px_font(fam, base_px + 2, QFont.Weight.Bold))
+        self._trade_item_zh_lbl.setFont(_make_px_font(fam, base_px + 1, QFont.Weight.Bold))
+        self._trade_price_lbl.setFont(_make_px_font("Consolas", base_px + 2, QFont.Weight.Bold))
+        self._trade_item_en_lbl.setFont(_make_px_font(fam, small_px))
+        self._price_check_lbl.setFont(_make_px_font(fam, meta_px, QFont.Weight.Bold))
+        self._rank_ref_lbl.setFont(_make_px_font(fam, small_px))
+        self._msg_lbl.setFont(_make_px_font(fam, meta_px))
+        self._slang_lbl.setFont(_make_px_font(fam, small_px, QFont.Weight.DemiBold))
         self._hint_lbl.setFont(_make_px_font(fam, meta_px))
         self._btn_copy_w.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
         self._btn_copy_inv.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
+        self._apply_price_check_style()
+
+    def _apply_price_check_style(self) -> None:
+        if self._price_check is None:
+            return
+        st = str(getattr(self._price_check, "status", "") or "")
+        if st == "mismatch":
+            self._price_check_lbl.setStyleSheet(
+                """
+                QLabel#WhisperPriceCheck {
+                    color: #FEE2E2;
+                    background-color: rgba(153, 27, 27, 232);
+                    border: 1.5px solid #F87171;
+                    border-radius: 7px;
+                    padding: 5px 8px;
+                }
+                """
+            )
+        elif st in ("match", "favorable"):
+            self._price_check_lbl.setStyleSheet(
+                """
+                QLabel#WhisperPriceCheck {
+                    color: #A7F3D0;
+                    background-color: rgba(6, 78, 59, 215);
+                    border: 1.2px solid #34D399;
+                    border-radius: 7px;
+                    padding: 4px 8px;
+                }
+                """
+            )
+        else:
+            self._price_check_lbl.setStyleSheet(
+                """
+                QLabel#WhisperPriceCheck {
+                    color: #E2E8F0;
+                    background-color: rgba(51, 65, 85, 195);
+                    border: 1px solid rgba(148, 163, 184, 145);
+                    border-radius: 7px;
+                    padding: 4px 8px;
+                }
+                """
+            )
 
     def _refresh_labels(self) -> None:
         is_zh = self._lang in ("zh_CN", "zh_TW")
-        self._badge_lbl.setText("💬 收到私聊" if is_zh else "💬 Incoming Whisper")
         self._time_lbl.setText(self._current_time_str)
         self._player_lbl.setText(self._current_player or "-")
-        self._hint_lbl.setText(
-            "玩家向你发起了游戏内私聊，点击下方快捷复制指令："
-            if is_zh
-            else "A player opened a private chat with you. Quick-copy commands:"
-        )
         self._btn_copy_w.setText("📋 复制 /w 玩家" if is_zh else "📋 Copy /w")
-        self._btn_copy_inv.setText("📨 复制 /invite" if is_zh else "📨 Copy /invite")
+        self._btn_copy_inv.setText("📨 复制邀请" if is_zh else "📨 Copy /invite")
+
+        # 1. Squad / Dojo notification mode
+        if self._mode != "whisper":
+            self._trade_box.hide()
+            self._price_check_lbl.hide()
+            self._rank_ref_lbl.hide()
+            self._msg_lbl.hide()
+            self._slang_lbl.hide()
+            if self._mode == "invite_received":
+                self._badge_lbl.setText("🤝 收到组队邀请" if is_zh else "🤝 Squad Invite")
+                self._hint_lbl.setText(
+                    "玩家向你发送了组队邀请，请注意游戏内接受："
+                    if is_zh
+                    else "This player invited you to a squad."
+                )
+            elif self._mode == "dojo_joined":
+                self._badge_lbl.setText("⛩ 访客进入道场" if is_zh else "⛩ Visitor in Dojo")
+                self._hint_lbl.setText(
+                    "玩家已进入你的道场，可以发起交易："
+                    if is_zh
+                    else "Player entered your Dojo and is ready to trade."
+                )
+            else:
+                self._badge_lbl.setText("👥 玩家加入小队" if is_zh else "👥 Joined Squad")
+                self._hint_lbl.setText(
+                    "玩家已加入你的当前小队，可准备邀请或交易："
+                    if is_zh
+                    else "Player joined your current squad."
+                )
+            self._hint_lbl.show()
+            return
+
+        # 2. Trade / Whisper mode
+        trade = self._parsed_trade
+        if trade is not None:
+            direction = str(getattr(trade, "direction", "buy"))
+            if direction == "buy":
+                self._badge_lbl.setText("💰 买家求购 (WTB)" if is_zh else "💰 Buyer (WTB)")
+            else:
+                self._badge_lbl.setText("🛒 卖家出售 (WTS)" if is_zh else "🛒 Seller (WTS)")
+
+            zh_name = str(getattr(trade, "item_name_zh", "") or "").strip()
+            en_name = str(getattr(trade, "item_name_en", "") or "").strip()
+            req_rank = getattr(trade, "requested_rank", None)
+            req_sub = str(getattr(trade, "requested_subtype", "") or "").strip()
+            qty = int(getattr(trade, "quantity", 1) or 1)
+            offer = int(getattr(trade, "offer_platinum", 0) or 0)
+
+            tags: List[str] = []
+            if req_rank is not None:
+                tags.append(f"R{req_rank}")
+            if req_sub:
+                tags.append(req_sub.capitalize())
+            if qty > 1:
+                tags.append(f"×{qty}")
+            tag_suffix = f"  [{' · '.join(tags)}]" if tags else ""
+
+            primary_name = (zh_name or en_name) if is_zh else (en_name or zh_name)
+            self._trade_item_zh_lbl.setText(f"{primary_name}{tag_suffix}")
+            self._trade_price_lbl.setText(f"{offer}p")
+            if zh_name and en_name and zh_name.lower() != en_name.lower():
+                secondary_name = en_name if is_zh else zh_name
+                self._trade_item_en_lbl.setText(secondary_name)
+                self._trade_item_en_lbl.show()
+            else:
+                self._trade_item_en_lbl.hide()
+            self._trade_box.show()
+            self._msg_lbl.hide()
+            self._hint_lbl.hide()
+        else:
+            self._badge_lbl.setText("💬 收到私聊" if is_zh else "💬 Incoming Whisper")
+            self._trade_box.hide()
+            if self._raw_message:
+                self._msg_lbl.setText(self._raw_message[:220])
+                self._msg_lbl.show()
+                self._hint_lbl.hide()
+            else:
+                self._msg_lbl.hide()
+                self._hint_lbl.setText(
+                    "玩家向你发起了游戏内私聊，点击下方快捷复制指令："
+                    if is_zh
+                    else "A player opened a private chat with you. Quick-copy commands:"
+                )
+                self._hint_lbl.show()
+
+        # Price verification banner
+        if self._price_check is not None:
+            summary = (
+                str(getattr(self._price_check, "summary_zh", "") or "")
+                if is_zh
+                else str(getattr(self._price_check, "summary_en", "") or "")
+            )
+            if summary:
+                self._price_check_lbl.setText(summary)
+                self._apply_price_check_style()
+                self._price_check_lbl.show()
+            else:
+                self._price_check_lbl.hide()
+            rref = (
+                str(getattr(self._price_check, "rank_reference_zh", "") or "")
+                if is_zh
+                else str(getattr(self._price_check, "rank_reference_en", "") or "")
+            )
+            if rref:
+                self._rank_ref_lbl.setText(rref)
+                self._rank_ref_lbl.show()
+            else:
+                self._rank_ref_lbl.hide()
+        else:
+            self._price_check_lbl.hide()
+            self._rank_ref_lbl.hide()
+
+        # High-frequency trade slang notes
+        if self._slang_notes:
+            parts = [f"{tok} → {zh}" for tok, zh in self._slang_notes[:5]]
+            prefix = "🔤 译注：" if is_zh else "🔤 Notes: "
+            self._slang_lbl.setText(prefix + " · ".join(parts))
+            self._slang_lbl.show()
+        else:
+            self._slang_lbl.hide()
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, colors)
@@ -2314,11 +2591,7 @@ class WhisperPopupWindow(QWidget):
             if self.isVisible():
                 self._position_bottom_right()
 
-    def show_whisper(self, player_name: str, *, timestamp_str: Optional[str] = None) -> None:
-        self._current_player = (player_name or "").strip()
-        if not self._current_player:
-            return
-        self._current_time_str = timestamp_str or datetime.now().strftime("%H:%M:%S")
+    def _present_popup(self) -> None:
         self._apply_theme()
         self._refresh_labels()
         self.adjustSize()
@@ -2332,7 +2605,71 @@ class WhisperPopupWindow(QWidget):
             except Exception:
                 pass
         if not self._hovered:
-            self._hide_timer.start(self._auto_hide_ms)
+            # Give slightly longer visibility when a tamper warning is displayed
+            is_tamper = bool(
+                self._price_check is not None
+                and getattr(self._price_check, "status", "") == "mismatch"
+            )
+            dur = max(self._auto_hide_ms, 15000) if is_tamper else self._auto_hide_ms
+            self._hide_timer.start(dur)
+
+    def show_whisper(
+        self,
+        player_name: str,
+        *,
+        timestamp_str: Optional[str] = None,
+        raw_message: str = "",
+        parsed_trade: Optional[object] = None,
+        price_check: Optional[object] = None,
+        slang_notes: Sequence[Tuple[str, str]] = (),
+        verify_request_id: int = 0,
+    ) -> None:
+        cleaned = (player_name or "").strip()
+        if not cleaned:
+            return
+        self._mode = "whisper"
+        self._current_player = cleaned
+        self._current_time_str = timestamp_str or datetime.now().strftime("%H:%M:%S")
+        self._raw_message = (raw_message or "").strip()
+        self._parsed_trade = parsed_trade
+        self._price_check = price_check
+        self._slang_notes = list(slang_notes) if slang_notes else (
+            list(getattr(parsed_trade, "slang_notes", ())) if parsed_trade is not None else []
+        )
+        self._verify_request_id = int(verify_request_id)
+        self._present_popup()
+
+    def update_price_check(self, request_id: int, price_check: object) -> bool:
+        """Silently refresh price verification status in-place after async WM order sync."""
+        if int(request_id) != self._verify_request_id or self._mode != "whisper" or not self.isVisible():
+            return False
+        self._price_check = price_check
+        self._apply_theme()
+        self._refresh_labels()
+        self.adjustSize()
+        self._position_bottom_right()
+        return True
+
+    def show_squad_event(
+        self,
+        kind: str,
+        player_name: str,
+        *,
+        timestamp_str: Optional[str] = None,
+    ) -> None:
+        """Display a lightweight bottom-right toast for squad invite / squad join / dojo visitor."""
+        cleaned = (player_name or "").strip()
+        if not cleaned:
+            return
+        self._mode = kind if kind in ("invite_received", "player_joined", "dojo_joined") else "player_joined"
+        self._current_player = cleaned
+        self._current_time_str = timestamp_str or datetime.now().strftime("%H:%M:%S")
+        self._raw_message = ""
+        self._parsed_trade = None
+        self._price_check = None
+        self._slang_notes = []
+        self._verify_request_id = 0
+        self._present_popup()
 
     def _position_bottom_right(self) -> None:
         self.adjustSize()
@@ -2405,6 +2742,7 @@ class SnipPricePopupWindow(QWidget):
         self._last_matches: List[object] = []
         self._last_anchor_rect: Optional[QRect] = None
         self._last_elapsed_ms: float = 0.0
+        self._is_loading: bool = False
         self._badge_widgets: List[QWidget] = []
         self._loading_spinner: Optional[WorkingSpinnerWidget] = None
         self._footer_lbl = QLabel("")
@@ -2560,7 +2898,11 @@ class SnipPricePopupWindow(QWidget):
         return pill
 
     def _setup_canvas_for_anchor(self, anchor_rect: Optional[QRect]) -> Tuple[QRect, int, int]:
-        screen = QApplication.primaryScreen()
+        screen = None
+        if anchor_rect is not None and anchor_rect.isValid():
+            screen = QApplication.screenAt(anchor_rect.center())
+        if screen is None:
+            screen = QApplication.primaryScreen()
         geo = screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
         if anchor_rect is not None and anchor_rect.isValid():
             ar = QRect(anchor_rect)
@@ -2575,27 +2917,36 @@ class SnipPricePopupWindow(QWidget):
             min(geo.bottom(), ar.bottom() + pad_b) - max(geo.top(), ar.top() - pad_t) + 1,
         )
         canvas = canvas.intersected(geo)
+        if not canvas.isValid():
+            canvas = geo
         self.setGeometry(canvas)
         return ar, ar.left() - canvas.left(), ar.top() - canvas.top()
 
+    def _rerender_visible(self) -> None:
+        if not self.isVisible():
+            return
+        if self._is_loading:
+            self.show_loading(self._last_anchor_rect)
+        else:
+            self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
+
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, colors)
-        if self.isVisible() and self._last_matches is not None:
-            self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
+        self._rerender_visible()
 
     def set_font_size(self, px: int) -> None:
         self._font_size_px = clamp_overlay_font_size(px)
-        if self.isVisible() and self._last_matches is not None:
-            self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
+        self._rerender_visible()
 
     def set_language(self, lang: str) -> None:
         if lang in SUPPORTED_LANGS:
             self._lang = lang
-            if self.isVisible() and self._last_matches is not None:
-                self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
+            self._rerender_visible()
 
     def show_loading(self, anchor_rect: Optional[QRect] = None) -> None:
         self._last_anchor_rect = QRect(anchor_rect) if isinstance(anchor_rect, QRect) else None
+        self._last_matches = []
+        self._is_loading = True
         self._clear_children()
         is_zh = self._lang in ("zh_CN", "zh_TW")
         ar, ox, oy = self._setup_canvas_for_anchor(self._last_anchor_rect)
@@ -2634,6 +2985,7 @@ class SnipPricePopupWindow(QWidget):
         anchor_rect: Optional[QRect] = None,
         elapsed_ms: float = 0.0,
     ) -> None:
+        self._is_loading = False
         self._last_matches = list(matches)
         if isinstance(anchor_rect, QRect):
             self._last_anchor_rect = QRect(anchor_rect)
@@ -2734,6 +3086,7 @@ class SnipPricePopupWindow(QWidget):
         self._present_topmost()
 
     def show_error(self, message: str, *, anchor_rect: Optional[QRect] = None) -> None:
+        self._is_loading = False
         self._last_matches = []
         if isinstance(anchor_rect, QRect):
             self._last_anchor_rect = QRect(anchor_rect)
@@ -2766,5 +3119,6 @@ class SnipPricePopupWindow(QWidget):
                 pass
 
     def dismiss(self) -> None:
+        self._is_loading = False
         self._clear_children()
         self.hide()

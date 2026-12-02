@@ -11,12 +11,13 @@ Two-step point-and-click workflow (zero manual stat typing):
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QFrame,
     QGridLayout,
@@ -51,7 +52,31 @@ WEAPON_CLASS_FILTERS: Tuple[str, ...] = (
     "pistol",
     "melee",
     "archgun",
+    "companion",
     "favorites",
+)
+
+SUBTYPE_DISPLAY_ORDER: Tuple[str, ...] = (
+    "sniper",
+    "auto",
+    "semi",
+    "burst",
+    "held",
+    "charge",
+    "bow",
+    "launcher",
+    "duplex",
+    "active",
+    "dual_pistols",
+    "throwing",
+    "kitgun",
+    "zaw",
+    "glaive",
+    "gunblade",
+    "companion_rifle",
+    "companion_shotgun",
+    "companion_pistol",
+    "companion_melee",
 )
 
 PAGE_WEAPONS = 0
@@ -92,12 +117,12 @@ class FavoriteStatsDialog(QDialog):
         self._theme_colors = resolve_theme_colors(settings.theme_preset, settings.theme_colors)
         self._font_px: int = clamp_overlay_font_size(settings.overlay_font_size)
         self._active_class_filter: str = "all"
-        self._weapons_cache: List[Dict[str, str]] = []
-        self._weapons_by_key: Dict[str, Dict[str, str]] = {}
+        self._active_subtype_filter: str = "all"
+        self._weapons_cache: List[Dict[str, Any]] = []
+        self._weapons_by_key: Dict[str, Dict[str, Any]] = {}
         self._selected_weapon_key: Optional[str] = None
         self._pos_checkboxes: Dict[str, QCheckBox] = {}
         self._neg_checkboxes: Dict[str, QCheckBox] = {}
-        self._filter_buttons: Dict[str, QPushButton] = {}
 
         self.setWindowIcon(load_app_icon())
         from PyQt6.QtGui import QGuiApplication
@@ -148,15 +173,33 @@ class FavoriteStatsDialog(QDialog):
         pw_lay.setSpacing(10)
 
         filter_row = QHBoxLayout()
-        filter_row.setSpacing(6)
-        for fkey in WEAPON_CLASS_FILTERS:
-            btn = QPushButton("")
-            btn.setObjectName("FilterPillBtn")
-            btn.setCheckable(True)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.clicked.connect(lambda _chk=False, k=fkey: self._set_class_filter(k))
-            self._filter_buttons[fkey] = btn
-            filter_row.addWidget(btn)
+        filter_row.setSpacing(8)
+
+        self._lbl_class_filter = QLabel("")
+        filter_row.addWidget(self._lbl_class_filter)
+
+        self._cmb_class = QComboBox()
+        self._cmb_class.setMinimumWidth(145)
+        self._cmb_class.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._cmb_class.currentIndexChanged.connect(self._on_class_combo_changed)
+        filter_row.addWidget(self._cmb_class)
+
+        self._lbl_subtype_filter = QLabel("")
+        filter_row.addWidget(self._lbl_subtype_filter)
+
+        self._cmb_subtype = QComboBox()
+        self._cmb_subtype.setMinimumWidth(155)
+        self._cmb_subtype.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._cmb_subtype.currentIndexChanged.connect(self._on_subtype_combo_changed)
+        filter_row.addWidget(self._cmb_subtype)
+
+        self._btn_favorites_toggle = QPushButton("")
+        self._btn_favorites_toggle.setObjectName("FilterPillBtn")
+        self._btn_favorites_toggle.setCheckable(True)
+        self._btn_favorites_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_favorites_toggle.clicked.connect(self._on_favorites_toggle_clicked)
+        filter_row.addWidget(self._btn_favorites_toggle)
+
         filter_row.addStretch(1)
         pw_lay.addLayout(filter_row)
 
@@ -347,6 +390,31 @@ class FavoriteStatsDialog(QDialog):
             QLineEdit:focus {{
                 border: 1.5px solid {accent};
             }}
+            QComboBox {{
+                background-color: {input_bg};
+                color: {text};
+                border: 1.5px solid {border_soft};
+                border-radius: 6px;
+                padding: 5px 10px;
+                font-size: {f12}px;
+                font-weight: 600;
+            }}
+            QComboBox:hover, QComboBox:focus {{
+                border-color: {accent};
+            }}
+            QComboBox::drop-down {{
+                border: none;
+                width: 22px;
+            }}
+            QComboBox QAbstractItemView {{
+                background-color: {surface};
+                color: {text};
+                border: 1px solid {border};
+                selection-background-color: {item_sel};
+                selection-color: {accent};
+                outline: none;
+                padding: 4px;
+            }}
             QListWidget {{
                 background-color: {surface};
                 color: {text};
@@ -491,8 +559,34 @@ class FavoriteStatsDialog(QDialog):
         self.retranslate_ui(lang)
 
     def reload_weapons(self) -> None:
-        self._weapons_cache = self._evaluator.list_weapons_for_picker()
+        self._weapons_cache = self._evaluator.list_weapons_for_picker(include_variants=False)
         self._weapons_by_key = {w["weapon_key"]: w for w in self._weapons_cache}
+        # Preserve visibility in "★ Saved" for any legacy saved weapon keys (e.g. previously saved variant)
+        for saved_k in self._settings.favorite_weapon_stats.keys():
+            if saved_k not in self._weapons_by_key:
+                raw_entry = self._evaluator.weapons.get(saved_k) or {}
+                riven_cls = str(raw_entry.get("class") or "rifle").strip().lower()
+                is_comp = self._evaluator._is_companion_entry(raw_entry) if raw_entry else False
+                entry_info: Dict[str, Any] = {
+                    "weapon_key": saved_k,
+                    "zh_name": saved_k,
+                    "en_name": str(raw_entry.get("en_name") or "").strip(),
+                    "weapon_class": "companion" if is_comp else riven_cls,
+                    "riven_class": riven_cls,
+                    "is_companion": is_comp,
+                    "weapon_group": str(raw_entry.get("weapon_group") or "").strip().lower(),
+                    "weapon_type": str(raw_entry.get("weapon_type") or "").strip(),
+                    "trigger": self._evaluator._normalize_trigger_key(
+                        str(raw_entry.get("trigger") or ""),
+                        slug=str(raw_entry.get("slug") or ""),
+                    ),
+                    "subtypes": self._evaluator._derive_weapon_subtypes(raw_entry) if raw_entry else [],
+                    "slug": str(raw_entry.get("slug") or "").strip(),
+                    "legacy_saved_only": True,
+                }
+                self._weapons_cache.append(entry_info)
+                self._weapons_by_key[saved_k] = entry_info
+        self._refresh_filter_button_labels()
         self._populate_weapon_list()
 
     def show_and_activate(self, preselect_weapon: Optional[str] = None) -> None:
@@ -510,6 +604,8 @@ class FavoriteStatsDialog(QDialog):
         self.setWindowTitle(I18N.t("panel.fav_dialog_title", self._lang))
         self._lbl_title.setText(I18N.t("panel.fav_dialog_title", self._lang))
         self._lbl_subtitle.setText(I18N.t("panel.fav_dialog_subtitle", self._lang))
+        self._lbl_class_filter.setText(I18N.t("panel.fav_class_label", self._lang))
+        self._lbl_subtype_filter.setText(I18N.t("panel.fav_subtype_label", self._lang))
         self._inp_search.setPlaceholderText(I18N.t("panel.fav_search_placeholder", self._lang))
         self._btn_next_stats.setText(I18N.t("panel.fav_next_btn", self._lang))
         self._btn_close_p0.setText(I18N.t("panel.fav_close_btn", self._lang))
@@ -528,27 +624,110 @@ class FavoriteStatsDialog(QDialog):
 
     # ---- Page 0: Weapon Picker ----
 
+    def _subtype_label(self, subtype_key: str) -> str:
+        return I18N.t(f"panel.fav_subtype_{subtype_key}", self._lang)
+
+    def _weapons_matching_class(self, class_filter: str) -> List[Dict[str, Any]]:
+        favs = self._settings.favorite_weapon_stats
+        out: List[Dict[str, Any]] = []
+        for info in self._weapons_cache:
+            w_key = info["weapon_key"]
+            if class_filter == "favorites":
+                if w_key in favs:
+                    out.append(info)
+                continue
+            if info.get("legacy_saved_only"):
+                continue
+            if class_filter == "all" or info["weapon_class"] == class_filter:
+                out.append(info)
+        return out
+
     def _refresh_filter_button_labels(self) -> None:
         fav_count = len(self._settings.favorite_weapon_stats)
-        for fkey, btn in self._filter_buttons.items():
-            btn.blockSignals(True)
-            btn.setChecked(fkey == self._active_class_filter)
-            btn.blockSignals(False)
+
+        self._cmb_class.blockSignals(True)
+        self._cmb_class.clear()
+        sel_idx = 0
+        for idx, fkey in enumerate(WEAPON_CLASS_FILTERS):
             if fkey == "all":
-                btn.setText(I18N.t("panel.fav_filter_all", self._lang))
+                cnt = len(self._weapons_matching_class("all"))
+                lbl = f"{I18N.t('panel.fav_filter_all', self._lang)} ({cnt})"
             elif fkey == "favorites":
-                btn.setText(I18N.t("panel.fav_filter_saved", self._lang, count=fav_count))
+                lbl = I18N.t("panel.fav_filter_saved", self._lang, count=fav_count)
             else:
-                btn.setText(I18N.weapon_class(fkey, self._lang))
+                cnt = len(self._weapons_matching_class(fkey))
+                lbl = f"{I18N.weapon_class(fkey, self._lang)} ({cnt})"
+            self._cmb_class.addItem(lbl, fkey)
+            if fkey == self._active_class_filter:
+                sel_idx = idx
+        self._cmb_class.setCurrentIndex(sel_idx)
+        self._cmb_class.blockSignals(False)
+
+        self._btn_favorites_toggle.blockSignals(True)
+        self._btn_favorites_toggle.setText(I18N.t("panel.fav_filter_saved", self._lang, count=fav_count))
+        self._btn_favorites_toggle.setChecked(self._active_class_filter == "favorites")
+        self._btn_favorites_toggle.blockSignals(False)
+
+        self._refresh_subtype_combo()
+
+    def _refresh_subtype_combo(self) -> None:
+        pool = self._weapons_matching_class(self._active_class_filter)
+        counts: Dict[str, int] = {}
+        for info in pool:
+            for st in info.get("subtypes") or ():
+                counts[st] = counts.get(st, 0) + 1
+
+        ordered = [st for st in SUBTYPE_DISPLAY_ORDER if counts.get(st, 0) > 0]
+        for st in sorted(counts.keys()):
+            if st not in ordered:
+                ordered.append(st)
+
+        if self._active_subtype_filter != "all" and self._active_subtype_filter not in ordered:
+            self._active_subtype_filter = "all"
+
+        self._cmb_subtype.blockSignals(True)
+        self._cmb_subtype.clear()
+        self._cmb_subtype.addItem(f"{self._subtype_label('all')} ({len(pool)})", "all")
+        sel_idx = 0
+        for idx, st in enumerate(ordered, start=1):
+            self._cmb_subtype.addItem(f"{self._subtype_label(st)} ({counts[st]})", st)
+            if st == self._active_subtype_filter:
+                sel_idx = idx
+        self._cmb_subtype.setCurrentIndex(sel_idx)
+        self._cmb_subtype.setEnabled(len(ordered) > 0)
+        self._cmb_subtype.blockSignals(False)
+
+    def _on_class_combo_changed(self, idx: int) -> None:
+        fkey = self._cmb_class.itemData(idx)
+        if isinstance(fkey, str) and fkey in WEAPON_CLASS_FILTERS:
+            self._set_class_filter(fkey)
+
+    def _on_subtype_combo_changed(self, idx: int) -> None:
+        skey = self._cmb_subtype.itemData(idx)
+        if isinstance(skey, str):
+            self._set_subtype_filter(skey)
+
+    def _on_favorites_toggle_clicked(self, checked: bool) -> None:
+        self._set_class_filter("favorites" if checked else "all")
 
     def _set_class_filter(self, filter_key: str) -> None:
         if filter_key not in WEAPON_CLASS_FILTERS:
             return
         self._active_class_filter = filter_key
+        self._active_subtype_filter = "all"
         self._refresh_filter_button_labels()
         self._populate_weapon_list()
 
-    def _format_weapon_display(self, info: Dict[str, str]) -> str:
+    def _set_subtype_filter(self, subtype_key: str) -> None:
+        self._active_subtype_filter = (subtype_key or "all").strip().lower() or "all"
+        idx = self._cmb_subtype.findData(self._active_subtype_filter)
+        if idx >= 0 and self._cmb_subtype.currentIndex() != idx:
+            self._cmb_subtype.blockSignals(True)
+            self._cmb_subtype.setCurrentIndex(idx)
+            self._cmb_subtype.blockSignals(False)
+        self._populate_weapon_list()
+
+    def _format_weapon_display(self, info: Dict[str, Any]) -> str:
         zh = info["zh_name"]
         en = info["en_name"]
         if self._lang in ("zh_CN", "zh_TW"):
@@ -556,13 +735,24 @@ class FavoriteStatsDialog(QDialog):
         else:
             base = f"{en}  ({zh})" if en and en.lower() != zh.lower() else (en or zh)
         cls_txt = I18N.weapon_class(info["weapon_class"], self._lang)
+        sub_tags: List[str] = []
+        if info.get("is_companion"):
+            riven_cls = str(info.get("riven_class") or "rifle")
+            sub_tags.append(I18N.weapon_class(riven_cls, self._lang))
+            trig = str(info.get("trigger") or "")
+            if trig:
+                sub_tags.append(self._subtype_label(trig))
+        else:
+            for st in (info.get("subtypes") or ())[:2]:
+                sub_tags.append(self._subtype_label(st))
+        meta_txt = f"{cls_txt} · {' / '.join(sub_tags)}" if sub_tags else cls_txt
         fav = self._settings.favorite_weapon_stats.get(info["weapon_key"])
         if fav:
             n_pos = len(fav.get("positives") or [])
             n_neg = len(fav.get("negatives") or [])
             badge = I18N.t("panel.fav_saved_badge", self._lang, pos=n_pos, neg=n_neg)
-            return f"★  {base}   [{cls_txt}]   {badge}"
-        return f"{base}   [{cls_txt}]"
+            return f"★  {base}   [{meta_txt}]   {badge}"
+        return f"{base}   [{meta_txt}]"
 
     def _populate_weapon_list(self) -> None:
         prev_key = self._selected_weapon_key
@@ -574,13 +764,10 @@ class FavoriteStatsDialog(QDialog):
         matched_count = 0
         restore_row = -1
 
-        for info in self._weapons_cache:
+        for info in self._weapons_matching_class(self._active_class_filter):
             w_key = info["weapon_key"]
-            if self._active_class_filter == "favorites":
-                if w_key not in favs:
-                    continue
-            elif self._active_class_filter != "all":
-                if info["weapon_class"] != self._active_class_filter:
+            if self._active_subtype_filter != "all":
+                if self._active_subtype_filter not in (info.get("subtypes") or ()):
                     continue
 
             if query:
@@ -605,16 +792,25 @@ class FavoriteStatsDialog(QDialog):
         self._on_weapon_selection_changed()
 
     def _select_weapon_in_list(self, weapon_name: str) -> bool:
-        target = (weapon_name or "").strip().lower()
-        if not target:
+        raw = (weapon_name or "").strip()
+        if not raw:
             return False
+        targets = {raw.lower()}
+        for base in self._evaluator._strip_weapon_variant_name(raw):
+            targets.add(base.lower())
+        raw_entry = self._evaluator.weapons.get(raw)
+        if raw_entry and raw_entry.get("en_name"):
+            en_nm = str(raw_entry["en_name"]).strip()
+            targets.add(en_nm.lower())
+            for base_en in self._evaluator._strip_weapon_variant_name(en_nm):
+                targets.add(base_en.lower())
         for i in range(self._list_weapons.count()):
             item = self._list_weapons.item(i)
             w_key = str(item.data(Qt.ItemDataRole.UserRole) or "")
             info = self._weapons_by_key.get(w_key)
             if not info:
                 continue
-            if target in (w_key.lower(), info["zh_name"].lower(), info["en_name"].lower()):
+            if targets & {w_key.lower(), info["zh_name"].lower(), info["en_name"].lower()}:
                 self._list_weapons.setCurrentRow(i)
                 self._list_weapons.scrollToItem(item)
                 return True
@@ -678,12 +874,16 @@ class FavoriteStatsDialog(QDialog):
             checked_pos = set(saved.get("positives") or [])
             checked_neg = set(saved.get("negatives") or [])
 
-        cls = info["weapon_class"]
-        cls_label = I18N.weapon_class(cls, self._lang)
+        picker_cls = info["weapon_class"]
+        riven_cls = str(info.get("riven_class") or picker_cls)
+        if info.get("is_companion"):
+            cls_label = f"{I18N.weapon_class('companion', self._lang)} · {I18N.weapon_class(riven_cls, self._lang)}"
+        else:
+            cls_label = I18N.weapon_class(picker_cls, self._lang)
         title_name = info["zh_name"] if self._lang in ("zh_CN", "zh_TW") else (info["en_name"] or info["zh_name"])
         self._lbl_selected_weapon.setText(f"{title_name}  ·  [{cls_label}]")
 
-        pos_pool, neg_pool = self._evaluator.get_available_stats_for_class(cls)
+        pos_pool, neg_pool = self._evaluator.get_available_stats_for_class(riven_cls)
 
         self._clear_grid(self._grid_pos)
         self._clear_grid(self._grid_neg)
@@ -747,9 +947,10 @@ class FavoriteStatsDialog(QDialog):
         info = self._weapons_by_key.get(self._selected_weapon_key)
         if not info:
             return
+        riven_cls = str(info.get("riven_class") or info["weapon_class"])
         rec_pos, rec_neg, _src, _price = self._evaluator.resolve_recommendations(
             self._selected_weapon_key,
-            info["weapon_class"],
+            riven_cls,
         )
         pos_set = set(rec_pos)
         neg_set = set(rec_neg)

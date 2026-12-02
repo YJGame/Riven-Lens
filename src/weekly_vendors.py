@@ -1229,7 +1229,7 @@ def build_weekly_vendor_items(
             # 8. Nightcap (夜帽 · 福尔图纳)
             WeeklyVendorItem("nightcap_kuva", "nightcap", "夜帽", "Nightcap", "金星 · 福尔图纳", "Venus · Fortuna", "14,000 赤毒 ×3（共 42,000 赤毒）", "14,000 Kuva ×3 (42,000 total)", "75 铁离石/次", "75 Fergolyte ea", "限 3 次/周", "3 / week"),
             # 9. Aspirant Zorba (见习生佐巴 · 中继站)
-            WeeklyVendorItem("zorba_kuva", "zorba", "见习生佐巴", "Aspirant Zorba", "中继站", "Relays", "6,000 赤毒 ×7（共 42,000 赤毒）", "6,000 Kuva ×7 (42,000 total)", "500 墨髓/次", "500 Atramentum ea", "限 7 次/周", "7 / week"),
+            WeeklyVendorItem("zorba_kuva", "zorba", "见习生佐巴", "Aspirant Zorba", "中继站", "Relays", "6,000 赤毒 ×7（共 42,000 赤毒）", "6,000 Kuva ×7 (42,000 total)", "500 墨痕/次", "500 Atramentum ea", "限 7 次/周", "7 / week"),
             # 10. Hunhow (浑郝 · 庞蒂斯塔)
             WeeklyVendorItem("hunhow_kuva", "hunhow", "浑郝", "Hunhow", "庞蒂斯塔", "Pontis Tower", "17,000 赤毒 ×3（共 51,000 赤毒）", "17,000 Kuva ×3 (51,000 total)", "35 猩红天赋 + 35 翠绿天赋/次", "35 Crimson + 35 Emerald Talents ea", "限 3 次/周", "3 / week"),
         ]

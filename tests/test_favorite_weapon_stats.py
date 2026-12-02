@@ -200,6 +200,169 @@ class TestFavoriteWeaponStats(unittest.TestCase):
             dlg.close()
             panel.close()
 
+    def test_picker_removes_variants_adds_companion_category_and_subtype_dropdown(self) -> None:
+        settings = UserSettings()
+        dlg = FavoriteStatsDialog(evaluator=self.evaluator, settings=settings, lang="zh_CN")
+        try:
+            en_names = {w["en_name"] for w in dlg._weapons_cache}
+            # Shared-Riven variants MUST be removed
+            for variant in (
+                "Braton Prime",
+                "Kuva Hek",
+                "Tenet Glaxion",
+                "Coda Hema",
+                "Ignis Wraith",
+                "Opticor Vandal",
+                "Prisma Grakata",
+                "MK1-Braton",
+                "Mara Detron",
+                "Verglas Prime",
+                "Sweeper Prime",
+            ):
+                self.assertNotIn(variant, en_names)
+
+            # Standalone Riven weapons & base weapons MUST remain
+            for standalone in (
+                "Braton",
+                "Hek",
+                "Glaxion",
+                "Hema",
+                "Kuva Bramma",
+                "Tenet Envoy",
+                "Coda Bassocyst",
+                "Dakra Prime",
+                "Verglas",
+                "Sweeper",
+                "Deconstructor",
+            ):
+                self.assertIn(standalone, en_names)
+
+            # Companion weapons are grouped into the dedicated "companion" category
+            self.assertIn("冰凇", dlg._weapons_by_key)
+            self.assertEqual(dlg._weapons_by_key["冰凇"]["en_name"], "Verglas")
+            self.assertEqual(dlg._weapons_by_key["冰凇"]["weapon_class"], "companion")
+            self.assertEqual(dlg._weapons_by_key["冰凇"]["riven_class"], "rifle")
+
+            dlg._set_class_filter("companion")
+            self.assertGreaterEqual(dlg._list_weapons.count(), 17)
+            for i in range(dlg._list_weapons.count()):
+                wk = dlg._list_weapons.item(i).data(256)
+                self.assertEqual(dlg._weapons_by_key[wk]["weapon_class"], "companion")
+
+            # Companion melee subtype shows 4 melee companion weapons & legal melee stats on Page 2
+            dlg._set_subtype_filter("companion_melee")
+            self.assertEqual(dlg._list_weapons.count(), 4)
+            self.assertTrue(dlg.select_weapon_and_open_stats("分离"))
+            self.assertIn("攻击范围", dlg._pos_checkboxes)
+            self.assertNotIn("多重射击", dlg._pos_checkboxes)
+
+            # Companion rifle (Verglas / 冰凇) shows legal rifle stats on Page 2
+            dlg._back_to_weapons()
+            self.assertTrue(dlg.select_weapon_and_open_stats("冰凇"))
+            self.assertIn("多重射击", dlg._pos_checkboxes)
+            self.assertIn("变焦", dlg._neg_checkboxes)
+            self.assertNotIn("攻击范围", dlg._pos_checkboxes)
+
+            # Rifle subtype dropdown: Sniper, Auto, Semi
+            dlg._back_to_weapons()
+            dlg._set_class_filter("rifle")
+            dlg._set_subtype_filter("sniper")
+            self.assertGreaterEqual(dlg._list_weapons.count(), 8)
+            sniper_ens = {dlg._weapons_by_key[dlg._list_weapons.item(i).data(256)]["en_name"] for i in range(dlg._list_weapons.count())}
+            self.assertIn("Rubico", sniper_ens)
+            self.assertNotIn("Torid", sniper_ens)
+
+            dlg._set_subtype_filter("auto")
+            self.assertGreaterEqual(dlg._list_weapons.count(), 20)
+            for i in range(dlg._list_weapons.count()):
+                wk = dlg._list_weapons.item(i).data(256)
+                self.assertIn("auto", dlg._weapons_by_key[wk]["subtypes"])
+
+            dlg._set_subtype_filter("semi")
+            self.assertGreaterEqual(dlg._list_weapons.count(), 15)
+            for i in range(dlg._list_weapons.count()):
+                wk = dlg._list_weapons.item(i).data(256)
+                self.assertIn("semi", dlg._weapons_by_key[wk]["subtypes"])
+        finally:
+            dlg.close()
+
+    def test_base_weapon_favorite_matches_all_variants(self) -> None:
+        self.evaluator.set_user_favorite_stats(
+            {
+                "海克": {"positives": ["多重射击", "暴击伤害"], "negatives": ["变焦"]},
+                "冷冻光束步枪": {"positives": ["暴击几率", "射速"], "negatives": ["弹药最大值"]},
+                "冰凇": {"positives": ["射速", "多重射击"], "negatives": ["变焦"]},
+            }
+        )
+        for variant_name in ("海克", "赤毒·海克", "赤毒海克", "勇气 海克", "Kuva Hek"):
+            fav = self.evaluator._lookup_user_favorite_stats(variant_name)
+            self.assertIsNotNone(fav, f"Expected favorite match for {variant_name}")
+            self.assertEqual(fav["positives"], ["多重射击", "暴击伤害"])
+
+        for variant_name in ("冷冻光束步枪", "信条·冷冻光束步枪", "冷冻光束步枪 破坏者", "Tenet Glaxion"):
+            fav = self.evaluator._lookup_user_favorite_stats(variant_name)
+            self.assertIsNotNone(fav, f"Expected favorite match for {variant_name}")
+            self.assertEqual(fav["positives"], ["暴击几率", "射速"])
+
+        for variant_name in ("冰凇", "冰凇 Prime", "Verglas Prime"):
+            fav = self.evaluator._lookup_user_favorite_stats(variant_name)
+            self.assertIsNotNone(fav, f"Expected favorite match for {variant_name}")
+            self.assertEqual(fav["positives"], ["射速", "多重射击"])
+
+    def test_market_lookup_live_autocomplete_and_dropdown(self) -> None:
+        settings = UserSettings()
+        panel = RivenControlPanel(settings=settings, initial_ui_lang="zh_CN")
+        try:
+            # Completer populated with canonical weapons (no Prime/Kuva shared-variant clutter)
+            all_entries = panel._weapon_completer_model.stringList()
+            self.assertGreater(len(all_entries), 350)
+            self.assertTrue(any("托里德" in s and "Torid" in s for s in all_entries))
+            self.assertFalse(any("Braton Prime" in s for s in all_entries))
+
+            # Typing partial English or Chinese immediately matches via completer
+            panel._inp_weapon.setText("tor")
+            panel._on_weapon_input_edited("tor")
+            self.assertGreaterEqual(panel._weapon_completer.completionCount(), 1)
+
+            panel._inp_weapon.setText("托里")
+            panel._on_weapon_input_edited("托里")
+            self.assertGreaterEqual(panel._weapon_completer.completionCount(), 1)
+
+            # Submitting unique partial or display string resolves cleanly to canonical name
+            emitted = []
+            panel.wm_fetch_requested.connect(emitted.append)
+            panel._on_fetch_wm_clicked()
+            self.assertEqual(emitted[-1], "托里德")
+
+            panel._inp_weapon.setText("冰凇  (Verglas)")
+            panel._on_fetch_wm_clicked()
+            self.assertEqual(emitted[-1], "冰凇")
+
+            # Clicking dropdown button populates full list when exact weapon is already entered
+            panel._on_weapon_dropdown_clicked()
+            self.assertGreater(panel._weapon_completer.completionCount(), 350)
+        finally:
+            panel.close()
+
+    def test_german_ammo_max_stat_and_snip_loading_state(self) -> None:
+        from PyQt6.QtCore import QRect
+        from src.companion_overlays import SnipPricePopupWindow
+
+        riven = self.parser.parse(["Torid Crita-ampican", "+150% Krit. Chance", "-45% Maximale Munition"])
+        stat_names = [s.stat_name for s in riven.stats]
+        self.assertIn("弹药最大值", stat_names)
+
+        popup = SnipPricePopupWindow(lang="zh_CN")
+        try:
+            popup.show_loading(QRect(100, 100, 300, 200))
+            self.assertTrue(popup._is_loading)
+            popup.set_font_size(15)
+            self.assertTrue(popup._is_loading)
+            popup.dismiss()
+            self.assertFalse(popup._is_loading)
+        finally:
+            popup.close()
+
 
 if __name__ == "__main__":
     unittest.main()

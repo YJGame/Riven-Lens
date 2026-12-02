@@ -802,11 +802,14 @@ class SingleRivenCardWidget(QFrame):
         return False
 
     def set_wm_recommendations(self, positives: Sequence[str], negatives: Sequence[str]) -> None:
-        """Attach WM Top-10 high-price recommendations and close built-in recommendations when WM data is present."""
+        """Attach WM Top-10 high-price recommendations and close built-in recommendations when WM data is present.
+
+        User-defined custom favorite stats (`user_custom`) always retain top priority.
+        """
         self._wm_rec_pos = [str(s) for s in positives[:4] if str(s).strip()]
         self._wm_rec_neg = [str(s) for s in negatives[:2] if str(s).strip()]
         has_wm = bool(self._wm_rec_pos or self._wm_rec_neg)
-        self._rec_showing_wm = has_wm
+        self._rec_showing_wm = has_wm and self._builtin_rec_source != "user_custom"
         if self._rec_box is not None:
             if has_wm or self._builtin_rec_pos:
                 self._rec_box.show()
@@ -824,7 +827,7 @@ class SingleRivenCardWidget(QFrame):
             self._rec_rotate_timer.stop()
 
     def _on_rec_rotate_tick(self) -> None:
-        self._rec_showing_wm = bool(self._wm_rec_pos or self._wm_rec_neg)
+        self._rec_showing_wm = bool(self._wm_rec_pos or self._wm_rec_neg) and self._builtin_rec_source != "user_custom"
         if self._rec_rotate_timer.isActive():
             self._rec_rotate_timer.stop()
         self._render_rec_view()
@@ -833,7 +836,7 @@ class SingleRivenCardWidget(QFrame):
         if self._rec_header_lbl is None or self._rec_pos_lbl is None or self._rec_neg_lbl is None:
             return
         lang = self._lang
-        has_wm = bool(self._wm_rec_pos or self._wm_rec_neg)
+        has_wm = bool(self._wm_rec_pos or self._wm_rec_neg) and self._builtin_rec_source != "user_custom"
         self._rec_showing_wm = has_wm
 
         if has_wm:

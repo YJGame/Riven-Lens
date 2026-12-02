@@ -478,11 +478,19 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         OCRModelDownloadWorker,
         QThreadRetainer,
         SnipPriceWorker,
+        WMOrderVerifyWorker,
     )
     from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
     from src.ee_log_watcher import EELogRelicWatcher
     from src.region_calibrator import RegionCalibratorOverlay, ScreenSnipOverlay
     from src.relic_prices import PRIME_PRICE_STORE
+    from src.trade_helper import (
+        LOCAL_ITEM_DICT,
+        WM_ORDER_VERIFIER,
+        PriceCheckResult,
+        parse_trade_whisper,
+        translate_trade_slang,
+    )
     from src.roi_manager import (
         MODE_CHAT_RIVEN,
         MODE_PAUSED,
@@ -876,6 +884,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         "awaiting_game_focus": False,
         "ee_auto_restore_mode": None,
         "ee_auto_retry_token": 0,
+        "wm_verify_req_id": 0,
+        "wm_verify_worker": None,
+        "game_loading": False,
         "tray": None,
     }
 
@@ -1065,6 +1076,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 _restore_mode_after_ee_auto("PageExited")
 
         watcher.page_exited.connect(on_page_exited)
+        if state["game_loading"]:
+            watcher.set_hibernated(True)
         state["f9_watcher"] = watcher
         thread_retainer.track(watcher, on_finished=lambda w=watcher: _clear_worker_slot("f9_watcher", w))
         watcher.start()
@@ -1166,6 +1179,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         worker.cards_updated.connect(on_cards)
         worker.waiting_for_riven.connect(on_waiting)
         worker.failed.connect(on_fail)
+        if state["game_loading"]:
+            worker.set_hibernated(True)
         state["worker"] = worker
         thread_retainer.track(worker, on_finished=lambda w=worker: _clear_worker_slot("worker", w))
         _sync_esc_timer()
@@ -1831,6 +1846,10 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             status = res.get("status")
             if status == "updated":
                 evaluator.reload_data()
+                LOCAL_ITEM_DICT.reload()
+                control_panel.refresh_my_orders_dictionary()
+                favorite_stats_dialog.reload_weapons()
+                control_panel.refresh_weapon_completer(evaluator.list_weapons_for_picker(include_variants=False))
                 msg = I18N.t(
                     "panel.db_done_ok",
                     cur_lang,
@@ -1857,6 +1876,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     def handle_hide(source: str) -> None:
         if snip_popup.isVisible():
+            state["snip_req_id"] += 1
             snip_popup.dismiss()
         if whisper_popup.isVisible():
             whisper_popup.dismiss()
@@ -2002,25 +2022,169 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         ee_log_watcher.set_whisper_enabled(settings.whisper_popup_enabled)
         _debug_log(f"EE.log whisper popup notification updated & saved: {settings.whisper_popup_enabled}")
 
-    def handle_whisper_received(player_name: str, raw_line: str) -> None:
+    def handle_squad_popup_changed(enabled: bool) -> None:
+        settings.squad_popup_enabled = bool(enabled)
+        save_user_settings(settings)
+        ee_log_watcher.set_squad_enabled(settings.squad_popup_enabled)
+        _debug_log(f"EE.log squad/dojo notification updated & saved: {settings.squad_popup_enabled}")
+
+    def handle_wm_ign_changed(ign: str) -> None:
+        cleaned = str(ign or "").strip()
+        settings.wm_ign = cleaned
+        save_user_settings(settings)
+        ee_log_watcher.set_local_ign(cleaned)
+        WM_ORDER_VERIFIER.clear_cache()
+        _debug_log(f"WM IGN updated & saved: {cleaned!r}")
+
+    def handle_ign_detected(ign: str) -> None:
+        cleaned = str(ign or "").strip()
+        if not cleaned:
+            return
+        _debug_log(f"EE.log auto-discovered player IGN: {cleaned!r}")
+        if not settings.wm_ign:
+            settings.wm_ign = cleaned
+            save_user_settings(settings)
+            control_panel.set_wm_ign(cleaned)
+        ee_log_watcher.set_local_ign(settings.wm_ign or cleaned)
+
+    def handle_game_restarted(reason: str) -> None:
+        state["ee_auto_restore_mode"] = None
+        state["ee_auto_retry_token"] += 1
+        state["last_rendered_signature"] = None
+        if state["game_loading"]:
+            handle_loading_state_changed(False, "GameRestartReset")
+        _debug_log(f"EE.log detected Warframe restart -> session locks & state reset ({reason})")
+
+    def handle_loading_state_changed(is_loading: bool, reason: str) -> None:
+        want = bool(is_loading)
+        if want == state["game_loading"]:
+            return
+        state["game_loading"] = want
+        worker_obj = state.get("worker")
+        if worker_obj is not None and hasattr(worker_obj, "set_hibernated"):
+            worker_obj.set_hibernated(want)
+        f9_obj = state.get("f9_watcher")
+        if f9_obj is not None and hasattr(f9_obj, "set_hibernated"):
+            f9_obj.set_hibernated(want)
+        _debug_log(
+            f"EE.log loading state -> {'HIBERNATING background polling' if want else 'RESUMED'} ({reason})"
+        )
+
+    def handle_whisper_received(player_name: str, message_text: str, raw_line: str) -> None:
         if not settings.whisper_popup_enabled:
             return
-        _debug_log(f"Incoming Warframe whisper detected: player={player_name!r} | line={raw_line}")
-        whisper_popup.show_whisper(player_name)
+        _debug_log(
+            f"Incoming Warframe whisper detected: player={player_name!r} | msg={message_text[:120]!r}"
+        )
+        parsed_trade = parse_trade_whisper(message_text, dictionary=LOCAL_ITEM_DICT) if message_text else None
+        slang_notes = (
+            parsed_trade.slang_notes
+            if parsed_trade is not None
+            else (translate_trade_slang(message_text) if message_text else [])
+        )
+        price_check: Optional[PriceCheckResult] = None
+        verify_req_id = 0
+
+        if parsed_trade is not None:
+            effective_ign = (settings.wm_ign or ee_log_watcher.detected_ign or "").strip()
+            cached_check = WM_ORDER_VERIFIER.verify_cached(effective_ign, parsed_trade)
+            if cached_check is not None:
+                price_check = cached_check
+            else:
+                price_check = PriceCheckResult(
+                    status="loading",
+                    offer_platinum=parsed_trade.offer_platinum,
+                    summary_zh="⏳ 正在核对你的 WM 公开挂单...",
+                    summary_en="⏳ Checking your public WM orders...",
+                    from_cache=False,
+                )
+
+            if effective_ign and WM_ORDER_VERIFIER.should_background_refresh(effective_ign):
+                state["wm_verify_req_id"] += 1
+                verify_req_id = state["wm_verify_req_id"]
+                v_worker = WMOrderVerifyWorker(
+                    req_id=verify_req_id,
+                    ign=effective_ign,
+                    trade=parsed_trade,
+                    verifier=WM_ORDER_VERIFIER,
+                    force_refresh=True,
+                )
+
+                def _on_wm_verified(rid: int, res_obj: object) -> None:
+                    if rid != state["wm_verify_req_id"]:
+                        return
+                    whisper_popup.update_price_check(rid, res_obj)
+
+                v_worker.verified.connect(_on_wm_verified)
+                state["wm_verify_worker"] = v_worker
+                thread_retainer.track(
+                    v_worker,
+                    on_finished=lambda w=v_worker: _clear_worker_slot("wm_verify_worker", w),
+                )
+                v_worker.start()
+
+        whisper_popup.show_whisper(
+            player_name,
+            raw_message=message_text,
+            parsed_trade=parsed_trade,
+            price_check=price_check,
+            slang_notes=slang_notes,
+            verify_request_id=verify_req_id,
+        )
         _sync_esc_timer()
         if state["tray"] is not None and not focus_watcher.is_warframe_focused():
             is_zh = state["active_lang"] in ("zh_CN", "zh_TW")
             title = "💬 收到 Warframe 私聊" if is_zh else "💬 Warframe Whisper"
-            body = (
-                f"玩家 {player_name} 向你发起了私聊（已在右下角弹窗提供快捷复制）"
-                if is_zh
-                else f"{player_name} whispered you in Warframe."
-            )
+            if parsed_trade is not None:
+                item_disp = (parsed_trade.item_name_zh or parsed_trade.item_name_en) if is_zh else parsed_trade.item_name_en
+                act = ("求购" if parsed_trade.direction == "buy" else "出售") if is_zh else parsed_trade.direction.upper()
+                body = f"{player_name} {act} {item_disp} ({parsed_trade.offer_platinum}p)"
+            else:
+                body = (
+                    f"玩家 {player_name} 向你发起了私聊（已在右下角弹窗提供快捷复制）"
+                    if is_zh
+                    else f"{player_name} whispered you in Warframe."
+                )
             state["tray"].show_message(title, body, duration_ms=5000)
+
+    def handle_squad_event_received(kind: str, player_name: str, raw_line: str) -> None:
+        if not settings.squad_popup_enabled:
+            return
+        _debug_log(f"EE.log squad/dojo event: kind={kind} | player={player_name!r} | line={raw_line}")
+        whisper_popup.show_squad_event(kind, player_name)
+        _sync_esc_timer()
+        if state["tray"] is not None and not focus_watcher.is_warframe_focused():
+            is_zh = state["active_lang"] in ("zh_CN", "zh_TW")
+            if kind == "invite_received":
+                title = "🤝 收到组队邀请" if is_zh else "🤝 Squad Invite"
+                body = f"{player_name} 向你发送了组队邀请" if is_zh else f"{player_name} invited you to a squad."
+            elif kind == "dojo_joined":
+                title = "⛩ 访客进入道场" if is_zh else "⛩ Visitor in Dojo"
+                body = f"{player_name} 已进入你的道场" if is_zh else f"{player_name} entered your Dojo."
+            else:
+                title = "👥 玩家加入小队" if is_zh else "👥 Joined Squad"
+                body = f"{player_name} 已加入你的当前小队" if is_zh else f"{player_name} joined your squad."
+            state["tray"].show_message(title, body, duration_ms=4500)
 
     def handle_whisper_test() -> None:
         sample_name = "TennoTrader"
-        whisper_popup.show_whisper(sample_name)
+        sample_msg = 'Hi! I want to buy: "Glaive Prime Blueprint" for 25 platinum. (warframe.market) inv'
+        parsed_sample = parse_trade_whisper(sample_msg, dictionary=LOCAL_ITEM_DICT)
+        sample_check = PriceCheckResult(
+            status="mismatch",
+            offer_platinum=25,
+            listed_platinum=45,
+            diff_platinum=-20,
+            summary_zh="⚠️ 疑似改价！对方出价 25p，你的挂单为 45p（少 20p）",
+            summary_en="⚠️ Price altered! Offered 25p vs your 45p (-20p)",
+            from_cache=True,
+        )
+        whisper_popup.show_whisper(
+            sample_name,
+            raw_message=sample_msg,
+            parsed_trade=parsed_sample,
+            price_check=sample_check,
+        )
         _sync_esc_timer()
         _debug_log("Whisper popup test preview triggered from Control Panel.")
 
@@ -2037,6 +2201,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         except Exception as exc:
             _debug_log(f"Snip fullscreen capture failed: {exc!r}")
             snip_popup.show_error(str(exc))
+            _sync_esc_timer()
             return
 
         snipper = ScreenSnipOverlay(full_bgr, lang=state["active_lang"])
@@ -2463,11 +2628,27 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.relic_auto_delay_changed.connect(handle_relic_auto_delay_changed)
     control_panel.ee_log_path_changed.connect(handle_ee_log_path_changed)
     control_panel.whisper_popup_changed.connect(handle_whisper_popup_changed)
+    control_panel.squad_popup_changed.connect(handle_squad_popup_changed)
+    control_panel.wm_ign_changed.connect(handle_wm_ign_changed)
     control_panel.whisper_test_requested.connect(handle_whisper_test)
     ee_log_watcher.relic_screen_triggered.connect(handle_ee_log_relic_triggered)
-    ee_log_watcher.whisper_received.connect(handle_whisper_received)
+    ee_log_watcher.whisper_message_received.connect(handle_whisper_received)
+    ee_log_watcher.squad_event_received.connect(handle_squad_event_received)
+    ee_log_watcher.ign_detected.connect(handle_ign_detected)
+    ee_log_watcher.game_restarted.connect(handle_game_restarted)
+    ee_log_watcher.loading_state_changed.connect(handle_loading_state_changed)
+    probed_ign = ee_log_watcher.probe_current_ign()
+    if settings.wm_ign:
+        ee_log_watcher.set_local_ign(settings.wm_ign)
+    elif probed_ign:
+        settings.wm_ign = probed_ign
+        control_panel.set_wm_ign(probed_ign)
+        ee_log_watcher.set_local_ign(probed_ign)
+        _debug_log(f"Auto-discovered IGN from EE.log startup head: {probed_ign!r}")
     ee_log_watcher.set_enabled(settings.ee_log_relic_auto_enabled)
     ee_log_watcher.set_whisper_enabled(settings.whisper_popup_enabled)
+    ee_log_watcher.set_squad_enabled(settings.squad_popup_enabled)
+    ee_log_watcher.set_state_machine_enabled(True)
     window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
     control_panel.audio_cue_changed.connect(handle_audio_cue_changed)
     control_panel.audio_test_requested.connect(handle_audio_test)
@@ -2525,6 +2706,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         ee_log_watcher.set_log_path(settings.ee_log_custom_path)
         ee_log_watcher.set_enabled(settings.ee_log_relic_auto_enabled)
         ee_log_watcher.set_whisper_enabled(settings.whisper_popup_enabled)
+        ee_log_watcher.set_squad_enabled(settings.squad_popup_enabled)
+        ee_log_watcher.set_local_ign(settings.wm_ign)
         window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
         _apply_pending_overlay_theme()
         control_panel.set_export_feedback(I18N.t("panel.factory_reset_done", state["active_lang"]), is_error=False)
@@ -2610,6 +2793,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 if hide_is_esc:
                     handle_hide("Win32 GetAsyncKeyState")
                 elif snip_popup.isVisible():
+                    state["snip_req_id"] += 1
                     snip_popup.dismiss()
                     _sync_esc_timer()
             elif not esc_down:

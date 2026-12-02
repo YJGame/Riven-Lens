@@ -498,7 +498,7 @@ class ScreenCapturer:
                     f"Monitor index {idx} out of range (available: 0..{len(mons) - 1})."
                 )
             return mons[idx].to_dict()
-        with mss.mss() as sct:
+        with mss.MSS() as sct:
             if idx < 0 or idx >= len(sct.monitors):
                 raise ValueError(
                     f"Monitor index {idx} out of range (available: 0..{len(sct.monitors) - 1})."
@@ -569,7 +569,7 @@ class ScreenCapturer:
                 "capture_height": int(bgr.shape[0]),
             }
         try:
-            with mss.mss() as sct:
+            with mss.MSS() as sct:
                 if idx < 0 or idx >= len(sct.monitors):
                     raise ValueError(
                         f"Monitor index {idx} out of range (available: 0..{len(sct.monitors) - 1})."
@@ -652,7 +652,7 @@ class ScreenCapturer:
         if self._use_macos_screencapture_directly():
             return self._capture_mode_regions_via_macos_cli(mode_name, mgr, idx)
         try:
-            with mss.mss() as sct:
+            with mss.MSS() as sct:
                 if idx < 0 or idx >= len(sct.monitors):
                     raise ValueError(
                         f"Monitor index {idx} out of range (available: 0..{len(sct.monitors) - 1})."
@@ -733,7 +733,7 @@ class ScreenCapturer:
                 "capture_height": cap_h,
             }
             return bgr, meta
-        with mss.mss() as sct:
+        with mss.MSS() as sct:
             if idx < 0 or idx >= len(sct.monitors):
                 raise ValueError(
                     f"Monitor index {idx} out of range (available: 0..{len(sct.monitors) - 1})."

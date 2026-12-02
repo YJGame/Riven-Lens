@@ -32,6 +32,7 @@ WFCD_RELICS_URLS = (
     "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Relics.json",
 )
 DEFAULT_PRIME_PRICES_FILENAME = "prime_prices.json"
+DEFAULT_WM_ITEMS_DICT_FILENAME = "wm_items_dict.json"
 HTTP_TIMEOUT_SEC = 16
 
 # Common Void Relic UI chrome text that is NOT a reward name
@@ -100,6 +101,58 @@ _PART_SUFFIX_KEYWORDS = (
 
 def get_prime_prices_path() -> Path:
     return get_data_dir() / DEFAULT_PRIME_PRICES_FILENAME
+
+
+def get_wm_items_dict_path() -> Path:
+    return get_data_dir() / DEFAULT_WM_ITEMS_DICT_FILENAME
+
+
+def save_wm_items_dict_from_v2(
+    v2_items: Sequence[Dict[str, Any]],
+    target_path: Optional[str | Path] = None,
+) -> int:
+    """Persist compact full Warframe.market ZH/EN item dictionary from `/v2/items` payload.
+
+    Each item stores `[item_id, slug, en_name, zh_name]` (plus optional 5th integer `max_rank`
+    for Mods / Arcanes) for sub-millisecond local lookup during whisper translation, WM public
+    order price verification, and the My Orders dashboard.
+    """
+    rows: List[List[Any]] = []
+    seen: set[str] = set()
+    for item in v2_items:
+        if not isinstance(item, dict):
+            continue
+        slug = str(item.get("slug") or "").strip().lower()
+        if not slug or slug in seen:
+            continue
+        iid = str(item.get("id") or "").strip()
+        i18n = item.get("i18n") or {}
+        en_name = str((i18n.get("en") or {}).get("name") or "").strip()
+        zh_name = str((i18n.get("zh-hans") or {}).get("name") or "").strip()
+        if not en_name and not zh_name:
+            continue
+        seen.add(slug)
+        raw_max_rank = item.get("maxRank")
+        row: List[Any] = [iid, slug, en_name or zh_name, zh_name or en_name]
+        if isinstance(raw_max_rank, (int, float)) and not isinstance(raw_max_rank, bool) and int(raw_max_rank) > 0:
+            row.append(int(raw_max_rank))
+        rows.append(row)
+    if not rows:
+        return 0
+    rows.sort(key=lambda r: str(r[1]))
+    dest = Path(target_path) if target_path else get_wm_items_dict_path()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": 2,
+        "updated_at_iso": datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": WM_V2_ITEMS_URL,
+        "item_count": len(rows),
+        "items": rows,
+    }
+    tmp = dest.with_suffix(dest.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    tmp.replace(dest)
+    return len(rows)
 
 
 def _normalize_key(text: str) -> str:
@@ -469,15 +522,20 @@ def split_ocr_boxes_into_relic_columns(
 
 
 def _http_get_json(url: str, timeout: int = HTTP_TIMEOUT_SEC) -> Any:
-    headers = {
-        "Accept": "application/json",
-        "Platform": "pc",
-        "Language": "zh-hans",
-        "User-Agent": "WarframeRivenOverlay/2.3",
-    }
+    from src.wm_rate_limit import WM_GLOBAL_RATE_LIMITER, build_wm_headers, is_warframe_market_url
+
+    is_wm = is_warframe_market_url(url)
+    if is_wm and not WM_GLOBAL_RATE_LIMITER.acquire():
+        raise urllib.error.HTTPError(url, 429, "WM rate-limit cooldown", hdrs=None, fp=None)  # type: ignore[arg-type]
+    headers = build_wm_headers(language="zh-hans", platform="pc")
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if is_wm and exc.code == 429:
+            WM_GLOBAL_RATE_LIMITER.mark_rate_limited()
+        raise
 
 
 def build_vaulted_part_map_from_relics(relics_data: Sequence[Dict[str, Any]]) -> Dict[str, bool]:
@@ -695,6 +753,13 @@ class PrimePriceStore:
         try:
             items_resp = _http_get_json(WM_V2_ITEMS_URL, timeout=timeout)
             v2_items = items_resp.get("data", []) if isinstance(items_resp, dict) else []
+            try:
+                save_wm_items_dict_from_v2(
+                    v2_items,
+                    target_path=self.cache_path.parent / DEFAULT_WM_ITEMS_DICT_FILENAME,
+                )
+            except Exception:
+                pass
             time.sleep(0.25)
             duc_resp = _http_get_json(WM_V1_DUCATS_URL, timeout=timeout)
             duc_payload = duc_resp.get("payload", {}) if isinstance(duc_resp, dict) else {}

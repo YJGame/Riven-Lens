@@ -8,7 +8,7 @@ import urllib.request
 from typing import Any, Callable, Optional, Sequence, Tuple
 
 # Update this date (and repo root `version.json`) whenever code changes are released.
-APP_BUILD_DATE = "2026-12-01"
+APP_BUILD_DATE = "2026-12-02"
 DEFAULT_RELEASE_URL = "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0"
 
 # Ordered China-friendly CDN -> GitHub raw -> GitHub Release API fallback chain

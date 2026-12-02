@@ -18,12 +18,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QStringListModel, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QMoveEvent, QPixmap, QResizeEvent, QShowEvent, QWheelEvent
 from PyQt6.QtWidgets import (
     QCheckBox,
     QColorDialog,
     QComboBox,
+    QCompleter,
     QFileDialog,
     QFormLayout,
     QFrame,
@@ -86,6 +87,7 @@ from src.settings_manager import (
 from src.tray_manager import load_app_icon
 from src.version_info import APP_BUILD_DATE, DEFAULT_RELEASE_URL, is_newer_build_date
 from src.arbitration_tab import ArbitrationTabWidget
+from src.my_orders_tab import MyOrdersTabWidget
 from src.user_manual_dialog import UserManualTabWidget
 from src.wm_client import WMMarketReport
 from src.worldstate_tab import WorldstateTabWidget
@@ -245,6 +247,8 @@ class RivenControlPanel(QWidget):
     relic_auto_delay_changed = pyqtSignal(int)
     ee_log_path_changed = pyqtSignal(str)
     whisper_popup_changed = pyqtSignal(bool)
+    squad_popup_changed = pyqtSignal(bool)
+    wm_ign_changed = pyqtSignal(str)
     whisper_test_requested = pyqtSignal()
     audio_cue_changed = pyqtSignal(bool)
     audio_test_requested = pyqtSignal()
@@ -306,6 +310,7 @@ class RivenControlPanel(QWidget):
         self._apply_stylesheet()
         self.sync_from_settings(settings)
         self.refresh_db_timestamp()
+        self.refresh_weapon_completer()
         self.retranslate_ui(initial_ui_lang)
         self._apply_initial_geometry(settings.panel_geometry)
 
@@ -320,6 +325,8 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.set_font_size(self._font_px)
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_font_size(self._font_px)
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_font_size(self._font_px)
 
@@ -621,6 +628,8 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.set_theme_colors(colors)
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_theme_colors(colors)
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.set_theme_colors(colors)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_theme_colors(colors)
 
@@ -654,6 +663,36 @@ class RivenControlPanel(QWidget):
             self._sep_pref_1.setStyleSheet(f"background-color: {border_dim}; max-height: 1px; margin: 4px 0;")
         if hasattr(self, "_lbl_db_info"):
             self._lbl_db_info.setStyleSheet(f"color: {muted_text};")
+        if hasattr(self, "_weapon_completer"):
+            popup = self._weapon_completer.popup()
+            if popup is not None:
+                popup.setStyleSheet(
+                    f"""
+                    QAbstractItemView {{
+                        background-color: {surface};
+                        color: {text};
+                        border: 1.5px solid {border};
+                        border-radius: 6px;
+                        padding: 4px;
+                        font-family: "Microsoft YaHei UI", "Segoe UI";
+                        font-size: {f13}px;
+                        outline: none;
+                    }}
+                    QAbstractItemView::item {{
+                        padding: 5px 10px;
+                        border-radius: 4px;
+                    }}
+                    QAbstractItemView::item:hover {{
+                        background-color: {sec_hover};
+                        color: {text};
+                    }}
+                    QAbstractItemView::item:selected {{
+                        background-color: {btn_bg};
+                        color: {btn_fg};
+                        font-weight: bold;
+                    }}
+                    """
+                )
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
@@ -811,6 +850,17 @@ class RivenControlPanel(QWidget):
             parent=self,
         )
 
+        self._my_orders_tab = MyOrdersTabWidget(
+            initial_lang=self._ui_lang,
+            theme_colors=self._theme_colors,
+            initial_ign=self._settings.wm_ign,
+            font_px=self._font_px,
+            parent=self,
+        )
+        self._my_orders_tab.open_url_requested.connect(self.open_release_page_requested.emit)
+        self._my_orders_tab.wm_ign_changed.connect(self._on_my_orders_ign_changed)
+        self._my_orders_tab.jump_to_settings_requested.connect(self._focus_wm_ign_in_settings)
+
         self._manual_tab = UserManualTabWidget(
             settings=self._settings,
             lang=self._ui_lang,
@@ -821,12 +871,14 @@ class RivenControlPanel(QWidget):
             "settings": self._scroll_area,
             "worldstate": self._worldstate_tab,
             "arbitration": self._arbitration_tab,
+            "my_orders": self._my_orders_tab,
             "manual": self._manual_tab,
         }
         self._main_tab_i18n_keys: dict[str, str] = {
             "settings": "panel.tab_settings",
             "worldstate": "panel.tab_worldstate",
             "arbitration": "panel.tab_arbitration",
+            "my_orders": "panel.tab_my_orders",
             "manual": "panel.tab_manual",
         }
         for tab_key in normalize_tab_order(self._settings.main_tab_order, DEFAULT_MAIN_TAB_ORDER):
@@ -927,10 +979,29 @@ class RivenControlPanel(QWidget):
         data_lay.setSpacing(10)
 
         wm_row = QHBoxLayout()
-        wm_row.setSpacing(8)
+        wm_row.setSpacing(6)
         self._inp_weapon = QLineEdit()
+        self._inp_weapon.setClearButtonEnabled(True)
+        self._weapon_candidates_raw: list[tuple[str, str, str]] = []
+        self._weapon_display_to_clean: dict[str, str] = {}
+        self._weapon_completer_model = QStringListModel(self)
+        self._weapon_completer = QCompleter(self._weapon_completer_model, self)
+        self._weapon_completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self._weapon_completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        self._weapon_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self._weapon_completer.setMaxVisibleItems(12)
+        self._weapon_completer.activated[str].connect(self._on_weapon_completer_activated)
+        self._inp_weapon.setCompleter(self._weapon_completer)
+        self._inp_weapon.textEdited.connect(self._on_weapon_input_edited)
         self._inp_weapon.returnPressed.connect(self._on_fetch_wm_clicked)
         wm_row.addWidget(self._inp_weapon, stretch=1)
+
+        self._btn_weapon_dropdown = QPushButton("▾")
+        self._btn_weapon_dropdown.setObjectName("SecondaryBtn")
+        self._btn_weapon_dropdown.setFixedWidth(34)
+        self._btn_weapon_dropdown.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_weapon_dropdown.clicked.connect(self._on_weapon_dropdown_clicked)
+        wm_row.addWidget(self._btn_weapon_dropdown)
 
         self._btn_fetch_wm = QPushButton("")
         self._btn_fetch_wm.setObjectName("AccentBtn")
@@ -1167,6 +1238,24 @@ class RivenControlPanel(QWidget):
         whisper_row.addWidget(self._btn_whisper_test)
         pref_lay.addLayout(whisper_row)
 
+        # Read-only EE.log Squad Invite & Join / Dojo alert checkbox
+        self._chk_squad_popup = QCheckBox("")
+        self._chk_squad_popup.toggled.connect(self._on_squad_popup_toggled)
+        pref_lay.addWidget(self._chk_squad_popup)
+
+        # Optional player IGN (WM username) for read-only public WM anti-tamper price check
+        ign_row = QHBoxLayout()
+        ign_row.setSpacing(8)
+        self._lbl_wm_ign = QLabel("")
+        self._lbl_wm_ign.setObjectName("PanelMeta12")
+        ign_row.addWidget(self._lbl_wm_ign)
+
+        self._inp_wm_ign = QLineEdit("")
+        self._inp_wm_ign.setClearButtonEnabled(True)
+        self._inp_wm_ign.editingFinished.connect(self._on_wm_ign_editing_finished)
+        ign_row.addWidget(self._inp_wm_ign, stretch=1)
+        pref_lay.addLayout(ign_row)
+
         # Font size slider + spinbox row (10px ~ 24px, default 13px; wheel ignored so scrolling never changes font)
         font_row = QHBoxLayout()
         font_row.setSpacing(10)
@@ -1314,6 +1403,14 @@ class RivenControlPanel(QWidget):
         self._chk_whisper_popup.setChecked(bool(settings.whisper_popup_enabled))
         self._chk_whisper_popup.blockSignals(False)
 
+        self._chk_squad_popup.blockSignals(True)
+        self._chk_squad_popup.setChecked(bool(settings.squad_popup_enabled))
+        self._chk_squad_popup.blockSignals(False)
+
+        self._inp_wm_ign.blockSignals(True)
+        self._inp_wm_ign.setText(str(settings.wm_ign or "").strip())
+        self._inp_wm_ign.blockSignals(False)
+
         self._chk_audio_cue.blockSignals(True)
         self._chk_audio_cue.setChecked(settings.audio_cue_enabled)
         self._chk_audio_cue.blockSignals(False)
@@ -1341,6 +1438,9 @@ class RivenControlPanel(QWidget):
             )
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_font_size(self._font_px)
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.set_font_size(self._font_px)
+            self._my_orders_tab.set_ign(settings.wm_ign)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_font_size(self._font_px)
             self._manual_tab.refresh_hotkeys(
@@ -1656,6 +1756,8 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.set_language(lang)
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_language(lang)
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.set_language(lang)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_language(lang)
 
@@ -1680,6 +1782,8 @@ class RivenControlPanel(QWidget):
 
         self._grp_data.setTitle(I18N.t("panel.sec_data", lang))
         self._inp_weapon.setPlaceholderText(I18N.t("panel.wm_input_placeholder", lang))
+        self._btn_weapon_dropdown.setToolTip(I18N.t("panel.wm_dropdown_tooltip", lang))
+        self._rebuild_weapon_completer_strings()
         self._btn_fetch_wm.setText(I18N.t("panel.wm_fetch_btn", lang))
         self._btn_open_wm_browser.setText(I18N.t("panel.wm_open_browser_btn", lang))
         self.refresh_favorite_stats_count()
@@ -1729,6 +1833,12 @@ class RivenControlPanel(QWidget):
         self._chk_whisper_popup.setText(I18N.t("panel.whisper_popup_chk", lang))
         self._chk_whisper_popup.setToolTip(I18N.t("panel.whisper_popup_tip", lang))
         self._btn_whisper_test.setText(I18N.t("panel.whisper_test_btn", lang))
+        self._chk_squad_popup.setText(I18N.t("panel.squad_popup_chk", lang))
+        self._chk_squad_popup.setToolTip(I18N.t("panel.squad_popup_tip", lang))
+        self._lbl_wm_ign.setText(I18N.t("panel.wm_ign_label", lang))
+        self._lbl_wm_ign.setToolTip(I18N.t("panel.wm_ign_tip", lang))
+        self._inp_wm_ign.setPlaceholderText(I18N.t("panel.wm_ign_placeholder", lang))
+        self._inp_wm_ign.setToolTip(I18N.t("panel.wm_ign_tip", lang))
         self._chk_audio_cue.setText(I18N.t("panel.audio_cue_chk", lang))
         self._btn_audio_test.setText(I18N.t("panel.audio_test_btn", lang))
         self._btn_replace_sound.setText(I18N.t("panel.audio_replace_btn", lang))
@@ -1942,6 +2052,11 @@ class RivenControlPanel(QWidget):
                 self._arbitration_tab.activate_tab()
             else:
                 self._arbitration_tab.deactivate_tab()
+        if hasattr(self, "_my_orders_tab"):
+            if cur_w is self._my_orders_tab:
+                self._my_orders_tab.activate_tab()
+            else:
+                self._my_orders_tab.deactivate_tab()
 
     def _on_worldstate_prefs_changed(self, mirror_url: str, fissure_filters: dict) -> None:
         self._settings.worldstate_mirror_url = str(mirror_url or "").strip()
@@ -1979,6 +2094,28 @@ class RivenControlPanel(QWidget):
                 self._worldstate_tab.activate_tab()
             elif hasattr(self, "_arbitration_tab") and cur_w is self._arbitration_tab:
                 self._arbitration_tab.activate_tab()
+            elif hasattr(self, "_my_orders_tab") and cur_w is self._my_orders_tab:
+                self._my_orders_tab.activate_tab()
+
+    def changeEvent(self, event: QEvent) -> None:  # noqa: N802
+        """Pause background tab polling/queues when the panel is minimized; resume on restore."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            if self.isMinimized():
+                if hasattr(self, "_worldstate_tab"):
+                    self._worldstate_tab.deactivate_tab()
+                if hasattr(self, "_arbitration_tab"):
+                    self._arbitration_tab.deactivate_tab()
+                if hasattr(self, "_my_orders_tab"):
+                    self._my_orders_tab.deactivate_tab()
+            elif self.isVisible() and hasattr(self, "_main_tabs"):
+                cur_w = self._main_tabs.currentWidget()
+                if hasattr(self, "_worldstate_tab") and cur_w is self._worldstate_tab:
+                    self._worldstate_tab.activate_tab()
+                elif hasattr(self, "_arbitration_tab") and cur_w is self._arbitration_tab:
+                    self._arbitration_tab.activate_tab()
+                elif hasattr(self, "_my_orders_tab") and cur_w is self._my_orders_tab:
+                    self._my_orders_tab.activate_tab()
 
     def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
         super().hideEvent(event)
@@ -1986,6 +2123,8 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.deactivate_tab()
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.deactivate_tab()
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.deactivate_tab()
 
     def shutdown(self) -> None:
         """Stop all background timers and detach/wait child workers cleanly before app exit."""
@@ -1995,6 +2134,8 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.shutdown()
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.shutdown()
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.shutdown()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Hide to system tray, save current window size/position, and re-lock overlay click-through."""
@@ -2002,6 +2143,8 @@ class RivenControlPanel(QWidget):
             self._worldstate_tab.deactivate_tab()
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.deactivate_tab()
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.deactivate_tab()
         if self._geo_save_timer.isActive():
             self._geo_save_timer.stop()
         if self._geometry_tracking_ready:
@@ -2071,13 +2214,160 @@ class RivenControlPanel(QWidget):
         self.hotkeys_all_apply_requested.emit("F8", "F9", "ESC", DEFAULT_OPEN_PANEL_HOTKEY)
         self.hotkeys_five_apply_requested.emit("F8", "F9", "ESC", DEFAULT_OPEN_PANEL_HOTKEY, DEFAULT_SNIP_PRICE_HOTKEY)
 
+    def refresh_weapon_completer(self, weapons: Optional[list[dict]] = None) -> None:
+        """Load or refresh canonical weapon candidates for live matching & dropdown in Market Lookup."""
+        raw_list: list[tuple[str, str, str]] = []
+        seen_en: set[str] = set()
+        if isinstance(weapons, list) and weapons:
+            for item in weapons:
+                zh = str(item.get("zh_name") or item.get("weapon_key") or "").strip()
+                en = str(item.get("en_name") or "").strip()
+                slug = str(item.get("slug") or "").strip()
+                if not zh and not en:
+                    continue
+                if en:
+                    en_low = en.lower()
+                    if en_low in seen_en:
+                        continue
+                    seen_en.add(en_low)
+                raw_list.append((zh or en, en, slug))
+        else:
+            db_path = get_data_dir() / "weapons_riven.json"
+            if db_path.is_file():
+                try:
+                    payload = json.loads(db_path.read_text(encoding="utf-8"))
+                    w_map = payload.get("weapons") or {}
+                    if isinstance(w_map, dict):
+                        for zh_k, meta in w_map.items():
+                            if not isinstance(meta, dict):
+                                continue
+                            is_canon = meta.get("is_canonical_riven")
+                            en = str(meta.get("en_name") or "").strip()
+                            if is_canon is False:
+                                continue
+                            if is_canon is None:
+                                if not en or meta.get("wfm_disposition") is None:
+                                    continue
+                            zh = str(zh_k or "").strip()
+                            if not zh:
+                                continue
+                            if en:
+                                en_low = en.lower()
+                                if en_low in seen_en:
+                                    continue
+                                seen_en.add(en_low)
+                            raw_list.append((zh, en, str(meta.get("slug") or "").strip()))
+                except Exception:
+                    pass
+        raw_list.sort(key=lambda t: (t[1].lower() or t[0].lower(), t[0]))
+        self._weapon_candidates_raw = raw_list
+        self._rebuild_weapon_completer_strings()
+
+    def _rebuild_weapon_completer_strings(self) -> None:
+        if not hasattr(self, "_weapon_completer_model"):
+            return
+        use_zh = self._ui_lang in ("zh_CN", "zh_TW")
+        entries: list[str] = []
+        mapping: dict[str, str] = {}
+        for zh, en, _slug in self._weapon_candidates_raw:
+            if use_zh:
+                disp = f"{zh}  ({en})" if en and en.lower() != zh.lower() else zh
+                clean = zh
+            else:
+                disp = f"{en}  ({zh})" if en and en.lower() != zh.lower() else (en or zh)
+                clean = en or zh
+            entries.append(disp)
+            mapping[disp] = clean
+        self._weapon_display_to_clean = mapping
+        self._weapon_completer_model.setStringList(entries)
+
+    def _resolve_clean_weapon_text(self, text: str) -> str:
+        raw = (text or "").strip()
+        if not raw:
+            return ""
+        if raw in self._weapon_display_to_clean:
+            return self._weapon_display_to_clean[raw]
+        if "  (" in raw and raw.endswith(")"):
+            return raw.split("  (", 1)[0].strip()
+        return raw
+
+    def _resolve_submit_weapon_text(self) -> str:
+        raw = self._resolve_clean_weapon_text(self._inp_weapon.text())
+        if not raw:
+            return ""
+        low = raw.lower()
+        # Keep exact match (zh or en) untouched
+        for zh, en, _slug in self._weapon_candidates_raw:
+            if low in (zh.lower(), en.lower()):
+                return raw
+        # Check if partial input matches a canonical weapon cleanly (prefer prefix match first)
+        use_zh = self._ui_lang in ("zh_CN", "zh_TW")
+        prefix_matches: list[str] = []
+        substr_matches: list[str] = []
+        for zh, en, _slug in self._weapon_candidates_raw:
+            zl = zh.lower()
+            el = en.lower()
+            target = zh if use_zh else (en or zh)
+            if zl.startswith(low) or (el and el.startswith(low)):
+                prefix_matches.append(target)
+            elif low in zl or (el and low in el):
+                substr_matches.append(target)
+        if len(prefix_matches) == 1:
+            return prefix_matches[0]
+        if not prefix_matches and len(substr_matches) == 1:
+            return substr_matches[0]
+        return raw
+
+    def _on_weapon_input_edited(self, text: str) -> None:
+        q = (text or "").strip()
+        self._weapon_completer.setCompletionPrefix(q)
+        popup = self._weapon_completer.popup()
+        if not q:
+            if popup is not None:
+                popup.hide()
+            return
+        if self._weapon_completer.completionCount() > 0:
+            self._weapon_completer.complete()
+        elif popup is not None:
+            popup.hide()
+
+    def _on_weapon_dropdown_clicked(self) -> None:
+        popup = self._weapon_completer.popup()
+        if popup is not None and popup.isVisible():
+            popup.hide()
+            return
+        self._inp_weapon.setFocus()
+        cur = self._resolve_clean_weapon_text(self._inp_weapon.text())
+        low = cur.lower()
+        is_exact = any(low in (zh.lower(), en.lower()) for zh, en, _ in self._weapon_candidates_raw) if low else False
+        prefix = "" if (not cur or is_exact) else cur
+        self._weapon_completer.setCompletionPrefix(prefix)
+        if self._weapon_completer.completionCount() == 0 and prefix:
+            self._weapon_completer.setCompletionPrefix("")
+        self._weapon_completer.complete()
+
+    def _on_weapon_completer_activated(self, display_text: str) -> None:
+        clean = self._resolve_clean_weapon_text(display_text)
+        if clean:
+            QTimer.singleShot(0, lambda c=clean: self._inp_weapon.setText(c))
+
     def _on_fetch_wm_clicked(self) -> None:
         if self._wm_busy:
             return
-        self.wm_fetch_requested.emit(self._inp_weapon.text().strip())
+        popup = self._weapon_completer.popup()
+        if popup is not None and popup.isVisible():
+            popup.hide()
+        weapon_q = self._resolve_submit_weapon_text()
+        if weapon_q and weapon_q != self._inp_weapon.text().strip():
+            self._inp_weapon.setText(weapon_q)
+        self.wm_fetch_requested.emit(weapon_q)
 
     def _on_open_wm_browser_clicked(self) -> None:
-        self.open_wm_browser_requested.emit(self._inp_weapon.text().strip())
+        popup = self._weapon_completer.popup()
+        if popup is not None and popup.isVisible():
+            popup.hide()
+        weapon_q = self._resolve_submit_weapon_text()
+        self.open_wm_browser_requested.emit(weapon_q)
 
     def _on_drag_unlock_toggled(self, checked: bool) -> None:
         self._update_drag_button_text()
@@ -2138,6 +2428,55 @@ class RivenControlPanel(QWidget):
         enabled = bool(checked)
         self._settings.whisper_popup_enabled = enabled
         self.whisper_popup_changed.emit(enabled)
+
+    def _on_squad_popup_toggled(self, checked: bool) -> None:
+        enabled = bool(checked)
+        self._settings.squad_popup_enabled = enabled
+        self.squad_popup_changed.emit(enabled)
+
+    def _on_wm_ign_editing_finished(self) -> None:
+        cleaned = self._inp_wm_ign.text().strip()
+        if cleaned == str(self._settings.wm_ign or "").strip():
+            return
+        self._settings.wm_ign = cleaned
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.set_ign(cleaned, auto_refresh_if_active=True)
+        self.wm_ign_changed.emit(cleaned)
+
+    def _on_my_orders_ign_changed(self, ign: str) -> None:
+        cleaned = str(ign or "").strip()
+        if cleaned == str(self._settings.wm_ign or "").strip():
+            return
+        self._settings.wm_ign = cleaned
+        self._inp_wm_ign.blockSignals(True)
+        self._inp_wm_ign.setText(cleaned)
+        self._inp_wm_ign.blockSignals(False)
+        self.wm_ign_changed.emit(cleaned)
+
+    def _focus_wm_ign_in_settings(self) -> None:
+        if hasattr(self, "_main_tabs") and hasattr(self, "_scroll_area"):
+            idx = self._main_tabs.indexOf(self._scroll_area)
+            if idx >= 0:
+                self._main_tabs.setCurrentIndex(idx)
+        if hasattr(self, "_scroll_area") and hasattr(self, "_inp_wm_ign"):
+            self._scroll_area.ensureWidgetVisible(self._inp_wm_ign)
+            self._inp_wm_ign.setFocus()
+            self._inp_wm_ign.selectAll()
+
+    def set_wm_ign(self, ign: str) -> None:
+        """Update the WM IGN input field programmatically (e.g. auto-discovered from EE.log)."""
+        cleaned = str(ign or "").strip()
+        self._settings.wm_ign = cleaned
+        self._inp_wm_ign.blockSignals(True)
+        self._inp_wm_ign.setText(cleaned)
+        self._inp_wm_ign.blockSignals(False)
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.set_ign(cleaned, auto_refresh_if_active=True)
+
+    def refresh_my_orders_dictionary(self) -> None:
+        """Re-render My Orders tab after local ZH/EN dictionary updates."""
+        if hasattr(self, "_my_orders_tab"):
+            self._my_orders_tab.refresh_local_dictionary()
 
     def _show_ee_log_status_dialog(self) -> None:
         """Popup a clean dialog checking EE.log availability when user enables Auto Relic Scan."""

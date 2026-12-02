@@ -694,9 +694,17 @@ class F9PagePresenceWatcher(QThread):
         )
         self._log = logger or (lambda _msg: None)
         self._stop_event = threading.Event()
+        self._hibernated = threading.Event()
 
     def stop_watching(self) -> None:
         self._stop_event.set()
+
+    def set_hibernated(self, hibernated: bool) -> None:
+        """Pause/resume lightweight ROI polling during Warframe loading screens."""
+        if hibernated:
+            self._hibernated.set()
+        else:
+            self._hibernated.clear()
 
     def run(self) -> None:
         self._log(
@@ -705,6 +713,8 @@ class F9PagePresenceWatcher(QThread):
         )
         try:
             while not self._stop_event.wait(timeout=self.interval_sec):
+                if self._hibernated.is_set():
+                    continue
                 try:
                     crops, _meta = self.capturer.capture_mode_regions(
                         self.work_mode, roi_manager=self.roi_manager
@@ -976,9 +986,21 @@ class MonitorWorker(QThread):
         self.miss_debounce = max(1, int(miss_debounce))
         self._log = logger or (lambda _msg: None)
         self._stop_event = threading.Event()
+        self._hibernated = threading.Event()
 
     def stop_monitoring(self) -> None:
         self._stop_event.set()
+
+    def set_hibernated(self, hibernated: bool) -> None:
+        """Pause/resume screen capture & OCR polling during Warframe loading screens."""
+        if hibernated:
+            self._hibernated.set()
+        else:
+            self._hibernated.clear()
+
+    @property
+    def is_hibernated(self) -> bool:
+        return self._hibernated.is_set()
 
     def _interruptible_sleep(self, seconds: float) -> None:
         self._stop_event.wait(timeout=max(0.0, seconds))
@@ -1035,6 +1057,9 @@ class MonitorWorker(QThread):
 
         try:
             while not self._stop_event.is_set():
+                if self._hibernated.is_set():
+                    self._interruptible_sleep(0.35)
+                    continue
                 tick_start = time.perf_counter()
                 crops: Optional[dict] = None
                 curr_sig: Optional[np.ndarray] = None
@@ -1191,3 +1216,37 @@ class MonitorWorker(QThread):
             deduplicator.reset()
             gc.collect()
             self._log(f"MonitorWorker(QThread) stopped (session={self.session_id}, mode={self.work_mode}).")
+
+
+class WMOrderVerifyWorker(QThread):
+    """Non-blocking background worker to refresh public WM orders & verify a whisper offer."""
+
+    verified = pyqtSignal(int, object)  # (request_id, PriceCheckResult)
+
+    def __init__(
+        self,
+        req_id: int,
+        ign: str,
+        trade: object,
+        verifier: object,
+        *,
+        force_refresh: bool = True,
+    ) -> None:
+        super().__init__()
+        self.req_id = int(req_id)
+        self.ign = str(ign or "").strip()
+        self.trade = trade
+        self.verifier = verifier
+        self.force_refresh = bool(force_refresh)
+
+    def run(self) -> None:
+        try:
+            result = self.verifier.fetch_and_verify(  # type: ignore[attr-defined]
+                self.ign,
+                self.trade,
+                force_refresh=self.force_refresh,
+            )
+            self.verified.emit(self.req_id, result)
+        except Exception:
+            pass
+

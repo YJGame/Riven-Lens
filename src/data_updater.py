@@ -85,7 +85,7 @@ HTTP_TIMEOUT_SEC = 18
 WFM_V2_WEAPONS_URL = "https://api.warframe.market/v2/riven/weapons"
 WFM_V2_ATTRIBUTES_URL = "https://api.warframe.market/v2/riven/attributes"
 WFCD_RAW_BASE = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json"
-WFCD_WEAPON_FILES = ("Primary.json", "Secondary.json", "Melee.json", "Arch-Gun.json")
+WFCD_WEAPON_FILES = ("Primary.json", "Secondary.json", "Melee.json", "Arch-Gun.json", "SentinelWeapons.json")
 
 # Official Warframe Riven combination multipliers (Rank 8 = 9x Rank 0)
 COMBO_MULTIPLIERS: Dict[str, Dict[str, float]] = {
@@ -98,10 +98,7 @@ COMBO_MULTIPLIERS: Dict[str, Dict[str, float]] = {
 # Official International Simplified Chinese weapon aliases & common OCR typo fixes
 CN_CLIENT_WEAPON_ALIASES: Dict[str, str] = {
     "哈尔武": "Harpak",
-    "冰凇": "Glaxion",
-    "冰松": "Glaxion",
-    "冰凇 Prime": "Glaxion",
-    "信条·冰凇": "Tenet Glaxion",
+    "冰松": "Verglas",
     "赤毒布拉玛": "Kuva Bramma",
     "赤毒·布拉玛": "Kuva Bramma",
     "布拉玛": "Kuva Bramma",
@@ -127,7 +124,8 @@ VARIANT_PREFIX_ZH: Dict[str, str] = {
     "Coda ": "终幕·",
     "Dex ": "Dex ",
     "MK1-": "MK1-",
-    "Mara ": " mara ",
+    "Mara ": "玛拉 ",
+    "Prime ": "Prime ",
     "Telos ": "终极 ",
     "Synoid ": "枢议 ",
     "Secura ": "保障 ",
@@ -257,12 +255,24 @@ SLUG_TO_CANONICAL_ZH: Dict[str, str] = {
 
 
 def _fetch_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: int = HTTP_TIMEOUT_SEC) -> Any:
-    hdrs = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WarframeRivenOverlay/2.0", "Accept": "application/json"}
+    from src.wm_rate_limit import WM_GLOBAL_RATE_LIMITER, WM_USER_AGENT, is_warframe_market_url
+
+    is_wm = is_warframe_market_url(url)
+    if is_wm and not WM_GLOBAL_RATE_LIMITER.acquire():
+        raise urllib.error.HTTPError(url, 429, "WM rate-limit cooldown", hdrs=None, fp=None)  # type: ignore[arg-type]
+    hdrs = {"User-Agent": WM_USER_AGENT, "Accept": "application/json"}
+    if is_wm:
+        hdrs["Platform"] = "pc"
     if headers:
         hdrs.update(headers)
     req = urllib.request.Request(url, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if is_wm and exc.code == 429:
+            WM_GLOBAL_RATE_LIMITER.mark_rate_limited()
+        raise
 
 
 def _write_json_atomic(path: Path, payload: Dict[str, Any]) -> None:
@@ -272,14 +282,28 @@ def _write_json_atomic(path: Path, payload: Dict[str, Any]) -> None:
     tmp_path.replace(path)
 
 
-def _wfcd_riven_class(category: str, item_type: str) -> str:
+def _is_companion_unique_name(unique_name: str) -> bool:
+    un = (unique_name or "").lower()
+    return "/sentinels/sentinelweapons/" in un or "/friendly/pets/" in un
+
+
+def _wfcd_riven_class(category: str, item_type: str, unique_name: str = "") -> str:
     cat = (category or "").lower()
     typ = (item_type or "").lower()
+    un = (unique_name or "").lower()
     if cat == "arch-gun" or "arch-gun" in typ:
         return "archgun"
+    if "companion" in typ or _is_companion_unique_name(un):
+        if "shotgun" in un:
+            return "shotgun"
+        if "pistol" in un:
+            return "pistol"
+        if "melee" in un or "glaive" in un:
+            return "melee"
+        return "rifle"
     if cat == "melee" or "melee" in typ or "zaw" in typ:
         return "melee"
-    if cat == "secondary" or "pistol" in typ or "dual" in typ or "thrown" in typ:
+    if cat == "secondary" or "pistol" in typ or "dual" in typ or "thrown" in typ or "throwing" in typ:
         return "pistol"
     if "shotgun" in typ:
         return "shotgun"
@@ -405,7 +429,9 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
         if not en_name:
             continue
         unique_name = (item.get("uniqueName") or "").strip()
-        wfcd_class = _wfcd_riven_class(item.get("category", ""), item.get("type", ""))
+        item_type = (item.get("type") or "").strip()
+        item_trigger = (item.get("trigger") or "").strip()
+        wfcd_class = _wfcd_riven_class(item.get("category", ""), item_type, unique_name)
 
         wfm_match = wfm_by_ref.get(unique_name) or wfm_by_en.get(en_name.lower())
         slug = wfm_match.get("slug", "") if wfm_match else re.sub(r"[^a-z0-9]+", "_", en_name.lower()).strip("_")
@@ -413,17 +439,42 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
         if wfcd_class == "archgun":
             riven_class = "archgun"
 
+        wfm_group = (wfm_match.get("group") or "").strip().lower() if wfm_match else ""
+        is_companion = (
+            wfm_group == "sentinel"
+            or item_type.lower() == "companion weapon"
+            or _is_companion_unique_name(unique_name)
+        )
+        if not wfm_group:
+            if is_companion:
+                wfm_group = "sentinel"
+            elif riven_class == "archgun":
+                wfm_group = "archgun"
+            elif riven_class == "melee":
+                wfm_group = "zaw" if "zaw" in item_type.lower() else "melee"
+            elif riven_class == "pistol":
+                wfm_group = "secondary"
+            else:
+                wfm_group = "primary"
+
         zh_name = (
             wfm_match.get("i18n", {}).get("zh-hans", {}).get("name", "").strip()
             if wfm_match
             else _derive_variant_zh_name(en_name, en_to_zh)
         )
+        if zh_name:
+            zh_name = zh_name.strip()
 
         rec = {
             "en_name": en_name,
             "slug": slug,
             "unique_name": unique_name,
             "riven_class": riven_class,
+            "weapon_group": wfm_group,
+            "weapon_type": item_type,
+            "trigger": item_trigger,
+            "is_companion": is_companion,
+            "is_canonical_riven": bool(wfm_match is not None),
             "disposition": round(float(omega), 2),
             "omega_attenuation": round(float(omega), 2),
             "wfm_disposition": round(float(wfm_match["disposition"]), 2) if (wfm_match and wfm_match.get("disposition") is not None) else None,
@@ -443,17 +494,31 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
             continue
         if zh_name in weapons_by_zh:
             continue
+        wfm_group = (item.get("group") or "").strip().lower()
+        game_ref = (item.get("gameRef") or "").strip()
+        is_companion = wfm_group == "sentinel" or _is_companion_unique_name(game_ref)
         # Prefer WFCD omega if matched by English name, otherwise WFM disposition
         wfcd_rec = en_to_record.get(en_name.lower())
         if wfcd_rec:
-            weapons_by_zh[zh_name] = dict(wfcd_rec)
+            merged_rec = dict(wfcd_rec)
+            merged_rec["is_canonical_riven"] = True
+            if wfm_group:
+                merged_rec["weapon_group"] = wfm_group
+            if is_companion:
+                merged_rec["is_companion"] = True
+            weapons_by_zh[zh_name] = merged_rec
         else:
             disp = round(float(item.get("disposition") or 1.0), 2)
             weapons_by_zh[zh_name] = {
                 "en_name": en_name,
                 "slug": item.get("slug", ""),
-                "unique_name": item.get("gameRef", ""),
-                "riven_class": _normalize_riven_class(item.get("rivenType") or item.get("group")),
+                "unique_name": game_ref,
+                "riven_class": _normalize_riven_class(item.get("rivenType") or wfm_group),
+                "weapon_group": wfm_group or ("sentinel" if is_companion else ""),
+                "weapon_type": "Companion Weapon" if is_companion else "",
+                "trigger": "",
+                "is_companion": is_companion,
+                "is_canonical_riven": True,
                 "disposition": disp,
                 "omega_attenuation": None,
                 "wfm_disposition": disp,
@@ -463,12 +528,17 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
     aliases: Dict[str, str] = {}
     legacy_weapons, legacy_aliases = _load_legacy_weapons_file()
     aliases.update(legacy_aliases)
+    aliases["信条·冰凇"] = "信条·冷冻光束步枪"
+    aliases["信条冰凇"] = "信条·冷冻光束步枪"
 
     for cn_name, target_en in CN_CLIENT_WEAPON_ALIASES.items():
         rec = en_to_record.get(target_en.lower())
         if rec:
-            # Store directly under the CN-client weapon name so display name stays familiar (e.g. 哈尔武, 冰凇)
-            weapons_by_zh[cn_name] = dict(rec)
+            # Never overwrite an already-present canonical weapon entry; mark alias-only entries non-canonical
+            if cn_name not in weapons_by_zh:
+                alias_rec = dict(rec)
+                alias_rec["is_canonical_riven"] = False
+                weapons_by_zh[cn_name] = alias_rec
             # Keep OCR typo alias pointing to clean CN name
             if cn_name == "冰松":
                 aliases["冰松"] = "冰凇"
@@ -483,6 +553,11 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
                 "slug": "",
                 "unique_name": "",
                 "riven_class": _normalize_riven_class(legacy_entry.get("class")),
+                "weapon_group": "",
+                "weapon_type": "",
+                "trigger": "",
+                "is_companion": False,
+                "is_canonical_riven": False,
                 "disposition": round(float(legacy_entry.get("disposition", 1.2)), 2),
                 "omega_attenuation": None,
                 "wfm_disposition": None,

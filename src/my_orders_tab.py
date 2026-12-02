@@ -1,0 +1,2129 @@
+"""My Warframe.market Orders Tab (`📦 我的挂单`) embedded inside `RivenControlPanel`.
+
+Strict Design Guarantees:
+  - Zero authentication / zero tokens: fetches player orders, item Top-10 online
+    market prices, and 48h historical trade volume strictly via public read-only
+    Warframe.market endpoints.
+  - Strict global rate-limit protection (<= 2.5 req/s): shares `WM_GLOBAL_RATE_LIMITER`
+    (>= 400ms between HTTP calls across all modules) and runs a two-phase serial queue
+    (`WMMarketQueueWorker`):
+      * Phase 1 (Priority): Top-10 online market prices (12-min slug cache)
+      * Phase 2 (Background): 48h closed trade volume (6-hour local disk+memory cache)
+  - Lifecycle-safe: switching away from this tab or minimizing/hiding the control
+    panel immediately pauses the queue; returning resumes cleanly without duplicates.
+  - Full theme sync (6 presets + 4 custom color slots), global font scaling (10px~24px),
+    and multi-language zero-Chinese-leak support.
+"""
+
+from __future__ import annotations
+
+import html
+import threading
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Dict, List, Optional, Sequence, Tuple
+
+from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QAction, QColor, QGuiApplication
+from PyQt6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMenu,
+    QProgressBar,
+    QPushButton,
+    QSizePolicy,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from src.companion_overlays import WorkingSpinnerWidget
+from src.settings_manager import (
+    DEFAULT_OVERLAY_FONT_PX,
+    DEFAULT_THEME_PRESET,
+    clamp_overlay_font_size,
+    resolve_theme_colors,
+    scale_ui_font_px,
+)
+from src.trade_helper import (
+    LOCAL_ITEM_DICT,
+    WM_ITEM_WEB_URL,
+    WM_MARKET_CACHE,
+    WM_ORDER_VERIFIER,
+    WM_VOLUME_CACHE,
+    LocalItemDictionary,
+    PriceDeviation,
+    WMItemVolumeCache,
+    WMMarketPriceCache,
+    WMMarketTop10Summary,
+    WMUserOrder,
+    WMUserOrderVerifier,
+    chinese_pinyin_sort_key,
+    compute_price_deviation,
+    is_meaningful_subtype,
+    normalize_wm_user_slug,
+)
+
+
+def _is_zh(lang: str) -> bool:
+    return lang in ("zh_CN", "zh_TW")
+
+
+def _t(lang: str, zh: str, en: str) -> str:
+    return zh if _is_zh(lang) else en
+
+
+def _blend_hex(c1_hex: str, c2_hex: str, ratio: float) -> str:
+    a = QColor(c1_hex)
+    b = QColor(c2_hex)
+    r = max(0, min(255, int(round(a.red() * (1.0 - ratio) + b.red() * ratio))))
+    g = max(0, min(255, int(round(a.green() * (1.0 - ratio) + b.green() * ratio))))
+    bl = max(0, min(255, int(round(a.blue() * (1.0 - ratio) + b.blue() * ratio))))
+    return f"#{r:02X}{g:02X}{bl:02X}"
+
+
+def _contrast_text_hex(bg_hex: str) -> str:
+    c = QColor(bg_hex)
+    lum = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
+    return "#0B0F19" if lum >= 150 else "#FFFFFF"
+
+
+def _fmt_price(val: Optional[float]) -> str:
+    if val is None:
+        return "-"
+    if abs(val - round(val)) < 0.05:
+        return f"{int(round(val))}p"
+    return f"{val:.1f}p"
+
+
+@dataclass
+class _OrderRowView:
+    """Resolved presentation data for one row in the My Orders table."""
+
+    order: WMUserOrder
+    slug: str
+    zh_name: str
+    en_name: str
+    max_rank: Optional[int]
+    market: Optional[WMMarketTop10Summary]
+    deviation: Optional[PriceDeviation]
+    volume_48h: Optional[int]
+
+
+class WMUserOrdersFetchWorker(QThread):
+    """Background worker fetching a player's public Warframe.market orders."""
+
+    # (gen, status, orders_list, from_cache, wall_epoch)
+    fetched = pyqtSignal(int, str, object, bool, float)
+
+    def __init__(
+        self,
+        *,
+        generation: int,
+        ign: str,
+        force_refresh: bool,
+        verifier: WMUserOrderVerifier,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._gen = int(generation)
+        self._ign = str(ign or "").strip()
+        self._force_refresh = bool(force_refresh)
+        self._verifier = verifier
+
+    def run(self) -> None:
+        try:
+            status, orders, from_cache = self._verifier.fetch_user_orders(
+                self._ign,
+                force_refresh=self._force_refresh,
+                include_hidden=True,
+            )
+            wall_ts = self._verifier.get_cached_orders_wall_time(self._ign)
+            if wall_ts <= 0.0 and status == "ok":
+                wall_ts = time.time()
+            self.fetched.emit(self._gen, status, list(orders), bool(from_cache), float(wall_ts))
+        except Exception:
+            self.fetched.emit(self._gen, "error", [], False, 0.0)
+
+
+class WMMarketQueueWorker(QThread):
+    """Cooperative, pausable, rate-limited two-phase background sync queue.
+
+    Phase 1: Serial Top-10 market price fetch per unique `item_slug` (priority).
+    Phase 2: Serial 48h closed trade volume fetch per uncached `(slug, mod_rank)`
+             (never blocks Phase 1; backed by 6-hour local disk+memory cache).
+    """
+
+    # (gen, slug, fetch_status)
+    slug_synced = pyqtSignal(int, str, str)
+    # (gen, slug, fetch_status)
+    volume_synced = pyqtSignal(int, str, str)
+    # (gen, phase, done_count, total_count, current_label)  phase in ("price", "volume")
+    progress_updated = pyqtSignal(int, str, int, int, str)
+    # (gen, hit_rate_limit, cancelled)
+    queue_finished = pyqtSignal(int, bool, bool)
+
+    def __init__(
+        self,
+        *,
+        generation: int,
+        price_targets: Sequence[Tuple[str, str]],
+        volume_targets: Sequence[Tuple[str, Optional[int], str]],
+        force_refresh_prices: bool,
+        market_cache: WMMarketPriceCache,
+        volume_cache: WMItemVolumeCache,
+        start_paused: bool = False,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._gen = int(generation)
+        self._price_targets = list(price_targets)
+        self._volume_targets = list(volume_targets)
+        self._force_refresh_prices = bool(force_refresh_prices)
+        self._market_cache = market_cache
+        self._volume_cache = volume_cache
+
+        self._cancel_event = threading.Event()
+        self._run_gate = threading.Event()
+        if not start_paused:
+            self._run_gate.set()
+
+    @property
+    def generation(self) -> int:
+        return self._gen
+
+    def pause(self) -> None:
+        self._run_gate.clear()
+
+    def resume(self) -> None:
+        if not self._cancel_event.is_set():
+            self._run_gate.set()
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
+        self._run_gate.set()
+
+    def is_paused(self) -> bool:
+        return not self._run_gate.is_set() and not self._cancel_event.is_set()
+
+    def _wait_if_paused(self) -> bool:
+        """Return True if runnable, False if cancelled while paused."""
+        while not self._run_gate.is_set():
+            if self._cancel_event.is_set():
+                return False
+            self._run_gate.wait(0.15)
+        return not self._cancel_event.is_set()
+
+    def run(self) -> None:
+        hit_rate_limit = False
+
+        # --- Phase 1: Real-time Top-10 Market Prices (priority) ---
+        total_p = len(self._price_targets)
+        done_p = 0
+        for slug, label in self._price_targets:
+            if not self._wait_if_paused():
+                self.queue_finished.emit(self._gen, hit_rate_limit, True)
+                return
+
+            self.progress_updated.emit(self._gen, "price", done_p, total_p, label or slug)
+            try:
+                status, _orders, _wall, _from_cache = self._market_cache.fetch_slug_orders(
+                    slug,
+                    force_refresh=self._force_refresh_prices,
+                    cancel_event=self._cancel_event,
+                )
+            except Exception:
+                status = "error"
+
+            if status == "cancelled" or self._cancel_event.is_set():
+                self.queue_finished.emit(self._gen, hit_rate_limit, True)
+                return
+
+            done_p += 1
+            if status == "rate_limited":
+                hit_rate_limit = True
+            self.slug_synced.emit(self._gen, slug, status)
+            self.progress_updated.emit(self._gen, "price", done_p, total_p, label or slug)
+
+            if status == "rate_limited":
+                self.queue_finished.emit(self._gen, True, False)
+                return
+
+        # --- Phase 2: 48h Historical Volume (6-hour local cache; silent fallback) ---
+        # Deduplicate by slug since one /statistics call populates ALL ranks of a slug!
+        dedup_vol: List[Tuple[str, Optional[int], str]] = []
+        seen_vol_slugs: set[str] = set()
+        for slug, mod_rank, label in self._volume_targets:
+            if not slug or slug in seen_vol_slugs:
+                continue
+            if self._volume_cache.has_fresh_entry(slug, mod_rank=mod_rank):
+                continue
+            seen_vol_slugs.add(slug)
+            dedup_vol.append((slug, mod_rank, label))
+
+        total_v = len(dedup_vol)
+        done_v = 0
+        for slug, mod_rank, label in dedup_vol:
+            if not self._wait_if_paused():
+                self.queue_finished.emit(self._gen, hit_rate_limit, True)
+                return
+
+            self.progress_updated.emit(self._gen, "volume", done_v, total_v, label or slug)
+            try:
+                status, _vol, _from_cache = self._volume_cache.fetch_48h_volume(
+                    slug,
+                    mod_rank=mod_rank,
+                    force_refresh=False,
+                    cancel_event=self._cancel_event,
+                )
+            except Exception:
+                status = "error"
+
+            if status == "cancelled" or self._cancel_event.is_set():
+                self.queue_finished.emit(self._gen, hit_rate_limit, True)
+                return
+
+            done_v += 1
+            if status == "rate_limited":
+                hit_rate_limit = True
+            self.volume_synced.emit(self._gen, slug, status)
+            self.progress_updated.emit(self._gen, "volume", done_v, total_v, label or slug)
+
+            if status == "rate_limited":
+                break
+
+        self.queue_finished.emit(self._gen, hit_rate_limit, False)
+
+
+class MyOrdersTabWidget(QWidget):
+    """Interactive Warframe.market personal orders dashboard with Top-10 avg & 48h volume."""
+
+    wm_ign_changed = pyqtSignal(str)
+    open_url_requested = pyqtSignal(str)
+    jump_to_settings_requested = pyqtSignal()
+
+    _COL_NAME = 0
+    _COL_QTY = 1
+    _COL_MY_PRICE = 2
+    _COL_MARKET = 3
+    _COL_ACTIONS = 4
+
+    def __init__(
+        self,
+        initial_lang: str = "zh_CN",
+        theme_colors: Optional[Dict[str, str]] = None,
+        *,
+        initial_ign: str = "",
+        font_px: int = DEFAULT_OVERLAY_FONT_PX,
+        dictionary: Optional[LocalItemDictionary] = None,
+        order_verifier: Optional[WMUserOrderVerifier] = None,
+        market_cache: Optional[WMMarketPriceCache] = None,
+        volume_cache: Optional[WMItemVolumeCache] = None,
+        auto_fetch: bool = True,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._lang = initial_lang
+        self._theme_colors = dict(theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+        self._font_px: int = clamp_overlay_font_size(font_px)
+        self._ign: str = str(initial_ign or "").strip()
+        self._dict = dictionary if dictionary is not None else LOCAL_ITEM_DICT
+        self._verifier = order_verifier if order_verifier is not None else WM_ORDER_VERIFIER
+        self._market_cache = market_cache if market_cache is not None else WM_MARKET_CACHE
+        self._volume_cache = volume_cache if volume_cache is not None else WM_VOLUME_CACHE
+        self._auto_fetch = bool(auto_fetch)
+
+        self._tab_active: bool = False
+        self._orders: List[WMUserOrder] = []
+        self._orders_loaded_once: bool = False
+        self._orders_fetch_status: str = ""  # "" | "ok" | "no_ign" | "not_found" | "rate_limited" | "error"
+        self._last_orders_wall_ts: float = 0.0
+        self._slug_error_status: Dict[str, str] = {}
+
+        # Filter & Sort state
+        self._order_type_filter: str = "sell"   # "sell" (default) | "buy"
+        self._visible_only: bool = True
+        self._deviation_filter: str = "all"     # "all" | "high" | "low"
+        self._search_text: str = ""
+        self._sort_key: str = "name"            # "name" | "price" | "quantity" | "diff" | "volume_48h"
+        self._sort_desc: bool = False
+
+        # Background workers & generation guards
+        self._orders_gen: int = 0
+        self._orders_fetching: bool = False
+        self._orders_workers: List[WMUserOrdersFetchWorker] = []
+
+        self._queue_gen: int = 0
+        self._queue_worker: Optional[WMMarketQueueWorker] = None
+        self._retired_queue_workers: List[WMMarketQueueWorker] = []
+        self._queue_phase: str = "price"  # "price" | "volume"
+        self._queue_done: int = 0
+        self._queue_total: int = 0
+        self._queue_paused_notice: bool = False
+        self._queue_rate_limited: bool = False
+
+        # Current rendered rows for O(1) incremental updates
+        self._rendered_rows: List[_OrderRowView] = []
+        self._toast_timer = QTimer(self)
+        self._toast_timer.setSingleShot(True)
+        self._toast_timer.setInterval(2600)
+        self._toast_timer.timeout.connect(self._clear_toast)
+
+        self._build_ui()
+        self._apply_theme()
+        self._retranslate_chrome()
+        self._sync_ign_input()
+        self._rebuild_table()
+
+    # ---- Public API ----
+
+    @property
+    def is_tab_active(self) -> bool:
+        return self._tab_active
+
+    @property
+    def current_ign(self) -> str:
+        return self._ign
+
+    @property
+    def orders(self) -> List[WMUserOrder]:
+        return list(self._orders)
+
+    @property
+    def deviation_filter(self) -> str:
+        return self._deviation_filter
+
+    @property
+    def is_market_sync_running(self) -> bool:
+        return self._queue_worker is not None and self._queue_worker.isRunning()
+
+    @property
+    def is_market_sync_paused(self) -> bool:
+        return self._queue_worker is not None and self._queue_worker.isRunning() and self._queue_worker.is_paused()
+
+    def _fpx(self, base_px: int) -> int:
+        return scale_ui_font_px(base_px, self._font_px)
+
+    def set_language(self, lang: str) -> None:
+        if not lang:
+            return
+        self._lang = lang
+        self._retranslate_chrome()
+        self._update_action_column_width()
+        self._rebuild_table()
+
+    def set_theme_colors(self, colors: Dict[str, str]) -> None:
+        if isinstance(colors, dict) and colors:
+            self._theme_colors = dict(colors)
+            self._apply_theme()
+            self._rebuild_table()
+
+    def set_font_size(self, px: int) -> None:
+        self._font_px = clamp_overlay_font_size(px)
+        self._apply_theme()
+        self._update_action_column_width()
+        self._rebuild_table()
+
+    def set_ign(self, ign: str, *, auto_refresh_if_active: bool = False) -> None:
+        """Synchronize player IGN from Settings / EE.log auto-discovery."""
+        cleaned = str(ign or "").strip()
+        changed = normalize_wm_user_slug(cleaned) != normalize_wm_user_slug(self._ign)
+        self._ign = cleaned
+        self._sync_ign_input()
+        if changed:
+            self._cancel_market_queue()
+            self._orders = []
+            self._orders_loaded_once = False
+            self._orders_fetch_status = ""
+            self._last_orders_wall_ts = 0.0
+            self._slug_error_status.clear()
+            self._deviation_filter = "all"
+            self._rebuild_table()
+            if auto_refresh_if_active and self._tab_active and self._auto_fetch and cleaned:
+                self.refresh_orders(force=False)
+        else:
+            self._update_status_line()
+
+    def refresh_local_dictionary(self) -> None:
+        """Re-render table after local ZH/EN dictionary reloads."""
+        self._rebuild_table()
+
+    def set_orders_for_display(
+        self,
+        orders: Sequence[WMUserOrder],
+        *,
+        fetched_wall_ts: Optional[float] = None,
+        status: str = "ok",
+    ) -> None:
+        """Inject orders directly (used by background worker & deterministic unit tests)."""
+        self._orders = list(orders)
+        self._orders_loaded_once = True
+        self._orders_fetch_status = status
+        if fetched_wall_ts is not None:
+            self._last_orders_wall_ts = float(fetched_wall_ts)
+        self._rebuild_table()
+
+    def set_order_type_filter(self, order_type: str) -> None:
+        otype = "buy" if str(order_type).strip().lower() == "buy" else "sell"
+        if self._order_type_filter == otype:
+            self._sync_filter_buttons()
+            return
+        self._order_type_filter = otype
+        self._deviation_filter = "all"
+        self._sync_filter_buttons()
+        self._rebuild_table()
+        if self._tab_active and self._auto_fetch and self._orders:
+            self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
+
+    def set_visible_only(self, visible_only: bool) -> None:
+        val = bool(visible_only)
+        if self._visible_only == val:
+            return
+        self._visible_only = val
+        self._chk_visible_only.blockSignals(True)
+        self._chk_visible_only.setChecked(val)
+        self._chk_visible_only.blockSignals(False)
+        self._rebuild_table()
+
+    def set_deviation_filter(self, mode: str) -> None:
+        """Set quick deviation filter (`'all'`, `'high'`, or `'low'`)."""
+        m = mode if mode in ("all", "high", "low") else "all"
+        if self._deviation_filter == m:
+            self._sync_deviation_filter_buttons()
+            return
+        self._deviation_filter = m
+        self._sync_deviation_filter_buttons()
+        self._rebuild_table()
+
+    def set_search_text(self, text: str) -> None:
+        self._search_text = str(text or "").strip()
+        if self._inp_search.text() != self._search_text:
+            self._inp_search.blockSignals(True)
+            self._inp_search.setText(self._search_text)
+            self._inp_search.blockSignals(False)
+        self._rebuild_table()
+
+    def set_sort(self, sort_key: str, *, descending: Optional[bool] = None) -> None:
+        if sort_key not in ("name", "price", "quantity", "diff", "volume_48h"):
+            return
+        self._sort_key = sort_key
+        if descending is not None:
+            self._sort_desc = bool(descending)
+        self._sync_sort_controls()
+        self._rebuild_table()
+
+    def activate_tab(self) -> None:
+        """Called when the My Orders tab becomes visible or window is restored."""
+        self._tab_active = True
+        self._queue_paused_notice = False
+
+        if self._queue_worker is not None and self._queue_worker.isRunning():
+            self._queue_worker.resume()
+            self._update_status_line()
+            return
+
+        if not self._ign:
+            self._update_status_line()
+            return
+
+        if not self._orders_loaded_once:
+            cached = self._verifier.get_cached_orders(self._ign, include_hidden=True)
+            if cached is not None:
+                self._orders = cached
+                self._orders_loaded_once = True
+                self._orders_fetch_status = "ok"
+                self._last_orders_wall_ts = self._verifier.get_cached_orders_wall_time(self._ign) or time.time()
+                self._rebuild_table()
+                if self._auto_fetch:
+                    self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
+                return
+
+        if self._auto_fetch and not self._orders_loaded_once and not self._orders_fetching:
+            self.refresh_orders(force=False)
+        elif self._auto_fetch and self._orders:
+            self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
+        self._update_status_line()
+
+    def deactivate_tab(self) -> None:
+        """Immediately pause any pending market/volume queue when tab is hidden or minimized."""
+        self._tab_active = False
+        if self._queue_worker is not None and self._queue_worker.isRunning():
+            self._queue_worker.pause()
+            self._queue_paused_notice = True
+            self._update_status_line()
+
+    def shutdown(self) -> None:
+        """Cancel and join all background workers cleanly before application exit."""
+        self._tab_active = False
+        self._toast_timer.stop()
+        self._spinner.stop()
+        self._cancel_market_queue(wait_ms=1500)
+        for w in list(self._orders_workers):
+            try:
+                w.fetched.disconnect()
+            except Exception:
+                pass
+            if w.isRunning():
+                w.setParent(None)
+                w.wait(1500)
+        self._orders_workers.clear()
+        for qw in list(self._retired_queue_workers):
+            qw.cancel()
+            if qw.isRunning():
+                qw.setParent(None)
+                qw.wait(1000)
+        self._retired_queue_workers.clear()
+
+    def refresh_orders(self, *, force: bool = True) -> None:
+        """Fetch the player's public WM order list off the GUI thread."""
+        cleaned = self._inp_ign.text().strip()
+        if cleaned != self._ign:
+            self._commit_ign_from_input(emit_only_if_changed=True)
+        if not self._ign:
+            self._orders_fetch_status = "no_ign"
+            self._update_status_line()
+            self._rebuild_table()
+            return
+        if self._orders_fetching:
+            return
+
+        self._orders_fetching = True
+        self._orders_gen += 1
+        gen = self._orders_gen
+        self._btn_refresh_orders.setEnabled(False)
+        self._spinner.show()
+        self._spinner.start()
+        self._update_status_line()
+
+        worker = WMUserOrdersFetchWorker(
+            generation=gen,
+            ign=self._ign,
+            force_refresh=force,
+            verifier=self._verifier,
+            parent=self,
+        )
+        worker.fetched.connect(self._on_orders_fetched)
+        worker.finished.connect(lambda w=worker: self._cleanup_orders_worker(w))
+        self._orders_workers.append(worker)
+        worker.start()
+
+    def refresh_market_prices(self, *, force: bool = True) -> None:
+        """Start or stop the rate-limited Top-10 market price + 48h volume sync queue."""
+        if self.is_market_sync_running and force:
+            self._cancel_market_queue()
+            self._update_status_line()
+            return
+        if not self._orders:
+            if self._ign:
+                self.refresh_orders(force=False)
+            return
+        self._start_market_queue(force_refresh_prices=force, only_if_missing=not force)
+
+    # ---- UI Construction ----
+
+    def _build_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(6, 6, 6, 6)
+        root.setSpacing(7)
+
+        # --- Compact Top Control Card ---
+        self._ctrl_frame = QFrame()
+        self._ctrl_frame.setObjectName("MyOrdersCtrlCard")
+        ctrl_lay = QVBoxLayout(self._ctrl_frame)
+        ctrl_lay.setContentsMargins(10, 7, 10, 7)
+        ctrl_lay.setSpacing(6)
+
+        # Merged Row 1: Compact IGN input (160~200px) + Bind + Refresh Orders + Refresh Avg + Status
+        row1 = QHBoxLayout()
+        row1.setSpacing(6)
+
+        self._lbl_ign = QLabel("")
+        self._lbl_ign.setObjectName("MyOrdersMeta")
+        row1.addWidget(self._lbl_ign)
+
+        self._inp_ign = QLineEdit()
+        self._inp_ign.setClearButtonEnabled(True)
+        self._inp_ign.setMinimumWidth(160)
+        self._inp_ign.setMaximumWidth(200)
+        self._inp_ign.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._inp_ign.returnPressed.connect(self._on_ign_apply_clicked)
+        row1.addWidget(self._inp_ign)
+
+        self._btn_apply_ign = QPushButton("")
+        self._btn_apply_ign.setObjectName("SecondaryBtn")
+        self._btn_apply_ign.clicked.connect(self._on_ign_apply_clicked)
+        row1.addWidget(self._btn_apply_ign)
+
+        self._btn_jump_settings = QPushButton("")
+        self._btn_jump_settings.setObjectName("SecondaryBtn")
+        self._btn_jump_settings.clicked.connect(self.jump_to_settings_requested.emit)
+        row1.addWidget(self._btn_jump_settings)
+
+        self._btn_refresh_orders = QPushButton("")
+        self._btn_refresh_orders.setObjectName("AccentBtn")
+        self._btn_refresh_orders.clicked.connect(lambda: self.refresh_orders(force=True))
+        row1.addWidget(self._btn_refresh_orders)
+
+        self._btn_refresh_prices = QPushButton("")
+        self._btn_refresh_prices.setObjectName("SecondaryBtn")
+        self._btn_refresh_prices.clicked.connect(lambda: self.refresh_market_prices(force=True))
+        row1.addWidget(self._btn_refresh_prices)
+
+        self._spinner = WorkingSpinnerWidget(size_px=16, parent=self)
+        self._spinner.hide()
+        row1.addWidget(self._spinner)
+
+        self._lbl_status = QLabel("")
+        self._lbl_status.setObjectName("MyOrdersMeta")
+        self._lbl_status.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._lbl_status.setWordWrap(True)
+        row1.addWidget(self._lbl_status, stretch=1)
+        ctrl_lay.addLayout(row1)
+
+        # Thin sync progress bar (visible only during Top-10 / 48h sync)
+        self._sync_progress = QProgressBar()
+        self._sync_progress.setRange(0, 100)
+        self._sync_progress.setValue(0)
+        self._sync_progress.setTextVisible(False)
+        self._sync_progress.setFixedHeight(5)
+        self._sync_progress.hide()
+        ctrl_lay.addWidget(self._sync_progress)
+
+        # Row 2: Order Type toggle (Sell / Buy) + Visible Only + Search + Sort
+        row2 = QHBoxLayout()
+        row2.setSpacing(6)
+
+        self._btn_side_sell = QPushButton("")
+        self._btn_side_sell.setObjectName("OrdersSideBtn")
+        self._btn_side_sell.setCheckable(True)
+        self._btn_side_sell.setChecked(True)
+        self._btn_side_sell.clicked.connect(lambda: self.set_order_type_filter("sell"))
+        row2.addWidget(self._btn_side_sell)
+
+        self._btn_side_buy = QPushButton("")
+        self._btn_side_buy.setObjectName("OrdersSideBtn")
+        self._btn_side_buy.setCheckable(True)
+        self._btn_side_buy.setChecked(False)
+        self._btn_side_buy.clicked.connect(lambda: self.set_order_type_filter("buy"))
+        row2.addWidget(self._btn_side_buy)
+
+        self._chk_visible_only = QCheckBox("")
+        self._chk_visible_only.setChecked(True)
+        self._chk_visible_only.toggled.connect(self._on_visible_only_toggled)
+        row2.addWidget(self._chk_visible_only)
+
+        self._inp_search = QLineEdit()
+        self._inp_search.setClearButtonEnabled(True)
+        self._inp_search.setMinimumWidth(115)
+        self._inp_search.textChanged.connect(self._on_search_text_changed)
+        row2.addWidget(self._inp_search, stretch=1)
+
+        self._lbl_sort = QLabel("")
+        self._lbl_sort.setObjectName("MyOrdersMeta")
+        row2.addWidget(self._lbl_sort)
+
+        self._cmb_sort = QComboBox()
+        self._cmb_sort.addItem("", "name")
+        self._cmb_sort.addItem("", "price")
+        self._cmb_sort.addItem("", "quantity")
+        self._cmb_sort.addItem("", "diff")
+        self._cmb_sort.addItem("", "volume_48h")
+        self._cmb_sort.currentIndexChanged.connect(self._on_sort_combo_changed)
+        row2.addWidget(self._cmb_sort)
+
+        self._btn_sort_dir = QPushButton("↑")
+        self._btn_sort_dir.setObjectName("SecondaryBtn")
+        self._btn_sort_dir.setFixedWidth(34)
+        self._btn_sort_dir.clicked.connect(self._on_toggle_sort_dir)
+        row2.addWidget(self._btn_sort_dir)
+        ctrl_lay.addLayout(row2)
+
+        root.addWidget(self._ctrl_frame)
+
+        # --- Compact Summary Strip with Interactive High / Low Filter Capsules ---
+        self._summary_bar = QFrame()
+        self._summary_bar.setObjectName("MyOrdersSummaryBar")
+        sum_lay = QHBoxLayout(self._summary_bar)
+        sum_lay.setContentsMargins(10, 4, 10, 4)
+        sum_lay.setSpacing(8)
+
+        self._lbl_summary = QLabel("")
+        self._lbl_summary.setObjectName("MyOrdersSummary")
+        sum_lay.addWidget(self._lbl_summary)
+
+        self._btn_filter_high = QPushButton("")
+        self._btn_filter_high.setObjectName("OrdersHighFilterPill")
+        self._btn_filter_high.setCheckable(True)
+        self._btn_filter_high.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_filter_high.clicked.connect(self._on_filter_high_clicked)
+        self._btn_filter_high.hide()
+        sum_lay.addWidget(self._btn_filter_high)
+
+        self._btn_filter_low = QPushButton("")
+        self._btn_filter_low.setObjectName("OrdersLowFilterPill")
+        self._btn_filter_low.setCheckable(True)
+        self._btn_filter_low.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_filter_low.clicked.connect(self._on_filter_low_clicked)
+        self._btn_filter_low.hide()
+        sum_lay.addWidget(self._btn_filter_low)
+
+        sum_lay.addStretch(1)
+
+        self._lbl_toast = QLabel("")
+        self._lbl_toast.setObjectName("MyOrdersToast")
+        self._lbl_toast.hide()
+        sum_lay.addWidget(self._lbl_toast)
+        root.addWidget(self._summary_bar)
+
+        # --- Empty / Guidance Banner ---
+        self._empty_frame = QFrame()
+        self._empty_frame.setObjectName("MyOrdersEmptyCard")
+        empty_lay = QVBoxLayout(self._empty_frame)
+        empty_lay.setContentsMargins(18, 22, 18, 22)
+        empty_lay.setSpacing(8)
+        self._lbl_empty_title = QLabel("")
+        self._lbl_empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl_empty_title.setWordWrap(True)
+        empty_lay.addWidget(self._lbl_empty_title)
+        self._lbl_empty_sub = QLabel("")
+        self._lbl_empty_sub.setObjectName("MyOrdersMeta")
+        self._lbl_empty_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl_empty_sub.setWordWrap(True)
+        empty_lay.addWidget(self._lbl_empty_sub)
+        self._empty_frame.hide()
+        root.addWidget(self._empty_frame)
+
+        # --- Orders Table ---
+        self._table = QTableWidget(0, 5)
+        self._table.setObjectName("MyOrdersTable")
+        self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self._table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._table.setAlternatingRowColors(True)
+        self._table.setShowGrid(False)
+        self._table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._table.verticalHeader().setVisible(False)
+        self._table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self._table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self._table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._table.customContextMenuRequested.connect(self._on_table_context_menu)
+        self._table.cellDoubleClicked.connect(self._on_table_double_clicked)
+
+        hdr = self._table.horizontalHeader()
+        hdr.setSectionsClickable(True)
+        hdr.setHighlightSections(False)
+        hdr.setStretchLastSection(False)
+        hdr.setCursor(Qt.CursorShape.PointingHandCursor)
+        hdr.setSectionResizeMode(self._COL_NAME, QHeaderView.ResizeMode.Stretch)
+        hdr.setSectionResizeMode(self._COL_QTY, QHeaderView.ResizeMode.ResizeToContents)
+        hdr.setSectionResizeMode(self._COL_MY_PRICE, QHeaderView.ResizeMode.ResizeToContents)
+        hdr.setSectionResizeMode(self._COL_MARKET, QHeaderView.ResizeMode.Stretch)
+        hdr.setSectionResizeMode(self._COL_ACTIONS, QHeaderView.ResizeMode.Fixed)
+        hdr.sectionClicked.connect(self._on_header_clicked)
+
+        root.addWidget(self._table, stretch=1)
+
+    # ---- Styling & Localization ----
+
+    def _action_button_metrics(self) -> Tuple[int, int, int]:
+        """Return `(copy_btn_w, wm_btn_w, action_col_w)` scaled cleanly for current font size."""
+        f11 = self._fpx(11)
+        copy_w = max(52, int(f11 * 4.4) + 12)
+        wm_w = max(48, int(f11 * 3.8) + 12)
+        col_w = copy_w + wm_w + 18
+        return copy_w, wm_w, col_w
+
+    def _update_action_column_width(self) -> None:
+        if hasattr(self, "_table"):
+            _cw, _ww, col_w = self._action_button_metrics()
+            self._table.setColumnWidth(self._COL_ACTIONS, col_w)
+
+    def _apply_theme(self) -> None:
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        bg = colors.get("bg", "#120C20")
+        border = colors.get("border", "#A876FF")
+        accent = colors.get("accent", "#FFD166")
+        text = colors.get("text", "#F3ECFF")
+
+        surface = _blend_hex(bg, "#FFFFFF", 0.06)
+        surface_alt = _blend_hex(bg, "#FFFFFF", 0.03)
+        surface_hdr = _blend_hex(bg, border, 0.16)
+        border_soft = _blend_hex(bg, border, 0.45)
+        border_dim = _blend_hex(bg, border, 0.28)
+        muted = _blend_hex(text, border, 0.38)
+        accent_bg = _blend_hex(bg, accent, 0.24)
+        accent_fg = _contrast_text_hex(accent)
+        hover_bg = _blend_hex(bg, border, 0.22)
+
+        f13 = self._fpx(13)
+        f12 = self._fpx(12)
+        f11 = self._fpx(11)
+        f10 = self._fpx(10)
+        act_btn_min_h = max(24, f11 + 12)
+        price_pill_min_h = max(19, f11 + 8)
+
+        # Compact IGN width stays within 160px ~ 200px as font scales
+        ign_w = max(160, min(200, int(f13 * 13.5)))
+        if hasattr(self, "_inp_ign"):
+            self._inp_ign.setFixedWidth(ign_w)
+
+        self.setStyleSheet(
+            f"""
+            QFrame#MyOrdersCtrlCard {{
+                background-color: {surface};
+                border: 1px solid {border_soft};
+                border-radius: 9px;
+            }}
+            QFrame#MyOrdersSummaryBar {{
+                background-color: {surface_hdr};
+                border: 1px solid {border_dim};
+                border-radius: 7px;
+            }}
+            QFrame#MyOrdersEmptyCard {{
+                background-color: {surface};
+                border: 1px dashed {border_soft};
+                border-radius: 10px;
+            }}
+            QLabel#MyOrdersMeta {{
+                color: {muted};
+                font-size: {f12}px;
+                background: transparent;
+            }}
+            QLabel#MyOrdersSummary {{
+                color: {text};
+                font-size: {f12}px;
+                font-weight: 600;
+                background: transparent;
+            }}
+            QLabel#MyOrdersToast {{
+                color: #6EE7B7;
+                font-size: {f11}px;
+                font-weight: bold;
+                background: transparent;
+            }}
+            QPushButton#OrdersSideBtn {{
+                background-color: {surface_alt};
+                color: {muted};
+                border: 1px solid {border_dim};
+                border-radius: 6px;
+                padding: 4px 10px;
+                font-size: {f12}px;
+                font-weight: 600;
+            }}
+            QPushButton#OrdersSideBtn:hover {{
+                background-color: {hover_bg};
+                color: {text};
+            }}
+            QPushButton#OrdersSideBtn:checked {{
+                background-color: {accent};
+                color: {accent_fg};
+                border: 1px solid {accent};
+                font-weight: bold;
+            }}
+            QPushButton#OrdersHighFilterPill {{
+                background-color: rgba(251, 146, 60, 26);
+                color: #FDBA74;
+                border: 1px solid rgba(251, 146, 60, 120);
+                border-radius: 10px;
+                padding: 2px 10px;
+                font-size: {f11}px;
+                font-weight: bold;
+            }}
+            QPushButton#OrdersHighFilterPill:hover {{
+                background-color: rgba(251, 146, 60, 52);
+                border-color: #FB923C;
+                color: #FFF7ED;
+            }}
+            QPushButton#OrdersHighFilterPill:checked {{
+                background-color: #EA580C;
+                color: #FFFFFF;
+                border: 1.5px solid #FED7AA;
+            }}
+            QPushButton#OrdersLowFilterPill {{
+                background-color: rgba(244, 63, 94, 28);
+                color: #FDA4AF;
+                border: 1px solid rgba(244, 63, 94, 130);
+                border-radius: 10px;
+                padding: 2px 10px;
+                font-size: {f11}px;
+                font-weight: bold;
+            }}
+            QPushButton#OrdersLowFilterPill:hover {{
+                background-color: rgba(244, 63, 94, 58);
+                border-color: #F43F5E;
+                color: #FFF1F2;
+            }}
+            QPushButton#OrdersLowFilterPill:checked {{
+                background-color: #E11D48;
+                color: #FFFFFF;
+                border: 1.5px solid #FECDD3;
+            }}
+            QPushButton#RowActionBtn {{
+                background-color: {accent_bg};
+                color: {text};
+                border: 1px solid {border_soft};
+                border-radius: 5px;
+                padding: 4px 10px;
+                min-height: {act_btn_min_h}px;
+                font-size: {f11}px;
+                font-weight: 600;
+            }}
+            QPushButton#RowActionBtn:hover {{
+                background-color: {hover_bg};
+                border-color: {accent};
+                color: {accent};
+            }}
+            QPushButton#MarketPriceChip {{
+                background-color: {surface_hdr};
+                color: {accent};
+                border: 1px solid {border_dim};
+                border-radius: 5px;
+                padding: 1px 6px;
+                min-height: {price_pill_min_h}px;
+                font-size: {f11}px;
+                font-weight: 600;
+            }}
+            QPushButton#MarketPriceChip:hover {{
+                background-color: {hover_bg};
+                border-color: {accent};
+                color: {text};
+            }}
+            QPushButton#MarketUndercutChip {{
+                background-color: {accent_bg};
+                color: {accent};
+                border: 1px solid {border_soft};
+                border-radius: 5px;
+                padding: 1px 5px;
+                min-height: {price_pill_min_h}px;
+                font-size: {f10}px;
+                font-weight: bold;
+            }}
+            QPushButton#MarketUndercutChip:hover {{
+                background-color: {accent};
+                color: {accent_fg};
+                border-color: {accent};
+            }}
+            QTableWidget#MyOrdersTable {{
+                background-color: {bg};
+                alternate-background-color: {surface_alt};
+                color: {text};
+                border: 1px solid {border_dim};
+                border-radius: 8px;
+                font-size: {f12}px;
+                selection-background-color: {hover_bg};
+                selection-color: {text};
+                outline: none;
+            }}
+            QTableWidget#MyOrdersTable::item {{
+                padding: 4px 6px;
+                border-bottom: 1px solid {border_dim};
+            }}
+            QTableWidget#MyOrdersTable QHeaderView::section {{
+                background-color: {surface_hdr};
+                color: {accent};
+                border: none;
+                border-bottom: 1px solid {border_soft};
+                padding: 6px 6px;
+                font-size: {f12}px;
+                font-weight: bold;
+            }}
+            QTableWidget#MyOrdersTable QHeaderView::section:hover {{
+                background-color: {hover_bg};
+            }}
+            """
+        )
+        self._update_action_column_width()
+
+    def _retranslate_chrome(self) -> None:
+        lang = self._lang
+        self._lbl_ign.setText(_t(lang, "游戏 ID：", "IGN:"))
+        self._inp_ign.setPlaceholderText(
+            _t(lang, "输入游戏 ID (WM 用户名)", "Enter Warframe IGN")
+        )
+        self._btn_apply_ign.setText(_t(lang, "绑定", "Bind"))
+        self._btn_jump_settings.setText(_t(lang, "设置", "Settings"))
+        self._btn_jump_settings.setToolTip(
+            _t(lang, "跳转到设置页配置游戏 ID 与 EE.log 监听", "Jump to Settings to configure IGN & EE.log")
+        )
+        self._btn_refresh_orders.setText(_t(lang, "⟳ 刷新挂单", "⟳ Orders"))
+        self._chk_visible_only.setText(_t(lang, "仅可见", "Visible"))
+        self._chk_visible_only.setToolTip(
+            _t(lang, "仅显示对外可见 (Visible) 的挂单", "Show only publicly visible orders")
+        )
+        self._inp_search.setPlaceholderText(
+            _t(lang, "搜索物品（中 / 英文）...", "Search item (EN / ZH)...")
+        )
+        self._lbl_sort.setText(_t(lang, "排序：", "Sort:"))
+
+        self._cmb_sort.blockSignals(True)
+        sort_labels = {
+            "name": _t(lang, "物品名称", "Item Name"),
+            "price": _t(lang, "我的单价", "My Price"),
+            "quantity": _t(lang, "挂单数量", "Quantity"),
+            "diff": _t(lang, "价差偏离", "Price Diff"),
+            "volume_48h": _t(lang, "48h 成交量", "48h Volume"),
+        }
+        for i in range(self._cmb_sort.count()):
+            key = self._cmb_sort.itemData(i)
+            if isinstance(key, str) and key in sort_labels:
+                self._cmb_sort.setItemText(i, sort_labels[key])
+        self._cmb_sort.blockSignals(False)
+
+        self._sync_filter_buttons()
+        self._sync_sort_controls()
+        self._update_status_line()
+
+    def _update_headers(self) -> None:
+        lang = self._lang
+        arrow = " ↓" if self._sort_desc else " ↑"
+        market_hdr = (
+            _t(lang, "市场均价 · 48h成交", "Market · 48h Vol") + arrow
+            if self._sort_key == "volume_48h"
+            else _t(lang, "市场 Top-10 均价 / 偏离", "Market Top-10 / Diff")
+            + (arrow if self._sort_key == "diff" else "")
+        )
+        cols = [
+            _t(lang, "物品名称", "Item") + (arrow if self._sort_key == "name" else ""),
+            _t(lang, "数量", "Qty") + (arrow if self._sort_key == "quantity" else ""),
+            _t(lang, "我的单价", "My Price") + (arrow if self._sort_key == "price" else ""),
+            market_hdr,
+            _t(lang, "操作", "Actions"),
+        ]
+        self._table.setHorizontalHeaderLabels(cols)
+
+    def _sync_ign_input(self) -> None:
+        self._inp_ign.blockSignals(True)
+        self._inp_ign.setText(self._ign)
+        self._inp_ign.blockSignals(False)
+        self._btn_jump_settings.setVisible(not bool(self._ign))
+
+    def _sync_filter_buttons(self) -> None:
+        lang = self._lang
+        sell_cnt = sum(1 for o in self._orders if o.order_type == "sell" and (o.visible or not self._visible_only))
+        buy_cnt = sum(1 for o in self._orders if o.order_type == "buy" and (o.visible or not self._visible_only))
+
+        self._btn_side_sell.blockSignals(True)
+        self._btn_side_buy.blockSignals(True)
+        self._btn_side_sell.setChecked(self._order_type_filter == "sell")
+        self._btn_side_buy.setChecked(self._order_type_filter == "buy")
+        self._btn_side_sell.setText(
+            _t(lang, f"出售 ({sell_cnt})", f"Sell ({sell_cnt})")
+            if self._orders_loaded_once
+            else _t(lang, "出售 (Sell)", "Sell")
+        )
+        self._btn_side_buy.setText(
+            _t(lang, f"求购 ({buy_cnt})", f"Buy ({buy_cnt})")
+            if self._orders_loaded_once
+            else _t(lang, "求购 (Buy)", "Buy")
+        )
+        self._btn_side_sell.blockSignals(False)
+        self._btn_side_buy.blockSignals(False)
+
+    def _sync_deviation_filter_buttons(self) -> None:
+        self._btn_filter_high.blockSignals(True)
+        self._btn_filter_low.blockSignals(True)
+        self._btn_filter_high.setChecked(self._deviation_filter == "high")
+        self._btn_filter_low.setChecked(self._deviation_filter == "low")
+        self._btn_filter_high.blockSignals(False)
+        self._btn_filter_low.blockSignals(False)
+
+    def _sync_sort_controls(self) -> None:
+        self._cmb_sort.blockSignals(True)
+        idx = self._cmb_sort.findData(self._sort_key)
+        if idx >= 0:
+            self._cmb_sort.setCurrentIndex(idx)
+        self._cmb_sort.blockSignals(False)
+        self._btn_sort_dir.setText("↓" if self._sort_desc else "↑")
+        self._btn_sort_dir.setToolTip(
+            _t(self._lang, "当前：降序（点击切换升序）", "Order: Descending (click for Ascending)")
+            if self._sort_desc
+            else _t(self._lang, "当前：升序（点击切换降序）", "Order: Ascending (click for Descending)")
+        )
+        self._update_headers()
+
+    def _update_status_line(self) -> None:
+        lang = self._lang
+        running_q = self.is_market_sync_running
+        paused_q = self.is_market_sync_paused
+
+        if running_q:
+            self._btn_refresh_prices.setText(_t(lang, "⏹ 停止", "⏹ Stop"))
+        else:
+            self._btn_refresh_prices.setText(_t(lang, "📊 刷新均价", "📊 Avg"))
+
+        if self._orders_fetching:
+            self._lbl_status.setText(_t(lang, "拉取挂单中...", "Loading orders..."))
+            self._sync_progress.hide()
+            return
+
+        if running_q and self._queue_total > 0:
+            if paused_q or self._queue_paused_notice:
+                self._lbl_status.setText(
+                    _t(
+                        lang,
+                        f"已暂停 ({self._queue_done}/{self._queue_total})",
+                        f"Paused ({self._queue_done}/{self._queue_total})",
+                    )
+                )
+            elif self._queue_phase == "volume":
+                self._lbl_status.setText(
+                    _t(
+                        lang,
+                        f"同步 48h 成交量: {self._queue_done}/{self._queue_total}...",
+                        f"Syncing 48h vol: {self._queue_done}/{self._queue_total}...",
+                    )
+                )
+            else:
+                self._lbl_status.setText(
+                    _t(
+                        lang,
+                        f"同步均价: {self._queue_done}/{self._queue_total}...",
+                        f"Syncing avg: {self._queue_done}/{self._queue_total}...",
+                    )
+                )
+            self._sync_progress.setRange(0, max(1, self._queue_total))
+            self._sync_progress.setValue(min(self._queue_done, self._queue_total))
+            self._sync_progress.show()
+            if not paused_q:
+                self._spinner.show()
+                self._spinner.start()
+            else:
+                self._spinner.stop()
+                self._spinner.hide()
+            return
+
+        self._spinner.stop()
+        self._spinner.hide()
+        self._sync_progress.hide()
+
+        if not self._ign:
+            self._lbl_status.setText(_t(lang, "未绑定游戏 ID", "IGN not bound"))
+            return
+
+        ts_txt = (
+            datetime.fromtimestamp(self._last_orders_wall_ts).strftime("%H:%M:%S")
+            if self._last_orders_wall_ts > 0.0
+            else "--:--:--"
+        )
+        if self._orders_fetch_status == "rate_limited" or self._queue_rate_limited:
+            self._lbl_status.setText(
+                _t(lang, f"更新 {ts_txt} · 限流冷却中", f"{ts_txt} · 429 cooldown")
+            )
+        elif self._orders_fetch_status == "not_found":
+            self._lbl_status.setText(_t(lang, f"未找到用户「{self._ign}」", f"User '{self._ign}' not found"))
+        elif self._orders_fetch_status == "error":
+            self._lbl_status.setText(_t(lang, "拉取失败，请重试", "Fetch failed — retry"))
+        elif self._orders_loaded_once:
+            self._lbl_status.setText(_t(lang, f"上次更新 {ts_txt}", f"Updated {ts_txt}"))
+        else:
+            self._lbl_status.setText(_t(lang, "点击刷新同步挂单", "Click Orders to sync"))
+
+    # ---- Data Resolution, Filtering & Sorting ----
+
+    def _resolve_order_view(self, order: WMUserOrder) -> _OrderRowView:
+        entry = None
+        if order.item_id:
+            entry = self._dict.lookup_by_id(order.item_id)
+        if entry is None and order.item_slug:
+            entry = self._dict.lookup_by_slug(order.item_slug)
+
+        slug = (order.item_slug or (entry.slug if entry else "")).strip().lower()
+        en_name = (entry.en_name if entry and entry.en_name else slug.replace("_", " ").title() or order.item_id)
+        zh_name = (entry.zh_name if entry and entry.zh_name else en_name)
+        max_rank = entry.max_rank if entry is not None else None
+
+        market = None
+        vol_48h: Optional[int] = None
+        if slug:
+            market = self._market_cache.get_cached_top10(
+                slug,
+                order_type=order.order_type,
+                mod_rank=order.mod_rank,
+                subtype=order.subtype if is_meaningful_subtype(order.subtype) else "",
+            )
+            if market is None and slug in self._slug_error_status:
+                market = WMMarketTop10Summary(
+                    item_slug=slug,
+                    order_type=order.order_type,
+                    mod_rank=order.mod_rank,
+                    subtype=order.subtype,
+                    status=self._slug_error_status[slug],
+                )
+            vol_48h = self._volume_cache.get_cached_48h_volume(slug, mod_rank=order.mod_rank)
+
+        dev = (
+            compute_price_deviation(order.platinum, market.avg_price)
+            if market is not None and market.status == "ok" and market.avg_price is not None
+            else None
+        )
+        return _OrderRowView(
+            order=order,
+            slug=slug,
+            zh_name=zh_name,
+            en_name=en_name,
+            max_rank=max_rank,
+            market=market,
+            deviation=dev,
+            volume_48h=vol_48h,
+        )
+
+    def _build_filtered_sorted_views(self) -> Tuple[List[_OrderRowView], List[_OrderRowView]]:
+        """Return `(displayed_views, base_views_before_deviation_filter)`."""
+        q = self._search_text.lower()
+        base_views: List[_OrderRowView] = []
+        for o in self._orders:
+            if o.order_type != self._order_type_filter:
+                continue
+            if self._visible_only and not o.visible:
+                continue
+            v = self._resolve_order_view(o)
+            if q:
+                if q not in v.zh_name.lower() and q not in v.en_name.lower() and q not in v.slug.lower():
+                    continue
+            base_views.append(v)
+
+        if self._deviation_filter == "high":
+            views = [v for v in base_views if v.deviation is not None and v.deviation.level == "high"]
+        elif self._deviation_filter == "low":
+            views = [v for v in base_views if v.deviation is not None and v.deviation.level == "low"]
+        else:
+            views = list(base_views)
+
+        use_zh = _is_zh(self._lang)
+        if self._sort_key == "name":
+            if use_zh:
+                views.sort(
+                    key=lambda v: (
+                        chinese_pinyin_sort_key(v.zh_name),
+                        v.en_name.lower(),
+                        -1 if v.order.mod_rank is None else v.order.mod_rank,
+                    ),
+                    reverse=self._sort_desc,
+                )
+            else:
+                views.sort(
+                    key=lambda v: (
+                        v.en_name.lower(),
+                        -1 if v.order.mod_rank is None else v.order.mod_rank,
+                    ),
+                    reverse=self._sort_desc,
+                )
+        elif self._sort_key == "price":
+            views.sort(
+                key=lambda v: (v.order.platinum, v.en_name.lower()),
+                reverse=self._sort_desc,
+            )
+        elif self._sort_key == "quantity":
+            views.sort(
+                key=lambda v: (v.order.quantity, v.order.platinum),
+                reverse=self._sort_desc,
+            )
+        elif self._sort_key == "diff":
+            def _diff_sort_key(v: _OrderRowView) -> Tuple[int, float]:
+                if v.deviation is None:
+                    return (1, 0.0)
+                val = v.deviation.diff_pct
+                return (0, -val if self._sort_desc else val)
+
+            views.sort(key=_diff_sort_key)
+        elif self._sort_key == "volume_48h":
+            def _vol_sort_key(v: _OrderRowView) -> Tuple[int, float]:
+                if v.volume_48h is None:
+                    return (1, 0.0)
+                val = float(v.volume_48h)
+                return (0, -val if self._sort_desc else val)
+
+            views.sort(key=_vol_sort_key)
+
+        return views, base_views
+
+    def _rebuild_table(self) -> None:
+        self._sync_filter_buttons()
+        self._update_status_line()
+        views, base_views = self._build_filtered_sorted_views()
+        self._rendered_rows = views
+        self._update_summary_bar(views, base_views)
+
+        if not views:
+            self._table.setRowCount(0)
+            self._table.hide()
+            self._update_empty_state()
+            self._empty_frame.show()
+            return
+
+        self._empty_frame.hide()
+        self._table.show()
+        self._table.setUpdatesEnabled(False)
+        try:
+            self._table.setRowCount(len(views))
+            row_h = max(52, int(self._fpx(13) * 3.9))
+            for row_idx, view in enumerate(views):
+                self._table.setRowHeight(row_idx, row_h)
+                self._populate_row(row_idx, view)
+        finally:
+            self._table.setUpdatesEnabled(True)
+
+    def _update_summary_bar(
+        self,
+        displayed_views: Sequence[_OrderRowView],
+        base_views: Sequence[_OrderRowView],
+    ) -> None:
+        lang = self._lang
+        total_plat = sum(v.order.platinum * v.order.quantity for v in displayed_views)
+        high_cnt = sum(1 for v in base_views if v.deviation is not None and v.deviation.level == "high")
+        low_cnt = sum(1 for v in base_views if v.deviation is not None and v.deviation.level == "low")
+        side_txt = _t(lang, "出售", "Sell") if self._order_type_filter == "sell" else _t(lang, "求购", "Buy")
+
+        self._lbl_summary.setText(
+            _t(
+                lang,
+                f"{side_txt} {len(displayed_views)} 项  ·  合计 {total_plat:,}p",
+                f"{side_txt}: {len(displayed_views)}  ·  Total {total_plat:,}p",
+            )
+        )
+
+        # Interactive clickable high / low filter pills
+        self._btn_filter_high.setText(_t(lang, f"▲ 偏高 {high_cnt}", f"▲ High {high_cnt}"))
+        self._btn_filter_high.setToolTip(
+            _t(lang, "点击仅显示偏高挂单，再次点击恢复全部", "Click to filter High-priced orders (click again to clear)")
+        )
+        self._btn_filter_high.setVisible(high_cnt > 0 or self._deviation_filter == "high")
+
+        self._btn_filter_low.setText(_t(lang, f"▼ 偏低 {low_cnt}", f"▼ Low {low_cnt}"))
+        self._btn_filter_low.setToolTip(
+            _t(lang, "点击仅显示偏低挂单，再次点击恢复全部", "Click to filter Low-priced orders (click again to clear)")
+        )
+        self._btn_filter_low.setVisible(low_cnt > 0 or self._deviation_filter == "low")
+
+        self._sync_deviation_filter_buttons()
+
+    def _update_empty_state(self) -> None:
+        lang = self._lang
+        if not self._ign:
+            self._lbl_empty_title.setText(_t(lang, "尚未设置 Warframe 游戏 ID", "Warframe IGN Not Configured"))
+            self._lbl_empty_sub.setText(
+                _t(
+                    lang,
+                    "在上方输入你的游戏内 ID 并点击「绑定」（无需登录 warframe.market 账号或 Token），\n启动游戏时也可自动从 EE.log 无感识别。",
+                    "Enter your in-game name above and click Bind (zero login / zero tokens required).\nIGN is also auto-detected from EE.log when Warframe starts.",
+                )
+            )
+            return
+        if self._orders_fetching:
+            self._lbl_empty_title.setText(_t(lang, "正在从 warframe.market 拉取公开挂单...", "Fetching public orders from warframe.market..."))
+            self._lbl_empty_sub.setText("")
+            return
+        if self._orders_fetch_status == "not_found":
+            self._lbl_empty_title.setText(_t(lang, f"未在 warframe.market 找到玩家「{self._ign}」", f"Player '{self._ign}' not found on warframe.market"))
+            self._lbl_empty_sub.setText(
+                _t(lang, "请确认拼写与 WM 用户名一致（不含跨平台 #数字 后缀）。", "Check spelling matches your WM profile username (without #digits).")
+            )
+            return
+        if self._orders_fetch_status == "rate_limited":
+            self._lbl_empty_title.setText(_t(lang, "WM 接口触发限流保护（HTTP 429）", "WM API Rate-Limited (HTTP 429)"))
+            self._lbl_empty_sub.setText(_t(lang, "请等待十几秒后再点击「刷新挂单」。", "Please wait ~15 seconds before refreshing again."))
+            return
+        if self._orders_fetch_status == "error":
+            self._lbl_empty_title.setText(_t(lang, "网络连接超时或请求失败", "Network Timeout or Request Error"))
+            self._lbl_empty_sub.setText(_t(lang, "请检查网络连接后点击「刷新挂单」重试。", "Check your connection and click Orders to retry."))
+            return
+        if self._deviation_filter in ("high", "low"):
+            lbl = _t(lang, "偏高", "High") if self._deviation_filter == "high" else _t(lang, "偏低", "Low")
+            self._lbl_empty_title.setText(_t(lang, f"当前筛选条件下没有{lbl}挂单", f"No {lbl}-priced orders match current filters"))
+            self._lbl_empty_sub.setText(_t(lang, "再次点击汇总栏中的筛选胶囊可恢复显示全部挂单。", "Click the active filter pill again to restore all orders."))
+            return
+        if self._search_text:
+            self._lbl_empty_title.setText(_t(lang, f"未找到匹配「{self._search_text}」的挂单", f"No orders matching '{self._search_text}'"))
+            self._lbl_empty_sub.setText(_t(lang, "可清空搜索框或切换「出售 / 求购」。", "Clear search or switch between Sell / Buy."))
+            return
+        side_label = _t(lang, "出售", "selling") if self._order_type_filter == "sell" else _t(lang, "求购", "buying")
+        self._lbl_empty_title.setText(_t(lang, f"当前没有{side_label}挂单", f"No active {side_label} orders"))
+        self._lbl_empty_sub.setText(
+            _t(lang, "可切换出售/求购筛选，或取消勾选「仅可见」查看隐藏挂单。", "Try switching Sell/Buy or unchecking Visible.")
+        )
+
+    def _format_rank_badge(self, view: _OrderRowView) -> str:
+        lang = self._lang
+        r = view.order.mod_rank
+        if r is None:
+            return ""
+        if view.max_rank is not None and view.max_rank > 0 and r >= view.max_rank:
+            return _t(lang, f"[满级 R{r}]", f"[Max R{r}]")
+        return f"[R{r}]"
+
+    def _format_subtype_badge(self, view: _OrderRowView) -> str:
+        """Return formatted subtype badge, filtering out meaningless 'regular' subtype."""
+        if not is_meaningful_subtype(view.order.subtype):
+            return ""
+        return f"[{view.order.subtype.strip().title()}]"
+
+    def _build_name_widget(self, view: _OrderRowView) -> QWidget:
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        text_hex = colors.get("text", "#F3ECFF")
+        border_hex = colors.get("border", "#A876FF")
+        accent_hex = colors.get("accent", "#FFD166")
+        muted_hex = _blend_hex(text_hex, border_hex, 0.42)
+
+        f13 = self._fpx(13)
+        f11 = self._fpx(11)
+        use_zh = _is_zh(self._lang)
+
+        primary = view.zh_name if use_zh else view.en_name
+        secondary = view.en_name if use_zh else (view.zh_name if view.zh_name != view.en_name else "")
+        rank_badge = self._format_rank_badge(view)
+        hidden_badge = _t(self._lang, "[隐藏]", "[Hidden]") if not view.order.visible else ""
+        sub_badge = self._format_subtype_badge(view)
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setSpacing(1)
+
+        badges = []
+        if rank_badge:
+            badges.append(f"<span style='color:{accent_hex}; font-weight:bold;'>{html.escape(rank_badge)}</span>")
+        if sub_badge:
+            badges.append(f"<span style='color:#93C5FD;'>{html.escape(sub_badge)}</span>")
+        if hidden_badge:
+            badges.append(f"<span style='color:#94A3B8;'>{html.escape(hidden_badge)}</span>")
+        badge_html = (" " + " ".join(badges)) if badges else ""
+
+        safe_primary = html.escape(primary)
+        lbl_main = QLabel(f"<span style='color:{text_hex}; font-weight:600;'>{safe_primary}</span>{badge_html}")
+        lbl_main.setStyleSheet(f"font-size: {f13}px; background: transparent;")
+        lbl_main.setTextFormat(Qt.TextFormat.RichText)
+        lay.addWidget(lbl_main)
+
+        if secondary and secondary.lower() != primary.lower():
+            lbl_sub = QLabel(secondary)
+            lbl_sub.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl_sub)
+
+        return box
+
+    def _build_volume_label(self, view: _OrderRowView, muted_hex: str) -> QLabel:
+        lang = self._lang
+        f10 = self._fpx(10)
+        vol = view.volume_48h
+        if vol is None:
+            txt = _t(lang, "48h --", "48h --")
+            color = muted_hex
+        elif vol <= 0:
+            txt = _t(lang, "48h 暂无成交", "48h: 0 sold")
+            color = "#94A3B8"
+        else:
+            txt = _t(lang, f"48h 成交 {vol} 件", f"48h: {vol} sold")
+            color = "#93C5FD"
+        lbl = QLabel(txt)
+        lbl.setStyleSheet(f"color: {color}; font-size: {f10}px; background: transparent;")
+        return lbl
+
+    def _build_market_widget(self, view: _OrderRowView) -> QWidget:
+        lang = self._lang
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        text_hex = colors.get("text", "#F3ECFF")
+        border_hex = colors.get("border", "#A876FF")
+        muted_hex = _blend_hex(text_hex, border_hex, 0.42)
+
+        f12 = self._fpx(12)
+        f11 = self._fpx(11)
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setSpacing(2)
+
+        m = view.market
+        if m is None:
+            txt = (
+                _t(lang, "等待同步...", "Queued...")
+                if self.is_market_sync_running
+                else _t(lang, "点击刷新均价", "Click Avg")
+            )
+            lbl = QLabel(txt)
+            lbl.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl)
+            lay.addWidget(self._build_volume_label(view, muted_hex))
+            return box
+
+        if m.status == "no_data":
+            lbl = QLabel(_t(lang, "暂无在线挂单", "No ingame orders"))
+            lbl.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl)
+            lay.addWidget(self._build_volume_label(view, muted_hex))
+            return box
+
+        if m.status == "rate_limited":
+            lbl = QLabel(_t(lang, "限流保护 · 稍后重试", "429 · retry later"))
+            lbl.setStyleSheet(f"color: #FCD34D; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl)
+            lay.addWidget(self._build_volume_label(view, muted_hex))
+            return box
+
+        if m.status != "ok" or m.avg_price is None:
+            lbl = QLabel(_t(lang, "暂无数据", "Unavailable"))
+            lbl.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl)
+            lay.addWidget(self._build_volume_label(view, muted_hex))
+            return box
+
+        # Line 1: Market Top-10 Avg + clickable Best Price chip + quick -1 / +1 reprice chip
+        top_row = QHBoxLayout()
+        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(4)
+
+        is_sell = view.order.order_type == "sell"
+        best_label = _t(lang, "最低", "Min") if is_sell else _t(lang, "最高", "Max")
+        avg_str = _fmt_price(m.avg_price)
+
+        lbl_avg = QLabel(_t(lang, f"均价 {avg_str}", f"Avg {avg_str}"))
+        lbl_avg.setStyleSheet(f"color: {text_hex}; font-size: {f12}px; font-weight: 600; background: transparent;")
+        lbl_avg.setToolTip(
+            _t(
+                lang,
+                f"基于当前在线 (ingame) 前 {m.sample_count} 条同类挂单计算",
+                f"Based on top {m.sample_count} ingame orders",
+            )
+        )
+        top_row.addWidget(lbl_avg)
+
+        if m.best_price is not None and m.best_price > 0:
+            best_p = int(m.best_price)
+            btn_best = QPushButton(f"{best_label} {best_p}p")
+            btn_best.setObjectName("MarketPriceChip")
+            btn_best.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_best.setToolTip(
+                _t(
+                    lang,
+                    f"点击一键复制价格数字 {best_p} 到剪贴板（切回网页直接 Ctrl+V 改价）",
+                    f"Click to copy {best_p} to clipboard for quick repricing",
+                )
+            )
+            btn_best.clicked.connect(lambda _=False, p=best_p: self._copy_target_price(p, undercut=False))
+            top_row.addWidget(btn_best)
+
+            # Quick undercut (-1 for sell) or overbid (+1 for buy) chip
+            target_p = max(1, best_p - 1) if is_sell else (best_p + 1)
+            chip_txt = "-1" if is_sell else "+1"
+            btn_step = QPushButton(chip_txt)
+            btn_step.setObjectName("MarketUndercutChip")
+            btn_step.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_step.setToolTip(
+                _t(
+                    lang,
+                    f"一键复制压价目标 {target_p}（最低价 -1）" if is_sell else f"一键复制加价目标 {target_p}（最高价 +1）",
+                    f"Copy {target_p} (Min - 1)" if is_sell else f"Copy {target_p} (Max + 1)",
+                )
+            )
+            btn_step.clicked.connect(lambda _=False, p=target_p: self._copy_target_price(p, undercut=True))
+            top_row.addWidget(btn_step)
+
+        top_row.addStretch(1)
+        lay.addLayout(top_row)
+
+        # Line 2: Deviation badge + 48h closed trade volume
+        bot_row = QHBoxLayout()
+        bot_row.setContentsMargins(0, 0, 0, 0)
+        bot_row.setSpacing(6)
+
+        dev = view.deviation
+        if dev is not None:
+            pct_str = f"{dev.diff_pct:+.0f}%"
+            if dev.level == "normal":
+                dev_color = "#6EE7B7"
+                dev_txt = _t(lang, f"✓ 持平 ({pct_str})", f"✓ Fair ({pct_str})")
+            elif dev.level == "high":
+                dev_color = "#FB923C" if is_sell else "#F87171"
+                hint = _t(lang, "偏高", "High")
+                dev_txt = f"▲ {pct_str} {hint}"
+            elif dev.level == "low":
+                dev_color = "#F43F5E" if is_sell else "#38BDF8"
+                hint = _t(lang, "偏低·防卖亏", "Low!") if is_sell else _t(lang, "偏低", "Low")
+                dev_txt = f"⚠ {pct_str} {hint}" if is_sell else f"▼ {pct_str} {hint}"
+            elif dev.level == "slightly_high":
+                dev_color = "#FDE68A"
+                dev_txt = _t(lang, f"略高 ({pct_str})", f"Slight High ({pct_str})")
+            else:
+                dev_color = "#7DD3FC"
+                dev_txt = _t(lang, f"略低 ({pct_str})", f"Slight Low ({pct_str})")
+
+            lbl_dev = QLabel(dev_txt)
+            lbl_dev.setStyleSheet(
+                f"color: {dev_color}; font-size: {f11}px; font-weight: bold; background: transparent;"
+            )
+            bot_row.addWidget(lbl_dev)
+
+        bot_row.addWidget(self._build_volume_label(view, muted_hex))
+        bot_row.addStretch(1)
+        lay.addLayout(bot_row)
+
+        return box
+
+    def _build_actions_widget(self, view: _OrderRowView) -> QWidget:
+        lang = self._lang
+        copy_w, wm_w, _col_w = self._action_button_metrics()
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setSpacing(5)
+        lay.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignCenter)
+
+        btn_copy = QPushButton(_t(lang, "复制", "Copy"))
+        btn_copy.setObjectName("RowActionBtn")
+        btn_copy.setMinimumWidth(copy_w)
+        btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_copy.setToolTip(
+            _t(
+                lang,
+                f"左键复制英文名「{view.en_name}」· 右键行可选复制中文名或目标价",
+                f"Copy '{view.en_name}' (right-click row for more options)",
+            )
+        )
+        btn_copy.clicked.connect(lambda _=False, v=view: self._copy_item_name(v, prefer_zh=False))
+        lay.addWidget(btn_copy)
+
+        btn_web = QPushButton("WM")
+        btn_web.setObjectName("RowActionBtn")
+        btn_web.setMinimumWidth(wm_w)
+        btn_web.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_web.setToolTip(
+            _t(lang, f"在浏览器打开 warframe.market/items/{view.slug}", f"Open warframe.market/items/{view.slug}")
+        )
+        btn_web.clicked.connect(lambda _=False, s=view.slug: self._open_wm_item_page(s))
+        lay.addWidget(btn_web)
+        return box
+
+    def _populate_row(self, row_idx: int, view: _OrderRowView) -> None:
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        accent_hex = colors.get("accent", "#FFD166")
+
+        self._table.setCellWidget(row_idx, self._COL_NAME, self._build_name_widget(view))
+
+        qty_item = QTableWidgetItem(f"×{view.order.quantity}")
+        qty_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._table.setItem(row_idx, self._COL_QTY, qty_item)
+
+        price_item = QTableWidgetItem(f"{view.order.platinum}p")
+        price_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        price_item.setForeground(QColor(accent_hex))
+        f = price_item.font()
+        f.setBold(True)
+        price_item.setFont(f)
+        self._table.setItem(row_idx, self._COL_MY_PRICE, price_item)
+
+        self._table.setCellWidget(row_idx, self._COL_MARKET, self._build_market_widget(view))
+        self._table.setCellWidget(row_idx, self._COL_ACTIONS, self._build_actions_widget(view))
+
+    # ---- Market & Volume Queue Control ----
+
+    def _collect_sync_targets(
+        self,
+        *,
+        only_missing_prices: bool,
+    ) -> Tuple[List[Tuple[str, str]], List[Tuple[str, Optional[int], str]]]:
+        """Collect deduplicated Phase 1 price targets and Phase 2 48h volume targets."""
+        price_targets: List[Tuple[str, str]] = []
+        seen_price: set[str] = set()
+        vol_targets: List[Tuple[str, Optional[int], str]] = []
+        seen_vol: set[Tuple[str, Optional[int]]] = set()
+
+        for o in self._orders:
+            if o.order_type != self._order_type_filter:
+                continue
+            if self._visible_only and not o.visible:
+                continue
+            v = self._resolve_order_view(o)
+            if not v.slug:
+                continue
+            label = v.zh_name if _is_zh(self._lang) else v.en_name
+            if v.slug not in seen_price:
+                if not only_missing_prices or not self._market_cache.has_fresh_slug(v.slug):
+                    seen_price.add(v.slug)
+                    price_targets.append((v.slug, label))
+            vkey = (v.slug, o.mod_rank)
+            if vkey not in seen_vol and not self._volume_cache.has_fresh_entry(v.slug, mod_rank=o.mod_rank):
+                seen_vol.add(vkey)
+                vol_targets.append((v.slug, o.mod_rank, label))
+
+        return price_targets, vol_targets
+
+    def _start_market_queue(self, *, force_refresh_prices: bool, only_if_missing: bool) -> None:
+        price_targets, vol_targets = self._collect_sync_targets(only_missing_prices=only_if_missing)
+        if not price_targets and not vol_targets:
+            self._update_status_line()
+            return
+
+        if force_refresh_prices:
+            self._slug_error_status.clear()
+        self._queue_rate_limited = False
+        self._cancel_market_queue()
+
+        self._queue_gen += 1
+        gen = self._queue_gen
+        self._queue_phase = "price" if price_targets else "volume"
+        self._queue_done = 0
+        self._queue_total = len(price_targets) if price_targets else len(vol_targets)
+        self._queue_paused_notice = not self._tab_active
+
+        worker = WMMarketQueueWorker(
+            generation=gen,
+            price_targets=price_targets,
+            volume_targets=vol_targets,
+            force_refresh_prices=force_refresh_prices,
+            market_cache=self._market_cache,
+            volume_cache=self._volume_cache,
+            start_paused=not self._tab_active,
+            parent=self,
+        )
+        worker.slug_synced.connect(self._on_queue_slug_synced)
+        worker.volume_synced.connect(self._on_queue_volume_synced)
+        worker.progress_updated.connect(self._on_queue_progress)
+        worker.queue_finished.connect(self._on_queue_finished)
+        worker.finished.connect(lambda w=worker: self._cleanup_queue_worker(w))
+        self._queue_worker = worker
+        self._update_status_line()
+        worker.start()
+
+    def _cancel_market_queue(self, *, wait_ms: int = 0) -> None:
+        w = self._queue_worker
+        self._queue_worker = None
+        self._queue_done = 0
+        self._queue_total = 0
+        self._queue_paused_notice = False
+        if w is not None:
+            try:
+                w.slug_synced.disconnect()
+                w.volume_synced.disconnect()
+                w.progress_updated.disconnect()
+                w.queue_finished.disconnect()
+            except Exception:
+                pass
+            w.cancel()
+            if wait_ms > 0 and w.isRunning():
+                w.setParent(None)
+                w.wait(wait_ms)
+            elif w.isRunning():
+                self._retired_queue_workers.append(w)
+
+    # ---- Worker Slots ----
+
+    def _on_orders_fetched(
+        self,
+        gen: int,
+        status: str,
+        orders_obj: object,
+        _from_cache: bool,
+        wall_ts: float,
+    ) -> None:
+        if gen != self._orders_gen:
+            return
+        self._orders_fetching = False
+        self._btn_refresh_orders.setEnabled(True)
+        self._orders_fetch_status = status
+
+        if status == "ok" and isinstance(orders_obj, list):
+            self._orders = list(orders_obj)
+            self._orders_loaded_once = True
+            self._last_orders_wall_ts = wall_ts if wall_ts > 0.0 else time.time()
+            self._rebuild_table()
+            if self._tab_active and self._auto_fetch and self._orders:
+                self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
+        else:
+            if status == "not_found":
+                self._orders = []
+                self._orders_loaded_once = False
+            self._rebuild_table()
+
+    def _cleanup_orders_worker(self, worker: WMUserOrdersFetchWorker) -> None:
+        if worker in self._orders_workers:
+            self._orders_workers.remove(worker)
+        worker.deleteLater()
+
+    def _on_queue_slug_synced(self, gen: int, slug: str, status: str) -> None:
+        if gen != self._queue_gen:
+            return
+        if status == "ok":
+            self._slug_error_status.pop(slug, None)
+        elif status in ("rate_limited", "error"):
+            self._slug_error_status[slug] = status
+            if status == "rate_limited":
+                self._queue_rate_limited = True
+
+        # Re-sort / re-filter if currently sorting by diff or filtering by high/low deviation
+        if self._sort_key == "diff" or self._deviation_filter != "all":
+            self._rebuild_table()
+            return
+
+        updated_any = False
+        for row_idx, old_view in enumerate(self._rendered_rows):
+            if old_view.slug == slug:
+                new_view = self._resolve_order_view(old_view.order)
+                self._rendered_rows[row_idx] = new_view
+                if row_idx < self._table.rowCount():
+                    self._table.setCellWidget(row_idx, self._COL_MARKET, self._build_market_widget(new_view))
+                updated_any = True
+        if updated_any:
+            views, base_views = self._build_filtered_sorted_views()
+            self._update_summary_bar(views, base_views)
+
+    def _on_queue_volume_synced(self, gen: int, slug: str, status: str) -> None:
+        if gen != self._queue_gen:
+            return
+        if status == "rate_limited":
+            self._queue_rate_limited = True
+        if self._sort_key == "volume_48h":
+            self._rebuild_table()
+            return
+        for row_idx, old_view in enumerate(self._rendered_rows):
+            if old_view.slug == slug:
+                new_view = self._resolve_order_view(old_view.order)
+                self._rendered_rows[row_idx] = new_view
+                if row_idx < self._table.rowCount():
+                    self._table.setCellWidget(row_idx, self._COL_MARKET, self._build_market_widget(new_view))
+
+    def _on_queue_progress(self, gen: int, phase: str, done: int, total: int, _label: str) -> None:
+        if gen != self._queue_gen:
+            return
+        self._queue_phase = phase
+        self._queue_done = int(done)
+        self._queue_total = int(total)
+        self._update_status_line()
+
+    def _on_queue_finished(self, gen: int, hit_rate_limit: bool, cancelled: bool) -> None:
+        if gen != self._queue_gen:
+            return
+        if hit_rate_limit:
+            self._queue_rate_limited = True
+        self._queue_worker = None
+        self._queue_paused_notice = False
+        self._update_status_line()
+        if not cancelled and self._orders:
+            views, base_views = self._build_filtered_sorted_views()
+            self._update_summary_bar(views, base_views)
+
+    def _cleanup_queue_worker(self, worker: WMMarketQueueWorker) -> None:
+        if worker is self._queue_worker:
+            self._queue_worker = None
+        if worker in self._retired_queue_workers:
+            self._retired_queue_workers.remove(worker)
+        worker.deleteLater()
+        self._update_status_line()
+
+    # ---- Interactive Slots ----
+
+    def _commit_ign_from_input(self, *, emit_only_if_changed: bool = False) -> None:
+        cleaned = self._inp_ign.text().strip()
+        if emit_only_if_changed and cleaned == self._ign:
+            return
+        changed = cleaned != self._ign
+        self._ign = cleaned
+        self._btn_jump_settings.setVisible(not bool(self._ign))
+        if changed:
+            self._cancel_market_queue()
+            self._orders = []
+            self._orders_loaded_once = False
+            self._orders_fetch_status = ""
+            self._last_orders_wall_ts = 0.0
+            self._slug_error_status.clear()
+            self._deviation_filter = "all"
+            self.wm_ign_changed.emit(cleaned)
+
+    def _on_ign_apply_clicked(self) -> None:
+        self._commit_ign_from_input(emit_only_if_changed=False)
+        if self._ign:
+            self.refresh_orders(force=True)
+        else:
+            self._rebuild_table()
+
+    def _on_visible_only_toggled(self, checked: bool) -> None:
+        self._visible_only = bool(checked)
+        self._rebuild_table()
+
+    def _on_filter_high_clicked(self, checked: bool) -> None:
+        self.set_deviation_filter("high" if checked else "all")
+
+    def _on_filter_low_clicked(self, checked: bool) -> None:
+        self.set_deviation_filter("low" if checked else "all")
+
+    def _on_search_text_changed(self, text: str) -> None:
+        self._search_text = str(text or "").strip()
+        self._rebuild_table()
+
+    def _on_sort_combo_changed(self, idx: int) -> None:
+        key = self._cmb_sort.itemData(idx)
+        if isinstance(key, str) and key != self._sort_key:
+            self._sort_key = key
+            # Default descending for 48h volume, price, quantity, diff; ascending for name
+            self._sort_desc = key in ("volume_48h", "price", "quantity", "diff")
+            self._sync_sort_controls()
+            self._rebuild_table()
+
+    def _on_toggle_sort_dir(self) -> None:
+        self._sort_desc = not self._sort_desc
+        self._sync_sort_controls()
+        self._rebuild_table()
+
+    def _on_header_clicked(self, logical_index: int) -> None:
+        if logical_index == self._COL_MARKET and self._sort_key == "volume_48h":
+            self._sort_desc = not self._sort_desc
+            self._sync_sort_controls()
+            self._rebuild_table()
+            return
+        col_to_sort = {
+            self._COL_NAME: "name",
+            self._COL_QTY: "quantity",
+            self._COL_MY_PRICE: "price",
+            self._COL_MARKET: "diff",
+        }
+        target = col_to_sort.get(logical_index)
+        if not target:
+            return
+        if self._sort_key == target:
+            self._sort_desc = not self._sort_desc
+        else:
+            self._sort_key = target
+            self._sort_desc = target in ("price", "quantity", "diff")
+        self._sync_sort_controls()
+        self._rebuild_table()
+
+    def _on_table_double_clicked(self, row: int, _col: int) -> None:
+        if 0 <= row < len(self._rendered_rows):
+            self._open_wm_item_page(self._rendered_rows[row].slug)
+
+    def _on_table_context_menu(self, pos) -> None:
+        row = self._table.rowAt(pos.y())
+        if not (0 <= row < len(self._rendered_rows)):
+            return
+        view = self._rendered_rows[row]
+        lang = self._lang
+
+        menu = QMenu(self)
+        act_copy_en = QAction(_t(lang, f"复制英文名：{view.en_name}", f"Copy EN: {view.en_name}"), menu)
+        act_copy_en.triggered.connect(lambda _=False, v=view: self._copy_item_name(v, prefer_zh=False))
+        menu.addAction(act_copy_en)
+
+        if view.zh_name and view.zh_name != view.en_name:
+            act_copy_zh = QAction(_t(lang, f"复制中文名：{view.zh_name}", f"Copy ZH: {view.zh_name}"), menu)
+            act_copy_zh.triggered.connect(lambda _=False, v=view: self._copy_item_name(v, prefer_zh=True))
+            menu.addAction(act_copy_zh)
+
+        if view.market is not None and view.market.status == "ok" and view.market.best_price:
+            best_p = int(view.market.best_price)
+            is_sell = view.order.order_type == "sell"
+            step_p = max(1, best_p - 1) if is_sell else (best_p + 1)
+            menu.addSeparator()
+            act_copy_best = QAction(
+                _t(
+                    lang,
+                    f"复制市场最低价：{best_p}" if is_sell else f"复制市场最高价：{best_p}",
+                    f"Copy Min Price: {best_p}" if is_sell else f"Copy Max Price: {best_p}",
+                ),
+                menu,
+            )
+            act_copy_best.triggered.connect(lambda _=False, p=best_p: self._copy_target_price(p, undercut=False))
+            menu.addAction(act_copy_best)
+
+            act_copy_step = QAction(
+                _t(
+                    lang,
+                    f"复制压价目标：{step_p}（最低价 -1）" if is_sell else f"复制加价目标：{step_p}（最高价 +1）",
+                    f"Copy Undercut: {step_p} (Min - 1)" if is_sell else f"Copy Overbid: {step_p} (Max + 1)",
+                ),
+                menu,
+            )
+            act_copy_step.triggered.connect(lambda _=False, p=step_p: self._copy_target_price(p, undercut=True))
+            menu.addAction(act_copy_step)
+
+        menu.addSeparator()
+        act_open = QAction(_t(lang, "在浏览器打开 warframe.market 页面", "Open warframe.market Page"), menu)
+        act_open.triggered.connect(lambda _=False, s=view.slug: self._open_wm_item_page(s))
+        menu.addAction(act_open)
+
+        if view.slug:
+            act_refresh_one = QAction(_t(lang, "刷新此物品市场均价与成交量", "Refresh Item Avg & 48h Vol"), menu)
+            act_refresh_one.triggered.connect(lambda _=False, v=view: self._refresh_single_slug(v))
+            menu.addAction(act_refresh_one)
+
+        menu.exec(self._table.viewport().mapToGlobal(pos))
+
+    def _refresh_single_slug(self, view: _OrderRowView) -> None:
+        if not view.slug:
+            return
+        self._slug_error_status.pop(view.slug, None)
+        self._cancel_market_queue()
+        self._queue_gen += 1
+        gen = self._queue_gen
+        self._queue_phase = "price"
+        self._queue_done = 0
+        self._queue_total = 1
+        label = view.zh_name if _is_zh(self._lang) else view.en_name
+        vol_targets = (
+            [(view.slug, view.order.mod_rank, label)]
+            if not self._volume_cache.has_fresh_entry(view.slug, mod_rank=view.order.mod_rank)
+            else []
+        )
+        worker = WMMarketQueueWorker(
+            generation=gen,
+            price_targets=[(view.slug, label)],
+            volume_targets=vol_targets,
+            force_refresh_prices=True,
+            market_cache=self._market_cache,
+            volume_cache=self._volume_cache,
+            start_paused=False,
+            parent=self,
+        )
+        worker.slug_synced.connect(self._on_queue_slug_synced)
+        worker.volume_synced.connect(self._on_queue_volume_synced)
+        worker.progress_updated.connect(self._on_queue_progress)
+        worker.queue_finished.connect(self._on_queue_finished)
+        worker.finished.connect(lambda w=worker: self._cleanup_queue_worker(w))
+        self._queue_worker = worker
+        self._update_status_line()
+        worker.start()
+
+    def _copy_item_name(self, view: _OrderRowView, *, prefer_zh: bool) -> None:
+        text = (view.zh_name if prefer_zh else view.en_name) or view.en_name or view.zh_name
+        if not text:
+            return
+        cb = QGuiApplication.clipboard()
+        if cb is not None:
+            cb.setText(text)
+        self._show_toast(_t(self._lang, f"✓ 已复制：{text}", f"✓ Copied: {text}"))
+
+    def _copy_target_price(self, price: int, *, undercut: bool = False) -> None:
+        p = max(1, int(price))
+        cb = QGuiApplication.clipboard()
+        if cb is not None:
+            cb.setText(str(p))
+        if undercut:
+            self._show_toast(_t(self._lang, f"✓ 已复制改价目标：{p}", f"✓ Copied target: {p}"))
+        else:
+            self._show_toast(_t(self._lang, f"✓ 已复制价格：{p}", f"✓ Copied price: {p}"))
+
+    def _open_wm_item_page(self, slug: str) -> None:
+        s = str(slug or "").strip().lower()
+        if not s:
+            return
+        url = WM_ITEM_WEB_URL.format(slug=s)
+        self.open_url_requested.emit(url)
+
+    def _show_toast(self, msg: str) -> None:
+        self._lbl_toast.setText(msg)
+        self._lbl_toast.show()
+        self._toast_timer.start()
+
+    def _clear_toast(self) -> None:
+        self._lbl_toast.clear()
+        self._lbl_toast.hide()
