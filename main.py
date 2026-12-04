@@ -463,7 +463,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     from src.audio_cue import AUDIO_CUE
     from src.card_exporter import export_riven_showcase
-    from src.companion_overlays import SnipPricePopupWindow, WhisperPopupWindow
+    from src.companion_overlays import SnipPricePopupWindow, WhisperPopupManager
     from src.control_panel import RivenControlPanel
     from src.evaluator import analyze_reroll_synergy_alert, should_play_reroll_rare_sound
     from src.focus_watcher import SmartFocusWatcher
@@ -729,7 +729,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         lang=initial_ui_lang,
     )
     build_optimizer_dialog = BuildOptimizerDialog(settings=settings, lang=initial_ui_lang)
-    whisper_popup = WhisperPopupWindow(
+    whisper_popup = WhisperPopupManager(
         lang=initial_ui_lang,
         font_size_px=settings.overlay_font_size,
         theme_colors=settings.theme_colors,

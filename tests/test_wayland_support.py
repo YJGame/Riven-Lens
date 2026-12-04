@@ -153,6 +153,42 @@ class TestWaylandSupport(unittest.TestCase):
         self.assertIn("for_window", sway_hint)
         self.assertIn("--trigger open_panel", sway_hint)
 
+    def test_wayland_overlay_window_titles_match_compositor_rules(self) -> None:
+        from src.companion_overlays import (
+            RelicRewardsOverlayWindow,
+            RerollSynergyPopupWindow,
+            SnipPricePopupWindow,
+            WMPriceOverlayWindow,
+            WhisperPopupManager,
+            WhisperPopupWindow,
+        )
+
+        # Every floating overlay window must carry a `RivenLens*` title so Hyprland/Sway
+        # rules (`title:^(RivenLens.*)$` / `title="^RivenLens"`) float/pin/nofocus them cleanly.
+        windows = [
+            WMPriceOverlayWindow(),
+            RerollSynergyPopupWindow(),
+            RelicRewardsOverlayWindow(),
+            WhisperPopupWindow(),
+            SnipPricePopupWindow(),
+        ]
+        try:
+            for win in windows:
+                self.assertTrue(
+                    win.windowTitle().startswith("RivenLens"),
+                    f"{type(win).__name__} missing RivenLens* title: {win.windowTitle()!r}",
+                )
+            mgr = WhisperPopupManager()
+            pop = mgr.show_whisper("WaylandTenno", raw_message="WTB [Torid] 300p")
+            self.assertIsNotNone(pop)
+            assert pop is not None
+            self.assertEqual(pop.windowTitle(), "RivenLensWhisper")
+            mgr.dismiss()
+        finally:
+            for win in windows:
+                win.close()
+                win.deleteLater()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2115,8 +2115,11 @@ class WhisperPopupWindow(QWidget):
     public WM anti-tamper price checks, and squad/dojo notifications.
 
     Anchored cleanly at the bottom-right corner above the taskbar with 1-click copy buttons
-    for `/w <Player>` and `/invite <Player>`, auto-dismissing after 10s (paused on hover).
+    for `/w <Player>` and `/invite <Player>` (hidden for pure-info Squad Join notifications),
+    auto-dismissing after 10s (paused on hover).
     """
+
+    dismissed = pyqtSignal(object)
 
     def __init__(
         self,
@@ -2125,6 +2128,7 @@ class WhisperPopupWindow(QWidget):
         font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
         theme_colors: Optional[Dict[str, str]] = None,
         auto_hide_ms: int = 10000,
+        managed: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -2132,6 +2136,7 @@ class WhisperPopupWindow(QWidget):
         self._font_size_px = clamp_overlay_font_size(font_size_px)
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
         self._auto_hide_ms = max(2000, int(auto_hide_ms))
+        self._managed: bool = bool(managed)
         self._mode: str = "whisper"  # "whisper" | "invite_received" | "player_joined" | "dojo_joined"
         self._current_player: str = ""
         self._current_time_str: str = ""
@@ -2142,6 +2147,7 @@ class WhisperPopupWindow(QWidget):
         self._verify_request_id: int = 0
         self._hovered: bool = False
 
+        self.setWindowTitle("RivenLensWhisper")
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
@@ -2262,7 +2268,10 @@ class WhisperPopupWindow(QWidget):
         self._hint_lbl.setWordWrap(True)
         lay.addWidget(self._hint_lbl)
 
-        btn_row = QHBoxLayout()
+        self._action_row = QWidget()
+        self._action_row.setStyleSheet("background: transparent; border: none;")
+        btn_row = QHBoxLayout(self._action_row)
+        btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.setSpacing(6)
         self._btn_copy_w = QPushButton("")
         self._btn_copy_w.setObjectName("WhisperActionBtn")
@@ -2277,7 +2286,7 @@ class WhisperPopupWindow(QWidget):
         self._btn_copy_inv.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_copy_inv.clicked.connect(self._copy_invite_cmd)
         btn_row.addWidget(self._btn_copy_inv, stretch=1)
-        lay.addLayout(btn_row)
+        lay.addWidget(self._action_row)
 
         outer.addWidget(self._card)
 
@@ -2467,6 +2476,9 @@ class WhisperPopupWindow(QWidget):
                     if is_zh
                     else "This player invited you to a squad."
                 )
+                self._action_row.show()
+                self._btn_copy_w.show()
+                self._btn_copy_inv.show()
             elif self._mode == "dojo_joined":
                 self._badge_lbl.setText("⛩ 访客进入道场" if is_zh else "⛩ Visitor in Dojo")
                 self._hint_lbl.setText(
@@ -2474,17 +2486,27 @@ class WhisperPopupWindow(QWidget):
                     if is_zh
                     else "Player entered your Dojo and is ready to trade."
                 )
+                self._action_row.show()
+                self._btn_copy_w.show()
+                self._btn_copy_inv.show()
             else:
+                # Pure informational Squad Join toast — no copy buttons or copy interaction
                 self._badge_lbl.setText("👥 玩家加入小队" if is_zh else "👥 Joined Squad")
                 self._hint_lbl.setText(
-                    "玩家已加入你的当前小队，可准备邀请或交易："
+                    "玩家已加入你的当前小队。"
                     if is_zh
                     else "Player joined your current squad."
                 )
+                self._action_row.hide()
+                self._btn_copy_w.hide()
+                self._btn_copy_inv.hide()
             self._hint_lbl.show()
             return
 
         # 2. Trade / Whisper mode
+        self._action_row.show()
+        self._btn_copy_w.show()
+        self._btn_copy_inv.show()
         trade = self._parsed_trade
         if trade is not None:
             direction = str(getattr(trade, "direction", "buy"))
@@ -2581,7 +2603,9 @@ class WhisperPopupWindow(QWidget):
         self._font_size_px = clamp_overlay_font_size(px)
         self._apply_theme()
         if self.isVisible():
-            self._position_bottom_right()
+            self.adjustSize()
+            if not self._managed:
+                self._position_bottom_right()
 
     def set_language(self, lang: str) -> None:
         if lang in SUPPORTED_LANGS:
@@ -2589,13 +2613,16 @@ class WhisperPopupWindow(QWidget):
             self._apply_theme()
             self._refresh_labels()
             if self.isVisible():
-                self._position_bottom_right()
+                self.adjustSize()
+                if not self._managed:
+                    self._position_bottom_right()
 
     def _present_popup(self) -> None:
         self._apply_theme()
         self._refresh_labels()
         self.adjustSize()
-        self._position_bottom_right()
+        if not self._managed:
+            self._position_bottom_right()
         self.show()
         self.raise_()
         if sys.platform == "win32":
@@ -2647,7 +2674,8 @@ class WhisperPopupWindow(QWidget):
         self._apply_theme()
         self._refresh_labels()
         self.adjustSize()
-        self._position_bottom_right()
+        if not self._managed:
+            self._position_bottom_right()
         return True
 
     def show_squad_event(
@@ -2691,20 +2719,30 @@ class WhisperPopupWindow(QWidget):
         QTimer.singleShot(1400, self._refresh_labels)
 
     def _copy_whisper_cmd(self) -> None:
+        if self._mode == "player_joined":
+            return
         if self._current_player:
             self._copy_to_clipboard(f"/w {self._current_player} ", self._btn_copy_w)
 
     def _copy_invite_cmd(self) -> None:
+        if self._mode == "player_joined":
+            return
         if self._current_player:
             self._copy_to_clipboard(f"/invite {self._current_player}", self._btn_copy_inv)
 
     def _on_auto_hide_timeout(self) -> None:
         if not self._hovered:
+            was_vis = self.isVisible()
             self.hide()
+            if was_vis:
+                self.dismissed.emit(self)
 
     def dismiss(self) -> None:
         self._hide_timer.stop()
+        was_vis = self.isVisible()
         self.hide()
+        if was_vis:
+            self.dismissed.emit(self)
 
     def enterEvent(self, event: QEvent) -> None:  # noqa: N802
         self._hovered = True
@@ -2716,6 +2754,211 @@ class WhisperPopupWindow(QWidget):
         if self.isVisible():
             self._hide_timer.start(min(4000, self._auto_hide_ms))
         super().leaveEvent(event)
+
+
+class WhisperPopupManager:
+    """Vertical-stacking manager for simultaneous Whisper / Squad / Dojo floating popups.
+
+    Prevents overlapping notifications by allocating an independent `WhisperPopupWindow`
+    per live event and stacking them upward from the bottom-right corner with `8px` spacing.
+    When any popup expires or is manually dismissed, remaining active popups reflow smoothly
+    to fill the gap without overlap.
+    """
+
+    STACK_GAP_PX: int = 8
+    SCREEN_MARGIN_PX: int = 18
+    MAX_ACTIVE_POPUPS: int = 6
+
+    def __init__(
+        self,
+        *,
+        lang: str = "zh_CN",
+        font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
+        theme_colors: Optional[Dict[str, str]] = None,
+        auto_hide_ms: int = 10000,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        self._lang = lang if lang in SUPPORTED_LANGS else "zh_CN"
+        self._font_size_px = clamp_overlay_font_size(font_size_px)
+        self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._auto_hide_ms = max(2000, int(auto_hide_ms))
+        self._parent = parent
+        self._active_popups: List[WhisperPopupWindow] = []
+
+    @property
+    def active_popups(self) -> List[WhisperPopupWindow]:
+        return [p for p in self._active_popups if p.isVisible()]
+
+    @property
+    def current_player(self) -> str:
+        alive = self.active_popups
+        return alive[-1].current_player if alive else ""
+
+    @property
+    def current_mode(self) -> str:
+        alive = self.active_popups
+        return alive[-1].current_mode if alive else "whisper"
+
+    def isVisible(self) -> bool:  # noqa: N802
+        return any(p.isVisible() for p in self._active_popups)
+
+    def _spawn_popup(self) -> WhisperPopupWindow:
+        self._prune_hidden()
+        while len(self._active_popups) >= self.MAX_ACTIVE_POPUPS:
+            oldest = self._active_popups.pop(0)
+            try:
+                oldest.dismissed.disconnect(self._on_popup_dismissed)
+            except Exception:
+                pass
+            oldest.dismiss()
+            oldest.deleteLater()
+        pop = WhisperPopupWindow(
+            lang=self._lang,
+            font_size_px=self._font_size_px,
+            theme_colors=self._theme_colors,
+            auto_hide_ms=self._auto_hide_ms,
+            managed=True,
+            parent=self._parent,
+        )
+        # Pre-position near bottom-right before first show() to avoid a 1-frame (0, 0) flash
+        screen = QApplication.primaryScreen()
+        geo = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+        pop.move(
+            max(geo.left() + 8, geo.right() - 420 - self.SCREEN_MARGIN_PX),
+            max(geo.top() + 8, geo.bottom() - 140 - self.SCREEN_MARGIN_PX),
+        )
+        pop.dismissed.connect(self._on_popup_dismissed)
+        self._active_popups.append(pop)
+        return pop
+
+    def _prune_hidden(self) -> None:
+        kept: List[WhisperPopupWindow] = []
+        for p in self._active_popups:
+            if p.isVisible():
+                kept.append(p)
+            else:
+                p.deleteLater()
+        self._active_popups = kept
+
+    def _on_popup_dismissed(self, pop: object) -> None:
+        if isinstance(pop, WhisperPopupWindow):
+            if pop in self._active_popups:
+                self._active_popups.remove(pop)
+            pop.deleteLater()
+        self._relayout_stack()
+
+    def _relayout_stack(self) -> None:
+        self._prune_hidden()
+        if not self._active_popups:
+            return
+        screen = QApplication.primaryScreen()
+        geo = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+        avail_h = max(120, geo.height() - self.SCREEN_MARGIN_PX - 8)
+
+        # Measure every visible popup and evict oldest (FIFO) if total height would overflow screen top
+        while len(self._active_popups) > 1:
+            total_h = 0
+            for idx, pop in enumerate(self._active_popups):
+                pop.adjustSize()
+                total_h += max(1, pop.height()) + (self.STACK_GAP_PX if idx > 0 else 0)
+            if total_h <= avail_h:
+                break
+            oldest = self._active_popups.pop(0)
+            try:
+                oldest.dismissed.disconnect(self._on_popup_dismissed)
+            except Exception:
+                pass
+            oldest.dismiss()
+            oldest.deleteLater()
+
+        cur_bottom = geo.bottom() - self.SCREEN_MARGIN_PX
+        for pop in self._active_popups:
+            pop.adjustSize()
+            w = max(1, pop.width())
+            h = max(1, pop.height())
+            x = max(geo.left() + 8, geo.right() - w - self.SCREEN_MARGIN_PX)
+            y = max(geo.top() + 8, cur_bottom - h)
+            pop.move(x, y)
+            cur_bottom = y - self.STACK_GAP_PX
+
+    def show_whisper(
+        self,
+        player_name: str,
+        *,
+        timestamp_str: Optional[str] = None,
+        raw_message: str = "",
+        parsed_trade: Optional[object] = None,
+        price_check: Optional[object] = None,
+        slang_notes: Sequence[Tuple[str, str]] = (),
+        verify_request_id: int = 0,
+    ) -> Optional[WhisperPopupWindow]:
+        cleaned = (player_name or "").strip()
+        if not cleaned:
+            return None
+        pop = self._spawn_popup()
+        pop.show_whisper(
+            cleaned,
+            timestamp_str=timestamp_str,
+            raw_message=raw_message,
+            parsed_trade=parsed_trade,
+            price_check=price_check,
+            slang_notes=slang_notes,
+            verify_request_id=verify_request_id,
+        )
+        self._relayout_stack()
+        return pop
+
+    def show_squad_event(
+        self,
+        kind: str,
+        player_name: str,
+        *,
+        timestamp_str: Optional[str] = None,
+    ) -> Optional[WhisperPopupWindow]:
+        cleaned = (player_name or "").strip()
+        if not cleaned:
+            return None
+        pop = self._spawn_popup()
+        pop.show_squad_event(kind, cleaned, timestamp_str=timestamp_str)
+        self._relayout_stack()
+        return pop
+
+    def update_price_check(self, request_id: int, price_check: object) -> bool:
+        for pop in reversed(self._active_popups):
+            if pop.update_price_check(request_id, price_check):
+                self._relayout_stack()
+                return True
+        return False
+
+    def set_theme_colors(self, colors: Dict[str, str]) -> None:
+        self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, colors)
+        for pop in self._active_popups:
+            pop.set_theme_colors(self._theme_colors)
+        self._relayout_stack()
+
+    def set_font_size(self, px: int) -> None:
+        self._font_size_px = clamp_overlay_font_size(px)
+        for pop in self._active_popups:
+            pop.set_font_size(self._font_size_px)
+        self._relayout_stack()
+
+    def set_language(self, lang: str) -> None:
+        if lang in SUPPORTED_LANGS:
+            self._lang = lang
+            for pop in self._active_popups:
+                pop.set_language(lang)
+            self._relayout_stack()
+
+    def dismiss(self) -> None:
+        popups = list(self._active_popups)
+        self._active_popups.clear()
+        for pop in popups:
+            try:
+                pop.dismissed.disconnect(self._on_popup_dismissed)
+            except Exception:
+                pass
+            pop.dismiss()
+            pop.deleteLater()
 
 
 class SnipPricePopupWindow(QWidget):
@@ -2748,6 +2991,7 @@ class SnipPricePopupWindow(QWidget):
         self._footer_lbl = QLabel("")
         self._footer_lbl.hide()
 
+        self.setWindowTitle("RivenLensSnip")
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint

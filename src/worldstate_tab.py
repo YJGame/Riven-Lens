@@ -1236,18 +1236,18 @@ class WorldstateTabWidget(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(2, 4, 2, 4)
-        root.setSpacing(6)
+        root.setContentsMargins(8, 8, 8, 8)
+        root.setSpacing(8)
 
         # Top status & compact action toolbar (2 clean rows so 600px width never crowds status text)
         self._toolbar_frame = QFrame()
         self._toolbar_frame.setObjectName("WsToolbar")
         tb_outer = QVBoxLayout(self._toolbar_frame)
-        tb_outer.setContentsMargins(8, 4, 8, 4)
-        tb_outer.setSpacing(3)
+        tb_outer.setContentsMargins(12, 8, 12, 8)
+        tb_outer.setSpacing(6)
 
         tb_row1 = QHBoxLayout()
-        tb_row1.setSpacing(6)
+        tb_row1.setSpacing(8)
         self._spinner = WorkingSpinnerWidget(size_px=18, parent=self._toolbar_frame)
         self._spinner.hide()
         tb_row1.addWidget(self._spinner)
@@ -1259,25 +1259,29 @@ class WorldstateTabWidget(QWidget):
 
         self._btn_refresh = QPushButton("")
         self._btn_refresh.setObjectName("SecondaryBtn")
+        self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False))
         tb_row1.addWidget(self._btn_refresh)
         tb_outer.addLayout(tb_row1)
 
         tb_row2 = QHBoxLayout()
-        tb_row2.setSpacing(6)
+        tb_row2.setSpacing(8)
         self._btn_toggle_all = QPushButton("")
         self._btn_toggle_all.setObjectName("SecondaryBtn")
+        self._btn_toggle_all.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_toggle_all.clicked.connect(self.toggle_all_sections)
         tb_row2.addWidget(self._btn_toggle_all)
 
         self._btn_alerts_cfg = QPushButton("")
         self._btn_alerts_cfg.setObjectName("SecondaryBtn")
+        self._btn_alerts_cfg.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_alerts_cfg.clicked.connect(self._on_open_alerts_dialog)
         tb_row2.addWidget(self._btn_alerts_cfg)
 
         self._btn_mirror_cfg = QPushButton("")
         self._btn_mirror_cfg.setObjectName("SecondaryBtn")
         self._btn_mirror_cfg.setCheckable(True)
+        self._btn_mirror_cfg.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_mirror_cfg.toggled.connect(self._on_toggle_mirror_bar)
         tb_row2.addWidget(self._btn_mirror_cfg)
         tb_row2.addStretch(1)
@@ -1288,16 +1292,18 @@ class WorldstateTabWidget(QWidget):
         self._mirror_bar = QFrame()
         self._mirror_bar.setObjectName("WsToolbar")
         m_lay = QHBoxLayout(self._mirror_bar)
-        m_lay.setContentsMargins(10, 5, 10, 5)
-        m_lay.setSpacing(6)
+        m_lay.setContentsMargins(12, 8, 12, 8)
+        m_lay.setSpacing(8)
         self._inp_mirror = QLineEdit(self._mirror_url)
         m_lay.addWidget(self._inp_mirror, stretch=1)
         self._btn_mirror_save = QPushButton("")
         self._btn_mirror_save.setObjectName("AccentBtn")
+        self._btn_mirror_save.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_mirror_save.clicked.connect(self._on_save_mirror_clicked)
         m_lay.addWidget(self._btn_mirror_save)
         self._btn_mirror_clear = QPushButton("")
         self._btn_mirror_clear.setObjectName("SecondaryBtn")
+        self._btn_mirror_clear.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_mirror_clear.clicked.connect(self._on_clear_mirror_clicked)
         m_lay.addWidget(self._btn_mirror_clear)
         self._mirror_bar.hide()
@@ -1306,8 +1312,8 @@ class WorldstateTabWidget(QWidget):
         # Sub-view navigation pills (compact 3x2 capsule grid; mouse press-and-drag to reorder)
         self._nav_grid = QGridLayout()
         self._nav_grid.setContentsMargins(0, 0, 0, 0)
-        self._nav_grid.setHorizontalSpacing(4)
-        self._nav_grid.setVerticalSpacing(3)
+        self._nav_grid.setHorizontalSpacing(8)
+        self._nav_grid.setVerticalSpacing(6)
         self._subview_btns: Dict[str, QPushButton] = {}
         for idx, key in enumerate(self._subview_order):
             btn = _DraggableSubTabButton(key, "")
@@ -1331,8 +1337,8 @@ class WorldstateTabWidget(QWidget):
         self._scroll_body = QWidget()
         self._scroll_body.setObjectName("WsScrollBody")
         self._body_lay = QVBoxLayout(self._scroll_body)
-        self._body_lay.setContentsMargins(2, 4, 6, 12)
-        self._body_lay.setSpacing(10)
+        self._body_lay.setContentsMargins(4, 4, 8, 12)
+        self._body_lay.setSpacing(12)
         self._scroll_area.setWidget(self._scroll_body)
         self._scroll_area.verticalScrollBar().rangeChanged.connect(self._on_scroll_range_changed)
         root.addWidget(self._scroll_area, stretch=1)
@@ -1345,6 +1351,12 @@ class WorldstateTabWidget(QWidget):
         g = max(0, min(255, int(round(a.green() * (1.0 - ratio) + b.green() * ratio))))
         bl = max(0, min(255, int(round(a.blue() * (1.0 - ratio) + b.blue() * ratio))))
         return f"#{r:02X}{g:02X}{bl:02X}"
+
+    @staticmethod
+    def _rgba_str(c_hex: str, alpha: float) -> str:
+        c = QColor(c_hex)
+        a = max(0, min(255, int(round(alpha * 255))))
+        return f"rgba({c.red()}, {c.green()}, {c.blue()}, {a})"
 
     @staticmethod
     def _contrast_fg(bg_hex: str) -> str:
@@ -1361,10 +1373,15 @@ class WorldstateTabWidget(QWidget):
 
         surface = self._blend_hex(bg, "#FFFFFF", 0.055)
         surface_alt = self._blend_hex(bg, border, 0.11)
+        surface_pressed = self._blend_hex(bg, "#000000", 0.16)
         surface_inner = self._blend_hex(bg, text, 0.045)
         border_soft = self._blend_hex(bg, border, 0.42)
         border_dim = self._blend_hex(bg, border, 0.24)
-        muted = self._blend_hex(text, border, 0.38)
+        # 3-tier text hierarchy derived from theme text color
+        text_tier2 = self._blend_hex(text, bg, 0.14)
+        muted = self._rgba_str(text, 0.60)
+        disabled_fg = self._rgba_str(text, 0.40)
+        disabled_bg = self._blend_hex(bg, "#FFFFFF", 0.04)
         checked_fg = self._contrast_fg(accent)
         highlight_bg = self._blend_hex(bg, accent, 0.14)
         f10 = self._fpx(10)
@@ -1376,6 +1393,7 @@ class WorldstateTabWidget(QWidget):
             f"""
             QWidget#WsScrollBody {{
                 background-color: {bg};
+                color: {text_tier2};
                 font-size: {f12}px;
             }}
             QFrame#WsToolbar {{
@@ -1393,15 +1411,20 @@ class WorldstateTabWidget(QWidget):
                 background-color: {surface};
                 color: {muted};
                 border: 1px solid {border_dim};
-                border-radius: 10px;
-                padding: 3px 6px;
+                border-radius: 6px;
+                padding: 4px 8px;
                 font-size: {f11}px;
                 font-weight: 600;
+                outline: none;
             }}
             QPushButton#WsSubTabBtn:hover {{
                 background-color: {surface_alt};
                 color: {text};
                 border-color: {border_soft};
+            }}
+            QPushButton#WsSubTabBtn:pressed {{
+                background-color: {surface_pressed};
+                border-color: {accent};
             }}
             QPushButton#WsSubTabBtn:checked {{
                 background-color: {accent};
@@ -1409,23 +1432,42 @@ class WorldstateTabWidget(QWidget):
                 border: 1px solid {accent};
                 font-weight: bold;
             }}
+            QPushButton#WsSubTabBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
+            }}
             QPushButton#WsSubTabBtn[dropTarget="true"] {{
                 border: 2px dashed {accent};
                 background-color: {surface_alt};
             }}
             QPushButton#WsFilterPill {{
                 background-color: {surface};
-                color: {text};
+                color: {text_tier2};
                 border: 1px solid {border_dim};
                 border-radius: 6px;
                 padding: 3px 8px;
                 font-size: {f11}px;
                 font-weight: 600;
+                outline: none;
+            }}
+            QPushButton#WsFilterPill:hover {{
+                background-color: {surface_alt};
+                color: {text};
+                border-color: {accent};
+            }}
+            QPushButton#WsFilterPill:pressed {{
+                background-color: {surface_pressed};
             }}
             QPushButton#WsFilterPill:checked {{
                 background-color: {border};
                 color: {self._contrast_fg(border)};
                 border: 1px solid {accent};
+            }}
+            QPushButton#WsFilterPill:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QPushButton#WsSectionToggle {{
                 background-color: transparent;
@@ -1433,28 +1475,42 @@ class WorldstateTabWidget(QWidget):
                 border: none;
                 border-bottom: 1px solid {border_dim};
                 border-radius: 0px;
-                padding: 3px 2px;
+                padding: 4px 2px;
                 font-size: {f13}px;
                 font-weight: bold;
                 text-align: left;
+                outline: none;
             }}
             QPushButton#WsSectionToggle:hover {{
                 color: {text};
                 border-bottom: 1px solid {accent};
             }}
+            QPushButton#WsSectionToggle:pressed {{
+                color: {muted};
+                border-bottom: 1px solid {border};
+            }}
             QPushButton#WsMiniResetBtn {{
                 background-color: {surface_alt};
                 color: {accent};
                 border: 1px solid {border_dim};
-                border-radius: 5px;
-                padding: 2px 7px;
+                border-radius: 4px;
+                padding: 2px 8px;
                 font-size: {f10}px;
                 font-weight: 600;
+                outline: none;
             }}
             QPushButton#WsMiniResetBtn:hover {{
                 background-color: {border_soft};
                 color: {text};
                 border-color: {accent};
+            }}
+            QPushButton#WsMiniResetBtn:pressed {{
+                background-color: {surface_pressed};
+            }}
+            QPushButton#WsMiniResetBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QLabel#WsActiveFilterTags {{
                 color: {accent};
@@ -1467,51 +1523,65 @@ class WorldstateTabWidget(QWidget):
                 background-color: {surface};
                 color: {text};
                 border: 1px solid {border_dim};
-                border-radius: 7px;
+                border-radius: 6px;
                 padding: 6px 10px;
                 font-size: {f12}px;
                 font-weight: 600;
                 text-align: left;
+                outline: none;
             }}
             QPushButton#WsJumpRow:hover {{
                 background-color: {surface_alt};
                 border-color: {accent};
             }}
+            QPushButton#WsJumpRow:pressed {{
+                background-color: {surface_pressed};
+            }}
             QPushButton#WsMiniLink {{
                 background-color: transparent;
                 color: {accent};
                 border: none;
+                border-radius: 4px;
                 padding: 2px 6px;
                 font-size: {f11}px;
                 font-weight: 600;
+                outline: none;
             }}
             QPushButton#WsMiniLink:hover {{
                 text-decoration: underline;
+                color: {text};
+            }}
+            QPushButton#WsMiniLink:pressed {{
+                color: {muted};
             }}
             QCheckBox#WsFilterChk {{
                 font-size: {f11}px;
-                spacing: 5px;
+                spacing: 6px;
+                color: {text_tier2};
+                outline: none;
+            }}
+            QCheckBox#WsFilterChk:hover {{
                 color: {text};
             }}
             QCheckBox#WsFilterChk::indicator {{
-                width: 13px;
-                height: 13px;
-                border-radius: 3px;
+                width: 14px;
+                height: 14px;
+                border-radius: 4px;
             }}
             QFrame#WsCard {{
                 background-color: {surface};
                 border: 1px solid {border_dim};
-                border-radius: 9px;
+                border-radius: 8px;
             }}
             QFrame#WsCardHighlight {{
                 background-color: {highlight_bg};
                 border: 1px solid {accent};
-                border-radius: 9px;
+                border-radius: 8px;
             }}
             QFrame#WsBountyBox {{
                 background-color: {surface_inner};
                 border: none;
-                border-radius: 7px;
+                border-radius: 6px;
             }}
             QFrame#WsRewardBox {{
                 background-color: {surface_inner};
@@ -1922,8 +1992,8 @@ class WorldstateTabWidget(QWidget):
         card.setObjectName("WsCardHighlight" if highlight else "WsCard")
         card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(11, 9, 11, 9)
-        lay.setSpacing(5)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(8)
         return card, lay
 
     def _make_wrapped_label(self, text: str, object_name: str = "WsCardMeta") -> QLabel:
@@ -2851,6 +2921,7 @@ class WorldstateTabWidget(QWidget):
                 b.setObjectName("WsFilterPill")
                 b.setCheckable(True)
                 b.setChecked(self._fissure_mode == mkey)
+                b.setCursor(Qt.CursorShape.PointingHandCursor)
                 b.clicked.connect(lambda _c=False, k=mkey: self._set_fissure_mode(k))
                 mode_row.addWidget(b)
 
@@ -2912,6 +2983,7 @@ class WorldstateTabWidget(QWidget):
             if self._fissure_planets:
                 btn_clr_p = QPushButton(_t(lang, "清空星系", "Clear planets"))
                 btn_clr_p.setObjectName("WsMiniLink")
+                btn_clr_p.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_clr_p.clicked.connect(self._clear_fissure_planets)
                 p_hdr.addWidget(btn_clr_p)
             filt_lay.addLayout(p_hdr)
@@ -2924,6 +2996,7 @@ class WorldstateTabWidget(QWidget):
                     cb = QCheckBox(localize_planet(pl, lang))
                     cb.setObjectName("WsFilterChk")
                     cb.setChecked(pl in self._fissure_planets)
+                    cb.setCursor(Qt.CursorShape.PointingHandCursor)
                     cb.toggled.connect(lambda checked, p=pl: self._toggle_fissure_planet(p, checked))
                     p_grid.addWidget(cb, idx // 4, idx % 4)
                 filt_lay.addLayout(p_grid)
@@ -2948,6 +3021,7 @@ class WorldstateTabWidget(QWidget):
             if self._fissure_missions:
                 btn_clr_m = QPushButton(_t(lang, "清空任务", "Clear missions"))
                 btn_clr_m.setObjectName("WsMiniLink")
+                btn_clr_m.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_clr_m.clicked.connect(self._clear_fissure_missions)
                 m_hdr.addWidget(btn_clr_m)
             filt_lay.addLayout(m_hdr)
@@ -2960,6 +3034,7 @@ class WorldstateTabWidget(QWidget):
                     cb = QCheckBox(localize_mission_type(ms, lang))
                     cb.setObjectName("WsFilterChk")
                     cb.setChecked(ms in self._fissure_missions)
+                    cb.setCursor(Qt.CursorShape.PointingHandCursor)
                     cb.toggled.connect(lambda checked, m=ms: self._toggle_fissure_mission(m, checked))
                     m_grid.addWidget(cb, idx // 4, idx % 4)
                 filt_lay.addLayout(m_grid)
@@ -3752,6 +3827,75 @@ class WorldstateTabWidget(QWidget):
             alerts_sec_title,
             _build_alerts,
             auto_collapse_empty=(len(live_alerts) == 0),
+        )
+
+        live_kuva = [km for km in snap.kuva if not is_expired(km.expiry_utc, now=now_utc)]
+
+        def _build_kuva() -> None:
+            if live_kuva:
+                for km in live_kuva:
+                    card, lay = self._make_card(highlight=km.is_flood)
+                    hdr = QHBoxLayout()
+                    hdr.setSpacing(6)
+                    if km.is_flood:
+                        hdr.addWidget(self._make_badge(_t(lang, "🩸 赤毒洪潮", "🩸 Kuva Flood"), "#DC2626", "#FFFFFF"))
+                    else:
+                        hdr.addWidget(self._make_badge(_t(lang, "🩸 赤毒虹吸器", "🩸 Kuva Siphon"), "#7C3AED", "#FFFFFF"))
+                    if km.enemy:
+                        hdr.addWidget(FactionIconWidget(km.enemy, lang=lang, size_px=18))
+                    mtype_loc = localize_mission_type(km.mission_type, lang)
+                    node_loc = localize_planet_node(km.node, lang)
+                    ttl_txt = f"[{mtype_loc}] {node_loc}" if mtype_loc else node_loc
+                    ttl = QLabel(ttl_txt)
+                    ttl.setObjectName("WsCardTitle")
+                    ttl.setWordWrap(True)
+                    hdr.addWidget(ttl, stretch=1)
+                    if km.archwing or km.sharkwing:
+                        aw_txt = "Sharkwing" if km.sharkwing else "Archwing"
+                        hdr.addWidget(self._make_badge(aw_txt, "#0284C7", "#FFFFFF"))
+                    hdr.addWidget(self._make_countdown_label(km.expiry_utc))
+                    lay.addLayout(hdr)
+                    meta_parts: List[str] = []
+                    if km.enemy:
+                        meta_parts.append(localize_faction(km.enemy, lang))
+                    if km.is_flood:
+                        meta_parts.append(_t(lang, "Lv 80-100 · 双倍赤毒 & 100% 遗物", "Lv 80-100 · Double Kuva & 100% Relic"))
+                    else:
+                        meta_parts.append(_t(lang, "Lv 25-35 · 赤毒虹吸器", "Lv 25-35 · Kuva Siphon"))
+                    meta = QLabel(" · ".join(meta_parts))
+                    meta.setWordWrap(True)
+                    meta.setObjectName("WsCardMeta")
+                    lay.addWidget(meta)
+                    self._body_lay.addWidget(card)
+            else:
+                c, l = self._make_card()
+                lbl = QLabel(
+                    _t(
+                        lang,
+                        "当前公开接口暂无赤毒虹吸器 / 洪潮节点数据。",
+                        "No active Kuva Siphon / Flood nodes from public API right now.",
+                    )
+                )
+                lbl.setWordWrap(True)
+                lbl.setObjectName("WsCardMeta")
+                l.addWidget(lbl)
+                self._body_lay.addWidget(c)
+
+        kuva_flood_cnt = sum(1 for km in live_kuva if km.is_flood)
+        kuva_sec_title = (
+            _t(
+                lang,
+                f"🩸 赤毒虹吸器 / 洪潮（{len(live_kuva)} · 含 {kuva_flood_cnt} 洪潮）",
+                f"🩸 Kuva Siphons & Flood ({len(live_kuva)} · {kuva_flood_cnt} Flood)",
+            )
+            if kuva_flood_cnt > 0
+            else _t(lang, f"🩸 赤毒虹吸器 / 洪潮（{len(live_kuva)}）", f"🩸 Kuva Siphons & Flood ({len(live_kuva)})")
+        )
+        self._add_collapsible_section(
+            "sec_kuva",
+            kuva_sec_title,
+            _build_kuva,
+            auto_collapse_empty=(len(live_kuva) == 0),
         )
 
         inv_pairs = [

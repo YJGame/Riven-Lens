@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PyQt6.QtCore import QEvent, QStringListModel, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QPoint, QRect, QSize, QStringListModel, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QMoveEvent, QPixmap, QResizeEvent, QShowEvent, QWheelEvent
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -31,6 +31,8 @@ from PyQt6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLayout,
+    QLayoutItem,
     QLineEdit,
     QMessageBox,
     QProgressBar,
@@ -164,6 +166,196 @@ class _NoWheelComboBox(QComboBox):
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
         event.ignore()
+
+
+class _FlowLayout(QLayout):
+    """Pure PyQt6 responsive wrapping layout (equivalent to CSS `flex-wrap: wrap`)."""
+
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        *,
+        h_spacing: int = 8,
+        v_spacing: int = 6,
+    ) -> None:
+        super().__init__(parent)
+        self._items: list[QLayoutItem] = []
+        self._h_space = max(0, int(h_spacing))
+        self._v_space = max(0, int(v_spacing))
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item: QLayoutItem) -> None:  # noqa: N802
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int) -> Optional[QLayoutItem]:  # noqa: N802
+        if 0 <= index < len(self._items):
+            return self._items[index]
+        return None
+
+    def takeAt(self, index: int) -> Optional[QLayoutItem]:  # noqa: N802
+        if 0 <= index < len(self._items):
+            return self._items.pop(index)
+        return None
+
+    def expandingDirections(self) -> Qt.Orientation:  # noqa: N802
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        return self._do_layout(QRect(0, 0, max(1, width), 0), test_only=True)
+
+    def setGeometry(self, rect: QRect) -> None:  # noqa: N802
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:  # noqa: N802
+        size = QSize(0, 0)
+        for item in self._items:
+            w = item.widget()
+            if w is not None and w.isHidden():
+                continue
+            size = size.expandedTo(item.minimumSize())
+        m = self.contentsMargins()
+        size += QSize(m.left() + m.right(), m.top() + m.bottom())
+        return size
+
+    def _do_layout(self, rect: QRect, *, test_only: bool) -> int:
+        m = self.contentsMargins()
+        eff = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
+        x = eff.x()
+        y = eff.y()
+        line_height = 0
+        for item in self._items:
+            w = item.widget()
+            if w is not None and w.isHidden():
+                continue
+            hint = item.sizeHint()
+            next_x = x + hint.width() + self._h_space
+            if next_x - self._h_space > eff.right() + 1 and line_height > 0:
+                x = eff.x()
+                y = y + line_height + self._v_space
+                next_x = x + hint.width() + self._h_space
+                line_height = 0
+            if not test_only:
+                avail_w = max(1, eff.right() - x + 1)
+                item.setGeometry(QRect(QPoint(x, y), QSize(min(hint.width(), avail_w), hint.height())))
+            x = next_x
+            line_height = max(line_height, hint.height())
+        return y + line_height - rect.y() + m.bottom()
+
+
+class _WrappingCheckBox(QCheckBox):
+    """QCheckBox subclass whose label wraps cleanly at narrow widths (`min-width: 0` equivalent)."""
+
+    def __init__(self, text: str = "", parent: Optional[QWidget] = None) -> None:
+        super().__init__("", parent)
+        self._full_text: str = ""
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(24, 2, 2, 2)
+        lay.setSpacing(0)
+        self._wrap_lbl = QLabel("", self)
+        self._wrap_lbl.setObjectName("WrapChkLabel")
+        self._wrap_lbl.setWordWrap(True)
+        self._wrap_lbl.setStyleSheet("background: transparent; border: none;")
+        self._wrap_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._wrap_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+        lay.addWidget(self._wrap_lbl, stretch=1)
+        if text:
+            self.setText(text)
+
+    def setText(self, text: str) -> None:  # noqa: N802
+        self._full_text = str(text or "")
+        super().setText("")
+        self._wrap_lbl.setText(self._full_text)
+        self.updateGeometry()
+
+    def text(self) -> str:
+        return self._full_text
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        text_w = max(48, width - 26)
+        lbl_h = self._wrap_lbl.heightForWidth(text_w)
+        if lbl_h < 0:
+            lbl_h = self._wrap_lbl.sizeHint().height()
+        return max(24, lbl_h + 6)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        w = max(120, self.width() if self.width() > 40 else 280)
+        return QSize(w, self.heightForWidth(w))
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(60, self.heightForWidth(max(120, self.width() if self.width() > 40 else 240)))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self.updateGeometry()
+
+
+class _WrappingSectionButton(QPushButton):
+    """Collapsible section header QPushButton whose text wraps cleanly at narrow widths."""
+
+    def __init__(self, text: str = "", parent: Optional[QWidget] = None) -> None:
+        super().__init__("", parent)
+        self._full_text: str = ""
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(12, 8, 12, 8)
+        lay.setSpacing(0)
+        self._wrap_lbl = QLabel("", self)
+        self._wrap_lbl.setObjectName("WrapSectionLabel")
+        self._wrap_lbl.setWordWrap(True)
+        self._wrap_lbl.setStyleSheet("background: transparent; border: none; font-weight: bold;")
+        self._wrap_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._wrap_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+        lay.addWidget(self._wrap_lbl, stretch=1)
+        if text:
+            self.setText(text)
+
+    def setText(self, text: str) -> None:  # noqa: N802
+        self._full_text = str(text or "")
+        super().setText("")
+        self._wrap_lbl.setText(self._full_text)
+        self.updateGeometry()
+
+    def text(self) -> str:
+        return self._full_text
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        text_w = max(60, width - 24)
+        lbl_h = self._wrap_lbl.heightForWidth(text_w)
+        if lbl_h < 0:
+            lbl_h = self._wrap_lbl.sizeHint().height()
+        return max(34, lbl_h + 16)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        w = max(140, self.width() if self.width() > 40 else 320)
+        return QSize(w, self.heightForWidth(w))
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(80, self.heightForWidth(max(140, self.width() if self.width() > 40 else 280)))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self.updateGeometry()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self.updateGeometry()
 
 
 class HotkeyInput(QLineEdit):
@@ -344,6 +536,13 @@ class RivenControlPanel(QWidget):
         return f"#{r:02X}{g:02X}{bl:02X}"
 
     @staticmethod
+    def _rgba_str(c_hex: str, alpha: float) -> str:
+        """Return a Qt QSS `rgba(r, g, b, a)` color string derived from a theme hex color."""
+        c = QColor(c_hex)
+        a = max(0, min(255, int(round(alpha * 255))))
+        return f"rgba({c.red()}, {c.green()}, {c.blue()}, {a})"
+
+    @staticmethod
     def _contrast_text_hex(bg_hex: str) -> str:
         c = QColor(bg_hex)
         lum = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
@@ -363,18 +562,23 @@ class RivenControlPanel(QWidget):
         focus_bg = self._blend_hex(bg, border, 0.12)
         border_soft = self._blend_hex(bg, border, 0.45)
         border_dim = self._blend_hex(bg, border, 0.24)
-        muted_text = self._blend_hex(text, border, 0.36)
+        # 3-tier text contrast hierarchy derived dynamically from theme colors
+        text_tier2 = self._blend_hex(text, bg, 0.14)
+        text_tier3 = self._rgba_str(text, 0.60)
+        muted_text = text_tier3
         title_text = self._blend_hex(text, accent, 0.25)
 
         btn_bg = self._blend_hex(bg, border, 0.68)
         btn_hover = self._blend_hex(bg, border, 0.85)
-        btn_pressed = self._blend_hex(bg, border, 0.52)
+        btn_pressed = self._blend_hex(bg, border, 0.50)
         btn_fg = self._contrast_text_hex(btn_bg)
 
         sec_bg = self._blend_hex(bg, border, 0.18)
         sec_hover = self._blend_hex(bg, border, 0.30)
+        sec_pressed = self._blend_hex(bg, border, 0.11)
         accent_btn_bg = self._blend_hex(bg, accent, 0.24)
         accent_btn_hover = self._blend_hex(bg, accent, 0.38)
+        accent_btn_pressed = self._blend_hex(bg, accent, 0.15)
         from src.dummy_proof import compute_contrast_ratio
 
         drag_checked_bg = accent
@@ -385,8 +589,8 @@ class RivenControlPanel(QWidget):
         )
         drag_checked_hover = self._blend_hex(drag_checked_bg, "#FFFFFF" if drag_checked_fg == "#0B0F19" else "#000000", 0.12)
         drag_checked_pressed = self._blend_hex(drag_checked_bg, "#000000" if drag_checked_fg == "#0B0F19" else "#FFFFFF", 0.10)
-        disabled_bg = self._blend_hex(bg, "#FFFFFF", 0.10)
-        disabled_fg = self._blend_hex(bg, text, 0.45)
+        disabled_bg = self._blend_hex(bg, "#FFFFFF", 0.06)
+        disabled_fg = self._rgba_str(text, 0.40)
         f13 = self._fpx(13)
         f12 = self._fpx(12)
         f11 = self._fpx(11)
@@ -408,19 +612,21 @@ class RivenControlPanel(QWidget):
                 font-size: {f12}px;
             }}
             QLabel#PanelMeta12 {{
+                color: {text_tier2};
                 font-size: {f12}px;
                 font-weight: normal;
             }}
             QLabel#PanelHint11 {{
+                color: {text_tier3};
                 font-size: {f11}px;
                 font-weight: normal;
             }}
             QGroupBox {{
                 background-color: {surface};
                 border: 1px solid {border_dim};
-                border-radius: 10px;
-                margin-top: 10px;
-                padding: 14px 12px 12px 12px;
+                border-radius: 8px;
+                margin-top: 12px;
+                padding: 12px;
                 font-size: {f13}px;
                 font-weight: bold;
                 color: {title_text};
@@ -428,27 +634,37 @@ class RivenControlPanel(QWidget):
             QFrame#CollapseBodyCard {{
                 background-color: {surface};
                 border: 1px solid {border_dim};
-                border-radius: 9px;
+                border-radius: 8px;
             }}
             QFrame#IgnStatusStrip, QFrame#EnvBar {{
                 background-color: {surface_inner};
                 border: none;
-                border-radius: 7px;
+                border-radius: 6px;
             }}
             QPushButton#CollapseSectionBtn {{
                 background-color: {surface};
                 color: {title_text};
                 border: 1px solid {border_dim};
-                border-radius: 9px;
+                border-radius: 8px;
                 padding: 8px 12px;
                 font-size: {f12}px;
                 font-weight: 600;
                 text-align: left;
+                outline: none;
             }}
             QPushButton#CollapseSectionBtn:hover {{
                 background-color: {sec_bg};
                 border-color: {border_soft};
                 color: {accent};
+            }}
+            QPushButton#CollapseSectionBtn:pressed {{
+                background-color: {sec_pressed};
+                border-color: {accent};
+            }}
+            QPushButton#CollapseSectionBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QPushButton#DropdownIconBtn {{
                 background-color: {sec_bg};
@@ -459,10 +675,20 @@ class RivenControlPanel(QWidget):
                 font-size: {f13}px;
                 font-weight: bold;
                 text-align: center;
+                outline: none;
             }}
             QPushButton#DropdownIconBtn:hover {{
                 background-color: {sec_hover};
                 border-color: {accent};
+            }}
+            QPushButton#DropdownIconBtn:pressed {{
+                background-color: {sec_pressed};
+                border-color: {border};
+            }}
+            QPushButton#DropdownIconBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QScrollArea {{
                 background-color: transparent;
@@ -494,7 +720,7 @@ class RivenControlPanel(QWidget):
                 subcontrol-position: top left;
                 left: 12px;
                 padding: 0 6px;
-                color: {muted_text};
+                color: {text_tier3};
             }}
             QLineEdit, QSpinBox {{
                 background-color: {input_bg};
@@ -509,6 +735,11 @@ class RivenControlPanel(QWidget):
                 border: 1.5px solid {accent};
                 background-color: {focus_bg};
             }}
+            QLineEdit:disabled, QSpinBox:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
+            }}
             QComboBox {{
                 background-color: {input_bg};
                 color: {text};
@@ -517,6 +748,16 @@ class RivenControlPanel(QWidget):
                 padding: 5px 10px;
                 min-width: 150px;
                 font-size: {f13}px;
+                outline: none;
+            }}
+            QComboBox:hover {{
+                border-color: {accent};
+                background-color: {focus_bg};
+            }}
+            QComboBox:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QComboBox#HeaderModeCombo {{
                 min-width: 165px;
@@ -529,6 +770,7 @@ class RivenControlPanel(QWidget):
                 font-size: {f13}px;
                 selection-background-color: {btn_bg};
                 selection-color: {btn_fg};
+                outline: none;
             }}
             QPushButton {{
                 background-color: {btn_bg};
@@ -538,9 +780,11 @@ class RivenControlPanel(QWidget):
                 padding: 6px 14px;
                 font-size: {f13}px;
                 font-weight: bold;
+                outline: none;
             }}
             QPushButton:hover {{
                 background-color: {btn_hover};
+                border-color: {accent};
             }}
             QPushButton:pressed {{
                 background-color: {btn_pressed};
@@ -554,22 +798,44 @@ class RivenControlPanel(QWidget):
                 background-color: {sec_bg};
                 color: {text};
                 border: 1px solid {border_soft};
+                outline: none;
             }}
             QPushButton#SecondaryBtn:hover {{
                 background-color: {sec_hover};
+                border-color: {accent};
+            }}
+            QPushButton#SecondaryBtn:pressed {{
+                background-color: {sec_pressed};
+                border-color: {border};
+            }}
+            QPushButton#SecondaryBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QPushButton#AccentBtn {{
                 background-color: {accent_btn_bg};
                 color: {text};
                 border: 1px solid {accent};
+                outline: none;
             }}
             QPushButton#AccentBtn:hover {{
                 background-color: {accent_btn_hover};
+                border-color: {accent};
+            }}
+            QPushButton#AccentBtn:pressed {{
+                background-color: {accent_btn_pressed};
+            }}
+            QPushButton#AccentBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QPushButton#DragToggleBtn {{
                 background-color: {sec_bg};
                 color: {accent};
                 border: 1.5px solid {border};
+                outline: none;
             }}
             QPushButton#DragToggleBtn:hover {{
                 background-color: {sec_hover};
@@ -613,10 +879,35 @@ class RivenControlPanel(QWidget):
                 margin: -5px 0;
                 border-radius: 8px;
             }}
-            QCheckBox {{
+            QCheckBox, QRadioButton {{
                 spacing: 8px;
                 color: {text};
                 font-size: {f13}px;
+                outline: none;
+            }}
+            QCheckBox:hover, QRadioButton:hover {{
+                color: {accent};
+            }}
+            QCheckBox:disabled, QRadioButton:disabled {{
+                color: {disabled_fg};
+            }}
+            QLabel#WrapChkLabel {{
+                color: {text};
+                font-size: {f13}px;
+            }}
+            QCheckBox:hover QLabel#WrapChkLabel {{
+                color: {accent};
+            }}
+            QLabel#WrapChkLabel:disabled {{
+                color: {disabled_fg};
+            }}
+            QLabel#WrapSectionLabel {{
+                color: {text};
+                font-size: {f13}px;
+                font-weight: bold;
+            }}
+            QPushButton#SectionToggleBtn:hover QLabel#WrapSectionLabel {{
+                color: {accent};
             }}
             QCheckBox::indicator {{
                 width: 16px;
@@ -625,14 +916,21 @@ class RivenControlPanel(QWidget):
                 border: 1.5px solid {border};
                 background-color: {input_bg};
             }}
+            QCheckBox::indicator:hover {{
+                border-color: {accent};
+            }}
             QCheckBox::indicator:checked {{
                 background-color: {border};
                 border-color: {accent};
             }}
+            QCheckBox::indicator:disabled {{
+                background-color: {disabled_bg};
+                border-color: {border_dim};
+            }}
             QProgressBar {{
                 background-color: {input_bg};
                 border: 1px solid {border_soft};
-                border-radius: 5px;
+                border-radius: 4px;
                 height: 10px;
                 text-align: center;
             }}
@@ -649,19 +947,24 @@ class RivenControlPanel(QWidget):
             }}
             QTabWidget#MainTabs > QTabBar::tab {{
                 background-color: {surface};
-                color: {muted_text};
+                color: {text_tier3};
                 border: 1px solid {border_dim};
                 border-bottom: none;
-                border-top-left-radius: 7px;
-                border-top-right-radius: 7px;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
                 padding: 7px 16px;
                 margin-right: 4px;
                 font-size: {f13}px;
                 font-weight: 600;
+                outline: none;
             }}
             QTabWidget#MainTabs > QTabBar::tab:hover {{
                 background-color: {sec_hover};
                 color: {text};
+                border-color: {border_soft};
+            }}
+            QTabWidget#MainTabs > QTabBar::tab:pressed {{
+                background-color: {sec_pressed};
             }}
             QTabWidget#MainTabs > QTabBar::tab:selected {{
                 background-color: {surface_hdr};
@@ -683,7 +986,7 @@ class RivenControlPanel(QWidget):
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
-                f"QFrame#PanelHeaderBar {{ background-color: {surface_hdr}; border: 1px solid {border}; border-radius: 9px; }}"
+                f"QFrame#PanelHeaderBar {{ background-color: {surface_hdr}; border: 1px solid {border}; border-radius: 8px; }}"
             )
         if hasattr(self, "_header_title"):
             title_px = self._fpx(16)
@@ -747,14 +1050,14 @@ class RivenControlPanel(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(12, 10, 12, 10)
+        root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(8)
 
         # Compact single-row top bar: status dot + title on left, instant mode switcher + quick preview on right
         self._header_box = QFrame()
         self._header_box.setObjectName("PanelHeaderBar")
         hdr_lay = QHBoxLayout(self._header_box)
-        hdr_lay.setContentsMargins(12, 7, 12, 7)
+        hdr_lay.setContentsMargins(12, 8, 12, 8)
         hdr_lay.setSpacing(8)
 
         self._header_status_dot = QLabel("○")
@@ -764,10 +1067,9 @@ class RivenControlPanel(QWidget):
 
         self._header_title = QLabel("")
         self._header_title.setFont(QFont("Microsoft YaHei UI", 12, QFont.Weight.Bold))
-        self._header_title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        hdr_lay.addWidget(self._header_title)
-
-        hdr_lay.addStretch(1)
+        self._header_title.setMinimumWidth(80)
+        self._header_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        hdr_lay.addWidget(self._header_title, stretch=1)
 
         # Legacy hidden status label & quick toggle button retained for API/test compatibility
         self._header_status = QLabel("")
@@ -782,13 +1084,14 @@ class RivenControlPanel(QWidget):
         self._cmb_mode = QComboBox()
         self._cmb_mode.setObjectName("HeaderModeCombo")
         self._cmb_mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self._cmb_mode.setMinimumContentsLength(12)
+        self._cmb_mode.setMinimumContentsLength(6)
+        self._cmb_mode.setMinimumWidth(115)
         self._cmb_mode.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self._cmb_mode.setMaximumWidth(280)
+        self._cmb_mode.setMaximumWidth(260)
         for m in MODE_CYCLE_ORDER:
             self._cmb_mode.addItem("", m)
         self._cmb_mode.currentIndexChanged.connect(self._on_mode_combo_changed)
-        hdr_lay.addWidget(self._cmb_mode)
+        hdr_lay.addWidget(self._cmb_mode, stretch=1)
 
         self._btn_preview_overlay = QPushButton("")
         self._btn_preview_overlay.setObjectName("SecondaryBtn")
@@ -855,6 +1158,7 @@ class RivenControlPanel(QWidget):
         self._lbl_admin_warn = QLabel("")
         self._lbl_admin_warn.setObjectName("PanelMeta12")
         self._lbl_admin_warn.setWordWrap(True)
+        self._lbl_admin_warn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._lbl_admin_warn.setStyleSheet("color: #FDE68A; background: transparent; border: none;")
         adm_lay.addWidget(self._lbl_admin_warn, stretch=1)
         self._btn_relaunch_admin = QPushButton("")
@@ -945,6 +1249,7 @@ class RivenControlPanel(QWidget):
         wm_row = QHBoxLayout()
         wm_row.setSpacing(6)
         self._inp_weapon = QLineEdit()
+        self._inp_weapon.setMinimumWidth(80)
         self._inp_weapon.setClearButtonEnabled(True)
         self._weapon_candidates_raw: list[tuple[str, str, str]] = []
         self._weapon_display_to_clean: dict[str, str] = {}
@@ -990,8 +1295,7 @@ class RivenControlPanel(QWidget):
         self._lbl_wm_status.hide()
         data_lay.addWidget(self._lbl_wm_status)
 
-        wm_link_row = QHBoxLayout()
-        wm_link_row.setSpacing(8)
+        wm_link_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_favorite_stats = QPushButton("")
         self._btn_favorite_stats.setObjectName("AccentBtn")
         self._btn_favorite_stats.clicked.connect(self.favorite_stats_requested.emit)
@@ -1001,16 +1305,13 @@ class RivenControlPanel(QWidget):
         self._btn_open_wm_browser.setObjectName("SecondaryBtn")
         self._btn_open_wm_browser.clicked.connect(self._on_open_wm_browser_clicked)
         wm_link_row.addWidget(self._btn_open_wm_browser)
-        wm_link_row.addStretch(1)
         data_lay.addLayout(wm_link_row)
 
-        wfsim_row = QHBoxLayout()
-        wfsim_row.setSpacing(8)
+        wfsim_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_build_optimizer = QPushButton("")
         self._btn_build_optimizer.setObjectName("AccentBtn")
         self._btn_build_optimizer.clicked.connect(self.open_build_optimizer_requested.emit)
         wfsim_row.addWidget(self._btn_build_optimizer)
-        wfsim_row.addStretch(1)
         data_lay.addLayout(wfsim_row)
 
         self._lbl_wfsim_status = QLabel("")
@@ -1029,6 +1330,7 @@ class RivenControlPanel(QWidget):
         self._lbl_db_info = QLabel("")
         self._lbl_db_info.setObjectName("PanelMeta12")
         self._lbl_db_info.setWordWrap(True)
+        self._lbl_db_info.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._lbl_db_info.setStyleSheet("color: #C4B5FD;")
         db_row.addWidget(self._lbl_db_info, stretch=1)
 
@@ -1060,18 +1362,18 @@ class RivenControlPanel(QWidget):
         pref_lay = QVBoxLayout(self._grp_prefs)
         pref_lay.setSpacing(9)
 
-        self._chk_start_monitor = QCheckBox("")
+        self._chk_start_monitor = _WrappingCheckBox("")
         self._chk_start_monitor.toggled.connect(self._on_start_monitor_toggled)
         pref_lay.addWidget(self._chk_start_monitor)
 
-        self._chk_auto_hide_focus = QCheckBox("")
+        self._chk_auto_hide_focus = _WrappingCheckBox("")
         self._chk_auto_hide_focus.toggled.connect(self._on_auto_hide_focus_toggled)
         pref_lay.addWidget(self._chk_auto_hide_focus)
 
         # Optional read-only EE.log Void Relic auto-recognition checkbox + inline settle delay selector
         relic_auto_row = QHBoxLayout()
         relic_auto_row.setSpacing(8)
-        self._chk_relic_auto_ee_log = QCheckBox("")
+        self._chk_relic_auto_ee_log = _WrappingCheckBox("")
         self._chk_relic_auto_ee_log.toggled.connect(self._on_relic_auto_ee_log_toggled)
         relic_auto_row.addWidget(self._chk_relic_auto_ee_log, stretch=1)
 
@@ -1080,7 +1382,7 @@ class RivenControlPanel(QWidget):
         relic_auto_row.addWidget(self._lbl_relic_delay)
 
         self._cmb_relic_delay = _NoWheelComboBox()
-        self._cmb_relic_delay.setMinimumWidth(112)
+        self._cmb_relic_delay.setMinimumWidth(96)
         for ms in VALID_EE_LOG_DELAYS_MS:
             self._cmb_relic_delay.addItem("", ms)
         self._cmb_relic_delay.currentIndexChanged.connect(self._on_relic_delay_combo_changed)
@@ -1090,7 +1392,7 @@ class RivenControlPanel(QWidget):
         # Read-only EE.log Whisper Popup Notification toggle + 1-click test preview button
         whisper_row = QHBoxLayout()
         whisper_row.setSpacing(8)
-        self._chk_whisper_popup = QCheckBox("")
+        self._chk_whisper_popup = _WrappingCheckBox("")
         self._chk_whisper_popup.toggled.connect(self._on_whisper_popup_toggled)
         whisper_row.addWidget(self._chk_whisper_popup, stretch=1)
 
@@ -1101,7 +1403,7 @@ class RivenControlPanel(QWidget):
         pref_lay.addLayout(whisper_row)
 
         # Read-only EE.log Squad Invite & Join / Dojo alert checkbox
-        self._chk_squad_popup = QCheckBox("")
+        self._chk_squad_popup = _WrappingCheckBox("")
         self._chk_squad_popup.toggled.connect(self._on_squad_popup_toggled)
         pref_lay.addWidget(self._chk_squad_popup)
 
@@ -1114,6 +1416,7 @@ class RivenControlPanel(QWidget):
         self._lbl_wm_ign = QLabel("")
         self._lbl_wm_ign.setObjectName("PanelMeta12")
         self._lbl_wm_ign.setWordWrap(True)
+        self._lbl_wm_ign.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._lbl_wm_ign.setStyleSheet("background: transparent; border: none;")
         ign_lay.addWidget(self._lbl_wm_ign, stretch=1)
 
@@ -1159,7 +1462,7 @@ class RivenControlPanel(QWidget):
         # =====================================================================
         # Section 3 (Collapsed by Default): Global Hotkey Customization
         # =====================================================================
-        self._btn_toggle_hotkeys = QPushButton("")
+        self._btn_toggle_hotkeys = _WrappingSectionButton("")
         self._btn_toggle_hotkeys.setObjectName("CollapseSectionBtn")
         self._btn_toggle_hotkeys.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_toggle_hotkeys.clicked.connect(self._toggle_hotkeys_section)
@@ -1174,6 +1477,7 @@ class RivenControlPanel(QWidget):
 
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         form.setSpacing(7)
 
         self._lbl_hk_toggle = QLabel("")
@@ -1203,6 +1507,7 @@ class RivenControlPanel(QWidget):
             self._inp_hk_open_panel,
             self._inp_hk_snip_price,
         ):
+            _hk_inp.setMinimumWidth(110)
             _hk_inp.hotkey_changed.connect(self._mark_hotkeys_dirty)
             _hk_inp.unsafe_hotkey_rejected.connect(self._on_unsafe_hotkey_rejected)
 
@@ -1210,20 +1515,30 @@ class RivenControlPanel(QWidget):
         self._inp_hk_export = QLineEdit(DEFAULT_EXPORT_HOTKEY)
         self._inp_hk_export.setReadOnly(True)
         self._inp_hk_export.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._inp_hk_export.setMinimumWidth(160)
+        self._inp_hk_export.setMinimumWidth(110)
         form.addRow(self._lbl_hk_export, self._inp_hk_export)
 
         self._lbl_hk_lock = QLabel("")
         self._inp_hk_lock = QLineEdit(DEFAULT_LOCK_HOTKEY)
         self._inp_hk_lock.setReadOnly(True)
         self._inp_hk_lock.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._inp_hk_lock.setMinimumWidth(160)
+        self._inp_hk_lock.setMinimumWidth(110)
         form.addRow(self._lbl_hk_lock, self._inp_hk_lock)
+
+        for _hk_lbl in (
+            self._lbl_hk_toggle,
+            self._lbl_hk_wm,
+            self._lbl_hk_hide,
+            self._lbl_hk_open_panel,
+            self._lbl_hk_snip_price,
+            self._lbl_hk_export,
+            self._lbl_hk_lock,
+        ):
+            _hk_lbl.setWordWrap(True)
 
         hk_outer.addLayout(form)
 
-        hk_btn_row = QHBoxLayout()
-        hk_btn_row.setSpacing(8)
+        hk_btn_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_apply_hk = QPushButton("")
         self._btn_apply_hk.clicked.connect(self._on_apply_hotkeys_clicked)
         hk_btn_row.addWidget(self._btn_apply_hk)
@@ -1232,7 +1547,6 @@ class RivenControlPanel(QWidget):
         self._btn_reset_hk.setObjectName("SecondaryBtn")
         self._btn_reset_hk.clicked.connect(self._on_reset_hotkeys_clicked)
         hk_btn_row.addWidget(self._btn_reset_hk)
-        hk_btn_row.addStretch(1)
         hk_outer.addLayout(hk_btn_row)
 
         self._lbl_hk_feedback = QLabel("")
@@ -1247,7 +1561,7 @@ class RivenControlPanel(QWidget):
         # =====================================================================
         # Section 4 (Collapsed by Default): Advanced Settings & Appearance
         # =====================================================================
-        self._btn_toggle_advanced = QPushButton("")
+        self._btn_toggle_advanced = _WrappingSectionButton("")
         self._btn_toggle_advanced.setObjectName("CollapseSectionBtn")
         self._btn_toggle_advanced.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_toggle_advanced.clicked.connect(self._toggle_advanced_section)
@@ -1260,8 +1574,7 @@ class RivenControlPanel(QWidget):
         adv_lay.setSpacing(10)
 
         # Overlay position / calibration controls
-        pos_row = QHBoxLayout()
-        pos_row.setSpacing(8)
+        pos_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_calibrate_roi = QPushButton("")
         self._btn_calibrate_roi.setObjectName("AccentBtn")
         self._btn_calibrate_roi.clicked.connect(self.calibrate_regions_requested.emit)
@@ -1277,7 +1590,6 @@ class RivenControlPanel(QWidget):
         self._btn_reset_pos.setObjectName("SecondaryBtn")
         self._btn_reset_pos.clicked.connect(self._on_reset_pos_clicked)
         pos_row.addWidget(self._btn_reset_pos)
-        pos_row.addStretch(1)
         adv_lay.addLayout(pos_row)
 
         # Inline guidance banner shown ONLY while Drag Mode is unlocked
@@ -1306,13 +1618,12 @@ class RivenControlPanel(QWidget):
         # Audio cue toggle + preview + custom WAV replace/reset buttons
         audio_row = QHBoxLayout()
         audio_row.setSpacing(8)
-        self._chk_audio_cue = QCheckBox("")
+        self._chk_audio_cue = _WrappingCheckBox("")
         self._chk_audio_cue.toggled.connect(self._on_audio_cue_toggled)
         audio_row.addWidget(self._chk_audio_cue, stretch=1)
         adv_lay.addLayout(audio_row)
 
-        audio_btn_row = QHBoxLayout()
-        audio_btn_row.setSpacing(8)
+        audio_btn_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_audio_test = QPushButton("")
         self._btn_audio_test.setObjectName("SecondaryBtn")
         self._btn_audio_test.clicked.connect(self.audio_test_requested.emit)
@@ -1327,7 +1638,6 @@ class RivenControlPanel(QWidget):
         self._btn_reset_sound.setObjectName("SecondaryBtn")
         self._btn_reset_sound.clicked.connect(self._on_reset_sound_clicked)
         audio_btn_row.addWidget(self._btn_reset_sound)
-        audio_btn_row.addStretch(1)
         adv_lay.addLayout(audio_btn_row)
 
         self._lbl_sound_file = QLabel("")
@@ -1368,6 +1678,8 @@ class RivenControlPanel(QWidget):
         theme_row.addWidget(self._lbl_theme)
 
         self._cmb_theme_preset = _NoWheelComboBox()
+        self._cmb_theme_preset.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self._cmb_theme_preset.setMinimumContentsLength(8)
         for pkey in THEME_PRESET_ORDER:
             self._cmb_theme_preset.addItem(self._make_preset_icon(THEME_PRESETS[pkey]), "", pkey)
         self._cmb_theme_preset.addItem("", "custom")
@@ -1380,15 +1692,14 @@ class RivenControlPanel(QWidget):
         theme_row.addWidget(self._btn_reset_theme)
         adv_lay.addLayout(theme_row)
 
-        color_btn_row = QHBoxLayout()
-        color_btn_row.setSpacing(6)
+        color_btn_row = _FlowLayout(h_spacing=6, v_spacing=6)
         for ckey in THEME_COLOR_KEYS:
             btn = QPushButton("")
             btn.setObjectName("SecondaryBtn")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _chk=False, k=ckey: self._on_pick_color_clicked(k))
             self._color_btns[ckey] = btn
-            color_btn_row.addWidget(btn, stretch=1)
+            color_btn_row.addWidget(btn)
         adv_lay.addLayout(color_btn_row)
 
         # Language row (all 15 official Warframe languages + Auto)
@@ -1399,6 +1710,8 @@ class RivenControlPanel(QWidget):
         lang_row.addWidget(self._lbl_lang)
 
         self._cmb_lang = _NoWheelComboBox()
+        self._cmb_lang.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self._cmb_lang.setMinimumContentsLength(10)
         self._cmb_lang.addItem("", "auto")
         for code in SUPPORTED_LANGS:
             self._cmb_lang.addItem(LANGUAGE_DISPLAY_NAMES.get(code, code), code)
@@ -1431,16 +1744,25 @@ class RivenControlPanel(QWidget):
         self._env_bar = QFrame()
         self._env_bar.setObjectName("EnvBar")
         env_lay = QHBoxLayout(self._env_bar)
-        env_lay.setContentsMargins(10, 5, 10, 5)
+        env_lay.setContentsMargins(12, 6, 12, 6)
         env_lay.setSpacing(8)
         self._lbl_env_status = QLabel("")
         self._lbl_env_status.setObjectName("PanelHint11")
         self._lbl_env_status.setWordWrap(True)
-        self._lbl_env_status.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
+        self._lbl_env_status.setStyleSheet("background: transparent; border: none;")
         env_lay.addWidget(self._lbl_env_status, stretch=1)
         content_lay.addWidget(self._env_bar)
 
         content_lay.addStretch(1)
+        self._apply_interactive_cursors()
+
+    def _apply_interactive_cursors(self) -> None:
+        """Apply PointingHandCursor to clickable controls inside Control Panel (Qt resets disabled widgets to arrow)."""
+        for container in (self._header_box, self._version_bar, self._scroll_content):
+            for widget in container.findChildren(QPushButton):
+                widget.setCursor(Qt.CursorShape.PointingHandCursor)
+            for widget in container.findChildren(QCheckBox):
+                widget.setCursor(Qt.CursorShape.PointingHandCursor)
 
     # ---- Public sync helpers ----
 
@@ -1499,6 +1821,7 @@ class RivenControlPanel(QWidget):
         self._inp_wm_ign.blockSignals(False)
         self._refresh_wm_ign_display()
         self._refresh_admin_warn_text()
+        self._refresh_relic_auto_text()
         self._refresh_collapsible_headers()
 
         self._chk_audio_cue.blockSignals(True)
@@ -1561,6 +1884,7 @@ class RivenControlPanel(QWidget):
         if snip_price_hotkey:
             self._settings.hotkey_snip_price = snip_price_hotkey
         self._refresh_admin_warn_text()
+        self._refresh_relic_auto_text()
         self._refresh_collapsible_headers()
         self._update_drag_button_text()
         if hasattr(self, "_manual_tab"):
@@ -1697,6 +2021,7 @@ class RivenControlPanel(QWidget):
         self._inp_hk_snip_price.setText(report.snip_price_hotkey)
         self._set_hotkeys_dirty(False)
         self._refresh_admin_warn_text()
+        self._refresh_relic_auto_text()
         self._refresh_collapsible_headers()
         self._update_drag_button_text()
         self._update_header_status()
@@ -1935,7 +2260,7 @@ class RivenControlPanel(QWidget):
         self._btn_user_manual.setText(I18N.t("panel.user_manual_btn", lang))
         self.set_hotkeys_locked_ui(self._hotkeys_locked)
         self._chk_auto_hide_focus.setText(I18N.t("panel.auto_hide_focus_chk", lang))
-        self._chk_relic_auto_ee_log.setText(I18N.t("panel.relic_auto_ee_log_chk", lang))
+        self._refresh_relic_auto_text()
         self._chk_relic_auto_ee_log.setToolTip(I18N.t("panel.relic_auto_ee_log_tip", lang))
         self._lbl_relic_delay.setText(I18N.t("panel.relic_auto_delay_label", lang))
         self._cmb_relic_delay.blockSignals(True)
@@ -2035,6 +2360,12 @@ class RivenControlPanel(QWidget):
             return
         toggle_hk = (self._settings.hotkey_toggle_monitor or "F8").strip() or "F8"
         self._lbl_admin_warn.setText(I18N.t("panel.admin_warn_text", self._ui_lang, toggle=toggle_hk))
+
+    def _refresh_relic_auto_text(self) -> None:
+        if not hasattr(self, "_chk_relic_auto_ee_log"):
+            return
+        wm_hk = (self._settings.hotkey_fetch_wm or "F9").strip() or "F9"
+        self._chk_relic_auto_ee_log.setText(I18N.t("panel.relic_auto_ee_log_chk", self._ui_lang, wm=wm_hk))
 
     def _refresh_wm_ign_display(self) -> None:
         if not hasattr(self, "_lbl_wm_ign"):

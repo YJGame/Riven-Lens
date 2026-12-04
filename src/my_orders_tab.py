@@ -90,6 +90,12 @@ def _blend_hex(c1_hex: str, c2_hex: str, ratio: float) -> str:
     return f"#{r:02X}{g:02X}{bl:02X}"
 
 
+def _rgba_str(c_hex: str, alpha: float) -> str:
+    c = QColor(c_hex)
+    a = max(0, min(255, int(round(alpha * 255))))
+    return f"rgba({c.red()}, {c.green()}, {c.blue()}, {a})"
+
+
 def _contrast_text_hex(bg_hex: str) -> str:
     c = QColor(bg_hex)
     lum = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
@@ -631,19 +637,19 @@ class MyOrdersTabWidget(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(6, 6, 6, 6)
-        root.setSpacing(7)
+        root.setContentsMargins(8, 8, 8, 8)
+        root.setSpacing(10)
 
         # --- Compact Top Control Card ---
         self._ctrl_frame = QFrame()
         self._ctrl_frame.setObjectName("MyOrdersCtrlCard")
         ctrl_lay = QVBoxLayout(self._ctrl_frame)
-        ctrl_lay.setContentsMargins(10, 7, 10, 7)
-        ctrl_lay.setSpacing(6)
+        ctrl_lay.setContentsMargins(12, 10, 12, 10)
+        ctrl_lay.setSpacing(8)
 
         # Merged Row 1: Compact IGN input (160~200px) + Bind + Refresh Orders + Refresh Avg + Status
         row1 = QHBoxLayout()
-        row1.setSpacing(6)
+        row1.setSpacing(8)
 
         self._lbl_ign = QLabel("")
         self._lbl_ign.setObjectName("MyOrdersMeta")
@@ -659,21 +665,25 @@ class MyOrdersTabWidget(QWidget):
 
         self._btn_apply_ign = QPushButton("")
         self._btn_apply_ign.setObjectName("SecondaryBtn")
+        self._btn_apply_ign.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_apply_ign.clicked.connect(self._on_ign_apply_clicked)
         row1.addWidget(self._btn_apply_ign)
 
         self._btn_jump_settings = QPushButton("")
         self._btn_jump_settings.setObjectName("SecondaryBtn")
+        self._btn_jump_settings.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_jump_settings.clicked.connect(self.jump_to_settings_requested.emit)
         self._btn_jump_settings.hide()
 
         self._btn_refresh_orders = QPushButton("")
         self._btn_refresh_orders.setObjectName("AccentBtn")
+        self._btn_refresh_orders.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh_orders.clicked.connect(lambda: self.refresh_orders(force=True))
         row1.addWidget(self._btn_refresh_orders)
 
         self._btn_refresh_prices = QPushButton("")
         self._btn_refresh_prices.setObjectName("SecondaryBtn")
+        self._btn_refresh_prices.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh_prices.clicked.connect(lambda: self.refresh_market_prices(force=True))
         row1.addWidget(self._btn_refresh_prices)
 
@@ -699,12 +709,13 @@ class MyOrdersTabWidget(QWidget):
 
         # Row 2: Order Type toggle (Sell / Buy) + Visible Only + Search + Sort
         row2 = QHBoxLayout()
-        row2.setSpacing(6)
+        row2.setSpacing(8)
 
         self._btn_side_sell = QPushButton("")
         self._btn_side_sell.setObjectName("OrdersSideBtn")
         self._btn_side_sell.setCheckable(True)
         self._btn_side_sell.setChecked(True)
+        self._btn_side_sell.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_side_sell.clicked.connect(lambda: self.set_order_type_filter("sell"))
         row2.addWidget(self._btn_side_sell)
 
@@ -712,11 +723,13 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_buy.setObjectName("OrdersSideBtn")
         self._btn_side_buy.setCheckable(True)
         self._btn_side_buy.setChecked(False)
+        self._btn_side_buy.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_side_buy.clicked.connect(lambda: self.set_order_type_filter("buy"))
         row2.addWidget(self._btn_side_buy)
 
         self._chk_visible_only = QCheckBox("")
         self._chk_visible_only.setChecked(True)
+        self._chk_visible_only.setCursor(Qt.CursorShape.PointingHandCursor)
         self._chk_visible_only.toggled.connect(self._on_visible_only_toggled)
         row2.addWidget(self._chk_visible_only)
 
@@ -742,6 +755,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_sort_dir = QPushButton("↑")
         self._btn_sort_dir.setObjectName("SecondaryBtn")
         self._btn_sort_dir.setFixedWidth(34)
+        self._btn_sort_dir.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sort_dir.clicked.connect(self._on_toggle_sort_dir)
         row2.addWidget(self._btn_sort_dir)
         ctrl_lay.addLayout(row2)
@@ -752,7 +766,7 @@ class MyOrdersTabWidget(QWidget):
         self._summary_bar = QFrame()
         self._summary_bar.setObjectName("MyOrdersSummaryBar")
         sum_lay = QHBoxLayout(self._summary_bar)
-        sum_lay.setContentsMargins(10, 4, 10, 4)
+        sum_lay.setContentsMargins(12, 6, 12, 6)
         sum_lay.setSpacing(8)
 
         self._lbl_summary = QLabel("")
@@ -856,9 +870,14 @@ class MyOrdersTabWidget(QWidget):
         surface = _blend_hex(bg, "#FFFFFF", 0.06)
         surface_alt = _blend_hex(bg, "#FFFFFF", 0.03)
         surface_hdr = _blend_hex(bg, border, 0.16)
+        surface_pressed = _blend_hex(bg, "#000000", 0.16)
         border_soft = _blend_hex(bg, border, 0.45)
         border_dim = _blend_hex(bg, border, 0.28)
-        muted = _blend_hex(text, border, 0.38)
+        # 3-tier text contrast hierarchy derived from theme text color
+        text_tier2 = _blend_hex(text, bg, 0.14)
+        muted = _rgba_str(text, 0.60)
+        disabled_fg = _rgba_str(text, 0.40)
+        disabled_bg = _blend_hex(bg, "#FFFFFF", 0.04)
         accent_bg = _blend_hex(bg, accent, 0.24)
         accent_fg = _contrast_text_hex(accent)
         hover_bg = _blend_hex(bg, border, 0.22)
@@ -880,17 +899,17 @@ class MyOrdersTabWidget(QWidget):
             QFrame#MyOrdersCtrlCard {{
                 background-color: {surface};
                 border: 1px solid {border_dim};
-                border-radius: 9px;
+                border-radius: 8px;
             }}
             QFrame#MyOrdersSummaryBar {{
                 background-color: {surface_hdr};
                 border: none;
-                border-radius: 7px;
+                border-radius: 6px;
             }}
             QFrame#MyOrdersEmptyCard {{
                 background-color: {surface};
                 border: 1px dashed {border_dim};
-                border-radius: 10px;
+                border-radius: 8px;
             }}
             QLabel#MyOrdersMeta {{
                 color: {muted};
@@ -898,7 +917,7 @@ class MyOrdersTabWidget(QWidget):
                 background: transparent;
             }}
             QLabel#MyOrdersSummary {{
-                color: {text};
+                color: {text_tier2};
                 font-size: {f12}px;
                 font-weight: 600;
                 background: transparent;
@@ -917,10 +936,15 @@ class MyOrdersTabWidget(QWidget):
                 padding: 4px 10px;
                 font-size: {f12}px;
                 font-weight: 600;
+                outline: none;
             }}
             QPushButton#OrdersSideBtn:hover {{
                 background-color: {hover_bg};
                 color: {text};
+                border-color: {border_soft};
+            }}
+            QPushButton#OrdersSideBtn:pressed {{
+                background-color: {surface_pressed};
             }}
             QPushButton#OrdersSideBtn:checked {{
                 background-color: {accent};
@@ -928,88 +952,141 @@ class MyOrdersTabWidget(QWidget):
                 border: 1px solid {accent};
                 font-weight: bold;
             }}
+            QPushButton#OrdersSideBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
+            }}
             QPushButton#OrdersHighFilterPill {{
                 background-color: rgba(251, 146, 60, 26);
                 color: #FDBA74;
                 border: 1px solid rgba(251, 146, 60, 120);
-                border-radius: 10px;
+                border-radius: 4px;
                 padding: 2px 10px;
                 font-size: {f11}px;
                 font-weight: bold;
+                outline: none;
             }}
             QPushButton#OrdersHighFilterPill:hover {{
                 background-color: rgba(251, 146, 60, 52);
                 border-color: #FB923C;
                 color: #FFF7ED;
             }}
+            QPushButton#OrdersHighFilterPill:pressed {{
+                background-color: rgba(234, 88, 12, 180);
+                border-color: #FED7AA;
+            }}
             QPushButton#OrdersHighFilterPill:checked {{
                 background-color: #EA580C;
                 color: #FFFFFF;
                 border: 1.5px solid #FED7AA;
             }}
+            QPushButton#OrdersHighFilterPill:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
+            }}
             QPushButton#OrdersLowFilterPill {{
                 background-color: rgba(244, 63, 94, 28);
                 color: #FDA4AF;
                 border: 1px solid rgba(244, 63, 94, 130);
-                border-radius: 10px;
+                border-radius: 4px;
                 padding: 2px 10px;
                 font-size: {f11}px;
                 font-weight: bold;
+                outline: none;
             }}
             QPushButton#OrdersLowFilterPill:hover {{
                 background-color: rgba(244, 63, 94, 58);
                 border-color: #F43F5E;
                 color: #FFF1F2;
             }}
+            QPushButton#OrdersLowFilterPill:pressed {{
+                background-color: rgba(225, 29, 72, 180);
+                border-color: #FECDD3;
+            }}
             QPushButton#OrdersLowFilterPill:checked {{
                 background-color: #E11D48;
                 color: #FFFFFF;
                 border: 1.5px solid #FECDD3;
             }}
+            QPushButton#OrdersLowFilterPill:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
+            }}
             QPushButton#RowActionBtn {{
                 background-color: {accent_bg};
                 color: {text};
                 border: 1px solid {border_soft};
-                border-radius: 5px;
+                border-radius: 6px;
                 padding: 4px 10px;
                 min-height: {act_btn_min_h}px;
                 font-size: {f11}px;
                 font-weight: 600;
+                outline: none;
             }}
             QPushButton#RowActionBtn:hover {{
                 background-color: {hover_bg};
                 border-color: {accent};
                 color: {accent};
             }}
+            QPushButton#RowActionBtn:pressed {{
+                background-color: {surface_pressed};
+            }}
+            QPushButton#RowActionBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
+            }}
             QPushButton#MarketPriceChip {{
                 background-color: {surface_hdr};
                 color: {accent};
                 border: 1px solid {border_dim};
-                border-radius: 5px;
+                border-radius: 4px;
                 padding: 1px 6px;
                 min-height: {price_pill_min_h}px;
                 font-size: {f11}px;
                 font-weight: 600;
+                outline: none;
             }}
             QPushButton#MarketPriceChip:hover {{
                 background-color: {hover_bg};
                 border-color: {accent};
                 color: {text};
             }}
+            QPushButton#MarketPriceChip:pressed {{
+                background-color: {surface_pressed};
+            }}
+            QPushButton#MarketPriceChip:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
+            }}
             QPushButton#MarketUndercutChip {{
                 background-color: {accent_bg};
                 color: {accent};
                 border: 1px solid {border_soft};
-                border-radius: 5px;
+                border-radius: 4px;
                 padding: 1px 5px;
                 min-height: {price_pill_min_h}px;
                 font-size: {f10}px;
                 font-weight: bold;
+                outline: none;
             }}
             QPushButton#MarketUndercutChip:hover {{
                 background-color: {accent};
                 color: {accent_fg};
                 border-color: {accent};
+            }}
+            QPushButton#MarketUndercutChip:pressed {{
+                background-color: {surface_pressed};
+                color: {accent};
+            }}
+            QPushButton#MarketUndercutChip:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QTableWidget#MyOrdersTable {{
                 background-color: {bg};
@@ -1034,9 +1111,14 @@ class MyOrdersTabWidget(QWidget):
                 padding: 6px 6px;
                 font-size: {f12}px;
                 font-weight: bold;
+                outline: none;
             }}
             QTableWidget#MyOrdersTable QHeaderView::section:hover {{
                 background-color: {hover_bg};
+                color: {text};
+            }}
+            QTableWidget#MyOrdersTable QHeaderView::section:pressed {{
+                background-color: {surface_pressed};
             }}
             """
         )
@@ -1468,9 +1550,8 @@ class MyOrdersTabWidget(QWidget):
     def _build_name_widget(self, view: _OrderRowView) -> QWidget:
         colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
         text_hex = colors.get("text", "#F3ECFF")
-        border_hex = colors.get("border", "#A876FF")
         accent_hex = colors.get("accent", "#FFD166")
-        muted_hex = _blend_hex(text_hex, border_hex, 0.42)
+        muted_rgba = _rgba_str(text_hex, 0.58)
 
         f13 = self._fpx(13)
         f11 = self._fpx(11)
@@ -1505,7 +1586,7 @@ class MyOrdersTabWidget(QWidget):
 
         if secondary and secondary.lower() != primary.lower():
             lbl_sub = QLabel(secondary)
-            lbl_sub.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
+            lbl_sub.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
             lay.addWidget(lbl_sub)
 
         return box
@@ -1519,7 +1600,7 @@ class MyOrdersTabWidget(QWidget):
             color = muted_hex
         elif vol <= 0:
             txt = _t(lang, "48h 暂无成交", "48h: 0 sold")
-            color = "#94A3B8"
+            color = muted_hex
         else:
             txt = _t(lang, f"48h 成交 {vol} 件", f"48h: {vol} sold")
             color = "#93C5FD"
@@ -1531,8 +1612,7 @@ class MyOrdersTabWidget(QWidget):
         lang = self._lang
         colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
         text_hex = colors.get("text", "#F3ECFF")
-        border_hex = colors.get("border", "#A876FF")
-        muted_hex = _blend_hex(text_hex, border_hex, 0.42)
+        muted_hex = _rgba_str(text_hex, 0.60)
 
         f12 = self._fpx(12)
         f11 = self._fpx(11)

@@ -223,7 +223,7 @@
     "collapse_10s": "10 秒",
     "collapse_never": "永不折叠",
     "auto_hide_focus_chk": "切出游戏自动隐藏",
-    "relic_auto_ee_log_chk": "核桃自动识别（只读监听 EE.log，保留 F9 手动兜底）",
+    "relic_auto_ee_log_chk": "核桃自动识别（只读监听 EE.log，保留 {wm} 手动兜底）",
     "relic_auto_ee_log_tip": "仅只读监听 %LOCALAPPDATA%\\Warframe\\EE.log 新增行（不读内存、不改文件、未变化零 CPU），检测到开核桃结算界面后自动延迟截屏识别并冷却防重。",
     "relic_auto_delay_label": "延迟：",
     "relic_auto_delay_600": "0.6s（极速）",

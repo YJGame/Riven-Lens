@@ -223,7 +223,7 @@
     "collapse_10s": "10s",
     "collapse_never": "Never",
     "auto_hide_focus_chk": "Auto-Hide Outside Game",
-    "relic_auto_ee_log_chk": "Auto-Scan Void Relics (Read-only EE.log, F9 fallback kept)",
+    "relic_auto_ee_log_chk": "Auto-Scan Void Relics (Read-only EE.log, {wm} fallback kept)",
     "relic_auto_ee_log_tip": "Strictly read-only tailing of %LOCALAPPDATA%\\Warframe\\EE.log (zero memory access, zero idle CPU). Captures after settle delay with cooldown.",
     "relic_auto_delay_label": "Delay:",
     "relic_auto_delay_600": "0.6s (Fast)",

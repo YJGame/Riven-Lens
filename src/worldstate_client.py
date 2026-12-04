@@ -1409,6 +1409,18 @@ class AlertInfo:
 
 
 @dataclass
+class KuvaMissionInfo:
+    node: str
+    mission_type: str
+    enemy: str = ""
+    is_flood: bool = False
+    archwing: bool = False
+    sharkwing: bool = False
+    activation_utc: Optional[datetime] = None
+    expiry_utc: Optional[datetime] = None
+
+
+@dataclass
 class BountyJob:
     title: str
     mission_type: str = ""       # Explicit mission type (especially Zariman / Cavia / 1999)
@@ -1571,6 +1583,7 @@ class WorldstateSnapshot:
     fissures: List[FissureInfo] = field(default_factory=list)
     invasions: List[InvasionInfo] = field(default_factory=list)
     alerts: List[AlertInfo] = field(default_factory=list)
+    kuva: List[KuvaMissionInfo] = field(default_factory=list)
     syndicates: List[SyndicateInfo] = field(default_factory=list)
     nightwave: Optional[NightwaveInfo] = None
     events: List[WorldEventInfo] = field(default_factory=list)
@@ -1972,6 +1985,45 @@ def parse_worldstate_payload(
                 expiry_utc=parse_iso_utc(al.get("expiry")),
             )
         )
+
+    # 7b. Kuva Siphon / Kuva Flood (optional public `kuva` array from WarframeStatus API)
+    for km in raw.get("kuva") or []:
+        if not isinstance(km, dict) or km.get("expired"):
+            continue
+        node = str(km.get("node") or km.get("nodeKey") or "").strip()
+        if not node:
+            continue
+        exp = parse_iso_utc(km.get("expiry"))
+        if exp is not None and exp <= now_utc:
+            continue
+        act = parse_iso_utc(km.get("activation"))
+        raw_type = str(km.get("type") or km.get("missionType") or km.get("typeKey") or "").strip()
+        type_lc = raw_type.lower()
+        is_flood = bool(
+            km.get("isFlood")
+            or km.get("flood")
+            or ("flood" in type_lc)
+            or ("flood" in str(km.get("typeKey") or "").lower())
+        )
+        snap.kuva.append(
+            KuvaMissionInfo(
+                node=node,
+                mission_type=raw_type or "Capture",
+                enemy=str(km.get("enemy") or km.get("faction") or "Grineer"),
+                is_flood=is_flood,
+                archwing=bool(km.get("archwing", False)),
+                sharkwing=bool(km.get("sharkwing", False)),
+                activation_utc=act,
+                expiry_utc=exp,
+            )
+        )
+    snap.kuva.sort(
+        key=lambda x: (
+            0 if x.is_flood else 1,
+            x.expiry_utc.timestamp() if x.expiry_utc is not None else float("inf"),
+            x.node,
+        )
+    )
 
     # 8. Open-World & Hub Bounties ONLY (Classic 6 Relay Syndicates removed; deduplicated; Normal + SP combined)
     seen_hubs: Dict[str, SyndicateInfo] = {}

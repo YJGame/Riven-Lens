@@ -527,6 +527,222 @@ class TestTrayAndControlPanel(unittest.TestCase):
             panel.shutdown()
             panel.close()
 
+    def test_native_qss_polish_dynamic_relic_hotkey_zero_warnings_and_states(self) -> None:
+        from PyQt6.QtCore import Qt, qInstallMessageHandler
+
+        from src.settings_manager import THEME_PRESET_ORDER
+
+        qss_warnings: list[str] = []
+
+        def _qt_msg_handler(_mode, _ctx, msg: str) -> None:
+            lower = str(msg).lower()
+            if "stylesheet" in lower or "unknown property" in lower or "could not parse" in lower:
+                qss_warnings.append(str(msg))
+
+        s = UserSettings(hotkey_toggle_monitor="F1", hotkey_fetch_wm="F2", overlay_font_size=15)
+        prev_handler = qInstallMessageHandler(_qt_msg_handler)
+        panel = RivenControlPanel(settings=s, initial_ui_lang="zh_CN", is_admin=False)
+        panel._worldstate_tab._auto_fetch = False
+        panel._arbitration_tab._auto_fetch = False
+        panel._my_orders_tab._auto_fetch = False
+        try:
+            # 1. Dynamic relic auto-detect hotkey (no hardcoded F9)
+            panel.sync_from_settings(s)
+            self.assertIn("F2", panel._chk_relic_auto_ee_log.text())
+            self.assertNotIn("F9", panel._chk_relic_auto_ee_log.text())
+
+            panel.refresh_manual_hotkeys("F3", "F4", "ESC", "Ctrl+Alt+D", "Alt+X")
+            self.assertIn("F4", panel._chk_relic_auto_ee_log.text())
+            self.assertNotIn("F2", panel._chk_relic_auto_ee_log.text())
+
+            panel.retranslate_ui("en_US")
+            self.assertIn("F4", panel._chk_relic_auto_ee_log.text())
+            self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._chk_relic_auto_ee_log.text()))
+            panel.retranslate_ui("zh_CN")
+
+            # 2. Global QSS removes dashed focus outlines & contains zero forbidden Web CSS properties
+            all_qss = "\n".join(
+                [
+                    panel.styleSheet(),
+                    panel._worldstate_tab.styleSheet(),
+                    panel._arbitration_tab.styleSheet(),
+                    panel._my_orders_tab.styleSheet(),
+                ]
+            )
+            self.assertIn("outline: none;", panel.styleSheet())
+            self.assertIn("QCheckBox, QRadioButton", panel.styleSheet())
+            for forbidden in ("box-shadow", "backdrop-filter", "transition:", "display: flex", "display: grid", "gap:"):
+                self.assertNotIn(forbidden, all_qss.lower())
+
+            # 3. Interactive controls carry PointingHandCursor
+            for widget in (
+                panel._btn_toggle_hotkeys,
+                panel._btn_toggle_advanced,
+                panel._btn_preview_overlay,
+                panel._chk_relic_auto_ee_log,
+                panel._worldstate_tab._btn_refresh,
+                panel._arbitration_tab._btn_refresh,
+                panel._my_orders_tab._btn_refresh_orders,
+                panel._my_orders_tab._btn_filter_high,
+                panel._my_orders_tab._btn_filter_low,
+            ):
+                self.assertEqual(widget.cursor().shape(), Qt.CursorShape.PointingHandCursor)
+
+            # 4. Sweep all 6 themes at 15px and 20px -> zero Qt QSS parse warnings
+            for fpx in (15, 20):
+                panel.set_font_size(fpx)
+                for pkey in THEME_PRESET_ORDER:
+                    idx = panel._cmb_theme_preset.findData(pkey)
+                    if idx >= 0:
+                        panel._cmb_theme_preset.setCurrentIndex(idx)
+                self._app.processEvents()
+
+            self.assertEqual(qss_warnings, [], f"Unexpected Qt QSS warnings: {qss_warnings}")
+        finally:
+            panel.shutdown()
+            panel.close()
+            qInstallMessageHandler(prev_handler)
+
+    def test_kuva_worldstate_squad_join_whisper_stack_and_narrow_panel(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from PyQt6.QtWidgets import QCheckBox, QComboBox, QLabel, QLineEdit, QPushButton, QWidget
+        from src.companion_overlays import WhisperPopupManager, WhisperPopupWindow
+        from src.settings_manager import MIN_PANEL_WIDTH
+        from src.worldstate_client import parse_worldstate_payload
+        from src.worldstate_tab import WorldstateTabWidget
+
+        # 1. Worldstate Kuva Siphon / Flood parsing (Flood sorted first; expired filtered)
+        now = datetime.now(tz=timezone.utc)
+        raw_ws = {
+            "timestamp": now.isoformat(),
+            "kuva": [
+                {
+                    "node": "Adaro (Sedna)",
+                    "enemy": "Grineer",
+                    "type": "Extermination",
+                    "isFlood": False,
+                    "activation": (now - timedelta(minutes=10)).isoformat(),
+                    "expiry": (now + timedelta(minutes=35)).isoformat(),
+                },
+                {
+                    "node": "Cassini (Saturn)",
+                    "enemy": "Grineer",
+                    "type": "Capture",
+                    "isFlood": True,
+                    "activation": (now - timedelta(minutes=5)).isoformat(),
+                    "expiry": (now + timedelta(minutes=50)).isoformat(),
+                },
+                {
+                    "node": "Expired (Mars)",
+                    "enemy": "Grineer",
+                    "type": "Survival",
+                    "isFlood": False,
+                    "expiry": (now - timedelta(minutes=1)).isoformat(),
+                },
+            ],
+        }
+        snap = parse_worldstate_payload(raw_ws, lang="zh_CN", now=now)
+        self.assertEqual(len(snap.kuva), 2)
+        self.assertTrue(snap.kuva[0].is_flood)
+        self.assertEqual(snap.kuva[0].node, "Cassini (Saturn)")
+        self.assertFalse(snap.kuva[1].is_flood)
+
+        ws_tab = WorldstateTabWidget(initial_lang="zh_CN")
+        try:
+            ws_tab._snapshot = snap
+            ws_tab._active_subview = "invasions"
+            ws_tab._render_current_view(preserve_scroll=False)
+            self._app.processEvents()
+            texts = [lbl.text() for lbl in ws_tab.findChildren(QLabel)]
+            self.assertTrue(any("赤毒洪潮" in t for t in texts))
+            self.assertTrue(any("赤毒虹吸器" in t for t in texts))
+        finally:
+            ws_tab.shutdown()
+            ws_tab.close()
+
+        # 2. Squad Join popup hides copy buttons and blocks clipboard copy
+        cb = QApplication.clipboard()
+        cb.setText("UNCHANGED_SENTINEL")
+        sq_pop = WhisperPopupWindow(lang="zh_CN")
+        try:
+            sq_pop.show_squad_event("player_joined", "TeammateOne", timestamp_str="12:00:00")
+            self._app.processEvents()
+            self.assertTrue(sq_pop.isVisible())
+            self.assertFalse(sq_pop._action_row.isVisible())
+            self.assertFalse(sq_pop._btn_copy_w.isVisible())
+            self.assertFalse(sq_pop._btn_copy_inv.isVisible())
+            sq_pop._copy_whisper_cmd()
+            sq_pop._copy_invite_cmd()
+            self.assertEqual(cb.text(), "UNCHANGED_SENTINEL")
+        finally:
+            sq_pop.dismiss()
+
+        # 3. Multiple simultaneous Whisper/Squad popups stack vertically with 8px gap and reflow on dismiss
+        mgr = WhisperPopupManager(lang="zh_CN", auto_hide_ms=10000)
+        try:
+            p1 = mgr.show_whisper("BuyerOne", raw_message="wtb riven 100p")
+            p2 = mgr.show_whisper("BuyerTwo", raw_message="wtb mod 50p")
+            p3 = mgr.show_squad_event("player_joined", "SquadMate")
+            self._app.processEvents()
+            self.assertEqual(len(mgr.active_popups), 3)
+            assert p1 is not None and p2 is not None and p3 is not None
+            r1, r2, r3 = p1.geometry(), p2.geometry(), p3.geometry()
+            self.assertFalse(r1.intersects(r2))
+            self.assertFalse(r2.intersects(r3))
+            self.assertFalse(r1.intersects(r3))
+            self.assertEqual(r1.y() - (r2.y() + r2.height()), WhisperPopupManager.STACK_GAP_PX)
+            self.assertEqual(r2.y() - (r3.y() + r3.height()), WhisperPopupManager.STACK_GAP_PX)
+
+            # Dismiss bottom popup -> remaining 2 reflow cleanly downward without overlap
+            p1.dismiss()
+            self._app.processEvents()
+            self.assertEqual(len(mgr.active_popups), 2)
+            r2_after, r3_after = p2.geometry(), p3.geometry()
+            self.assertGreater(r2_after.y(), r2.y())
+            self.assertFalse(r2_after.intersects(r3_after))
+            self.assertEqual(r2_after.y() - (r3_after.y() + r3_after.height()), WhisperPopupManager.STACK_GAP_PX)
+        finally:
+            mgr.dismiss()
+
+        # 4. Control Panel narrow-width zero-overlap verification (zh_CN & en_US at 15px & 20px)
+        for lang in ("zh_CN", "en_US"):
+            for fpx in (15, 20):
+                s = UserSettings(overlay_font_size=fpx)
+                panel = RivenControlPanel(settings=s, initial_ui_lang=lang, is_admin=False)
+                try:
+                    panel._hotkeys_expanded = True
+                    panel._hotkeys_body.show()
+                    panel._advanced_expanded = True
+                    panel._advanced_body.show()
+                    panel.resize(MIN_PANEL_WIDTH, 1100)
+                    panel.show()
+                    self._app.processEvents()
+                    if lang == "zh_CN":
+                        self.assertLessEqual(panel._scroll_content.minimumSizeHint().width(), MIN_PANEL_WIDTH)
+                    for container in (panel._header_box, panel._scroll_content):
+                        leaves = [
+                            w for w in container.findChildren(QWidget)
+                            if w.isVisible()
+                            and isinstance(w, (QPushButton, QCheckBox, QComboBox, QLineEdit, QLabel))
+                            and w.objectName() not in ("WrapChkLabel", "WrapSectionLabel")
+                            and not isinstance(w.parentWidget(), (QComboBox, QLineEdit))
+                        ]
+                        rects = [(w, w.rect().translated(w.mapTo(container, w.rect().topLeft()))) for w in leaves]
+                        for i in range(len(rects)):
+                            w1, rect1 = rects[i]
+                            for j in range(i + 1, len(rects)):
+                                w2, rect2 = rects[j]
+                                if w1.isAncestorOf(w2) or w2.isAncestorOf(w1):
+                                    continue
+                                inter = rect1.intersected(rect2)
+                                self.assertFalse(
+                                    inter.width() > 2 and inter.height() > 2,
+                                    f"Overlap in {lang} {fpx}px: {w1.objectName()} vs {w2.objectName()} ({inter.getRect()})",
+                                )
+                finally:
+                    panel.shutdown()
+                    panel.close()
+
 
 if __name__ == "__main__":
     unittest.main()

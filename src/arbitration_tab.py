@@ -314,15 +314,15 @@ class ArbitrationTabWidget(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(2, 6, 2, 4)
+        root.setContentsMargins(8, 8, 8, 8)
         root.setSpacing(8)
 
         # Status & refresh toolbar
         self._toolbar = QFrame()
         self._toolbar.setObjectName("ArbToolbar")
         tb_lay = QHBoxLayout(self._toolbar)
-        tb_lay.setContentsMargins(10, 6, 10, 6)
-        tb_lay.setSpacing(6)
+        tb_lay.setContentsMargins(12, 8, 12, 8)
+        tb_lay.setSpacing(8)
 
         self._spinner = WorkingSpinnerWidget(size_px=18, parent=self._toolbar)
         self._spinner.hide()
@@ -335,6 +335,7 @@ class ArbitrationTabWidget(QWidget):
 
         self._btn_refresh = QPushButton("")
         self._btn_refresh.setObjectName("SecondaryBtn")
+        self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False))
         tb_lay.addWidget(self._btn_refresh)
         root.addWidget(self._toolbar)
@@ -349,8 +350,8 @@ class ArbitrationTabWidget(QWidget):
         self._scroll_body = QWidget()
         self._scroll_body.setObjectName("ArbScrollBody")
         self._body_lay = QVBoxLayout(self._scroll_body)
-        self._body_lay.setContentsMargins(2, 4, 6, 12)
-        self._body_lay.setSpacing(10)
+        self._body_lay.setContentsMargins(4, 4, 8, 12)
+        self._body_lay.setSpacing(12)
         self._scroll_area.setWidget(self._scroll_body)
         root.addWidget(self._scroll_area, stretch=1)
 
@@ -362,6 +363,12 @@ class ArbitrationTabWidget(QWidget):
         g = max(0, min(255, int(round(a.green() * (1.0 - ratio) + b.green() * ratio))))
         bl = max(0, min(255, int(round(a.blue() * (1.0 - ratio) + b.blue() * ratio))))
         return f"#{r:02X}{g:02X}{bl:02X}"
+
+    @staticmethod
+    def _rgba_str(c_hex: str, alpha: float) -> str:
+        c = QColor(c_hex)
+        a = max(0, min(255, int(round(alpha * 255))))
+        return f"rgba({c.red()}, {c.green()}, {c.blue()}, {a})"
 
     @staticmethod
     def _contrast_fg(bg_hex: str) -> str:
@@ -378,9 +385,14 @@ class ArbitrationTabWidget(QWidget):
 
         surface = self._blend_hex(bg, "#FFFFFF", 0.055)
         surface_alt = self._blend_hex(bg, border, 0.10)
+        surface_pressed = self._blend_hex(bg, "#000000", 0.16)
         border_soft = self._blend_hex(bg, border, 0.42)
         border_dim = self._blend_hex(bg, border, 0.24)
-        muted = self._blend_hex(text, border, 0.38)
+        # 3-tier text contrast hierarchy derived from theme text color
+        text_tier2 = self._blend_hex(text, bg, 0.14)
+        muted = self._rgba_str(text, 0.60)
+        disabled_fg = self._rgba_str(text, 0.40)
+        disabled_bg = self._blend_hex(bg, "#FFFFFF", 0.04)
         f11 = self._fpx(11)
         f12 = self._fpx(12)
         f13 = self._fpx(13)
@@ -390,6 +402,7 @@ class ArbitrationTabWidget(QWidget):
             f"""
             QWidget#ArbScrollBody {{
                 background-color: {bg};
+                color: {text_tier2};
                 font-size: {f12}px;
             }}
             QFrame#ArbToolbar {{
@@ -406,12 +419,12 @@ class ArbitrationTabWidget(QWidget):
             QFrame#ArbCard {{
                 background-color: {surface};
                 border: 1px solid {border_dim};
-                border-radius: 9px;
+                border-radius: 8px;
             }}
             QFrame#ArbRowCard {{
                 background-color: {surface};
                 border: none;
-                border-radius: 7px;
+                border-radius: 6px;
             }}
             QLabel#ArbSectionTitle {{
                 color: {accent};
@@ -449,17 +462,31 @@ class ArbitrationTabWidget(QWidget):
             }}
             QPushButton#ArbFilterPill {{
                 background-color: {surface};
-                color: {text};
+                color: {text_tier2};
                 border: 1px solid {border_soft};
                 border-radius: 6px;
-                padding: 3px 9px;
+                padding: 4px 10px;
                 font-size: {f11}px;
                 font-weight: 600;
+                outline: none;
+            }}
+            QPushButton#ArbFilterPill:hover {{
+                background-color: {surface_alt};
+                color: {text};
+                border-color: {accent};
+            }}
+            QPushButton#ArbFilterPill:pressed {{
+                background-color: {surface_pressed};
             }}
             QPushButton#ArbFilterPill:checked {{
                 background-color: {border};
                 color: {self._contrast_fg(border)};
                 border: 1px solid {accent};
+            }}
+            QPushButton#ArbFilterPill:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QPushButton#ArbLegendToggle {{
                 background-color: transparent;
@@ -471,6 +498,14 @@ class ArbitrationTabWidget(QWidget):
                 font-size: {f12}px;
                 font-weight: bold;
                 text-align: left;
+                outline: none;
+            }}
+            QPushButton#ArbLegendToggle:hover {{
+                color: {text};
+                border-bottom: 1px solid {accent};
+            }}
+            QPushButton#ArbLegendToggle:pressed {{
+                color: {muted};
             }}
             """
         )
@@ -719,6 +754,7 @@ class ArbitrationTabWidget(QWidget):
                 row = QHBoxLayout()
                 btn_retry = QPushButton(_t(lang, "🔄 立即重试", "🔄 Retry Now"))
                 btn_retry.setObjectName("AccentBtn")
+                btn_retry.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_retry.clicked.connect(lambda: self.refresh_now(force=True))
                 row.addWidget(btn_retry)
                 row.addStretch(1)
@@ -743,14 +779,14 @@ class ArbitrationTabWidget(QWidget):
             hero = QFrame()
             hero.setObjectName("ArbHeroCard")
             hero.setStyleSheet(
-                f"QFrame#ArbHeroCard {{ background-color: {hero_bg}; border: 1.5px solid {tm['border']}; border-radius: 10px; }}"
+                f"QFrame#ArbHeroCard {{ background-color: {hero_bg}; border: 1.5px solid {tm['border']}; border-radius: 8px; }}"
             )
             h_lay = QVBoxLayout(hero)
-            h_lay.setContentsMargins(13, 11, 13, 11)
-            h_lay.setSpacing(6)
+            h_lay.setContentsMargins(12, 12, 12, 12)
+            h_lay.setSpacing(8)
 
             top_row = QHBoxLayout()
-            top_row.setSpacing(7)
+            top_row.setSpacing(8)
             top_row.addWidget(self._make_tier_badge(cur.tier, full_label=True))
             if cur.meta.faction:
                 top_row.addWidget(FactionIconWidget(cur.meta.faction, lang=lang, size_px=22))
@@ -835,8 +871,8 @@ class ArbitrationTabWidget(QWidget):
                 f"QFrame#ArbNextSCard {{ background-color: {s_bg}; border: 1px solid rgba(245, 158, 11, 140); border-radius: 8px; }}"
             )
             s_lay = QHBoxLayout(s_card)
-            s_lay.setContentsMargins(11, 8, 11, 8)
-            s_lay.setSpacing(7)
+            s_lay.setContentsMargins(12, 8, 12, 8)
+            s_lay.setSpacing(8)
             s_lay.addWidget(self._make_badge(_t(lang, "★ 下个 S 级神图", "★ Next S-Tier"), "#D97706", "#FFFFFF"))
             if ns.meta.faction:
                 s_lay.addWidget(FactionIconWidget(ns.meta.faction, lang=lang, size_px=18))
@@ -859,7 +895,7 @@ class ArbitrationTabWidget(QWidget):
 
         # 3. Upcoming Schedule Header + S/A/B/C/D Filter Pills + 24h/48h Toggle
         hdr_row = QHBoxLayout()
-        hdr_row.setSpacing(6)
+        hdr_row.setSpacing(8)
         sec_up = QLabel(
             _t(lang, f"📅 未来 {self._upcoming_hours} 小时仲裁排期", f"📅 Upcoming {self._upcoming_hours}h Schedule")
         )
@@ -871,12 +907,13 @@ class ArbitrationTabWidget(QWidget):
             hb.setObjectName("ArbFilterPill")
             hb.setCheckable(True)
             hb.setChecked(self._upcoming_hours == hrs)
+            hb.setCursor(Qt.CursorShape.PointingHandCursor)
             hb.clicked.connect(lambda _c=False, h=hrs: self.set_upcoming_hours(h))
             hdr_row.addWidget(hb)
         self._body_lay.addLayout(hdr_row)
 
         filter_row = QHBoxLayout()
-        filter_row.setSpacing(5)
+        filter_row.setSpacing(6)
         filter_opts = (
             ("all", _t(lang, "全部", "All")),
             ("SA", _t(lang, "仅 S/A 高效", "S / A Only")),
@@ -891,6 +928,7 @@ class ArbitrationTabWidget(QWidget):
             pb.setObjectName("ArbFilterPill")
             pb.setCheckable(True)
             pb.setChecked(self._tier_filter == fkey)
+            pb.setCursor(Qt.CursorShape.PointingHandCursor)
             pb.clicked.connect(lambda _c=False, k=fkey: self.set_tier_filter(k))
             filter_row.addWidget(pb)
         filter_row.addStretch(1)
@@ -904,13 +942,13 @@ class ArbitrationTabWidget(QWidget):
                     row_card.setObjectName("ArbRowCardS")
                     rc_bg = self._blend_hex(self._theme_colors.get("bg", "#120C20"), "#F59E0B", 0.09)
                     row_card.setStyleSheet(
-                        f"QFrame#ArbRowCardS {{ background-color: {rc_bg}; border: 1px solid rgba(217, 119, 6, 125); border-radius: 7px; }}"
+                        f"QFrame#ArbRowCardS {{ background-color: {rc_bg}; border: 1px solid rgba(217, 119, 6, 125); border-radius: 6px; }}"
                     )
                 else:
                     row_card.setObjectName("ArbRowCard")
                 rl = QHBoxLayout(row_card)
-                rl.setContentsMargins(9, 6, 9, 6)
-                rl.setSpacing(6)
+                rl.setContentsMargins(12, 8, 12, 8)
+                rl.setSpacing(8)
 
                 rl.addWidget(self._make_tier_badge(ent.tier, full_label=False))
                 if ent.meta.faction:
