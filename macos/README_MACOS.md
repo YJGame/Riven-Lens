@@ -29,14 +29,16 @@ bash macos/run_macos.sh --source
 
 ---
 
-## 二、首次运行必做：授予 2 项 macOS 隐私权限
+## 二、首次运行必做：授予 macOS 隐私权限
 
-由于 macOS 系统安全机制（TCC），请前往 **系统设置 → 隐私与安全性** 勾选允许 **RivenLens**（如果从终端源码运行，则勾选 **Terminal / iTerm2**）：
+由于 macOS 系统安全机制（TCC），请授予 **RivenLens** 以下隐私权限（如果从终端源码运行，则勾选 **Terminal / iTerm2**）。
 
-1. **屏幕录制（Screen Recording）**（必选）
-   - 用于纯视觉截屏 OCR 识别游戏画面；不授予权限时只能截到桌面壁纸。
+> **快捷入口**：打开裂罅透镜控制面板 → **设置 → 常用开关 → macOS 系统权限快捷入口**，可直接查看 **录屏权限**、**辅助功能**、**输入监控** 的实时授权状态（`✓` / `⚠`），点击对应按钮即可一键注册并跳转至 **系统设置 → 隐私与安全性** 对应页面。
+
+1. **录屏与系统录音 / 屏幕录制（Screen Recording）**（必选）
+   - 用于纯视觉截屏 OCR 识别游戏画面；未授予或权限失效时只能截到桌面壁纸，无法读取无边框游戏画面。
 2. **辅助功能（Accessibility）** 或 **输入监控（Input Monitoring）**（推荐）
-   - 用于在《星际战甲》（CrossOver / Whisky / GeForce NOW / Parallels）全屏前台时全局监听 `F8` / `F9` / `ESC` / `Ctrl+Alt+D` 等快捷键（完全非拦截模式，游戏内 `ESC` 正常响应）。
+   - 基于原生 `CoreGraphics`（`CGEventTap`）实现全局热键监听（非 `pynput`，避免现代 macOS 下 `HIToolbox` 后台线程崩溃），用于在《星际战甲》（CrossOver / Whisky / GeForce NOW / Parallels）前台时全局触发 `F8` / `F9` / `ESC` 或自定义 `Cmd`/`Option`/`Ctrl`/`Shift` 组合键（完全非拦截模式，游戏内 `ESC` 正常响应）。
    - 如果暂时不想开全局键盘监控，也可通过 macOS「快捷指令 / Hammerspoon / Raycast」调用内置 IPC 指令触发：
      ```bash
      /Applications/RivenLens.app/Contents/MacOS/RivenLens --trigger toggle
@@ -45,7 +47,14 @@ bash macos/run_macos.sh --source
      /Applications/RivenLens.app/Contents/MacOS/RivenLens --trigger open_panel
      ```
 
-> 勾选权限后，请**彻底退出并重新打开一次 RivenLens** 使权限生效。
+> **重要提示**：
+> - 勾选权限后，请**彻底退出并重新打开一次 RivenLens** 使权限生效。
+> - 如果你本地重新执行了 `bash macos/build_macos.sh` 重新打包 `.app`，由于未公证本地签名（ad-hoc CDHash）会变化，旧权限记录会失效；可先在终端清理旧记录再重新勾选并重启软件：
+>   ```bash
+>   tccutil reset ScreenCapture com.rivenlens.warframe.overlay
+>   tccutil reset Accessibility com.rivenlens.warframe.overlay
+>   tccutil reset ListenEvent com.rivenlens.warframe.overlay
+>   ```
 
 ---
 
@@ -56,11 +65,12 @@ bash macos/run_macos.sh --source
      ```bash
      xattr -cr /Applications/RivenLens.app
      ```
-2. **Mac 键盘功能键 `F8` / `F9`**
-   - Mac 笔记本默认将顶排键设为音量/亮度键，需要按 **`Fn + F8`** / **`Fn + F9`**，或者在 **系统设置 → 键盘 → 键盘快捷键 → 功能键** 中勾选「将 F1、F2 等键用作标准功能键」，也可以直接在裂罅透镜控制面板把热键改成自己顺手的组合键（支持 `Cmd` / `Option` / `Ctrl` / `Shift`）。
-3. **《星际战甲》运行方式与显示模式**
+2. **Mac 键盘功能键与自定义热键**
+   - Mac 笔记本默认将顶排键设为音量/亮度键，需要按 **`Fn + F8`** / **`Fn + F9`**，或者在 **系统设置 → 键盘 → 键盘快捷键 → 功能键** 中勾选「将 F1、F2 等键用作标准功能键」。
+   - 也可以直接在裂罅透镜控制面板自定义顺手的组合键，原生支持 `Cmd` / `Option (Alt)` / `Ctrl` / `Shift`（含 `Option` 组合键的物理键码映射）。
+3. **《星际战甲》运行方式、校准识别框与悬浮窗拖拽**
    - 无论通过 **CrossOver / Whisky / Parallels Desktop / GeForce NOW / Moonlight** 游玩，建议将游戏设为 **无边框窗口 / 窗口化**，并首次使用「校准识别框」对齐卡片区域。
-   - 程序已通过原生 Cocoa `NSWindow` 设置 `setHidesOnDeactivate(NO)`、`CanJoinAllSpaces` 与 `FullScreenAuxiliary`，切回游戏时悬浮窗不会消失且支持全屏空间悬浮置顶。
+   - 校准识别框与区域截屏在 macOS 上直接以半透明悬浮层覆盖当前桌面/游戏空间（不再触发原生全屏黑屏空间）；悬浮窗通过原生 Cocoa `NSWindow` 设置 `setHidesOnDeactivate(NO)`、`CanJoinAllSpaces` 与 `FullScreenAuxiliary`，切回游戏时不消失，解锁拖拽后可自由拖动定位。
 4. **macOS 15 Sequoia 截屏兼容**
    - 默认优先使用高速 `mss` 截屏；若 `mss` 在特定 macOS 15 环境下报错，会自动无缝回退到 macOS 原生无声 `screencapture -x -t png`。也可手动指定 `RIVEN_MAC_CAPTURE=screencapture`。
 5. **配置文件与缓存路径**

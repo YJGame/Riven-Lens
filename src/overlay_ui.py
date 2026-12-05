@@ -1720,7 +1720,7 @@ class RivenOverlayWindow(QWidget):
         self.show()
         self.raise_()
         if sys.platform == "darwin":
-            self._apply_macos_style(click_through=self._click_through)
+            self._apply_macos_style(click_through=(self._click_through and not self._drag_unlocked))
             return
         if sys.platform == "win32":
             try:

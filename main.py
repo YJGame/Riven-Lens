@@ -632,13 +632,16 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             flush=True,
         )
     elif sys.platform == "darwin":
-        from src.macos_support import check_macos_permissions
+        from src.macos_support import check_macos_permissions, request_screen_recording_permission
 
         perm = check_macos_permissions()
         _debug_log(
             f"macOS runtime: {perm.macos_summary}, "
             f"screen_recording={perm.screen_recording}, accessibility={perm.accessibility}"
         )
+        if not perm.screen_recording:
+            # Prompt macOS once to register/open Screen Recording permission for this bundle
+            request_screen_recording_permission()
         if not perm.all_granted:
             missing_txt = "；".join(perm.missing_items_zh())
             print(
@@ -1634,7 +1637,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         cal.calibration_saved.connect(lambda: _finish_cal(True))
         cal.calibration_cancelled.connect(lambda: _finish_cal(False))
         state["calibrator"] = cal
-        cal.showFullScreen()
+        if sys.platform == "darwin":
+            from src.macos_support import apply_macos_overlay_window_style
+
+            cal.setGeometry(cal._logical_geo)
+            cal.show()
+            apply_macos_overlay_window_style(int(cal.winId()), click_through=False)
+        else:
+            cal.showFullScreen()
         cal.raise_()
         cal.activateWindow()
 
@@ -2250,7 +2260,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         snipper.region_captured.connect(_on_snip_captured)
         snipper.snip_cancelled.connect(_on_snip_cancelled)
         state["snipper"] = snipper
-        snipper.showFullScreen()
+        if sys.platform == "darwin":
+            from src.macos_support import apply_macos_overlay_window_style
+
+            snipper.setGeometry(snipper._logical_geo)
+            snipper.show()
+            apply_macos_overlay_window_style(int(snipper.winId()), click_through=False)
+        else:
+            snipper.showFullScreen()
         snipper.raise_()
         snipper.activateWindow()
 

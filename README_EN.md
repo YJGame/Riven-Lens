@@ -3,7 +3,7 @@
 **[English](README_EN.md)** | **[简体中文](README_CN.md)**
 
 **Riven Lens** is a **pure-vision OCR companion app for Warframe** featuring Riven Mod evaluation & pricing, Void Relic reward comparison, on-demand Inventory / Region-Snip pricing, a zero-auth **My Orders** Warframe.market dashboard & anti-tamper whisper guard, interactive local Build Optimization, live Worldstate tracking, Arbitration schedules, and Weekly Vendor checklists.  
-It operates strictly via screen capture OCR and optional read-only shared access (`FILE_SHARE_READ | FILE_SHARE_WRITE`) to local `EE.log` (**zero memory reading, zero game injection, zero file modification, zero WM login/tokens**), with support for **Windows**, **macOS (Apple Silicon & Intel)** (untested), and **Linux Wayland** (untested).
+It operates strictly via screen capture OCR and optional read-only shared access (`FILE_SHARE_READ | FILE_SHARE_WRITE`) to local `EE.log` (**zero memory reading, zero game injection, zero file modification, zero WM login/tokens**), with support for **Windows**, **macOS (Apple Silicon & Intel)**, and **Linux Wayland** (untested).
 
 This application is 100% AI-generated using Antigravity!
 

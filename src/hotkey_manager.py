@@ -434,12 +434,45 @@ def _pynput_key_to_win_vk(key: object) -> Optional[int]:
     return None
 
 
-class _MacOSHotkeyLoop(QThread):
-    """Non-suppressing macOS global hotkey listener via `pynput` (Quartz CGEventTap).
+# macOS CGEvent flag masks (CoreGraphics/CGEventTypes.h)
+_CG_EVENT_FLAG_SHIFT = 0x00020000
+_CG_EVENT_FLAG_CONTROL = 0x00040000
+_CG_EVENT_FLAG_ALTERNATE = 0x00080000
+_CG_EVENT_FLAG_COMMAND = 0x00100000
 
-    Never suppresses/swallows keystrokes so Warframe (CrossOver/Whisky/GeForce NOW/Parallels)
-    always receives ESC and all game keys normally. Requires macOS Accessibility or Input
-    Monitoring permission for global keystrokes outside our own windows.
+
+def _macos_flags_to_mod_bits(flags: int) -> int:
+    """Convert macOS CGEventFlags bitmask to canonical MOD_* bitmask."""
+    mods = 0
+    if flags & _CG_EVENT_FLAG_CONTROL:
+        mods |= MOD_CONTROL
+    if flags & _CG_EVENT_FLAG_ALTERNATE:
+        mods |= MOD_ALT
+    if flags & _CG_EVENT_FLAG_SHIFT:
+        mods |= MOD_SHIFT
+    if flags & _CG_EVENT_FLAG_COMMAND:
+        mods |= MOD_WIN
+    return mods
+
+
+def _macos_keycode_to_win_vk(keycode: int) -> Optional[int]:
+    """Convert a macOS Quartz virtual keycode to canonical Win32 VK code."""
+    canon = _MACOS_VK_TO_CANON.get(int(keycode))
+    if canon and canon in _KEY_TO_VK:
+        return _KEY_TO_VK[canon][0]
+    return None
+
+
+class _MacOSHotkeyLoop(QThread):
+    """Non-suppressing macOS global hotkey listener via native Quartz `CGEventTapCreate`.
+
+    Uses `CoreGraphics` + `CoreFoundation` directly via `ctypes` (no `pynput` / `HIToolbox`
+    `TSMGetInputSourceProperty` calls off the main thread, which trigger `dispatch_assert_queue`
+    SIGTRAP crashes on modern macOS).
+
+    Never suppresses/swallows keystrokes (`kCGEventTapOptionListenOnly`) so Warframe
+    (CrossOver/Whisky/GeForce NOW/Parallels) always receives ESC and all game keys normally.
+    Requires macOS Accessibility or Input Monitoring permission for global keystrokes.
     """
 
     hotkey_fired = pyqtSignal(int, str)  # hotkey_id, source
@@ -448,17 +481,21 @@ class _MacOSHotkeyLoop(QThread):
         super().__init__()
         self._bindings = dict(bindings)
         self._stop_event = threading.Event()
-        self._listener: Optional[object] = None
+        self._lock = threading.Lock()
+        self._run_loop: Optional[int] = None
+        self._cf: Optional[ctypes.CDLL] = None
         self.started_ok = False
         self.error_reason = ""
         self._ready = False
 
     def stop_loop(self) -> None:
         self._stop_event.set()
-        listener = self._listener
-        if listener is not None:
+        with self._lock:
+            rl = self._run_loop
+            cf = self._cf
+        if rl and cf is not None:
             try:
-                listener.stop()  # type: ignore[attr-defined]
+                cf.CFRunLoopStop(ctypes.c_void_p(rl))
             except Exception:
                 pass
 
@@ -471,64 +508,208 @@ class _MacOSHotkeyLoop(QThread):
         if sys.platform != "darwin":
             self._ready = True
             return
+
+        # CoreGraphics / CoreFoundation constants
+        kCGSessionEventTap = 1
+        kCGHeadInsertEventTap = 0
+        kCGEventTapOptionDefault = 0
+        kCGEventTapOptionListenOnly = 1
+        kCGEventKeyDown = 10
+        kCGEventTapDisabledByTimeout = 0xFFFFFFFE
+        kCGEventTapDisabledByUserInput = 0xFFFFFFFF
+        kCGKeyboardEventAutorepeat = 8
+        kCGKeyboardEventKeycode = 9
+
         try:
-            from pynput import keyboard as pynput_kb  # type: ignore[import-not-found]
+            cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+            cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
         except Exception as exc:
-            self.error_reason = f"pynput not installed ({exc})"
+            self.error_reason = f"CoreGraphics/CoreFoundation load failed ({exc})"
             self._ready = True
             return
+
+        CGEventTapCallBack = ctypes.CFUNCTYPE(
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        )
+
+        cg.CGEventTapCreate.argtypes = [
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.c_uint64,
+            CGEventTapCallBack,
+            ctypes.c_void_p,
+        ]
+        cg.CGEventTapCreate.restype = ctypes.c_void_p
+
+        cg.CGEventTapEnable.argtypes = [ctypes.c_void_p, ctypes.c_bool]
+        cg.CGEventTapEnable.restype = None
+
+        cg.CGEventGetIntegerValueField.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        cg.CGEventGetIntegerValueField.restype = ctypes.c_int64
+
+        cg.CGEventGetFlags.argtypes = [ctypes.c_void_p]
+        cg.CGEventGetFlags.restype = ctypes.c_uint64
+
+        cf.CFMachPortCreateRunLoopSource.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long]
+        cf.CFMachPortCreateRunLoopSource.restype = ctypes.c_void_p
+
+        cf.CFMachPortInvalidate.argtypes = [ctypes.c_void_p]
+        cf.CFMachPortInvalidate.restype = None
+
+        cf.CFRunLoopGetCurrent.argtypes = []
+        cf.CFRunLoopGetCurrent.restype = ctypes.c_void_p
+
+        cf.CFRunLoopAddSource.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        cf.CFRunLoopAddSource.restype = None
+
+        cf.CFRunLoopRemoveSource.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        cf.CFRunLoopRemoveSource.restype = None
+
+        cf.CFRunLoopRun.argtypes = []
+        cf.CFRunLoopRun.restype = None
+
+        cf.CFRunLoopStop.argtypes = [ctypes.c_void_p]
+        cf.CFRunLoopStop.restype = None
+
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+        cf.CFRelease.restype = None
+
+        common_modes = ctypes.c_void_p.in_dll(cf, "kCFRunLoopCommonModes")
 
         combo_to_id: Dict[Tuple[int, int], int] = {
             (p.win_mods, p.win_vk): hk_id for hk_id, p in self._bindings.items()
         }
-        pressed_mods: Set[int] = set()
         last_fire_ts: Dict[int, float] = {}
+        tap_ref: List[Optional[int]] = [None]
 
-        def _on_press(key: object) -> None:
-            if self._stop_event.is_set():
-                return
-            mod_bit = _pynput_key_to_mod_bit(key)
-            if mod_bit:
-                pressed_mods.add(mod_bit)
-                return
-            vk = _pynput_key_to_win_vk(key)
-            if vk is None:
-                return
-            cur_mods = 0
-            for mb in pressed_mods:
-                cur_mods |= mb
-            hit_id = combo_to_id.get((cur_mods, vk))
-            if hit_id is not None:
-                now = time.monotonic()
-                if now - last_fire_ts.get(hit_id, 0.0) >= 0.18:
-                    last_fire_ts[hit_id] = now
-                    self.hotkey_fired.emit(hit_id, "macOS Quartz")
+        def _event_callback(_proxy: int, event_type: int, event: int, _refcon: int) -> int:
+            try:
+                if self._stop_event.is_set():
+                    return event
+                if event_type in (kCGEventTapDisabledByTimeout, kCGEventTapDisabledByUserInput):
+                    if tap_ref[0]:
+                        cg.CGEventTapEnable(ctypes.c_void_p(tap_ref[0]), True)
+                    return event
+                if event_type != kCGEventKeyDown or not event:
+                    return event
+                if cg.CGEventGetIntegerValueField(ctypes.c_void_p(event), kCGKeyboardEventAutorepeat):
+                    return event
+                keycode = int(cg.CGEventGetIntegerValueField(ctypes.c_void_p(event), kCGKeyboardEventKeycode))
+                vk = _macos_keycode_to_win_vk(keycode)
+                if vk is None:
+                    return event
+                flags = int(cg.CGEventGetFlags(ctypes.c_void_p(event)))
+                cur_mods = _macos_flags_to_mod_bits(flags)
+                hit_id = combo_to_id.get((cur_mods, vk))
+                if hit_id is not None:
+                    now = time.monotonic()
+                    if now - last_fire_ts.get(hit_id, 0.0) >= 0.18:
+                        last_fire_ts[hit_id] = now
+                        self.hotkey_fired.emit(hit_id, "macOS Quartz")
+            except Exception:
+                pass
+            return event
 
-        def _on_release(key: object) -> None:
-            mod_bit = _pynput_key_to_mod_bit(key)
-            if mod_bit:
-                pressed_mods.discard(mod_bit)
+        # Keep strong reference to ctypes callback for the full lifetime of the tap
+        cb_func = CGEventTapCallBack(_event_callback)
+
+        # 1) Try Default tap first (works when Accessibility permission is granted;
+        #    returning `event` untouched keeps it 100% non-suppressing).
+        tap = cg.CGEventTapCreate(
+            kCGSessionEventTap,
+            kCGHeadInsertEventTap,
+            kCGEventTapOptionDefault,
+            1 << kCGEventKeyDown,
+            cb_func,
+            None,
+        )
+        # 2) If Accessibility is not granted, fall back to ListenOnly tap when
+        #    Input Monitoring permission (`CGPreflightListenEventAccess`) is granted.
+        if not tap:
+            listen_ok = False
+            try:
+                preflight = getattr(cg, "CGPreflightListenEventAccess", None)
+                if preflight is not None:
+                    preflight.argtypes = []
+                    preflight.restype = ctypes.c_bool
+                    listen_ok = bool(preflight())
+                    if not listen_ok:
+                        req_fn = getattr(cg, "CGRequestListenEventAccess", None)
+                        if req_fn is not None:
+                            req_fn.argtypes = []
+                            req_fn.restype = ctypes.c_bool
+                            req_fn()
+            except Exception:
+                listen_ok = False
+            if listen_ok:
+                tap = cg.CGEventTapCreate(
+                    kCGSessionEventTap,
+                    kCGHeadInsertEventTap,
+                    kCGEventTapOptionListenOnly,
+                    1 << kCGEventKeyDown,
+                    cb_func,
+                    None,
+                )
+        if not tap:
+            self.error_reason = "CGEventTapCreate unavailable (grant Accessibility or Input Monitoring permission)"
+            self._ready = True
+            return
+
+        tap_ref[0] = int(tap)
+        source = cf.CFMachPortCreateRunLoopSource(None, ctypes.c_void_p(tap), 0)
+        if not source:
+            cf.CFMachPortInvalidate(ctypes.c_void_p(tap))
+            cf.CFRelease(ctypes.c_void_p(tap))
+            self.error_reason = "CFMachPortCreateRunLoopSource failed"
+            self._ready = True
+            return
+
+        run_loop = cf.CFRunLoopGetCurrent()
+        with self._lock:
+            self._cf = cf
+            self._run_loop = int(run_loop)
 
         try:
-            listener = pynput_kb.Listener(on_press=_on_press, on_release=_on_release)
-            self._listener = listener
-            listener.start()
+            cf.CFRunLoopAddSource(ctypes.c_void_p(run_loop), ctypes.c_void_p(source), common_modes)
+            cg.CGEventTapEnable(ctypes.c_void_p(tap), True)
             self.started_ok = True
             self._ready = True
-            while not self._stop_event.wait(timeout=0.2):
-                if not listener.is_alive():
-                    break
+            if not self._stop_event.is_set():
+                cf.CFRunLoopRun()
         except Exception as exc:
             self.error_reason = f"macOS Quartz listener failed ({exc})"
             self._ready = True
         finally:
-            listener = self._listener
-            self._listener = None
-            if listener is not None:
-                try:
-                    listener.stop()  # type: ignore[attr-defined]
-                except Exception:
-                    pass
+            with self._lock:
+                self._run_loop = None
+                self._cf = None
+            try:
+                cg.CGEventTapEnable(ctypes.c_void_p(tap), False)
+            except Exception:
+                pass
+            try:
+                cf.CFRunLoopRemoveSource(ctypes.c_void_p(run_loop), ctypes.c_void_p(source), common_modes)
+            except Exception:
+                pass
+            try:
+                cf.CFMachPortInvalidate(ctypes.c_void_p(tap))
+            except Exception:
+                pass
+            try:
+                cf.CFRelease(ctypes.c_void_p(source))
+            except Exception:
+                pass
+            try:
+                cf.CFRelease(ctypes.c_void_p(tap))
+            except Exception:
+                pass
+            # Keep cb_func alive until after tap is invalidated and released
+            del cb_func
 
 
 _ACTION_NAME_TO_ID: Dict[str, int] = {
@@ -680,7 +861,7 @@ class DynamicHotkeyManager(QObject):
         p_lock = parse_hotkey_string(DEFAULT_LOCK_HOTKEY)
         p_export = parse_hotkey_string(DEFAULT_EXPORT_HOTKEY)
 
-        # ---- macOS (Apple Silicon & Intel): non-suppressing Quartz `pynput` + UNIX IPC ----
+        # ---- macOS (Apple Silicon & Intel): non-suppressing Quartz CGEventTap + UNIX IPC ----
         if sys.platform == "darwin":
             mac_bindings: Dict[int, ParsedHotkey] = {
                 HOTKEY_ID_TOGGLE: p_toggle,
@@ -697,7 +878,7 @@ class DynamicHotkeyManager(QObject):
             mac_thread.start()
             mac_thread.wait_until_registered(0.8)
             if mac_thread.started_ok:
-                self.macos_hotkey_backend = "pynput+ipc"
+                self.macos_hotkey_backend = "quartz+ipc"
                 self._log(
                     f"macOS Quartz global hotkeys active (non-suppressing): "
                     f"{p_toggle.display} / {p_wm.display} / {p_hide.display} / {p_open_panel.display} / {p_snip_price.display}"

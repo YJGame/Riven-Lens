@@ -26,7 +26,14 @@ from src.focus_watcher import (
 from src.hotkey_manager import (
     MOD_ALT,
     MOD_CONTROL,
+    MOD_SHIFT,
     MOD_WIN,
+    _CG_EVENT_FLAG_ALTERNATE,
+    _CG_EVENT_FLAG_COMMAND,
+    _CG_EVENT_FLAG_CONTROL,
+    _CG_EVENT_FLAG_SHIFT,
+    _macos_flags_to_mod_bits,
+    _macos_keycode_to_win_vk,
     _pynput_key_to_mod_bit,
     _pynput_key_to_win_vk,
     parse_hotkey_string,
@@ -87,6 +94,15 @@ class TestMacOSSupport(unittest.TestCase):
         self.assertEqual(_pynput_key_to_mod_bit(types.SimpleNamespace(name="ctrl_l")), MOD_CONTROL)
         self.assertEqual(_pynput_key_to_mod_bit(types.SimpleNamespace(name="alt_r")), MOD_ALT)
         self.assertEqual(_pynput_key_to_mod_bit(types.SimpleNamespace(name="cmd")), MOD_WIN)
+
+        # Native Quartz CGEvent keycode & flags mapping (used by _MacOSHotkeyLoop without pynput)
+        self.assertEqual(_macos_keycode_to_win_vk(0x02), ord("D"))
+        self.assertEqual(_macos_keycode_to_win_vk(0x64), 0x77)  # F8
+        self.assertEqual(_macos_keycode_to_win_vk(0x35), 0x1B)  # ESC
+        self.assertEqual(
+            _macos_flags_to_mod_bits(_CG_EVENT_FLAG_CONTROL | _CG_EVENT_FLAG_ALTERNATE | _CG_EVENT_FLAG_SHIFT | _CG_EVENT_FLAG_COMMAND),
+            MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_WIN,
+        )
 
     def test_macos_focus_detection_and_warframe_hosts(self) -> None:
         with mock.patch("src.macos_support.sys.platform", "darwin"), mock.patch(

@@ -14,6 +14,7 @@ Sections:
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -56,9 +57,19 @@ from src.hotkey_manager import (
     DEFAULT_OPEN_PANEL_HOTKEY,
     DEFAULT_SNIP_PRICE_HOTKEY,
     HotkeyApplyReport,
+    _MACOS_VK_TO_CANON,
     parse_hotkey_string,
 )
 from src.i18n import I18N, LANGUAGE_DISPLAY_NAMES, SUPPORTED_LANGS
+from src.macos_support import (
+    has_accessibility_permission,
+    has_input_monitoring_permission,
+    has_screen_recording_permission,
+    is_macos,
+    open_privacy_pane,
+    request_input_monitoring_permission,
+    request_screen_recording_permission,
+)
 from src.roi_manager import (
     MODE_CYCLE_ORDER,
     MODE_PAUSED,
@@ -387,18 +398,34 @@ class HotkeyInput(QLineEdit):
             return
 
         key_name = _QT_KEY_NAMES.get(key)
+        if key_name is None and sys.platform == "darwin":
+            # On macOS, Option+letter produces accented/symbol Qt keys (e.g. Option+X -> '≈');
+            # recover the physical key from the Quartz virtual keycode.
+            nvk = int(event.nativeVirtualKey())
+            key_name = _MACOS_VK_TO_CANON.get(nvk)
         if key_name is None:
             event.accept()
             return
 
         mods = event.modifiers()
         parts = []
-        if mods & Qt.KeyboardModifier.ControlModifier:
-            parts.append("Ctrl")
-        if mods & Qt.KeyboardModifier.AltModifier:
-            parts.append("Alt")
-        if mods & Qt.KeyboardModifier.ShiftModifier:
-            parts.append("Shift")
+        if sys.platform == "darwin":
+            # Qt on macOS swaps ControlModifier (Command ⌘) and MetaModifier (Control ⌃).
+            if mods & Qt.KeyboardModifier.MetaModifier:
+                parts.append("Ctrl")
+            if mods & Qt.KeyboardModifier.ControlModifier:
+                parts.append("Cmd")
+            if mods & Qt.KeyboardModifier.AltModifier:
+                parts.append("Alt")
+            if mods & Qt.KeyboardModifier.ShiftModifier:
+                parts.append("Shift")
+        else:
+            if mods & Qt.KeyboardModifier.ControlModifier:
+                parts.append("Ctrl")
+            if mods & Qt.KeyboardModifier.AltModifier:
+                parts.append("Alt")
+            if mods & Qt.KeyboardModifier.ShiftModifier:
+                parts.append("Shift")
         parts.append(key_name)
 
         candidate = "+".join(parts)
@@ -1427,6 +1454,54 @@ class RivenControlPanel(QWidget):
         ign_lay.addWidget(self._btn_goto_my_orders_ign)
         pref_lay.addWidget(ign_strip)
 
+        # macOS Privacy & Security 1-click permission shortcuts (shown only on macOS)
+        self._macos_perms_strip = QFrame()
+        self._macos_perms_strip.setObjectName("IgnStatusStrip")
+        macos_perm_lay = QVBoxLayout(self._macos_perms_strip)
+        macos_perm_lay.setContentsMargins(10, 8, 10, 8)
+        macos_perm_lay.setSpacing(6)
+
+        self._lbl_macos_perms_title = QLabel("")
+        self._lbl_macos_perms_title.setObjectName("PanelMeta12")
+        self._lbl_macos_perms_title.setStyleSheet("background: transparent; border: none; font-weight: 600;")
+        macos_perm_lay.addWidget(self._lbl_macos_perms_title)
+
+        macos_perm_btn_row = _FlowLayout(h_spacing=8, v_spacing=6)
+        self._btn_macos_perm_screen = QPushButton("")
+        self._btn_macos_perm_screen.setObjectName("SecondaryBtn")
+        self._btn_macos_perm_screen.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_macos_perm_screen.clicked.connect(
+            lambda: self._on_macos_perm_shortcut_clicked("screen_recording")
+        )
+        macos_perm_btn_row.addWidget(self._btn_macos_perm_screen)
+
+        self._btn_macos_perm_accessibility = QPushButton("")
+        self._btn_macos_perm_accessibility.setObjectName("SecondaryBtn")
+        self._btn_macos_perm_accessibility.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_macos_perm_accessibility.clicked.connect(
+            lambda: self._on_macos_perm_shortcut_clicked("accessibility")
+        )
+        macos_perm_btn_row.addWidget(self._btn_macos_perm_accessibility)
+
+        self._btn_macos_perm_input = QPushButton("")
+        self._btn_macos_perm_input.setObjectName("SecondaryBtn")
+        self._btn_macos_perm_input.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_macos_perm_input.clicked.connect(
+            lambda: self._on_macos_perm_shortcut_clicked("input_monitoring")
+        )
+        macos_perm_btn_row.addWidget(self._btn_macos_perm_input)
+        macos_perm_lay.addLayout(macos_perm_btn_row)
+
+        self._lbl_macos_perms_hint = QLabel("")
+        self._lbl_macos_perms_hint.setObjectName("PanelHint11")
+        self._lbl_macos_perms_hint.setWordWrap(True)
+        self._lbl_macos_perms_hint.setStyleSheet("background: transparent; border: none;")
+        macos_perm_lay.addWidget(self._lbl_macos_perms_hint)
+
+        if not is_macos():
+            self._macos_perms_strip.hide()
+        pref_lay.addWidget(self._macos_perms_strip)
+
         # Hidden synced IGN backing field + legacy duplicate buttons retained strictly for API/test compatibility
         self._inp_wm_ign = QLineEdit("")
         self._inp_wm_ign.editingFinished.connect(self._on_wm_ign_editing_finished)
@@ -1820,6 +1895,7 @@ class RivenControlPanel(QWidget):
         self._inp_wm_ign.setText(str(settings.wm_ign or "").strip())
         self._inp_wm_ign.blockSignals(False)
         self._refresh_wm_ign_display()
+        self._refresh_macos_perm_buttons()
         self._refresh_admin_warn_text()
         self._refresh_relic_auto_text()
         self._refresh_collapsible_headers()
@@ -2275,6 +2351,7 @@ class RivenControlPanel(QWidget):
         self._chk_squad_popup.setText(I18N.t("panel.squad_popup_chk", lang))
         self._chk_squad_popup.setToolTip(I18N.t("panel.squad_popup_tip", lang))
         self._refresh_wm_ign_display()
+        self._refresh_macos_perm_buttons(lang)
         self._lbl_wm_ign.setToolTip(I18N.t("panel.wm_ign_tip", lang))
         self._inp_wm_ign.setPlaceholderText(I18N.t("panel.wm_ign_placeholder", lang))
         self._inp_wm_ign.setToolTip(I18N.t("panel.wm_ign_tip", lang))
@@ -2492,6 +2569,38 @@ class RivenControlPanel(QWidget):
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
         super().showEvent(event)
         self._geometry_tracking_ready = True
+        self._refresh_macos_perm_buttons()
+
+    def _refresh_macos_perm_buttons(self, lang: Optional[str] = None) -> None:
+        if not hasattr(self, "_macos_perms_strip"):
+            return
+        cur_lang = lang or self._ui_lang
+        self._lbl_macos_perms_title.setText(I18N.t("panel.macos_perms_title", cur_lang))
+        self._lbl_macos_perms_hint.setText(I18N.t("panel.macos_perm_hint", cur_lang))
+        if not is_macos():
+            return
+        screen_ok = has_screen_recording_permission()
+        access_ok = has_accessibility_permission()
+        input_ok = has_input_monitoring_permission()
+        self._btn_macos_perm_screen.setText(
+            f"{'✓' if screen_ok else '⚠'} {I18N.t('panel.macos_perm_screen', cur_lang)}"
+        )
+        self._btn_macos_perm_accessibility.setText(
+            f"{'✓' if access_ok else '⚠'} {I18N.t('panel.macos_perm_accessibility', cur_lang)}"
+        )
+        self._btn_macos_perm_input.setText(
+            f"{'✓' if input_ok else '⚠'} {I18N.t('panel.macos_perm_input', cur_lang)}"
+        )
+
+    def _on_macos_perm_shortcut_clicked(self, pane: str) -> None:
+        if not is_macos():
+            return
+        if pane == "screen_recording" and not has_screen_recording_permission():
+            request_screen_recording_permission()
+        elif pane == "input_monitoring" and not has_input_monitoring_permission():
+            request_input_monitoring_permission()
+        open_privacy_pane(pane)
+        self._refresh_macos_perm_buttons()
 
     def moveEvent(self, event: QMoveEvent) -> None:  # noqa: N802
         super().moveEvent(event)

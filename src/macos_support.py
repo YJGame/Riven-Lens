@@ -163,11 +163,49 @@ def has_accessibility_permission() -> bool:
         return True
 
 
+def has_input_monitoring_permission() -> bool:
+    """Check macOS Input Monitoring TCC trust (`CGPreflightListenEventAccess`) without prompting."""
+    if not is_macos():
+        return True
+    try:
+        cg_path = ctypes.util.find_library("CoreGraphics")
+        if not cg_path:
+            return True
+        cg = ctypes.CDLL(cg_path)
+        fn = getattr(cg, "CGPreflightListenEventAccess", None)
+        if fn is None:
+            return True
+        fn.argtypes = []
+        fn.restype = ctypes.c_bool
+        return bool(fn())
+    except Exception:
+        return True
+
+
+def request_input_monitoring_permission() -> bool:
+    """Trigger the native macOS Input Monitoring permission prompt once (if not yet granted)."""
+    if not is_macos():
+        return True
+    try:
+        cg_path = ctypes.util.find_library("CoreGraphics")
+        if not cg_path:
+            return True
+        cg = ctypes.CDLL(cg_path)
+        fn = getattr(cg, "CGRequestListenEventAccess", None)
+        if fn is None:
+            return has_input_monitoring_permission()
+        fn.argtypes = []
+        fn.restype = ctypes.c_bool
+        return bool(fn())
+    except Exception:
+        return True
+
+
 def check_macos_permissions() -> MacOSPermissionReport:
-    """Inspect current macOS Screen Recording & Accessibility permissions."""
+    """Inspect current macOS Screen Recording & Accessibility/Input Monitoring permissions."""
     return MacOSPermissionReport(
         screen_recording=has_screen_recording_permission(),
-        accessibility=has_accessibility_permission(),
+        accessibility=has_accessibility_permission() or has_input_monitoring_permission(),
         macos_summary=get_macos_system_summary(),
     )
 
@@ -206,6 +244,15 @@ def apply_macos_overlay_window_style(
     (`arm64`) calling conventions are respected with zero PyObjC dependency.
     """
     if not is_macos() or not win_id:
+        return False
+    qpa_platform = os.environ.get("QT_QPA_PLATFORM", "").strip().lower()
+    if qpa_platform and qpa_platform != "cocoa":
+        return False
+    try:
+        win_id_int = int(win_id)
+    except (TypeError, ValueError):
+        return False
+    if win_id_int < 0x10000:
         return False
     try:
         objc_path = ctypes.util.find_library("objc") or "/usr/lib/libobjc.A.dylib"

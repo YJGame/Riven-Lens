@@ -3,7 +3,7 @@
 **[English](README_EN.md)** | **简体中文**
 
 **裂罅透镜 (Riven Lens)** 是一款面向《星际战甲》（Warframe）的**纯视觉 OCR 紫卡估价、虚空遗物（开核桃）比价、仓库/任意框选查价、交易防改价与个人挂单看板、本地配装优化、实时世界状态与仲裁/周常兑换工具**。  
-全程仅基于屏幕画面识别与可选只读共享模式（`FILE_SHARE_READ | FILE_SHARE_WRITE`）增量读取本地 `EE.log`（**零内存读取、零游戏注入、零文件修改、零 WM 账号登录/Token**），支持 **Windows**、**macOS (Apple Silicon & Intel)**（未测试）与 **Linux Wayland**（未测试）。
+全程仅基于屏幕画面识别与可选只读共享模式（`FILE_SHARE_READ | FILE_SHARE_WRITE`）增量读取本地 `EE.log`（**零内存读取、零游戏注入、零文件修改、零 WM 账号登录/Token**），支持 **Windows**、**macOS (Apple Silicon & Intel)** 与 **Linux Wayland**（未测试）。
 
 本程序使用 antigravity，全 AI 生成！
 
