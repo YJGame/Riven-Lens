@@ -852,6 +852,20 @@ class PrimePriceStore:
         nk = _normalize_key(cleaned)
         bk = _strip_blueprint_suffix(nk)
 
+        # Guard: a Prime item must have a weapon/warframe name prefix before "Prime".
+        # Never fuzzy-match an orphaned part fragment like "Prime 上弓臂" or "Prime 枪机"
+        # to an arbitrary short-named weapon (e.g. "西诺斯 Prime 上弓臂" / "黑鸦 Prime 枪机").
+        if nk.startswith("prime"):
+            return RelicRewardMatch(
+                raw_text=cleaned,
+                matched_zh=cleaned,
+                matched_en=cleaned,
+                plat_price=None,
+                ducats=0,
+                is_matched=False,
+                match_score=0.0,
+            )
+
         with self._lock:
             # 1. Exact O(1) match (including truncated trailing '蓝' -> '蓝图' wrap recovery)
             nk_bp = f"{nk}图" if nk.endswith("蓝") else ""
@@ -941,6 +955,17 @@ class PrimePriceStore:
                 if (
                     ("prime" in cur_low and not any(s in cur_low for s in _PART_SUFFIX_KEYWORDS))
                     and ("prime" not in nxt_low and any(s in nxt_low for s in _PART_SUFFIX_KEYWORDS))
+                ):
+                    merged.append(f"{cur} {nxt}")
+                    i += 2
+                    continue
+                # Merge when current line is a weapon/warframe name (no "prime"/Forma/part suffix)
+                # and next line wraps starting with "Prime" (e.g. "布里斯提卡" + "Prime 上弓臂").
+                if (
+                    ("prime" not in cur_low)
+                    and not _is_forma_text(cur_low)
+                    and not any(s in cur_low for s in _PART_SUFFIX_KEYWORDS)
+                    and nxt_low.lstrip().startswith("prime")
                 ):
                     merged.append(f"{cur} {nxt}")
                     i += 2
@@ -1140,9 +1165,18 @@ class PrimePriceStore:
                             continue
 
                     # 2. Vertically wrapped line belonging to the SAME item card directly above
-                    # A line containing "Prime" always starts a new item card rather than wrapping below a part line
+                    # A line containing "Prime" in the middle starts a new item card (e.g. "Rhino Prime 蓝图");
+                    # however, long weapon names wrap BEFORE "Prime" (e.g. "布里斯提卡" / "Prime 上弓臂"),
+                    # so allow vertical merge when the lower line starts with "Prime" and the upper cluster
+                    # is a plain weapon/warframe name without "Prime", Forma, or part suffixes.
                     if item_has_prime:
-                        continue
+                        can_merge_prime_wrap = (
+                            t_i_low.lstrip().startswith("prime")
+                            and not _is_forma_text(cl_text_low)
+                            and not any(s in cl_text_low for s in _PART_SUFFIX_KEYWORDS)
+                        )
+                        if not can_merge_prime_wrap:
+                            continue
                     v_gap = y0_i - cl_y1
                     horiz_overlap = min(x1_i, cl_x1) - max(x0_i, cl_x0)
                     item_center_inside = (cl_x0 - ref_h * 0.15) <= xc_i <= (cl_x1 + ref_h * 0.15)

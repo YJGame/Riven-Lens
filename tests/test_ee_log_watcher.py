@@ -568,6 +568,98 @@ class TestEELogWatcher(unittest.TestCase):
             # Both share the same aligned row bottom below the wrapped '图' / '部神经光元蓝图'
             self.assertAlmostEqual(matches[0].box_norm_rect[3], matches[1].box_norm_rect[3], places=3)
 
+    def test_snip_wrapped_prime_prefix_line_and_orphan_guard(self) -> None:
+        from src.relic_prices import PrimeItemPrice, PrimePriceStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = PrimePriceStore(cache_path=Path(tmp) / "prime_prices.json")
+            store.load_records_in_memory(
+                [
+                    PrimeItemPrice(
+                        item_id="b1",
+                        slug="ballistica_prime_upper_limb",
+                        zh_name="布里斯提卡 Prime 上弓臂",
+                        en_name="Ballistica Prime Upper Limb",
+                        plat_price=13.3,
+                        ducats=45,
+                        vaulted=True,
+                    ),
+                    PrimeItemPrice(
+                        item_id="b2",
+                        slug="ballistica_prime_lower_limb",
+                        zh_name="布里斯提卡 Prime 下弓臂",
+                        en_name="Ballistica Prime Lower Limb",
+                        plat_price=9.7,
+                        ducats=15,
+                        vaulted=True,
+                    ),
+                    PrimeItemPrice(
+                        item_id="b3",
+                        slug="ballistica_prime_string",
+                        zh_name="布里斯提卡 Prime 弓弦",
+                        en_name="Ballistica Prime String",
+                        plat_price=21.8,
+                        ducats=45,
+                        vaulted=True,
+                    ),
+                    PrimeItemPrice(
+                        item_id="b4",
+                        slug="ballistica_prime_receiver",
+                        zh_name="布里斯提卡 Prime 枪机",
+                        en_name="Ballistica Prime Receiver",
+                        plat_price=8.8,
+                        ducats=45,
+                        vaulted=True,
+                    ),
+                    PrimeItemPrice(
+                        item_id="c1",
+                        slug="cernos_prime_upper_limb",
+                        zh_name="西诺斯 Prime 上弓臂",
+                        en_name="Cernos Prime Upper Limb",
+                        plat_price=9.1,
+                        ducats=15,
+                        vaulted=False,
+                    ),
+                    PrimeItemPrice(
+                        item_id="k1",
+                        slug="corvas_prime_receiver",
+                        zh_name="黑鸦 Prime 枪机",
+                        en_name="Corvas Prime Receiver",
+                        plat_price=8.8,
+                        ducats=15,
+                        vaulted=True,
+                    ),
+                ]
+            )
+            # Orphaned part fragments without weapon name prefix must NEVER hallucinate another weapon
+            self.assertFalse(store.lookup_single("Prime 上弓臂").is_matched)
+            self.assertFalse(store.lookup_single("Prime 枪机").is_matched)
+
+            # Long weapon names wrap BEFORE "Prime": line 1 = "布里斯提卡", line 2 = "Prime <Part>"
+            boxes = [
+                {"text": "布里斯提卡", "bbox": [[164, 368], [451, 368], [451, 425], [164, 425]]},
+                {"text": "Prime 上弓臂", "bbox": [[134, 421], [476, 421], [476, 479], [134, 479]]},
+                {"text": "布里斯提卡", "bbox": [[681, 368], [969, 368], [969, 425], [681, 425]]},
+                {"text": "Prime 下弓臂", "bbox": [[655, 421], [995, 421], [995, 479], [655, 479]]},
+                {"text": "布里斯提卡", "bbox": [[1201, 370], [1490, 370], [1490, 424], [1201, 424]]},
+                {"text": "Prime 弓弦", "bbox": [[1203, 422], [1490, 422], [1490, 479], [1203, 479]]},
+                {"text": "布里斯提卡", "bbox": [[1721, 368], [2006, 368], [2006, 424], [1721, 424]]},
+                {"text": "Prime 枪机", "bbox": [[1720, 422], [2006, 422], [2006, 478], [1720, 478]]},
+            ]
+            matches = store.match_snip_ocr(boxes, [], image_width=2200, image_height=700)
+            self.assertEqual(len(matches), 4)
+            self.assertEqual(
+                [m.matched_zh for m in matches],
+                [
+                    "布里斯提卡 Prime 上弓臂",
+                    "布里斯提卡 Prime 下弓臂",
+                    "布里斯提卡 Prime 弓弦",
+                    "布里斯提卡 Prime 枪机",
+                ],
+            )
+            self.assertTrue(all(m.is_vaulted for m in matches))
+            self.assertEqual([m.ducats for m in matches], [45, 15, 45, 45])
+
 
 if __name__ == "__main__":
     unittest.main()
