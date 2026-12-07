@@ -11,10 +11,17 @@ This application is 100% AI-generated using Antigravity!
 
 ## Download & Installation (Windows)
 
-Download the latest build from the **[Releases](../../releases/latest)** page:
+Download the latest build (`v3.1.0`) from the **[Releases](../../releases/latest)** page:
 
-- **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
-- **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
+- **Portable (ZIP)**: `Riven-Lens-v3.1.0-Windows.zip` — extract and run `裂罅透镜.exe` directly
+- **Self-Extracting Installer**: `Riven-Lens-v3.1.0-Windows-Installer.exe` — double-click and choose an installation folder
+
+> **What's New in `v3.1.0` (2026-12-07 — Windows first, macOS / Linux to follow):**
+> - **Live Worldstate Default All-Collapsed**: All collapsible Worldstate sections default to collapsed on startup for a cleaner overview.
+> - **Void Fissures Icons & Right-Click Favorite / Disliked Maps**: Replaced navigation/header emoji with a local Void Traces icon; right-click any fissure card to mark **★ Favorite** (gold star, pinned to top) or **🚫 Disliked** (hidden with a quick `👁 Show Hidden (N)` toggle).
+> - **Arbitration Right-Click Favorites & Popup Alert Toggle**: Right-click Arbitration nodes to mark **★ Favorite**, plus an opt-in **Popup Alert for Favorite Arbitrations** toggle in **Settings & Controls** (deduplicated once per rotation).
+> - **Invasions 2-Row Dual-Faction Layout & Section Reordering**: Upgraded Invasion cards to a dual-faction 2-row layout, removed the obsolete Kuva Siphon/Flood block, and added persistent `↑` / `↓` reordering for Nightwave, Bounties (including individual hubs/syndicates), and Invasions/Alerts/Events sections.
+> - **Full Localization & 54 Official Inline Icons**: Eliminated remaining English/`[PH]` entries in Nightwave, Thermia Fractures, and 1999 Calendar (`Exilus Adapter` → `战甲特殊功能器`), and expanded inline official PNG icons (Weekly Vendor currencies, Void Traces, Steel Essence, Pathos Clamp, Riven Sliver, etc.) to **54** assets.
 
 > On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and switching to the top **User Manual** tab.  
 > If Warframe runs with Administrator privileges, launch via `启动悬浮窗_管理员.bat` (or click **Restart as Administrator** inside **Settings & Controls**).  
@@ -52,15 +59,15 @@ Download the latest build from the **[Releases](../../releases/latest)** page:
 - **🛡 Zero-UI Background State Machine**: Automatically resets internal debounce/cooldown locks on Warframe restart (`EE.log` rewrite/header) and auto-hibernates background OCR polling during Loading screens to reduce CPU/GPU usage.
 
 ### 3. Live Worldstate · Arbitration · Daily/Weekly · Vendors & Weekly Claims
-Integrated directly in the Control Panel (all network calls run in background threads with zero idle CPU usage, timers pause when hidden), backed by official DE CDN time synchronization, offline local cache fallback, optional custom mirror URL, and **31 official Warframe item icons**:
+Integrated directly in the Control Panel (all network calls run in background threads with zero idle CPU usage, timers pause when hidden), backed by official DE CDN time synchronization, offline local cache fallback, optional custom mirror URL, and **54 official Warframe item & currency icons** (all collapsible sections default to collapsed on startup):
 - **Overview & Planetary Cycles**: Live icons, animated progress bars, and local 1-second countdowns for Earth, Plains of Eidolon (Cetus, highlighted at night), Orb Vallis, Cambion Drift (Fass / Vome), Zariman, and Duviri; Overview automatically hides completed/claimed items.
-- **Granular Void Fissure Filters**: Filter by Normal / Steel Path / Railjack Void Storms, Era dropdown, live keyword search, and multi-select checkboxes for **Planets** and **Mission Types** with faction icons (including Crossfire dual-swords); when collapsed, active filters appear inline as chips with a 1-click **Reset** button.
-- **⚖ Arbitration Tracker (Dedicated Tab)**: Fetches live & upcoming Arbitration schedules from `browse.wf/arbys.txt`, featuring a built-in **88-node S / A / B / C / D efficiency tier dictionary**, HTTP server time alignment, and live countdowns.
+- **Granular Void Fissure Filters & Favorite/Disliked Maps**: Local Void Traces icon on navigation/headers; filter by Normal / Steel Path / Railjack Void Storms, Era dropdown, live keyword search, and multi-select checkboxes for **Planets** and **Mission Types** with faction icons (including Crossfire dual-swords). Right-click any fissure card to mark **★ Favorite** (pinned to top) or **🚫 Disliked** (hidden with an inline `👁 Show Hidden (N)` toggle).
+- **⚖ Arbitration Tracker (Dedicated Tab)**: Fetches live & upcoming Arbitration schedules from `browse.wf/arbys.txt`, featuring a built-in **88-node S / A / B / C / D efficiency tier dictionary**, HTTP server time alignment, live countdowns, **right-click ★ Favorite node marking**, and an optional **Settings toggle for deduplicated desktop popup alerts** when a favorite Arbitration starts or is imminent.
 - **⚔ Daily / Weekly & Task Completion**:
   - **Daily Sortie & Weekly Archon Hunt** rendered in clean Archimedea-style stage cards; **Deep Archimedea & Temporal Archimedea** include localized Bosses, Deviations, Risk Variables, and Personal Modifiers with full multi-font word-wrapping.
   - **Duviri Circuit Weekly Relative Borders**: Normal Circuit (3 Warframes) uses **Gold / Silver / Bronze** borders ranked by farm difficulty; Steel Path Circuit (5 Incarnon Genesis) uses **Rainbow / Gold / Silver / Bronze / Gray** borders ranked #1 to #5 by meta popularity.
-  - **1999 Calendar** and one-click `✓ Done` completion tracking across Daily/Weekly, Nightwave, Alerts, Invasions, and Darvo Deals.
-- **Invasions · Alerts · Kuva Siphons & Flood · Events · Nightwave · Bounties**: Highlights Catalysts, Reactors, Forma, Wraith/Vandal parts, and active **Kuva Siphons / Kuva Flood** nodes, auto-collapsing empty 0-item sections to keep active rewards upfront; covers Cetus, Fortuna, Necralisk, Chrysalith (Holdfasts), Sanctum Anatomica (Cavia), and 1999 (The Hex) bounties.
+  - **1999 Calendar** (fully localized with inline reward icons) and one-click `✓ Done` completion tracking across Daily/Weekly, Nightwave, Alerts, Invasions, and Darvo Deals.
+- **Invasions · Alerts · Events · Nightwave · Bounties**: 2-row dual-faction Invasion cards highlighting Catalysts, Reactors, Forma, and Wraith/Vandal parts; fully localized Nightwave & Thermia Fractures rewards; persistent `↑` / `↓` reordering for top-level sections and individual Bounty hubs (Cetus, Fortuna, Necralisk, Chrysalith, Sanctum Anatomica, and 1999).
 - **💎 Traders · Weekly Vendors · News**:
   - **Weekly-Limited Vendor Checklist**: Tracks Iron Wake (including Riven Cipher), Acrithis, Yonta, Bird 3 (3-week Archon Shard cycle), Cephalon Melica, Teshin, Flare, Nightcap (Fergolyte), Apprentice Zobba, and Hombask with Monday 00:00 UTC auto-reset;
   - **Coda & Tenet Weapon Live Valence `%` Highlights**: **60% Max** gets an animated **Rainbow border**, and **55%+** gets a **Gold border**;

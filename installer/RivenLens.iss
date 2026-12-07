@@ -6,7 +6,7 @@
 
 #define MyAppName "裂罅透镜 (Riven Lens)"
 #define MyAppShortName "裂罅透镜"
-#define MyAppVersion "3.0.0"
+#define MyAppVersion "3.1.0"
 #define MyAppPublisher "Riven Lens"
 #define MyAppExeName "裂罅透镜.exe"
 #ifndef StageDir
