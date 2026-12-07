@@ -382,6 +382,33 @@ class TestRerollFingerprintDedup(unittest.TestCase):
         finally:
             win.close()
 
+    def test_dual_waiting_clears_single_signature_for_reopen(self) -> None:
+        from src.ocr_worker import MODE_RIVEN_UNIFIED
+
+        dedup = RivenFrameDeduplicator(work_mode=MODE_RIVEN_UNIFIED, miss_debounce=2, min_stats=2, hold_on_unrecognized=False)
+        card = self._parse_and_eval([
+            "托里德 Crita-acrican",
+            "+196.4% 暴击几率",
+            "+156.8% 暴击伤害",
+            "-58.6% 变焦",
+            "段位 16 O 12",
+        ])
+        self.assertEqual(dedup.process_frame([card]), "emit")
+        self.assertIsNotNone(dedup.last_rendered_single_signature)
+
+        # Dual-card empty frames transition to "waiting" and must clear last_rendered_single_signature too
+        empty_pair = self._parse_and_eval([])
+        outcome = None
+        for _ in range(8):
+            outcome = dedup.process_frame([empty_pair, empty_pair])
+            if outcome == "waiting":
+                break
+        self.assertEqual(outcome, "waiting")
+        self.assertIsNone(dedup.last_rendered_single_signature)
+
+        # Re-opening the exact same single card must emit cleanly (not stuck on "skip_duplicate")
+        self.assertEqual(dedup.process_frame([card]), "emit")
+
 
 if __name__ == "__main__":
     unittest.main()

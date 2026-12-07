@@ -457,7 +457,7 @@ def run_once(args: argparse.Namespace) -> Tuple[str, List[Tuple[str, OCRResult, 
 
 def run_overlay_mode(args: argparse.Namespace) -> None:
     """Launch click-through PyQt6 HUD overlay, system tray, control panel & hot-reloadable hotkeys."""
-    from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+    from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
     from PyQt6.QtGui import QFont
     from PyQt6.QtWidgets import QApplication
 
@@ -2599,8 +2599,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     # On Linux (especially Wayland), expose a fast UNIX socket IPC server so compositor
     # native keybinds (`riven-lens --trigger toggle|wm|hide|open_panel|lock|export`) work with 0 privileges.
-    from PyQt6.QtCore import QObject
-
     class _IPCBridge(QObject):
         action_received = pyqtSignal(str)
 

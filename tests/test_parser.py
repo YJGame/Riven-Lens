@@ -166,6 +166,40 @@ class TestRivenParser(unittest.TestCase):
         self.assertEqual(res.negative_stats[0].stat_name, "额外连击几率")
         self.assertAlmostEqual(res.negative_stats[0].signed_value, -102.7)
 
+    def test_stat_line_regex_edge_cases_and_inverted_recoil_curse_recovery(self) -> None:
+        # 1. Leading 'M' in unitless Melee Range must NOT be swallowed as 'm' unit; '/' in stat name & 1-char JP '毒' match
+        s_range = self.parser._parse_single_stat_segment("+2.5 Melee Range", raw_text="+2.5 Melee Range")
+        self.assertIsNotNone(s_range)
+        self.assertEqual(s_range.stat_name, "攻击范围")
+        self.assertEqual(s_range.unit, "")
+
+        s_holster = self.parser._parse_single_stat_segment(
+            "+45.2% Magazine Reloaded/s when Holstered",
+            raw_text="+45.2% Magazine Reloaded/s when Holstered",
+        )
+        self.assertIsNotNone(s_holster)
+        self.assertIn("弹匣", s_holster.stat_name)
+
+        s_jp_tox = self.parser._parse_single_stat_segment("+90% 毒", raw_text="+90% 毒")
+        self.assertIsNotNone(s_jp_tox)
+        self.assertEqual(s_jp_tox.stat_name, "毒素伤害")
+
+        # 2. Unsigned curse recovery for inverted stat `武器后坐力` must prepend '+' and mark is_negative=True (3+1-, not 4+0-)
+        res = self.parser.parse([
+            "托里德 Crita-acrican",
+            "+175.0% 暴击几率",
+            "+138.0% 暴击伤害",
+            "+104.0% 多重射击",
+            "82.5% 武器后坐力",
+            "段位 14 O 12",
+        ])
+        self.assertTrue(res.is_valid)
+        self.assertEqual(len(res.positive_stats), 3)
+        self.assertEqual(len(res.negative_stats), 1)
+        self.assertEqual(res.negative_stats[0].stat_name, "武器后坐力")
+        self.assertEqual(res.negative_stats[0].sign, "+")
+        self.assertTrue(res.negative_stats[0].is_negative)
+
 
 if __name__ == "__main__":
     unittest.main()

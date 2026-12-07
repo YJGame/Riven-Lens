@@ -303,6 +303,34 @@ class TestRivenEvaluator(unittest.TestCase):
         ev8_safe = self.evaluator.evaluate(r8_bad_drain, weapon_class_override="rifle")
         self.assertEqual(ev8_safe.mod_rank, 8)
 
+    def test_low_disposition_maxed_riven_without_wfm_dispo_not_downgraded(self) -> None:
+        # Weapon with real disposition ~0.60 (< 0.91) where wfm_disposition is absent (only fixed 1.20 known).
+        # Maxed Rank 8 stats (~0.60 dispo on 3+1- rifle) must remain Rank 8 instead of being downgraded to Rank 4-5.
+        w_key = "测试低倾向步枪"
+        self.evaluator.weapons[w_key] = {
+            "class": "rifle",
+            "disposition": 1.20,
+            "en_name": "Test Low Dispo Rifle",
+            "slug": "test_low_dispo_rifle",
+            "wfm_disposition": None,
+        }
+        try:
+            r8_low_dispo = self.parser.parse([
+                f"{w_key} Crita-acrican",
+                "+84.0% 暴击几率",   # ~0.60 dispo * 149.99 * 0.9375
+                "+67.5% 暴击伤害",
+                "+50.5% 多重射击",
+                "-27.0% 变焦",
+                "段位 14 O 12",
+            ])
+            self.assertIsNone(r8_low_dispo.drain)
+            self.assertIsNone(r8_low_dispo.mod_rank)
+            ev = self.evaluator.evaluate(r8_low_dispo)
+            self.assertEqual(ev.mod_rank, 8)
+            self.assertEqual(ev.rank_source, "default")
+        finally:
+            self.evaluator.weapons.pop(w_key, None)
+
 
 if __name__ == "__main__":
     unittest.main()

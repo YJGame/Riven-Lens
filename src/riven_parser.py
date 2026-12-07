@@ -878,11 +878,11 @@ class RivenParser:
     STAT_LINE_RE = re.compile(
         r"^(?:(?P<lock>[^+\-x×\s]{1,2})\s*)?"
         r"(?P<sign>[+\-x×])\s*"
-        r"(?P<val>\d+(?:\.\d+)?)\s*"
-        r"(?P<unit>%|秒|s|米|m)?\s*"
+        r"(?P<val>\d+(?:\.\d+)?)"
+        r"(?:\s*(?P<unit>%|秒|米)|(?P<unit_en>[sm])(?=\s|$))?\s*"
         r"(?:[^\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u00c0-\u024f\u0e00-\u0e7fA-Za-z0-9\s]{1,2}\s*)?"
         r"(?P<name>[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u00c0-\u024f\u0e00-\u0e7fA-Za-z]"
-        r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u00c0-\u024f\u0e00-\u0e7fA-Za-z0-9\s（）()·\-.'’]+)$",
+        r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u00c0-\u024f\u0e00-\u0e7fA-Za-z0-9\s（）()·\-.'’/]*)$",
         re.IGNORECASE,
     )
 
@@ -913,7 +913,7 @@ class RivenParser:
     UNSIGNED_PCT_STAT_RE = re.compile(
         r"^(?P<val>\d+(?:\.\d+)?)\s*%\s*"
         r"(?P<name>[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u00c0-\u024f\u0e00-\u0e7fA-Za-z]"
-        r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u00c0-\u024f\u0e00-\u0e7fA-Za-z0-9\s（）()·\-.'’]+)$",
+        r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u00c0-\u024f\u0e00-\u0e7fA-Za-z0-9\s（）()·\-.'’/]*)$",
         re.IGNORECASE,
     )
 
@@ -1186,7 +1186,7 @@ class RivenParser:
         raw_sign = match.group("sign").lower()
         sign = "x" if raw_sign in ("x", "×") else raw_sign
         val = float(match.group("val"))
-        unit = match.group("unit") or ("x" if sign == "x" else "")
+        unit = match.group("unit") or match.group("unit_en") or ("x" if sign == "x" else "")
         if unit.lower() == "s":
             unit = "秒"
         elif unit.lower() == "m":
@@ -1482,8 +1482,11 @@ class RivenParser:
                 and self.UNSIGNED_PCT_STAT_RE.match(ln)
             ):
                 recovered = self._parse_single_stat_segment(f"-{ln}", raw_text=ln, is_hybrid=False)
+                if recovered is not None and recovered.stat_name in INVERTED_BENEFICIAL_STATS:
+                    recovered = self._parse_single_stat_segment(f"+{ln}", raw_text=ln, is_hybrid=False)
                 if (
                     recovered is not None
+                    and recovered.is_negative
                     and recovered.stat_name in (KNOWN_CANONICAL_STATS | CUSTOM_KNOWN_STATS)
                     and recovered.stat_name not in POSITIVE_ONLY_COMPOUND_ELEMENTS
                 ):

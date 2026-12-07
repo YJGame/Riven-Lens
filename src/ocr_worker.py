@@ -882,6 +882,7 @@ class RivenFrameDeduplicator:
             if self._consecutive_empty >= empty_limit:
                 if self.last_rendered_reroll_signature is not None or not self._showing_waiting:
                     self.last_rendered_reroll_signature = None
+                    self.last_rendered_single_signature = None
                     self._showing_waiting = True
                     return "waiting"
             return "hold_transition"

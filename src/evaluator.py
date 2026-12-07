@@ -2222,12 +2222,23 @@ class RivenEvaluator:
         disposition = FIXED_GLOBAL_DISPOSITION
         source = "fixed_1.2"
 
-        # Resolve Riven upgrade rank (0..8) from explicit rank / drain (10..18) / dots / stat ratios
+        # Resolve Riven upgrade rank (0..8) from explicit rank / drain (10..18) / dots / stat ratios.
+        # Use real `wfm_disposition` when available; if only fixed 1.20 is known, fall back to
+        # conservative `"default"` threshold so low-disposition maxed weapons (<0.91) aren't downgraded.
+        rank_disp = _db_disp
+        rank_disp_src = _source
+        if canon_weapon and canon_weapon in self.weapons:
+            real_wfm_disp = self.weapons[canon_weapon].get("wfm_disposition")
+            if isinstance(real_wfm_disp, (int, float)) and 0.45 <= float(real_wfm_disp) <= 1.65:
+                rank_disp = float(real_wfm_disp)
+                rank_disp_src = "wfm_disposition"
+            else:
+                rank_disp_src = "default"
         mod_rank, rank_source = self._resolve_riven_rank(
             riven,
             w_class,
-            _db_disp,
-            _source,
+            rank_disp,
+            rank_disp_src,
             pos_mult,
             neg_mult,
         )
