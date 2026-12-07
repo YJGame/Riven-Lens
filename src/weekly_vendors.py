@@ -1065,17 +1065,18 @@ def build_coda_and_tenet_rotations(
     active_roster = CODA_BATCH_A if batch == "A" else CODA_BATCH_B
     active_roster_low = {w.lower() for w in active_roster}
     if isinstance(raw_coda, list) and raw_coda:
+        valid_coda = [row for row in raw_coda if isinstance(row, dict)]
         # Wiki wikitext embeds both Batch A and Batch B inside an `#ifeq`; keep only the active batch
         # when both batches are present (preserve small test lists as-is).
-        if len(raw_coda) > len(active_roster):
+        if len(valid_coda) > len(active_roster):
             filtered_coda = [
-                row for row in raw_coda
+                row for row in valid_coda
                 if str(row.get("weapon") or "").strip().lower() in active_roster_low
             ]
-            use_coda_rows = filtered_coda or raw_coda
+            use_coda_rows = filtered_coda or valid_coda
         else:
-            use_coda_rows = raw_coda
-        coda_live = True
+            use_coda_rows = valid_coda
+        coda_live = bool(use_coda_rows)
         for row in use_coda_rows:
             w_en = str(row.get("weapon") or "").strip()
             if not w_en:
@@ -1083,6 +1084,10 @@ def build_coda_and_tenet_rotations(
             el_en = str(row.get("element") or "").strip()
             el_disp, el_bg, el_fg = resolve_element_style(el_en, lang)
             pct = row.get("pct")
+            try:
+                pct_val = float(pct) if pct is not None and str(pct).strip() != "" else None
+            except (TypeError, ValueError):
+                pct_val = None
             coda_weapons.append(
                 ValenceWeaponOffer(
                     weapon_en=w_en,
@@ -1091,7 +1096,7 @@ def build_coda_and_tenet_rotations(
                     element_zh=el_disp,
                     element_bg=el_bg,
                     element_fg=el_fg,
-                    bonus_pct=float(pct) if pct is not None else None,
+                    bonus_pct=pct_val,
                 )
             )
     else:
@@ -1118,14 +1123,19 @@ def build_coda_and_tenet_rotations(
     tenet_weapons: List[ValenceWeaponOffer] = []
     tenet_live = False
     if isinstance(raw_tenet, list) and raw_tenet:
-        tenet_live = True
-        for row in raw_tenet:
+        valid_tenet = [row for row in raw_tenet if isinstance(row, dict)]
+        tenet_live = bool(valid_tenet)
+        for row in valid_tenet:
             w_en = str(row.get("weapon") or "").strip()
             if not w_en:
                 continue
             el_en = str(row.get("element") or "").strip()
             el_disp, el_bg, el_fg = resolve_element_style(el_en, lang)
             pct = row.get("pct")
+            try:
+                pct_val = float(pct) if pct is not None and str(pct).strip() != "" else None
+            except (TypeError, ValueError):
+                pct_val = None
             tenet_weapons.append(
                 ValenceWeaponOffer(
                     weapon_en=w_en,
@@ -1134,7 +1144,7 @@ def build_coda_and_tenet_rotations(
                     element_zh=el_disp,
                     element_bg=el_bg,
                     element_fg=el_fg,
-                    bonus_pct=float(pct) if pct is not None else None,
+                    bonus_pct=pct_val,
                 )
             )
     else:

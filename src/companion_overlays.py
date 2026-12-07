@@ -2641,8 +2641,9 @@ class WhisperPopupWindow(QWidget):
         self.raise_()
         if sys.platform == "win32":
             try:
-                hwnd = int(self.winId())
-                ctypes.windll.user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
+                user32 = ctypes.windll.user32
+                hwnd = ctypes.c_void_p(int(self.winId()))
+                user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
             except Exception:
                 pass
         if not self._hovered:
@@ -3409,16 +3410,17 @@ class SnipPricePopupWindow(QWidget):
         self.raise_()
         if sys.platform == "win32":
             try:
-                hwnd = int(self.winId())
+                user32 = ctypes.windll.user32
+                hwnd = ctypes.c_void_p(int(self.winId()))
                 GWL_EXSTYLE = -20
                 WS_EX_LAYERED = 0x00080000
                 WS_EX_TRANSPARENT = 0x00000020
                 WS_EX_NOACTIVATE = 0x08000000
-                cur = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
-                ctypes.windll.user32.SetWindowLongW(
+                cur = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+                user32.SetWindowLongW(
                     hwnd, GWL_EXSTYLE, cur | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
                 )
-                ctypes.windll.user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
+                user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
             except Exception:
                 pass
 

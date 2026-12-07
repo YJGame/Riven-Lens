@@ -468,6 +468,56 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
         panel.shutdown()
         panel.close()
 
+    def test_wm_429_stale_cache_fallback_and_ign_switch_prevents_stale_overwrite(self) -> None:
+        from src.trade_helper import WMUserOrder, WMUserOrderVerifier
+        from src.wm_rate_limit import WMRateLimiter
+
+        # 1. Expired cache must still be returned as stale fallback on 429
+        limiter = WMRateLimiter(min_interval_sec=0.0, cooldown_429_sec=0.05)
+        sample_v2 = {
+            "data": [
+                {
+                    "id": "ord1",
+                    "type": "sell",
+                    "platinum": 25,
+                    "quantity": 1,
+                    "visible": True,
+                    "item": {"slug": "mirage_prime_set", "i18n": {"en": {"name": "Mirage Prime Set"}}},
+                }
+            ]
+        }
+        calls = {"n": 0}
+
+        def _fake_get(_url: str, _timeout: float):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return 200, sample_v2
+            return 429, None
+
+        verifier = WMUserOrderVerifier(cache_ttl_sec=0.0, rate_limiter=limiter, http_getter=_fake_get)
+        st1, orders1, fc1 = verifier.fetch_user_orders("TennoA", force_refresh=True)
+        self.assertEqual(st1, "ok")
+        self.assertFalse(fc1)
+        self.assertEqual(len(orders1), 1)
+
+        # Force cache expiry via TTL=0 and trigger 429 -> must fall back to stale cache instead of failing
+        st2, orders2, fc2 = verifier.fetch_user_orders("TennoA", force_refresh=True)
+        self.assertEqual(st2, "ok")
+        self.assertTrue(fc2)
+        self.assertEqual(len(orders2), 1)
+
+        # 2. Switching IGN mid-fetch increments _orders_gen & resets _orders_fetching so old results are ignored
+        tab = MyOrdersTabWidget(initial_ign="OldTenno", initial_lang="zh_CN", auto_fetch=False)
+        tab._orders_fetching = True
+        old_gen = tab._orders_gen
+        tab.set_ign("NewTenno")
+        self.assertFalse(tab._orders_fetching)
+        self.assertGreater(tab._orders_gen, old_gen)
+
+        tab._on_orders_fetched(old_gen, "ok", [orders1[0]], False, time.time())
+        self.assertEqual(tab._orders, [], "Stale orders from previous IGN must be discarded")
+        tab.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1518,6 +1518,13 @@ class RivenOverlayWindow(QWidget):
         self._apply_shell_fonts()
 
         # Re-render current visible payload so all child labels & card widths resize cleanly
+        # without unexpectedly resurrecting hidden/dismissed overlays.
+        if self._display_mode == "relic":
+            if self.relic_window.isVisible():
+                self.show_relic_rewards(self._last_relic_items, elapsed_ms=self._last_elapsed_ms)
+            return
+        if not self.isVisible():
+            return
         if self._display_mode == "cards" and self._last_cards:
             self.update_cards(
                 self._last_cards,
@@ -1535,13 +1542,11 @@ class RivenOverlayWindow(QWidget):
             self.show_monitoring_waiting(self._last_message)
         elif self._display_mode == "manual_standby":
             self.show_manual_mode_standby(self._work_mode)
-        elif self._display_mode == "relic":
-            self.show_relic_rewards(self._last_relic_items, elapsed_ms=self._last_elapsed_ms)
         elif self._display_mode == "error" and self._last_message is not None:
             self.show_error(self._last_message)
         elif self._display_mode == "toast":
             self.show_toast(self._last_message, duration_ms=0)
-        elif self.isVisible():
+        else:
             self.apply_position()
 
     def set_drag_unlocked(self, unlocked: bool, show_preview_if_empty: bool = False) -> None:

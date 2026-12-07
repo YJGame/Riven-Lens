@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -465,7 +468,7 @@ class UserSettings:
             self.overlay_pos_y_ratio = round(float(self.riven_pos[1]), 5)
         if self.theme_preset not in THEME_PRESETS and self.theme_preset != "custom":
             self.theme_preset = DEFAULT_THEME_PRESET
-        if self.theme_preset in THEME_PRESETS and not self.theme_colors:
+        if self.theme_preset in THEME_PRESETS:
             self.theme_colors = dict(THEME_PRESETS[self.theme_preset])
         else:
             self.theme_colors = resolve_theme_colors(self.theme_preset, self.theme_colors)
@@ -579,9 +582,10 @@ class UserSettings:
         if raw_preset not in THEME_PRESETS and raw_preset != "custom":
             raw_preset = DEFAULT_THEME_PRESET
         raw_colors = raw.get("theme_colors")
-        resolved_colors = resolve_theme_colors(
-            raw_preset,
-            raw_colors if isinstance(raw_colors, dict) else None,
+        resolved_colors = (
+            dict(THEME_PRESETS[raw_preset])
+            if raw_preset in THEME_PRESETS
+            else resolve_theme_colors(raw_preset, raw_colors if isinstance(raw_colors, dict) else None)
         )
         return cls(
             hotkey_toggle_monitor=str(raw.get("hotkey_toggle_monitor") or "F8").strip(),
@@ -657,8 +661,9 @@ def load_user_settings(path: Optional[str | Path] = None) -> UserSettings:
         return UserSettings()
     try:
         data = json.loads(target.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return UserSettings.from_dict(data)
+        if not isinstance(data, dict):
+            raise ValueError("settings root is not a JSON object")
+        return UserSettings.from_dict(data)
     except Exception:
         # Preserve corrupted settings as `.corrupt.bak` before falling back to safe defaults!
         try:
@@ -672,10 +677,35 @@ def load_user_settings(path: Optional[str | Path] = None) -> UserSettings:
 def save_user_settings(settings: UserSettings, path: Optional[str | Path] = None) -> Path:
     target = Path(path) if path else get_settings_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(target.suffix + ".tmp")
-    tmp.write_text(
-        json.dumps(settings.to_dict(), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    tmp.replace(target)
+    payload = json.dumps(settings.to_dict(), ensure_ascii=False, indent=2) + "\n"
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=str(target.parent), suffix=".tmp", delete=False
+        ) as fh:
+            tmp_name = fh.name
+            fh.write(payload)
+            fh.flush()
+            try:
+                os.fsync(fh.fileno())
+            except OSError:
+                pass
+        last_err: Optional[OSError] = None
+        for attempt in range(4):
+            try:
+                os.replace(tmp_name, str(target))
+                tmp_name = ""
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.03 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
+    finally:
+        if tmp_name:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
     return target

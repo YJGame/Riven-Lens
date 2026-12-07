@@ -469,6 +469,9 @@ class MyOrdersTabWidget(QWidget):
         self._ign = cleaned
         self._sync_ign_input()
         if changed:
+            self._orders_gen += 1
+            self._orders_fetching = False
+            self._btn_refresh_orders.setEnabled(True)
             self._cancel_market_queue()
             self._orders = []
             self._orders_loaded_once = False
@@ -2062,6 +2065,9 @@ class MyOrdersTabWidget(QWidget):
         self._ign = cleaned
         self._btn_jump_settings.hide()
         if changed:
+            self._orders_gen += 1
+            self._orders_fetching = False
+            self._btn_refresh_orders.setEnabled(True)
             self._cancel_market_queue()
             self._orders = []
             self._orders_loaded_once = False

@@ -2406,6 +2406,31 @@ class TestWorldstateTabUI(unittest.TestCase):
 
         tab.shutdown()
 
+    def test_weekly_claims_use_server_aligned_week_key_across_monday_boundary(self) -> None:
+        from src.weekly_vendors import WeeklyVendorClaimStore, current_weekly_reset_key
+
+        # Local clock is Sunday 23:59:30 UTC, server clock is Monday 00:00:30 UTC (+60s skew)
+        server_monday = datetime(2026, 12, 7, 0, 0, 30, tzinfo=timezone.utc)
+        expected_week = current_weekly_reset_key(server_monday)
+
+        with tempfile.TemporaryDirectory() as td:
+            claims_path = Path(td) / "weekly_vendor_claims.json"
+            snap = parse_worldstate_payload(_sample_worldstate_payload(server_monday), lang="zh_CN", now=server_monday)
+            tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+            tab._weekly_claims = WeeklyVendorClaimStore(path=claims_path)
+            tab._aligned_now_utc = lambda: server_monday  # type: ignore[method-assign]
+            tab.set_snapshot(snap)
+            tab.set_subview("baro_news")
+
+            tab._on_claim_weekly_vendor("yonta_kuva")
+            self.assertIn("yonta_kuva", tab._weekly_claims.claimed_ids(week_key=expected_week))
+
+            # Switching between overview and baro_news must preserve the claim (no week-key mismatch wipe)
+            tab.set_subview("overview")
+            tab.set_subview("baro_news")
+            self.assertIn("yonta_kuva", tab._weekly_claims.claimed_ids(week_key=expected_week))
+            tab.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

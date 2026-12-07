@@ -15,6 +15,7 @@ Design & Compliance Guarantees:
 
 from __future__ import annotations
 
+import codecs
 import os
 import re
 import sys
@@ -526,6 +527,7 @@ class EELogTailReader:
         self._last_size: int = -1
         self._last_mtime_ns: int = -1
         self._carry: str = ""
+        self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._initialized: bool = False
         self._last_poll_was_reset: bool = False
 
@@ -541,6 +543,7 @@ class EELogTailReader:
     def reset_to_end(self) -> None:
         """Seek logically to current EOF so historical log lines never trigger false positives."""
         self._carry = ""
+        self._decoder.reset()
         self._last_poll_was_reset = False
         try:
             st = self._path.stat()
@@ -565,6 +568,7 @@ class EELogTailReader:
             self._last_mtime_ns = -1
             self._offset = 0
             self._carry = ""
+            self._decoder.reset()
             return []
 
         cur_size = int(st.st_size)
@@ -578,14 +582,15 @@ class EELogTailReader:
             self._initialized = True
             return []
 
-        # Fast path: file untouched -> zero file open, zero disk read
-        if cur_size == self._last_size and cur_mtime == self._last_mtime_ns:
+        # Fast path: file untouched AND no unread backlog remaining -> zero file open, zero disk read
+        if cur_size == self._last_size and cur_mtime == self._last_mtime_ns and self._offset >= cur_size:
             return []
 
         # Warframe restarted & truncated EE.log -> resume cleanly from byte 0
         if cur_size < self._offset:
             self._offset = 0
             self._carry = ""
+            self._decoder.reset()
             self._last_poll_was_reset = True
 
         if cur_size <= self._offset:
@@ -608,7 +613,7 @@ class EELogTailReader:
         self._last_size = cur_size
         self._last_mtime_ns = cur_mtime
 
-        text = self._carry + chunk.decode("utf-8", errors="replace")
+        text = self._carry + self._decoder.decode(chunk, final=False)
         parts = text.splitlines(keepends=True)
         complete_lines: List[str] = []
         self._carry = ""

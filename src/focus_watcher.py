@@ -62,6 +62,9 @@ def get_foreground_window_title() -> str:
     try:
         if sys.platform == "win32":
             user32 = ctypes.windll.user32
+            user32.GetForegroundWindow.restype = ctypes.c_void_p
+            user32.GetWindowTextLengthW.argtypes = [ctypes.c_void_p]
+            user32.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
             hwnd = user32.GetForegroundWindow()
             if not hwnd:
                 return ""

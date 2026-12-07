@@ -329,6 +329,77 @@ class TestArbitrationTabUI(unittest.TestCase):
             panel.shutdown()
             panel.close()
 
+    def test_bg_fav_alert_rollover_rerenders_and_persists_dedupe(self) -> None:
+        from unittest.mock import patch
+        from src.arbitration_client import ArbitrationSchedule
+
+        app = QApplication.instance() or QApplication([])
+        self.assertIsNotNone(app)
+
+        now_epoch = int(datetime.now(tz=timezone.utc).timestamp())
+        slot1 = (now_epoch // 3600) * 3600
+        slot2 = slot1 + 3600
+        raw_txt = f"{slot1},SolNode106\n{slot2},SolNode201\n"
+        sched = ArbitrationSchedule(
+            slots=parse_arbys_text(raw_txt),
+            fetched_at_utc=datetime.fromtimestamp(slot1 + 10, tz=timezone.utc),
+            clock_offset_sec=0.0,
+            server_time_verified=True,
+            from_cache=False,
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            alerts_file = Path(td) / "arbitration_notified_alerts.json"
+            tab = ArbitrationTabWidget(
+                initial_lang="zh_CN",
+                auto_fetch=False,
+                initial_favorite_nodes=["SolNode201"],
+                fav_popup_enabled=True,
+                notified_alerts_path=alerts_file,
+            )
+            tab._tab_active = True
+            tab._schedule = sched
+            tab._window = resolve_arbitration_window(sched, now_utc=datetime.fromtimestamp(slot1 + 60, tz=timezone.utc))
+            tab._render_body()
+
+            emitted: List[Tuple[str, str, str]] = []
+            tab.favorite_arbitration_alert.connect(lambda t, d, b: emitted.append((t, d, b)))
+            render_calls: List[int] = []
+            orig_render = tab._render_body
+
+            def _wrapped_render() -> None:
+                render_calls.append(1)
+                orig_render()
+
+            tab._render_body = _wrapped_render  # type: ignore[method-assign]
+
+            # Simulate hourly boundary crossed right when _on_bg_fav_alert_tick runs
+            fake_now = datetime.fromtimestamp(slot2 + 5, tz=timezone.utc)
+            with patch("src.arbitration_tab.datetime") as mock_dt:
+                mock_dt.now.return_value = fake_now
+                tab._on_bg_fav_alert_tick()
+
+            self.assertEqual(len(render_calls), 1, "Active tab must re-render on hourly rollover during bg tick")
+            self.assertEqual(len(emitted), 1)
+            self.assertTrue(alerts_file.is_file())
+            tab.shutdown()
+
+            # Recreate widget (simulating app restart in the same slot): dedupe must persist
+            tab2 = ArbitrationTabWidget(
+                initial_lang="zh_CN",
+                auto_fetch=False,
+                initial_favorite_nodes=["SolNode201"],
+                fav_popup_enabled=True,
+                notified_alerts_path=alerts_file,
+            )
+            tab2._schedule = sched
+            tab2._window = resolve_arbitration_window(sched, now_utc=fake_now)
+            emitted2: List[Tuple[str, str, str]] = []
+            tab2.favorite_arbitration_alert.connect(lambda t, d, b: emitted2.append((t, d, b)))
+            self.assertFalse(tab2.check_favorite_arbitration_alert(now_utc=fake_now))
+            self.assertEqual(len(emitted2), 0)
+            tab2.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

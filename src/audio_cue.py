@@ -116,6 +116,7 @@ class AudioCuePlayer:
         self._custom_rare_path: str = ""
         self._custom_rare_wav: Optional[bytes] = None
         self._linux_cache_paths: dict[str, Path] = {}
+        self._lock = threading.Lock()
         if custom_rare_sound_path:
             self.set_custom_rare_sound(custom_rare_sound_path)
 
@@ -204,20 +205,43 @@ class AudioCuePlayer:
         playing via `SND_FILENAME | SND_ASYNC` on a real `.wav` path is both
         completely non-blocking and 100% reliable across all Windows versions.
         """
-        if tag.startswith("rare_"):
-            if self._custom_rare_path and Path(self._custom_rare_path).is_file():
-                return Path(self._custom_rare_path)
-            default_p = get_default_rare_sound_path()
-            if default_p.is_file() and wav_bytes == self._default_rare_wav:
-                return default_p
+        with self._lock:
+            if tag.startswith("rare_"):
+                if self._custom_rare_path and Path(self._custom_rare_path).is_file():
+                    return Path(self._custom_rare_path)
+                default_p = get_default_rare_sound_path()
+                if default_p.is_file() and wav_bytes == self._default_rare_wav:
+                    return default_p
 
-        cached = self._linux_cache_paths.get(tag)
-        if cached is not None and cached.is_file():
-            return cached
-        tmp_path = Path(tempfile.gettempdir()) / f"riven_lens_cue_{tag}.wav"
-        tmp_path.write_bytes(wav_bytes)
-        self._linux_cache_paths[tag] = tmp_path
-        return tmp_path
+            cached = self._linux_cache_paths.get(tag)
+            if cached is not None and cached.is_file():
+                return cached
+            tmp_dir = Path(tempfile.gettempdir())
+            tmp_path = tmp_dir / f"riven_lens_cue_{tag}.wav"
+            if not tmp_path.is_file():
+                tmp_name = ""
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        mode="wb", dir=str(tmp_dir), prefix=f"riven_lens_cue_{tag}_", suffix=".tmp", delete=False
+                    ) as fh:
+                        tmp_name = fh.name
+                        fh.write(wav_bytes)
+                        fh.flush()
+                    os.replace(tmp_name, str(tmp_path))
+                    tmp_name = ""
+                except PermissionError:
+                    # Another concurrent playback already holds the target WAV; fall back to unique file
+                    if tmp_name:
+                        tmp_path = Path(tmp_name)
+                        tmp_name = ""
+                finally:
+                    if tmp_name:
+                        try:
+                            os.unlink(tmp_name)
+                        except OSError:
+                            pass
+            self._linux_cache_paths[tag] = tmp_path
+            return tmp_path
 
     def _play_sync(self, tag: str, wav_bytes: bytes) -> None:
         try:

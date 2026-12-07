@@ -1025,11 +1025,11 @@ class WorldstateTabWidget(QWidget):
         return card
 
     def _on_claim_weekly_vendor(self, item_id: str) -> None:
-        self._weekly_claims.mark_claimed(item_id)
+        self._weekly_claims.mark_claimed(item_id, week_key=current_weekly_reset_key(self._aligned_now_utc()))
         self._render_current_view()
 
     def _on_unclaim_weekly_vendor(self, item_id: str) -> None:
-        self._weekly_claims.unmark_claimed(item_id)
+        self._weekly_claims.unmark_claimed(item_id, week_key=current_weekly_reset_key(self._aligned_now_utc()))
         self._render_current_view()
 
     def _on_toggle_show_claimed_vendors(self) -> None:
@@ -1037,7 +1037,7 @@ class WorldstateTabWidget(QWidget):
         self._render_current_view()
 
     def _on_reset_weekly_claims(self) -> None:
-        self._weekly_claims.reset_week()
+        self._weekly_claims.reset_week(week_key=current_weekly_reset_key(self._aligned_now_utc()))
         self._show_claimed_vendors = False
         self._render_current_view()
 
@@ -4989,7 +4989,8 @@ class WorldstateTabWidget(QWidget):
             acrithis_items=snap.acrithis_items,
             bird3_shard_key=snap.bird3_shard_key,
         )
-        claimed_ids = self._weekly_claims.claimed_ids()
+        now_aligned = self._aligned_now_utc()
+        claimed_ids = self._weekly_claims.claimed_ids(week_key=current_weekly_reset_key(now_aligned))
         claimed_count = sum(1 for it in all_weekly_items if it.item_id in claimed_ids)
         remaining_count = len(all_weekly_items) - claimed_count
 
@@ -4999,7 +5000,7 @@ class WorldstateTabWidget(QWidget):
             ctrl_row.setSpacing(6)
             ctrl_row.addWidget(
                 self._make_countdown_label(
-                    compute_next_weekly_reset_utc(),
+                    compute_next_weekly_reset_utc(now_aligned),
                     zh_prefix="下周一刷新：",
                     en_prefix="Next Monday reset: ",
                 )

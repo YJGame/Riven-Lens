@@ -1457,21 +1457,27 @@ class WMMarketPriceCache:
 
             # Fallback to WM v1 public item orders endpoint
             if code in (400, 404, 500, 502, 503):
-                if self._rate_limiter.acquire(cancel_event=cancel_event):
-                    v1_url = WM_V1_ITEM_ORDERS_URL.format(slug=quoted)
-                    v1_code, v1_payload = self._http_getter(v1_url, self._timeout_sec)
-                    if v1_code == 429:
-                        self._rate_limiter.mark_rate_limited()
-                        stale = self._get_cached_raw(slug, allow_stale=True)
-                        if stale is not None:
-                            return "ok", stale[1], stale[0], True
-                        return "rate_limited", [], 0.0, False
-                    if v1_code == 200 and isinstance(v1_payload, dict):
-                        parsed = parse_wm_item_orders_payload(v1_payload)
-                        wall_ts = time.time()
-                        with self._lock:
-                            self._slug_cache[slug] = (time.monotonic(), wall_ts, parsed)
-                        return "ok", parsed, wall_ts, False
+                if not self._rate_limiter.acquire(cancel_event=cancel_event):
+                    if cancel_event is not None and cancel_event.is_set():
+                        return "cancelled", [], 0.0, False
+                    stale = self._get_cached_raw(slug, allow_stale=True)
+                    if stale is not None:
+                        return "ok", stale[1], stale[0], True
+                    return "rate_limited", [], 0.0, False
+                v1_url = WM_V1_ITEM_ORDERS_URL.format(slug=quoted)
+                v1_code, v1_payload = self._http_getter(v1_url, self._timeout_sec)
+                if v1_code == 429:
+                    self._rate_limiter.mark_rate_limited()
+                    stale = self._get_cached_raw(slug, allow_stale=True)
+                    if stale is not None:
+                        return "ok", stale[1], stale[0], True
+                    return "rate_limited", [], 0.0, False
+                if v1_code == 200 and isinstance(v1_payload, dict):
+                    parsed = parse_wm_item_orders_payload(v1_payload)
+                    wall_ts = time.time()
+                    with self._lock:
+                        self._slug_cache[slug] = (time.monotonic(), wall_ts, parsed)
+                    return "ok", parsed, wall_ts, False
         except Exception:
             pass
 
@@ -1563,8 +1569,9 @@ class WMUserOrderVerifier:
         ign: str,
         *,
         include_hidden: bool = False,
+        allow_stale: bool = False,
     ) -> Optional[List[WMUserOrder]]:
-        """Return cached orders if present & within TTL, else None (O(1), non-blocking)."""
+        """Return cached orders if present & within TTL (or any age if `allow_stale`), else None."""
         slug = normalize_wm_user_slug(ign)
         if not slug:
             return None
@@ -1574,7 +1581,7 @@ class WMUserOrderVerifier:
             if entry is None:
                 return None
             fetched_ts, _wall_ts, orders = entry
-            if (now - fetched_ts) <= self._cache_ttl_sec:
+            if allow_stale or (now - fetched_ts) <= self._cache_ttl_sec:
                 return list(orders) if include_hidden else [o for o in orders if o.visible]
         return None
 
@@ -1635,7 +1642,7 @@ class WMUserOrderVerifier:
                 return "ok", cached, True
 
         if not self._respect_rate_limit():
-            stale = self.get_cached_orders(ign, include_hidden=include_hidden)
+            stale = self.get_cached_orders(ign, include_hidden=include_hidden, allow_stale=True)
             if stale is not None:
                 return "ok", stale, True
             return "rate_limited", [], False
@@ -1646,7 +1653,7 @@ class WMUserOrderVerifier:
             status_code, payload = self._http_getter(v2_url, self._timeout_sec)
             if status_code == 429:
                 self._rate_limiter.mark_rate_limited()
-                stale = self.get_cached_orders(ign, include_hidden=include_hidden)
+                stale = self.get_cached_orders(ign, include_hidden=include_hidden, allow_stale=True)
                 return ("ok", stale, True) if stale is not None else ("rate_limited", [], False)
 
             if status_code == 200 and isinstance(payload, dict):
@@ -1660,29 +1667,31 @@ class WMUserOrderVerifier:
 
             # Fallback to WM v1 public user orders endpoint when v2 returns 404 or non-200
             if status_code in (404, 400, 500, 502, 503):
-                if self._respect_rate_limit():
-                    v1_url = WM_V1_USER_ORDERS_URL.format(slug=quoted_slug)
-                    v1_code, v1_payload = self._http_getter(v1_url, self._timeout_sec)
-                    if v1_code == 429:
-                        self._rate_limiter.mark_rate_limited()
-                        stale = self.get_cached_orders(ign, include_hidden=include_hidden)
-                        return ("ok", stale, True) if stale is not None else ("rate_limited", [], False)
-                    if v1_code == 200 and isinstance(v1_payload, dict):
-                        all_orders = parse_wm_user_orders_payload(
-                            v1_payload, dictionary=self._dict, include_hidden=True
-                        )
-                        with self._lock:
-                            self._cache[slug] = (time.monotonic(), time.time(), all_orders)
-                        result = (
-                            list(all_orders) if include_hidden else [o for o in all_orders if o.visible]
-                        )
-                        return "ok", result, False
-                    if v1_code == 404:
-                        return "not_found", [], False
+                if not self._respect_rate_limit():
+                    stale = self.get_cached_orders(ign, include_hidden=include_hidden, allow_stale=True)
+                    return ("ok", stale, True) if stale is not None else ("rate_limited", [], False)
+                v1_url = WM_V1_USER_ORDERS_URL.format(slug=quoted_slug)
+                v1_code, v1_payload = self._http_getter(v1_url, self._timeout_sec)
+                if v1_code == 429:
+                    self._rate_limiter.mark_rate_limited()
+                    stale = self.get_cached_orders(ign, include_hidden=include_hidden, allow_stale=True)
+                    return ("ok", stale, True) if stale is not None else ("rate_limited", [], False)
+                if v1_code == 200 and isinstance(v1_payload, dict):
+                    all_orders = parse_wm_user_orders_payload(
+                        v1_payload, dictionary=self._dict, include_hidden=True
+                    )
+                    with self._lock:
+                        self._cache[slug] = (time.monotonic(), time.time(), all_orders)
+                    result = (
+                        list(all_orders) if include_hidden else [o for o in all_orders if o.visible]
+                    )
+                    return "ok", result, False
+                if v1_code == 404:
+                    return "not_found", [], False
         except Exception:
             pass
 
-        stale = self.get_cached_orders(ign, include_hidden=include_hidden)
+        stale = self.get_cached_orders(ign, include_hidden=include_hidden, allow_stale=True)
         if stale is not None:
             return "ok", stale, True
         return "error", [], False

@@ -1361,6 +1361,15 @@ def dedupe_reward_tokens(items: List[str]) -> List[str]:
     return out
 
 
+def _safe_int(val: Any, default: int = 0) -> int:
+    try:
+        if val is None or val == "":
+            return default
+        return int(float(val))
+    except (TypeError, ValueError):
+        return default
+
+
 def _extract_reward_summary(reward_obj: Any) -> str:
     if not isinstance(reward_obj, dict):
         return ""
@@ -1370,7 +1379,7 @@ def _extract_reward_summary(reward_obj: Any) -> str:
     parts: List[str] = []
     for ci in reward_obj.get("countedItems") or []:
         if isinstance(ci, dict):
-            cnt = int(ci.get("count") or 1)
+            cnt = _safe_int(ci.get("count"), 1)
             name = str(ci.get("type") or ci.get("key") or "").strip()
             if name:
                 parts.append(f"{cnt}x {name}" if cnt > 1 else name)
@@ -1378,7 +1387,7 @@ def _extract_reward_summary(reward_obj: Any) -> str:
         s = str(it or "").strip()
         if s:
             parts.append(s)
-    creds = int(reward_obj.get("credits") or 0)
+    creds = _safe_int(reward_obj.get("credits"), 0)
     if creds > 0:
         parts.append(f"{creds:,} Credits")
     return " + ".join(dedupe_reward_tokens(parts))
@@ -2003,8 +2012,8 @@ def parse_worldstate_payload(
                     inv.append(
                         VoidTraderItem(
                             item=nm,
-                            ducats=int(it.get("ducats") or 0),
-                            credits=int(it.get("credits") or 0),
+                            ducats=_safe_int(it.get("ducats"), 0),
+                            credits=_safe_int(it.get("credits"), 0),
                         )
                     )
         is_act = bool(vt.get("active")) or (
@@ -2166,7 +2175,7 @@ def parse_worldstate_payload(
             continue
         exp = parse_iso_utc(f.get("expiry"))
         tier = str(f.get("tier") or "")
-        tnum = int(f.get("tierNum") or TIER_ORDER.get(tier, 99))
+        tnum = _safe_int(f.get("tierNum"), TIER_ORDER.get(tier, 99))
         snap.fissures.append(
             FissureInfo(
                 node=str(f.get("node") or ""),
@@ -2394,7 +2403,7 @@ def parse_worldstate_payload(
                 NightwaveChallenge(
                     title=str(ch.get("title") or ""),
                     desc=str(ch.get("desc") or ""),
-                    reputation=int(ch.get("reputation") or 0),
+                    reputation=_safe_int(ch.get("reputation"), 0),
                     is_daily=bool(ch.get("isDaily", False)),
                     is_elite=bool(ch.get("isElite", False)),
                     expiry_utc=parse_iso_utc(ch.get("expiry")),
@@ -2403,7 +2412,7 @@ def parse_worldstate_payload(
             )
         chals.sort(key=lambda c: (-c.reputation, 0 if c.is_elite else (2 if c.is_daily else 1)))
         snap.nightwave = NightwaveInfo(
-            season=int(nw.get("season") or 0),
+            season=_safe_int(nw.get("season"), 0),
             tag=str(nw.get("tag") or ""),
             expiry_utc=parse_iso_utc(nw.get("expiry")),
             challenges=chals,
@@ -2442,11 +2451,11 @@ def parse_worldstate_payload(
         snap.daily_deals.append(
             DailyDealInfo(
                 item=str(dd.get("item") or ""),
-                original_price=int(dd.get("originalPrice") or 0),
-                sale_price=int(dd.get("salePrice") or 0),
-                discount=int(dd.get("discount") or 0),
-                total=int(dd.get("total") or 0),
-                sold=int(dd.get("sold") or 0),
+                original_price=_safe_int(dd.get("originalPrice"), 0),
+                sale_price=_safe_int(dd.get("salePrice"), 0),
+                discount=_safe_int(dd.get("discount"), 0),
+                total=_safe_int(dd.get("total"), 0),
+                sold=_safe_int(dd.get("sold"), 0),
                 expiry_utc=parse_iso_utc(dd.get("expiry")),
             )
         )
@@ -2458,7 +2467,7 @@ def parse_worldstate_payload(
         if cur.get("name"):
             snap.steel_path = SteelPathInfo(
                 reward_name=str(cur.get("name") or ""),
-                cost=int(cur.get("cost") or 0),
+                cost=_safe_int(cur.get("cost"), 0),
                 expiry_utc=parse_iso_utc(sp.get("expiry")),
             )
 
@@ -2529,7 +2538,7 @@ def parse_worldstate_payload(
         for ch in desc_raw.get("challenges") or []:
             if not isinstance(ch, dict):
                 continue
-            fl_idx = int(ch.get("index") or 0)
+            fl_idx = _safe_int(ch.get("index"), 0)
             mtype = localize_descendia_mission(str(ch.get("typeKey") or ch.get("type") or ""), lang)
             raw_chal = str(ch.get("challenge") or ch.get("challengeKey") or "").strip()
             chal_name = localize_descendia_challenge(raw_chal, lang)
@@ -2601,7 +2610,7 @@ def parse_worldstate_payload(
                 c_days.append(CalendarDay(date_str=date_str, events=evs))
         snap.calendar = CalendarInfo(
             season=str(cal_raw.get("season") or "").strip(),
-            year_iteration=int(cal_raw.get("yearIteration") or 0),
+            year_iteration=_safe_int(cal_raw.get("yearIteration"), 0),
             expiry_utc=parse_iso_utc(cal_raw.get("expiry")) or compute_next_weekly_reset_utc(now_utc),
             days=c_days,
         )

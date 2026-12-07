@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import threading
@@ -300,10 +301,40 @@ def _fetch_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: int
 
 
 def _write_json_atomic(path: Path, payload: Dict[str, Any]) -> None:
+    import tempfile
+
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    tmp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp_path.replace(path)
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=str(path.parent), suffix=".tmp", delete=False
+        ) as fh:
+            tmp_name = fh.name
+            fh.write(text)
+            fh.flush()
+            try:
+                os.fsync(fh.fileno())
+            except OSError:
+                pass
+        last_err: Optional[OSError] = None
+        for attempt in range(4):
+            try:
+                os.replace(tmp_name, str(path))
+                tmp_name = ""
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.03 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
+    finally:
+        if tmp_name:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
 
 
 def _is_companion_unique_name(unique_name: str) -> bool:
@@ -412,10 +443,10 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
 
     # 1. Fetch warframe.market v2 weapons & attributes (zh-hans + en in single response!)
     wfm_weapons_raw = _fetch_json(WFM_V2_WEAPONS_URL, headers={"Language": "zh-hans"})
-    wfm_weapons: List[Dict[str, Any]] = wfm_weapons_raw.get("data", [])
+    wfm_weapons: List[Dict[str, Any]] = (wfm_weapons_raw.get("data") or []) if isinstance(wfm_weapons_raw, dict) else []
 
     wfm_attrs_raw = _fetch_json(WFM_V2_ATTRIBUTES_URL, headers={"Language": "zh-hans"})
-    wfm_attrs: List[Dict[str, Any]] = wfm_attrs_raw.get("data", [])
+    wfm_attrs: List[Dict[str, Any]] = (wfm_attrs_raw.get("data") or []) if isinstance(wfm_attrs_raw, dict) else []
 
     # 2. Fetch WFCD/warframe-items JSON for authoritative live `omegaAttenuation` & all variants
     wfcd_items: List[Dict[str, Any]] = []
@@ -430,9 +461,12 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
     en_to_zh: Dict[str, str] = {}
 
     for item in wfm_weapons:
-        en_name = item.get("i18n", {}).get("en", {}).get("name", "").strip()
-        zh_name = item.get("i18n", {}).get("zh-hans", {}).get("name", "").strip()
-        game_ref = (item.get("gameRef") or "").strip()
+        if not isinstance(item, dict):
+            continue
+        i18n = item.get("i18n") or {}
+        en_name = str(((i18n.get("en") or {}).get("name") or "")).strip()
+        zh_name = str(((i18n.get("zh-hans") or {}).get("name") or "")).strip()
+        game_ref = str(item.get("gameRef") or "").strip()
         if game_ref:
             wfm_by_ref[game_ref] = item
         if en_name:
@@ -482,7 +516,7 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
                 wfm_group = "primary"
 
         zh_name = (
-            wfm_match.get("i18n", {}).get("zh-hans", {}).get("name", "").strip()
+            str((((wfm_match.get("i18n") or {}).get("zh-hans") or {}).get("name") or "")).strip()
             if wfm_match
             else _derive_variant_zh_name(en_name, en_to_zh)
         )
@@ -512,8 +546,11 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
 
     # Pass B: Ensure any WFM weapon absent from WFCD is also included
     for item in wfm_weapons:
-        en_name = item.get("i18n", {}).get("en", {}).get("name", "").strip()
-        zh_name = item.get("i18n", {}).get("zh-hans", {}).get("name", "").strip()
+        if not isinstance(item, dict):
+            continue
+        i18n = item.get("i18n") or {}
+        en_name = str(((i18n.get("en") or {}).get("name") or "")).strip()
+        zh_name = str(((i18n.get("zh-hans") or {}).get("name") or "")).strip()
         if not zh_name:
             continue
         if zh_name in weapons_by_zh:
@@ -603,11 +640,14 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
     # 3. Build `data/riven_attributes.json` merging WFM v2 metadata + official base stat values
     attributes_map: Dict[str, Dict[str, Any]] = {}
     for attr in wfm_attrs:
-        slug = attr.get("slug", "").strip()
+        if not isinstance(attr, dict):
+            continue
+        slug = str(attr.get("slug") or "").strip()
         if not slug:
             continue
-        wfm_zh = attr.get("i18n", {}).get("zh-hans", {}).get("name", "").strip()
-        wfm_en = attr.get("i18n", {}).get("en", {}).get("name", "").strip()
+        i18n = attr.get("i18n") or {}
+        wfm_zh = str(((i18n.get("zh-hans") or {}).get("name") or "")).strip()
+        wfm_en = str(((i18n.get("en") or {}).get("name") or "")).strip()
         canon_zh = SLUG_TO_CANONICAL_ZH.get(slug, wfm_zh or slug)
         attributes_map[slug] = {
             "slug": slug,

@@ -312,7 +312,7 @@ def detect_wayland_capture_backend() -> str:
       6. `mss` (XWayland fallback)
     """
     override = (os.environ.get("RIVEN_LENS_CAPTURE_BACKEND") or "").strip().lower()
-    if override in ("grim", "spectacle", "gnome_gdbus", "gnome_screenshot", "portal", "mss"):
+    if override in ("grim", "spectacle", "gnome_screenshot", "mss"):
         return override
 
     comp = detect_wayland_compositor()
@@ -326,8 +326,6 @@ def detect_wayland_capture_backend() -> str:
         return "spectacle"
     if comp == "gnome" and shutil.which("gnome-screenshot"):
         return "gnome_screenshot"
-    if shutil.which("gdbus"):
-        return "portal"
     return "mss"
 
 

@@ -11,6 +11,9 @@ Features:
 
 from __future__ import annotations
 
+import json
+import os
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -163,6 +166,7 @@ class ArbitrationTabWidget(QWidget):
         auto_fetch: bool = True,
         initial_favorite_nodes: Optional[List[str]] = None,
         fav_popup_enabled: bool = False,
+        notified_alerts_path: Optional[str | Path] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -176,7 +180,17 @@ class ArbitrationTabWidget(QWidget):
             str(x).strip() for x in (initial_favorite_nodes or []) if str(x).strip()
         }
         self._fav_popup_enabled: bool = bool(fav_popup_enabled)
-        self._notified_fav_slots: Set[Tuple[int, str, str]] = set()
+        if notified_alerts_path is not None:
+            self._notified_alerts_path: Optional[Path] = Path(notified_alerts_path)
+        elif cache_path is not None:
+            self._notified_alerts_path = Path(cache_path).parent / "arbitration_notified_alerts.json"
+        elif self._auto_fetch:
+            from src.data_updater import get_data_dir
+
+            self._notified_alerts_path = get_data_dir() / "arbitration_notified_alerts.json"
+        else:
+            self._notified_alerts_path = None
+        self._notified_fav_slots: Set[Tuple[int, str, str]] = self._load_notified_fav_slots()
 
         self._schedule: Optional[ArbitrationSchedule] = None
         self._window: Optional[ArbitrationWindow] = None
@@ -294,11 +308,20 @@ class ArbitrationTabWidget(QWidget):
         if self._schedule is None:
             return
         now_utc = datetime.now(tz=timezone.utc)
+        prev_start = (
+            self._window.current.start_utc
+            if (self._window is not None and self._window.current is not None)
+            else None
+        )
         self._window = resolve_arbitration_window(
             self._schedule,
             now_utc=now_utc,
             upcoming_hours=self._upcoming_hours,
         )
+        new_start = self._window.current.start_utc if self._window.current is not None else None
+        if self._tab_active and prev_start != new_start:
+            self._update_status_bar()
+            self._render_body()
         self.check_favorite_arbitration_alert(now_utc=now_utc)
 
     def check_favorite_arbitration_alert(self, now_utc: Optional[datetime] = None) -> bool:
@@ -318,6 +341,7 @@ class ArbitrationTabWidget(QWidget):
             if dedup_key not in self._notified_fav_slots:
                 self._notified_fav_slots.add(dedup_key)
                 self._prune_notified_fav_slots(cur_epoch)
+                self._save_notified_fav_slots()
                 title = f"★ {cur.meta.display_node(lang)} · {cur.meta.display_mission(lang)}"
                 rem = format_countdown(cur.end_utc, now=aligned_now, lang=lang)
                 detail = _t(
@@ -340,6 +364,7 @@ class ArbitrationTabWidget(QWidget):
                 if dedup_key not in self._notified_fav_slots:
                     self._notified_fav_slots.add(dedup_key)
                     self._prune_notified_fav_slots(ent_epoch)
+                    self._save_notified_fav_slots()
                     title = f"★ {ent.meta.display_node(lang)} · {ent.meta.display_mission(lang)}"
                     rem = format_countdown(ent.start_utc, now=aligned_now, lang=lang)
                     detail = _t(
@@ -355,6 +380,49 @@ class ArbitrationTabWidget(QWidget):
     def _prune_notified_fav_slots(self, ref_epoch: int) -> None:
         cutoff = int(ref_epoch) - 24 * 3600
         self._notified_fav_slots = {k for k in self._notified_fav_slots if k[0] >= cutoff}
+
+    def _load_notified_fav_slots(self) -> Set[Tuple[int, str, str]]:
+        p = self._notified_alerts_path
+        if p is None or not p.is_file():
+            return set()
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            items = raw.get("notified", []) if isinstance(raw, dict) else []
+            cutoff = int(datetime.now(tz=timezone.utc).timestamp()) - 24 * 3600
+            out: Set[Tuple[int, str, str]] = set()
+            for row in items:
+                if isinstance(row, list) and len(row) == 3:
+                    ep = int(row[0])
+                    if ep >= cutoff:
+                        out.add((ep, str(row[1]), str(row[2])))
+            return out
+        except Exception:
+            return set()
+
+    def _save_notified_fav_slots(self) -> None:
+        p = self._notified_alerts_path
+        if p is None:
+            return
+        tmp_name = ""
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            payload = {"notified": [[k[0], k[1], k[2]] for k in sorted(self._notified_fav_slots)]}
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=str(p.parent), suffix=".tmp", delete=False
+            ) as fh:
+                tmp_name = fh.name
+                json.dump(payload, fh, ensure_ascii=False)
+                fh.flush()
+            os.replace(tmp_name, str(p))
+            tmp_name = ""
+        except Exception:
+            pass
+        finally:
+            if tmp_name:
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
 
     def _fpx(self, base_px: int) -> int:
         return scale_ui_font_px(base_px, self._font_px)

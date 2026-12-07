@@ -660,6 +660,31 @@ class TestEELogWatcher(unittest.TestCase):
             self.assertTrue(all(m.is_vaulted for m in matches))
             self.assertEqual([m.ducats for m in matches], [45, 15, 45, 45])
 
+    def test_tail_reader_large_backlog_and_split_utf8_char(self) -> None:
+        from src.ee_log_watcher import EELogTailReader, MAX_READ_CHUNK_BYTES
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log_file = Path(tmp) / "EE.log"
+            log_file.write_bytes(b"initial\n")
+            reader = EELogTailReader(log_file)
+            reader.reset_to_end()
+
+            # Place a 3-byte UTF-8 Chinese character ("密") right across the MAX_READ_CHUNK_BYTES boundary
+            # so chunk 1 ends mid-character and chunk 2 completes it, with >256KB total appended at once.
+            pad_len = MAX_READ_CHUNK_BYTES - 1
+            payload = (b"A" * pad_len) + "密语测试\n".encode("utf-8") + b"tail_after_256kb\n"
+            with log_file.open("ab") as fh:
+                fh.write(payload)
+
+            # First poll reads first 256KB; second poll must drain the unread backlog without waiting for new writes!
+            lines1 = reader.poll_new_lines()
+            lines2 = reader.poll_new_lines()
+            all_lines = lines1 + lines2
+            self.assertTrue(any("密语测试" in ln and "\ufffd" not in ln for ln in all_lines), f"Corrupted UTF-8: {all_lines}")
+            self.assertIn("tail_after_256kb", all_lines)
+            # Once fully drained, next poll returns empty
+            self.assertEqual(reader.poll_new_lines(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

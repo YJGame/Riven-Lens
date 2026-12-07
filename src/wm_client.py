@@ -1085,10 +1085,9 @@ def save_wm_recommendation_to_local(
         "wm_sample_count": report.sample_count,
     }
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    from src.data_updater import _write_json_atomic
+
+    _write_json_atomic(path, data)
     report.saved_to_local = True
     return True
 
@@ -1160,13 +1159,9 @@ def save_wm_top10_entry(
         entries[k] = dict(record)
 
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(
-            json.dumps({"schema_version": 1, "entries": entries}, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        tmp.replace(path)
+        from src.data_updater import _write_json_atomic
+
+        _write_json_atomic(path, {"schema_version": 1, "entries": entries})
         return True
     except Exception:
         return False
