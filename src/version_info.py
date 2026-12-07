@@ -9,13 +9,13 @@ from typing import Any, Callable, Optional, Sequence, Tuple
 
 # Update this date (and repo root `version.json`) whenever code changes are released.
 APP_BUILD_DATE = "2026-12-07"
-DEFAULT_RELEASE_URL = "https://github.com/YJGame/Riven-Lens/releases/tag/v3.1.0"
+DEFAULT_RELEASE_URL = "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0"
 
 # Ordered China-friendly CDN -> GitHub raw -> GitHub Release API fallback chain
 VERSION_CHECK_URLS: Tuple[str, ...] = (
     "https://cdn.jsdelivr.net/gh/YJGame/Riven-Lens@main/version.json",
     "https://raw.githubusercontent.com/YJGame/Riven-Lens/main/version.json",
-    "https://api.github.com/repos/YJGame/Riven-Lens/releases/latest",
+    "https://api.github.com/repos/YJGame/Riven-Lens/releases/tags/v3.0.0",
 )
 
 _ISO_DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")

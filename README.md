@@ -11,12 +11,12 @@ This application is 100% AI-generated using Antigravity!
 
 ## Download & Installation (Windows)
 
-Download the latest build (`v3.1.0`) from the **[Releases](../../releases/latest)** page:
+Download the latest build from the **[Releases](../../releases/latest)** page (`v3.0.0` rolling release):
 
-- **Portable (ZIP)**: `Riven-Lens-v3.1.0-Windows.zip` — extract and run `裂罅透镜.exe` directly
-- **Self-Extracting Installer**: `Riven-Lens-v3.1.0-Windows-Installer.exe` — double-click and choose an installation folder
+- **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
+- **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
 
-> **What's New in `v3.1.0` (2026-12-07 — Windows first, macOS / Linux to follow):**
+> **What's New (2026-12-07 — Windows first, macOS / Linux to follow):**
 > - **Live Worldstate Default All-Collapsed**: All collapsible Worldstate sections default to collapsed on startup for a cleaner overview.
 > - **Void Fissures Icons & Right-Click Favorite / Disliked Maps**: Replaced navigation/header emoji with a local Void Traces icon; right-click any fissure card to mark **★ Favorite** (gold star, pinned to top) or **🚫 Disliked** (hidden with a quick `👁 Show Hidden (N)` toggle).
 > - **Arbitration Right-Click Favorites & Popup Alert Toggle**: Right-click Arbitration nodes to mark **★ Favorite**, plus an opt-in **Popup Alert for Favorite Arbitrations** toggle in **Settings & Controls** (deduplicated once per rotation).
