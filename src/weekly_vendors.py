@@ -462,6 +462,8 @@ CALENDAR_REWARD_ZH: Dict[str, str] = {
     "weapon primary arcane unlocker": "主要武器赋能槽连接器",
     "weapon secondary arcane unlocker": "次要武器赋能槽连接器",
     "weapon melee arcane unlocker": "近战武器赋能槽连接器",
+    "exilus adapter": "战甲特殊功能器",
+    "exilus adapter blueprint": "战甲特殊功能器蓝图",
     "exilus warframe adapter": "战甲特殊功能槽连接器",
     "exilus weapon adapter": "武器特殊功能槽连接器",
     "arcane enhancements": "1999 赋能随机包",

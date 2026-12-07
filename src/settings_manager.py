@@ -34,6 +34,15 @@ DEFAULT_WORLDSTATE_SUBVIEW_ORDER: Tuple[str, ...] = (
     "nightwave",
     "baro_news",
 )
+DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER: Tuple[str, ...] = (
+    "sec_events",
+    "sec_invasions",
+    "sec_alerts",
+)
+DEFAULT_WORLDSTATE_NIGHTWAVE_SECTION_ORDER: Tuple[str, ...] = (
+    "sec_nightwave",
+    "sec_syndicates",
+)
 DEFAULT_PANEL_WIDTH = 600
 DEFAULT_PANEL_HEIGHT = 800
 MIN_PANEL_WIDTH = 600
@@ -279,6 +288,48 @@ def normalize_ee_log_delay_ms(value: Any) -> int:
 def _parse_worldstate_collapsed_sections(value: Any) -> List[str]:
     if not isinstance(value, (list, tuple, set)):
         return []
+    return list(
+        dict.fromkeys(
+            str(x).strip()
+            for x in value
+            if str(x).strip() and str(x).strip() != "sec_kuva"
+        )
+    )
+
+
+def _parse_worldstate_invasions_section_order(value: Any) -> List[str]:
+    """Empty list means automatic smart order (non-empty on top, empty at bottom)."""
+    if not isinstance(value, (list, tuple)) or not value:
+        return []
+    allowed = set(DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER)
+    valid = [str(x).strip() for x in value if str(x).strip() in allowed]
+    if not valid:
+        return []
+    return normalize_tab_order(valid, DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER)
+
+
+def _parse_worldstate_nightwave_section_order(value: Any) -> List[str]:
+    """Empty list means default order (`sec_nightwave`, `sec_syndicates`)."""
+    if not isinstance(value, (list, tuple)) or not value:
+        return []
+    allowed = set(DEFAULT_WORLDSTATE_NIGHTWAVE_SECTION_ORDER)
+    valid = [str(x).strip() for x in value if str(x).strip() in allowed]
+    if not valid:
+        return []
+    return normalize_tab_order(valid, DEFAULT_WORLDSTATE_NIGHTWAVE_SECTION_ORDER)
+
+
+def _parse_worldstate_bounty_syndicate_order(value: Any) -> List[str]:
+    """Sanitize persisted open-world/hub syndicate key order (forward-compatible with new hubs)."""
+    if not isinstance(value, (list, tuple)):
+        return []
+    return list(dict.fromkeys(str(x).strip() for x in value if str(x).strip()))
+
+
+def _parse_fissure_node_list(value: Any) -> List[str]:
+    """Sanitize persisted Void Fissure node key lists (deduplicated, order-preserving)."""
+    if not isinstance(value, (list, tuple, set)):
+        return []
     return list(dict.fromkeys(str(x).strip() for x in value if str(x).strip()))
 
 
@@ -369,6 +420,13 @@ class UserSettings:
     worldstate_alerts: Dict[str, bool] = field(default_factory=lambda: dict(DEFAULT_WORLDSTATE_ALERTS))
     main_tab_order: List[str] = field(default_factory=lambda: list(DEFAULT_MAIN_TAB_ORDER))
     worldstate_subview_order: List[str] = field(default_factory=lambda: list(DEFAULT_WORLDSTATE_SUBVIEW_ORDER))
+    worldstate_invasions_section_order: List[str] = field(default_factory=list)
+    worldstate_nightwave_section_order: List[str] = field(default_factory=list)
+    worldstate_bounty_syndicate_order: List[str] = field(default_factory=list)
+    fissure_favorite_nodes: List[str] = field(default_factory=list)
+    fissure_disliked_nodes: List[str] = field(default_factory=list)
+    arbitration_favorite_nodes: List[str] = field(default_factory=list)
+    arbitration_fav_popup_enabled: bool = False
 
     def __post_init__(self) -> None:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
@@ -383,6 +441,22 @@ class UserSettings:
         self.worldstate_subview_order = normalize_tab_order(
             self.worldstate_subview_order, DEFAULT_WORLDSTATE_SUBVIEW_ORDER
         )
+        self.worldstate_invasions_section_order = _parse_worldstate_invasions_section_order(
+            self.worldstate_invasions_section_order
+        )
+        self.worldstate_nightwave_section_order = _parse_worldstate_nightwave_section_order(
+            self.worldstate_nightwave_section_order
+        )
+        self.worldstate_bounty_syndicate_order = _parse_worldstate_bounty_syndicate_order(
+            self.worldstate_bounty_syndicate_order
+        )
+        self.fissure_favorite_nodes = _parse_fissure_node_list(self.fissure_favorite_nodes)
+        fav_set = set(self.fissure_favorite_nodes)
+        self.fissure_disliked_nodes = [
+            n for n in _parse_fissure_node_list(self.fissure_disliked_nodes) if n not in fav_set
+        ]
+        self.arbitration_favorite_nodes = _parse_fissure_node_list(self.arbitration_favorite_nodes)
+        self.arbitration_fav_popup_enabled = bool(self.arbitration_fav_popup_enabled)
         # Keep legacy `overlay_pos_x_ratio`/`overlay_pos_y_ratio` synchronized with `riven_pos`
         if self.riven_pos is None and self.overlay_pos_x_ratio is not None and self.overlay_pos_y_ratio is not None:
             self.riven_pos = [round(float(self.overlay_pos_x_ratio), 5), round(float(self.overlay_pos_y_ratio), 5)]
@@ -561,6 +635,19 @@ class UserSettings:
             worldstate_subview_order=normalize_tab_order(
                 raw.get("worldstate_subview_order"), DEFAULT_WORLDSTATE_SUBVIEW_ORDER
             ),
+            worldstate_invasions_section_order=_parse_worldstate_invasions_section_order(
+                raw.get("worldstate_invasions_section_order")
+            ),
+            worldstate_nightwave_section_order=_parse_worldstate_nightwave_section_order(
+                raw.get("worldstate_nightwave_section_order")
+            ),
+            worldstate_bounty_syndicate_order=_parse_worldstate_bounty_syndicate_order(
+                raw.get("worldstate_bounty_syndicate_order")
+            ),
+            fissure_favorite_nodes=_parse_fissure_node_list(raw.get("fissure_favorite_nodes")),
+            fissure_disliked_nodes=_parse_fissure_node_list(raw.get("fissure_disliked_nodes")),
+            arbitration_favorite_nodes=_parse_fissure_node_list(raw.get("arbitration_favorite_nodes")),
+            arbitration_fav_popup_enabled=bool(raw.get("arbitration_fav_popup_enabled", False)),
         )
 
 

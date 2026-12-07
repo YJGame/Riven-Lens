@@ -461,6 +461,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertEqual(snap.archimedeas[1].missions[0].deviation.name, "剧毒坦克")
 
         tab.set_subview("sortie")
+        tab.toggle_all_sections()
         shard_icons = [w for w in tab.findChildren(QLabel) if w.objectName() == "ArchonShardIcon"]
         self.assertEqual(len(shard_icons), 1)
         self.assertEqual(len(tab.findChildren(FactionIconWidget)), 0)
@@ -470,6 +471,7 @@ class TestWorldstateTabUI(unittest.TestCase):
 
         # Verify framed individual bounty boxes + official challenge text & rewards in Nightwave & Bounties view
         tab.set_subview("nightwave")
+        tab.toggle_all_sections()
         bounty_boxes = [f for f in tab.findChildren(QFrame) if f.objectName() == "WsBountyBox"]
         self.assertEqual(len(bounty_boxes), 7)  # 2 Ostrons + 2 Zariman + 1 Cavia + 2 Hex
         self.assertEqual(zariman.jobs[0].standing_reward, "1/2 虚空翎羽")
@@ -482,6 +484,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertEqual(len(sp_highlighted), 0)
 
         tab.set_subview("overview")
+        tab.toggle_section("ov_cycles")
 
         icons = tab.findChildren(CycleStateIconWidget)
         bars = tab.findChildren(QProgressBar)
@@ -541,6 +544,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         opened_urls = []
         tab.open_url_requested.connect(opened_urls.append)
         tab.set_subview("baro_news")
+        tab.toggle_all_sections()
         tab._on_baro_search_edited("持久力")
         baro_labels = [lbl.text() for lbl in tab._baro_items_container.findChildren(QLabel)]
         self.assertTrue(any("持久力 Prime" in t for t in baro_labels))
@@ -623,41 +627,46 @@ class TestWorldstateTabUI(unittest.TestCase):
         payload["voidTrader"]["expiry"] = iso(now + timedelta(hours=40))
         snap = parse_worldstate_payload(payload, lang="zh_CN")
 
-        # 1. One-click Collapse All / Expand All + persistence signal
+        # 1. Default-all-collapsed + One-click Expand All / Collapse All + persistence signal
         state_events = []
         tab = WorldstateTabWidget(
             initial_lang="zh_CN",
             auto_fetch=False,
-            initial_collapsed_sections=["ov_baro"],
+            initial_collapsed_sections=[],
         )
         tab.state_changed.connect(lambda cols, al: state_events.append((cols, al)))
         tab.set_snapshot(snap)
-        self.assertTrue(tab.is_section_collapsed("ov_baro"))
-        self.assertIn("全部收起", tab._btn_toggle_all.text())
-
-        # Click Collapse All -> every visible overview section collapses & button flips to Expand All
-        tab.toggle_all_sections()
-        self.assertIn("全部展开", tab._btn_toggle_all.text())
         self.assertTrue(tab.is_section_collapsed("ov_cycles"))
+        self.assertTrue(tab.is_section_collapsed("ov_baro"))
         self.assertTrue(tab.is_section_collapsed("ov_summary"))
-        self.assertEqual(len(state_events), 1)
-        self.assertIn("ov_cycles", state_events[-1][0])
+        self.assertIn("全部展开", tab._btn_toggle_all.text())
 
-        # Click Expand All -> every visible overview section expands cleanly
+        # Click Expand All -> every visible overview section expands & button flips to Collapse All
         tab.toggle_all_sections()
         self.assertIn("全部收起", tab._btn_toggle_all.text())
         self.assertFalse(tab.is_section_collapsed("ov_cycles"))
         self.assertFalse(tab.is_section_collapsed("ov_baro"))
+        self.assertFalse(tab.is_section_collapsed("ov_summary"))
+        self.assertEqual(len(state_events), 1)
+        self.assertIn("expanded:ov_cycles", state_events[-1][0])
 
-        # Nested symmetry test on Nightwave & Bounties sub-view
-        tab.set_subview("nightwave")
+        # Click Collapse All -> every visible overview section collapses cleanly
         tab.toggle_all_sections()
+        self.assertIn("全部展开", tab._btn_toggle_all.text())
+        self.assertTrue(tab.is_section_collapsed("ov_cycles"))
+        self.assertTrue(tab.is_section_collapsed("ov_baro"))
+
+        # Nested symmetry test on Nightwave & Bounties sub-view (default collapsed -> Expand All -> Collapse All)
+        tab.set_subview("nightwave")
         self.assertTrue(tab.is_section_collapsed("sec_syndicates"))
         self.assertIn("全部展开", tab._btn_toggle_all.text())
         tab.toggle_all_sections()
         self.assertFalse(tab.is_section_collapsed("sec_syndicates"))
         for syn in snap.syndicates:
             self.assertFalse(tab.is_section_collapsed(f"bounty_hub_{syn.syndicate}"))
+        tab.toggle_all_sections()
+        self.assertTrue(tab.is_section_collapsed("sec_syndicates"))
+        self.assertIn("全部展开", tab._btn_toggle_all.text())
 
         # Non-Chinese UI (ja_JP) must have zero Simplified Chinese leak in toolbar & alert dialog
         tab.set_language("ja_JP")
@@ -893,6 +902,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertEqual(tab._subview_btns["baro_news"].text(), "💎 奸商 · 兑换 · 新闻")
 
         tab.set_subview("sortie")
+        tab.toggle_all_sections()
         all_lbls = tab._scroll_body.findChildren(QLabel)
         body_texts = [lbl.text() for lbl in all_lbls] + [
             b.text() for b in tab._scroll_body.findChildren(QPushButton)
@@ -965,6 +975,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertFalse(tab.task_completions_store.is_completed(first_key))
 
         tab.set_subview("invasions")
+        tab.toggle_all_sections()
         inv_done_btns = [
             b for b in tab._scroll_body.findChildren(QPushButton)
             if b.property("task_complete_key")
@@ -975,6 +986,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertTrue(tab.task_completions_store.is_completed(inv_key))
 
         tab.set_subview("nightwave")
+        tab.toggle_section("sec_nightwave")
         nw_done_btns = [
             b for b in tab._scroll_body.findChildren(QPushButton)
             if b.property("task_complete_key")
@@ -1234,6 +1246,7 @@ class TestWorldstateTabUI(unittest.TestCase):
             "acrithis_items": [],
         }
         tab.set_snapshot(parse_worldstate_payload(payload_no_ac, lang="zh_CN"))
+        tab.toggle_all_sections()
         txt_no_ac = _body_text()
         self.assertIn("言录使", txt_no_ac)
         self.assertIn("未更新", txt_no_ac)
@@ -1558,6 +1571,7 @@ class TestWorldstateTabUI(unittest.TestCase):
                     highlight_alert=True,
                 )
         tab.set_snapshot(live_snap)
+        tab.toggle_section("ov_cycles")
         # _render_overview already advanced it to "day" with positive countdown
         cetus_after = next(c for c in tab.snapshot.cycles if c.key == "cetus")
         self.assertEqual(cetus_after.state_raw, "day")
@@ -1612,6 +1626,7 @@ class TestWorldstateTabUI(unittest.TestCase):
             tab._weekly_claims = WeeklyVendorClaimStore(path=Path(td) / "claims.json")
             tab._task_completions = WorldstateTaskCompletionStore(path=Path(td) / "tasks.json")
             tab.set_snapshot(snap)
+            tab.toggle_all_sections()
 
             # 2. Zero hover tooltip black boxes on icon widgets
             for ic in tab._scroll_body.findChildren(CycleStateIconWidget):
@@ -1646,6 +1661,7 @@ class TestWorldstateTabUI(unittest.TestCase):
             # 4. Daily/Weekly: Sortie & Archon use Archimedea-style WsBountyBox; ArchonShardIcon has no tooltip;
             #    Circuit Warframes & Incarnons carry tier_border properties; completing auto-collapses & sorts to bottom
             tab.set_subview("sortie")
+            tab.toggle_all_sections()
             for sh_lbl in tab._scroll_body.findChildren(QLabel, "ArchonShardIcon"):
                 self.assertEqual(sh_lbl.toolTip(), "")
 
@@ -1661,7 +1677,7 @@ class TestWorldstateTabUI(unittest.TestCase):
             # Mark Daily Sortie completed with collapse_section_key -> auto-collapsed AND sorted after incomplete sections
             sortie_key = tab._build_task_key("sortie", snap.sortie.boss, snap.sortie.expiry_utc)
             tab._on_mark_task_completed(sortie_key, snap.sortie.expiry_utc, collapse_section_key="sec_sortie")
-            self.assertIn("sec_sortie", tab._collapsed_sections)
+            self.assertTrue(tab.is_section_collapsed("sec_sortie"))
 
             sec_headers = [
                 b.text() for b in tab._scroll_body.findChildren(QPushButton)
@@ -1673,7 +1689,7 @@ class TestWorldstateTabUI(unittest.TestCase):
 
             # Undo completion expands & moves Sortie back to the top
             tab._on_unmark_task_completed(sortie_key, expand_section_key="sec_sortie")
-            self.assertNotIn("sec_sortie", tab._collapsed_sections)
+            self.assertFalse(tab.is_section_collapsed("sec_sortie"))
             sec_headers_after = [
                 b.text() for b in tab._scroll_body.findChildren(QPushButton)
                 if b.objectName() == "WsSectionToggle"
@@ -1682,6 +1698,7 @@ class TestWorldstateTabUI(unittest.TestCase):
 
             # 5. Coda & Tenet individual weapon highlights: 60% RainbowBorderFrame, 55%+ Gold, <55% Normal
             tab.set_subview("baro_news")
+            tab.toggle_all_sections()
             max_boxes = tab._scroll_body.findChildren(RainbowBorderFrame, "WsValenceMaxBox")
             gold_boxes = tab._scroll_body.findChildren(QFrame, "WsValenceGoldBox")
             self.assertEqual(len(max_boxes), 2)
@@ -1719,6 +1736,672 @@ class TestWorldstateTabUI(unittest.TestCase):
         # Weekly 5 Incarnons -> strictly 1=rainbow, 2=gold, 3=silver, 4=bronze, 5=gray
         inc_tiers = rank_circuit_incarnons(["原子矿融炮", "托里德", "米特尔", "恶脓双斧", "双子毒囊"])
         self.assertEqual(inc_tiers, ["gray", "rainbow", "bronze", "silver", "gold"])
+
+    def test_invasions_events_dedup_layout_no_kuva_and_smart_order(self) -> None:
+        from PyQt6.QtWidgets import QLabel, QPushButton
+        from src.settings_manager import UserSettings, load_user_settings, save_user_settings
+        from src.worldstate_tab import FactionIconWidget, WorldstateTabWidget
+
+        _ensure_qapp()
+        now = datetime.now(tz=timezone.utc)
+        future_iso = (now + timedelta(hours=12)).isoformat().replace("+00:00", "Z")
+
+        raw = {
+            "events": [
+                {
+                    "id": "ev_thermia_1",
+                    "description": "Thermia Fractures",
+                    "tooltip": "Seal fractures across the Orb Vallis",
+                    "node": "Orb Vallis (Venus)",
+                    "expiry": future_iso,
+                    "rewards": [
+                        {"asString": "Opticor Vandal + Opticor Vandal"},
+                    ],
+                    "interimSteps": [
+                        {"reward": {"asString": "Orokin Catalyst + Orokin Catalyst + 200,000 Credits"}},
+                        {"reward": {"asString": "Opticor Vandal"}},
+                    ],
+                },
+                {
+                    "id": "ev_unmapped_tip_2",
+                    "description": "Ghoul Purge",
+                    "tooltip": "Unmapped raw English operational briefing text",
+                    "node": "Plains of Eidolon (Earth)",
+                    "expiry": future_iso,
+                    "rewards": [{"asString": "Orokin Catalyst"}],
+                },
+            ],
+            "alerts": [],
+            "kuva": [
+                {
+                    "node": "Adaro (Sedna)",
+                    "type": "Exterminate",
+                    "enemy": "Grineer",
+                    "expiry": future_iso,
+                    "kuvaFlood": True,
+                }
+            ],
+            "invasions": [
+                {
+                    "node": "Adaro (Sedna)",
+                    "desc": "Corpus Siege",
+                    "attackingFaction": "Corpus",
+                    "defendingFaction": "Grineer",
+                    "vsInfested": False,
+                    "completion": 42.5,
+                    "completed": False,
+                    "attackerReward": {"asString": "3x Fieldron"},
+                    "defenderReward": {"asString": "3x Detonite Injector"},
+                },
+                {
+                    "node": "Eris Node (Eris)",
+                    "desc": "Infested Outbreak",
+                    "attackingFaction": "Infested",
+                    "defendingFaction": "Grineer",
+                    "vsInfested": True,
+                    "completion": 65.0,
+                    "completed": False,
+                    "attackerReward": {"asString": ""},
+                    "defenderReward": {"asString": "Mutalist Alad V Nav Coordinate"},
+                },
+            ],
+        }
+        snap = parse_worldstate_payload(raw)
+
+        # 1. Event reward deduplication across `rewards` + `interimSteps`
+        self.assertEqual(len(snap.events), 2)
+        self.assertEqual(snap.events[0].event_id, "ev_thermia_1")
+        self.assertEqual(snap.events[0].rewards, "Opticor Vandal + Orokin Catalyst + 200,000 Credits")
+
+        # 2. UserSettings persistence for `worldstate_invasions_section_order` & stripping `sec_kuva`
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "user_settings.json"
+            s = UserSettings(
+                worldstate_collapsed_sections=["sec_kuva", "sec_alerts"],
+                worldstate_invasions_section_order=["sec_alerts", "sec_invasions"],
+            )
+            self.assertEqual(s.worldstate_collapsed_sections, ["sec_alerts"])
+            self.assertEqual(s.worldstate_invasions_section_order, ["sec_alerts", "sec_invasions", "sec_events"])
+            save_user_settings(s, p)
+            loaded = load_user_settings(p)
+            self.assertEqual(loaded.worldstate_invasions_section_order, ["sec_alerts", "sec_invasions", "sec_events"])
+            self.assertNotIn("sec_kuva", loaded.worldstate_collapsed_sections)
+
+        # 3. UI rendering in Invasions/Alerts/Events sub-tab
+        emitted_orders = []
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        tab.invasions_section_order_changed.connect(lambda o: emitted_orders.append(list(o)))
+        tab._snapshot = snap
+        tab.set_subview("invasions")
+
+        # 3a. Kuva section completely removed; Smart order puts non-empty (events, invasions) above empty (alerts)
+        sec_toggles = [
+            b.text()
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.objectName() == "WsSectionToggle"
+        ]
+        self.assertEqual(len(sec_toggles), 3)
+        self.assertFalse(any("赤毒" in t for t in sec_toggles))
+        self.assertIn("限时活动", sec_toggles[0])
+        self.assertIn("入侵任务", sec_toggles[1])
+        self.assertIn("警报任务", sec_toggles[2])
+        self.assertTrue(tab.is_section_collapsed("sec_alerts"))
+        tab.toggle_section("sec_events")
+        tab.toggle_section("sec_invasions")
+
+        all_lbl_texts = [lbl.text() for lbl in tab._scroll_body.findChildren(QLabel)]
+        joined_text = "\n".join(all_lbl_texts)
+
+        # 3b. Timed Event localized rewards deduplicated (with inline icons) & English tooltips localized or hidden
+        self.assertIn("奥堤克光子枪 破坏者", joined_text)
+        self.assertEqual(joined_text.count("奥堤克光子枪 破坏者"), 1)
+        self.assertIn("奥罗金催化剂", joined_text)
+        self.assertIn("200,000", joined_text)
+        icon_objs = {lbl.objectName() for lbl in tab._scroll_body.findChildren(QLabel)}
+        self.assertIn("ItemIcon_catalyst", icon_objs)
+        self.assertIn("ItemIcon_credits", icon_objs)
+        self.assertNotIn("奥堤克光子枪 破坏者 + 奥堤克光子枪 破坏者", joined_text)
+        self.assertNotIn("奥罗金催化剂 + 奥罗金催化剂", joined_text)
+        self.assertIn("封闭奥布山谷的热美亚裂缝", joined_text)
+        self.assertNotIn("Seal fractures across the Orb Vallis", joined_text)
+        self.assertNotIn("Unmapped raw English operational briefing text", joined_text)
+
+        # 3c. Timed Event has `✓ 完成` button and persists completion state
+        event_btns = [
+            b
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if str(b.property("task_complete_key") or "").startswith("event:")
+        ]
+        self.assertEqual(len(event_btns), 2)
+        ev_key = str(event_btns[0].property("task_complete_key"))
+        event_btns[0].click()
+        self.assertIn(ev_key, tab.task_completions_store.completed_ids(now=now))
+        sec_toggles_after_done = [
+            b.text()
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.objectName() == "WsSectionToggle"
+        ]
+        self.assertIn("待完成 1/2", sec_toggles_after_done[0])
+
+        # 3d. Invasion card 2-row layout: faction icons [att][clash][def] + clean pure rewards
+        att_icons = tab._scroll_body.findChildren(FactionIconWidget, "InvasionAttackerIcon")
+        clash_icons = tab._scroll_body.findChildren(FactionIconWidget, "InvasionClashIcon")
+        def_icons = tab._scroll_body.findChildren(FactionIconWidget, "InvasionDefenderIcon")
+        self.assertEqual(len(att_icons), 2)
+        self.assertEqual(len(clash_icons), 2)
+        self.assertEqual(len(def_icons), 2)
+        self.assertIn("3x 电磁力场装置  vs  3x 爆燃喷射器", joined_text)
+        self.assertNotIn("Corpus (科普斯)", joined_text)
+        self.assertNotIn("Grineer (克隆尼)", joined_text)
+
+        # 3e. Manual ↑ / ↓ reordering persists and Reset restores Smart Order
+        move_up_inv = [
+            b
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.objectName() == "WsSectionOrderBtn"
+            and b.property("section_move_key") == "sec_invasions"
+            and b.property("section_move_dir") == -1
+        ]
+        self.assertEqual(len(move_up_inv), 1)
+        move_up_inv[0].click()
+        self.assertEqual(tab.invasions_section_order, ["sec_invasions", "sec_events", "sec_alerts"])
+        self.assertEqual(emitted_orders[-1], ["sec_invasions", "sec_events", "sec_alerts"])
+
+        sec_toggles_moved = [
+            b.text()
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.objectName() == "WsSectionToggle"
+        ]
+        self.assertIn("入侵任务", sec_toggles_moved[0])
+        self.assertIn("限时活动", sec_toggles_moved[1])
+
+        reset_btns = [
+            b for b in tab._scroll_body.findChildren(QPushButton) if b.property("reset_invasions_order")
+        ]
+        self.assertEqual(len(reset_btns), 1)
+        reset_btns[0].click()
+        self.assertEqual(tab.invasions_section_order, [])
+        self.assertEqual(emitted_orders[-1], [])
+        tab.shutdown()
+
+    def test_nightwave_and_bounty_syndicates_reordering_and_persistence(self) -> None:
+        from PyQt6.QtWidgets import QPushButton
+        from src.settings_manager import UserSettings, load_user_settings, save_user_settings
+        from src.worldstate_client import BountyJob, NightwaveChallenge, NightwaveInfo, SyndicateInfo, WorldstateSnapshot
+        from src.worldstate_tab import WorldstateTabWidget
+
+        _ensure_qapp()
+        now = datetime.now(tz=timezone.utc)
+        exp = now + timedelta(hours=2)
+
+        def _make_snap(extra_syndicate: str = "") -> WorldstateSnapshot:
+            syns = [
+                SyndicateInfo(
+                    syndicate="Ostrons",
+                    jobs=[BountyJob(title="Capture the Grineer Commander", level_range="Lv 5-15")],
+                    expiry_utc=exp,
+                ),
+                SyndicateInfo(
+                    syndicate="Solaris United",
+                    jobs=[BountyJob(title="Taxmen", level_range="Lv 10-30")],
+                    expiry_utc=exp,
+                ),
+                SyndicateInfo(
+                    syndicate="The Holdfasts",
+                    jobs=[BountyJob(title="Exterminate", level_range="Lv 50-55")],
+                    expiry_utc=exp,
+                ),
+            ]
+            if extra_syndicate:
+                syns.append(
+                    SyndicateInfo(
+                        syndicate=extra_syndicate,
+                        jobs=[BountyJob(title="New Mission", level_range="Lv 80-90")],
+                        expiry_utc=exp,
+                    )
+                )
+            return WorldstateSnapshot(
+                fetched_at_utc=now,
+                nightwave=NightwaveInfo(
+                    season=8,
+                    expiry_utc=exp,
+                    challenges=[NightwaveChallenge(title="Eximus Executioner", desc="Kill 30 Eximus", reputation=4500, expiry_utc=exp)],
+                ),
+                syndicates=syns,
+            )
+
+        # 1. Settings roundtrip persistence
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "user_settings.json"
+            s = UserSettings(
+                worldstate_nightwave_section_order=["sec_syndicates", "sec_nightwave"],
+                worldstate_bounty_syndicate_order=["The Holdfasts", "Ostrons", "Solaris United"],
+            )
+            save_user_settings(s, p)
+            loaded = load_user_settings(p)
+            self.assertEqual(loaded.worldstate_nightwave_section_order, ["sec_syndicates", "sec_nightwave"])
+            self.assertEqual(loaded.worldstate_bounty_syndicate_order, ["The Holdfasts", "Ostrons", "Solaris United"])
+
+        # 2. UI top-level section reordering + boundary buttons + no accidental collapse
+        nw_orders = []
+        hub_orders = []
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        tab.nightwave_section_order_changed.connect(lambda o: nw_orders.append(list(o)))
+        tab.bounty_syndicate_order_changed.connect(lambda o: hub_orders.append(list(o)))
+        tab._snapshot = _make_snap()
+        tab.set_subview("nightwave")
+
+        top_toggles = [
+            b.text() for b in tab._scroll_body.findChildren(QPushButton) if b.objectName() == "WsSectionToggle"
+        ]
+        self.assertEqual(len(top_toggles), 2)
+        self.assertIn("午夜电波", top_toggles[0])
+        self.assertIn("开放世界与枢纽赏金", top_toggles[1])
+
+        # Boundary checks: first ↑ disabled, last ↓ disabled
+        nw_up = [
+            b for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("nw_section_move_key") == "sec_nightwave" and b.property("nw_section_move_dir") == -1
+        ][0]
+        syn_dn = [
+            b for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("nw_section_move_key") == "sec_syndicates" and b.property("nw_section_move_dir") == 1
+        ][0]
+        syn_up = [
+            b for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("nw_section_move_key") == "sec_syndicates" and b.property("nw_section_move_dir") == -1
+        ][0]
+        self.assertFalse(nw_up.isEnabled())
+        self.assertFalse(syn_dn.isEnabled())
+        self.assertTrue(syn_up.isEnabled())
+
+        # Move Bounties above Nightwave; neither section's collapse state changes (both stay collapsed)
+        syn_up.click()
+        self.assertEqual(tab.nightwave_section_order, ["sec_syndicates", "sec_nightwave"])
+        self.assertEqual(nw_orders[-1], ["sec_syndicates", "sec_nightwave"])
+        self.assertTrue(tab.is_section_collapsed("sec_syndicates"))
+        self.assertTrue(tab.is_section_collapsed("sec_nightwave"))
+        top_toggles_after = [
+            b.text() for b in tab._scroll_body.findChildren(QPushButton) if b.objectName() == "WsSectionToggle"
+        ]
+        self.assertIn("开放世界与枢纽赏金", top_toggles_after[0])
+        self.assertIn("午夜电波", top_toggles_after[1])
+
+        # 3. Bounty syndicate sub-item reordering + preserve collapse state + no accidental toggle
+        tab.toggle_section("sec_syndicates")
+        tab.toggle_section("bounty_hub_Ostrons")
+        self.assertTrue(tab.is_section_collapsed("bounty_hub_The Holdfasts"))
+        self.assertFalse(tab.is_section_collapsed("bounty_hub_Ostrons"))
+
+        for _ in range(2):
+            holdfast_up = [
+                b for b in tab._scroll_body.findChildren(QPushButton)
+                if b.property("bounty_move_key") == "The Holdfasts" and b.property("bounty_move_dir") == -1
+            ][0]
+            holdfast_up.click()
+
+        self.assertEqual(tab.bounty_syndicate_order, ["The Holdfasts", "Ostrons", "Solaris United"])
+        self.assertEqual(hub_orders[-1], ["The Holdfasts", "Ostrons", "Solaris United"])
+        # Collapse state of The Holdfasts must remain collapsed (not toggled by clicking ↑)
+        self.assertTrue(tab.is_section_collapsed("bounty_hub_The Holdfasts"))
+        self.assertFalse(tab.is_section_collapsed("bounty_hub_Ostrons"))
+
+        hub_keys_rendered = [
+            str(b.property("bounty_hub_key"))
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("bounty_hub_key")
+        ]
+        self.assertEqual(hub_keys_rendered, ["The Holdfasts", "Ostrons", "Solaris United"])
+
+        # 4. Survives 1s countdown tick + manual refresh + appends brand-new unknown syndicate at tail
+        tab._tick_countdowns()
+        tab._on_fetch_succeeded(_make_snap(extra_syndicate="Future Syndicate 2099"))
+        hub_keys_after_refresh = [
+            str(b.property("bounty_hub_key"))
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("bounty_hub_key")
+        ]
+        self.assertEqual(
+            hub_keys_after_refresh,
+            ["The Holdfasts", "Ostrons", "Solaris United", "Future Syndicate 2099"],
+        )
+        top_toggles_after_refresh = [
+            b.text() for b in tab._scroll_body.findChildren(QPushButton) if b.objectName() == "WsSectionToggle"
+        ]
+        self.assertIn("开放世界与枢纽赏金", top_toggles_after_refresh[0])
+        self.assertIn("午夜电波", top_toggles_after_refresh[1])
+        tab.shutdown()
+
+    def test_fissure_favorite_and_disliked_maps_context_menu_and_persistence(self) -> None:
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QFrame, QLabel, QPushButton
+        from src.settings_manager import UserSettings, load_user_settings, save_user_settings
+        from src.worldstate_client import FissureInfo, WorldstateSnapshot
+        from src.worldstate_tab import WorldstateTabWidget
+
+        _ensure_qapp()
+        now = datetime.now(tz=timezone.utc)
+        exp = now + timedelta(minutes=45)
+
+        def _make_snap() -> WorldstateSnapshot:
+            return WorldstateSnapshot(
+                fetched_at_utc=now,
+                fissures=[
+                    FissureInfo(
+                        node="Venera (Venus)",
+                        mission_type="Capture",
+                        tier="Lith",
+                        tier_num=1,
+                        enemy="Corpus",
+                        expiry_utc=exp,
+                    ),
+                    FissureInfo(
+                        node="Ukko (Void)",
+                        mission_type="Capture",
+                        tier="Neo",
+                        tier_num=3,
+                        enemy="Orokin",
+                        expiry_utc=exp,
+                    ),
+                    FissureInfo(
+                        node="Hepit (Void)",
+                        mission_type="Capture",
+                        tier="Lith",
+                        tier_num=1,
+                        enemy="Orokin",
+                        expiry_utc=exp,
+                    ),
+                ],
+            )
+
+        # 1. Settings persistence & mutual exclusivity
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "user_settings.json"
+            s = UserSettings(
+                fissure_favorite_nodes=["Hepit (Void)"],
+                fissure_disliked_nodes=["Hepit (Void)", "Venera (Venus)"],
+            )
+            self.assertEqual(s.fissure_favorite_nodes, ["Hepit (Void)"])
+            self.assertEqual(s.fissure_disliked_nodes, ["Venera (Venus)"])
+            save_user_settings(s, p)
+            loaded = load_user_settings(p)
+            self.assertEqual(loaded.fissure_favorite_nodes, ["Hepit (Void)"])
+            self.assertEqual(loaded.fissure_disliked_nodes, ["Venera (Venus)"])
+
+        # 2. UI context menu, favorite pinning, disliked hiding, mutual exclusivity, hidden toggle & refresh stability
+        emitted = []
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        tab.fissure_node_prefs_changed.connect(lambda fav, dis: emitted.append((list(fav), list(dis))))
+        tab._snapshot = _make_snap()
+        tab.set_subview("fissures")
+
+        def _rendered_fissure_cards() -> list:
+            return [
+                f for f in tab._fissure_list_container.findChildren(QFrame, "WsCard")
+                if f.property("fissure_node_key")
+            ]
+
+        cards_initial = _rendered_fissure_cards()
+        self.assertEqual([c.property("fissure_node_key") for c in cards_initial], ["Venera (Venus)", "Ukko (Void)", "Hepit (Void)"])
+        for c in cards_initial:
+            self.assertEqual(c.contextMenuPolicy(), Qt.ContextMenuPolicy.CustomContextMenu)
+
+        # 2a. Right-click menu on Hepit (Void) -> Mark as Favorite
+        m_hepit = tab._build_fissure_context_menu("Hepit (Void)")
+        act_texts = [a.text() for a in m_hepit.actions()]
+        self.assertIn("★ 设为喜爱地图", act_texts)
+        self.assertIn("🚫 设为讨厌地图（隐藏）", act_texts)
+        m_hepit.actions()[0].trigger()
+
+        self.assertEqual(tab.fissure_favorite_nodes, ["Hepit (Void)"])
+        self.assertEqual(emitted[-1], (["Hepit (Void)"], []))
+        cards_fav = _rendered_fissure_cards()
+        # Hepit (Void) is now pinned to top with golden ★ star
+        self.assertEqual(cards_fav[0].property("fissure_node_key"), "Hepit (Void)")
+        self.assertTrue(cards_fav[0].property("fissure_is_favorite"))
+        star = cards_fav[0].findChild(QLabel, "FissureFavoriteStar")
+        self.assertIsNotNone(star)
+        self.assertEqual(star.text(), "★")
+
+        # Menu on already-favorite Hepit (Void) shows ☆ 取消喜爱
+        m_hepit_fav = tab._build_fissure_context_menu("Hepit (Void)")
+        self.assertEqual(m_hepit_fav.actions()[0].text(), "☆ 取消喜爱")
+
+        # 2b. Mark Venera (Venus) as Disliked -> hidden by default, `👁 显示已隐藏 (1)` button appears
+        m_venera = tab._build_fissure_context_menu("Venera (Venus)")
+        m_venera.actions()[1].trigger()
+        self.assertEqual(tab.fissure_disliked_nodes, ["Venera (Venus)"])
+        cards_hidden = _rendered_fissure_cards()
+        self.assertEqual([c.property("fissure_node_key") for c in cards_hidden], ["Hepit (Void)", "Ukko (Void)"])
+
+        toggle_btns = [
+            b for b in tab._fissure_list_container.findChildren(QPushButton)
+            if b.property("toggle_hidden_fissures")
+        ]
+        self.assertEqual(len(toggle_btns), 1)
+        self.assertIn("显示已隐藏 (1)", toggle_btns[0].text())
+
+        # 2c. Click `👁 显示已隐藏 (1)` -> disliked card appears at tail with 🚫 badge
+        toggle_btns[0].click()
+        cards_revealed = _rendered_fissure_cards()
+        self.assertEqual([c.property("fissure_node_key") for c in cards_revealed], ["Hepit (Void)", "Ukko (Void)", "Venera (Venus)"])
+        self.assertTrue(cards_revealed[-1].property("fissure_is_disliked"))
+        self.assertIsNotNone(cards_revealed[-1].findChild(QLabel, "FissureDislikedBadge"))
+
+        # Menu on disliked Venera (Venus) shows `👁 取消隐藏`, and marking Favorite removes it from Disliked (mutual exclusion)
+        m_venera_dis = tab._build_fissure_context_menu("Venera (Venus)")
+        self.assertEqual(m_venera_dis.actions()[1].text(), "👁 取消隐藏")
+        m_venera_dis.actions()[0].trigger()  # Mark as Favorite
+        self.assertIn("Venera (Venus)", tab.fissure_favorite_nodes)
+        self.assertNotIn("Venera (Venus)", tab.fissure_disliked_nodes)
+
+        # 2d. Mutual exclusion in reverse: mark Hepit (Void) as Disliked -> removed from Favorite
+        tab._build_fissure_context_menu("Hepit (Void)").actions()[1].trigger()
+        self.assertNotIn("Hepit (Void)", tab.fissure_favorite_nodes)
+        self.assertIn("Hepit (Void)", tab.fissure_disliked_nodes)
+
+        # 2e. Stable across 1s countdown ticks & manual refresh
+        tab._tick_countdowns()
+        tab._on_fetch_succeeded(_make_snap())
+        self.assertEqual(tab.fissure_favorite_nodes, ["Venera (Venus)"])
+        self.assertEqual(tab.fissure_disliked_nodes, ["Hepit (Void)"])
+        cards_after_refresh = _rendered_fissure_cards()
+        self.assertEqual(cards_after_refresh[0].property("fissure_node_key"), "Venera (Venus)")
+        self.assertEqual(cards_after_refresh[-1].property("fissure_node_key"), "Hepit (Void)")
+        tab.shutdown()
+
+    def test_nightwave_full_localization_and_all_new_currency_icons(self) -> None:
+        from PyQt6.QtWidgets import QLabel
+        from src.worldstate_client import (
+            localize_damage_element,
+            localize_nightwave_desc,
+            localize_nightwave_title,
+        )
+        from src.worldstate_tab import WorldstateTabWidget, load_worldstate_icon_pixmap
+        from src.weekly_vendors import ValenceShopRotation, ValenceWeaponOffer
+
+        _ensure_qapp()
+
+        # 1. Nightwave full localization (zero [PH], zero English element leaks)
+        self.assertEqual(
+            localize_nightwave_title("Season Weekly Hard High Ground", "zh_CN"),
+            "制高点",
+        )
+        self.assertEqual(
+            localize_nightwave_desc("[PH] Season Weekly Hard High Ground Desc", "zh_CN"),
+            "在高于敌人的位置上击杀 100 名敌人",
+        )
+        self.assertEqual(
+            localize_nightwave_title(
+                "[PH] Unknown Title",
+                "zh_CN",
+                unique_name="/Lotus/Types/Challenges/Seasons/WeeklyHard/SeasonWeeklyHardHighGround",
+            ),
+            "制高点",
+        )
+        self.assertEqual(
+            localize_nightwave_desc("Complete 5 Nightmare missions of any type", "zh_CN"),
+            "完成 5 项任意类型的噩梦任务",
+        )
+        self.assertEqual(
+            localize_nightwave_desc("Polarize a Weapon, Companion, or Warframe (not in Simulacrum).", "zh_CN"),
+            "极化任意武器、同伴或战甲（幻影装置内除外）",
+        )
+        self.assertEqual(
+            localize_nightwave_desc("Kill 150 enemies with Electricity damage", "zh_CN"),
+            "使用 电击 伤害击杀 150 名敌人",
+        )
+        for en_el, zh_el in (
+            ("Heat", "火焰"),
+            ("Cold", "冰冻"),
+            ("Toxin", "毒素"),
+            ("Blast", "爆炸"),
+            ("Corrosive", "腐蚀"),
+            ("Gas", "毒气"),
+            ("Magnetic", "磁力"),
+            ("Radiation", "辐射"),
+            ("Viral", "病毒"),
+            ("Impact", "冲击"),
+            ("Puncture", "穿刺"),
+            ("Slash", "切割"),
+        ):
+            self.assertEqual(localize_damage_element(en_el, "zh_CN"), zh_el)
+        self.assertEqual(localize_nightwave_title("Air It Out", "zh_CN"), "空降支援")
+        self.assertEqual(
+            localize_nightwave_desc("Deploy an Air Support Charge in a Mission", "zh_CN"),
+            "在任务中部署一次空中支援呼叫器",
+        )
+        self.assertEqual(localize_nightwave_title("Trampoline", "zh_CN"), "蹦床")
+        self.assertEqual(localize_nightwave_desc("Bullet Jump 150 times", "zh_CN"), "进行 150 次旋身飞跃")
+        self.assertNotIn("[PH]", localize_nightwave_desc("[PH] Some Future Placeholder Desc", "zh_CN"))
+
+        # 2. All 13 newly added currency/resource icons load cleanly & missing icon degrades safely
+        new_icons = (
+            "riven_sliver",
+            "pathos_clamp",
+            "scuttler_husk",
+            "voidplume_pinion",
+            "entropic_kuva",
+            "steel_essence",
+            "beating_heartstrings",
+            "fergolyte",
+            "atramentum",
+            "crimson_talent",
+            "emerald_talent",
+            "live_heartcell",
+            "void_traces",
+        )
+        for key in new_icons:
+            pm = load_worldstate_icon_pixmap(key, 18)
+            self.assertFalse(pm.isNull(), f"Icon failed to load: {key}")
+        self.assertTrue(load_worldstate_icon_pixmap("non_existent_icon_xyz", 18).isNull())
+
+        # 3. Weekly vendors render inline currency icons in `兑换消耗` & Coda renders `live_heartcell`
+        now = datetime.now(tz=timezone.utc)
+        exp = now + timedelta(days=2)
+        snap = parse_worldstate_payload(
+            {
+                "fissures": [
+                    {
+                        "node": "Hepit (Void)",
+                        "missionType": "Capture",
+                        "tier": "Lith",
+                        "tierNum": 1,
+                        "enemy": "Orokin",
+                        "expiry": exp.isoformat().replace("+00:00", "Z"),
+                    }
+                ]
+            },
+            now=now,
+        )
+        snap.acrithis_items = ["Orokin Catalyst"]
+        snap.coda_rotation = ValenceShopRotation(
+            shop_key="coda",
+            vendor_zh="埃莉诺 · 终幕武器",
+            vendor_en="Eleanor · Coda Weapons",
+            batch_label_zh="A 组",
+            batch_label_en="Batch A",
+            expiry_utc=exp,
+            has_live_pct=True,
+            weapons=[ValenceWeaponOffer(weapon_en="Coda Hema", weapon_zh="终幕·血肢", element_en="Heat", element_zh="火焰", bonus_pct=55.0)],
+        )
+
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        tab._snapshot = snap
+        tab.set_subview("baro_news")
+        tab.toggle_all_sections()
+        rendered_obj_names = {lbl.objectName() for lbl in tab._scroll_body.findChildren(QLabel)}
+        for expected_key in (
+            "riven_sliver",
+            "pathos_clamp",
+            "scuttler_husk",
+            "voidplume_pinion",
+            "entropic_kuva",
+            "steel_essence",
+            "beating_heartstrings",
+            "fergolyte",
+            "atramentum",
+            "crimson_talent",
+            "emerald_talent",
+            "live_heartcell",
+        ):
+            self.assertIn(f"ItemIcon_{expected_key}", rendered_obj_names)
+
+        # Void Fissures header renders `void_traces` icon
+        tab.set_subview("fissures")
+        fissure_obj_names = {lbl.objectName() for lbl in tab._fissure_list_container.findChildren(QLabel)}
+        self.assertIn("ItemIcon_void_traces", fissure_obj_names)
+        tab.shutdown()
+
+    def test_exilus_adapter_thermia_fissure_icon_and_default_all_collapsed(self) -> None:
+        from PyQt6.QtWidgets import QLabel, QPushButton
+        from src.weekly_vendors import localize_calendar_reward
+        from src.worldstate_client import localize_item_name
+
+        _ensure_qapp()
+        # 1. 1999 Calendar `Exilus Adapter` -> `战甲特殊功能器` + inline icon
+        self.assertEqual(localize_calendar_reward("Exilus Adapter", "zh_CN"), "战甲特殊功能器")
+        self.assertEqual(localize_item_name("Exilus Adapter", "zh_CN"), "战甲特殊功能器")
+
+        # 2. Thermia Fractures 6 rewards fully localized
+        thermia_cases = {
+            "Buried Debts Emblem": "雪藏的恩怨徽章",
+            "Amalgam Shotgun Spazz": "并合 霰弹枪弹幕",
+            "Amalgam Serration": "并合 膛线",
+            "Amalgam Barrel Diffusion": "并合 弹头扩散",
+            "Amalgam Organ Shatter": "并合 肢解",
+            "Buried Debts Sigil": "雪藏的恩怨纹章",
+        }
+        for en_name, zh_name in thermia_cases.items():
+            self.assertEqual(localize_item_name(en_name, "zh_CN"), zh_name)
+
+        now = datetime.now(tz=timezone.utc)
+        snap = parse_worldstate_payload(_sample_worldstate_payload(now), lang="zh_CN", now=now)
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        tab.set_snapshot(snap)
+
+        # 3. Void Fissures nav button uses local PNG icon (no emoji prefix)
+        fiss_btn = tab._subview_btns["fissures"]
+        self.assertEqual(fiss_btn.text(), "虚空裂缝")
+        self.assertFalse(fiss_btn.icon().isNull())
+
+        # 4. Inline icon widget for `战甲特殊功能器`
+        exilus_w = tab._make_item_icon_widget("战甲特殊功能器")
+        self.assertIn("ItemIcon_adapter_exilus_warframe", {l.objectName() for l in exilus_w.findChildren(QLabel)})
+        self.assertIn("战甲特殊功能器", " ".join(l.text() for l in exilus_w.findChildren(QLabel)))
+
+        # 5. All 6 subviews default to ALL collapsible sections collapsed (`[展开]`)
+        for subview_key in ("overview", "fissures", "sortie", "invasions", "nightwave", "baro_news"):
+            tab.set_subview(subview_key)
+            toggles = [
+                b.text() for b in tab._scroll_body.findChildren(QPushButton) if b.objectName() == "WsSectionToggle"
+            ]
+            self.assertTrue(toggles, f"Expected collapsible toggles in {subview_key}")
+            for t in toggles:
+                self.assertIn("[展开]", t, f"Expected collapsed toggle in {subview_key}, got: {t}")
+            self.assertIn("全部展开", tab._btn_toggle_all.text())
+
+        tab.shutdown()
 
 
 if __name__ == "__main__":

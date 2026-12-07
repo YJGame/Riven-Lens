@@ -239,6 +239,8 @@
     "whisper_test_btn": "Test Whisper",
     "squad_popup_chk": "Squad Invite & Join / Dojo Alerts (Read-only EE.log)",
     "squad_popup_tip": "Shows a lightweight bottom-right toast when you receive a squad invite or a player joins your squad / dojo.",
+    "arb_fav_popup_chk": "Popup alert when a Favorite Arbitration arrives",
+    "arb_fav_popup_tip": "Shows a bottom-right desktop popup when the active or soon-to-start Arbitration matches one of your right-clicked favorite nodes (once per rotation).",
     "wm_ign_label": "My In-Game Name (WM User):",
     "wm_ign_placeholder": "Auto-detected from EE.log or enter manually for public WM price check",
     "wm_ign_tip": "Used strictly for read-only public warframe.market order checks (no login or token required).",

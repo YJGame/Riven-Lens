@@ -2479,6 +2479,16 @@ class WhisperPopupWindow(QWidget):
                 self._action_row.show()
                 self._btn_copy_w.show()
                 self._btn_copy_inv.show()
+            elif self._mode == "arbitration_fav":
+                badge_txt = getattr(self, "_custom_badge", "") or (
+                    "★ 喜爱仲裁提醒" if is_zh else "★ Favorite Arbitration"
+                )
+                detail_txt = getattr(self, "_custom_detail", "") or ""
+                self._badge_lbl.setText(badge_txt)
+                self._hint_lbl.setText(detail_txt)
+                self._action_row.hide()
+                self._btn_copy_w.hide()
+                self._btn_copy_inv.hide()
             elif self._mode == "dojo_joined":
                 self._badge_lbl.setText("⛩ 访客进入道场" if is_zh else "⛩ Visitor in Dojo")
                 self._hint_lbl.setText(
@@ -2677,6 +2687,30 @@ class WhisperPopupWindow(QWidget):
         if not self._managed:
             self._position_bottom_right()
         return True
+
+    def show_arbitration_alert(
+        self,
+        title: str,
+        detail: str,
+        *,
+        badge_text: str = "",
+        timestamp_str: Optional[str] = None,
+    ) -> None:
+        """Display a non-focus-stealing bottom-right desktop popup for a favorite Arbitration."""
+        cleaned_title = (title or "").strip()
+        if not cleaned_title:
+            return
+        self._mode = "arbitration_fav"
+        self._current_player = cleaned_title
+        self._custom_badge = (badge_text or "").strip()
+        self._custom_detail = (detail or "").strip()
+        self._current_time_str = timestamp_str or datetime.now().strftime("%H:%M:%S")
+        self._raw_message = ""
+        self._parsed_trade = None
+        self._price_check = None
+        self._slang_notes = []
+        self._verify_request_id = 0
+        self._present_popup()
 
     def show_squad_event(
         self,
@@ -2904,6 +2938,27 @@ class WhisperPopupManager:
             price_check=price_check,
             slang_notes=slang_notes,
             verify_request_id=verify_request_id,
+        )
+        self._relayout_stack()
+        return pop
+
+    def show_arbitration_alert(
+        self,
+        title: str,
+        detail: str,
+        *,
+        badge_text: str = "",
+        timestamp_str: Optional[str] = None,
+    ) -> Optional[WhisperPopupWindow]:
+        cleaned_title = (title or "").strip()
+        if not cleaned_title:
+            return None
+        pop = self._spawn_popup()
+        pop.show_arbitration_alert(
+            cleaned_title,
+            detail,
+            badge_text=badge_text,
+            timestamp_str=timestamp_str,
         )
         self._relayout_stack()
         return pop

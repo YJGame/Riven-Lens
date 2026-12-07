@@ -468,6 +468,9 @@ class RivenControlPanel(QWidget):
     ee_log_path_changed = pyqtSignal(str)
     whisper_popup_changed = pyqtSignal(bool)
     squad_popup_changed = pyqtSignal(bool)
+    arbitration_fav_popup_changed = pyqtSignal(bool)
+    arbitration_favorite_nodes_changed = pyqtSignal(list)
+    arbitration_fav_alert_triggered = pyqtSignal(str, str, str)
     wm_ign_changed = pyqtSignal(str)
     whisper_test_requested = pyqtSignal()
     audio_cue_changed = pyqtSignal(bool)
@@ -486,6 +489,10 @@ class RivenControlPanel(QWidget):
     worldstate_prefs_changed = pyqtSignal(str, dict)     # (mirror_url, fissure_filters)
     worldstate_state_changed = pyqtSignal(list, dict)    # (collapsed_sections, alerts_dict)
     worldstate_subview_order_changed = pyqtSignal(list)  # ordered worldstate sub-tab keys
+    worldstate_invasions_section_order_changed = pyqtSignal(list)  # [] = smart order, else custom section keys
+    worldstate_nightwave_section_order_changed = pyqtSignal(list)  # custom order for Nightwave/Bounties sections
+    worldstate_bounty_syndicate_order_changed = pyqtSignal(list)   # custom order for Bounty hub syndicates
+    worldstate_fissure_node_prefs_changed = pyqtSignal(list, list)  # (favorite_nodes, disliked_nodes)
     main_tab_order_changed = pyqtSignal(list)            # ordered top-level tab keys
     worldstate_tray_alert_requested = pyqtSignal(str, str)  # (title, body)
     theme_changed = pyqtSignal(str, dict)                # (preset_key, colors_dict)
@@ -1213,6 +1220,11 @@ class RivenControlPanel(QWidget):
             initial_collapsed_sections=self._settings.worldstate_collapsed_sections,
             initial_alerts=self._settings.worldstate_alerts,
             initial_subview_order=self._settings.worldstate_subview_order,
+            initial_invasions_section_order=self._settings.worldstate_invasions_section_order,
+            initial_nightwave_section_order=self._settings.worldstate_nightwave_section_order,
+            initial_bounty_syndicate_order=self._settings.worldstate_bounty_syndicate_order,
+            initial_fissure_favorite_nodes=self._settings.fissure_favorite_nodes,
+            initial_fissure_disliked_nodes=self._settings.fissure_disliked_nodes,
             font_px=self._font_px,
             parent=self,
         )
@@ -1220,14 +1232,30 @@ class RivenControlPanel(QWidget):
         self._worldstate_tab.preferences_changed.connect(self._on_worldstate_prefs_changed)
         self._worldstate_tab.state_changed.connect(self._on_worldstate_state_changed)
         self._worldstate_tab.subview_order_changed.connect(self._on_worldstate_subview_order_changed)
+        self._worldstate_tab.invasions_section_order_changed.connect(
+            self._on_worldstate_invasions_section_order_changed
+        )
+        self._worldstate_tab.nightwave_section_order_changed.connect(
+            self._on_worldstate_nightwave_section_order_changed
+        )
+        self._worldstate_tab.bounty_syndicate_order_changed.connect(
+            self._on_worldstate_bounty_syndicate_order_changed
+        )
+        self._worldstate_tab.fissure_node_prefs_changed.connect(
+            self._on_worldstate_fissure_node_prefs_changed
+        )
         self._worldstate_tab.tray_alert_requested.connect(self.worldstate_tray_alert_requested.emit)
 
         self._arbitration_tab = ArbitrationTabWidget(
             initial_lang=self._ui_lang,
             theme_colors=self._theme_colors,
             font_px=self._font_px,
+            initial_favorite_nodes=self._settings.arbitration_favorite_nodes,
+            fav_popup_enabled=self._settings.arbitration_fav_popup_enabled,
             parent=self,
         )
+        self._arbitration_tab.favorite_nodes_changed.connect(self._on_arbitration_favorite_nodes_changed)
+        self._arbitration_tab.favorite_arbitration_alert.connect(self.arbitration_fav_alert_triggered.emit)
 
         self._my_orders_tab = MyOrdersTabWidget(
             initial_lang=self._ui_lang,
@@ -1433,6 +1461,11 @@ class RivenControlPanel(QWidget):
         self._chk_squad_popup = _WrappingCheckBox("")
         self._chk_squad_popup.toggled.connect(self._on_squad_popup_toggled)
         pref_lay.addWidget(self._chk_squad_popup)
+
+        # Favorite Arbitration arrival desktop popup alert toggle
+        self._chk_arb_fav_popup = _WrappingCheckBox("")
+        self._chk_arb_fav_popup.toggled.connect(self._on_arb_fav_popup_toggled)
+        pref_lay.addWidget(self._chk_arb_fav_popup)
 
         # Lightweight read-only WM IGN status strip (primary binding lives in My Orders tab)
         ign_strip = QFrame()
@@ -1891,6 +1924,10 @@ class RivenControlPanel(QWidget):
         self._chk_squad_popup.setChecked(bool(settings.squad_popup_enabled))
         self._chk_squad_popup.blockSignals(False)
 
+        self._chk_arb_fav_popup.blockSignals(True)
+        self._chk_arb_fav_popup.setChecked(bool(settings.arbitration_fav_popup_enabled))
+        self._chk_arb_fav_popup.blockSignals(False)
+
         self._inp_wm_ign.blockSignals(True)
         self._inp_wm_ign.setText(str(settings.wm_ign or "").strip())
         self._inp_wm_ign.blockSignals(False)
@@ -1924,9 +1961,16 @@ class RivenControlPanel(QWidget):
                 collapsed_sections=settings.worldstate_collapsed_sections,
                 alerts=settings.worldstate_alerts,
                 subview_order=settings.worldstate_subview_order,
+                invasions_section_order=settings.worldstate_invasions_section_order,
+                nightwave_section_order=settings.worldstate_nightwave_section_order,
+                bounty_syndicate_order=settings.worldstate_bounty_syndicate_order,
+                fissure_favorite_nodes=settings.fissure_favorite_nodes,
+                fissure_disliked_nodes=settings.fissure_disliked_nodes,
             )
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_font_size(self._font_px)
+            self._arbitration_tab.set_favorite_nodes(settings.arbitration_favorite_nodes, emit_change=False)
+            self._arbitration_tab.set_fav_popup_enabled(bool(settings.arbitration_fav_popup_enabled))
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.set_font_size(self._font_px)
             self._my_orders_tab.set_ign(settings.wm_ign)
@@ -2350,6 +2394,8 @@ class RivenControlPanel(QWidget):
         self._btn_whisper_test.setText(I18N.t("panel.whisper_test_btn", lang))
         self._chk_squad_popup.setText(I18N.t("panel.squad_popup_chk", lang))
         self._chk_squad_popup.setToolTip(I18N.t("panel.squad_popup_tip", lang))
+        self._chk_arb_fav_popup.setText(I18N.t("panel.arb_fav_popup_chk", lang))
+        self._chk_arb_fav_popup.setToolTip(I18N.t("panel.arb_fav_popup_tip", lang))
         self._refresh_wm_ign_display()
         self._refresh_macos_perm_buttons(lang)
         self._lbl_wm_ign.setToolTip(I18N.t("panel.wm_ign_tip", lang))
@@ -2657,6 +2703,23 @@ class RivenControlPanel(QWidget):
     def _on_worldstate_subview_order_changed(self, order: list) -> None:
         self._settings.worldstate_subview_order = list(order)
         self.worldstate_subview_order_changed.emit(list(order))
+
+    def _on_worldstate_invasions_section_order_changed(self, order: list) -> None:
+        self._settings.worldstate_invasions_section_order = list(order)
+        self.worldstate_invasions_section_order_changed.emit(list(order))
+
+    def _on_worldstate_nightwave_section_order_changed(self, order: list) -> None:
+        self._settings.worldstate_nightwave_section_order = list(order)
+        self.worldstate_nightwave_section_order_changed.emit(list(order))
+
+    def _on_worldstate_bounty_syndicate_order_changed(self, order: list) -> None:
+        self._settings.worldstate_bounty_syndicate_order = list(order)
+        self.worldstate_bounty_syndicate_order_changed.emit(list(order))
+
+    def _on_worldstate_fissure_node_prefs_changed(self, favorites: list, disliked: list) -> None:
+        self._settings.fissure_favorite_nodes = list(favorites)
+        self._settings.fissure_disliked_nodes = list(disliked)
+        self.worldstate_fissure_node_prefs_changed.emit(list(favorites), list(disliked))
 
     def _on_main_tab_changed(self, index: int) -> None:
         cur_w = self._main_tabs.widget(int(index)) if hasattr(self, "_main_tabs") else None
@@ -3051,6 +3114,18 @@ class RivenControlPanel(QWidget):
         enabled = bool(checked)
         self._settings.squad_popup_enabled = enabled
         self.squad_popup_changed.emit(enabled)
+
+    def _on_arb_fav_popup_toggled(self, checked: bool) -> None:
+        enabled = bool(checked)
+        self._settings.arbitration_fav_popup_enabled = enabled
+        if hasattr(self, "_arbitration_tab"):
+            self._arbitration_tab.set_fav_popup_enabled(enabled)
+        self.arbitration_fav_popup_changed.emit(enabled)
+
+    def _on_arbitration_favorite_nodes_changed(self, nodes: list) -> None:
+        cleaned = [str(x).strip() for x in (nodes or []) if str(x).strip()]
+        self._settings.arbitration_favorite_nodes = cleaned
+        self.arbitration_favorite_nodes_changed.emit(list(cleaned))
 
     def _on_wm_ign_editing_finished(self) -> None:
         cleaned = self._inp_wm_ign.text().strip()

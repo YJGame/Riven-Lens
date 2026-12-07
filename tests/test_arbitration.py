@@ -235,6 +235,100 @@ class TestArbitrationTabUI(unittest.TestCase):
             fetch_arbitration_schedule(fetcher=_boom, lang="zh_CN")
         self.assertIn("仲裁排期源", str(ctx.exception))
 
+    def test_favorite_nodes_context_menu_star_and_popup_alert_toggle(self) -> None:
+        from PyQt6.QtWidgets import QLabel
+        from src.arbitration_tab import ArbitrationTabWidget
+        from src.control_panel import RivenControlPanel
+        from src.settings_manager import UserSettings, load_user_settings, save_user_settings
+
+        app = _ensure_qapp()
+        self.assertIsNotNone(app)
+        base_epoch = 1775692800  # exact hour boundary
+        now_active = datetime.fromtimestamp(base_epoch + 600, tz=timezone.utc)
+        raw_txt = "\n".join(
+            [
+                f"{base_epoch},SolNode106",          # Active slot (Casta / Ceres)
+                f"{base_epoch + 3600},SolNode209",   # Next slot (+1h)
+                f"{base_epoch + 7200},SolNode195",   # +2h
+            ]
+        )
+        from src.arbitration_client import ArbitrationSchedule
+
+        slots = parse_arbys_text(raw_txt)
+        sched = ArbitrationSchedule(
+            slots=slots,
+            fetched_at_utc=now_active,
+            clock_offset_sec=0.0,
+            server_time_verified=True,
+            from_cache=False,
+        )
+
+        tab = ArbitrationTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        fav_events = []
+        alert_events = []
+        tab.favorite_nodes_changed.connect(lambda nodes: fav_events.append(list(nodes)))
+        tab.favorite_arbitration_alert.connect(lambda t, d, b: alert_events.append((t, d, b)))
+        tab.set_schedule(sched, now_utc=now_active)
+
+        # 1. Context menu builds `★ 设为喜爱地图`, toggles favorite, renders golden `★`
+        menu_add = tab._build_arb_context_menu("SolNode106")
+        add_texts = [a.text() for a in menu_add.actions()]
+        self.assertTrue(any("设为喜爱地图" in t for t in add_texts))
+
+        tab.toggle_favorite_node("SolNode106")
+        self.assertTrue(tab.is_favorite_node("SolNode106"))
+        self.assertEqual(fav_events[-1], ["SolNode106"])
+        stars = [l for l in tab.findChildren(QLabel) if l.objectName() == "ArbFavStar"]
+        self.assertGreaterEqual(len(stars), 1)
+        self.assertEqual(stars[0].text(), "★")
+
+        menu_rem = tab._build_arb_context_menu("SolNode106")
+        rem_texts = [a.text() for a in menu_rem.actions()]
+        self.assertTrue(any("取消喜爱" in t for t in rem_texts))
+
+        # 2. Popup alert switch OFF -> zero alerts; turn ON -> fires exactly once per rotation slot
+        self.assertEqual(len(alert_events), 0)
+        tab.set_fav_popup_enabled(True)
+        self.assertEqual(len(alert_events), 1)
+        self.assertIn("★", alert_events[0][0])
+        self.assertIn("喜爱仲裁已开始", alert_events[0][2])
+
+        # Re-checking inside same rotation must NOT duplicate popup
+        self.assertFalse(tab.check_favorite_arbitration_alert(now_utc=now_active))
+        self.assertEqual(len(alert_events), 1)
+
+        # 3. Upcoming favorite starting within 5 minutes triggers "soon" alert once
+        tab.toggle_favorite_node("SolNode209")
+        near_next = datetime.fromtimestamp(base_epoch + 3400, tz=timezone.utc)  # 200s before SolNode209
+        tab.set_schedule(sched, now_utc=near_next)
+        self.assertEqual(len(alert_events), 2)
+        self.assertIn("喜爱仲裁即将开始", alert_events[1][2])
+        self.assertFalse(tab.check_favorite_arbitration_alert(now_utc=near_next))
+        self.assertEqual(len(alert_events), 2)
+        tab.shutdown()
+
+        # 4. ControlPanel checkbox & settings persistence round-trip
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = Path(td) / "user_settings.json"
+            s = UserSettings(arbitration_favorite_nodes=["SolNode106"], arbitration_fav_popup_enabled=False)
+            panel = RivenControlPanel(s, initial_ui_lang="zh_CN")
+            panel._worldstate_tab._auto_fetch = False
+            panel._arbitration_tab._auto_fetch = False
+            panel._my_orders_tab._auto_fetch = False
+            self.assertIn("喜爱仲裁到来时弹窗提醒", panel._chk_arb_fav_popup.text())
+            self.assertFalse(panel._chk_arb_fav_popup.isChecked())
+
+            panel._chk_arb_fav_popup.setChecked(True)
+            self.assertTrue(panel._settings.arbitration_fav_popup_enabled)
+            self.assertTrue(panel._arbitration_tab.fav_popup_enabled)
+
+            save_user_settings(panel._settings, cfg_path)
+            reloaded = load_user_settings(cfg_path)
+            self.assertEqual(reloaded.arbitration_favorite_nodes, ["SolNode106"])
+            self.assertTrue(reloaded.arbitration_fav_popup_enabled)
+            panel.shutdown()
+            panel.close()
+
 
 if __name__ == "__main__":
     unittest.main()

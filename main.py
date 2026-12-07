@@ -2038,6 +2038,22 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         ee_log_watcher.set_squad_enabled(settings.squad_popup_enabled)
         _debug_log(f"EE.log squad/dojo notification updated & saved: {settings.squad_popup_enabled}")
 
+    def handle_arbitration_fav_popup_changed(enabled: bool) -> None:
+        settings.arbitration_fav_popup_enabled = bool(enabled)
+        save_user_settings(settings)
+        _debug_log(f"Favorite Arbitration popup alert updated & saved: {settings.arbitration_fav_popup_enabled}")
+
+    def handle_arbitration_favorite_nodes_changed(nodes: list) -> None:
+        settings.arbitration_favorite_nodes = [str(x).strip() for x in (nodes or []) if str(x).strip()]
+        _schedule_settings_save()
+        _debug_log(f"Favorite Arbitration nodes queued: {len(settings.arbitration_favorite_nodes)}")
+
+    def handle_arbitration_fav_alert_triggered(title: str, detail: str, badge_text: str) -> None:
+        if not settings.arbitration_fav_popup_enabled:
+            return
+        whisper_popup.show_arbitration_alert(title, detail, badge_text=badge_text)
+        _debug_log(f"Favorite Arbitration popup alert shown: {title} | {detail}")
+
     def handle_wm_ign_changed(ign: str) -> None:
         cleaned = str(ign or "").strip()
         settings.wm_ign = cleaned
@@ -2358,6 +2374,30 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _schedule_settings_save()
         _debug_log(f"Worldstate sub-tab order queued: {settings.worldstate_subview_order}")
 
+    def handle_worldstate_invasions_section_order_changed(order: list) -> None:
+        settings.worldstate_invasions_section_order = [str(x).strip() for x in (order or []) if str(x).strip()]
+        _schedule_settings_save()
+        _debug_log(f"Worldstate invasions section order queued: {settings.worldstate_invasions_section_order}")
+
+    def handle_worldstate_nightwave_section_order_changed(order: list) -> None:
+        settings.worldstate_nightwave_section_order = [str(x).strip() for x in (order or []) if str(x).strip()]
+        _schedule_settings_save()
+        _debug_log(f"Worldstate nightwave section order queued: {settings.worldstate_nightwave_section_order}")
+
+    def handle_worldstate_bounty_syndicate_order_changed(order: list) -> None:
+        settings.worldstate_bounty_syndicate_order = [str(x).strip() for x in (order or []) if str(x).strip()]
+        _schedule_settings_save()
+        _debug_log(f"Worldstate bounty syndicate order queued: {settings.worldstate_bounty_syndicate_order}")
+
+    def handle_worldstate_fissure_node_prefs_changed(favorites: list, disliked: list) -> None:
+        settings.fissure_favorite_nodes = [str(x).strip() for x in (favorites or []) if str(x).strip()]
+        settings.fissure_disliked_nodes = [str(x).strip() for x in (disliked or []) if str(x).strip()]
+        _schedule_settings_save()
+        _debug_log(
+            f"Worldstate fissure node prefs queued: fav={len(settings.fissure_favorite_nodes)}, "
+            f"disliked={len(settings.fissure_disliked_nodes)}"
+        )
+
     def handle_worldstate_tray_alert(title: str, body: str) -> None:
         if state["tray"] is not None:
             state["tray"].show_message(title, body, duration_ms=5000)
@@ -2646,6 +2686,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.ee_log_path_changed.connect(handle_ee_log_path_changed)
     control_panel.whisper_popup_changed.connect(handle_whisper_popup_changed)
     control_panel.squad_popup_changed.connect(handle_squad_popup_changed)
+    control_panel.arbitration_fav_popup_changed.connect(handle_arbitration_fav_popup_changed)
+    control_panel.arbitration_favorite_nodes_changed.connect(handle_arbitration_favorite_nodes_changed)
+    control_panel.arbitration_fav_alert_triggered.connect(handle_arbitration_fav_alert_triggered)
     control_panel.wm_ign_changed.connect(handle_wm_ign_changed)
     control_panel.whisper_test_requested.connect(handle_whisper_test)
     ee_log_watcher.relic_screen_triggered.connect(handle_ee_log_relic_triggered)
@@ -2740,6 +2783,18 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.worldstate_prefs_changed.connect(handle_worldstate_prefs_changed)
     control_panel.worldstate_state_changed.connect(handle_worldstate_state_changed)
     control_panel.worldstate_subview_order_changed.connect(handle_worldstate_subview_order_changed)
+    control_panel.worldstate_invasions_section_order_changed.connect(
+        handle_worldstate_invasions_section_order_changed
+    )
+    control_panel.worldstate_nightwave_section_order_changed.connect(
+        handle_worldstate_nightwave_section_order_changed
+    )
+    control_panel.worldstate_bounty_syndicate_order_changed.connect(
+        handle_worldstate_bounty_syndicate_order_changed
+    )
+    control_panel.worldstate_fissure_node_prefs_changed.connect(
+        handle_worldstate_fissure_node_prefs_changed
+    )
     control_panel.main_tab_order_changed.connect(handle_main_tab_order_changed)
     control_panel.worldstate_tray_alert_requested.connect(handle_worldstate_tray_alert)
     control_panel.panel_closed.connect(handle_panel_closed)

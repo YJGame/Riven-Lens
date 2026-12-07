@@ -14,17 +14,19 @@ from __future__ import annotations
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QPoint, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -54,6 +56,8 @@ from src.worldstate_client import format_countdown
 from src.worldstate_tab import FactionIconWidget
 
 REFRESH_COOLDOWN_SEC = 10
+FAV_ALERT_SOON_WINDOW_SEC = 300  # Notify 5 minutes before a favorite Arbitration starts
+BG_FAV_ALERT_INTERVAL_MS = 60_000  # Lightweight 60s local schedule check when popup alert is ON
 
 
 def _is_zh(lang: str) -> bool:
@@ -121,6 +125,9 @@ class ArbitrationFetchWorker(QThread):
 class ArbitrationTabWidget(QWidget):
     """Interactive Arbitration schedule & S/A/B/C/D efficiency viewer tab."""
 
+    favorite_nodes_changed = pyqtSignal(list)
+    favorite_arbitration_alert = pyqtSignal(str, str, str)  # (title, detail, badge_text)
+
     def __init__(
         self,
         initial_lang: str = "zh_CN",
@@ -130,6 +137,8 @@ class ArbitrationTabWidget(QWidget):
         cache_path: Optional[str | Path] = None,
         fetcher: Optional[Callable[[str, int], Tuple[str, Optional[datetime]]]] = None,
         auto_fetch: bool = True,
+        initial_favorite_nodes: Optional[List[str]] = None,
+        fav_popup_enabled: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -139,6 +148,11 @@ class ArbitrationTabWidget(QWidget):
         self._cache_path = cache_path
         self._fetcher = fetcher
         self._auto_fetch = bool(auto_fetch)
+        self._favorite_nodes: Set[str] = {
+            str(x).strip() for x in (initial_favorite_nodes or []) if str(x).strip()
+        }
+        self._fav_popup_enabled: bool = bool(fav_popup_enabled)
+        self._notified_fav_slots: Set[Tuple[int, str, str]] = set()
 
         self._schedule: Optional[ArbitrationSchedule] = None
         self._window: Optional[ArbitrationWindow] = None
@@ -163,10 +177,15 @@ class ArbitrationTabWidget(QWidget):
         self._cooldown_timer.setInterval(1000)
         self._cooldown_timer.timeout.connect(self._on_cooldown_tick)
 
+        self._bg_fav_alert_timer = QTimer(self)
+        self._bg_fav_alert_timer.setInterval(BG_FAV_ALERT_INTERVAL_MS)
+        self._bg_fav_alert_timer.timeout.connect(self._on_bg_fav_alert_tick)
+
         self._build_ui()
         self._apply_theme()
         self._retranslate_chrome()
         self._render_body()
+        self._sync_bg_fav_alert_timer()
 
     # ---- Public API ----
 
@@ -181,6 +200,137 @@ class ArbitrationTabWidget(QWidget):
     @property
     def current_window(self) -> Optional[ArbitrationWindow]:
         return self._window
+
+    @property
+    def favorite_nodes(self) -> List[str]:
+        return sorted(self._favorite_nodes)
+
+    @property
+    def fav_popup_enabled(self) -> bool:
+        return self._fav_popup_enabled
+
+    def is_favorite_node(self, node_code: str) -> bool:
+        key = str(node_code or "").strip()
+        return bool(key and key in self._favorite_nodes)
+
+    def set_favorite_nodes(self, nodes: Optional[List[str]], *, emit_change: bool = False) -> None:
+        cleaned = {str(x).strip() for x in (nodes or []) if str(x).strip()}
+        if cleaned == self._favorite_nodes:
+            self._sync_bg_fav_alert_timer()
+            return
+        self._favorite_nodes = cleaned
+        self._sync_bg_fav_alert_timer()
+        self._render_body()
+        if emit_change:
+            self.favorite_nodes_changed.emit(sorted(self._favorite_nodes))
+
+    def toggle_favorite_node(self, node_code: str) -> None:
+        key = str(node_code or "").strip()
+        if not key:
+            return
+        if key in self._favorite_nodes:
+            self._favorite_nodes.discard(key)
+        else:
+            self._favorite_nodes.add(key)
+        self._sync_bg_fav_alert_timer()
+        self._render_body()
+        self.favorite_nodes_changed.emit(sorted(self._favorite_nodes))
+        if key in self._favorite_nodes:
+            self.check_favorite_arbitration_alert()
+
+    def set_fav_popup_enabled(self, enabled: bool) -> None:
+        flag = bool(enabled)
+        self._fav_popup_enabled = flag
+        self._sync_bg_fav_alert_timer()
+        if flag:
+            self._ensure_schedule_for_bg_alert()
+            self.check_favorite_arbitration_alert()
+
+    def _sync_bg_fav_alert_timer(self) -> None:
+        if self._fav_popup_enabled and self._favorite_nodes:
+            if not self._bg_fav_alert_timer.isActive():
+                self._bg_fav_alert_timer.start()
+        else:
+            if self._bg_fav_alert_timer.isActive():
+                self._bg_fav_alert_timer.stop()
+
+    def _ensure_schedule_for_bg_alert(self) -> None:
+        if self._schedule is None:
+            cached = load_cached_arbitration(cache_path=self._cache_path)
+            if cached is not None:
+                self._schedule = cached
+                self._window = resolve_arbitration_window(cached, upcoming_hours=self._upcoming_hours)
+            elif self._auto_fetch and not self._is_fetching:
+                self.refresh_now(force=True)
+
+    def _on_bg_fav_alert_tick(self) -> None:
+        if not (self._fav_popup_enabled and self._favorite_nodes):
+            return
+        self._ensure_schedule_for_bg_alert()
+        if self._schedule is None:
+            return
+        now_utc = datetime.now(tz=timezone.utc)
+        self._window = resolve_arbitration_window(
+            self._schedule,
+            now_utc=now_utc,
+            upcoming_hours=self._upcoming_hours,
+        )
+        self.check_favorite_arbitration_alert(now_utc=now_utc)
+
+    def check_favorite_arbitration_alert(self, now_utc: Optional[datetime] = None) -> bool:
+        """Check if current or soon-to-start Arbitration is a favorite node; emit alert once per slot."""
+        if not self._fav_popup_enabled or not self._favorite_nodes or self._window is None:
+            return False
+        w = self._window
+        lang = self._lang
+        ref_now = now_utc or datetime.now(tz=timezone.utc)
+        aligned_now = ref_now + timedelta(seconds=w.clock_offset_sec)
+
+        # 1. Currently active favorite Arbitration
+        cur = w.current
+        if cur is not None and cur.node_code in self._favorite_nodes:
+            cur_epoch = int(cur.start_utc.timestamp())
+            dedup_key = (cur_epoch, cur.node_code, "active")
+            if dedup_key not in self._notified_fav_slots:
+                self._notified_fav_slots.add(dedup_key)
+                self._prune_notified_fav_slots(cur_epoch)
+                title = f"★ {cur.meta.display_node(lang)} · {cur.meta.display_mission(lang)}"
+                rem = format_countdown(cur.end_utc, now=aligned_now, lang=lang)
+                detail = _t(
+                    lang,
+                    f"{cur.tier} 级 · {cur.meta.display_faction(lang)} · 剩余 {rem}",
+                    f"Tier {cur.tier} · {cur.meta.display_faction(lang)} · {rem} left",
+                )
+                badge = _t(lang, "★ 喜爱仲裁已开始", "★ Favorite Arbitration Live")
+                self.favorite_arbitration_alert.emit(title, detail, badge)
+                return True
+
+        # 2. Upcoming favorite Arbitration starting within FAV_ALERT_SOON_WINDOW_SEC (5 min)
+        for ent in w.upcoming:
+            rem_sec = (ent.start_utc - aligned_now).total_seconds()
+            if rem_sec > FAV_ALERT_SOON_WINDOW_SEC:
+                break
+            if rem_sec > 0 and ent.node_code in self._favorite_nodes:
+                ent_epoch = int(ent.start_utc.timestamp())
+                dedup_key = (ent_epoch, ent.node_code, "soon")
+                if dedup_key not in self._notified_fav_slots:
+                    self._notified_fav_slots.add(dedup_key)
+                    self._prune_notified_fav_slots(ent_epoch)
+                    title = f"★ {ent.meta.display_node(lang)} · {ent.meta.display_mission(lang)}"
+                    rem = format_countdown(ent.start_utc, now=aligned_now, lang=lang)
+                    detail = _t(
+                        lang,
+                        f"{ent.tier} 级 · {ent.meta.display_faction(lang)} · 将在 {rem} 后开始",
+                        f"Tier {ent.tier} · {ent.meta.display_faction(lang)} · starts in {rem}",
+                    )
+                    badge = _t(lang, "★ 喜爱仲裁即将开始", "★ Favorite Arbitration Soon")
+                    self.favorite_arbitration_alert.emit(title, detail, badge)
+                    return True
+        return False
+
+    def _prune_notified_fav_slots(self, ref_epoch: int) -> None:
+        cutoff = int(ref_epoch) - 24 * 3600
+        self._notified_fav_slots = {k for k in self._notified_fav_slots if k[0] >= cutoff}
 
     def _fpx(self, base_px: int) -> int:
         return scale_ui_font_px(base_px, self._font_px)
@@ -221,6 +371,7 @@ class ArbitrationTabWidget(QWidget):
         )
         self._update_status_bar()
         self._render_body()
+        self.check_favorite_arbitration_alert(now_utc=now_utc)
 
     def set_tier_filter(self, filter_key: str) -> None:
         if filter_key not in ("all", "SA", "S", "A", "B", "C", "D"):
@@ -270,6 +421,8 @@ class ArbitrationTabWidget(QWidget):
         self.deactivate_tab()
         if self._cooldown_timer.isActive():
             self._cooldown_timer.stop()
+        if self._bg_fav_alert_timer.isActive():
+            self._bg_fav_alert_timer.stop()
         self._spinner.stop()
         for w in list(self._active_workers):
             try:
@@ -595,6 +748,7 @@ class ArbitrationTabWidget(QWidget):
         self._cooldown_timer.start()
         self._update_status_bar()
         self._render_body()
+        self.check_favorite_arbitration_alert()
 
     def _on_fetch_failed(self, err_msg: str) -> None:
         self._is_fetching = False
@@ -638,6 +792,7 @@ class ArbitrationTabWidget(QWidget):
             )
             self._update_status_bar()
             self._render_body()
+            self.check_favorite_arbitration_alert(now_utc=now_utc)
             return
 
         alive: List[Tuple[QLabel, datetime, str, str]] = []
@@ -722,6 +877,70 @@ class ArbitrationTabWidget(QWidget):
         self._countdown_entries.append((lbl, target_utc, zh_prefix, en_prefix))
         return lbl
 
+    def _make_fav_star_label(self) -> QLabel:
+        star = QLabel("★")
+        star.setObjectName("ArbFavStar")
+        star.setToolTip(_t(self._lang, "已设为喜爱仲裁地图（右键可取消）", "Favorite Arbitration node (right-click to remove)"))
+        star.setStyleSheet(
+            f"QLabel#ArbFavStar {{ color: #FBBF24; font-size: {self._fpx(14)}px; font-weight: bold; "
+            f"background: transparent; border: none; padding: 0 2px 0 0; }}"
+        )
+        star.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        return star
+
+    def _build_arb_context_menu(self, node_code: str, display_name: str = "") -> QMenu:
+        """Build dark-themed right-click context menu for an Arbitration node card."""
+        lang = self._lang
+        c = self._theme_colors
+        bg = c.get("bg", "#120C20")
+        border = c.get("border", "#A876FF")
+        text = c.get("text", "#F3ECFF")
+        menu_bg = self._blend_hex(bg, "#FFFFFF", 0.06)
+        hover_bg = self._blend_hex(bg, border, 0.28)
+        border_col = self._blend_hex(bg, border, 0.50)
+
+        menu = QMenu(self)
+        menu.setObjectName("ArbNodeContextMenu")
+        menu.setStyleSheet(
+            f"""
+            QMenu {{
+                background-color: {menu_bg};
+                color: {text};
+                border: 1px solid {border_col};
+                border-radius: 6px;
+                padding: 4px;
+                font-size: {self._fpx(12)}px;
+            }}
+            QMenu::item {{
+                padding: 6px 14px;
+                border-radius: 4px;
+            }}
+            QMenu::item:selected {{
+                background-color: {hover_bg};
+                color: {text};
+            }}
+            """
+        )
+
+        is_fav = self.is_favorite_node(node_code)
+        act_fav = menu.addAction(
+            _t(lang, "☆ 取消喜爱", "☆ Remove Favorite")
+            if is_fav
+            else _t(lang, "★ 设为喜爱地图", "★ Set as Favorite Map")
+        )
+        act_fav.setData("toggle_favorite")
+        act_fav.triggered.connect(lambda _c=False, nc=node_code: self.toggle_favorite_node(nc))
+        return menu
+
+    def _bind_arb_context_menu(self, widget: QWidget, node_code: str, display_name: str = "") -> None:
+        widget.setProperty("arb_node_code", node_code)
+        widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        widget.customContextMenuRequested.connect(
+            lambda pos, w=widget, nc=node_code, dn=display_name: self._build_arb_context_menu(nc, dn).exec(
+                w.mapToGlobal(pos)
+            )
+        )
+
     def _toggle_legend(self) -> None:
         self._legend_expanded = not self._legend_expanded
         self._render_body()
@@ -787,6 +1006,8 @@ class ArbitrationTabWidget(QWidget):
 
             top_row = QHBoxLayout()
             top_row.setSpacing(8)
+            if self.is_favorite_node(cur.node_code):
+                top_row.addWidget(self._make_fav_star_label())
             top_row.addWidget(self._make_tier_badge(cur.tier, full_label=True))
             if cur.meta.faction:
                 top_row.addWidget(FactionIconWidget(cur.meta.faction, lang=lang, size_px=22))
@@ -844,6 +1065,7 @@ class ArbitrationTabWidget(QWidget):
             )
             self._current_progress_bar = pbar
             h_lay.addWidget(pbar)
+            self._bind_arb_context_menu(hero, cur.node_code, cur.meta.display_node(lang))
             self._body_lay.addWidget(hero)
         else:
             empty_c = QFrame()
@@ -873,6 +1095,8 @@ class ArbitrationTabWidget(QWidget):
             s_lay = QHBoxLayout(s_card)
             s_lay.setContentsMargins(12, 8, 12, 8)
             s_lay.setSpacing(8)
+            if self.is_favorite_node(ns.node_code):
+                s_lay.addWidget(self._make_fav_star_label())
             s_lay.addWidget(self._make_badge(_t(lang, "★ 下个 S 级神图", "★ Next S-Tier"), "#D97706", "#FFFFFF"))
             if ns.meta.faction:
                 s_lay.addWidget(FactionIconWidget(ns.meta.faction, lang=lang, size_px=18))
@@ -891,6 +1115,7 @@ class ArbitrationTabWidget(QWidget):
                     en_prefix="in ",
                 )
             )
+            self._bind_arb_context_menu(s_card, ns.node_code, ns.meta.display_node(lang))
             self._body_lay.addWidget(s_card)
 
         # 3. Upcoming Schedule Header + S/A/B/C/D Filter Pills + 24h/48h Toggle
@@ -950,6 +1175,8 @@ class ArbitrationTabWidget(QWidget):
                 rl.setContentsMargins(12, 8, 12, 8)
                 rl.setSpacing(8)
 
+                if self.is_favorite_node(ent.node_code):
+                    rl.addWidget(self._make_fav_star_label())
                 rl.addWidget(self._make_tier_badge(ent.tier, full_label=False))
                 if ent.meta.faction:
                     rl.addWidget(FactionIconWidget(ent.meta.faction, lang=lang, size_px=18))
@@ -976,6 +1203,7 @@ class ArbitrationTabWidget(QWidget):
                         en_prefix="",
                     )
                 )
+                self._bind_arb_context_menu(row_card, ent.node_code, ent.meta.display_node(lang))
                 self._body_lay.addWidget(row_card)
         else:
             empty_u = QFrame()

@@ -408,12 +408,36 @@ EVENT_DESC_ZH: Dict[str, str] = {
     "tenno united alert": "Tenno 集结警报",
     "tactical alert": "战术警报",
     "thermia fractures": "热美亚裂缝",
+    "seal fractures across the orb vallis": "封闭奥布山谷的热美亚裂缝",
+    "seal thermia fractures": "封闭热美亚裂缝",
     "ghoul purge": "尸鬼净化",
+    "eliminate the ghoul threat": "清除夜灵平野的尸鬼威胁",
+    "eliminating the ghoul threat": "清除夜灵平野的尸鬼威胁",
     "balor fomorian": "巨人战舰威胁",
+    "fomorian sabotage": "破坏巨人战舰",
+    "destroy the balor fomorian": "摧毁巨人战舰",
     "razorback armada": "利刃豺狼舰队",
+    "destroy the razorback armada": "摧毁利刃豺狼舰队",
     "plague star": "瘟疫之星",
+    "operation: plague star": "行动代号：瘟疫之星",
     "belly of the beast": "野兽之腹",
+    "operation: belly of the beast": "行动代号：野兽之腹",
     "gargoyle's cry": "石像鬼的哭嚎",
+    "operation: gargoyle's cry": "行动代号：石像鬼的哭嚎",
+    "dog days": "三伏天",
+    "star days": "星日活动",
+    "nights of naberus": "纳贝流士之夜",
+    "tennobaum": "Tenno 圣诞季",
+    "jade shadows": "碧玉之影",
+    "scarlet spear": "猩红之矛",
+    "orphix venom": "奥影之毒",
+    "eight claw": "八爪行动",
+    "operation: eight claw": "行动代号：八爪行动",
+    "help clem": "协助 Clem",
+    "weekly ayatan treasure hunt": "每周阿耶檀识宝物狩猎",
+    "defend the relay": "保卫中继站",
+    "anniversary alert": "周年庆典警报",
+    "warframe anniversary": "Warframe 周年庆典",
 }
 
 BOUNTY_JOB_ZH: Dict[str, str] = {
@@ -472,17 +496,52 @@ BOUNTY_JOB_ZH: Dict[str, str] = {
     "courier ambush": "伏击信使",
 }
 
+DAMAGE_ELEMENT_ZH: Dict[str, str] = {
+    "electricity": "电击",
+    "electric": "电击",
+    "heat": "火焰",
+    "fire": "火焰",
+    "cold": "冰冻",
+    "freeze": "冰冻",
+    "ice": "冰冻",
+    "toxin": "毒素",
+    "poison": "毒素",
+    "blast": "爆炸",
+    "corrosive": "腐蚀",
+    "gas": "毒气",
+    "magnetic": "磁力",
+    "radiation": "辐射",
+    "viral": "病毒",
+    "impact": "冲击",
+    "puncture": "穿刺",
+    "slash": "切割",
+    "void": "虚空",
+    "tau": "陶",
+    "true": "真实",
+}
+
+NIGHTWAVE_UNIQUE_ZH: Dict[str, Tuple[str, str]] = {
+    "seasonweeklyhardhighground": ("制高点", "在高于敌人的位置上击杀 100 名敌人"),
+    "seasonweeklyhardelementarymydear": ("基础元素", "使用指定元素伤害完成本周精英挑战"),
+    "seasonweeklyshotgunoffense": ("霰弹攻势", "使用霰弹枪击杀 150 名敌人"),
+    "seasonweeklybeastslayer": ("野兽猎手", "完成本周赛季野兽击杀挑战"),
+}
+
 NIGHTWAVE_TITLE_ZH: Dict[str, str] = {
     "builder's touch": "工匠之触",
     "antiquarian": "古董收藏家",
     "jailer": "狱卒",
+    "season weekly hard high ground": "制高点",
+    "high ground": "制高点",
     "season weekly hard elementary my dear": "赛季精英 · 元素精通",
     "season weekly shotgun offense": "赛季每周 · 霰弹攻势",
     "thrill rider": "刺激骑手",
     "topping off the tank": "加满油箱",
     "mission complete": "任务完成",
     "eximus eliminator": "卓越者终结者",
+    "eximus executioner": "卓越者处决者",
     "not a warning shot": "绝非警告射击",
+    "warning shot": "警告射击",
     "good friend": "挚友相助",
     "survival": "生存大师",
     "elite explorer": "精英探索者",
@@ -556,6 +615,40 @@ NIGHTWAVE_TITLE_ZH: Dict[str, str] = {
     "magnetic": "磁力风暴",
     "radiation": "辐射扩散",
     "viral": "病毒侵蚀",
+    "air it out": "空降支援",
+    "trampoline": "蹦床",
+    "agent": "特工",
+    "animator": "塑像组装师",
+    "attractive": "磁力吸引",
+    "communicator": "沟通者",
+    "day trader": "日间交易员",
+    "deep freeze": "深度冻结",
+    "doppelganger": "替身魅影",
+    "energizing": "能量充沛",
+    "everything old is new again": "推陈出新",
+    "expressive": "表情达人",
+    "flyer": "空中飞人",
+    "force multiplier": "力量倍增",
+    "glider": "滑翔者",
+    "graffiti": "涂鸦艺术",
+    "hacking": "黑客入侵",
+    "hand of the king": "王者之手",
+    "heavy gunner": "重型炮手",
+    "impersonator": "模仿者",
+    "into the void": "深入虚空",
+    "just visiting": "顺路拜访",
+    "no mercy": "毫不留情",
+    "pick a side": "选边站队",
+    "researcher": "研究员",
+    "sharing is caring": "乐于分享",
+    "shiny": "闪闪发光",
+    "socket": "镶嵌星星",
+    "sound sleeper": "沉睡者",
+    "the path less traveled": "钢铁之路",
+    "walk in the park": "轻松漫步",
+    "weak point": "弱点打击",
+    "white hat": "白帽黑客",
+    "zero gravity": "零重力",
 }
 
 NIGHTWAVE_DESC_EXACT_ZH: Dict[str, str] = {
@@ -563,11 +656,31 @@ NIGHTWAVE_DESC_EXACT_ZH: Dict[str, str] = {
     "help clem with his weekly mission": "协助 Clem 完成他的每周任务",
     "successfully defend an excavator without allowing it to run out of power": "成功保护一台挖掘机且全程不断电",
     "kill 20 enemies while riding a k-drive, kaithe, velocipod or merulina.": "骑乘 K 式悬浮板、凯骏、迅敏节虫或浪漪珊瑚击杀 20 名敌人",
+    "kill 20 enemies while riding a k-drive, kaithe, velocipod or merulina": "骑乘 K 式悬浮板、凯骏、迅敏节虫或浪漪珊瑚击杀 20 名敌人",
     "open one of each era/tier of relic (lith, meso, neo, axi)": "开启古纪、前纪、中纪、后纪遗物各 1 个",
     "suspend 5 or more enemies in the air at once with a heavy slam melee attack": "使用近战重击震地攻击一次性将 5 名及以上敌人浮空",
+    "[ph] season weekly hard high ground desc": "在高于敌人的位置上击杀 100 名敌人",
     "[ph] season weekly beast slayer desc": "完成本周赛季野兽击杀挑战",
     "[ph] season weekly hard elementary my dear desc": "使用指定元素伤害完成本周精英挑战",
-    "[ph] season weekly shotgun offense desc": "使用霰弹枪击杀敌人完成本周挑战",
+    "[ph] season weekly shotgun offense desc": "使用霰弹枪击杀 150 名敌人",
+    "complete 5 nightmare missions of any type": "完成 5 项任意类型的噩梦任务",
+    "complete 5 nightmare missions of any type.": "完成 5 项任意类型的噩梦任务",
+    "polarize a weapon, companion, or warframe (not in simulacrum).": "极化任意武器、同伴或战甲（幻影装置内除外）",
+    "polarize a weapon, companion, or warframe (not in simulacrum)": "极化任意武器、同伴或战甲（幻影装置内除外）",
+    "deploy an air support charge in a mission": "在任务中部署一次空中支援呼叫器",
+    "deploy an air support charge in a mission.": "在任务中部署一次空中支援呼叫器",
+    "bullet jump 150 times": "进行 150 次旋身飞跃",
+    "bullet jump 150 times.": "进行 150 次旋身飞跃",
+    "play 1 emote": "使用 1 次表情动作",
+    "place 1 glyph while in a mission": "在任务中放置 1 个浮印",
+    "deploy a specter": "部署 1 个魅影",
+    "donate to the leverian": "向 Leverian 博物馆捐款",
+    "visit a featured dojo": "参观精选道场",
+    "gild 1 modular item": "镀金 1 件模块化物品",
+    "kill or capture an eidolon hydrolyst": "击杀或捕获 1 只夜灵水力使",
+    "kill the profit-taker": "击杀利润收割者",
+    "complete an archon hunt": "完成 1 次执刑官猎杀",
+    "complete a sortie": "完成 1 次每日突击",
 }
 
 _ROMAN_SUFFIX_RE = re.compile(r"^(.+?)\s+([IVXLC]+)$")
@@ -633,10 +746,19 @@ ITEM_EXACT_ZH: Dict[str, str] = {
     "stance forma blueprint": "架式福马蓝图",
     "forma blueprint": "福马蓝图",
     "forma": "福马",
+    "exilus adapter": "战甲特殊功能器",
+    "exilus adapter blueprint": "战甲特殊功能器蓝图",
     "exilus warframe adapter": "战甲特殊功能槽连接器",
     "exilus warframe adapter blueprint": "战甲特殊功能槽连接器蓝图",
     "exilus weapon adapter": "武器特殊功能槽连接器",
     "exilus weapon adapter blueprint": "武器特殊功能槽连接器蓝图",
+    # Thermia Fractures (Buried Debts) Event Rewards
+    "buried debts emblem": "雪藏的恩怨徽章",
+    "amalgam shotgun spazz": "并合 霰弹枪弹幕",
+    "amalgam serration": "并合 膛线",
+    "amalgam barrel diffusion": "并合 弹头扩散",
+    "amalgam organ shatter": "并合 肢解",
+    "buried debts sigil": "雪藏的恩怨纹章",
     "omni forma blueprint": "全能福马蓝图",
     "omni forma": "全能福马",
     "archon shard": "执刑官源力石",
@@ -953,9 +1075,10 @@ def localize_item_name(raw: str, lang: str = "zh_CN") -> str:
     txt = (raw or "").strip()
     if not txt or lang not in ("zh_CN", "zh_TW"):
         return txt
-    # Handle compound `+` reward summaries recursively (even with double spaces)
+    # Handle compound `+` reward summaries recursively (even with double spaces), deduplicating in order
     if _PLUS_SPLIT_RE.search(txt):
-        return " + ".join(localize_item_name(part, lang) for part in _PLUS_SPLIT_RE.split(txt))
+        translated_parts = [localize_item_name(part, lang) for part in _PLUS_SPLIT_RE.split(txt)]
+        return " + ".join(dedupe_reward_tokens(translated_parts))
     low = txt.lower()
     if low in ITEM_EXACT_ZH:
         return ITEM_EXACT_ZH[low]
@@ -1030,10 +1153,20 @@ def localize_event_desc(raw: str, lang: str = "zh_CN") -> str:
     low = txt.lower()
     if low in EVENT_DESC_ZH:
         return EVENT_DESC_ZH[low]
-    for k, v in EVENT_DESC_ZH.items():
+    for k in sorted(EVENT_DESC_ZH.keys(), key=len, reverse=True):
         if k in low:
-            return v
+            return EVENT_DESC_ZH[k]
     return txt
+
+
+def is_untranslated_english(text: str) -> bool:
+    """Return True if `text` contains ASCII English words with no CJK characters."""
+    s = (text or "").strip()
+    if not s:
+        return False
+    if re.search(r"[\u4e00-\u9fff]", s):
+        return False
+    return bool(re.search(r"[A-Za-z]{2,}", s))
 
 
 def localize_bounty_job(raw: str, lang: str = "zh_CN") -> str:
@@ -1046,53 +1179,135 @@ def localize_bounty_job(raw: str, lang: str = "zh_CN") -> str:
     return txt
 
 
-def localize_nightwave_title(raw: str, lang: str = "zh_CN") -> str:
+def localize_damage_element(raw: str, lang: str = "zh_CN") -> str:
     txt = (raw or "").strip()
     if not txt or lang not in ("zh_CN", "zh_TW"):
         return txt
-    low = txt.lower()
+    return DAMAGE_ELEMENT_ZH.get(txt.lower(), txt)
+
+
+def _lookup_nightwave_unique(unique_name: str) -> Optional[Tuple[str, str]]:
+    if not unique_name:
+        return None
+    leaf = unique_name.rsplit("/", 1)[-1].strip().lower()
+    leaf_compact = re.sub(r"[^a-z0-9]", "", leaf)
+    return NIGHTWAVE_UNIQUE_ZH.get(leaf_compact)
+
+
+def localize_nightwave_title(raw: str, lang: str = "zh_CN", *, unique_name: str = "") -> str:
+    txt = (raw or "").strip()
+    if lang not in ("zh_CN", "zh_TW"):
+        return txt
+    uq = _lookup_nightwave_unique(unique_name)
+    if uq is not None:
+        return uq[0]
+    if not txt:
+        return txt
+    low = txt.lower().strip()
     if low in NIGHTWAVE_TITLE_ZH:
         return NIGHTWAVE_TITLE_ZH[low]
+    # Also match stripped `[PH]` prefix or compact unique key
+    clean_low = re.sub(r"^\[ph\]\s*", "", low).strip()
+    if clean_low in NIGHTWAVE_TITLE_ZH:
+        return NIGHTWAVE_TITLE_ZH[clean_low]
+    uq_txt = _lookup_nightwave_unique(clean_low)
+    if uq_txt is not None:
+        return uq_txt[0]
     m = _ROMAN_SUFFIX_RE.match(txt)
     if m:
         base_zh = NIGHTWAVE_TITLE_ZH.get(m.group(1).strip().lower())
         if base_zh:
             return f"{base_zh} {m.group(2)}"
+    if low.startswith("season weekly hard "):
+        return "赛季精英周常"
+    if low.startswith("season weekly "):
+        return "赛季周常挑战"
     return txt
 
 
-def localize_nightwave_desc(raw: str, lang: str = "zh_CN") -> str:
+def localize_nightwave_desc(raw: str, lang: str = "zh_CN", *, unique_name: str = "") -> str:
     txt = (raw or "").strip()
-    if not txt or lang not in ("zh_CN", "zh_TW"):
+    if lang not in ("zh_CN", "zh_TW"):
         return txt
-    low = txt.lower()
+    uq = _lookup_nightwave_unique(unique_name)
+    if uq is not None and (not txt or "[ph]" in txt.lower()):
+        return uq[1]
+    if not txt:
+        return txt
+    low = txt.lower().strip()
+    low_nopunct = low.rstrip(".! ")
     if low in NIGHTWAVE_DESC_EXACT_ZH:
         return NIGHTWAVE_DESC_EXACT_ZH[low]
+    if low_nopunct in NIGHTWAVE_DESC_EXACT_ZH:
+        return NIGHTWAVE_DESC_EXACT_ZH[low_nopunct]
+    if uq is not None:
+        return uq[1]
     # Pattern-based translations for common Warframe Nightwave descriptions
+    weapon_slot_zh = {
+        "primary": "主武器",
+        "secondary": "副武器",
+        "melee": "近战武器",
+        "archgun": "空战枪械",
+        "shotgun": "霰弹枪",
+        "rifle": "步枪",
+        "pistol": "手枪",
+        "bow": "弓箭",
+        "sniper": "狙击枪",
+    }
     patterns = (
         (r"^complete\s+any\s+(\d+)\s+missions?\.?$", lambda m: f"完成任意 {m.group(1)} 项任务"),
+        (r"^complete\s+(\d+)\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 项任务"),
         (r"^kill\s+(\d+)\s+eximus\.?$", lambda m: f"击杀 {m.group(1)} 名卓越者"),
         (r"^kill\s+(\d+)\s+enemies\.?$", lambda m: f"击杀 {m.group(1)} 名敌人"),
         (r"^complete\s+(\d+)\s+railjack\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 项航道星舰任务"),
+        (r"^complete\s+(\d+)\s+steel\s+path\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 项钢铁之路任务"),
         (r"^complete\s+a\s+survival\s+mission\s+reaching\s+at\s+least\s+(\d+)\s+minutes?\.?$", lambda m: f"完成至少 {m.group(1)} 分钟的生存任务"),
         (r"^open\s+(\d+)\s+relics?\.?$", lambda m: f"开启 {m.group(1)} 个虚空遗物"),
+        (r"^open\s+(\d+)\s+lockers?\.?$", lambda m: f"打开 {m.group(1)} 个储物柜"),
+        (r"^hack\s+(\d+)\s+consoles?\.?$", lambda m: f"破解 {m.group(1)} 个控制台"),
+        (r"^bullet\s+jump\s+(\d+)\s+times?\.?$", lambda m: f"进行 {m.group(1)} 次旋身飞跃"),
+        (r"^deploy\s+(?:an?|(\d+))\s+air\s+support\s+charges?(?:\s+in\s+a\s+mission)?\.?$", lambda m: f"在任务中部署 {m.group(1) or '1'} 次空中支援呼叫器"),
+        (r"^polarize\s+a\s+weapon,\s*companion,?\s+or\s+warframe(?:\s+(\d+)\s+times?)?.*$", lambda m: f"极化任意武器、同伴或战甲 {m.group(1)} 次（幻影装置内除外）" if m.group(1) else "极化任意武器、同伴或战甲（幻影装置内除外）"),
         (r"^complete\s+(\d+)\s+sorties?\.?$", lambda m: f"完成 {m.group(1)} 次每日突击"),
         (r"^complete\s+(\d+)\s+invasion\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次入侵任务"),
-        (r"^complete\s+(\d+)\s+nightmare\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次噩梦任务"),
+        (r"^complete\s+(\d+)\s+syndicate\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 项集团任务"),
+        (r"^complete\s+(\d+)\s+nightmare\s+missions?(?:\s+of\s+any\s+type)?\.?$", lambda m: f"完成 {m.group(1)} 项任意类型的噩梦任务"),
         (r"^complete\s+(\d+)\s+bounties?.*$", lambda m: f"完成 {m.group(1)} 项赏金任务"),
+        (r"^complete\s+(\d+)\s+different\s+bounties.*$", lambda m: f"完成 {m.group(1)} 项不同的赏金任务"),
         (r"^complete\s+(\d+)\s+spy\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次间谍任务"),
         (r"^complete\s+(\d+)\s+capture\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次捕获任务"),
         (r"^complete\s+(\d+)\s+exterminate\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次歼灭任务"),
         (r"^complete\s+(\d+)\s+sabotage\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次破坏任务"),
         (r"^complete\s+(\d+)\s+assassination\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次刺杀任务"),
         (r"^complete\s+(\d+)\s+rescue\s+missions?\.?$", lambda m: f"完成 {m.group(1)} 次营救任务"),
-        (r"^complete\s+(\d+)\s+different\s+bounties.*$", lambda m: f"完成 {m.group(1)} 项不同的赏金任务"),
-        (r"^kill\s+(\d+)\s+enemies\s+with\s+(.+?)\s+damage\.?$", lambda m: f"使用 {m.group(2)} 伤害击杀 {m.group(1)} 名敌人"),
+        (r"^complete\s+(\d+)\s+waves?\s+of\s+defense\.?$", lambda m: f"完成 {m.group(1)} 波防御任务"),
+        (r"^complete\s+(\d+)\s+zones?\s+of\s+(elite\s+)?sanctuary\s+onslaught\.?$", lambda m: f"完成 {m.group(1)} 个{'精英' if m.group(2) else ''}圣殿突袭区域"),
+        (r"^kill\s+(\d+)\s+enemies\s+with\s+([a-zA-Z]+)\s+damage\.?$", lambda m: f"使用 {localize_damage_element(m.group(2), lang)} 伤害击杀 {m.group(1)} 名敌人"),
+        (r"^kill\s+(\d+)\s+enemies\s+with\s+(?:a\s+|your\s+)?(primary|secondary|melee|archgun|shotgun|rifle|pistol|bow|sniper)(?:\s+weapons?)?\.?$", lambda m: f"使用{weapon_slot_zh.get(m.group(2).lower(), m.group(2))}击杀 {m.group(1)} 名敌人"),
+        (r"^kill\s+(\d+)\s+enemies\s+with\s+headshots?\.?$", lambda m: f"爆头击杀 {m.group(1)} 名敌人"),
+        (r"^kill\s+(\d+)\s+enemies\s+with\s+finishers?\.?$", lambda m: f"使用处决击杀 {m.group(1)} 名敌人"),
+        (r"^kill\s+(\d+)\s+enemies\s+with\s+abilities\.?$", lambda m: f"使用技能击杀 {m.group(1)} 名敌人"),
+        (r"^kill\s+(\d+)\s+enemies\s+with\s+mercy\.?$", lambda m: f"使用怜悯处决击杀 {m.group(1)} 名敌人"),
+        (r"^kill\s+(\d+)\s+enemies\s+while\s+sliding\.?$", lambda m: f"滑行时击杀 {m.group(1)} 名敌人"),
+        (r"^kill\s+(\d+)\s+enemies\s+while\s+aim\s+gliding\.?$", lambda m: f"瞄准滑翔时击杀 {m.group(1)} 名敌人"),
+        (r"^pick\s+up\s+(\d+)\s+(?:rare\s+)?mods?\.?$", lambda m: f"拾取 {m.group(1)} 张 Mod"),
+        (r"^pick\s+up\s+([\d,]+)\s+credits?\.?$", lambda m: f"拾取 {m.group(1)} 星币"),
+        (r"^pick\s+up\s+(\d+)\s+energy\s+orbs?\.?$", lambda m: f"拾取 {m.group(1)} 个能量球"),
+        (r"^socket\s+(\d+)\s+ayatan\s+sculptures?\.?$", lambda m: f"为 {m.group(1)} 座阿耶檀识塑像镶嵌星星"),
+        (r"^transmute\s+(\d+)\s+mods?\.?$", lambda m: f"转换 {m.group(1)} 张 Mod"),
+        (r"^unlock\s+(\d+)\s+riven\s+mods?\.?$", lambda m: f"开启 {m.group(1)} 张裂罅 Mod"),
+        (r"^catch\s+(\d+)\s+(?:rare\s+)?fish.*$", lambda m: f"捕获 {m.group(1)} 条鱼类"),
+        (r"^mine\s+(\d+)\s+(?:rare\s+)?gems?.*$", lambda m: f"采集 {m.group(1)} 个稀有宝石或矿石"),
+        (r"^find\s+all\s+caches?\s+in\s+(\d+)\s+sabotage\s+missions?\.?$", lambda m: f"在 {m.group(1)} 次破坏任务中找到所有储藏箱"),
+        (r"^complete\s+(\d+)\s+(?:different\s+)?animal\s+captures?.*$", lambda m: f"完成 {m.group(1)} 次动物保育捕获"),
+        (r"^complete\s+a\s+mission\s+with\s+only\s+a\s+(primary|secondary|melee)\s+weapon\s+equipped\.?$", lambda m: f"仅装备{weapon_slot_zh.get(m.group(1).lower(), m.group(1))}完成 1 项任务"),
     )
     for pat, fn in patterns:
         m = re.match(pat, txt, flags=re.IGNORECASE)
         if m:
             return fn(m)
+    if "[ph]" in low:
+        return "完成本周赛季午夜电波挑战"
     return txt
 
 
@@ -1127,12 +1342,31 @@ def is_high_value_reward(text: str) -> bool:
     return any(tok in low for tok in HIGH_VALUE_REWARD_KEYWORDS)
 
 
+_REWARD_SPLIT_RE = re.compile(r"\s*(?:\+|·)\s*")
+
+
+def dedupe_reward_tokens(items: List[str]) -> List[str]:
+    """Deduplicate reward entries case-insensitively while preserving first-seen order."""
+    out: List[str] = []
+    seen: set[str] = set()
+    for raw in items:
+        for part in _REWARD_SPLIT_RE.split(str(raw or "").strip()):
+            tok = re.sub(r"\s+", " ", part).strip()
+            if not tok:
+                continue
+            key = tok.lower()
+            if key not in seen:
+                seen.add(key)
+                out.append(tok)
+    return out
+
+
 def _extract_reward_summary(reward_obj: Any) -> str:
     if not isinstance(reward_obj, dict):
         return ""
     as_str = str(reward_obj.get("asString") or reward_obj.get("itemString") or "").strip()
     if as_str:
-        return as_str
+        return " + ".join(dedupe_reward_tokens([as_str]))
     parts: List[str] = []
     for ci in reward_obj.get("countedItems") or []:
         if isinstance(ci, dict):
@@ -1147,7 +1381,7 @@ def _extract_reward_summary(reward_obj: Any) -> str:
     creds = int(reward_obj.get("credits") or 0)
     if creds > 0:
         parts.append(f"{creds:,} Credits")
-    return " + ".join(parts)
+    return " + ".join(dedupe_reward_tokens(parts))
 
 
 # ---- Structured Worldstate Data Models ----
@@ -1525,6 +1759,7 @@ class NightwaveChallenge:
     is_daily: bool = False
     is_elite: bool = False
     expiry_utc: Optional[datetime] = None
+    unique_name: str = ""
 
 
 @dataclass
@@ -1542,6 +1777,7 @@ class WorldEventInfo:
     node: str = ""
     rewards: str = ""
     expiry_utc: Optional[datetime] = None
+    event_id: str = ""
 
 
 @dataclass
@@ -2162,6 +2398,7 @@ def parse_worldstate_payload(
                     is_daily=bool(ch.get("isDaily", False)),
                     is_elite=bool(ch.get("isElite", False)),
                     expiry_utc=parse_iso_utc(ch.get("expiry")),
+                    unique_name=str(ch.get("uniqueName") or ch.get("id") or ""),
                 )
             )
         chals.sort(key=lambda c: (-c.reputation, 0 if c.is_elite else (2 if c.is_daily else 1)))
@@ -2176,18 +2413,25 @@ def parse_worldstate_payload(
     for ev in raw.get("events") or []:
         if not isinstance(ev, dict) or ev.get("expired"):
             continue
-        rew_parts = []
+        rew_parts: List[str] = []
         for r in ev.get("rewards") or []:
             s = _extract_reward_summary(r)
             if s:
                 rew_parts.append(s)
+        for step in ev.get("interimSteps") or []:
+            if isinstance(step, dict):
+                s = _extract_reward_summary(step.get("reward"))
+                if s:
+                    rew_parts.append(s)
+        deduped_rewards = dedupe_reward_tokens(rew_parts)
         snap.events.append(
             WorldEventInfo(
                 description=str(ev.get("description") or ev.get("tooltip") or "Event"),
                 tooltip=str(ev.get("tooltip") or ""),
                 node=str(ev.get("node") or ""),
-                rewards=" · ".join(rew_parts),
+                rewards=" + ".join(deduped_rewards),
                 expiry_utc=parse_iso_utc(ev.get("expiry")),
+                event_id=str(ev.get("id") or ""),
             )
         )
 

@@ -31,8 +31,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from PyQt6.QtCore import QMimeData, QPoint, QPointF, QRectF, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QConicalGradient, QDrag, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtCore import QMimeData, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor, QConicalGradient, QDrag, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -56,6 +57,8 @@ from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
     DEFAULT_WORLDSTATE_ALERTS,
+    DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER,
+    DEFAULT_WORLDSTATE_NIGHTWAVE_SECTION_ORDER,
     clamp_overlay_font_size,
     normalize_tab_order,
     resolve_theme_colors,
@@ -68,10 +71,12 @@ from src.worldstate_client import (
     WorldstateSnapshot,
     advance_cycle_to_now,
     compute_cycle_progress,
+    dedupe_reward_tokens,
     fetch_worldstate,
     format_countdown,
     is_expired,
     is_high_value_reward,
+    is_untranslated_english,
     load_cached_worldstate,
     localize_boss,
     localize_bounty_job,
@@ -132,14 +137,18 @@ def _t(lang: str, zh: str, en: str) -> str:
 
 
 def get_worldstate_icon_path(icon_key: str) -> Path:
-    """Resolve `assets/icons/worldstate/<icon_key>.png` (supports PyInstaller `_MEIPASS`)."""
-    fname = f"{icon_key}.png"
+    """Resolve `assets/icons/worldstate/<icon_key>.(png|webp)` (supports PyInstaller `_MEIPASS`)."""
     meipass = getattr(sys, "_MEIPASS", None)
+    roots = []
     if meipass:
-        cand = Path(meipass) / "assets" / "icons" / "worldstate" / fname
-        if cand.is_file():
-            return cand
-    return Path(__file__).resolve().parent.parent / "assets" / "icons" / "worldstate" / fname
+        roots.append(Path(meipass) / "assets" / "icons" / "worldstate")
+    roots.append(Path(__file__).resolve().parent.parent / "assets" / "icons" / "worldstate")
+    for root in roots:
+        for ext in (".png", ".webp"):
+            cand = root / f"{icon_key}{ext}"
+            if cand.is_file():
+                return cand
+    return roots[-1] / f"{icon_key}.png"
 
 
 def load_worldstate_icon_pixmap(
@@ -691,6 +700,10 @@ class WorldstateTabWidget(QWidget):
     preferences_changed = pyqtSignal(str, dict)  # (mirror_url, fissure_filters_dict)
     state_changed = pyqtSignal(list, dict)       # (collapsed_sections_list, alerts_dict)
     subview_order_changed = pyqtSignal(list)     # ordered list of SUBVIEW_ORDER keys
+    invasions_section_order_changed = pyqtSignal(list)  # [] = smart order, else custom section order
+    nightwave_section_order_changed = pyqtSignal(list)  # custom order for Nightwave/Bounties sections
+    bounty_syndicate_order_changed = pyqtSignal(list)   # custom order for Bounty hub syndicates
+    fissure_node_prefs_changed = pyqtSignal(list, list)  # (favorite_nodes, disliked_nodes)
     tray_alert_requested = pyqtSignal(str, str)  # (title, body)
 
     def __init__(
@@ -703,6 +716,11 @@ class WorldstateTabWidget(QWidget):
         initial_collapsed_sections: Optional[List[str]] = None,
         initial_alerts: Optional[Dict[str, bool]] = None,
         initial_subview_order: Optional[List[str]] = None,
+        initial_invasions_section_order: Optional[List[str]] = None,
+        initial_nightwave_section_order: Optional[List[str]] = None,
+        initial_bounty_syndicate_order: Optional[List[str]] = None,
+        initial_fissure_favorite_nodes: Optional[List[str]] = None,
+        initial_fissure_disliked_nodes: Optional[List[str]] = None,
         font_px: int = DEFAULT_OVERLAY_FONT_PX,
         cache_path: Optional[str | Path] = None,
         fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
@@ -720,6 +738,24 @@ class WorldstateTabWidget(QWidget):
 
         self._snapshot: Optional[WorldstateSnapshot] = None
         self._subview_order: List[str] = normalize_tab_order(initial_subview_order, SUBVIEW_ORDER)
+        self._invasions_section_order: List[str] = self._normalize_invasions_section_order(
+            initial_invasions_section_order
+        )
+        self._nightwave_section_order: List[str] = self._normalize_nightwave_section_order(
+            initial_nightwave_section_order
+        )
+        self._bounty_syndicate_order: List[str] = self._normalize_bounty_syndicate_order(
+            initial_bounty_syndicate_order
+        )
+        self._fissure_favorite_nodes: Set[str] = {
+            str(x).strip() for x in (initial_fissure_favorite_nodes or []) if str(x).strip()
+        }
+        self._fissure_disliked_nodes: Set[str] = {
+            str(x).strip()
+            for x in (initial_fissure_disliked_nodes or [])
+            if str(x).strip() and str(x).strip() not in self._fissure_favorite_nodes
+        }
+        self._show_hidden_fissures: bool = False
         self._active_subview: str = "overview"
         self._tab_active: bool = False
         self._is_fetching: bool = False
@@ -728,10 +764,10 @@ class WorldstateTabWidget(QWidget):
         self._cooldown_remaining_sec: int = 0
         self._mirror_panel_open: bool = False
 
-        # Persisted collapsible sections tracking + keys visible in current sub-view
-        self._collapsed_sections: Set[str] = {
-            str(x).strip() for x in (initial_collapsed_sections or []) if str(x).strip()
-        }
+        # Persisted collapsible sections tracking (default-all-collapsed whitelist).
+        # Persisted entries use `expanded:<section_key>` inside `worldstate_collapsed_sections`
+        # so fresh installs and legacy configs start with every collapsible section collapsed.
+        self._expanded_sections: Set[str] = self._parse_expanded_sections(initial_collapsed_sections)
         self._empty_section_keys: Set[str] = set()
         self._user_expanded_empty_sections: Set[str] = set()
         self._current_view_section_keys: List[str] = []
@@ -824,10 +860,28 @@ class WorldstateTabWidget(QWidget):
     def mirror_url(self) -> str:
         return self._mirror_url
 
+    _EXPANDED_SECTION_PREFIX = "expanded:"
+
+    @classmethod
+    def _parse_expanded_sections(cls, raw_sections: Optional[List[str]]) -> Set[str]:
+        prefix = cls._EXPANDED_SECTION_PREFIX
+        out: Set[str] = set()
+        for x in raw_sections or []:
+            s = str(x).strip()
+            if s.startswith(prefix):
+                key = s[len(prefix) :].strip()
+                if key and key != "sec_kuva":
+                    out.add(key)
+        return out
+
+    def _export_section_state(self) -> List[str]:
+        prefix = self._EXPANDED_SECTION_PREFIX
+        return [f"{prefix}{k}" for k in sorted(self._expanded_sections)]
+
     def is_section_collapsed(self, section_key: str) -> bool:
         if section_key in self._empty_section_keys:
             return section_key not in self._user_expanded_empty_sections
-        return section_key in self._collapsed_sections
+        return section_key not in self._expanded_sections
 
     @property
     def weekly_claims_store(self) -> WeeklyVendorClaimStore:
@@ -858,7 +912,7 @@ class WorldstateTabWidget(QWidget):
             now=self._aligned_now_utc(),
         )
         if collapse_section_key:
-            self._collapsed_sections.add(collapse_section_key)
+            self._expanded_sections.discard(collapse_section_key)
             self._emit_state_changed()
         self._render_current_view()
 
@@ -870,7 +924,7 @@ class WorldstateTabWidget(QWidget):
     ) -> None:
         self._task_completions.unmark_completed(task_key)
         if expand_section_key:
-            self._collapsed_sections.discard(expand_section_key)
+            self._expanded_sections.add(expand_section_key)
             self._emit_state_changed()
         self._render_current_view()
 
@@ -958,7 +1012,7 @@ class WorldstateTabWidget(QWidget):
         self._render_current_view()
 
     def _emit_state_changed(self) -> None:
-        self.state_changed.emit(sorted(self._collapsed_sections), dict(self._alerts_prefs))
+        self.state_changed.emit(self._export_section_state(), dict(self._alerts_prefs))
 
     def toggle_section(self, section_key: str) -> None:
         if section_key in self._empty_section_keys:
@@ -968,10 +1022,10 @@ class WorldstateTabWidget(QWidget):
                 self._user_expanded_empty_sections.add(section_key)
             self._render_current_view()
             return
-        if section_key in self._collapsed_sections:
-            self._collapsed_sections.remove(section_key)
+        if section_key in self._expanded_sections:
+            self._expanded_sections.discard(section_key)
         else:
-            self._collapsed_sections.add(section_key)
+            self._expanded_sections.add(section_key)
         self._emit_state_changed()
         self._render_current_view()
 
@@ -986,20 +1040,27 @@ class WorldstateTabWidget(QWidget):
                 if k in self._empty_section_keys:
                     self._user_expanded_empty_sections.add(k)
                 else:
-                    self._collapsed_sections.discard(k)
+                    self._expanded_sections.add(k)
             if "fissure_filter_box" in keys:
-                self._collapsed_sections.discard("fissure_planets")
-                self._collapsed_sections.discard("fissure_missions")
-            if "sec_syndicates" in keys:
-                for k in list(self._collapsed_sections):
-                    if k.startswith("bounty_hub_"):
-                        self._collapsed_sections.discard(k)
+                self._expanded_sections.add("fissure_planets")
+                self._expanded_sections.add("fissure_missions")
+            if "sec_syndicates" in keys and self._snapshot is not None:
+                for syn in self._snapshot.syndicates or []:
+                    if syn.syndicate:
+                        self._expanded_sections.add(f"bounty_hub_{syn.syndicate}")
         else:
             for k in keys:
                 if k in self._empty_section_keys:
                     self._user_expanded_empty_sections.discard(k)
                 else:
-                    self._collapsed_sections.add(k)
+                    self._expanded_sections.discard(k)
+            if "fissure_filter_box" in keys:
+                self._expanded_sections.discard("fissure_planets")
+                self._expanded_sections.discard("fissure_missions")
+            if "sec_syndicates" in keys:
+                for k in list(self._expanded_sections):
+                    if k.startswith("bounty_hub_"):
+                        self._expanded_sections.discard(k)
         self._emit_state_changed()
         self._render_current_view()
 
@@ -1040,6 +1101,11 @@ class WorldstateTabWidget(QWidget):
         collapsed_sections: Optional[List[str]] = None,
         alerts: Optional[Dict[str, bool]] = None,
         subview_order: Optional[List[str]] = None,
+        invasions_section_order: Optional[List[str]] = None,
+        nightwave_section_order: Optional[List[str]] = None,
+        bounty_syndicate_order: Optional[List[str]] = None,
+        fissure_favorite_nodes: Optional[List[str]] = None,
+        fissure_disliked_nodes: Optional[List[str]] = None,
     ) -> None:
         self._mirror_url = str(mirror_url or "").strip()
         if hasattr(self, "_inp_mirror"):
@@ -1058,12 +1124,247 @@ class WorldstateTabWidget(QWidget):
                 str(x).strip() for x in (fissure_filters.get("missions") or []) if str(x).strip()
             }
         if collapsed_sections is not None:
-            self._collapsed_sections = {str(x).strip() for x in collapsed_sections if str(x).strip()}
+            self._expanded_sections = self._parse_expanded_sections(collapsed_sections)
         if alerts is not None:
             self.set_alerts_prefs(alerts, emit_change=False)
         if subview_order is not None:
             self.apply_subview_order(subview_order)
+        if invasions_section_order is not None:
+            self._invasions_section_order = self._normalize_invasions_section_order(invasions_section_order)
+        if nightwave_section_order is not None:
+            self._nightwave_section_order = self._normalize_nightwave_section_order(nightwave_section_order)
+        if bounty_syndicate_order is not None:
+            self._bounty_syndicate_order = self._normalize_bounty_syndicate_order(bounty_syndicate_order)
+        if fissure_favorite_nodes is not None:
+            self._fissure_favorite_nodes = {
+                str(x).strip() for x in fissure_favorite_nodes if str(x).strip()
+            }
+        if fissure_disliked_nodes is not None:
+            self._fissure_disliked_nodes = {
+                str(x).strip()
+                for x in fissure_disliked_nodes
+                if str(x).strip() and str(x).strip() not in self._fissure_favorite_nodes
+            }
         self._render_current_view()
+
+    @staticmethod
+    def _normalize_invasions_section_order(order: Optional[List[str]]) -> List[str]:
+        if not isinstance(order, (list, tuple)) or not order:
+            return []
+        allowed = set(DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER)
+        valid = [str(x).strip() for x in order if str(x).strip() in allowed]
+        if not valid:
+            return []
+        return normalize_tab_order(valid, DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER)
+
+    @property
+    def invasions_section_order(self) -> List[str]:
+        return list(self._invasions_section_order)
+
+    def resolve_invasions_section_order(self, counts: Dict[str, int]) -> List[str]:
+        """Return active section order for the Invasions/Alerts/Events sub-view.
+
+        When no custom manual order is saved (`[]`), sections with items (> 0) float to the top
+        and empty sections (== 0) sink to the bottom while preserving canonical relative order.
+        """
+        if self._invasions_section_order:
+            return list(self._invasions_section_order)
+        return sorted(
+            DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER,
+            key=lambda k: (0 if counts.get(k, 0) > 0 else 1, DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER.index(k)),
+        )
+
+    def move_invasions_section(self, section_key: str, delta: int, current_order: List[str]) -> bool:
+        if section_key not in current_order:
+            return False
+        idx = current_order.index(section_key)
+        target = idx + int(delta)
+        if target < 0 or target >= len(current_order) or target == idx:
+            return False
+        new_order = list(current_order)
+        new_order[idx], new_order[target] = new_order[target], new_order[idx]
+        self._invasions_section_order = self._normalize_invasions_section_order(new_order)
+        self.invasions_section_order_changed.emit(list(self._invasions_section_order))
+        self._render_current_view()
+        return True
+
+    def reset_invasions_section_order(self) -> None:
+        if not self._invasions_section_order:
+            return
+        self._invasions_section_order = []
+        self.invasions_section_order_changed.emit([])
+        self._render_current_view()
+
+    @staticmethod
+    def _normalize_nightwave_section_order(order: Optional[List[str]]) -> List[str]:
+        if not isinstance(order, (list, tuple)) or not order:
+            return []
+        allowed = set(DEFAULT_WORLDSTATE_NIGHTWAVE_SECTION_ORDER)
+        valid = [str(x).strip() for x in order if str(x).strip() in allowed]
+        if not valid:
+            return []
+        return normalize_tab_order(valid, DEFAULT_WORLDSTATE_NIGHTWAVE_SECTION_ORDER)
+
+    @staticmethod
+    def _normalize_bounty_syndicate_order(order: Optional[List[str]]) -> List[str]:
+        if not isinstance(order, (list, tuple)):
+            return []
+        return list(dict.fromkeys(str(x).strip() for x in order if str(x).strip()))
+
+    @property
+    def nightwave_section_order(self) -> List[str]:
+        return list(self._nightwave_section_order)
+
+    @property
+    def bounty_syndicate_order(self) -> List[str]:
+        return list(self._bounty_syndicate_order)
+
+    def resolve_nightwave_section_order(self) -> List[str]:
+        if self._nightwave_section_order:
+            return list(self._nightwave_section_order)
+        return list(DEFAULT_WORLDSTATE_NIGHTWAVE_SECTION_ORDER)
+
+    def move_nightwave_section(self, section_key: str, delta: int) -> bool:
+        current_order = self.resolve_nightwave_section_order()
+        if section_key not in current_order:
+            return False
+        idx = current_order.index(section_key)
+        target = idx + int(delta)
+        if target < 0 or target >= len(current_order) or target == idx:
+            return False
+        new_order = list(current_order)
+        new_order[idx], new_order[target] = new_order[target], new_order[idx]
+        self._nightwave_section_order = self._normalize_nightwave_section_order(new_order)
+        self.nightwave_section_order_changed.emit(list(self._nightwave_section_order))
+        self._render_current_view()
+        return True
+
+    def resolve_bounty_syndicates_order(self, syndicates: List[Any]) -> List[Any]:
+        """Order open-world/hub syndicates by user preference; append any new unknown hubs at the end."""
+        if not syndicates or not self._bounty_syndicate_order:
+            return list(syndicates)
+        by_key = {s.syndicate: s for s in syndicates}
+        ordered: List[Any] = []
+        seen: Set[str] = set()
+        for key in self._bounty_syndicate_order:
+            if key in by_key and key not in seen:
+                ordered.append(by_key[key])
+                seen.add(key)
+        for s in syndicates:
+            if s.syndicate not in seen:
+                ordered.append(s)
+                seen.add(s.syndicate)
+        return ordered
+
+    def move_bounty_syndicate(self, syndicate_key: str, delta: int, current_keys: List[str]) -> bool:
+        if syndicate_key not in current_keys:
+            return False
+        idx = current_keys.index(syndicate_key)
+        target = idx + int(delta)
+        if target < 0 or target >= len(current_keys) or target == idx:
+            return False
+        new_keys = list(current_keys)
+        new_keys[idx], new_keys[target] = new_keys[target], new_keys[idx]
+        # Preserve any previously saved syndicate keys not currently in the live snapshot at the tail
+        tail = [k for k in self._bounty_syndicate_order if k not in new_keys]
+        self._bounty_syndicate_order = self._normalize_bounty_syndicate_order(new_keys + tail)
+        self.bounty_syndicate_order_changed.emit(list(self._bounty_syndicate_order))
+        self._render_current_view()
+        return True
+
+    @property
+    def fissure_favorite_nodes(self) -> List[str]:
+        return sorted(self._fissure_favorite_nodes)
+
+    @property
+    def fissure_disliked_nodes(self) -> List[str]:
+        return sorted(self._fissure_disliked_nodes)
+
+    def _emit_fissure_node_prefs(self) -> None:
+        self.fissure_node_prefs_changed.emit(
+            sorted(self._fissure_favorite_nodes),
+            sorted(self._fissure_disliked_nodes),
+        )
+
+    def set_fissure_node_favorite(self, node_key: str, is_favorite: bool) -> None:
+        key = (node_key or "").strip()
+        if not key:
+            return
+        if is_favorite:
+            self._fissure_favorite_nodes.add(key)
+            self._fissure_disliked_nodes.discard(key)
+        else:
+            self._fissure_favorite_nodes.discard(key)
+        self._emit_fissure_node_prefs()
+        self._render_current_view()
+
+    def set_fissure_node_disliked(self, node_key: str, is_disliked: bool) -> None:
+        key = (node_key or "").strip()
+        if not key:
+            return
+        if is_disliked:
+            self._fissure_disliked_nodes.add(key)
+            self._fissure_favorite_nodes.discard(key)
+        else:
+            self._fissure_disliked_nodes.discard(key)
+        self._emit_fissure_node_prefs()
+        self._render_current_view()
+
+    def _toggle_show_hidden_fissures(self) -> None:
+        self._show_hidden_fissures = not self._show_hidden_fissures
+        self._render_current_view()
+
+    def _build_fissure_context_menu(self, node_key: str, parent: Optional[QWidget] = None) -> QMenu:
+        lang = self._lang
+        c = self._theme_colors
+        f12 = self._fpx(12)
+        menu = QMenu(parent or self)
+        menu.setStyleSheet(
+            f"""
+            QMenu {{
+                background-color: {c.get('surface', '#1C1430')};
+                color: {c.get('text', '#F3ECFF')};
+                border: 1px solid {c.get('border', '#5B3FA8')};
+                border-radius: 6px;
+                padding: 4px 0px;
+                font-size: {f12}px;
+            }}
+            QMenu::item {{
+                padding: 6px 16px;
+                background-color: transparent;
+            }}
+            QMenu::item:selected {{
+                background-color: {c.get('border_soft', '#352461')};
+                color: {c.get('accent', '#C084FC')};
+            }}
+            """
+        )
+        is_fav = node_key in self._fissure_favorite_nodes
+        is_disliked = node_key in self._fissure_disliked_nodes
+
+        if is_fav:
+            act_fav = menu.addAction(_t(lang, "☆ 取消喜爱", "☆ Remove Favorite"))
+            act_fav.setData("unfavorite")
+            act_fav.triggered.connect(lambda _c=False, nk=node_key: self.set_fissure_node_favorite(nk, False))
+        else:
+            act_fav = menu.addAction(_t(lang, "★ 设为喜爱地图", "★ Mark as Favorite"))
+            act_fav.setData("favorite")
+            act_fav.triggered.connect(lambda _c=False, nk=node_key: self.set_fissure_node_favorite(nk, True))
+
+        if is_disliked:
+            act_dis = menu.addAction(_t(lang, "👁 取消隐藏", "👁 Unhide Map"))
+            act_dis.setData("undislike")
+            act_dis.triggered.connect(lambda _c=False, nk=node_key: self.set_fissure_node_disliked(nk, False))
+        else:
+            act_dis = menu.addAction(_t(lang, "🚫 设为讨厌地图（隐藏）", "🚫 Dislike & Hide Map"))
+            act_dis.setData("dislike")
+            act_dis.triggered.connect(lambda _c=False, nk=node_key: self.set_fissure_node_disliked(nk, True))
+
+        return menu
+
+    def _show_fissure_context_menu(self, card: QWidget, pos: QPoint, node_key: str) -> None:
+        menu = self._build_fissure_context_menu(node_key, parent=card)
+        menu.exec(card.mapToGlobal(pos))
 
     @property
     def subview_order(self) -> List[str]:
@@ -1183,6 +1484,7 @@ class WorldstateTabWidget(QWidget):
     def set_font_size(self, px: int) -> None:
         self._font_px = clamp_overlay_font_size(px)
         self._apply_theme()
+        self._sync_nav_button_icons()
         self._update_status_bar()
         self._render_current_view()
 
@@ -1504,6 +1806,26 @@ class WorldstateTabWidget(QWidget):
                 color: {text};
                 border-color: {accent};
             }}
+            QPushButton#WsSectionOrderBtn {{
+                background-color: {surface_alt};
+                color: {accent};
+                border: 1px solid {border_dim};
+                border-radius: 4px;
+                padding: 1px 6px;
+                font-size: {f11}px;
+                font-weight: bold;
+                outline: none;
+            }}
+            QPushButton#WsSectionOrderBtn:hover {{
+                background-color: {border_soft};
+                color: {text};
+                border-color: {accent};
+            }}
+            QPushButton#WsSectionOrderBtn:disabled {{
+                background-color: transparent;
+                color: {muted};
+                border-color: {border_dim};
+            }}
             QPushButton#WsMiniResetBtn:pressed {{
                 background-color: {surface_pressed};
             }}
@@ -1618,11 +1940,24 @@ class WorldstateTabWidget(QWidget):
             """
         )
 
+    def _sync_nav_button_icons(self) -> None:
+        """Apply local PNG icons to Worldstate sub-view navigation buttons (vertically centered)."""
+        fissure_btn = self._subview_btns.get("fissures")
+        if fissure_btn is not None:
+            icon_path = get_worldstate_icon_path("void_traces")
+            if icon_path is not None:
+                px = max(16, self._fpx(16))
+                fissure_btn.setIcon(QIcon(str(icon_path)))
+                fissure_btn.setIconSize(QSize(px, px))
+
     def _retranslate_chrome(self) -> None:
         lang = self._lang
+        has_fissure_icon = get_worldstate_icon_path("void_traces") is not None
         labels = {
             "overview": _t(lang, "🌍 总览 · 时间循环", "🌍 Overview & Cycles"),
-            "fissures": _t(lang, "🌀 虚空裂缝", "🌀 Void Fissures"),
+            "fissures": _t(lang, "虚空裂缝", "Void Fissures")
+            if has_fissure_icon
+            else _t(lang, "🌀 虚空裂缝", "🌀 Void Fissures"),
             "sortie": _t(lang, "⚔ 日常 / 周常", "⚔ Daily & Weekly"),
             "invasions": _t(lang, "🚨 入侵 · 警报 · 活动", "🚨 Invasions & Alerts"),
             "nightwave": _t(lang, "📻 电波 · 赏金", "📻 Nightwave & Bounties"),
@@ -1632,6 +1967,7 @@ class WorldstateTabWidget(QWidget):
         for k, btn in self._subview_btns.items():
             btn.setText(labels[k])
             btn.setToolTip(drag_tip)
+        self._sync_nav_button_icons()
         self._btn_mirror_cfg.setText(_t(lang, "⚙ 备用源", "⚙ Mirror"))
         self._inp_mirror.setPlaceholderText(
             _t(
@@ -2130,6 +2466,8 @@ class WorldstateTabWidget(QWidget):
         ic.setFixedSize(pm.width(), pm.height())
         ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ic.setStyleSheet("background: transparent; border: none;")
+        if tip:
+            ic.setToolTip(tip)
         return ic
 
     @staticmethod
@@ -2297,8 +2635,13 @@ class WorldstateTabWidget(QWidget):
                 (("近战武器赋能槽", "melee arcane"), "adapter_melee_arcane", _t(self._lang, "近战武器", "Melee")),
                 (("增幅器赋能槽", "amp arcane"), "adapter_amp_arcane", _t(self._lang, "增幅器", "Amp")),
                 (("空战武器赋能槽", "archgun arcane"), "adapter_archgun_arcane", _t(self._lang, "空战武器", "Archgun")),
-                (("战甲特殊功能槽", "exilus warframe"), "adapter_exilus_warframe", _t(self._lang, "战甲功能槽", "Warframe Exilus")),
                 (("武器特殊功能槽", "exilus weapon"), "adapter_exilus_weapon", _t(self._lang, "武器功能槽", "Weapon Exilus")),
+                (
+                    ("战甲特殊功能器", "exilus adapter"),
+                    "adapter_exilus_warframe",
+                    _t(self._lang, "战甲特殊功能器", "Exilus Adapter"),
+                ),
+                (("战甲特殊功能槽", "exilus warframe"), "adapter_exilus_warframe", _t(self._lang, "战甲功能槽", "Warframe Exilus")),
             )
             for tokens, akey, short_lbl in adapter_rules:
                 if any(tok in raw or tok in low for tok in tokens):
@@ -2316,39 +2659,133 @@ class WorldstateTabWidget(QWidget):
                 if any(tok in raw or tok in low for tok in tokens):
                     return _make_icon_row(bkey, raw, raw, icon_px=max(20, self._fpx(21)))
 
-        # Inline token replacement map: replaces currency words (and multi-item slash tokens) with crisp icons
+        # Inline token replacement map: (regex, icon_key, tooltip, keep_text)
+        # keep_text=False replaces the matched word with the icon (compact Kuva/Credits/Endo style);
+        # keep_text=True renders the icon immediately before the matched currency/resource name.
         inline_specs = (
+            (
+                r"熵能赤毒" if is_zh else r"\bEntropic\s+Kuva\b",
+                "entropic_kuva",
+                _t(self._lang, "熵能赤毒", "Entropic Kuva"),
+                True,
+            ),
             (
                 r"(?<!熵能)赤毒" if is_zh else r"(?<!Entropic )\bKuva\b",
                 "kuva",
                 _t(self._lang, "赤毒", "Kuva"),
+                False,
             ),
             (
                 r"星币箱?(?!加成)" if is_zh else r"\bCredits(?:\s+Cache)?\b",
                 "credits",
                 _t(self._lang, "星币", "Credits"),
+                False,
             ),
             (
                 r"内融核心" if is_zh else r"\bEndo\b",
                 "endo",
                 _t(self._lang, "内融核心", "Endo"),
+                False,
+            ),
+            (
+                r"裂罅碎(?:片|银)" if is_zh else r"\bRiven\s+Slivers?\b",
+                "riven_sliver",
+                _t(self._lang, "裂罅碎片", "Riven Sliver"),
+                True,
+            ),
+            (
+                r"苦栓" if is_zh else r"\bPathos\s+Clamps?\b",
+                "pathos_clamp",
+                _t(self._lang, "苦栓", "Pathos Clamp"),
+                True,
+            ),
+            (
+                r"蜘蛛壳" if is_zh else r"\bScuttler\s+Husks?\b",
+                "scuttler_husk",
+                _t(self._lang, "蜘蛛壳", "Scuttler Husk"),
+                True,
+            ),
+            (
+                r"虚空羽翎(?:·羽冠)?" if is_zh else r"\bVoidplume\s+Pinions?\b",
+                "voidplume_pinion",
+                _t(self._lang, "虚空羽翎·羽冠", "Voidplume Pinion"),
+                True,
+            ),
+            (
+                r"钢铁精华" if is_zh else r"\bSteel\s+Essence\b",
+                "steel_essence",
+                _t(self._lang, "钢铁精华", "Steel Essence"),
+                True,
+            ),
+            (
+                r"跳动心弦" if is_zh else r"\bBeating\s+Heartstrings?\b",
+                "beating_heartstrings",
+                _t(self._lang, "跳动心弦", "Beating Heartstrings"),
+                True,
+            ),
+            (
+                r"铁离石" if is_zh else r"\bFergolyte\b",
+                "fergolyte",
+                _t(self._lang, "铁离石", "Fergolyte"),
+                True,
+            ),
+            (
+                r"墨痕" if is_zh else r"\bAtramentum\b",
+                "atramentum",
+                _t(self._lang, "墨痕", "Atramentum"),
+                True,
+            ),
+            (
+                r"猩红天赋" if is_zh else r"\bCrimson(?:\s+Talents?)?\b",
+                "crimson_talent",
+                _t(self._lang, "猩红天赋", "Crimson Talent"),
+                True,
+            ),
+            (
+                r"翠绿天赋" if is_zh else r"\bEmerald(?:\s+Talents?)?\b",
+                "emerald_talent",
+                _t(self._lang, "翠绿天赋", "Emerald Talent"),
+                True,
+            ),
+            (
+                r"活体心室" if is_zh else r"\bLive\s+Heartcells?\b",
+                "live_heartcell",
+                _t(self._lang, "活体心室", "Live Heartcell"),
+                True,
+            ),
+            (
+                r"虚空光体" if is_zh else r"\bVoid\s+Traces?\b",
+                "void_traces",
+                _t(self._lang, "虚空光体", "Void Traces"),
+                True,
             ),
         )
         multi_specs = (
-            (r"银土豆" if is_zh else r"\bCatalyst\b", "catalyst", _t(self._lang, "奥罗金催化剂", "Orokin Catalyst")),
-            (r"金土豆" if is_zh else r"\bReactor\b", "reactor", _t(self._lang, "奥罗金反应堆", "Orokin Reactor")),
-            (r"紫卡" if is_zh else r"\bRiven\b", "riven", _t(self._lang, "裂罅 Mod", "Riven Mod")),
+            (r"银土豆" if is_zh else r"\bCatalyst\b", "catalyst", _t(self._lang, "奥罗金催化剂", "Orokin Catalyst"), False),
+            (r"金土豆" if is_zh else r"\bReactor\b", "reactor", _t(self._lang, "奥罗金反应堆", "Orokin Reactor"), False),
+            (r"紫卡" if is_zh else r"\bRiven\b", "riven", _t(self._lang, "裂罅 Mod", "Riven Mod"), False),
         )
-        active_inline = inline_specs + (multi_specs if "/" in raw else ())
+        compound_specs = (
+            (r"奥罗金催化剂(?:蓝图)?" if is_zh else r"\bOrokin\s+Catalyst(?:\s+Blueprint)?\b", "catalyst", _t(self._lang, "奥罗金催化剂", "Orokin Catalyst"), True),
+            (r"奥罗金反应堆(?:蓝图)?" if is_zh else r"\bOrokin\s+Reactor(?:\s+Blueprint)?\b", "reactor", _t(self._lang, "奥罗金反应堆", "Orokin Reactor"), True),
+            (r"暗影福马(?:蓝图)?" if is_zh else r"\bUmbra\s+Forma(?:\s+Blueprint)?\b", "forma_umbra", _t(self._lang, "暗影福马", "Umbra Forma"), True),
+            (r"全能福马(?:蓝图)?" if is_zh else r"\bOmni\s+Forma(?:\s+Blueprint)?\b", "forma_omni", _t(self._lang, "全能福马", "Omni Forma"), True),
+            (r"架式福马(?:蓝图)?" if is_zh else r"\bStance\s+Forma(?:\s+Blueprint)?\b", "forma_stance", _t(self._lang, "架式福马", "Stance Forma"), True),
+            (r"(?<!暗影)(?<!全能)(?<!架式)福马(?:蓝图)?" if is_zh else r"(?<!Umbra )(?<!Omni )(?<!Stance )\bForma(?:\s+Blueprint)?\b", "forma", _t(self._lang, "福马", "Forma"), True),
+        )
+        is_compound_reward = ("+" in raw) or (" vs " in low)
+        active_inline = inline_specs + (multi_specs if "/" in raw else ()) + (compound_specs if is_compound_reward else ())
 
-        combined_pat = "|".join(f"(?P<tok{i}>{pat})" for i, (pat, _, _) in enumerate(active_inline))
+        combined_pat = "|".join(f"(?P<tok{i}>{pat})" for i, (pat, _, _, _) in enumerate(active_inline))
         matches = list(re.finditer(combined_pat, raw, flags=re.IGNORECASE)) if combined_pat else []
 
         # Prefix icon for single named items (Riven Transmuter, Riven Cipher, Riven Mod, Catalyst, Reactor, 4 Formas)
         prefix_icon_key = ""
         prefix_icon_tip = ""
-        if "/" not in raw:
-            if "裂罅转换器" in raw or "riven transmuter" in low:
+        if "/" not in raw and not is_compound_reward:
+            if "裂罅碎" in raw or "riven sliver" in low:
+                prefix_icon_key, prefix_icon_tip = "", ""
+            elif "裂罅转换器" in raw or "riven transmuter" in low:
                 prefix_icon_key, prefix_icon_tip = "riven_transmuter", _t(self._lang, "裂罅转换器", "Riven Transmuter")
             elif "裂罅破解器" in raw or "riven cipher" in low:
                 prefix_icon_key, prefix_icon_tip = "riven_cipher", _t(self._lang, "裂罅破解器", "Veiled Riven Cipher")
@@ -2379,30 +2816,32 @@ class WorldstateTabWidget(QWidget):
             row.addStretch(1)
 
         if prefix_icon_key:
-            ic_pre = self._make_icon_lbl(prefix_icon_key, prefix_icon_tip, size_px=max(20, self._fpx(20)))
+            ic_pre = self._make_icon_lbl(prefix_icon_key, prefix_icon_tip, size_px=max(18, self._fpx(19)))
             if ic_pre is not None:
-                row.addWidget(ic_pre)
+                row.addWidget(ic_pre, 0, Qt.AlignmentFlag.AlignVCenter)
 
         if matches:
             pos = 0
             for m in matches:
                 seg = raw[pos : m.start()].strip()
                 if seg:
-                    row.addWidget(_make_text_lbl(seg, allow_wrap=False))
-                for i, (_pat, ikey, itip) in enumerate(active_inline):
+                    row.addWidget(_make_text_lbl(seg, allow_wrap=False), 0, Qt.AlignmentFlag.AlignVCenter)
+                for i, (_pat, ikey, itip, keep_text) in enumerate(active_inline):
                     if m.group(f"tok{i}") is not None:
-                        ic = self._make_icon_lbl(ikey, itip, size_px=max(18, self._fpx(19)))
+                        ic = self._make_icon_lbl(ikey, itip, size_px=max(17, self._fpx(18)))
                         if ic is not None:
-                            row.addWidget(ic)
+                            row.addWidget(ic, 0, Qt.AlignmentFlag.AlignVCenter)
+                            if keep_text:
+                                row.addWidget(_make_text_lbl(m.group(0), allow_wrap=False), 0, Qt.AlignmentFlag.AlignVCenter)
                         else:
-                            row.addWidget(_make_text_lbl(m.group(0), allow_wrap=False))
+                            row.addWidget(_make_text_lbl(m.group(0), allow_wrap=False), 0, Qt.AlignmentFlag.AlignVCenter)
                         break
                 pos = m.end()
             tail = raw[pos:].strip()
             if tail:
-                row.addWidget(_make_text_lbl(tail, allow_wrap=False))
+                row.addWidget(_make_text_lbl(tail, allow_wrap=False), 0, Qt.AlignmentFlag.AlignVCenter)
         else:
-            row.addWidget(_make_text_lbl(raw, allow_wrap=(not centered or len(raw) > 20)))
+            row.addWidget(_make_text_lbl(raw, allow_wrap=(not centered or len(raw) > 20)), 0, Qt.AlignmentFlag.AlignVCenter)
 
         row.addStretch(1)
         return box
@@ -2730,11 +3169,11 @@ class WorldstateTabWidget(QWidget):
                     sp_hdr.addWidget(btn_sp_claim)
                     l_sp.addLayout(sp_hdr)
                     sp_name = localize_item_name(sp.reward_name, lang)
-                    v_sp = QLabel(
-                        _t(lang, f"{sp_name}（{sp.cost} 钢铁精华）", f"{sp_name} ({sp.cost} Essence)")
+                    v_sp = self._make_item_icon_widget(
+                        _t(lang, f"{sp_name}（{sp.cost} 钢铁精华）", f"{sp_name} ({sp.cost} Steel Essence)"),
+                        object_name="WsCardMeta",
+                        centered=False,
                     )
-                    v_sp.setWordWrap(True)
-                    v_sp.setObjectName("WsCardMeta")
                     l_sp.addWidget(v_sp)
                     l_sp.addWidget(self._make_countdown_label(sp.expiry_utc, zh_prefix="剩余：", en_prefix="Left: "))
                     dual_grid.addWidget(c_sp, 0, col_idx)
@@ -2779,10 +3218,17 @@ class WorldstateTabWidget(QWidget):
 
         jump_items: List[Tuple[str, str]] = []
         if live_fissures:
+            has_fissure_icon = get_worldstate_icon_path("void_traces") is not None
             jump_items.append(
                 (
                     "fissures",
                     _t(
+                        lang,
+                        f"虚空裂缝：{len(live_fissures)} 个活跃（含钢铁之路 {sp_fissures} 个）  →",
+                        f"Void Fissures: {len(live_fissures)} active ({sp_fissures} Steel Path)  →",
+                    )
+                    if has_fissure_icon
+                    else _t(
                         lang,
                         f"🌀 虚空裂缝：{len(live_fissures)} 个活跃（含钢铁之路 {sp_fissures} 个）  →",
                         f"🌀 Void Fissures: {len(live_fissures)} active ({sp_fissures} Steel Path)  →",
@@ -2851,9 +3297,14 @@ class WorldstateTabWidget(QWidget):
 
         if jump_items:
             def _build_summary() -> None:
+                fissure_icon_path = get_worldstate_icon_path("void_traces")
                 for target_view, text_lbl in jump_items:
                     jb = QPushButton(text_lbl)
                     jb.setObjectName("WsJumpRow")
+                    if target_view == "fissures" and fissure_icon_path is not None:
+                        px = max(16, self._fpx(16))
+                        jb.setIcon(QIcon(str(fissure_icon_path)))
+                        jb.setIconSize(QSize(px, px))
                     jb.setCursor(Qt.CursorShape.PointingHandCursor)
                     jb.clicked.connect(lambda _c=False, tv=target_view: self.set_subview(tv))
                     self._body_lay.addWidget(jb)
@@ -2966,7 +3417,7 @@ class WorldstateTabWidget(QWidget):
             # Collapsible Planets Multi-Select
             if "fissure_planets" not in self._current_view_section_keys:
                 self._current_view_section_keys.append("fissure_planets")
-            p_collapsed = "fissure_planets" in self._collapsed_sections
+            p_collapsed = self.is_section_collapsed("fissure_planets")
             p_hdr = QHBoxLayout()
             p_btn = QPushButton(
                 _t(
@@ -3004,7 +3455,7 @@ class WorldstateTabWidget(QWidget):
             # Collapsible Missions Multi-Select
             if "fissure_missions" not in self._current_view_section_keys:
                 self._current_view_section_keys.append("fissure_missions")
-            m_collapsed = "fissure_missions" in self._collapsed_sections
+            m_collapsed = self.is_section_collapsed("fissure_missions")
             m_hdr = QHBoxLayout()
             m_btn = QPushButton(
                 _t(
@@ -3088,26 +3539,78 @@ class WorldstateTabWidget(QWidget):
         self._countdown_entries.clear()
 
         filtered = self._filter_fissures(live_fissures)
+        fav_fissures: List[FissureInfo] = []
+        normal_fissures: List[FissureInfo] = []
+        hidden_fissures: List[FissureInfo] = []
+        for f in filtered:
+            nk = (f.node or "").strip()
+            if nk in self._fissure_favorite_nodes:
+                fav_fissures.append(f)
+            elif nk in self._fissure_disliked_nodes:
+                hidden_fissures.append(f)
+            else:
+                normal_fissures.append(f)
+
+        visible_count = len(fav_fissures) + len(normal_fissures)
         exp_note = (
             _t(lang, f" · 已自动过滤 {hidden_expired} 条过期", f" · {hidden_expired} expired hidden")
             if hidden_expired > 0
             else ""
         )
-        self._fissure_list_lay.addWidget(
+        hdr_widget = QWidget()
+        hdr_row = QHBoxLayout(hdr_widget)
+        hdr_row.setContentsMargins(0, 0, 0, 0)
+        hdr_row.setSpacing(6)
+        vt_ic = self._make_icon_lbl("void_traces", _t(lang, "虚空光体", "Void Traces"), size_px=max(18, self._fpx(18)))
+        if vt_ic is not None:
+            hdr_row.addWidget(vt_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr_row.addWidget(
             self._make_section_title(
                 _t(
                     lang,
-                    f"🌀 当前匹配裂缝（{len(filtered)} / {len(live_fissures)}{exp_note}）",
-                    f"🌀 Matching Fissures ({len(filtered)} / {len(live_fissures)}{exp_note})",
+                    f"当前匹配裂缝（{visible_count} / {len(live_fissures)}{exp_note}）",
+                    f"Matching Fissures ({visible_count} / {len(live_fissures)}{exp_note})",
                 )
             )
         )
-
-        if not filtered:
-            c, l = self._make_card()
-            empty = QLabel(
-                _t(lang, "当前筛选条件下暂无活跃虚空裂缝，可点击「↺ 重置」放宽条件。", "No active fissures match the current filters. Click Reset to widen.")
+        hdr_row.addStretch(1)
+        if hidden_fissures:
+            btn_toggle_hidden = QPushButton(
+                _t(
+                    lang,
+                    f"🙈 隐藏讨厌地图 ({len(hidden_fissures)})" if self._show_hidden_fissures else f"👁 显示已隐藏 ({len(hidden_fissures)})",
+                    f"🙈 Hide Disliked ({len(hidden_fissures)})" if self._show_hidden_fissures else f"👁 Show Hidden ({len(hidden_fissures)})",
+                )
             )
+            btn_toggle_hidden.setObjectName("WsMiniResetBtn")
+            btn_toggle_hidden.setProperty("toggle_hidden_fissures", True)
+            btn_toggle_hidden.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_toggle_hidden.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_toggle_hidden.clicked.connect(self._toggle_show_hidden_fissures)
+            hdr_row.addWidget(btn_toggle_hidden)
+        self._fissure_list_lay.addWidget(hdr_widget)
+
+        display_rows: List[Tuple[FissureInfo, bool, bool]] = (
+            [(f, True, False) for f in fav_fissures]
+            + [(f, False, False) for f in normal_fissures]
+            + ([(f, False, True) for f in hidden_fissures] if self._show_hidden_fissures else [])
+        )
+
+        if not display_rows:
+            c, l = self._make_card()
+            if hidden_fissures:
+                empty_txt = _t(
+                    lang,
+                    f"当前筛选条件下的 {len(hidden_fissures)} 条裂缝均为讨厌地图并已隐藏，可点击右上角「👁 显示已隐藏」查看或恢复。",
+                    f"All {len(hidden_fissures)} matching fissures are hidden as disliked maps. Click 'Show Hidden' to view or restore.",
+                )
+            else:
+                empty_txt = _t(
+                    lang,
+                    "当前筛选条件下暂无活跃虚空裂缝，可点击「↺ 重置」放宽条件。",
+                    "No active fissures match the current filters. Click Reset to widen.",
+                )
+            empty = QLabel(empty_txt)
             empty.setWordWrap(True)
             empty.setObjectName("WsCardMeta")
             l.addWidget(empty)
@@ -3122,22 +3625,71 @@ class WorldstateTabWidget(QWidget):
             "Requiem": "#BE123C",
             "Omnia": "#9333EA",
         }
-        for f in filtered:
+        f14 = self._fpx(14)
+        for f, is_fav, is_disliked in display_rows:
+            node_key = (f.node or "").strip()
             card, lay = self._make_card(highlight=False)
+            card.setProperty("fissure_node_key", node_key)
+            card.setProperty("fissure_is_favorite", is_fav)
+            card.setProperty("fissure_is_disliked", is_disliked)
+            card.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            card.customContextMenuRequested.connect(
+                lambda pos, c=card, nk=node_key: self._show_fissure_context_menu(c, pos, nk)
+            )
+            if is_disliked:
+                card.setStyleSheet(
+                    "QFrame#WsCard { background-color: rgba(148, 163, 184, 18); "
+                    "border: 1px dashed rgba(148, 163, 184, 90); border-radius: 8px; }"
+                )
             top = QHBoxLayout()
             top.setSpacing(6)
-            top.addWidget(self._make_badge(localize_tier(f.tier, lang), tier_colors.get(f.tier, "#4B5563")))
+            if is_fav:
+                star_lbl = QLabel("★")
+                star_lbl.setObjectName("FissureFavoriteStar")
+                star_lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+                star_lbl.setStyleSheet(
+                    f"QLabel {{ color: #FACC15; font-size: {f14}px; font-weight: bold; background: transparent; }}"
+                )
+                star_lbl.setToolTip(_t(lang, "喜爱地图（已置顶 · 右键可取消）", "Favorite map (pinned · right-click to remove)"))
+                top.addWidget(star_lbl)
+            elif is_disliked:
+                dis_lbl = QLabel("🚫")
+                dis_lbl.setObjectName("FissureDislikedBadge")
+                dis_lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+                dis_lbl.setStyleSheet("QLabel { background: transparent; }")
+                dis_lbl.setToolTip(_t(lang, "讨厌地图（已隐藏 · 右键可取消隐藏）", "Disliked map (hidden · right-click to unhide)"))
+                top.addWidget(dis_lbl)
+
+            top.addWidget(
+                self._make_badge(
+                    localize_tier(f.tier, lang),
+                    "#475569" if is_disliked else tier_colors.get(f.tier, "#4B5563"),
+                    "#CBD5E1" if is_disliked else "#FFFFFF",
+                )
+            )
             if f.is_hard:
-                top.addWidget(self._make_badge(_t(lang, "钢铁", "SP"), "#991B1B"))
+                top.addWidget(
+                    self._make_badge(
+                        _t(lang, "钢铁", "SP"),
+                        "#475569" if is_disliked else "#991B1B",
+                        "#CBD5E1" if is_disliked else "#FFFFFF",
+                    )
+                )
             if f.is_storm:
-                top.addWidget(self._make_badge(_t(lang, "风暴", "Storm"), "#0369A1"))
+                top.addWidget(
+                    self._make_badge(
+                        _t(lang, "风暴", "Storm"),
+                        "#475569" if is_disliked else "#0369A1",
+                        "#CBD5E1" if is_disliked else "#FFFFFF",
+                    )
+                )
 
             # Faction emblem icon (Grineer / Corpus / Infested / Orokin / Murmur / Sentient / Crossfire crossed swords)
             if f.enemy:
                 top.addWidget(FactionIconWidget(f.enemy, lang=lang, size_px=20))
 
             m_title = QLabel(f"{localize_mission_type(f.mission_type, lang)} · {localize_planet_node(f.node, lang)}")
-            m_title.setObjectName("WsCardTitle")
+            m_title.setObjectName("WsCardMeta" if is_disliked else "WsCardTitle")
             m_title.setWordWrap(True)
             top.addWidget(m_title, stretch=1)
             top.addWidget(self._make_countdown_label(f.expiry_utc, zh_prefix="", en_prefix=""))
@@ -3709,31 +4261,79 @@ class WorldstateTabWidget(QWidget):
         for _is_done, sec_key, sec_title, sec_builder in sections_to_add:
             self._add_collapsible_section(sec_key, sec_title, sec_builder)
 
-    # 4. Invasions, Alerts & Timed Events (Collapsible + Faction Icons + Full Localization)
+    # 4. Invasions, Alerts & Timed Events (Smart/Manual Ordering + Full Localization + Check-ins)
     def _render_invasions_alerts_events(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
         now_utc = self._aligned_now_utc()
+        done_ids = self._task_completions.completed_ids(now=now_utc)
 
         live_events = [ev for ev in snap.events if not is_expired(ev.expiry_utc, now=now_utc)]
+        event_pairs = [
+            (
+                ev,
+                self._build_task_key(
+                    "event",
+                    ev.event_id or f"{ev.description}:{ev.node}:{ev.rewards}",
+                    ev.expiry_utc,
+                ),
+            )
+            for ev in live_events
+        ]
+        events_done_count = sum(1 for _, tk in event_pairs if tk in done_ids)
+        events_rem_count = len(event_pairs) - events_done_count
+        show_done_events = "events" in self._show_completed_groups
 
         def _build_events() -> None:
-            if live_events:
-                for ev in live_events:
-                    card, lay = self._make_card(highlight=True)
+            if event_pairs:
+                if events_done_count > 0:
+                    self._body_lay.addWidget(self._make_completed_toggle_bar("events", events_done_count))
+                shown_events = [
+                    (ev, tk, tk in done_ids)
+                    for ev, tk in event_pairs
+                    if show_done_events or (tk not in done_ids)
+                ]
+                if not shown_events:
+                    c, l = self._make_card()
+                    lbl = QLabel(_t(lang, "🎉 当前进行中的限时活动已全部完成！", "🎉 All active timed events completed!"))
+                    lbl.setObjectName("WsCardMeta")
+                    l.addWidget(lbl)
+                    self._body_lay.addWidget(c)
+                    return
+                for ev, tk, is_done in shown_events:
+                    card, lay = self._make_card(highlight=not is_done)
                     hdr = QHBoxLayout()
-                    ttl = QLabel(localize_event_desc(ev.description, lang))
-                    ttl.setObjectName("WsCardTitle")
+                    hdr.setSpacing(6)
+                    if is_done:
+                        hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
+                    desc_loc = localize_event_desc(ev.description, lang)
+                    ttl = QLabel(f"<s>{_html.escape(desc_loc)}</s>" if is_done else desc_loc)
+                    if is_done:
+                        ttl.setTextFormat(Qt.TextFormat.RichText)
+                    ttl.setObjectName("WsCardMeta" if is_done else "WsCardTitle")
                     ttl.setWordWrap(True)
                     hdr.addWidget(ttl, stretch=1)
                     hdr.addWidget(self._make_countdown_label(ev.expiry_utc))
+                    hdr.addWidget(self._make_task_complete_btn(tk, is_done=is_done, expiry_utc=ev.expiry_utc))
                     lay.addLayout(hdr)
-                    parts = []
+                    parts: List[str] = []
                     if ev.node:
                         parts.append(localize_planet_node(ev.node, lang))
                     if ev.rewards:
-                        parts.append(_t(lang, f"奖励：{localize_item_name(ev.rewards, lang)}", f"Rewards: {ev.rewards}"))
+                        rew_raw = localize_item_name(ev.rewards, lang) if _is_zh_lang(lang) else ev.rewards
+                        rew_clean = " + ".join(dedupe_reward_tokens([rew_raw]))
+                        if rew_clean:
+                            lay.addWidget(
+                                self._make_item_icon_widget(
+                                    _t(lang, f"奖励：{rew_clean}", f"Rewards: {rew_clean}"),
+                                    object_name="WsCardMeta",
+                                    centered=False,
+                                )
+                            )
                     if ev.tooltip and ev.tooltip != ev.description:
-                        parts.append(localize_event_desc(ev.tooltip, lang))
+                        tip_loc = localize_event_desc(ev.tooltip, lang)
+                        if tip_loc and tip_loc != desc_loc:
+                            if not (_is_zh_lang(lang) and is_untranslated_english(tip_loc)):
+                                parts.append(tip_loc)
                     if parts:
                         m = QLabel(" · ".join(parts))
                         m.setWordWrap(True)
@@ -3747,14 +4347,15 @@ class WorldstateTabWidget(QWidget):
                 l.addWidget(lbl)
                 self._body_lay.addWidget(c)
 
-        self._add_collapsible_section(
-            "sec_events",
-            _t(lang, f"🎉 限时活动（{len(live_events)}）", f"🎉 Timed Events ({len(live_events)})"),
-            _build_events,
-            auto_collapse_empty=(len(live_events) == 0),
+        events_sec_title = (
+            _t(
+                lang,
+                f"🎉 限时活动（待完成 {events_rem_count}/{len(event_pairs)}）",
+                f"🎉 Timed Events ({events_rem_count}/{len(event_pairs)} left)",
+            )
+            if events_done_count > 0
+            else _t(lang, f"🎉 限时活动（{len(live_events)}）", f"🎉 Timed Events ({len(live_events)})")
         )
-
-        done_ids = self._task_completions.completed_ids(now=now_utc)
 
         live_alerts = [al for al in snap.alerts if not is_expired(al.expiry_utc, now=now_utc)]
         alert_pairs = [
@@ -3805,10 +4406,13 @@ class WorldstateTabWidget(QWidget):
                     lay.addLayout(hdr)
                     if al.reward:
                         rew_disp = localize_item_name(al.reward, lang)
-                        rew = QLabel(_t(lang, f"🎁 奖励：{rew_disp}", f"🎁 Reward: {rew_disp}"))
-                        rew.setWordWrap(True)
-                        rew.setObjectName("WsCardMeta")
-                        lay.addWidget(rew)
+                        lay.addWidget(
+                            self._make_item_icon_widget(
+                                _t(lang, f"🎁 奖励：{rew_disp}", f"🎁 Reward: {rew_disp}"),
+                                object_name="WsCardMeta",
+                                centered=False,
+                            )
+                        )
                     self._body_lay.addWidget(card)
             else:
                 c, l = self._make_card()
@@ -3821,81 +4425,6 @@ class WorldstateTabWidget(QWidget):
             _t(lang, f"🔔 警报任务（待完成 {alerts_rem_count}/{len(alert_pairs)}）", f"🔔 Alerts ({alerts_rem_count}/{len(alert_pairs)} left)")
             if alerts_done_count > 0
             else _t(lang, f"🔔 警报任务（{len(live_alerts)}）", f"🔔 Alerts ({len(live_alerts)})")
-        )
-        self._add_collapsible_section(
-            "sec_alerts",
-            alerts_sec_title,
-            _build_alerts,
-            auto_collapse_empty=(len(live_alerts) == 0),
-        )
-
-        live_kuva = [km for km in snap.kuva if not is_expired(km.expiry_utc, now=now_utc)]
-
-        def _build_kuva() -> None:
-            if live_kuva:
-                for km in live_kuva:
-                    card, lay = self._make_card(highlight=km.is_flood)
-                    hdr = QHBoxLayout()
-                    hdr.setSpacing(6)
-                    if km.is_flood:
-                        hdr.addWidget(self._make_badge(_t(lang, "🩸 赤毒洪潮", "🩸 Kuva Flood"), "#DC2626", "#FFFFFF"))
-                    else:
-                        hdr.addWidget(self._make_badge(_t(lang, "🩸 赤毒虹吸器", "🩸 Kuva Siphon"), "#7C3AED", "#FFFFFF"))
-                    if km.enemy:
-                        hdr.addWidget(FactionIconWidget(km.enemy, lang=lang, size_px=18))
-                    mtype_loc = localize_mission_type(km.mission_type, lang)
-                    node_loc = localize_planet_node(km.node, lang)
-                    ttl_txt = f"[{mtype_loc}] {node_loc}" if mtype_loc else node_loc
-                    ttl = QLabel(ttl_txt)
-                    ttl.setObjectName("WsCardTitle")
-                    ttl.setWordWrap(True)
-                    hdr.addWidget(ttl, stretch=1)
-                    if km.archwing or km.sharkwing:
-                        aw_txt = "Sharkwing" if km.sharkwing else "Archwing"
-                        hdr.addWidget(self._make_badge(aw_txt, "#0284C7", "#FFFFFF"))
-                    hdr.addWidget(self._make_countdown_label(km.expiry_utc))
-                    lay.addLayout(hdr)
-                    meta_parts: List[str] = []
-                    if km.enemy:
-                        meta_parts.append(localize_faction(km.enemy, lang))
-                    if km.is_flood:
-                        meta_parts.append(_t(lang, "Lv 80-100 · 双倍赤毒 & 100% 遗物", "Lv 80-100 · Double Kuva & 100% Relic"))
-                    else:
-                        meta_parts.append(_t(lang, "Lv 25-35 · 赤毒虹吸器", "Lv 25-35 · Kuva Siphon"))
-                    meta = QLabel(" · ".join(meta_parts))
-                    meta.setWordWrap(True)
-                    meta.setObjectName("WsCardMeta")
-                    lay.addWidget(meta)
-                    self._body_lay.addWidget(card)
-            else:
-                c, l = self._make_card()
-                lbl = QLabel(
-                    _t(
-                        lang,
-                        "当前公开接口暂无赤毒虹吸器 / 洪潮节点数据。",
-                        "No active Kuva Siphon / Flood nodes from public API right now.",
-                    )
-                )
-                lbl.setWordWrap(True)
-                lbl.setObjectName("WsCardMeta")
-                l.addWidget(lbl)
-                self._body_lay.addWidget(c)
-
-        kuva_flood_cnt = sum(1 for km in live_kuva if km.is_flood)
-        kuva_sec_title = (
-            _t(
-                lang,
-                f"🩸 赤毒虹吸器 / 洪潮（{len(live_kuva)} · 含 {kuva_flood_cnt} 洪潮）",
-                f"🩸 Kuva Siphons & Flood ({len(live_kuva)} · {kuva_flood_cnt} Flood)",
-            )
-            if kuva_flood_cnt > 0
-            else _t(lang, f"🩸 赤毒虹吸器 / 洪潮（{len(live_kuva)}）", f"🩸 Kuva Siphons & Flood ({len(live_kuva)})")
-        )
-        self._add_collapsible_section(
-            "sec_kuva",
-            kuva_sec_title,
-            _build_kuva,
-            auto_collapse_empty=(len(live_kuva) == 0),
         )
 
         inv_pairs = [
@@ -3931,33 +4460,63 @@ class WorldstateTabWidget(QWidget):
                         hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
                     elif high:
                         hdr.addWidget(self._make_badge(_t(lang, "★ 高价值奖励", "★ High Value"), "#D97706"))
-                    if iv.attacker_faction:
-                        hdr.addWidget(FactionIconWidget(iv.attacker_faction, lang=lang, size_px=18))
+
                     ttl_txt = f"{localize_planet_node(iv.node, lang)} · {localize_event_desc(iv.desc, lang)}"
                     ttl = QLabel(f"<s>{_html.escape(ttl_txt)}</s>" if is_done else ttl_txt)
                     if is_done:
                         ttl.setTextFormat(Qt.TextFormat.RichText)
                     ttl.setObjectName("WsCardMeta" if is_done else "WsCardTitle")
-                    ttl.setWordWrap(True)
-                    hdr.addWidget(ttl, stretch=1)
+                    ttl.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+                    hdr.addWidget(ttl)
+
+                    att_faction = iv.attacker_faction or ("Infested" if iv.vs_infested else "")
+                    def_faction = iv.defender_faction or ""
+                    if att_faction:
+                        att_ic = FactionIconWidget(att_faction, lang=lang, size_px=18)
+                        att_ic.setObjectName("InvasionAttackerIcon")
+                        att_ic.setToolTip(localize_faction(att_faction, lang))
+                        hdr.addWidget(att_ic)
+                    if att_faction or def_faction:
+                        clash_ic = FactionIconWidget("crossfire", lang=lang, size_px=16)
+                        clash_ic.setObjectName("InvasionClashIcon")
+                        clash_ic.setToolTip(_t(lang, "交战", "vs"))
+                        hdr.addWidget(clash_ic)
+                    if def_faction:
+                        def_ic = FactionIconWidget(def_faction, lang=lang, size_px=18)
+                        def_ic.setObjectName("InvasionDefenderIcon")
+                        def_ic.setToolTip(localize_faction(def_faction, lang))
+                        hdr.addWidget(def_ic)
+
+                    hdr.addStretch(1)
                     pct_lbl = QLabel(f"{iv.completion_pct:.1f}%")
                     pct_lbl.setObjectName("WsCountdown")
                     hdr.addWidget(pct_lbl)
                     hdr.addWidget(self._make_task_complete_btn(tk, is_done=is_done, expiry_utc=None))
                     lay.addLayout(hdr)
 
-                    att_r = localize_item_name(iv.attacker_reward, lang) or "-"
-                    def_r = localize_item_name(iv.defender_reward, lang) or "-"
-                    att_f = localize_faction(iv.attacker_faction, lang) or _t(lang, "进攻方", "Attacker")
-                    def_f = localize_faction(iv.defender_faction, lang) or _t(lang, "防守方", "Defender")
+                    att_r = (
+                        " + ".join(dedupe_reward_tokens([localize_item_name(iv.attacker_reward, lang)]))
+                        if iv.attacker_reward
+                        else ""
+                    )
+                    def_r = (
+                        " + ".join(dedupe_reward_tokens([localize_item_name(iv.defender_reward, lang)]))
+                        if iv.defender_reward
+                        else ""
+                    )
                     if iv.vs_infested:
-                        rew_txt = _t(lang, f"🛡 {def_f}：{def_r}", f"🛡 {def_f}: {def_r}")
+                        rew_txt = def_r or att_r or "-"
+                    elif att_r and def_r:
+                        rew_txt = f"{att_r}  vs  {def_r}"
                     else:
-                        rew_txt = f"⚔ {att_f}: {att_r}   vs   🛡 {def_f}: {def_r}"
-                    rew_lbl = QLabel(rew_txt)
-                    rew_lbl.setWordWrap(True)
-                    rew_lbl.setObjectName("WsCardMeta")
-                    lay.addWidget(rew_lbl)
+                        rew_txt = att_r or def_r or "-"
+                    lay.addWidget(
+                        self._make_item_icon_widget(
+                            rew_txt,
+                            object_name="WsCardMeta",
+                            centered=False,
+                        )
+                    )
 
                     bar = QProgressBar()
                     bar.setRange(0, 100)
@@ -3978,7 +4537,75 @@ class WorldstateTabWidget(QWidget):
             if inv_done_count > 0
             else _t(lang, f"🚨 入侵任务（{len(snap.invasions)}）", f"🚨 Invasions ({len(snap.invasions)})")
         )
-        self._add_collapsible_section("sec_invasions", inv_sec_title, _build_invasions)
+
+        section_specs: Dict[str, Tuple[str, Callable[[], None], int]] = {
+            "sec_events": (events_sec_title, _build_events, len(live_events)),
+            "sec_invasions": (inv_sec_title, _build_invasions, len(snap.invasions)),
+            "sec_alerts": (alerts_sec_title, _build_alerts, len(live_alerts)),
+        }
+        section_counts = {k: spec[2] for k, spec in section_specs.items()}
+        ordered_keys = self.resolve_invasions_section_order(section_counts)
+
+        if self._invasions_section_order:
+            order_bar = QHBoxLayout()
+            order_bar.setContentsMargins(0, 0, 0, 0)
+            order_bar.setSpacing(6)
+            order_bar.addStretch(1)
+            lbl_ord = QLabel(_t(lang, "已启用手动区块排序", "Custom section order active"))
+            lbl_ord.setObjectName("WsCardMeta")
+            order_bar.addWidget(lbl_ord)
+            btn_reset_ord = QPushButton(_t(lang, "↺ 恢复默认智能排序", "↺ Reset Smart Order"))
+            btn_reset_ord.setObjectName("WsMiniResetBtn")
+            btn_reset_ord.setProperty("reset_invasions_order", True)
+            btn_reset_ord.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_reset_ord.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_reset_ord.clicked.connect(self.reset_invasions_section_order)
+            order_bar.addWidget(btn_reset_ord)
+            self._body_lay.addLayout(order_bar)
+
+        total_secs = len(ordered_keys)
+        for idx, sec_key in enumerate(ordered_keys):
+            sec_title, sec_builder, sec_count = section_specs[sec_key]
+
+            def _make_order_controls(
+                hdr_row: QHBoxLayout,
+                *,
+                _sk: str = sec_key,
+                _idx: int = idx,
+                _order: List[str] = list(ordered_keys),
+            ) -> None:
+                hdr_row.addStretch(1)
+                btn_up = QPushButton("↑")
+                btn_up.setObjectName("WsSectionOrderBtn")
+                btn_up.setProperty("section_move_key", _sk)
+                btn_up.setProperty("section_move_dir", -1)
+                btn_up.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_up.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_up.setFixedHeight(22)
+                btn_up.setToolTip(_t(lang, "上移该区块", "Move section up"))
+                btn_up.setEnabled(_idx > 0)
+                btn_up.clicked.connect(lambda _c=False, sk=_sk, cur=_order: self.move_invasions_section(sk, -1, cur))
+                hdr_row.addWidget(btn_up)
+
+                btn_dn = QPushButton("↓")
+                btn_dn.setObjectName("WsSectionOrderBtn")
+                btn_dn.setProperty("section_move_key", _sk)
+                btn_dn.setProperty("section_move_dir", 1)
+                btn_dn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_dn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_dn.setFixedHeight(22)
+                btn_dn.setToolTip(_t(lang, "下移该区块", "Move section down"))
+                btn_dn.setEnabled(_idx < total_secs - 1)
+                btn_dn.clicked.connect(lambda _c=False, sk=_sk, cur=_order: self.move_invasions_section(sk, 1, cur))
+                hdr_row.addWidget(btn_dn)
+
+            self._add_collapsible_section(
+                sec_key,
+                sec_title,
+                sec_builder,
+                auto_collapse_empty=(sec_count == 0),
+                header_extra_builder=_make_order_controls,
+            )
 
     # 5. Nightwave & Syndicates (Collapsible + Localized Titles/Descriptions/Bounties)
     def _render_nightwave_and_syndicates(self, snap: WorldstateSnapshot) -> None:
@@ -4051,7 +4678,7 @@ class WorldstateTabWidget(QWidget):
                                 "#CBD5E1" if is_done else "#FFFFFF",
                             )
                         )
-                    ttl_txt = localize_nightwave_title(ch.title, lang)
+                    ttl_txt = localize_nightwave_title(ch.title, lang, unique_name=ch.unique_name)
                     ttl = QLabel(f"<s>{_html.escape(ttl_txt)}</s>" if is_done else ttl_txt)
                     if is_done:
                         ttl.setTextFormat(Qt.TextFormat.RichText)
@@ -4064,7 +4691,7 @@ class WorldstateTabWidget(QWidget):
                     hdr.addWidget(self._make_task_complete_btn(tk, is_done=is_done, expiry_utc=ch.expiry_utc))
                     lay.addLayout(hdr)
                     if ch.desc:
-                        d = QLabel(localize_nightwave_desc(ch.desc, lang))
+                        d = QLabel(localize_nightwave_desc(ch.desc, lang, unique_name=ch.unique_name))
                         d.setWordWrap(True)
                         d.setObjectName("WsCardMeta")
                         if _is_zh_lang(lang) and d.text() != ch.desc:
@@ -4078,26 +4705,56 @@ class WorldstateTabWidget(QWidget):
                 l.addWidget(lbl)
                 self._body_lay.addWidget(c)
 
-        self._add_collapsible_section("sec_nightwave", nw_title, _build_nightwave)
-
         def _build_syndicates() -> None:
-            if snap.syndicates:
-                for syn in snap.syndicates:
+            ordered_syns = self.resolve_bounty_syndicates_order(list(snap.syndicates))
+            if ordered_syns:
+                cur_syn_keys = [s.syndicate for s in ordered_syns]
+                total_syns = len(ordered_syns)
+                for syn_idx, syn in enumerate(ordered_syns):
                     hub_key = f"bounty_hub_{syn.syndicate}"
                     if hub_key not in self._current_view_section_keys:
                         self._current_view_section_keys.append(hub_key)
-                    hub_collapsed = hub_key in self._collapsed_sections
+                    hub_collapsed = self.is_section_collapsed(hub_key)
                     card, lay = self._make_card()
                     hdr = QHBoxLayout()
                     hdr.setSpacing(6)
                     arrow = "▸" if hub_collapsed else "▾"
                     btn_hub = QPushButton(f"{arrow} {localize_syndicate(syn.syndicate, lang)}  ({len(syn.jobs)})")
                     btn_hub.setObjectName("WsMiniLink")
+                    btn_hub.setProperty("bounty_hub_key", syn.syndicate)
                     btn_hub.setCursor(Qt.CursorShape.PointingHandCursor)
                     btn_hub.clicked.connect(lambda _c=False, hk=hub_key: self.toggle_section(hk))
                     hdr.addWidget(btn_hub)
                     hdr.addStretch(1)
                     hdr.addWidget(self._make_countdown_label(syn.expiry_utc, zh_prefix="重置：", en_prefix="Resets: "))
+
+                    btn_hub_up = QPushButton("↑")
+                    btn_hub_up.setObjectName("WsSectionOrderBtn")
+                    btn_hub_up.setProperty("bounty_move_key", syn.syndicate)
+                    btn_hub_up.setProperty("bounty_move_dir", -1)
+                    btn_hub_up.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_hub_up.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_hub_up.setFixedHeight(22)
+                    btn_hub_up.setToolTip(_t(lang, "上移该赏金集团", "Move bounty hub up"))
+                    btn_hub_up.setEnabled(syn_idx > 0)
+                    btn_hub_up.clicked.connect(
+                        lambda _c=False, sk=syn.syndicate, cur=list(cur_syn_keys): self.move_bounty_syndicate(sk, -1, cur)
+                    )
+                    hdr.addWidget(btn_hub_up)
+
+                    btn_hub_dn = QPushButton("↓")
+                    btn_hub_dn.setObjectName("WsSectionOrderBtn")
+                    btn_hub_dn.setProperty("bounty_move_key", syn.syndicate)
+                    btn_hub_dn.setProperty("bounty_move_dir", 1)
+                    btn_hub_dn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_hub_dn.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_hub_dn.setFixedHeight(22)
+                    btn_hub_dn.setToolTip(_t(lang, "下移该赏金集团", "Move bounty hub down"))
+                    btn_hub_dn.setEnabled(syn_idx < total_syns - 1)
+                    btn_hub_dn.clicked.connect(
+                        lambda _c=False, sk=syn.syndicate, cur=list(cur_syn_keys): self.move_bounty_syndicate(sk, 1, cur)
+                    )
+                    hdr.addWidget(btn_hub_dn)
                     lay.addLayout(hdr)
 
                     if not hub_collapsed:
@@ -4158,11 +4815,59 @@ class WorldstateTabWidget(QWidget):
                 l.addWidget(lbl)
                 self._body_lay.addWidget(c)
 
-        self._add_collapsible_section(
-            "sec_syndicates",
-            _t(lang, f"🏛 开放世界与枢纽赏金（{len(snap.syndicates)}）", f"🏛 Open-World & Hub Bounties ({len(snap.syndicates)})"),
-            _build_syndicates,
-        )
+        nw_section_specs: Dict[str, Tuple[str, Callable[[], None]]] = {
+            "sec_nightwave": (nw_title, _build_nightwave),
+            "sec_syndicates": (
+                _t(
+                    lang,
+                    f"🏛 开放世界与枢纽赏金（{len(snap.syndicates)}）",
+                    f"🏛 Open-World & Hub Bounties ({len(snap.syndicates)})",
+                ),
+                _build_syndicates,
+            ),
+        }
+        ordered_nw_secs = self.resolve_nightwave_section_order()
+        total_nw_secs = len(ordered_nw_secs)
+        for sec_idx, sec_key in enumerate(ordered_nw_secs):
+            sec_title, sec_builder = nw_section_specs[sec_key]
+
+            def _make_nw_order_controls(
+                hdr_row: QHBoxLayout,
+                *,
+                _sk: str = sec_key,
+                _idx: int = sec_idx,
+            ) -> None:
+                hdr_row.addStretch(1)
+                btn_up = QPushButton("↑")
+                btn_up.setObjectName("WsSectionOrderBtn")
+                btn_up.setProperty("nw_section_move_key", _sk)
+                btn_up.setProperty("nw_section_move_dir", -1)
+                btn_up.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_up.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_up.setFixedHeight(22)
+                btn_up.setToolTip(_t(lang, "上移该区块", "Move section up"))
+                btn_up.setEnabled(_idx > 0)
+                btn_up.clicked.connect(lambda _c=False, sk=_sk: self.move_nightwave_section(sk, -1))
+                hdr_row.addWidget(btn_up)
+
+                btn_dn = QPushButton("↓")
+                btn_dn.setObjectName("WsSectionOrderBtn")
+                btn_dn.setProperty("nw_section_move_key", _sk)
+                btn_dn.setProperty("nw_section_move_dir", 1)
+                btn_dn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_dn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_dn.setFixedHeight(22)
+                btn_dn.setToolTip(_t(lang, "下移该区块", "Move section down"))
+                btn_dn.setEnabled(_idx < total_nw_secs - 1)
+                btn_dn.clicked.connect(lambda _c=False, sk=_sk: self.move_nightwave_section(sk, 1))
+                hdr_row.addWidget(btn_dn)
+
+            self._add_collapsible_section(
+                sec_key,
+                sec_title,
+                sec_builder,
+                header_extra_builder=_make_nw_order_controls,
+            )
 
     # 6. Void Trader, Daily Deals & Official News (All Collapsible)
     def _render_baro_deals_news(self, snap: WorldstateSnapshot) -> None:
@@ -4367,10 +5072,12 @@ class WorldstateTabWidget(QWidget):
                     info_col.addLayout(top_r)
 
                     cost_txt = it.cost_zh if _is_zh_lang(lang) else it.cost_en
-                    c_lbl = QLabel(_t(lang, f"兑换消耗：{cost_txt}", f"Cost: {cost_txt}"))
-                    c_lbl.setObjectName("WsCardMeta")
-                    c_lbl.setWordWrap(True)
-                    info_col.addWidget(c_lbl)
+                    c_widget = self._make_item_icon_widget(
+                        _t(lang, f"兑换消耗：{cost_txt}", f"Cost: {cost_txt}"),
+                        object_name="WsCardMeta",
+                        centered=False,
+                    )
+                    info_col.addWidget(c_widget)
                     bl.addLayout(info_col, stretch=1)
 
                     if is_done:
@@ -4532,9 +5239,14 @@ class WorldstateTabWidget(QWidget):
 
         hdr = QHBoxLayout()
         hdr.setSpacing(6)
-        icon = "🧬" if rot.shop_key == "coda" else "💠"
         vendor_txt = rot.vendor_zh if is_zh else rot.vendor_en
-        ttl = QLabel(f"{icon} {vendor_txt}")
+        if rot.shop_key == "coda":
+            hc_ic = self._make_icon_lbl("live_heartcell", _t(lang, "活体心室", "Live Heartcell"), size_px=18)
+            if hc_ic is not None:
+                hdr.addWidget(hc_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+            ttl = QLabel(vendor_txt)
+        else:
+            ttl = QLabel(f"💠 {vendor_txt}")
         ttl.setObjectName("WsCardTitle")
         ttl.setWordWrap(True)
         hdr.addWidget(ttl, stretch=1)

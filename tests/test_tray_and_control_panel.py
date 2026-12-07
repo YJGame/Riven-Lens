@@ -476,6 +476,7 @@ class TestTrayAndControlPanel(unittest.TestCase):
             panel.show()
             panel._main_tabs.setCurrentWidget(ws)
             ws.set_subview("sortie")
+            ws.toggle_all_sections()
             self._app.processEvents()
 
             # Verify Archimedea risk labels do not overlap vertically at 12px, 15px, and 20px
@@ -494,16 +495,16 @@ class TestTrayAndControlPanel(unittest.TestCase):
                 self.assertLessEqual(g0.bottom(), g1.top(), f"Overlap at {fpx}px: {g0} vs {g1}")
                 self.assertGreaterEqual(g0.height(), r_lbls[0].heightForWidth(g0.width()))
 
-            # 0-item Timed Events (0) and Alerts (0) auto-collapse in Invasions subview
+            # All sections default to collapsed in Invasions subview
             ws.set_subview("invasions")
             self.assertTrue(ws.is_section_collapsed("sec_events"))
             self.assertTrue(ws.is_section_collapsed("sec_alerts"))
-            self.assertFalse(ws.is_section_collapsed("sec_invasions"))
+            self.assertTrue(ws.is_section_collapsed("sec_invasions"))
 
             # Fissures collapsed active filter tags + 1-click Reset
             ws.set_subview("fissures")
             ws._fissure_missions = {"Capture", "Extermination"}
-            ws._collapsed_sections.add("fissure_filter_box")
+            ws._expanded_sections.discard("fissure_filter_box")
             ws._render_current_view()
             tag_lbls = [w for w in ws._scroll_body.findChildren(QLabel) if w.objectName() == "WsActiveFilterTags"]
             self.assertEqual(len(tag_lbls), 1)
@@ -654,8 +655,9 @@ class TestTrayAndControlPanel(unittest.TestCase):
             ws_tab._render_current_view(preserve_scroll=False)
             self._app.processEvents()
             texts = [lbl.text() for lbl in ws_tab.findChildren(QLabel)]
-            self.assertTrue(any("赤毒洪潮" in t for t in texts))
-            self.assertTrue(any("赤毒虹吸器" in t for t in texts))
+            # Kuva Siphon / Flood section has been intentionally removed from the Invasions sub-tab
+            self.assertFalse(any("赤毒洪潮" in t for t in texts))
+            self.assertFalse(any("赤毒虹吸器" in t for t in texts))
         finally:
             ws_tab.shutdown()
             ws_tab.close()
