@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">裂罅透镜</string>
+    <string name="overlay_channel_name">悬浮球与截屏识图服务</string>
+    <string name="overlay_notif_title">裂罅透镜悬浮球运行中</string>
+    <string name="overlay_notif_text">点击悬浮球即可识别紫卡、开核桃或框选查价</string>
+    <string name="overlay_card_title_fmt">%1$s  (点此关闭)</string>
+</resources>

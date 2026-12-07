@@ -1,0 +1,626 @@
+{
+  "AcceleratedEnemies": {
+    "name_zh": "激进冒险",
+    "desc_zh": "敌人造成的伤害 -15%，受到的伤害 +15% ，但移动速度、攻击速度和射速 +15%。",
+    "name_en": "Bold Venture",
+    "desc_en": "Enemies deal -15% Damage and take +15% Damage but gain +15% Movement Speed, Attack Speed, and Fire Rate."
+  },
+  "AntiMaterialWeapons": {
+    "name_zh": "指挥型重型炮兵",
+    "desc_zh": "暴戾重型炮兵装备的武器对超宏防护和殁世机甲造成 5 倍的伤害。",
+    "name_en": "Commanding Culverins",
+    "desc_en": "Rogue Culverins equip weapons that deal 5x Damage to Overguard and Necramechs."
+  },
+  "ArcadeAutomata": {
+    "name_zh": "自动街机",
+    "desc_zh": "敌人的枪械发射巨大且缓慢移动的球体，而不是他们平常的弹药。",
+    "name_en": "Arcade Automata",
+    "desc_en": "Enemy guns launch large, slow moving orbs instead of their usual ordnance."
+  },
+  "ArtilleryBeacons": {
+    "name_zh": "炮击信标",
+    "desc_zh": "炽蛇军敌人被击杀时会掉落炮击信标召唤轰炸。",
+    "name_en": "Artillery Beacons",
+    "desc_en": "When killed, Scaldra troops drop artillery beacons that summon bombardments."
+  },
+  "BalloonFest": {
+    "name_zh": "气球嘉年华",
+    "desc_zh": "炽蛇军前哨气球数量更多，攻击和移动速度更快。",
+    "name_en": "Balloonfest",
+    "desc_en": "Scaldra Harbingers are more numerous and attack and move more quickly."
+  },
+  "CompetitionSpillover": {
+    "name_zh": "竞争优势",
+    "desc_zh": "在整个任务过程中，阿米尔和碧的“对战”模式将产生随机负面惩罚。",
+    "name_en": "Competitive Streak",
+    "desc_en": "Random negative penalties from Amir and Aoi's \"Faceoff\" mode will be applied throughout the mission."
+  },
+  "Deflectors": {
+    "name_zh": "坚不可摧",
+    "desc_zh": "可能会出现守护者卓越者敌人，包括守护者卓越者殁世机甲。",
+    "name_en": "Fortified Foes",
+    "desc_en": "Guardian Eximus units may be encountered, including Guardian Eximus Necramechs."
+  },
+  "DrainingResiduals": {
+    "name_zh": "恶魔契约",
+    "desc_zh": "敌人被击杀时 4 米范围内的友军会牺牲 50% 的弹药效率以换取 +25% 的射速。",
+    "name_en": "Devil's Bargain",
+    "desc_en": "Allies within 4m of slain enemies gain +25% Fire Rate at the cost of -50% Ammo Efficiency."
+  },
+  "EfervonFog": {
+    "name_zh": "浓雾",
+    "desc_zh": "艾弗旺气体覆盖整个关卡。敌人可能会掉落提供短暂缓解的过滤器。",
+    "name_en": "Dense Fog",
+    "desc_en": "Efervon gas blankets the level. Enemies may drop filters that can provide a temporary reprieve."
+  },
+  "EmpoweredEnemies": {
+    "name_zh": "等比增防",
+    "desc_zh": "敌人的生命值和护盾增加 100%，每拥有一个小队成员额外增加 50%，最多 300%。卓越者单位的部署更加频繁。",
+    "name_en": "Proportional Resistance",
+    "desc_en": "Enemies have their Health and Shields increased by 100%, and an additional 50% for each squad member up to a maximum of 300%. Eximus units are deployed more frequently."
+  },
+  "EnemyElementalEnhancement": {
+    "name_zh": "元素效力",
+    "desc_zh": "敌人造成 +100% 元素伤害，并对元素伤害有 +85% 抗性。",
+    "name_en": "Elemental Potency",
+    "desc_en": "Enemies deal +100% Elemental Damage and have +85% resistance to Elemental Damage."
+  },
+  "ExplosiveCrawlers": {
+    "name_zh": "易爆潜能",
+    "desc_zh": "爆裂断肢取代蹒跚断肢。",
+    "name_en": "Explosive Potential",
+    "desc_en": "Rupturing Fragments replace Shuffling Fragments."
+  },
+  "ExplosiveSummer": {
+    "name_zh": "过量炸药",
+    "desc_zh": "所有补给箱都被炸药桶替换。",
+    "name_en": "Excessive Explosives",
+    "desc_en": "All supply crates are replaced with explosive barrels."
+  },
+  "Scaldra": {
+    "name_zh": "炽蛇军竞速",
+    "desc_zh": "所有敌人被炽蛇军取代，并且移动的更快。",
+    "name_en": "Scaldra Speed Run",
+    "desc_en": "All enemies are replaced with Scaldra and move much faster."
+  },
+  "Techrot": {
+    "name_zh": "科腐者竞速",
+    "desc_zh": "所有敌人被科腐者取代，并且移动的更快。",
+    "name_en": "Techrot Speed Run",
+    "desc_en": "All enemies are replaced with Techrot and move much faster."
+  },
+  "FallFog": {
+    "name_zh": "浓雾之秋",
+    "desc_zh": "迷雾限制了整个任务区的视野。",
+    "name_en": "Foggy Fall",
+    "desc_en": "A fog limits vision across the mission zone."
+  },
+  "HeavyWarfare": {
+    "name_zh": "重装作战",
+    "desc_zh": "敌人受到的非重型武器伤害减少 95%。敌人会掉落重型弹药包，重型武器召回时间减少至 5 秒。",
+    "name_en": "Heavy Warfare",
+    "desc_en": "Enemies take 95% less damage from non-heavy weapons. Enemies will drop heavy ammo packs and heavy weapon recall time reduced to 5s."
+  },
+  "HostileOvergrowth": {
+    "name_zh": "它是活的",
+    "desc_zh": "在地下，如果玩家停止移动，敌方增生物就会发起攻击。",
+    "name_en": "It's Alive",
+    "desc_en": "Within the underground, hostile overgrowths will attack if players stop moving."
+  },
+  "InfectedTechrot": {
+    "name_zh": "腐朽之躯",
+    "desc_zh": "科腐者敌人被注入艾弗旺并随时间推移受到伤害。他们被击杀后会爆炸并留下致命的艾弗旺。",
+    "name_en": "Corrupted Flesh",
+    "desc_en": "Techrot enemies are infused with Efervon and take damage over time. They explode when killed and leave behind deadly Efervon in their wake."
+  },
+  "JadeSpring": {
+    "name_zh": "翠玉之灵",
+    "desc_zh": "翠玉之灵徘徊在该区域。如果玩家靠近，它们就会追逐玩家并转变为翠玉光束。",
+    "name_en": "Jade Spirits",
+    "desc_en": "Jade Wisps haunt the region. If approached, they chase down the player responsible and transform into Jade Light beams."
+  },
+  "MagneticHounds": {
+    "name_zh": "迷人弧犬",
+    "desc_zh": "当暴戾弧犬发起攻击时，它们会将战甲拉向自己。",
+    "name_en": "Alluring Arcocanids",
+    "desc_en": "As Rogue Arcocanids charge attacks, they pull Warframes toward them."
+  },
+  "MeleeOnlyEnemies": {
+    "name_zh": "短兵相接",
+    "desc_zh": "只出现近战攻击的敌人。",
+    "name_en": "Close Quarters",
+    "desc_en": "Only enemies with melee attacks are present."
+  },
+  "MiasmiteHive": {
+    "name_zh": "自爆虫群",
+    "desc_zh": "在任务过程中，科腐者自爆虫会从阴影中蜂拥而出。",
+    "name_en": "Miasmite Swarm",
+    "desc_en": "Techrot Miasmites swarm out of the shadows throughout the mission."
+  },
+  "MurmurIncursion": {
+    "name_zh": "墙壁之外",
+    "desc_zh": "低语者敌人加入炽蛇军和科腐者阵营。",
+    "name_en": "Beyond The Wall",
+    "desc_en": "Murmur enemies join ranks with Scaldra and the Techrot."
+  },
+  "PointBlank": {
+    "name_zh": "短视弹药",
+    "desc_zh": "玩家距离敌人 15 米以内时，敌人才会受到伤害。",
+    "name_en": "Myopic Munitions",
+    "desc_en": "Enemies will only take damage if a player is within 15m of them."
+  },
+  "Quicksand": {
+    "name_zh": "牵连",
+    "desc_zh": "被击杀敌人 4 米范围内的友军， 移动速度和跑酷速度会降低。",
+    "name_en": "Entanglement",
+    "desc_en": "Allies within 4m of slain enemies endure reduced Movement Speed and Parkour Velocity."
+  },
+  "RangedOnlyEnemies": {
+    "name_zh": "远程交战",
+    "desc_zh": "只出现远程攻击的敌人。",
+    "name_en": "Ranged Engagements",
+    "desc_en": "Only enemies with ranged attacks are present."
+  },
+  "RegeneratingEnemies": {
+    "name_zh": "敌军复生",
+    "desc_zh": "敌人的生命值会缓慢恢复。",
+    "name_en": "Hostile Regeneration",
+    "desc_en": "Enemy health slowly regenerates."
+  },
+  "RestrictedConsumables": {
+    "name_zh": "延迟供应",
+    "desc_zh": "消耗品有 30 秒冷却时间。魅影，待命舰员以及曲翼枪械除外。",
+    "name_en": "Delayed Supply",
+    "desc_en": "Consumable gear items have 30s cooldown timers. Specters, on call crew, and Archguns are exempted."
+  },
+  "RestrictedRespawns": {
+    "name_zh": "终局",
+    "desc_zh": "禁用自我复活。濒死的玩家只能通过击杀嘲讽低语来复活。死亡的玩家无法继续进行连续任务。",
+    "name_en": "Finality",
+    "desc_en": "Self-revive is disabled. Dead players can only be revived by killing a Mocking Whisper. Dead players will not proceed to successive missions."
+  },
+  "SentientAdaptation": {
+    "name_zh": "适应异变",
+    "desc_zh": "敌人受到元素伤害时产生相应的抗性。如果在 5 秒内没有受到该元素伤害，则抗性会消失。",
+    "name_en": "Adaptive Aberrations",
+    "desc_en": "Enemies gain resistance to Elemental Damage that has been inflicted upon them. Resistance is lost if no damage is taken from that element for 5s."
+  },
+  "ShieldedFoes": {
+    "name_zh": "强化好战",
+    "desc_zh": "所有敌人获得相当于他们最大生命值 50% 的超宏防护。",
+    "name_en": "Bolstered Belligerents",
+    "desc_en": "All enemies have Overguard equal to 50% of their max health."
+  },
+  "Vanquisher": {
+    "name_zh": "卓越支援",
+    "desc_zh": "部署额外的卓越者敌人。",
+    "name_en": "Eximus Reinforcements",
+    "desc_en": "Additional Eximus units will be deployed."
+  },
+  "VoidAberration": {
+    "name_zh": "吸血界影",
+    "desc_zh": "行动缓慢且不死的双衍王境界影，能从过于接近的友军身上吸取生命和能量。",
+    "name_en": "Vampyric Liminus",
+    "desc_en": "Slow moving, immortal, Duviri Liminus drain health and energy from allies who get too close."
+  },
+  "Voidburst": {
+    "name_zh": "死后冲击",
+    "desc_zh": "被击杀的敌人会爆发出虚空能量。",
+    "name_en": "Postmortal Surges",
+    "desc_en": "Slain enemies burst with Void energy."
+  },
+  "WinterFrost": {
+    "name_zh": "厚冰",
+    "desc_zh": "极寒卓越者护罩的耐久度是正常值的 30 倍。",
+    "name_en": "Thick Ice",
+    "desc_en": "Arctic Eximus globes have 30x their normal durability."
+  },
+  "ChemicalNoise": {
+    "name_zh": "噪音抑制",
+    "desc_zh": "无人机在弗莱尔上方飞行，向他喷射艾弗旺气体。",
+    "name_en": "Noise Suppression",
+    "desc_en": "Drones fly above Flare, spraying them with Efervon gas."
+  },
+  "ContaminationZone": {
+    "name_zh": "屏住呼吸",
+    "desc_zh": "整个区域会随着玩家停留时间的延长而造成 毒素伤害，地狱净化器附近区域除外。有些敌人可能会掉落过滤器，可用于创造额外稳定的临时安全区。",
+    "name_en": "Hold Your Breath",
+    "desc_en": "The entire region deals Toxin damage over time, increasing the longer players remain, except in the vicinity of Hell-Scrubbers. Some enemies may drop filters that create additional, static temporary safe zones."
+  },
+  "DisruptiveSounds": {
+    "name_zh": "吸血摇滚",
+    "desc_zh": "弗莱尔会创造一个力场，干扰玩家的技能，同时消耗能量以增强弗莱尔的生命值。当没有玩家在范围内时，弗莱尔会缓慢失去生命值。",
+    "name_en": "Vamp Rock",
+    "desc_en": "Flare creates a field that disrupts player abilities while draining energy to boost Flare's health. Flare slowly loses health when no players are in range."
+  },
+  "DoubleTroubleLegacyte": {
+    "name_zh": "有丝分裂",
+    "desc_zh": "每轮产生两个传承种，需要两倍的捕获次数才能成功。",
+    "name_en": "Mitosis",
+    "desc_en": "Two Legacytes spawn each round and twice as many captures are needed for success."
+  },
+  "EscalateImmediately": {
+    "name_zh": "破坏补给",
+    "desc_zh": "任务开始时，触发打开补给箱的负面效果，一旦打开就会加剧。未能打开补给箱会导致完成任务所需的击杀数翻倍。",
+    "name_en": "Cache Crash",
+    "desc_en": "Consequences of opening a Supply Cache are active from the start and will intensify once it is opened. Failure to open a Supply Cache doubles the kill count required to finish the mission."
+  },
+  "ExplosiveEnergy": {
+    "name_zh": "自爆虫浆",
+    "desc_zh": "敌人死亡时掉落的自爆虫会立即冲向弗莱尔。",
+    "name_en": "Miasmite Mash",
+    "desc_en": "Enemies drop Miasmites upon death that immediately rush Flare."
+  },
+  "FortifiedFoes": {
+    "name_zh": "密闭装甲",
+    "desc_zh": "非弱点命中对敌人造成的伤害降低 90%。",
+    "name_en": "Sealed Armor",
+    "desc_en": "Enemies take 90% less damage from non-weak point hits."
+  },
+  "GestatingTumors": {
+    "name_zh": "孢子增殖",
+    "desc_zh": "地狱净化器附近会出现科腐者肿瘤，每个活跃的肿瘤都会增加维生系统衰减的速度。",
+    "name_en": "Sporogenesis",
+    "desc_en": "Techrot Tumors appear near Hell-Scrubbers, increasing the rate of life support decay with each active tumor."
+  },
+  "HighScalingLegacyte": {
+    "name_zh": "生长激素",
+    "desc_zh": "每一代传承种都更加强大，但同时也需要更长的时间来逃脱。",
+    "name_en": "Growth Hormones",
+    "desc_en": "Legacytes are more powerful with each generation but take longer to escape."
+  },
+  "HostileSecurity": {
+    "name_zh": "侵蚀感官",
+    "desc_zh": "魔耳和魔瞳随着时间逐渐受损，收集所需的荧音浮印可暂停损伤并对它们进行部分修复。",
+    "name_en": "Eroding Senses",
+    "desc_en": "The Auricle and Vitreum take damage over time, collecting the required Vosphene Glyphs will halt the degradation and partially heal them."
+  },
+  "MutatedEnemies": {
+    "name_zh": "平行进化",
+    "desc_zh": "随着传承种进化，其他在场敌人也将获得新技能。",
+    "name_en": "Parallel Evolution",
+    "desc_en": "As the Legacyte evolves other enemies present also gain new abilities."
+  },
+  "TankReinforcements": {
+    "name_zh": "支援",
+    "desc_zh": "战斗过程中会有敌方援军抵达，首先是炽蛇军，然后是科腐者。",
+    "name_en": "Reinforcements",
+    "desc_en": "Reinforcements will arrive during the fight; first Scaldra, then Techrot."
+  },
+  "TankStrongArmor": {
+    "name_zh": "热熔装甲板",
+    "desc_zh": "只有热熔火箭弹才能对坦克造成伤害。携带热熔火箭炮的增援部队将在战斗中持续出现。",
+    "name_en": "Thermian Plating",
+    "desc_en": "Only Thermian RPGs can damage the tank. Reinforcements that carry Thermian RPGs will arrive during the fight."
+  },
+  "TankSuperToxic": {
+    "name_zh": "剧毒坦克",
+    "desc_zh": "坦克拥有 毒素光环，留下 毒素尾迹，并且所有的攻击会造成 毒素伤害。",
+    "name_en": "Toxic Tank",
+    "desc_en": "The tank has a Toxin aura, leaves Toxin trails, and its attacks all deal Toxin damage."
+  },
+  "TechrotConjunction": {
+    "name_zh": "科腐围攻",
+    "desc_zh": "科腐者敌人会尝试近战攻击地狱净化器，接触后将其引爆，并使净化器污染增加 33%。",
+    "name_en": "Pile-On",
+    "desc_en": "Techrot enemies attempt to melee attack Hell-Scrubbers, bursting on contact and increasing scrubber contamination by 33%."
+  },
+  "AlchemicalShields": {
+    "name_zh": "炼金难侵",
+    "desc_zh": "有 10% 敌人装备了不可穿透的元素屏障，只有对应元素的元素瓶才能摧毁屏障。",
+    "name_en": "Alchemical Invulnerability",
+    "desc_en": "10% of enemies are equipped with an impervious Elemental Barrier that can only be destroyed by an Amphor of the corresponding element."
+  },
+  "DoubleTrouble": {
+    "name_zh": "双重爆破",
+    "desc_zh": "两台爆破型殁世机甲会攻击任意导管，但它们的生命值降低。",
+    "name_en": "Double Demolishers",
+    "desc_en": "Two Necramech Demolishers will attack any conduit, but their health is reduced."
+  },
+  "DuoAssassination": {
+    "name_zh": "双重接肢",
+    "desc_zh": "在最终战斗中对战两个接肢怪。",
+    "name_en": "The Fragmented Two",
+    "desc_en": "Face two fragmented forms in the final battle."
+  },
+  "EnemyLink": {
+    "name_zh": "伤害链接",
+    "desc_zh": "相距 10 米内的敌人形成一个伤害链接群体。任何对单个成员造成的伤害都会平均分摊到整个群体。",
+    "name_en": "Damage Link",
+    "desc_en": "Enemies within 10m of each other form a Damage Linked group. Any damage done to an individual is distributed evenly to the entire linked group."
+  },
+  "EnvironmentalSystem": {
+    "name_zh": "危险区域",
+    "desc_zh": "激活维生装置塔以为你的小队清除危险区域。",
+    "name_en": "Hazardous Areas",
+    "desc_en": "Activate Life Support Towers to clear Hazardous Areas for your squad."
+  },
+  "EximusGrenadiers": {
+    "name_zh": "卓越者元素瓶",
+    "desc_zh": "卓越者敌人必定掉落元素瓶，但只有他们会掉落元素瓶。",
+    "name_en": "Eximus Amphors",
+    "desc_en": "Eximus units always drop Amphors but they are the only units that drop them."
+  },
+  "FragileNodes": {
+    "name_zh": "统一目标",
+    "desc_zh": "敌人可以瞄准并摧毁导管。",
+    "name_en": "Unified Purpose",
+    "desc_en": "Enemies can target and destroy Conduits."
+  },
+  "GrowingIncursion": {
+    "name_zh": "裂缝激增",
+    "desc_zh": "裂缝在任务中形成，使得敌人的等级每 10 秒提升 1 级。消灭它们以防止等级增加。",
+    "name_en": "Fissure Cascade",
+    "desc_en": "Fissures rip into the mission, causing the Enemy Level to go up by 1 every 10s. Destroy them to stop the level from increasing further."
+  },
+  "HarshWords": {
+    "name_zh": "带刺钥符",
+    "desc_zh": "每个浮印在被收集时都会造成少量伤害。",
+    "name_en": "Barbed Glyphs",
+    "desc_en": "Each Glyph inflicts a small amount of damage when collected."
+  },
+  "HungryPillars": {
+    "name_zh": "辐化御敌",
+    "desc_zh": "所有敌人都是无敌的，只有在受到辐射异常状态影响时才会受到伤害。辐射柱体随机出现并造成 辐射异常状态。",
+    "name_en": "Radioactive Breakdown",
+    "desc_en": "All enemies are invulnerable and only take damage when they are inflicted with Radiation Status. Chyrinka Pillars appear randomly and inflict Radiation Status."
+  },
+  "InfiniteTide": {
+    "name_zh": "无情肢潮",
+    "desc_zh": "断肢潮不会停止攻击。",
+    "name_en": "Relentless Tide",
+    "desc_en": "The Fragmented Tide never stops attacking."
+  },
+  "LostInTranslation": {
+    "name_zh": "浮印膨胀",
+    "desc_zh": "安全系统需要两倍的荧音浮印才能激活。",
+    "name_en": "Glyph Inflation",
+    "desc_en": "The security system requires twice as many Vosphene Glyphs to activate."
+  },
+  "MisguidedInstructions": {
+    "name_zh": "浮印陷阱",
+    "desc_zh": "某些荧音浮印附有传送门陷阱，接触它时会被传送到 250 米以外的地方。传送门显性后持续 45 秒。",
+    "name_en": "Glyph Trap",
+    "desc_en": "Some Vosphene Glyphs are booby trapped with a portal that Teleports those that touch it 250m away. After the portal is revealed it lasts 45s."
+  },
+  "NecramechActivation": {
+    "name_zh": "殁世机甲激增",
+    "desc_zh": "殁世机甲出现的频率更高。",
+    "name_en": "Necramech Influx",
+    "desc_en": "Necramechs appear with greater frequency."
+  },
+  "NecramechLockout": {
+    "name_zh": "敌意支援",
+    "desc_zh": "禁用维生装置塔运送系统。每 90 秒生成殁世机甲，击杀时掉落 6 个维生模块。",
+    "name_en": "Hostile Support",
+    "desc_en": "The Life Support Tower delivery system is disabled. Necramechs spawn every 90 seconds, and drop 6 Life Support Modules when killed."
+  },
+  "Reinforcements": {
+    "name_zh": "协调阵线",
+    "desc_zh": "卓越者敌人出现并支援断肢潮和最终的接肢怪。",
+    "name_en": "Coordinated Front",
+    "desc_en": "Eximus units support The Fragmented Tide and its final form."
+  },
+  "SameTeam": {
+    "name_zh": "天使同行",
+    "desc_zh": "虚空天使与最终的接肢怪并肩作战。",
+    "name_en": "Angelic Cohort",
+    "desc_en": "Void Angels fight alongside final fragmented form."
+  },
+  "StickyFingers": {
+    "name_zh": "暴食贪囤",
+    "desc_zh": "所有贪囤断肢都是卓越者。",
+    "name_en": "Engorged Gruzzlings",
+    "desc_en": "All Gruzzlings are Eximus."
+  },
+  "UnpoweredCapsules": {
+    "name_zh": "寄生装置塔",
+    "desc_zh": "维生装置塔只有在其 15 米范围内杀死 20 名敌人后才会激活。",
+    "name_en": "Parasitic Towers",
+    "desc_en": "Life Support Towers only activate after 20 enemies have been killed within a 15m radius of them."
+  },
+  "VolatileGrenades": {
+    "name_zh": "高危物资",
+    "desc_zh": "携带元素瓶时会受到与之对应的元素伤害。",
+    "name_en": "Hazardous Goods",
+    "desc_en": "Amphors will inflict their associated elemental damage while being carried."
+  },
+  "AbilityLockout": {
+    "name_zh": "技能禁用",
+    "desc_zh": "小队击杀 50 名敌人前，所有技能均被禁止使用。",
+    "name_en": "Powerless",
+    "desc_en": "All Abilities are disabled until the squad kills 50 enemies."
+  },
+  "AntiGuard": {
+    "name_zh": "超宏衰减",
+    "desc_zh": "战甲和友军超宏防护获取量减少 75%",
+    "name_en": "Dropped Guard",
+    "desc_en": "Warframe and ally Overguard gain reduced by 75%"
+  },
+  "Armorless": {
+    "name_zh": "破损护甲",
+    "desc_zh": "施放技能会使护甲降低 10%，持续 10 秒。",
+    "name_en": "Fractured Armor",
+    "desc_en": "Casting an ability reduces armor by 10% for 10s."
+  },
+  "Status": {
+    "name_zh": "施放技能会使护甲降低 %，持续 10 秒。",
+    "desc_zh": "",
+    "name_en": "Casting an ability reduces armor by % for 10s.",
+    "desc_en": ""
+  },
+  "ComboCountChance": {
+    "name_zh": "钝重兵刃",
+    "desc_zh": "近战连击数几率减少 50%",
+    "name_en": "Dull Blades",
+    "desc_en": "-50% melee combo chance"
+  },
+  "Conductive": {
+    "name_zh": "导电侵袭",
+    "desc_zh": "每隔几秒就会受到 电击伤害。",
+    "name_en": "Conductive",
+    "desc_en": "Take Electricity Damage every few seconds."
+  },
+  "ContactDamage": {
+    "name_zh": "二次伤害",
+    "desc_zh": "每次受到伤害时，获得 1 层 穿刺异常状态。",
+    "name_en": "Secondary Wounds",
+    "desc_en": "Gain 1 Puncture Status Effect every time you take damage."
+  },
+  "DamageMomentum": {
+    "name_zh": "致命速率",
+    "desc_zh": "静止不动时无法造成伤害。",
+    "name_en": "Terminal Velocity",
+    "desc_en": "You do 0 damage while not moving."
+  },
+  "DecayingFlesh": {
+    "name_zh": "永久损伤",
+    "desc_zh": "受到生命值伤害时还会扣减最大生命上限",
+    "name_en": "Permanent Injury",
+    "desc_en": "Max health reduced each time health damage is taken"
+  },
+  "EnergyStarved": {
+    "name_zh": "能量缩减",
+    "desc_zh": "最大能量值减少 75%",
+    "name_en": "Constricted",
+    "desc_en": "Max energy reduced by 75%"
+  },
+  "Exhaustion": {
+    "name_zh": "能量枯竭",
+    "desc_zh": "周围 10 米范围内的所有敌人使你每秒丢失 2 能量。",
+    "name_en": "Energy Exhaustion",
+    "desc_en": "Lose 2 Energy per second for each enemy within 10 meters of you."
+  },
+  "ExposureCurse": {
+    "name_zh": "显露之诅",
+    "desc_zh": "护盾被移除。",
+    "name_en": "Exposure Curse",
+    "desc_en": "Shields are removed."
+  },
+  "Framecurse": {
+    "name_zh": "咒甲减益",
+    "desc_zh": "激活一项技能会对你造成 50 伤害。",
+    "name_en": "Framecurse Syndrome",
+    "desc_en": "Activating an Ability inflicts 50 damage upon you."
+  },
+  "Gearless": {
+    "name_zh": "携带装备限制",
+    "desc_zh": "无法使用携带装备轮盘。",
+    "name_en": "Gear Embargo",
+    "desc_en": "Gear cannot be used."
+  },
+  "Knifestep": {
+    "name_zh": "如履刀尖",
+    "desc_zh": "移动时损失 2 点生命值。跳跃会暂停效果。",
+    "name_en": "Knifestep Syndrome",
+    "desc_en": "Lose 2 Health when moving. Jumping pauses the effect."
+  },
+  "MaxAmmo": {
+    "name_zh": "补给短缺",
+    "desc_zh": "所有武器的弹药最大值减少 75%",
+    "name_en": "Undersupplied",
+    "desc_en": "Max ammo on all weapons reduced by 75%"
+  },
+  "OperatorLockout": {
+    "name_zh": "传识失真",
+    "desc_zh": "无法传识到指挥官或漂泊者。",
+    "name_en": "Transference Distortion",
+    "desc_en": "Transference into Operator and Drifter is blocked."
+  },
+  "OverSensitive": {
+    "name_zh": "过敏受体",
+    "desc_zh": "负面异常状态的持续时间增加到三倍",
+    "name_en": "Hypersensitive",
+    "desc_en": "Duration of negative Status Effects is tripled"
+  },
+  "Sanguine": {
+    "name_zh": "血色减益",
+    "desc_zh": "每当你受到伤害时，还会陷入 切割异常状态。",
+    "name_en": "Sanguine Syndrome",
+    "desc_en": "Every time you take damage, you also suffer a Slash Status Effect."
+  },
+  "ScarcityCurse": {
+    "name_zh": "弹药枯竭",
+    "desc_zh": "弹药逐渐耗尽。电池武器充能缓慢。",
+    "name_en": "Ammo Scarcity",
+    "desc_en": "Ammo depletes steadily. Battery weapons recharge slowly."
+  },
+  "ShieldDelay": {
+    "name_zh": "嗜睡护盾",
+    "desc_zh": "护盾充能延迟增加 50%。",
+    "name_en": "Lethargic Shields",
+    "desc_en": "Shield recharge delay increased 50%."
+  },
+  "Starvation": {
+    "name_zh": "弹药亏空",
+    "desc_zh": "通过掉落和道具恢复的弹药减少 75%。",
+    "name_en": "Ammo Deficit",
+    "desc_en": "Ammo restored by drops and gear is reduced 75%."
+  },
+  "TimeDilation": {
+    "name_zh": "缩短技能",
+    "desc_zh": "技能持续时间减少 50%。",
+    "name_en": "Abbreviated Abilities",
+    "desc_en": "Ability durations reduced by 50%."
+  },
+  "Vampyri": {
+    "name_zh": "吸血减益",
+    "desc_zh": "每秒流失生命值。击杀敌人可恢复生命值。",
+    "name_en": "Vampyric Syndrome",
+    "desc_en": "Lose Health every second. Killing enemies restores Health."
+  },
+  "VitalEnergy": {
+    "name_zh": "震荡耗能",
+    "desc_zh": "每当生命值受到伤害，也会消耗最大能量的 5%。",
+    "name_en": "Concussive Drain",
+    "desc_en": "Taking health damage also consumes 5% of max energy per hit."
+  },
+  "VoidEnergyOverload": {
+    "name_zh": "技能超载",
+    "desc_zh": "使用技能将在附近打开一道虚空裂隙",
+    "name_en": "Ability Overload",
+    "desc_en": "Using an ability opens a void rift nearby"
+  },
+  "Withering": {
+    "name_zh": "无法治愈",
+    "desc_zh": "拾取无法提供治疗，并且无法拾取生命球。",
+    "name_en": "Untreatable",
+    "desc_en": "Pickups do not heal, and Health Orbs cannot be picked up."
+  },
+  "SolarMapLabConquestNode": {
+    "name_zh": "深层科研",
+    "desc_zh": "",
+    "name_en": "Deep Archimedea",
+    "desc_en": ""
+  },
+  "ChannelDrain": {
+    "name_zh": "引导贪婪",
+    "desc_zh": "引导技能激活期间，每秒降低最大护盾与过载护盾上限，10 秒冷却后完全恢复。",
+    "name_en": "Channeled Greed",
+    "desc_en": "While a Channeled Ability is active, maximum shields and overshields are reduced each second. 10s cooldown to fully recover."
+  },
+  "NoPets": {
+    "name_zh": "禁用同伴",
+    "desc_zh": "本次科研任务中同伴无法生效。",
+    "name_en": "No Pets",
+    "desc_en": "Companions are disabled during Archimedea missions."
+  },
+  "AoeDebuff": {
+    "name_zh": "范围伤害削弱",
+    "desc_zh": "范围（AoE）伤害效果降低。",
+    "name_en": "AoE Debuff",
+    "desc_en": "Area-of-effect damage is reduced."
+  },
+  "EMPBlackHole": {
+    "name_zh": "魅惑电犬",
+    "desc_zh": "重击电犬的冲锋攻击会制造磁力奇点，拉扯玩家并造成磁力异常状态。",
+    "name_en": "Alluring Arcocanids",
+    "desc_en": "Rogue Arcocanids' charge attacks create magnetic singularities that pull players in and inflict Magnetic status."
+  },
+  "TechrotSpeedRun": {
+    "name_zh": "科腐者极速冲刺",
+    "desc_zh": "任务中必须快速击杀科腐者敌人以维持推进节奏。",
+    "name_en": "Techrot Speed Run",
+    "desc_en": "Eliminate Techrot targets rapidly to stay ahead of the timer."
+  }
+}

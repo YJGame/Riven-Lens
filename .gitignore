@@ -14,6 +14,20 @@ dist_linux/
 dist_macos/
 dist_wfsim/
 release/
+*.spec
+!RivenOverlay.spec
+!RivenOverlay_linux.spec
+!RivenOverlay_macos.spec
+
+# Android local config, signing keys & build artifacts
+android/local.properties
+android/app/build/
+android/.gradle/
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
 
 # Local debug outputs, screenshots & logs
 debug_out/
