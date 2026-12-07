@@ -22,23 +22,37 @@ New-Item -ItemType Directory -Force -Path $StageApp | Out-Null
 Write-Output "[1/4] Staging clean distribution copy (stripping personal settings/logs/ROI)..."
 Copy-Item -Path (Join-Path $DistSrc "*") -Destination $StageApp -Recurse -Force
 
-# Strip personal runtime files so recipients get a clean first-run experience with User Manual popup
-foreach ($relDrop in @(
-    "裂罅透镜.log",
-    "_internal\data\user_settings.json",
-    "_internal\data\roi_profiles.json",
-    "_internal\data\wm_top10_cache.json",
-    "_internal\data\wm_riven_cache.json",
-    "_internal\data\wm_48h_volume_cache.json",
-    "_internal\data\worldstate_cache.json",
-    "_internal\data\worldstate_notified_alerts.json",
-    "_internal\data\arbitration_cache.json",
-    "_internal\data\weekly_vendor_claims.json",
-    "_internal\data\worldstate_completed_tasks.json",
-    "_internal\data\ocr_models"
-)) {
-    $p = Join-Path $StageApp $relDrop
-    if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+# Strip personal runtime files from both `data\` and `_internal\data\` so recipients get a clean first-run experience
+$runtimeDrops = @(
+    "user_settings.json",
+    "roi_profiles.json",
+    "wm_top10_cache.json",
+    "wm_riven_cache.json",
+    "wm_48h_volume_cache.json",
+    "wm_market_cache.json",
+    "wm_volume_cache.json",
+    "wm_orders_cache.json",
+    "wm_recommendations_cache.json",
+    "worldstate_cache.json",
+    "worldstate_notified_alerts.json",
+    "arbitration_cache.json",
+    "arbitration_notified_alerts.json",
+    "weekly_vendor_claims.json",
+    "worldstate_completed_tasks.json",
+    "ocr_models"
+)
+$topLog = Join-Path $StageApp "裂罅透镜.log"
+if (Test-Path $topLog) { Remove-Item $topLog -Force }
+foreach ($dataSub in @("data", "_internal\data")) {
+    $dDir = Join-Path $StageApp $dataSub
+    if (-not (Test-Path $dDir)) { continue }
+    foreach ($name in $runtimeDrops) {
+        $p = Join-Path $dDir $name
+        if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+    }
+    Get-ChildItem -Path $dDir -File -ErrorAction SilentlyContinue | Where-Object {
+        $_.Name -like "*_cache.json" -or $_.Name -like "*.bak" -or $_.Name -like "*.tmp" -or $_.Name -like "*.log"
+    } | Remove-Item -Force
 }
 
 # Add helper launchers & quick-start guide inside the distributed folder
