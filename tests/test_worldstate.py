@@ -1275,6 +1275,8 @@ class TestWorldstateTabUI(unittest.TestCase):
         for icon_key in ("kuva", "catalyst", "reactor", "riven", "riven_cipher", "forma", "credits", "endo"):
             pm = load_worldstate_icon_pixmap(icon_key, 18)
             self.assertFalse(pm.isNull(), f"Missing icon asset: {icon_key}.png")
+        from src.weekly_vendors import compute_bird3_shard_key
+
         rendered_icons = {
             lbl.objectName()
             for lbl in tab._scroll_body.findChildren(QLabel)
@@ -1289,7 +1291,8 @@ class TestWorldstateTabUI(unittest.TestCase):
             "ItemIcon_catalyst",
             "ItemIcon_reactor",
             "ItemIcon_forma",
-            "ItemIcon_shard_amber",
+            # Bird 3 shard rotates weekly (Azure -> Amber -> Crimson); follow the live week
+            f"ItemIcon_shard_{compute_bird3_shard_key()}",
         ):
             self.assertIn(exp_obj, rendered_icons)
 

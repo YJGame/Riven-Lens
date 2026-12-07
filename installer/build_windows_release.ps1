@@ -5,7 +5,7 @@
 
 $ErrorActionPreference = "Stop"
 
-$Root = "d:\Antigravity"
+$Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $DistSrc = Join-Path $Root "dist\裂罅透镜"
 $StageRoot = Join-Path $Root "build\_win_release_stage"
 $StageApp = Join-Path $StageRoot "裂罅透镜"

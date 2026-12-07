@@ -17,6 +17,7 @@ from __future__ import annotations
 import difflib
 import json
 import statistics
+import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -1016,6 +1017,7 @@ class RivenEvaluator:
         custom_stats_path: Optional[str | Path] = None,
     ) -> None:
         self.db_path = Path(weapons_db_path) if weapons_db_path else DEFAULT_WEAPONS_RIVEN_PATH
+        self._data_lock = threading.RLock()
         self.attributes_path = Path(attributes_db_path) if attributes_db_path else DEFAULT_ATTRIBUTES_PATH
         self.tiers_path = Path(tiers_db_path) if tiers_db_path else DEFAULT_TIERS_PATH
         self.custom_stats_path = Path(custom_stats_path) if custom_stats_path else DEFAULT_CUSTOM_STATS_PATH
@@ -1355,6 +1357,10 @@ class RivenEvaluator:
 
     def reload_data(self) -> None:
         """Load or hot-reload official cached JSON tables (`weapons_riven.json`, `riven_attributes.json`, `recommended_tiers.json`)."""
+        with self._data_lock:
+            self._reload_data_unlocked()
+
+    def _reload_data_unlocked(self) -> None:
         self.weapons = {}
         self.weapons_by_en = {}
         self.ocr_aliases = {}
@@ -2190,6 +2196,19 @@ class RivenEvaluator:
         weapon_class_override: Optional[str] = None,
     ) -> RivenEvaluation:
         """Compute full numerical roll ratings (globally fixed 1.20 disposition) & Incarnon archetype tags."""
+        with self._data_lock:
+            return self._evaluate_unlocked(
+                riven,
+                disposition_override=disposition_override,
+                weapon_class_override=weapon_class_override,
+            )
+
+    def _evaluate_unlocked(
+        self,
+        riven: RivenData,
+        disposition_override: Optional[float] = None,
+        weapon_class_override: Optional[str] = None,
+    ) -> RivenEvaluation:
         canon_weapon, w_class, _db_disp, _source = self.resolve_weapon(
             riven.weapon_name,
             riven.stats,

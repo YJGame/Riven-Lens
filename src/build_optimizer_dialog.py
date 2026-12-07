@@ -164,14 +164,18 @@ class CategorySearchSelector(QWidget):
         self._btn_menu.clicked.connect(self.open_category_menu)
         lay.addWidget(self._btn_menu)
 
-        # Non-activating floating search results popup (never steals keyboard/IME focus!)
-        self._popup = QListWidget(None)
+        # Non-activating floating search results popup (parented to self so it never leaks)
+        self._popup = QListWidget(self)
         self._popup.setWindowFlags(Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint)
         self._popup.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self._popup.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._popup.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._popup.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self._popup.itemClicked.connect(self._on_popup_item_clicked)
+        self._focus_out_timer = QTimer(self)
+        self._focus_out_timer.setSingleShot(True)
+        self._focus_out_timer.setInterval(140)
+        self._focus_out_timer.timeout.connect(self._handle_deferred_focus_out)
         self._apply_selector_style()
 
     def _apply_selector_style(self) -> None:
@@ -533,17 +537,20 @@ class CategorySearchSelector(QWidget):
                     return True
             elif etype == QEvent.Type.FocusOut:
                 # Delay slightly so clicking a popup item commits BEFORE popup hides
-                QTimer.singleShot(140, self._handle_deferred_focus_out)
+                self._focus_out_timer.start()
         return super().eventFilter(obj, event)
 
     def _handle_deferred_focus_out(self) -> None:
-        if self._edit.hasFocus():
+        try:
+            if self._edit.hasFocus():
+                return
+            if self._popup.underMouse():
+                return
+            self._popup.hide()
+            if self._is_searching:
+                self._set_selected_id(self._current_id)
+        except RuntimeError:
             return
-        if self._popup.underMouse():
-            return
-        self._popup.hide()
-        if self._is_searching:
-            self._set_selected_id(self._current_id)
 
     def hideEvent(self, event) -> None:  # noqa: N802
         self._popup.hide()

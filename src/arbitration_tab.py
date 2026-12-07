@@ -59,6 +59,30 @@ REFRESH_COOLDOWN_SEC = 10
 FAV_ALERT_SOON_WINDOW_SEC = 300  # Notify 5 minutes before a favorite Arbitration starts
 BG_FAV_ALERT_INTERVAL_MS = 60_000  # Lightweight 60s local schedule check when popup alert is ON
 
+_ORPHAN_WORKERS: List[QThread] = []
+
+
+def _retain_orphan_worker(worker: QThread) -> None:
+    """Keep a still-running QThread alive until finished so Qt never aborts on GC."""
+    if worker in _ORPHAN_WORKERS:
+        return
+    _ORPHAN_WORKERS.append(worker)
+
+    def _release(w: QThread = worker) -> None:
+        if w in _ORPHAN_WORKERS:
+            _ORPHAN_WORKERS.remove(w)
+        try:
+            w.deleteLater()
+        except RuntimeError:
+            pass
+
+    try:
+        worker.finished.connect(_release)
+    except Exception:
+        pass
+    if not worker.isRunning():
+        _release()
+
 
 def _is_zh(lang: str) -> bool:
     return lang in ("zh_CN", "zh_TW")
@@ -425,17 +449,15 @@ class ArbitrationTabWidget(QWidget):
             self._bg_fav_alert_timer.stop()
         self._spinner.stop()
         for w in list(self._active_workers):
-            try:
-                w.fetched.disconnect()
-            except Exception:
-                pass
-            try:
-                w.failed.disconnect()
-            except Exception:
-                pass
+            for sig in (w.fetched, w.failed, w.finished):
+                try:
+                    sig.disconnect()
+                except Exception:
+                    pass
             if w.isRunning():
                 w.setParent(None)
-                w.wait(1500)
+                if not w.wait(1500) and w.isRunning():
+                    _retain_orphan_worker(w)
         self._active_workers.clear()
 
     def refresh_now(self, force: bool = False) -> None:
@@ -932,13 +954,18 @@ class ArbitrationTabWidget(QWidget):
         act_fav.triggered.connect(lambda _c=False, nc=node_code: self.toggle_favorite_node(nc))
         return menu
 
+    def _show_arb_context_menu(self, widget: QWidget, pos: QPoint, node_code: str, display_name: str = "") -> None:
+        menu = self._build_arb_context_menu(node_code, display_name)
+        try:
+            menu.exec(widget.mapToGlobal(pos))
+        finally:
+            menu.deleteLater()
+
     def _bind_arb_context_menu(self, widget: QWidget, node_code: str, display_name: str = "") -> None:
         widget.setProperty("arb_node_code", node_code)
         widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         widget.customContextMenuRequested.connect(
-            lambda pos, w=widget, nc=node_code, dn=display_name: self._build_arb_context_menu(nc, dn).exec(
-                w.mapToGlobal(pos)
-            )
+            lambda pos, w=widget, nc=node_code, dn=display_name: self._show_arb_context_menu(w, pos, nc, dn)
         )
 
     def _toggle_legend(self) -> None:

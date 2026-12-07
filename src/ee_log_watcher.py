@@ -249,6 +249,8 @@ def _open_readonly_shared(path: Path) -> BinaryIO:
                 ctypes.c_void_p,
             ]
             kernel32.CreateFileW.restype = ctypes.c_void_p
+            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+            kernel32.CloseHandle.restype = ctypes.c_int
             handle = kernel32.CreateFileW(
                 str(path),
                 GENERIC_READ,
@@ -259,8 +261,19 @@ def _open_readonly_shared(path: Path) -> BinaryIO:
                 None,
             )
             if handle is not None and handle != INVALID_HANDLE_VALUE:
-                fd = msvcrt.open_osfhandle(int(handle), os.O_RDONLY | os.O_BINARY)
-                return os.fdopen(fd, "rb")
+                try:
+                    fd = msvcrt.open_osfhandle(int(handle), os.O_RDONLY | os.O_BINARY)
+                except Exception:
+                    kernel32.CloseHandle(ctypes.c_void_p(handle))
+                    raise
+                try:
+                    return os.fdopen(fd, "rb")
+                except Exception:
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                    raise
         except Exception:
             pass
     return path.open("rb")

@@ -2161,6 +2161,10 @@ class WhisperPopupWindow(QWidget):
         self._hide_timer.setSingleShot(True)
         self._hide_timer.timeout.connect(self._on_auto_hide_timeout)
 
+        self._copy_reset_timer = QTimer(self)
+        self._copy_reset_timer.setSingleShot(True)
+        self._copy_reset_timer.timeout.connect(self._refresh_labels)
+
         self._build_ui()
         self._apply_theme()
 
@@ -2750,7 +2754,7 @@ class WhisperPopupWindow(QWidget):
             cb.setText(text)
         is_zh = self._lang in ("zh_CN", "zh_TW")
         btn.setText("✓ 已复制" if is_zh else "✓ Copied")
-        QTimer.singleShot(1400, self._refresh_labels)
+        self._copy_reset_timer.start(1400)
 
     def _copy_whisper_cmd(self) -> None:
         if self._mode == "player_joined":
@@ -2773,6 +2777,7 @@ class WhisperPopupWindow(QWidget):
 
     def dismiss(self) -> None:
         self._hide_timer.stop()
+        self._copy_reset_timer.stop()
         was_vis = self.isVisible()
         self.hide()
         if was_vis:

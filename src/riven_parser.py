@@ -632,9 +632,21 @@ DEFAULT_HYBRID_SCALE_FACTOR: float = 0.6
 def get_custom_stats_path() -> Path:
     """Resolve `data/custom_riven_stats.json` (compatible with both source & frozen PyInstaller)."""
     if getattr(sys, "frozen", False):
-        exe_data = Path(sys.executable).resolve().parent / "_internal" / "data" / "custom_riven_stats.json"
-        if exe_data.is_file():
-            return exe_data
+        try:
+            from src.data_updater import get_data_dir
+
+            writable_cand = get_data_dir() / "custom_riven_stats.json"
+            if writable_cand.is_file():
+                return writable_cand
+        except Exception:
+            pass
+        exe_parent = Path(sys.executable).resolve().parent
+        for rel in (
+            exe_parent / "data" / "custom_riven_stats.json",
+            exe_parent / "_internal" / "data" / "custom_riven_stats.json",
+        ):
+            if rel.is_file():
+                return rel
         meipass = getattr(sys, "_MEIPASS", None)
         if meipass:
             cand = Path(meipass) / "data" / "custom_riven_stats.json"

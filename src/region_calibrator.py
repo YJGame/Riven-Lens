@@ -204,6 +204,41 @@ class OCRPreviewDialog(QDialog):
         root.addLayout(btn_row)
 
 
+def _resolve_screen_for_monitor(mon: Optional[dict]) -> Optional[object]:
+    """Match a physical monitor dict (left/top/width/height) to its corresponding QScreen."""
+    screens = QApplication.screens()
+    if not screens:
+        return QApplication.primaryScreen()
+    if isinstance(mon, dict):
+        try:
+            m_left = int(mon.get("left", 0))
+            m_top = int(mon.get("top", 0))
+            m_w = max(1, int(mon.get("width", 0)))
+            m_h = max(1, int(mon.get("height", 0)))
+            best_sc = None
+            best_dist = None
+            for sc in screens:
+                geo = sc.geometry()
+                dpr = float(sc.devicePixelRatio() or 1.0)
+                phys_w = int(round(geo.width() * dpr))
+                phys_h = int(round(geo.height() * dpr))
+                # Exact or near-exact match on origin + physical size
+                dist = (
+                    abs(geo.left() - m_left)
+                    + abs(geo.top() - m_top)
+                    + abs(phys_w - m_w)
+                    + abs(phys_h - m_h)
+                )
+                if best_dist is None or dist < best_dist:
+                    best_dist = dist
+                    best_sc = sc
+            if best_sc is not None:
+                return best_sc
+        except Exception:
+            pass
+    return QApplication.primaryScreen()
+
+
 class RegionCalibratorOverlay(QWidget):
     """Fullscreen translucent single-mode ROI calibrator overlay."""
 
@@ -226,18 +261,23 @@ class RegionCalibratorOverlay(QWidget):
         self._lang = lang
         self._current_mode = initial_mode if initial_mode in CALIBRATION_MODES else MODE_SINGLE_RIVEN
 
-        # Physical screen dimensions (from mss) & Qt logical screen geometry
-        screen = QApplication.primaryScreen()
+        # Physical screen dimensions (from mss) & matching Qt logical screen geometry
+        mon: Optional[dict] = None
+        try:
+            mon = capturer.get_monitor_info()
+        except Exception:
+            mon = None
+
+        screen = _resolve_screen_for_monitor(mon)
         geo = screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
         self._logical_geo = geo
         self._logical_w = max(1, geo.width())
         self._logical_h = max(1, geo.height())
 
-        try:
-            mon = capturer.get_monitor_info()
+        if isinstance(mon, dict):
             self._phys_w = max(1, int(mon["width"]))
             self._phys_h = max(1, int(mon["height"]))
-        except Exception:
+        else:
             dpr = screen.devicePixelRatio() if screen is not None else 1.0
             self._phys_w = max(1, int(round(self._logical_w * dpr)))
             self._phys_h = max(1, int(round(self._logical_h * dpr)))
@@ -706,6 +746,7 @@ class ScreenSnipOverlay(QWidget):
         full_bgr: np.ndarray,
         *,
         lang: str = "zh_CN",
+        monitor_info: Optional[dict] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -713,7 +754,7 @@ class ScreenSnipOverlay(QWidget):
         self._lang = lang
         self._phys_h, self._phys_w = self._full_bgr.shape[:2]
 
-        screen = QApplication.primaryScreen()
+        screen = _resolve_screen_for_monitor(monitor_info)
         geo = screen.geometry() if screen is not None else QRect(0, 0, max(1, self._phys_w), max(1, self._phys_h))
         self._logical_geo = geo
         self._logical_w = max(1, geo.width())

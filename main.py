@@ -658,6 +658,15 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     app.setApplicationDisplayName("裂罅透镜")
     if sys.platform != "win32":
         app.setDesktopFileName("riven-lens")
+        try:
+            from src.wayland_support import is_wayland_session, refresh_qt_screen_cache
+
+            if is_wayland_session():
+                refresh_qt_screen_cache()
+                app.screenAdded.connect(lambda _s: refresh_qt_screen_cache())
+                app.screenRemoved.connect(lambda _s: refresh_qt_screen_cache())
+        except Exception:
+            pass
     # Keep running in system tray even when control panel is closed or overlay is hidden
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(load_app_icon())
@@ -744,7 +753,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     )
 
     # Silent 7-day auto-sync in background (never blocks startup; falls back to local cache on error)
-    def _on_bg_data_synced(sync_res: dict) -> None:
+    class _BgSyncBridge(QObject):
+        synced = pyqtSignal(dict)
+
+    _bg_sync_bridge = _BgSyncBridge(app)
+
+    def _on_bg_data_synced_main(sync_res: dict) -> None:
         status = sync_res.get("status")
         if status == "updated":
             evaluator.reload_data()
@@ -754,6 +768,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             )
         elif status in ("fallback_cache", "failed"):
             _debug_log(f"Background data sync skipped ({status}): {sync_res.get('error')}")
+
+    _bg_sync_bridge.synced.connect(_on_bg_data_synced_main)
+
+    def _on_bg_data_synced(sync_res: dict) -> None:
+        try:
+            _bg_sync_bridge.synced.emit(dict(sync_res))
+        except RuntimeError:
+            pass
 
     bg_sync = start_background_sync_if_needed(max_age_days=7, on_done=_on_bg_data_synced)
     if bg_sync is not None:
@@ -2230,7 +2252,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             _sync_esc_timer()
             return
 
-        snipper = ScreenSnipOverlay(full_bgr, lang=state["active_lang"])
+        try:
+            snip_mon_info = capturer.get_monitor_info()
+        except Exception:
+            snip_mon_info = None
+        snipper = ScreenSnipOverlay(full_bgr, lang=state["active_lang"], monitor_info=snip_mon_info)
 
         def _on_snip_captured(crop_bgr: object, global_rect: object) -> None:
             state["snipper"] = None

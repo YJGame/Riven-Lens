@@ -331,6 +331,47 @@ def detect_wayland_capture_backend() -> str:
     return "mss"
 
 
+_QT_SCREEN_CACHE_LOCK = threading.Lock()
+_QT_SCREEN_CACHE: List[WaylandMonitorInfo] = []
+
+
+def refresh_qt_screen_cache() -> List[WaylandMonitorInfo]:
+    """Snapshot QGuiApplication.screens() safely on the Qt GUI thread."""
+    try:
+        from PyQt6.QtCore import QThread
+        from PyQt6.QtGui import QGuiApplication
+
+        app = QGuiApplication.instance()
+        if app is None or QThread.currentThread() != app.thread():
+            with _QT_SCREEN_CACHE_LOCK:
+                return list(_QT_SCREEN_CACHE)
+        snaps: List[WaylandMonitorInfo] = []
+        for sc in QGuiApplication.screens():
+            geo = sc.geometry()
+            dpr = float(sc.devicePixelRatio() or 1.0)
+            snaps.append(
+                WaylandMonitorInfo(
+                    left=int(geo.left()),
+                    top=int(geo.top()),
+                    width=int(round(geo.width() * dpr)),
+                    height=int(round(geo.height() * dpr)),
+                    name=sc.name(),
+                    scale=dpr,
+                )
+            )
+        with _QT_SCREEN_CACHE_LOCK:
+            _QT_SCREEN_CACHE[:] = snaps
+        return snaps
+    except Exception:
+        with _QT_SCREEN_CACHE_LOCK:
+            return list(_QT_SCREEN_CACHE)
+
+
+def _get_qt_screens_thread_safe() -> List[WaylandMonitorInfo]:
+    """Return Qt screen geometries without calling QGuiApplication.screens() off the GUI thread."""
+    return refresh_qt_screen_cache()
+
+
 def get_wayland_monitors() -> List[WaylandMonitorInfo]:
     """Enumerate monitors on Linux Wayland (`[0]` = combined virtual desktop, `[1..N]` = outputs)."""
     outputs: List[WaylandMonitorInfo] = []
@@ -391,25 +432,9 @@ def get_wayland_monitors() -> List[WaylandMonitorInfo]:
             pass
 
     # 3. Universal Qt6 QGuiApplication.screens() fallback (works on KDE, GNOME, wlroots)
+    # Only query QGuiApplication.screens() on the Qt GUI thread; worker threads read the cached snapshot.
     if not outputs:
-        try:
-            from PyQt6.QtGui import QGuiApplication
-
-            for sc in QGuiApplication.screens():
-                geo = sc.geometry()
-                dpr = float(sc.devicePixelRatio() or 1.0)
-                outputs.append(
-                    WaylandMonitorInfo(
-                        left=int(geo.left()),
-                        top=int(geo.top()),
-                        width=int(round(geo.width() * dpr)),
-                        height=int(round(geo.height() * dpr)),
-                        name=sc.name(),
-                        scale=dpr,
-                    )
-                )
-        except Exception:
-            pass
+        outputs = _get_qt_screens_thread_safe()
 
     if not outputs:
         outputs.append(WaylandMonitorInfo(left=0, top=0, width=1920, height=1080, name="default"))

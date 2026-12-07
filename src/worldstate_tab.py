@@ -118,6 +118,30 @@ SUBVIEW_ORDER: Tuple[str, ...] = (
     "baro_news",
 )
 
+_ORPHAN_WORKERS: List[QThread] = []
+
+
+def _retain_orphan_worker(worker: QThread) -> None:
+    """Keep a still-running QThread alive until finished so Qt never aborts on GC."""
+    if worker in _ORPHAN_WORKERS:
+        return
+    _ORPHAN_WORKERS.append(worker)
+
+    def _release(w: QThread = worker) -> None:
+        if w in _ORPHAN_WORKERS:
+            _ORPHAN_WORKERS.remove(w)
+        try:
+            w.deleteLater()
+        except RuntimeError:
+            pass
+
+    try:
+        worker.finished.connect(_release)
+    except Exception:
+        pass
+    if not worker.isRunning():
+        _release()
+
 AUTO_REFRESH_INTERVAL_MS = 120_000  # 2 minutes while tab is actively visible
 BG_ALERT_POLL_INTERVAL_MS = 180_000  # 3 minutes low-frequency background check ONLY if alerts enabled
 REFRESH_COOLDOWN_SEC = 3
@@ -836,6 +860,12 @@ class WorldstateTabWidget(QWidget):
         self._zero_refetch_timer.setInterval(ZERO_CROSS_REFETCH_DEBOUNCE_MS)
         self._zero_refetch_timer.timeout.connect(self._on_zero_refetch_timeout)
 
+        self._scroll_restore_timer = QTimer(self)
+        self._scroll_restore_timer.setSingleShot(True)
+        self._scroll_restore_timer.setInterval(50)
+        self._scroll_restore_timer.timeout.connect(self._on_scroll_restore_timeout)
+        self._scroll_restore_target: Optional[int] = None
+
         self._build_ui()
         self._apply_theme()
         self._retranslate_chrome()
@@ -1363,8 +1393,11 @@ class WorldstateTabWidget(QWidget):
         return menu
 
     def _show_fissure_context_menu(self, card: QWidget, pos: QPoint, node_key: str) -> None:
-        menu = self._build_fissure_context_menu(node_key, parent=card)
-        menu.exec(card.mapToGlobal(pos))
+        menu = self._build_fissure_context_menu(node_key, parent=self)
+        try:
+            menu.exec(card.mapToGlobal(pos))
+        finally:
+            menu.deleteLater()
 
     @property
     def subview_order(self) -> List[str]:
@@ -1440,19 +1473,19 @@ class WorldstateTabWidget(QWidget):
             self._bg_alert_timer.stop()
         if self._cooldown_tick_timer.isActive():
             self._cooldown_tick_timer.stop()
+        if self._scroll_restore_timer.isActive():
+            self._scroll_restore_timer.stop()
         self._spinner.stop()
         for w in list(self._active_workers):
-            try:
-                w.fetched.disconnect()
-            except Exception:
-                pass
-            try:
-                w.failed.disconnect()
-            except Exception:
-                pass
+            for sig in (w.fetched, w.failed, w.finished):
+                try:
+                    sig.disconnect()
+                except Exception:
+                    pass
             if w.isRunning():
                 w.setParent(None)
-                w.wait(1500)
+                if not w.wait(1500) and w.isRunning():
+                    _retain_orphan_worker(w)
         self._active_workers.clear()
 
     def set_language(self, lang: str) -> None:
@@ -1945,14 +1978,14 @@ class WorldstateTabWidget(QWidget):
         fissure_btn = self._subview_btns.get("fissures")
         if fissure_btn is not None:
             icon_path = get_worldstate_icon_path("void_traces")
-            if icon_path is not None:
+            if icon_path.is_file():
                 px = max(16, self._fpx(16))
                 fissure_btn.setIcon(QIcon(str(icon_path)))
                 fissure_btn.setIconSize(QSize(px, px))
 
     def _retranslate_chrome(self) -> None:
         lang = self._lang
-        has_fissure_icon = get_worldstate_icon_path("void_traces") is not None
+        has_fissure_icon = get_worldstate_icon_path("void_traces").is_file()
         labels = {
             "overview": _t(lang, "🌍 总览 · 时间循环", "🌍 Overview & Cycles"),
             "fissures": _t(lang, "虚空裂缝", "Void Fissures")
@@ -2016,10 +2049,13 @@ class WorldstateTabWidget(QWidget):
             font_px=self._font_px,
             parent=self,
         )
-        if dlg.exec() == QDialog.DialogCode.Accepted:
-            self.set_alerts_prefs(dlg.result_prefs(), emit_change=True)
-            if self._alerts_prefs.get("enabled") and self._snapshot is not None:
-                self._evaluate_and_emit_alerts(self._snapshot)
+        try:
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                self.set_alerts_prefs(dlg.result_prefs(), emit_change=True)
+                if self._alerts_prefs.get("enabled") and self._snapshot is not None:
+                    self._evaluate_and_emit_alerts(self._snapshot)
+        finally:
+            dlg.deleteLater()
 
     def _update_refresh_btn_label(self) -> None:
         base = _t(self._lang, "🔄 刷新", "🔄 Refresh")
@@ -2302,6 +2338,8 @@ class WorldstateTabWidget(QWidget):
         self._cycle_progress_entries.clear()
         self._current_view_section_keys.clear()
         self._empty_section_keys.clear()
+        self._fissure_list_lay = None
+        self._baro_items_lay = None
         while self._body_lay.count():
             item = self._body_lay.takeAt(0)
             w = item.widget()
@@ -2883,6 +2921,12 @@ class WorldstateTabWidget(QWidget):
             self._pending_scroll_restore = None
             self._restore_scroll_value(target)
 
+    def _on_scroll_restore_timeout(self) -> None:
+        target = self._scroll_restore_target
+        self._scroll_restore_target = None
+        if target is not None:
+            self._finish_pending_scroll_restore(target)
+
     def _finish_pending_scroll_restore(self, target_val: int) -> None:
         if self._pending_scroll_restore == target_val:
             self._pending_scroll_restore = None
@@ -2891,11 +2935,14 @@ class WorldstateTabWidget(QWidget):
     def _restore_scroll_value(self, target_val: int) -> None:
         if not hasattr(self, "_scroll_area"):
             return
-        sb = self._scroll_area.verticalScrollBar()
-        if sb is None:
+        try:
+            sb = self._scroll_area.verticalScrollBar()
+            if sb is None:
+                return
+            clamped = max(sb.minimum(), min(sb.maximum(), int(target_val)))
+            sb.setValue(clamped)
+        except RuntimeError:
             return
-        clamped = max(sb.minimum(), min(sb.maximum(), int(target_val)))
-        sb.setValue(clamped)
 
     # ---- Sub-View Rendering ----
 
@@ -2972,7 +3019,8 @@ class WorldstateTabWidget(QWidget):
             sb = self._scroll_area.verticalScrollBar()
             if sb is not None and sb.maximum() > 0:
                 self._restore_scroll_value(saved_scroll)
-            QTimer.singleShot(50, lambda v=saved_scroll: self._finish_pending_scroll_restore(v))
+            self._scroll_restore_target = saved_scroll
+            self._scroll_restore_timer.start()
 
     # 1. Overview (All sections collapsible/expandable)
     def _render_overview(self, snap: WorldstateSnapshot) -> None:
@@ -3218,7 +3266,7 @@ class WorldstateTabWidget(QWidget):
 
         jump_items: List[Tuple[str, str]] = []
         if live_fissures:
-            has_fissure_icon = get_worldstate_icon_path("void_traces") is not None
+            has_fissure_icon = get_worldstate_icon_path("void_traces").is_file()
             jump_items.append(
                 (
                     "fissures",
@@ -3301,7 +3349,7 @@ class WorldstateTabWidget(QWidget):
                 for target_view, text_lbl in jump_items:
                     jb = QPushButton(text_lbl)
                     jb.setObjectName("WsJumpRow")
-                    if target_view == "fissures" and fissure_icon_path is not None:
+                    if target_view == "fissures" and fissure_icon_path.is_file():
                         px = max(16, self._fpx(16))
                         jb.setIcon(QIcon(str(fissure_icon_path)))
                         jb.setIconSize(QSize(px, px))
@@ -3777,10 +3825,13 @@ class WorldstateTabWidget(QWidget):
 
     def _on_fissure_search_edited(self, text: str) -> None:
         self._fissure_search = text
-        if self._snapshot is not None and hasattr(self, "_fissure_list_lay"):
+        if self._snapshot is not None and getattr(self, "_fissure_list_lay", None) is not None:
             now_utc = self._aligned_now_utc()
             live = [f for f in self._snapshot.fissures if not is_expired(f.expiry_utc, now=now_utc)]
-            self._populate_fissure_list(live, len(self._snapshot.fissures) - len(live))
+            try:
+                self._populate_fissure_list(live, len(self._snapshot.fissures) - len(live))
+            except RuntimeError:
+                self._fissure_list_lay = None
 
     # 3. Sortie & Archon Hunt (Collapsible + Faction Icon + Full Boss/Modifier Translation)
     def _render_sortie_and_archon(self, snap: WorldstateSnapshot) -> None:
@@ -5375,6 +5426,9 @@ class WorldstateTabWidget(QWidget):
         if (
             self._snapshot is not None
             and self._snapshot.void_trader is not None
-            and hasattr(self, "_baro_items_lay")
+            and getattr(self, "_baro_items_lay", None) is not None
         ):
-            self._populate_baro_inventory(self._snapshot.void_trader.inventory)
+            try:
+                self._populate_baro_inventory(self._snapshot.void_trader.inventory)
+            except RuntimeError:
+                self._baro_items_lay = None

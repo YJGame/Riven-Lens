@@ -63,14 +63,38 @@ def get_data_dir() -> Path:
 
     if getattr(sys, "frozen", False):
         exe_data = Path(sys.executable).resolve().parent / "data"
-        if exe_data.is_dir():
-            return exe_data
         meipass = getattr(sys, "_MEIPASS", None)
-        if meipass:
-            bundled = Path(meipass) / "data"
-            if bundled.is_dir():
-                return bundled
-        return exe_data
+        bundled = Path(meipass) / "data" if meipass else None
+        target = exe_data
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+            probe = target / ".write_probe"
+            probe.write_text("", encoding="utf-8")
+            probe.unlink(missing_ok=True)
+        except OSError:
+            local_app = os.environ.get("LOCALAPPDATA")
+            target = (
+                Path(local_app) / "WarframeRivenOverlay" / "data"
+                if local_app
+                else Path.home() / ".config" / "WarframeRivenOverlay" / "data"
+            )
+            target.mkdir(parents=True, exist_ok=True)
+        if bundled is not None and bundled.is_dir():
+            try:
+                same_dir = bundled.resolve() == target.resolve()
+            except OSError:
+                same_dir = False
+            if not same_dir:
+                import shutil
+
+                for src_file in bundled.glob("*.json"):
+                    dst_file = target / src_file.name
+                    if not dst_file.exists():
+                        try:
+                            shutil.copy2(src_file, dst_file)
+                        except Exception:
+                            pass
+        return target
     return Path(__file__).resolve().parent.parent / "data"
 
 

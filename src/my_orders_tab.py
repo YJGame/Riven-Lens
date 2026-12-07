@@ -72,6 +72,30 @@ from src.trade_helper import (
     normalize_wm_user_slug,
 )
 
+_ORPHAN_WORKERS: List[QThread] = []
+
+
+def _retain_orphan_worker(worker: QThread) -> None:
+    """Keep a still-running QThread alive until finished so Qt never aborts on GC."""
+    if worker in _ORPHAN_WORKERS:
+        return
+    _ORPHAN_WORKERS.append(worker)
+
+    def _release(w: QThread = worker) -> None:
+        if w in _ORPHAN_WORKERS:
+            _ORPHAN_WORKERS.remove(w)
+        try:
+            w.deleteLater()
+        except RuntimeError:
+            pass
+
+    try:
+        worker.finished.connect(_release)
+    except Exception:
+        pass
+    if not worker.isRunning():
+        _release()
+
 
 def _is_zh(lang: str) -> bool:
     return lang in ("zh_CN", "zh_TW")
@@ -573,19 +597,27 @@ class MyOrdersTabWidget(QWidget):
         self._spinner.stop()
         self._cancel_market_queue(wait_ms=1500)
         for w in list(self._orders_workers):
-            try:
-                w.fetched.disconnect()
-            except Exception:
-                pass
+            for sig in (w.fetched, w.finished):
+                try:
+                    sig.disconnect()
+                except Exception:
+                    pass
             if w.isRunning():
                 w.setParent(None)
-                w.wait(1500)
+                if not w.wait(1500) and w.isRunning():
+                    _retain_orphan_worker(w)
         self._orders_workers.clear()
         for qw in list(self._retired_queue_workers):
+            for sig in (qw.slug_synced, qw.volume_synced, qw.progress_updated, qw.queue_finished, qw.finished):
+                try:
+                    sig.disconnect()
+                except Exception:
+                    pass
             qw.cancel()
             if qw.isRunning():
                 qw.setParent(None)
-                qw.wait(1000)
+                if not qw.wait(1000) and qw.isRunning():
+                    _retain_orphan_worker(qw)
         self._retired_queue_workers.clear()
 
     def refresh_orders(self, *, force: bool = True) -> None:
@@ -1899,17 +1931,20 @@ class MyOrdersTabWidget(QWidget):
         self._queue_total = 0
         self._queue_paused_notice = False
         if w is not None:
-            try:
-                w.slug_synced.disconnect()
-                w.volume_synced.disconnect()
-                w.progress_updated.disconnect()
-                w.queue_finished.disconnect()
-            except Exception:
-                pass
+            for sig in (w.slug_synced, w.volume_synced, w.progress_updated, w.queue_finished):
+                try:
+                    sig.disconnect()
+                except Exception:
+                    pass
             w.cancel()
             if wait_ms > 0 and w.isRunning():
+                try:
+                    w.finished.disconnect()
+                except Exception:
+                    pass
                 w.setParent(None)
-                w.wait(wait_ms)
+                if not w.wait(wait_ms) and w.isRunning():
+                    _retain_orphan_worker(w)
             elif w.isRunning():
                 self._retired_queue_workers.append(w)
 

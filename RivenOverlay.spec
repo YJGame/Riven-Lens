@@ -28,9 +28,42 @@ rapidocr_datas = collect_data_files("rapidocr_onnxruntime")
 onnx_datas = collect_data_files("onnxruntime")
 onnx_binaries = collect_dynamic_libs("onnxruntime")
 
-# 2. Bundle project business assets: official weapon/attribute JSONs, i18n locales, and tray icons
-project_datas = [
-    (str(PROJECT_ROOT / "data"), "data"),
+# 2. Bundle project business assets: official weapon/attribute JSONs (excluding personal runtime state), i18n locales, and tray icons
+_RUNTIME_DATA_EXCLUDES = {
+    "user_settings.json",
+    "roi_profiles.json",
+    "weekly_vendor_claims.json",
+    "arbitration_notified_alerts.json",
+    "worldstate_notified_alerts.json",
+    "worldstate_completed_tasks.json",
+    "worldstate_cache.json",
+    "arbitration_cache.json",
+    "wm_market_cache.json",
+    "wm_volume_cache.json",
+    "wm_orders_cache.json",
+    "wm_recommendations_cache.json",
+}
+
+
+def _collect_clean_data_files(data_dir: Path):
+    items = []
+    if not data_dir.is_dir():
+        return items
+    for p in sorted(data_dir.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(data_dir)
+        if "ocr_models" in rel.parts:
+            continue
+        low = p.name.lower()
+        if low in _RUNTIME_DATA_EXCLUDES or low.endswith(("_cache.json", ".bak", ".tmp", ".log")):
+            continue
+        dest = str(Path("data") / rel.parent) if rel.parent != Path(".") else "data"
+        items.append((str(p), dest))
+    return items
+
+
+project_datas = _collect_clean_data_files(PROJECT_ROOT / "data") + [
     (str(PROJECT_ROOT / "locales"), "locales"),
     (str(PROJECT_ROOT / "assets"), "assets"),
 ]

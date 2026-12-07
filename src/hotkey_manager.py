@@ -723,6 +723,31 @@ _ACTION_NAME_TO_ID: Dict[str, int] = {
 }
 
 
+_ORPHAN_HOTKEY_THREADS: List[QThread] = []
+
+
+def _retain_orphan_hotkey_thread(thread: QThread) -> None:
+    """Keep a still-unwinding QThread alive until finished so Qt never aborts on GC."""
+    if thread in _ORPHAN_HOTKEY_THREADS:
+        return
+    _ORPHAN_HOTKEY_THREADS.append(thread)
+
+    def _release(t: QThread = thread) -> None:
+        if t in _ORPHAN_HOTKEY_THREADS:
+            _ORPHAN_HOTKEY_THREADS.remove(t)
+        try:
+            t.deleteLater()
+        except RuntimeError:
+            pass
+
+    try:
+        thread.finished.connect(_release)
+    except Exception:
+        pass
+    if not thread.isRunning():
+        _release()
+
+
 class DynamicHotkeyManager(QObject):
     """Manages hot-reloadable global hotkeys + anti-mispress lock (`Ctrl+Alt+L`) & export (`Ctrl+Alt+S`)."""
 
@@ -884,6 +909,13 @@ class DynamicHotkeyManager(QObject):
                     f"{p_toggle.display} / {p_wm.display} / {p_hide.display} / {p_open_panel.display} / {p_snip_price.display}"
                 )
             else:
+                try:
+                    mac_thread.hotkey_fired.disconnect()
+                except Exception:
+                    pass
+                mac_thread.stop_loop()
+                if mac_thread.isRunning() and not mac_thread.wait(1000) and mac_thread.isRunning():
+                    _retain_orphan_hotkey_thread(mac_thread)
                 self._macos_thread = None
                 self.macos_hotkey_backend = "ipc_only"
                 self._log(
@@ -916,6 +948,13 @@ class DynamicHotkeyManager(QObject):
                     f"{p_toggle.display} / {p_wm.display} / {p_hide.display} / {p_open_panel.display} / {p_snip_price.display}"
                 )
             else:
+                try:
+                    ev_thread.hotkey_fired.disconnect()
+                except Exception:
+                    pass
+                ev_thread.stop_loop()
+                if ev_thread.isRunning() and not ev_thread.wait(1000) and ev_thread.isRunning():
+                    _retain_orphan_hotkey_thread(ev_thread)
                 self._evdev_thread = None
                 self.linux_hotkey_backend = "ipc_only"
                 self._log(

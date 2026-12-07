@@ -3030,7 +3030,23 @@ class RivenControlPanel(QWidget):
     def _on_weapon_completer_activated(self, display_text: str) -> None:
         clean = self._resolve_clean_weapon_text(display_text)
         if clean:
-            QTimer.singleShot(0, lambda c=clean: self._inp_weapon.setText(c))
+            self._pending_completer_weapon = clean
+            timer = getattr(self, "_completer_text_timer", None)
+            if timer is None:
+                timer = QTimer(self._inp_weapon)
+                timer.setSingleShot(True)
+                timer.setInterval(0)
+                timer.timeout.connect(self._apply_pending_completer_weapon)
+                self._completer_text_timer = timer
+            timer.start()
+
+    def _apply_pending_completer_weapon(self) -> None:
+        clean = getattr(self, "_pending_completer_weapon", "")
+        if clean:
+            try:
+                self._inp_weapon.setText(clean)
+            except RuntimeError:
+                pass
 
     def _on_fetch_wm_clicked(self) -> None:
         if self._wm_busy:
