@@ -24,8 +24,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QColor, QGuiApplication
+from PyQt6.QtCore import QPointF, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QAction, QColor, QGuiApplication, QPainter, QPen
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -39,6 +39,8 @@ from PyQt6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSizePolicy,
+    QStyle,
+    QStyleOptionButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -55,6 +57,7 @@ from src.settings_manager import (
 )
 from src.trade_helper import (
     LOCAL_ITEM_DICT,
+    WM_AUCTION_WEB_URL,
     WM_ITEM_WEB_URL,
     WM_MARKET_CACHE,
     WM_ORDER_VERIFIER,
@@ -64,12 +67,18 @@ from src.trade_helper import (
     WMItemVolumeCache,
     WMMarketPriceCache,
     WMMarketTop10Summary,
+    WMUserAuction,
     WMUserOrder,
     WMUserOrderVerifier,
     chinese_pinyin_sort_key,
     compute_price_deviation,
+    format_auction_trade_text,
     is_meaningful_subtype,
     normalize_wm_user_slug,
+    resolve_element_display,
+    resolve_lich_ephemera_name,
+    resolve_polarity_display,
+    resolve_riven_attr_display,
 )
 
 _ORPHAN_WORKERS: List[QThread] = []
@@ -134,6 +143,39 @@ def _fmt_price(val: Optional[float]) -> str:
     return f"{val:.1f}p"
 
 
+class _CheckMarkCheckBox(QCheckBox):
+    """QCheckBox that paints a crisp high-contrast checkmark inside styled indicators."""
+
+    def __init__(self, text: str = "", parent: Optional[QWidget] = None) -> None:
+        super().__init__(text, parent)
+        self._check_color = QColor("#0B0F19")
+
+    def set_check_color(self, color_hex: str) -> None:
+        self._check_color = QColor(color_hex)
+        self.update()
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        super().paintEvent(event)
+        if not self.isChecked():
+            return
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        rect = self.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, opt, self)
+        if not rect.isValid():
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pen = QPen(self._check_color, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        x, y, w, h = float(rect.x()), float(rect.y()), float(rect.width()), float(rect.height())
+        p1 = QPointF(x + w * 0.24, y + h * 0.52)
+        p2 = QPointF(x + w * 0.43, y + h * 0.72)
+        p3 = QPointF(x + w * 0.78, y + h * 0.30)
+        painter.drawLine(p1, p2)
+        painter.drawLine(p2, p3)
+        painter.end()
+
+
 @dataclass
 class _OrderRowView:
     """Resolved presentation data for one row in the My Orders table."""
@@ -148,11 +190,27 @@ class _OrderRowView:
     volume_48h: Optional[int]
 
 
+@dataclass
+class _AuctionRowView:
+    """Resolved presentation data for one Riven / Lich / Sister / Coda auction row."""
+
+    auction: WMUserAuction
+    weapon_slug: str
+    zh_name: str
+    en_name: str
+    element_zh: str = ""
+    element_en: str = ""
+    ephemera_zh: str = ""
+    ephemera_en: str = ""
+
+
 class WMUserOrdersFetchWorker(QThread):
-    """Background worker fetching a player's public Warframe.market orders."""
+    """Background worker fetching a player's public Warframe.market orders & auctions."""
 
     # (gen, status, orders_list, from_cache, wall_epoch)
     fetched = pyqtSignal(int, str, object, bool, float)
+    # (gen, status, auctions_list, from_cache, wall_epoch)
+    auctions_fetched = pyqtSignal(int, str, object, bool, float)
 
     def __init__(
         self,
@@ -182,6 +240,21 @@ class WMUserOrdersFetchWorker(QThread):
             self.fetched.emit(self._gen, status, list(orders), bool(from_cache), float(wall_ts))
         except Exception:
             self.fetched.emit(self._gen, "error", [], False, 0.0)
+
+        try:
+            a_status, auctions, a_from_cache = self._verifier.fetch_user_auctions(
+                self._ign,
+                force_refresh=self._force_refresh,
+                include_hidden=True,
+            )
+            a_wall_ts = self._verifier.get_cached_auctions_wall_time(self._ign)
+            if a_wall_ts <= 0.0 and a_status == "ok":
+                a_wall_ts = time.time()
+            self.auctions_fetched.emit(
+                self._gen, a_status, list(auctions), bool(a_from_cache), float(a_wall_ts)
+            )
+        except Exception:
+            self.auctions_fetched.emit(self._gen, "error", [], False, 0.0)
 
 
 class WMMarketQueueWorker(QThread):
@@ -376,10 +449,13 @@ class MyOrdersTabWidget(QWidget):
         self._orders_loaded_once: bool = False
         self._orders_fetch_status: str = ""  # "" | "ok" | "no_ign" | "not_found" | "rate_limited" | "error"
         self._last_orders_wall_ts: float = 0.0
+        self._auctions: List[WMUserAuction] = []
+        self._auctions_loaded_once: bool = False
+        self._auctions_fetch_status: str = ""
         self._slug_error_status: Dict[str, str] = {}
 
         # Filter & Sort state
-        self._order_type_filter: str = "sell"   # "sell" (default) | "buy"
+        self._order_type_filter: str = "sell"   # "sell" (default) | "buy" | "riven" | "lich"
         self._visible_only: bool = True
         self._deviation_filter: str = "all"     # "all" | "high" | "low"
         self._search_text: str = ""
@@ -402,6 +478,7 @@ class MyOrdersTabWidget(QWidget):
 
         # Current rendered rows for O(1) incremental updates
         self._rendered_rows: List[_OrderRowView] = []
+        self._rendered_auctions: List[_AuctionRowView] = []
         self._toast_timer = QTimer(self)
         self._toast_timer.setSingleShot(True)
         self._toast_timer.setInterval(2600)
@@ -426,6 +503,13 @@ class MyOrdersTabWidget(QWidget):
     @property
     def orders(self) -> List[WMUserOrder]:
         return list(self._orders)
+
+    @property
+    def auctions(self) -> List[WMUserAuction]:
+        return list(self._auctions)
+
+    def _is_auction_mode(self) -> bool:
+        return self._order_type_filter in ("riven", "lich")
 
     @property
     def deviation_filter(self) -> str:
@@ -476,6 +560,9 @@ class MyOrdersTabWidget(QWidget):
             self._orders = []
             self._orders_loaded_once = False
             self._orders_fetch_status = ""
+            self._auctions = []
+            self._auctions_loaded_once = False
+            self._auctions_fetch_status = ""
             self._last_orders_wall_ts = 0.0
             self._slug_error_status.clear()
             self._deviation_filter = "all"
@@ -504,16 +591,35 @@ class MyOrdersTabWidget(QWidget):
             self._last_orders_wall_ts = float(fetched_wall_ts)
         self._rebuild_table()
 
+    def set_auctions_for_display(
+        self,
+        auctions: Sequence[WMUserAuction],
+        *,
+        fetched_wall_ts: Optional[float] = None,
+        status: str = "ok",
+    ) -> None:
+        """Inject auctions directly (used by background worker & deterministic unit tests)."""
+        self._auctions = list(auctions)
+        self._auctions_loaded_once = True
+        self._auctions_fetch_status = status
+        if fetched_wall_ts is not None and fetched_wall_ts > self._last_orders_wall_ts:
+            self._last_orders_wall_ts = float(fetched_wall_ts)
+        self._rebuild_table()
+
     def set_order_type_filter(self, order_type: str) -> None:
-        otype = "buy" if str(order_type).strip().lower() == "buy" else "sell"
+        raw = str(order_type).strip().lower()
+        otype = raw if raw in ("sell", "buy", "riven", "lich") else "sell"
         if self._order_type_filter == otype:
             self._sync_filter_buttons()
+            self._sync_sort_combo_items()
             return
         self._order_type_filter = otype
         self._deviation_filter = "all"
         self._sync_filter_buttons()
+        self._sync_sort_combo_items()
+        self._update_headers()
         self._rebuild_table()
-        if self._tab_active and self._auto_fetch and self._orders:
+        if otype in ("sell", "buy") and self._tab_active and self._auto_fetch and self._orders:
             self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
 
     def set_visible_only(self, visible_only: bool) -> None:
@@ -567,6 +673,13 @@ class MyOrdersTabWidget(QWidget):
             self._update_status_line()
             return
 
+        if not self._auctions_loaded_once:
+            cached_a = self._verifier.get_cached_auctions(self._ign, include_hidden=True)
+            if cached_a is not None:
+                self._auctions = cached_a
+                self._auctions_loaded_once = True
+                self._auctions_fetch_status = "ok"
+
         if not self._orders_loaded_once:
             cached = self._verifier.get_cached_orders(self._ign, include_hidden=True)
             if cached is not None:
@@ -575,13 +688,13 @@ class MyOrdersTabWidget(QWidget):
                 self._orders_fetch_status = "ok"
                 self._last_orders_wall_ts = self._verifier.get_cached_orders_wall_time(self._ign) or time.time()
                 self._rebuild_table()
-                if self._auto_fetch:
+                if self._auto_fetch and not self._is_auction_mode():
                     self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
                 return
 
         if self._auto_fetch and not self._orders_loaded_once and not self._orders_fetching:
             self.refresh_orders(force=False)
-        elif self._auto_fetch and self._orders:
+        elif self._auto_fetch and self._orders and not self._is_auction_mode():
             self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
         self._update_status_line()
 
@@ -600,7 +713,7 @@ class MyOrdersTabWidget(QWidget):
         self._spinner.stop()
         self._cancel_market_queue(wait_ms=1500)
         for w in list(self._orders_workers):
-            for sig in (w.fetched, w.finished):
+            for sig in (w.fetched, w.auctions_fetched, w.finished):
                 try:
                     sig.disconnect()
                 except Exception:
@@ -652,6 +765,7 @@ class MyOrdersTabWidget(QWidget):
             parent=self,
         )
         worker.fetched.connect(self._on_orders_fetched)
+        worker.auctions_fetched.connect(self._on_auctions_fetched)
         worker.finished.connect(lambda w=worker: self._cleanup_orders_worker(w))
         self._orders_workers.append(worker)
         worker.start()
@@ -678,6 +792,7 @@ class MyOrdersTabWidget(QWidget):
         # --- Compact Top Control Card ---
         self._ctrl_frame = QFrame()
         self._ctrl_frame.setObjectName("MyOrdersCtrlCard")
+        self._ctrl_frame.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         ctrl_lay = QVBoxLayout(self._ctrl_frame)
         ctrl_lay.setContentsMargins(12, 10, 12, 10)
         ctrl_lay.setSpacing(8)
@@ -762,7 +877,24 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_buy.clicked.connect(lambda: self.set_order_type_filter("buy"))
         row2.addWidget(self._btn_side_buy)
 
-        self._chk_visible_only = QCheckBox("")
+        self._btn_side_riven = QPushButton("")
+        self._btn_side_riven.setObjectName("OrdersSideBtn")
+        self._btn_side_riven.setCheckable(True)
+        self._btn_side_riven.setChecked(False)
+        self._btn_side_riven.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_side_riven.clicked.connect(lambda: self.set_order_type_filter("riven"))
+        row2.addWidget(self._btn_side_riven)
+
+        self._btn_side_lich = QPushButton("")
+        self._btn_side_lich.setObjectName("OrdersSideBtn")
+        self._btn_side_lich.setCheckable(True)
+        self._btn_side_lich.setChecked(False)
+        self._btn_side_lich.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_side_lich.clicked.connect(lambda: self.set_order_type_filter("lich"))
+        row2.addWidget(self._btn_side_lich)
+
+        self._chk_visible_only = _CheckMarkCheckBox("")
+        self._chk_visible_only.setObjectName("MyOrdersVisibleChk")
         self._chk_visible_only.setChecked(True)
         self._chk_visible_only.setCursor(Qt.CursorShape.PointingHandCursor)
         self._chk_visible_only.toggled.connect(self._on_visible_only_toggled)
@@ -800,6 +932,7 @@ class MyOrdersTabWidget(QWidget):
         # --- Compact Summary Strip with Interactive High / Low Filter Capsules ---
         self._summary_bar = QFrame()
         self._summary_bar.setObjectName("MyOrdersSummaryBar")
+        self._summary_bar.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         sum_lay = QHBoxLayout(self._summary_bar)
         sum_lay.setContentsMargins(12, 6, 12, 6)
         sum_lay.setSpacing(8)
@@ -838,6 +971,7 @@ class MyOrdersTabWidget(QWidget):
         empty_lay = QVBoxLayout(self._empty_frame)
         empty_lay.setContentsMargins(18, 22, 18, 22)
         empty_lay.setSpacing(8)
+        empty_lay.addStretch(1)
         self._lbl_empty_title = QLabel("")
         self._lbl_empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._lbl_empty_title.setWordWrap(True)
@@ -847,8 +981,9 @@ class MyOrdersTabWidget(QWidget):
         self._lbl_empty_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._lbl_empty_sub.setWordWrap(True)
         empty_lay.addWidget(self._lbl_empty_sub)
+        empty_lay.addStretch(1)
         self._empty_frame.hide()
-        root.addWidget(self._empty_frame)
+        root.addWidget(self._empty_frame, stretch=1)
 
         # --- Orders Table ---
         self._table = QTableWidget(0, 5)
@@ -1155,8 +1290,30 @@ class MyOrdersTabWidget(QWidget):
             QTableWidget#MyOrdersTable QHeaderView::section:pressed {{
                 background-color: {surface_pressed};
             }}
+            QCheckBox#MyOrdersVisibleChk {{
+                spacing: 6px;
+                color: {text};
+                font-size: {f12}px;
+                outline: none;
+            }}
+            QCheckBox#MyOrdersVisibleChk::indicator {{
+                width: 16px;
+                height: 16px;
+                border-radius: 4px;
+                border: 1.5px solid {border};
+                background-color: {surface_alt};
+            }}
+            QCheckBox#MyOrdersVisibleChk::indicator:hover {{
+                border-color: {accent};
+            }}
+            QCheckBox#MyOrdersVisibleChk::indicator:checked {{
+                background-color: {accent};
+                border-color: {accent};
+            }}
             """
         )
+        if hasattr(self, "_chk_visible_only") and isinstance(self._chk_visible_only, _CheckMarkCheckBox):
+            self._chk_visible_only.set_check_color(accent_fg)
         self._update_action_column_width()
 
     def _retranslate_chrome(self) -> None:
@@ -1180,27 +1337,79 @@ class MyOrdersTabWidget(QWidget):
         )
         self._lbl_sort.setText(_t(lang, "排序：", "Sort:"))
 
-        self._cmb_sort.blockSignals(True)
-        sort_labels = {
-            "name": _t(lang, "物品名称", "Item Name"),
-            "price": _t(lang, "我的单价", "My Price"),
-            "quantity": _t(lang, "挂单数量", "Quantity"),
-            "diff": _t(lang, "价差偏离", "Price Diff"),
-            "volume_48h": _t(lang, "48h 成交量", "48h Volume"),
-        }
-        for i in range(self._cmb_sort.count()):
-            key = self._cmb_sort.itemData(i)
-            if isinstance(key, str) and key in sort_labels:
-                self._cmb_sort.setItemText(i, sort_labels[key])
-        self._cmb_sort.blockSignals(False)
-
+        self._sync_sort_combo_items()
         self._sync_filter_buttons()
         self._sync_sort_controls()
         self._update_status_line()
 
+    def _sync_sort_combo_items(self) -> None:
+        lang = self._lang
+        if self._order_type_filter == "riven":
+            items = [
+                ("name", _t(lang, "武器名称", "Weapon Name")),
+                ("price", _t(lang, "一口价 / 标价", "Price / Buyout")),
+                ("quantity", _t(lang, "洗次", "Rerolls")),
+            ]
+        elif self._order_type_filter == "lich":
+            items = [
+                ("name", _t(lang, "武器名称", "Weapon Name")),
+                ("price", _t(lang, "一口价 / 标价", "Price / Buyout")),
+                ("quantity", _t(lang, "加成百分比", "Bonus %")),
+            ]
+        else:
+            items = [
+                ("name", _t(lang, "物品名称", "Item Name")),
+                ("price", _t(lang, "我的单价", "My Price")),
+                ("quantity", _t(lang, "挂单数量", "Quantity")),
+                ("diff", _t(lang, "价差偏离", "Price Diff")),
+                ("volume_48h", _t(lang, "48h 成交量", "48h Volume")),
+            ]
+
+        valid_keys = {k for k, _ in items}
+        if self._sort_key not in valid_keys:
+            self._sort_key = "name"
+            self._sort_desc = False
+
+        self._cmb_sort.blockSignals(True)
+        self._cmb_sort.clear()
+        for key, label in items:
+            self._cmb_sort.addItem(label, key)
+        idx = self._cmb_sort.findData(self._sort_key)
+        if idx >= 0:
+            self._cmb_sort.setCurrentIndex(idx)
+        self._cmb_sort.blockSignals(False)
+
     def _update_headers(self) -> None:
         lang = self._lang
         arrow = " ↓" if self._sort_desc else " ↑"
+        hdr = self._table.horizontalHeader()
+        if self._order_type_filter == "riven":
+            hdr.setSectionResizeMode(self._COL_NAME, QHeaderView.ResizeMode.Interactive)
+            name_w = max(165, int(self._fpx(13) * 13.5))
+            if self._table.columnWidth(self._COL_NAME) > name_w + 40 or self._table.columnWidth(self._COL_NAME) < 120:
+                self._table.setColumnWidth(self._COL_NAME, name_w)
+            hdr.setSectionResizeMode(self._COL_MARKET, QHeaderView.ResizeMode.Stretch)
+            cols = [
+                _t(lang, "武器 / 紫卡", "Weapon / Riven") + (arrow if self._sort_key == "name" else ""),
+                _t(lang, "洗次 · 段位 · 极性", "Rolls · MR · Polarity") + (arrow if self._sort_key == "quantity" else ""),
+                _t(lang, "起拍 / 一口价", "Start / Buyout") + (arrow if self._sort_key == "price" else ""),
+                _t(lang, "正 / 负词条", "Attributes"),
+                _t(lang, "操作", "Actions"),
+            ]
+            self._table.setHorizontalHeaderLabels(cols)
+            return
+        hdr.setSectionResizeMode(self._COL_NAME, QHeaderView.ResizeMode.Stretch)
+        hdr.setSectionResizeMode(self._COL_MARKET, QHeaderView.ResizeMode.Stretch)
+        if self._order_type_filter == "lich":
+            cols = [
+                _t(lang, "武器 / 类型", "Weapon / Type") + (arrow if self._sort_key == "name" else ""),
+                _t(lang, "元素 / 加成", "Element / %") + (arrow if self._sort_key == "quantity" else ""),
+                _t(lang, "起拍 / 一口价", "Start / Buyout") + (arrow if self._sort_key == "price" else ""),
+                _t(lang, "幻纹 / 备注", "Ephemera / Note"),
+                _t(lang, "操作", "Actions"),
+            ]
+            self._table.setHorizontalHeaderLabels(cols)
+            return
         market_hdr = (
             _t(lang, "市场均价 · 48h成交", "Market · 48h Vol") + arrow
             if self._sort_key == "volume_48h"
@@ -1226,11 +1435,19 @@ class MyOrdersTabWidget(QWidget):
         lang = self._lang
         sell_cnt = sum(1 for o in self._orders if o.order_type == "sell" and (o.visible or not self._visible_only))
         buy_cnt = sum(1 for o in self._orders if o.order_type == "buy" and (o.visible or not self._visible_only))
+        riven_cnt = sum(
+            1 for a in self._auctions if a.category == "riven" and (a.visible or not self._visible_only)
+        )
+        lich_cnt = sum(
+            1 for a in self._auctions if a.category == "lich" and (a.visible or not self._visible_only)
+        )
 
-        self._btn_side_sell.blockSignals(True)
-        self._btn_side_buy.blockSignals(True)
+        for btn in (self._btn_side_sell, self._btn_side_buy, self._btn_side_riven, self._btn_side_lich):
+            btn.blockSignals(True)
         self._btn_side_sell.setChecked(self._order_type_filter == "sell")
         self._btn_side_buy.setChecked(self._order_type_filter == "buy")
+        self._btn_side_riven.setChecked(self._order_type_filter == "riven")
+        self._btn_side_lich.setChecked(self._order_type_filter == "lich")
         self._btn_side_sell.setText(
             _t(lang, f"出售 ({sell_cnt})", f"Sell ({sell_cnt})")
             if self._orders_loaded_once
@@ -1241,8 +1458,19 @@ class MyOrdersTabWidget(QWidget):
             if self._orders_loaded_once
             else _t(lang, "求购 (Buy)", "Buy")
         )
-        self._btn_side_sell.blockSignals(False)
-        self._btn_side_buy.blockSignals(False)
+        self._btn_side_riven.setText(
+            _t(lang, f"紫卡拍卖 ({riven_cnt})", f"Rivens ({riven_cnt})")
+            if self._auctions_loaded_once
+            else _t(lang, "紫卡拍卖 (0)", "Rivens (0)")
+        )
+        self._btn_side_lich.setText(
+            _t(lang, f"玄骸拍卖 ({lich_cnt})", f"Liches ({lich_cnt})")
+            if self._auctions_loaded_once
+            else _t(lang, "玄骸拍卖 (0)", "Liches (0)")
+        )
+        for btn in (self._btn_side_sell, self._btn_side_buy, self._btn_side_riven, self._btn_side_lich):
+            btn.blockSignals(False)
+        self._btn_refresh_prices.setVisible(not self._is_auction_mode())
 
     def _sync_deviation_filter_buttons(self) -> None:
         self._btn_filter_high.blockSignals(True)
@@ -1465,11 +1693,17 @@ class MyOrdersTabWidget(QWidget):
     def _rebuild_table(self) -> None:
         self._sync_filter_buttons()
         self._update_status_line()
+        self._update_headers()
+        if self._is_auction_mode():
+            self._rebuild_auction_table()
+            return
+        self._rendered_auctions = []
         views, base_views = self._build_filtered_sorted_views()
         self._rendered_rows = views
         self._update_summary_bar(views, base_views)
 
         if not views:
+            self._table.clearContents()
             self._table.setRowCount(0)
             self._table.hide()
             self._update_empty_state()
@@ -1480,6 +1714,8 @@ class MyOrdersTabWidget(QWidget):
         self._table.show()
         self._table.setUpdatesEnabled(False)
         try:
+            self._table.clearContents()
+            self._table.setRowCount(0)
             self._table.setRowCount(len(views))
             row_h = max(52, int(self._fpx(13) * 3.9))
             for row_idx, view in enumerate(views):
@@ -1487,6 +1723,417 @@ class MyOrdersTabWidget(QWidget):
                 self._populate_row(row_idx, view)
         finally:
             self._table.setUpdatesEnabled(True)
+
+    # ---- Auction Resolution & Rendering (Riven / Lich / Sister / Coda) ----
+
+    def _resolve_auction_view(self, auction: WMUserAuction) -> _AuctionRowView:
+        slug = auction.weapon_url_name.strip().lower()
+        entry = self._dict.lookup_by_slug(slug) if slug else None
+        if entry is None and slug:
+            entry = self._dict.lookup_by_name(slug.replace("_", " "))
+        en_name = (
+            entry.en_name
+            if entry and entry.en_name
+            else (slug.replace("_", " ").title() if slug else auction.adversary_name)
+        )
+        zh_name = entry.zh_name if entry and entry.zh_name else en_name
+        if not en_name and not zh_name:
+            if auction.item_type == "coda":
+                en_name = "Technocyte Coda"
+                zh_name = "1999 终幕体"
+            elif auction.item_type == "sister":
+                en_name = "Sister of Parvos"
+                zh_name = "帕尔沃斯的姐妹"
+            else:
+                en_name = "Kuva Lich"
+                zh_name = "赤毒玄骸"
+        elem_zh, elem_en = resolve_element_display(auction.element)
+        eph_zh, eph_en = (
+            resolve_lich_ephemera_name(auction.item_type, auction.element, auction.ephemera_slug)
+            if auction.having_ephemera
+            else ("", "")
+        )
+        return _AuctionRowView(
+            auction=auction,
+            weapon_slug=slug,
+            zh_name=zh_name,
+            en_name=en_name,
+            element_zh=elem_zh,
+            element_en=elem_en,
+            ephemera_zh=eph_zh,
+            ephemera_en=eph_en,
+        )
+
+    def _build_filtered_sorted_auctions(self) -> List[_AuctionRowView]:
+        cat = self._order_type_filter  # "riven" | "lich"
+        q = self._search_text.lower()
+        views: List[_AuctionRowView] = []
+        for a in self._auctions:
+            if a.category != cat:
+                continue
+            if self._visible_only and not a.visible:
+                continue
+            v = self._resolve_auction_view(a)
+            if q:
+                haystack_parts = [
+                    v.zh_name,
+                    v.en_name,
+                    v.weapon_slug,
+                    a.riven_name,
+                    a.adversary_name,
+                    v.element_zh,
+                    v.element_en,
+                    v.ephemera_zh,
+                    v.ephemera_en,
+                    a.note,
+                ]
+                for attr in a.attributes:
+                    azh, aen, _ = resolve_riven_attr_display(attr.url_name)
+                    haystack_parts.extend((azh, aen, attr.url_name))
+                if not any(q in str(p or "").lower() for p in haystack_parts):
+                    continue
+            views.append(v)
+
+        use_zh = _is_zh(self._lang)
+        if self._sort_key == "price":
+            views.sort(
+                key=lambda v: (v.auction.effective_price, v.en_name.lower()),
+                reverse=self._sort_desc,
+            )
+        elif self._sort_key == "quantity":
+            if cat == "riven":
+                views.sort(
+                    key=lambda v: (
+                        -1 if v.auction.re_rolls is None else v.auction.re_rolls,
+                        v.auction.effective_price,
+                    ),
+                    reverse=self._sort_desc,
+                )
+            else:
+                views.sort(
+                    key=lambda v: (
+                        -1 if v.auction.damage is None else v.auction.damage,
+                        v.auction.effective_price,
+                    ),
+                    reverse=self._sort_desc,
+                )
+        else:
+            if use_zh:
+                views.sort(
+                    key=lambda v: (chinese_pinyin_sort_key(v.zh_name), v.en_name.lower(), v.auction.riven_name.lower()),
+                    reverse=self._sort_desc,
+                )
+            else:
+                views.sort(
+                    key=lambda v: (v.en_name.lower(), v.auction.riven_name.lower()),
+                    reverse=self._sort_desc,
+                )
+        return views
+
+    def _rebuild_auction_table(self) -> None:
+        self._rendered_rows = []
+        views = self._build_filtered_sorted_auctions()
+        self._rendered_auctions = views
+
+        lang = self._lang
+        total_plat = sum(v.auction.effective_price for v in views)
+        cat_lbl = (
+            _t(lang, "紫卡拍卖", "Riven Auctions")
+            if self._order_type_filter == "riven"
+            else _t(lang, "玄骸拍卖", "Lich Auctions")
+        )
+        self._lbl_summary.setText(
+            _t(
+                lang,
+                f"{cat_lbl} {len(views)} 项  ·  标价合计 {total_plat:,}p",
+                f"{cat_lbl}: {len(views)}  ·  Total {total_plat:,}p",
+            )
+        )
+        self._btn_filter_high.hide()
+        self._btn_filter_low.hide()
+
+        if not views:
+            self._table.clearContents()
+            self._table.setRowCount(0)
+            self._table.hide()
+            self._update_empty_state()
+            self._empty_frame.show()
+            return
+
+        self._empty_frame.hide()
+        self._table.show()
+        self._table.setUpdatesEnabled(False)
+        try:
+            self._table.clearContents()
+            self._table.setRowCount(0)
+            self._table.setRowCount(len(views))
+            row_h = max(62, int(self._fpx(13) * 4.7)) if self._order_type_filter == "riven" else max(54, int(self._fpx(13) * 4.0))
+            for row_idx, view in enumerate(views):
+                self._table.setRowHeight(row_idx, row_h)
+                self._populate_auction_row(row_idx, view)
+        finally:
+            self._table.setUpdatesEnabled(True)
+
+    def _build_auction_name_widget(self, view: _AuctionRowView) -> QWidget:
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        text_hex = colors.get("text", "#F3ECFF")
+        accent_hex = colors.get("accent", "#FFD166")
+        muted_rgba = _rgba_str(text_hex, 0.58)
+        f13 = self._fpx(13)
+        f11 = self._fpx(11)
+        use_zh = _is_zh(self._lang)
+        a = view.auction
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setSpacing(1)
+
+        primary = view.zh_name if use_zh else view.en_name
+        secondary = view.en_name if use_zh else (view.zh_name if view.zh_name != view.en_name else "")
+        badges: List[str] = []
+        if a.item_type == "riven" and a.riven_name:
+            badges.append(
+                f"<span style='color:{accent_hex}; font-weight:bold;'>{html.escape(a.riven_name.title())}</span>"
+            )
+        elif a.item_type in ("lich", "sister", "coda"):
+            tag_map = {
+                "lich": (_t(self._lang, "[赤毒玄骸]", "[Lich]"), "#FCA5A5"),
+                "sister": (_t(self._lang, "[姐妹]", "[Sister]"), "#93C5FD"),
+                "coda": (_t(self._lang, "[1999终幕体]", "[Coda]"), "#6EE7B7"),
+            }
+            t_txt, t_col = tag_map[a.item_type]
+            badges.append(f"<span style='color:{t_col}; font-weight:bold;'>{html.escape(t_txt)}</span>")
+        if not a.visible:
+            badges.append(f"<span style='color:#94A3B8;'>{html.escape(_t(self._lang, '[隐藏]', '[Hidden]'))}</span>")
+        badge_html = (" " + " ".join(badges)) if badges else ""
+
+        lbl_main = QLabel(
+            f"<span style='color:{text_hex}; font-weight:600;'>{html.escape(primary)}</span>{badge_html}"
+        )
+        lbl_main.setStyleSheet(f"font-size: {f13}px; background: transparent;")
+        lbl_main.setTextFormat(Qt.TextFormat.RichText)
+        lay.addWidget(lbl_main)
+
+        sub_parts: List[str] = []
+        if secondary and secondary.lower() != primary.lower():
+            sub_parts.append(secondary)
+        if a.item_type != "riven" and a.adversary_name and a.adversary_name.lower() != primary.lower():
+            sub_parts.append(a.adversary_name)
+        if sub_parts:
+            lbl_sub = QLabel(" · ".join(sub_parts))
+            lbl_sub.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl_sub)
+        return box
+
+    def _build_auction_meta_widget(self, view: _AuctionRowView) -> QWidget:
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        text_hex = colors.get("text", "#F3ECFF")
+        muted_rgba = _rgba_str(text_hex, 0.62)
+        f12 = self._fpx(12)
+        f11 = self._fpx(11)
+        lang = self._lang
+        use_zh = _is_zh(lang)
+        a = view.auction
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setSpacing(1)
+
+        if a.item_type == "riven":
+            line1_parts: List[str] = []
+            if a.re_rolls is not None:
+                line1_parts.append(_t(lang, f"{a.re_rolls} 洗", f"{a.re_rolls}r"))
+            if a.mastery_level is not None:
+                line1_parts.append(f"MR{a.mastery_level}")
+            if a.mod_rank is not None:
+                line1_parts.append(f"R{a.mod_rank}")
+            lbl1 = QLabel(" · ".join(line1_parts) if line1_parts else "-")
+            lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl1.setStyleSheet(f"color: {text_hex}; font-size: {f12}px; font-weight: 600; background: transparent;")
+            lay.addWidget(lbl1)
+
+            pol_zh, pol_en = resolve_polarity_display(a.polarity)
+            lbl2 = QLabel(pol_zh if use_zh else pol_en)
+            lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl2.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl2)
+        else:
+            elem_txt = view.element_zh if use_zh else view.element_en
+            elem_colors = {
+                "heat": "#FB923C",
+                "cold": "#7DD3FC",
+                "electricity": "#C084FC",
+                "electric": "#C084FC",
+                "toxin": "#4ADE80",
+                "magnetic": "#60A5FA",
+                "radiation": "#FACC15",
+                "impact": "#E2E8F0",
+            }
+            ecol = elem_colors.get(a.element.lower(), text_hex)
+            if a.damage is not None and elem_txt:
+                txt = f"{elem_txt} {a.damage}%"
+            elif a.damage is not None:
+                txt = f"{a.damage}%"
+            elif elem_txt:
+                txt = elem_txt
+            else:
+                txt = "-"
+            lbl1 = QLabel(txt)
+            lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl1.setStyleSheet(f"color: {ecol}; font-size: {f12}px; font-weight: bold; background: transparent;")
+            lay.addWidget(lbl1)
+        return box
+
+    def _build_auction_price_widget(self, view: _AuctionRowView) -> QWidget:
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        accent_hex = colors.get("accent", "#FFD166")
+        muted_rgba = _rgba_str(colors.get("text", "#F3ECFF"), 0.60)
+        f12 = self._fpx(12)
+        f11 = self._fpx(11)
+        lang = self._lang
+        a = view.auction
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setSpacing(1)
+
+        if a.is_direct_sell or (a.buyout_price is not None and a.buyout_price == a.starting_price):
+            p = a.buyout_price or a.starting_price
+            lbl1 = QLabel(f"{p}p" if p > 0 else "-")
+            lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl1.setStyleSheet(f"color: {accent_hex}; font-size: {f12}px; font-weight: bold; background: transparent;")
+            lay.addWidget(lbl1)
+            lbl2 = QLabel(_t(lang, "一口价", "Direct"))
+            lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl2.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl2)
+        else:
+            start_txt = _t(lang, f"起拍 {a.starting_price}p", f"Start {a.starting_price}p") if a.starting_price > 0 else "-"
+            lbl1 = QLabel(start_txt)
+            lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl1.setStyleSheet(f"color: {accent_hex}; font-size: {f12}px; font-weight: bold; background: transparent;")
+            lay.addWidget(lbl1)
+            bo_txt = (
+                _t(lang, f"一口 {a.buyout_price}p", f"BO {a.buyout_price}p")
+                if a.buyout_price is not None
+                else _t(lang, "仅竞价", "Bid only")
+            )
+            lbl2 = QLabel(bo_txt)
+            lbl2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl2.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
+            lay.addWidget(lbl2)
+        return box
+
+    def _build_auction_detail_widget(self, view: _AuctionRowView) -> QWidget:
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        text_hex = colors.get("text", "#F3ECFF")
+        muted_rgba = _rgba_str(text_hex, 0.60)
+        f11 = self._fpx(11)
+        lang = self._lang
+        use_zh = _is_zh(lang)
+        a = view.auction
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setSpacing(1)
+
+        if a.item_type == "riven":
+            pos_chunks: List[str] = []
+            neg_chunks: List[str] = []
+            for attr in a.attributes:
+                zh_n, en_n, unit = resolve_riven_attr_display(attr.url_name)
+                label = zh_n if use_zh else en_n
+                val_abs = abs(attr.value)
+                val_str = f"{int(round(val_abs))}" if abs(val_abs - round(val_abs)) < 0.05 else f"{val_abs:.1f}"
+                if attr.positive:
+                    pos_chunks.append(f"+{val_str}{unit} {label}")
+                else:
+                    neg_chunks.append(f"-{val_str}{unit} {label}")
+            if pos_chunks:
+                pos_html = " <span style='color:#64748B;'>·</span> ".join(
+                    f"<span style='white-space:nowrap;'>{html.escape(c)}</span>" for c in pos_chunks
+                )
+                lbl_pos = QLabel(pos_html)
+                lbl_pos.setTextFormat(Qt.TextFormat.RichText)
+                lbl_pos.setWordWrap(True)
+                lbl_pos.setStyleSheet(f"color: #86EFAC; font-size: {f11}px; font-weight: 600; background: transparent;")
+                lay.addWidget(lbl_pos)
+            if neg_chunks:
+                neg_html = " <span style='color:#64748B;'>·</span> ".join(
+                    f"<span style='white-space:nowrap;'>{html.escape(c)}</span>" for c in neg_chunks
+                )
+                lbl_neg = QLabel(neg_html)
+                lbl_neg.setTextFormat(Qt.TextFormat.RichText)
+                lbl_neg.setWordWrap(True)
+                lbl_neg.setStyleSheet(f"color: #FDA4AF; font-size: {f11}px; font-weight: 600; background: transparent;")
+                lay.addWidget(lbl_neg)
+            if not pos_chunks and not neg_chunks:
+                lbl_empty = QLabel("-")
+                lbl_empty.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
+                lay.addWidget(lbl_empty)
+        else:
+            if a.having_ephemera:
+                eph_txt = view.ephemera_zh if use_zh else view.ephemera_en
+                lbl_e = QLabel(f"✦ {eph_txt}")
+                lbl_e.setStyleSheet(f"color: #FDE047; font-size: {f11}px; font-weight: bold; background: transparent;")
+                lay.addWidget(lbl_e)
+            else:
+                lbl_e = QLabel(_t(lang, "无幻纹", "No Ephemera"))
+                lbl_e.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
+                lay.addWidget(lbl_e)
+            if a.note:
+                note_short = a.note.replace("\n", " ").strip()
+                if len(note_short) > 48:
+                    note_short = note_short[:45] + "..."
+                lbl_n = QLabel(note_short)
+                lbl_n.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
+                lay.addWidget(lbl_n)
+        return box
+
+    def _build_auction_actions_widget(self, view: _AuctionRowView) -> QWidget:
+        lang = self._lang
+        copy_w, wm_w, _col_w = self._action_button_metrics()
+
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setSpacing(5)
+        lay.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignCenter)
+
+        btn_copy = QPushButton(_t(lang, "复制", "Copy"))
+        btn_copy.setObjectName("RowActionBtn")
+        btn_copy.setMinimumWidth(copy_w)
+        btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_copy.setToolTip(_t(lang, "复制拍卖交易文本到剪贴板", "Copy trade text to clipboard"))
+        btn_copy.clicked.connect(lambda _=False, v=view: self._copy_auction_trade_text(v))
+        lay.addWidget(btn_copy)
+
+        btn_web = QPushButton("WM")
+        btn_web.setObjectName("RowActionBtn")
+        btn_web.setMinimumWidth(wm_w)
+        btn_web.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_web.setToolTip(
+            _t(lang, "在浏览器打开该 warframe.market 拍卖详情页", "Open auction detail page on warframe.market")
+        )
+        btn_web.clicked.connect(lambda _=False, aid=view.auction.auction_id: self._open_wm_auction_page(aid))
+        lay.addWidget(btn_web)
+        return box
+
+    def _populate_auction_row(self, row_idx: int, view: _AuctionRowView) -> None:
+        self._table.setCellWidget(row_idx, self._COL_NAME, self._build_auction_name_widget(view))
+        self._table.setCellWidget(row_idx, self._COL_QTY, self._build_auction_meta_widget(view))
+        self._table.setCellWidget(row_idx, self._COL_MY_PRICE, self._build_auction_price_widget(view))
+        self._table.setCellWidget(row_idx, self._COL_MARKET, self._build_auction_detail_widget(view))
+        self._table.setCellWidget(row_idx, self._COL_ACTIONS, self._build_auction_actions_widget(view))
 
     def _update_summary_bar(
         self,
@@ -1559,7 +2206,19 @@ class MyOrdersTabWidget(QWidget):
             return
         if self._search_text:
             self._lbl_empty_title.setText(_t(lang, f"未找到匹配「{self._search_text}」的挂单", f"No orders matching '{self._search_text}'"))
-            self._lbl_empty_sub.setText(_t(lang, "可清空搜索框或切换「出售 / 求购」。", "Clear search or switch between Sell / Buy."))
+            self._lbl_empty_sub.setText(_t(lang, "可清空搜索框或切换上方分类标签。", "Clear search or switch category tabs."))
+            return
+        if self._order_type_filter == "riven":
+            self._lbl_empty_title.setText(_t(lang, "当前没有紫卡拍卖", "No active Riven auctions"))
+            self._lbl_empty_sub.setText(
+                _t(lang, "可点击「刷新挂单」同步，或取消勾选「仅可见」查看隐藏拍卖。", "Click Orders to sync, or uncheck Visible.")
+            )
+            return
+        if self._order_type_filter == "lich":
+            self._lbl_empty_title.setText(_t(lang, "当前没有玄骸 / 姐妹 / 终幕体拍卖", "No active Lich / Sister / Coda auctions"))
+            self._lbl_empty_sub.setText(
+                _t(lang, "可点击「刷新挂单」同步，或取消勾选「仅可见」查看隐藏拍卖。", "Click Orders to sync, or uncheck Visible.")
+            )
             return
         side_label = _t(lang, "出售", "selling") if self._order_type_filter == "sell" else _t(lang, "求购", "buying")
         self._lbl_empty_title.setText(_t(lang, f"当前没有{side_label}挂单", f"No active {side_label} orders"))
@@ -1842,10 +2501,12 @@ class MyOrdersTabWidget(QWidget):
 
         self._table.setCellWidget(row_idx, self._COL_NAME, self._build_name_widget(view))
 
+        self._table.removeCellWidget(row_idx, self._COL_QTY)
         qty_item = QTableWidgetItem(f"×{view.order.quantity}")
         qty_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         self._table.setItem(row_idx, self._COL_QTY, qty_item)
 
+        self._table.removeCellWidget(row_idx, self._COL_MY_PRICE)
         price_item = QTableWidgetItem(f"{view.order.platinum}p")
         price_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         price_item.setForeground(QColor(accent_hex))
@@ -1972,13 +2633,39 @@ class MyOrdersTabWidget(QWidget):
             self._orders_loaded_once = True
             self._last_orders_wall_ts = wall_ts if wall_ts > 0.0 else time.time()
             self._rebuild_table()
-            if self._tab_active and self._auto_fetch and self._orders:
+            if self._tab_active and self._auto_fetch and self._orders and not self._is_auction_mode():
                 self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
         else:
             if status == "not_found":
                 self._orders = []
                 self._orders_loaded_once = False
             self._rebuild_table()
+
+    def _on_auctions_fetched(
+        self,
+        gen: int,
+        status: str,
+        auctions_obj: object,
+        _from_cache: bool,
+        wall_ts: float,
+    ) -> None:
+        if gen != self._orders_gen:
+            return
+        self._auctions_fetch_status = status
+        if status == "ok" and isinstance(auctions_obj, list):
+            self._auctions = list(auctions_obj)
+            self._auctions_loaded_once = True
+            if wall_ts > self._last_orders_wall_ts:
+                self._last_orders_wall_ts = wall_ts
+            self._sync_filter_buttons()
+            if self._is_auction_mode():
+                self._rebuild_table()
+        elif status == "not_found":
+            self._auctions = []
+            self._auctions_loaded_once = False
+            self._sync_filter_buttons()
+            if self._is_auction_mode():
+                self._rebuild_table()
 
     def _cleanup_orders_worker(self, worker: WMUserOrdersFetchWorker) -> None:
         if worker in self._orders_workers:
@@ -2072,6 +2759,9 @@ class MyOrdersTabWidget(QWidget):
             self._orders = []
             self._orders_loaded_once = False
             self._orders_fetch_status = ""
+            self._auctions = []
+            self._auctions_loaded_once = False
+            self._auctions_fetch_status = ""
             self._last_orders_wall_ts = 0.0
             self._slug_error_status.clear()
             self._deviation_filter = "all"
@@ -2113,6 +2803,8 @@ class MyOrdersTabWidget(QWidget):
         self._rebuild_table()
 
     def _on_header_clicked(self, logical_index: int) -> None:
+        if self._is_auction_mode() and logical_index == self._COL_MARKET:
+            return
         if logical_index == self._COL_MARKET and self._sort_key == "volume_48h":
             self._sort_desc = not self._sort_desc
             self._sync_sort_controls()
@@ -2136,11 +2828,34 @@ class MyOrdersTabWidget(QWidget):
         self._rebuild_table()
 
     def _on_table_double_clicked(self, row: int, _col: int) -> None:
+        if self._is_auction_mode():
+            if 0 <= row < len(self._rendered_auctions):
+                self._open_wm_auction_page(self._rendered_auctions[row].auction.auction_id)
+            return
         if 0 <= row < len(self._rendered_rows):
             self._open_wm_item_page(self._rendered_rows[row].slug)
 
     def _on_table_context_menu(self, pos) -> None:
         row = self._table.rowAt(pos.y())
+        if self._is_auction_mode():
+            if not (0 <= row < len(self._rendered_auctions)):
+                return
+            aview = self._rendered_auctions[row]
+            lang = self._lang
+            menu = QMenu(self)
+            try:
+                act_copy = QAction(_t(lang, "复制交易文本", "Copy Trade Text"), menu)
+                act_copy.triggered.connect(lambda _=False, v=aview: self._copy_auction_trade_text(v))
+                menu.addAction(act_copy)
+                act_open = QAction(_t(lang, "在浏览器打开 WM 拍卖详情页", "Open WM Auction Page"), menu)
+                act_open.triggered.connect(
+                    lambda _=False, aid=aview.auction.auction_id: self._open_wm_auction_page(aid)
+                )
+                menu.addAction(act_open)
+                menu.exec(self._table.viewport().mapToGlobal(pos))
+            finally:
+                menu.deleteLater()
+            return
         if not (0 <= row < len(self._rendered_rows)):
             return
         view = self._rendered_rows[row]
@@ -2254,6 +2969,27 @@ class MyOrdersTabWidget(QWidget):
         if not s:
             return
         url = WM_ITEM_WEB_URL.format(slug=s)
+        self.open_url_requested.emit(url)
+
+    def _copy_auction_trade_text(self, view: _AuctionRowView) -> None:
+        text = format_auction_trade_text(
+            view.auction,
+            weapon_en=view.en_name,
+            weapon_zh=view.zh_name,
+            lang=self._lang,
+        )
+        if not text:
+            return
+        cb = QGuiApplication.clipboard()
+        if cb is not None:
+            cb.setText(text)
+        self._show_toast(_t(self._lang, "✓ 已复制拍卖交易文本", "✓ Copied auction text"))
+
+    def _open_wm_auction_page(self, auction_id: str) -> None:
+        aid = str(auction_id or "").strip()
+        if not aid:
+            return
+        url = WM_AUCTION_WEB_URL.format(auction_id=aid)
         self.open_url_requested.emit(url)
 
     def _show_toast(self, msg: str) -> None:

@@ -684,6 +684,56 @@ class TestEELogWatcher(unittest.TestCase):
             self.assertIn("tail_after_256kb", all_lines)
             # Once fully drained, next poll returns empty
             self.assertEqual(reader.poll_new_lines(), [])
+            reader.close()
+
+    def test_persistent_handle_direct_read_100ms_poll_and_recreation_reconnect(self) -> None:
+        from unittest.mock import patch
+        from src.ee_log_watcher import DEFAULT_POLL_INTERVAL_MS, EELogTailReader
+
+        self.assertEqual(DEFAULT_POLL_INTERVAL_MS, 100)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log_file = Path(tmp) / "EE.log"
+            log_file.write_bytes(b"0.001 Boot\n")
+
+            reader = EELogTailReader(log_file, rotation_check_interval_sec=0.0)
+            try:
+                reader.reset_to_end()
+                self.assertIsNotNone(reader._fh)
+
+                # 1. Hot-path incremental append must read directly via persistent handle WITHOUT calling Path.stat()
+                with log_file.open("ab") as writer:
+                    writer.write("12.345 Sys [Info]: Received whisper from TennoFast: hi\n".encode("utf-8"))
+                    writer.flush()
+                    with patch.object(Path, "stat", side_effect=AssertionError("hot path must not gate on Path.stat()")):
+                        lines = reader.poll_new_lines()
+                self.assertEqual(lines, ["12.345 Sys [Info]: Received whisper from TennoFast: hi"])
+                self.assertFalse(reader.last_poll_was_reset)
+
+                # 2. In-place truncation (Warframe restart) -> immediately resets & reads from byte 0
+                log_file.write_bytes("0.100 Sys [Info]: Restarted after truncate\n".encode("utf-8"))
+                lines_trunc = reader.poll_new_lines()
+                self.assertTrue(reader.last_poll_was_reset)
+                self.assertEqual(lines_trunc, ["0.100 Sys [Info]: Restarted after truncate"])
+
+                # 3. File rotated/recreated with a brand-new inode while handle is open (even if larger than previous offset)
+                old_id = reader._file_id
+                rotated_old = Path(tmp) / "EE.old.log"
+                os.rename(log_file, rotated_old)
+                log_file.write_bytes(
+                    b"0.001 Sys [Info]: Freshly recreated log with more bytes than previous offset\n"
+                )
+                lines_recreated = reader.poll_new_lines()
+                self.assertTrue(reader.last_poll_was_reset)
+                self.assertEqual(
+                    lines_recreated,
+                    ["0.001 Sys [Info]: Freshly recreated log with more bytes than previous offset"],
+                )
+                if old_id is not None and reader._file_id is not None:
+                    self.assertNotEqual(reader._file_id, old_id)
+            finally:
+                reader.close()
+                self.assertIsNone(reader._fh)
 
 
 if __name__ == "__main__":

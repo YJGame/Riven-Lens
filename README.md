@@ -16,12 +16,18 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
 - **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
 - **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
 
-> **What's New (2026-12-07 — Windows first, macOS / Linux to follow):**
-> - **Live Worldstate Default All-Collapsed**: All collapsible Worldstate sections default to collapsed on startup for a cleaner overview.
-> - **Void Fissures Icons & Right-Click Favorite / Disliked Maps**: Replaced navigation/header emoji with a local Void Traces icon; right-click any fissure card to mark **★ Favorite** (gold star, pinned to top) or **🚫 Disliked** (hidden with a quick `👁 Show Hidden (N)` toggle).
-> - **Arbitration Right-Click Favorites & Popup Alert Toggle**: Right-click Arbitration nodes to mark **★ Favorite**, plus an opt-in **Popup Alert for Favorite Arbitrations** toggle in **Settings & Controls** (deduplicated once per rotation).
-> - **Invasions 2-Row Dual-Faction Layout & Section Reordering**: Upgraded Invasion cards to a dual-faction 2-row layout, removed the obsolete Kuva Siphon/Flood block, and added persistent `↑` / `↓` reordering for Nightwave, Bounties (including individual hubs/syndicates), and Invasions/Alerts/Events sections.
-> - **Full Localization & 54 Official Inline Icons**: Eliminated remaining English/`[PH]` entries in Nightwave, Thermia Fractures, and 1999 Calendar (`Exilus Adapter` → `战甲特殊功能器`), and expanded inline official PNG icons (Weekly Vendor currencies, Void Traces, Steel Essence, Pathos Clamp, Riven Sliver, etc.) to **54** assets.
+> **What's New (2026-12-09 — Windows first, macOS / Linux to follow):**
+> - **🔍 New Dedicated "Market Price" Top-Level Tab (Zero-Auth Public WM)**:
+>   - Bilingual fuzzy autocomplete search (`wm_items_dict.json`) + recent 10 search history chips.
+>   - **48h Closed Average Price & Volume** (anti-price-baiting), **Mod / Arcane Rank Filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips.
+>   - **Watchlist / Favorites**: batch rate-limited refresh, relative price deltas (`-5p` / `+10p`), configurable target price (`≤ Buy` / `≥ Sell`) with green hit highlights and deduplicated popup alerts.
+>   - **Customizable Order Limit (`10 / 20 / 30 / 50 / All`, persisted)**, fixed-width leading colored **Player Locale Pill Badges** (`简中` / `繁中` / `EN`), and **Smart Bilingual `/w` Whisper Copy** matching both app UI language and seller `user.locale`.
+> - **📦 "My Orders" Riven & Lich/Sister/Coda Auctions**: Added read-only **Riven Auctions** and **Lich / Sister / Coda Auctions** sub-tabs with weapon names, stats, valence/ephemera, one-click trade text copy, and WM auction page jump.
+> - **📤 Riven "Listing Copy Assistant" Dialog**: After scanning a Riven, click `📤 Listing Copy` to open an always-on-top local copy helper ordered for Warframe.market's Create Auction page (zero login, per-field copy, copy all, and direct jump to WM).
+> - **⚡ Low-Latency `EE.log` Whisper Popups**: Replaced NTFS `st_size`-gated polling with a persistent shared read-only handle (`100ms` tick) and zero-network-blocking cache lookup, eliminating 0.5–1.5s whisper popup delay.
+>
+> **Previous Highlights (2026-12-07):**
+> - **Live Worldstate Default All-Collapsed**, **Void Fissures Icons & Right-Click Favorite / Disliked Maps**, **Arbitration Right-Click Favorites & Popup Alert Toggle**, **Invasions 2-Row Dual-Faction Layout & Section Reordering**, and **Full Localization & 54 Official Inline Icons**.
 
 > On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and switching to the top **User Manual** tab.  
 > If Warframe runs with Administrator privileges, launch via `启动悬浮窗_管理员.bat` (or click **Restart as Administrator** inside **Settings & Controls**).  
@@ -33,7 +39,7 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
 
 ### 1. Riven Scanner · Void Relic Pricer · Inventory Region-Snip
 - **Unified Riven Scanner (`F9` to wake & scan)**:
-  - Idles at `0%` background CPU while standing by; press `F9` on any Riven screen to automatically detect **Single Rivens**, **Kuva Reroll Dual-Card comparisons**, and **Chat-linked Rivens**. Press `F9` again after detection to query live `warframe.market` listings (with 24-hour local caching).
+  - Idles at `0%` background CPU while standing by; press `F9` on any Riven screen to automatically detect **Single Rivens**, **Kuva Reroll Dual-Card comparisons**, and **Chat-linked Rivens**. Press `F9` again after detection to query live `warframe.market` listings (with 24-hour local caching), or click **`📤 Listing Copy`** to open a local always-on-top copy assistant formatted for Warframe.market's Create Auction page (zero login, per-field copy & direct browser jump).
   - **Riven Rank Detection & Dynamic Stat Bounds (`Rank 0/8 – 8/8`)**: Automatically detects upgrade rank from top-right drain (`10–18`), explicit rank text, bottom upgrade pips, or stat-ratio inference, scaling theoretical min/mid/max stat ranges and grade scoring by `(rank + 1) / 9` so unranked and partially upgraded Rivens are evaluated accurately.
   - **Live Warframe.market Top-10 Priority**: When `warframe.market` Top-10 high-value roll data is available, built-in recommendations are automatically disabled to focus cleanly on real-time market demand; falls back to built-in recommendations when WM data is unavailable.
 - **Void Relic Pricer (Manual `F9` / Optional `EE.log` Auto-Trigger)**:
@@ -46,14 +52,18 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
   - **Market Lookup** supports live bilingual autocomplete matching and a quick weapon dropdown;
   - Covers all official Incarnon Genesis & Zariman Incarnon weapons, estimates Steel Path practical DPS deltas during reroll comparisons, and includes OCR correction for uncommon weapon names.
 
-### 2. 📦 My Orders Dashboard · Whisper EN→ZH & Anti-Tamper Guard · Squad Alerts
+### 2. 📦 My Orders · 🔍 Market Price · Low-Latency Whisper Guard & Squad Alerts
 - **📦 Dedicated "My Orders" Main Tab (Zero-Auth Public WM Dashboard)**:
-  - Auto-discovers your In-Game Name from `EE.log` or binds it directly in the **My Orders** top bar (zero login, zero tokens; mirrored as a lightweight status strip in Settings). Displays your active **Selling (Sell)** and **Buying (Buy)** orders with a **Visible Only** toggle and live bilingual keyword search.
+  - Auto-discovers your In-Game Name from `EE.log` or binds it directly in the **My Orders** top bar (zero login, zero tokens; mirrored as a lightweight status strip in Settings). Displays your active **Selling (Sell)**, **Buying (Buy)**, **Riven Auctions**, and **Lich / Sister / Coda Auctions** with a **Visible Only** toggle and live bilingual keyword search.
   - **Market Top-10 In-Game Average & 48h Closed Trade Volume**: Compares your price against the top 10 online (`ingame`) matching orders (strictly respecting `mod_rank`), showing average and min/max prices with color-coded price deviation (`±10%` Fair, `>+15%` High, `<-15%` Low / underpriced warning) and clickable **`▲ High X` / `▼ Low Y` filter pills** in the summary bar. Silently fetches **48-hour closed trade volume** in a non-blocking second phase with a **6-hour local disk+memory cache**.
   - **Full Column Header Sorting & One-Click Reprice Copy**: Sort ascending/descending by Item Name (EN / Chinese Pinyin), My Price, Quantity, Price Deviation, or **48h Volume** via clickable column headers or dropdown (bidirectionally synced). Click any market min/max price chip or adjacent `-1` / `+1` chip to copy the target integer straight to your clipboard for instant `Ctrl+V` repricing on `warframe.market`.
   - **Unified Global Rate Limiter & Lifecycle Protection**: All Warframe.market HTTP modules share a single process-wide serial limiter (`≥ 400ms` spacing, `≤ 2.5 req/s`, automatic HTTP 429 cooldown) and polite `User-Agent`; switching tabs or minimizing the Control Panel immediately pauses the background queue and resumes seamlessly on return.
-- **💬 Auto EN→ZH Trade Whisper Translation, Stacking Queue & Anti-Tamper Price Check**:
-  - Parses standard `warframe.market` buy/sell whisper templates from `EE.log`, resolves official Chinese item names in `<1ms` via the bundled 3,893-item local dictionary (`wm_items_dict.json`), and annotates common trade slang (`inv`, `omw`, `sec`, `1m`, `full`, `ty`, `wts`, `wtb`, etc.).
+- **🔍 Dedicated "Market Price" Main Tab (Manual Lookup + Watchlist + Smart `/w`)**:
+  - **Bilingual Fuzzy Search & History**: Autocomplete across 3,893+ items (`wm_items_dict.json`) with recent 10 search chips, **48h closed average price & volume**, **Mod/Arcane rank filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips.
+  - **Watchlist / Favorites & Target Price Alerts**: Pin favorite items for batch rate-limited refresh, price delta indicators (`-5p` / `+10p`), and configurable target price alerts (`≤ Buy` / `≥ Sell`) with green row highlights and deduplicated popup notifications.
+  - **Leading Locale Pill Badges & Smart Bilingual `/w` Whisper**: Customizable order display limit (`10 / 20 / 30 / 50 / All`), fixed-width leading player language badges (`简中` / `繁中` / `EN` highlighted when matching your app language), and 1-click `/w` whisper copy that matches both local UI language and seller `user.locale` to avoid in-game `***` mojibake.
+- **💬 Low-Latency `EE.log` Whisper Translation, Stacking Queue & Anti-Tamper Guard**:
+  - Uses a persistent read-only shared handle (`100ms` poll, bypassing Windows NTFS `st_size` metadata lag) and zero-network-blocking memory cache checks for instant popup response. Parses standard `warframe.market` buy/sell whisper templates from `EE.log`, resolves official Chinese item names in `<1ms`, and annotates common trade slang (`inv`, `omw`, `sec`, `1m`, `full`, `ty`, `wts`, `wtb`, etc.).
   - Automatically verifies incoming offers against your public WM orders: green badge for exact matches, **high-contrast red alert with exact Platinum diff** when a buyer alters the price (with multi-rank reference), plus 1-click `/w` reply and `/invite <player>` copy buttons. Multiple simultaneous popups stack vertically upward with `8px` spacing and automatic reflow (never overlapping).
 - **👥 Squad Invite & Squad/Dojo Join Toasts**: Detects incoming squad invites, squad joins (clean info-only toast without copy buttons), and dojo visitors from `EE.log` in the non-focus-stealing bottom-right stack.
 - **🛡 Zero-UI Background State Machine**: Automatically resets internal debounce/cooldown locks on Warframe restart (`EE.log` rewrite/header) and auto-hibernates background OCR polling during Loading screens to reduce CPU/GPU usage.
@@ -82,8 +92,8 @@ Integrated directly in the Control Panel (all network calls run in background th
 
 ### 5. Clean Control Panel UI & Global Customization
 - **De-Boxed, Responsive Control Panel**: Compact single-row status header with instant mode switching & overlay preview; **Common Toolbox** and **Core Toggles** sit upfront while **Custom Hotkeys** (with a live summary line) and **Advanced Settings & Appearance** collapse cleanly by default. Pure PyQt6 responsive wrapping layouts, concentric radii, 3-tier dynamic text contrast, and 3-state hover/pressed/disabled feedback ensure zero text or button overlap even at minimum window width (`600px`).
-- **Unified Global Font Scaling (`10px – 24px`)**: Scales **the entire application** — all overlays, all 5 Control Panel tabs, dialogs, and menus — while blocking accidental mouse-wheel changes on sliders, spinboxes, and dropdowns.
-- **5 Draggable Top-Level Tabs & Compact Pill Sub-Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / User Manual** and all 6 Worldstate capsule sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
+- **Unified Global Font Scaling (`10px – 24px`)**: Scales **the entire application** — all overlays, all 6 Control Panel tabs, dialogs, and menus — while blocking accidental mouse-wheel changes on sliders, spinboxes, and dropdowns.
+- **6 Draggable Top-Level Tabs & Compact Pill Sub-Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / Market Price / User Manual** and all 6 Worldstate capsule sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
 - **Independent Overlay Drag, Resize & Preview**: Freely position and resize each overlay window with 16px magnetic edge & sibling snapping.
 - **6 Curated Themes + 4 Custom Color Slots**, **Auto-Standby on Alt-Tab**, **15 Official UI & OCR Languages**, **`Ctrl+Alt+S` Showcase PNG Export**, and **One-Click Reset to Defaults**.
 

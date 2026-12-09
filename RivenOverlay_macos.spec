@@ -25,6 +25,7 @@ _RUNTIME_DATA_EXCLUDES = {
     "user_settings.json",
     "roi_profiles.json",
     "weekly_vendor_claims.json",
+    "market_watchlist.json",
     "arbitration_notified_alerts.json",
     "worldstate_notified_alerts.json",
     "worldstate_completed_tasks.json",

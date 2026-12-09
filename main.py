@@ -507,6 +507,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         clamp_overlay_font_size,
         load_user_settings,
         normalize_ee_log_delay_ms,
+        resolve_theme_colors,
         save_user_settings,
     )
     from src.tray_manager import TrayManager, load_app_icon
@@ -1859,6 +1860,58 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _debug_log(f"Opening WM search URL in browser: {url}")
         _safe_open_url(url)
 
+    def handle_open_listing_copy(card: Optional[EvaluatedRivenCard] = None) -> None:
+        from src.riven_listing_dialog import RivenListingCopyDialog
+
+        ui_lang = state["active_lang"]
+        target_card = card if card is not None else (state["last_cards"][-1] if state["last_cards"] else None)
+        if target_card is None:
+            msg = (
+                "请先识别一张紫卡，再使用「📤 上架复制」助手。"
+                if ui_lang in ("zh_CN", "zh_TW")
+                else "Please scan a Riven card first before opening Listing Copy Assistant."
+            )
+            control_panel.set_wm_error(msg)
+            window.show_toast(msg, duration_ms=2200)
+            if control_panel.isVisible():
+                from PyQt6.QtWidgets import QMessageBox
+
+                title = (
+                    "📤 上架复制"
+                    if ui_lang in ("zh_CN", "zh_TW")
+                    else "📤 Listing Copy Assistant"
+                )
+                QMessageBox.information(control_panel, title, msg)
+            return
+
+        old_dlg = state.get("listing_copy_dialog")
+        if old_dlg is not None:
+            try:
+                old_dlg.close()
+            except RuntimeError:
+                pass
+            state["listing_copy_dialog"] = None
+
+        dlg = RivenListingCopyDialog(
+            target_card,
+            lang=ui_lang,
+            theme_colors=resolve_theme_colors(settings.theme_preset, settings.theme_colors),
+            font_px=settings.overlay_font_size,
+            parent=control_panel,
+        )
+        dlg.open_url_requested.connect(_safe_open_url)
+        dlg.destroyed.connect(
+            lambda _obj=None, d=dlg: (
+                state.__setitem__("listing_copy_dialog", None)
+                if state.get("listing_copy_dialog") is d
+                else None
+            )
+        )
+        state["listing_copy_dialog"] = dlg
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
     def handle_update_db(source: str) -> None:
         existing = state["db_worker"]
         if QThreadRetainer.is_running(existing):
@@ -2075,6 +2128,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             return
         whisper_popup.show_arbitration_alert(title, detail, badge_text=badge_text)
         _debug_log(f"Favorite Arbitration popup alert shown: {title} | {detail}")
+
+    def handle_market_target_alert_triggered(title: str, detail: str, badge_text: str) -> None:
+        whisper_popup.show_arbitration_alert(title, detail, badge_text=badge_text)
+        AUDIO_CUE.play_rare_drop_cue()
+        _debug_log(f"Market watchlist target price alert shown: {title} | {detail}")
 
     def handle_wm_ign_changed(ign: str) -> None:
         cleaned = str(ign or "").strip()
@@ -2685,6 +2743,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     window.window_position_changed.connect(handle_window_position_changed)
     window.window_size_changed.connect(handle_window_size_changed)
+    window.listing_copy_requested.connect(handle_open_listing_copy)
     control_panel.open_release_page_requested.connect(_safe_open_url)
 
     # Silently check remote latest update date in background
@@ -2695,6 +2754,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.hotkeys_five_apply_requested.connect(handle_apply_hotkeys)
     control_panel.wm_fetch_requested.connect(lambda q: handle_fetch_wm("ControlPanel", manual_weapon=q))
     control_panel.open_wm_browser_requested.connect(handle_open_wm_browser)
+    control_panel.open_listing_copy_requested.connect(lambda: handle_open_listing_copy(None))
     control_panel.db_update_requested.connect(lambda: handle_update_db("ControlPanel"))
     control_panel.language_mode_changed.connect(lambda m: handle_language_change(m, persist=True))
     control_panel.start_monitoring_changed.connect(handle_start_monitoring_pref)
@@ -2713,6 +2773,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.arbitration_fav_popup_changed.connect(handle_arbitration_fav_popup_changed)
     control_panel.arbitration_favorite_nodes_changed.connect(handle_arbitration_favorite_nodes_changed)
     control_panel.arbitration_fav_alert_triggered.connect(handle_arbitration_fav_alert_triggered)
+    control_panel.market_target_alert_triggered.connect(handle_market_target_alert_triggered)
     control_panel.wm_ign_changed.connect(handle_wm_ign_changed)
     control_panel.whisper_test_requested.connect(handle_whisper_test)
     ee_log_watcher.relic_screen_triggered.connect(handle_ee_log_relic_triggered)

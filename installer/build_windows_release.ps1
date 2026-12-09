@@ -39,6 +39,7 @@ $runtimeDrops = @(
     "arbitration_notified_alerts.json",
     "weekly_vendor_claims.json",
     "worldstate_completed_tasks.json",
+    "market_watchlist.json",
     "ocr_models"
 )
 $topLog = Join-Path $StageApp "裂罅透镜.log"

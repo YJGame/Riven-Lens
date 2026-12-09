@@ -34,10 +34,13 @@ from src.wm_rate_limit import (
 
 WM_V2_USER_ORDERS_URL = "https://api.warframe.market/v2/orders/user/{slug}"
 WM_V1_USER_ORDERS_URL = "https://api.warframe.market/v1/profile/{slug}/orders"
+WM_V1_USER_AUCTIONS_URL = "https://api.warframe.market/v1/profile/{slug}/auctions"
 WM_V2_ITEM_ORDERS_URL = "https://api.warframe.market/v2/orders/item/{slug}"
 WM_V1_ITEM_ORDERS_URL = "https://api.warframe.market/v1/items/{slug}/orders"
 WM_V1_ITEM_STATS_URL = "https://api.warframe.market/v1/items/{slug}/statistics"
 WM_ITEM_WEB_URL = "https://warframe.market/items/{slug}"
+WM_AUCTION_WEB_URL = "https://warframe.market/auction/{auction_id}"
+WM_AUCTION_CREATE_WEB_URL = "https://warframe.market/auctions/create"
 DEFAULT_ORDER_CACHE_TTL_SEC = 240.0       # 4 minutes memory cache for user orders
 DEFAULT_MARKET_CACHE_TTL_SEC = 720.0      # 12 minutes memory cache for item Top-10 market prices
 DEFAULT_STATS_48H_CACHE_TTL_SEC = 6 * 3600.0  # 6 hours local disk+memory cache for 48h closed volume
@@ -167,6 +170,410 @@ class WMUserOrder:
     item_slug: str = ""
     mod_rank: Optional[int] = None
     subtype: str = ""
+
+
+@dataclass(frozen=True)
+class WMAuctionAttribute:
+    """One Riven attribute returned by WM `/v1/profile/{ign}/auctions`."""
+
+    url_name: str
+    value: float
+    positive: bool
+
+
+@dataclass(frozen=True)
+class WMUserAuction:
+    """One public Warframe.market auction belonging to the local player (Riven / Lich / Sister / Coda)."""
+
+    auction_id: str
+    item_type: str                  # "riven" | "lich" | "sister" | "coda"
+    visible: bool
+    closed: bool
+    starting_price: int
+    buyout_price: Optional[int] = None
+    top_bid: Optional[int] = None
+    is_direct_sell: bool = False
+    weapon_url_name: str = ""
+    note: str = ""
+    # Riven-specific fields
+    riven_name: str = ""
+    attributes: Tuple[WMAuctionAttribute, ...] = ()
+    re_rolls: Optional[int] = None
+    mastery_level: Optional[int] = None
+    mod_rank: Optional[int] = None
+    polarity: str = ""
+    # Lich / Sister / Coda fields
+    element: str = ""
+    damage: Optional[int] = None
+    having_ephemera: bool = False
+    ephemera_slug: str = ""
+    quirk: str = ""
+    adversary_name: str = ""
+
+    @property
+    def category(self) -> str:
+        """Return `'riven'` for Riven auctions, `'lich'` for Lich/Sister/Coda auctions."""
+        return "riven" if self.item_type == "riven" else "lich"
+
+    @property
+    def effective_price(self) -> int:
+        """Primary sorting price: buyout if set, else starting price."""
+        if self.buyout_price is not None and self.buyout_price > 0:
+            return int(self.buyout_price)
+        return max(0, int(self.starting_price))
+
+
+# Official Lich / Sister / Coda element, polarity, and ephemera localization tables
+WM_ELEMENT_DISPLAY: Dict[str, Tuple[str, str]] = {
+    "impact": ("冲击", "Impact"),
+    "heat": ("火焰", "Heat"),
+    "cold": ("冰冻", "Cold"),
+    "electricity": ("电击", "Electricity"),
+    "electric": ("电击", "Electricity"),
+    "toxin": ("毒素", "Toxin"),
+    "magnetic": ("磁力", "Magnetic"),
+    "radiation": ("辐射", "Radiation"),
+}
+
+WM_POLARITY_DISPLAY: Dict[str, Tuple[str, str]] = {
+    "madurai": ("Madurai (V)", "Madurai (V)"),
+    "vazarin": ("Vazarin (D)", "Vazarin (D)"),
+    "naramon": ("Naramon (—)", "Naramon (-)"),
+    "zenurik": ("Zenurik (=)", "Zenurik (=)"),
+}
+
+WM_LICH_EPHEMERA_BY_ELEMENT: Dict[str, Tuple[str, str]] = {
+    "impact": ("复仇冲击波幻纹", "Vengeful Shockwave Ephemera"),
+    "heat": ("复仇烈焰幻纹", "Vengeful Flame Ephemera"),
+    "cold": ("复仇寒流幻纹", "Vengeful Chill Ephemera"),
+    "electricity": ("复仇电荷幻纹", "Vengeful Charge Ephemera"),
+    "electric": ("复仇电荷幻纹", "Vengeful Charge Ephemera"),
+    "toxin": ("复仇毒素幻纹", "Vengeful Toxin Ephemera"),
+    "magnetic": ("复仇吸引幻纹", "Vengeful Pull Ephemera"),
+    "radiation": ("复仇欺谋幻纹", "Vengeful Trickster Ephemera"),
+}
+
+WM_SISTER_EPHEMERA_BY_ELEMENT: Dict[str, Tuple[str, str]] = {
+    "impact": ("秘击幻纹", "Kyruna Ephemera"),
+    "heat": ("辉耀幻纹", "Zarina Ephemera"),
+    "cold": ("傲骨幻纹", "Gloriana Ephemera"),
+    "electricity": ("先知幻纹", "Sybillina Ephemera"),
+    "electric": ("先知幻纹", "Sybillina Ephemera"),
+    "toxin": ("毒谋幻纹", "Lucretia Ephemera"),
+    "magnetic": ("磁吸幻纹", "Solena Ephemera"),
+    "radiation": ("睿哲幻纹", "Hypatia Ephemera"),
+}
+
+WM_CODA_EPHEMERA_BY_SLUG: Dict[str, Tuple[str, str]] = {
+    "tail_feather": ("尾羽幻纹", "Tail Feather Ephemera"),
+    "heart_throb": ("心动幻纹", "Heart-Throb Ephemera"),
+    "lovestruck": ("情迷幻纹", "Lovestruck Ephemera"),
+    "pins_and_needles": ("如坐针毡幻纹", "Pins and Needles Ephemera"),
+    "lullaby": ("摇篮曲幻纹", "Lullaby Ephemera"),
+    "soul_eye": ("灵魂之眼幻纹", "Soul Eye Ephemera"),
+    "hype_drop": ("狂热空投幻纹", "Hype Drop Ephemera"),
+    "embracer": ("拥抱者幻纹", "Embracer Ephemera"),
+}
+
+_RIVEN_ATTR_META_LOCK = threading.Lock()
+_RIVEN_ATTR_META_CACHE: Optional[Dict[str, Tuple[str, str, str]]] = None
+
+
+def _load_riven_attr_meta_table() -> Dict[str, Tuple[str, str, str]]:
+    """Lazy-load `slug -> (zh_name, en_name, unit_suffix)` from bundled `data/riven_attributes.json`."""
+    global _RIVEN_ATTR_META_CACHE
+    with _RIVEN_ATTR_META_LOCK:
+        if _RIVEN_ATTR_META_CACHE is not None:
+            return _RIVEN_ATTR_META_CACHE
+        table: Dict[str, Tuple[str, str, str]] = {}
+        attr_path = get_data_dir() / "riven_attributes.json"
+        if attr_path.is_file():
+            try:
+                raw = json.loads(attr_path.read_text(encoding="utf-8"))
+                attrs = raw.get("attributes") if isinstance(raw, dict) else None
+                if isinstance(attrs, dict):
+                    for slug_k, meta in attrs.items():
+                        if not isinstance(meta, dict):
+                            continue
+                        slug = str(meta.get("slug") or slug_k or "").strip().lower()
+                        if not slug:
+                            continue
+                        zh = str(meta.get("zh_name") or meta.get("wfm_zh_name") or "").strip()
+                        en = str(meta.get("en_name") or slug.replace("_", " ").title()).strip()
+                        unit_raw = str(meta.get("unit") or "").strip().lower()
+                        unit = "%" if unit_raw == "percent" else ("s" if unit_raw == "seconds" else "")
+                        table[slug] = (zh or en, en, unit)
+            except Exception:
+                pass
+        _RIVEN_ATTR_META_CACHE = table
+        return table
+
+
+def resolve_riven_attr_display(url_name: str) -> Tuple[str, str, str]:
+    """Resolve a WM Riven attribute `url_name` into `(zh_name, en_name, unit_suffix)`."""
+    slug = str(url_name or "").strip().lower()
+    if not slug:
+        return "", "", ""
+    table = _load_riven_attr_meta_table()
+    hit = table.get(slug)
+    if hit is not None:
+        return hit
+    fallback_en = slug.replace("_", " ").replace(" / ", " / ").title()
+    return fallback_en, fallback_en, "%"
+
+
+def resolve_element_display(element: str) -> Tuple[str, str]:
+    """Return `(zh_name, en_name)` for a Lich/Sister/Coda progenitor element."""
+    key = str(element or "").strip().lower()
+    if not key:
+        return "", ""
+    hit = WM_ELEMENT_DISPLAY.get(key)
+    if hit is not None:
+        return hit
+    title = key.replace("_", " ").title()
+    return title, title
+
+
+def resolve_polarity_display(polarity: str) -> Tuple[str, str]:
+    """Return `(zh_label, en_label)` for a Riven polarity string."""
+    key = str(polarity or "").strip().lower()
+    if not key:
+        return "-", "-"
+    hit = WM_POLARITY_DISPLAY.get(key)
+    if hit is not None:
+        return hit
+    title = key.title()
+    return title, title
+
+
+def resolve_lich_ephemera_name(
+    item_type: str,
+    element: str,
+    ephemera_slug: str = "",
+) -> Tuple[str, str]:
+    """Resolve `(zh_name, en_name)` for a Lich / Sister / Coda ephemera."""
+    itype = str(item_type or "").strip().lower()
+    elem = str(element or "").strip().lower()
+    eslug = str(ephemera_slug or "").strip().lower()
+    if eslug:
+        # Strip trailing `_ephemera` if present
+        base_slug = eslug[:-9] if eslug.endswith("_ephemera") else eslug
+        if base_slug in WM_CODA_EPHEMERA_BY_SLUG:
+            return WM_CODA_EPHEMERA_BY_SLUG[base_slug]
+        for mapping in (WM_LICH_EPHEMERA_BY_ELEMENT, WM_SISTER_EPHEMERA_BY_ELEMENT):
+            for zh_n, en_n in mapping.values():
+                if derive_wm_item_slug(en_n) == eslug or derive_wm_item_slug(en_n).startswith(base_slug + "_"):
+                    return zh_n, en_n
+        pretty = eslug.replace("_", " ").title()
+        return pretty, pretty
+    if itype == "lich" and elem in WM_LICH_EPHEMERA_BY_ELEMENT:
+        return WM_LICH_EPHEMERA_BY_ELEMENT[elem]
+    if itype == "sister" and elem in WM_SISTER_EPHEMERA_BY_ELEMENT:
+        return WM_SISTER_EPHEMERA_BY_ELEMENT[elem]
+    return "携带幻纹", "Ephemera"
+
+
+def parse_wm_user_auctions_payload(
+    payload: Any,
+    *,
+    include_hidden: bool = True,
+    include_closed: bool = False,
+) -> List[WMUserAuction]:
+    """Parse WM v1 `/v1/profile/{ign}/auctions` JSON into structured `WMUserAuction` objects."""
+    if not isinstance(payload, dict):
+        return []
+    raw_list = None
+    inner = payload.get("payload")
+    if isinstance(inner, dict) and isinstance(inner.get("auctions"), list):
+        raw_list = inner["auctions"]
+    elif isinstance(payload.get("auctions"), list):
+        raw_list = payload["auctions"]
+    elif isinstance(payload.get("data"), list):
+        raw_list = payload["data"]
+    if not isinstance(raw_list, list):
+        return []
+
+    def _opt_int(val: Any) -> Optional[int]:
+        if val is None or isinstance(val, bool):
+            return None
+        try:
+            return int(round(float(val)))
+        except (TypeError, ValueError):
+            return None
+
+    out: List[WMUserAuction] = []
+    for row in raw_list:
+        if not isinstance(row, dict):
+            continue
+        item = row.get("item")
+        if not isinstance(item, dict):
+            continue
+        itype = str(item.get("type") or "").strip().lower()
+        if itype not in ("riven", "lich", "sister", "coda"):
+            continue
+        visible = bool(row.get("visible", True))
+        if not include_hidden and not visible:
+            continue
+        closed = bool(row.get("closed", False))
+        if not include_closed and closed:
+            continue
+
+        aid = str(row.get("id") or "").strip()
+        start_p = max(0, _opt_int(row.get("starting_price")) or 0)
+        buyout_p = _opt_int(row.get("buyout_price"))
+        if buyout_p is not None and buyout_p <= 0:
+            buyout_p = None
+        top_bid = _opt_int(row.get("top_bid"))
+        if top_bid is not None and top_bid <= 0:
+            top_bid = None
+        is_direct = bool(row.get("is_direct_sell", False))
+        weapon_slug = str(item.get("weapon_url_name") or "").strip().lower()
+        note = str(row.get("note_raw") or row.get("note") or "").strip()
+
+        if itype == "riven":
+            attrs: List[WMAuctionAttribute] = []
+            raw_attrs = item.get("attributes")
+            if isinstance(raw_attrs, list):
+                for a in raw_attrs:
+                    if not isinstance(a, dict):
+                        continue
+                    aname = str(a.get("url_name") or "").strip().lower()
+                    if not aname:
+                        continue
+                    raw_val = a.get("value")
+                    try:
+                        fval = float(raw_val)
+                    except (TypeError, ValueError):
+                        continue
+                    pos = bool(a.get("positive", fval >= 0))
+                    attrs.append(WMAuctionAttribute(url_name=aname, value=fval, positive=pos))
+            out.append(
+                WMUserAuction(
+                    auction_id=aid,
+                    item_type="riven",
+                    visible=visible,
+                    closed=closed,
+                    starting_price=start_p,
+                    buyout_price=buyout_p,
+                    top_bid=top_bid,
+                    is_direct_sell=is_direct,
+                    weapon_url_name=weapon_slug,
+                    note=note,
+                    riven_name=str(item.get("name") or "").strip(),
+                    attributes=tuple(attrs),
+                    re_rolls=_opt_int(item.get("re_rolls")),
+                    mastery_level=_opt_int(item.get("mastery_level")),
+                    mod_rank=_opt_int(item.get("mod_rank")),
+                    polarity=str(item.get("polarity") or "").strip().lower(),
+                )
+            )
+        else:
+            elem = str(item.get("element") or "").strip().lower()
+            dmg = _opt_int(item.get("damage"))
+            ephem_raw = item.get("ephemera")
+            ephem_slug = str(ephem_raw or "").strip().lower() if isinstance(ephem_raw, str) else ""
+            has_ephem = bool(item.get("having_ephemera", False)) or bool(ephem_slug)
+            quirk = str(item.get("quirk") or "").strip()
+            adv_name = str(item.get("name") or "").strip()
+            out.append(
+                WMUserAuction(
+                    auction_id=aid,
+                    item_type=itype,
+                    visible=visible,
+                    closed=closed,
+                    starting_price=start_p,
+                    buyout_price=buyout_p,
+                    top_bid=top_bid,
+                    is_direct_sell=is_direct,
+                    weapon_url_name=weapon_slug,
+                    note=note,
+                    element=elem,
+                    damage=dmg,
+                    having_ephemera=has_ephem,
+                    ephemera_slug=ephem_slug,
+                    quirk=quirk,
+                    adversary_name=adv_name,
+                )
+            )
+    return out
+
+
+def format_auction_trade_text(
+    auction: WMUserAuction,
+    *,
+    weapon_en: str,
+    weapon_zh: str,
+    lang: str = "zh_CN",
+) -> str:
+    """Format a clean copyable trade string for a Riven or Lich/Sister/Coda auction."""
+    use_zh = lang in ("zh_CN", "zh_TW")
+    price_part = ""
+    if auction.is_direct_sell or (auction.buyout_price is not None and auction.buyout_price == auction.starting_price):
+        p = auction.buyout_price or auction.starting_price
+        price_part = f"{p}p" if p > 0 else ""
+    elif auction.buyout_price is not None and auction.starting_price > 0:
+        price_part = (
+            f"起拍 {auction.starting_price}p / 一口价 {auction.buyout_price}p"
+            if use_zh
+            else f"Start {auction.starting_price}p / BO {auction.buyout_price}p"
+        )
+    elif auction.starting_price > 0:
+        price_part = f"起拍 {auction.starting_price}p" if use_zh else f"Start {auction.starting_price}p"
+
+    if auction.item_type == "riven":
+        w_label = weapon_zh if (use_zh and weapon_zh) else (weapon_en or auction.weapon_url_name)
+        suffix = auction.riven_name.strip().title() if auction.riven_name else ""
+        title = f"[{w_label} {suffix}]" if suffix else f"[{w_label}]"
+        stat_chunks: List[str] = []
+        for a in auction.attributes:
+            zh_n, en_n, unit = resolve_riven_attr_display(a.url_name)
+            label = zh_n if use_zh else en_n
+            val_abs = abs(a.value)
+            val_str = f"{int(round(val_abs))}" if abs(val_abs - round(val_abs)) < 0.05 else f"{val_abs:.1f}"
+            sign = "+" if a.positive else "-"
+            stat_chunks.append(f"{sign}{val_str}{unit} {label}")
+        meta: List[str] = []
+        if auction.re_rolls is not None:
+            meta.append(f"{auction.re_rolls}洗" if use_zh else f"{auction.re_rolls}r")
+        if auction.mastery_level is not None:
+            meta.append(f"MR{auction.mastery_level}")
+        prefix = "WTS" if not use_zh else "出紫卡"
+        parts = [prefix, title]
+        if stat_chunks:
+            parts.append(" | ".join(stat_chunks))
+        if meta:
+            parts.append("(" + " ".join(meta) + ")")
+        if price_part:
+            parts.append(price_part)
+        return " ".join(parts)
+
+    # Lich / Sister / Coda
+    type_tag = {
+        "lich": ("赤毒玄骸", "Kuva Lich"),
+        "sister": ("帕尔沃斯的姐妹", "Sister of Parvos"),
+        "coda": ("1999 终幕体", "Technocyte Coda"),
+    }.get(auction.item_type, ("玄骸", "Adversary"))[0 if use_zh else 1]
+    w_label = (
+        (weapon_zh if (use_zh and weapon_zh) else weapon_en)
+        or auction.adversary_name
+        or auction.weapon_url_name
+        or type_tag
+    )
+    parts = ["出" if use_zh else "WTS", f"[{w_label}]"]
+    elem_zh, elem_en = resolve_element_display(auction.element)
+    elem_txt = elem_zh if use_zh else elem_en
+    if auction.damage is not None and elem_txt:
+        parts.append(f"{auction.damage}% {elem_txt}")
+    elif auction.damage is not None:
+        parts.append(f"{auction.damage}%")
+    elif elem_txt:
+        parts.append(elem_txt)
+    if auction.having_ephemera:
+        eph_zh, eph_en = resolve_lich_ephemera_name(auction.item_type, auction.element, auction.ephemera_slug)
+        parts.append(f"带{eph_zh}" if use_zh else f"+ {eph_en}")
+    if price_part:
+        parts.append(price_part)
+    return " ".join(parts)
 
 
 @dataclass
@@ -438,6 +845,114 @@ class LocalItemDictionary:
                         zh_name=f"{base_hit.zh_name} 套装",
                     )
         return None
+
+    def all_entries(self) -> List[WMItemEntry]:
+        """Return all unique item entries registered in the dictionary."""
+        self._ensure_loaded()
+        with self._lock:
+            return list(self._by_slug.values())
+
+    def search_items(self, query: str, *, limit: int = 30) -> List[WMItemEntry]:
+        """Fuzzy/substring search across Chinese name, English name, and WM slug."""
+        self._ensure_loaded()
+        q_raw = str(query or "").strip().lower()
+        if not q_raw:
+            return []
+        q_norm = _norm_lookup_key(q_raw)
+        lim = max(1, int(limit))
+        scored: List[Tuple[int, int, str, WMItemEntry]] = []
+        with self._lock:
+            entries = list(self._by_slug.values())
+        for e in entries:
+            zh_l = e.zh_name.lower()
+            en_l = e.en_name.lower()
+            sl_l = e.slug.lower()
+            if zh_l == q_raw or en_l == q_raw or sl_l == q_raw:
+                rank = 0
+            elif zh_l.startswith(q_raw) or en_l.startswith(q_raw) or sl_l.startswith(q_raw):
+                rank = 1
+            elif q_raw in zh_l or q_raw in en_l or q_raw in sl_l:
+                rank = 2
+            elif q_norm and (
+                q_norm in _norm_lookup_key(e.zh_name)
+                or q_norm in _norm_lookup_key(e.en_name)
+            ):
+                rank = 3
+            else:
+                continue
+            scored.append((rank, len(e.en_name), en_l, e))
+        scored.sort(key=lambda x: (x[0], x[1], x[2]))
+        return [x[3] for x in scored[:lim]]
+
+
+def _extract_prime_part_labels(family_prefix: str, entry: WMItemEntry) -> Tuple[int, str, str]:
+    """Return `(sort_order, zh_label, en_label)` for one item inside a Prime family."""
+    slug = entry.slug.lower()
+    suffix = slug[len(family_prefix) :] if slug.startswith(family_prefix) else slug
+    if suffix == "set" or suffix.endswith("_set"):
+        return 0, "整套", "Set"
+    if suffix == "blueprint":
+        return 1, "总图", "Blueprint"
+
+    # Derive clean part name in English
+    en_name = entry.en_name.strip()
+    en_low = en_name.lower()
+    p_idx = en_low.find(" prime ")
+    en_part = en_name[p_idx + len(" prime ") :].strip() if p_idx >= 0 else suffix.replace("_", " ").title()
+    if en_part.lower().endswith(" blueprint") and en_part.lower() != "blueprint":
+        en_part = en_part[: -len(" blueprint")].strip()
+
+    # Derive clean part name in Chinese
+    zh_name = entry.zh_name.strip()
+    zh_p_idx = zh_name.lower().find(" prime ")
+    if zh_p_idx >= 0:
+        zh_part = zh_name[zh_p_idx + len(" prime ") :].strip()
+    else:
+        zh_part = zh_name
+    if zh_part.endswith(" 蓝图") and zh_part != "蓝图":
+        zh_part = zh_part[: -len(" 蓝图")].strip()
+    elif zh_part.endswith("蓝图") and len(zh_part) > 2:
+        zh_part = zh_part[:-2].strip()
+    if not zh_part:
+        zh_part = en_part
+
+    return 2, zh_part, en_part
+
+
+def find_prime_related_items(
+    item_or_slug: WMItemEntry | str,
+    dictionary: Optional[LocalItemDictionary] = None,
+) -> List[Tuple[str, str, WMItemEntry]]:
+    """Find Prime set + all parts belonging to the same Prime family.
+
+    Returns ordered list of `(zh_label, en_label, WMItemEntry)` if >= 2 items exist,
+    otherwise an empty list.
+    """
+    d = dictionary if dictionary is not None else LOCAL_ITEM_DICT
+    slug = (
+        item_or_slug.slug.lower()
+        if isinstance(item_or_slug, WMItemEntry)
+        else str(item_or_slug or "").strip().lower()
+    )
+    if not slug or "_prime_" not in slug:
+        return []
+    idx = slug.find("_prime_")
+    family_prefix = slug[: idx + len("_prime_")]
+    if not family_prefix or family_prefix.startswith("primed_"):
+        return []
+
+    matches: List[Tuple[int, str, str, WMItemEntry]] = []
+    for entry in d.all_entries():
+        es = entry.slug.lower()
+        if not es.startswith(family_prefix):
+            continue
+        order, zh_lbl, en_lbl = _extract_prime_part_labels(family_prefix, entry)
+        matches.append((order, zh_lbl, en_lbl, entry))
+
+    if len(matches) < 2:
+        return []
+    matches.sort(key=lambda x: (x[0], x[3].slug))
+    return [(zh_lbl, en_lbl, entry) for _ord, zh_lbl, en_lbl, entry in matches]
 
 
 def translate_trade_slang(message: str) -> List[Tuple[str, str]]:
@@ -839,26 +1354,33 @@ def is_meaningful_subtype(subtype: str) -> bool:
     return True
 
 
-def extract_all_48h_volumes_from_statistics(payload: Any) -> Tuple[Optional[int], Dict[int, int], bool]:
-    """Extract total 48h volume and per-rank 48h volumes from WM v1 `/statistics` payload.
+def extract_48h_stats_from_statistics(
+    payload: Any,
+) -> Tuple[Optional[int], Optional[float], Dict[int, Tuple[int, Optional[float]]], bool]:
+    """Extract 48h closed volume & volume-weighted avg price from WM v1 `/statistics` payload.
 
-    Returns `(total_volume_or_None, rank_volumes_dict, has_mod_rank_field)`.
+    Returns `(total_volume_or_None, total_avg_price_or_None, by_rank_dict, has_mod_rank_field)`
+    where `by_rank_dict[rank] = (rank_volume, rank_avg_price_or_None)`.
     """
     if not isinstance(payload, dict):
-        return None, {}, False
+        return None, None, {}, False
     inner = payload.get("payload")
     if not isinstance(inner, dict):
-        return None, {}, False
+        return None, None, {}, False
     closed = inner.get("statistics_closed")
     if not isinstance(closed, dict):
-        return None, {}, False
+        return None, None, {}, False
     rows = closed.get("48hours")
     if not isinstance(rows, list):
-        return None, {}, False
+        return None, None, {}, False
 
-    total = 0
-    by_rank: Dict[int, int] = {}
+    total_vol = 0
+    total_weighted_sum = 0.0
+    total_weighted_vol = 0
+    # rank -> [vol, weighted_sum, weighted_vol]
+    rank_acc: Dict[int, List[float]] = {}
     has_rank_field = False
+
     for row in rows:
         if not isinstance(row, dict):
             continue
@@ -867,12 +1389,47 @@ def extract_all_48h_volumes_from_statistics(payload: Any) -> Tuple[Optional[int]
             vol = max(0, int(round(float(raw_vol))))
         except (TypeError, ValueError):
             vol = 0
-        total += vol
+        raw_price = row.get("wa_price")
+        if raw_price is None:
+            raw_price = row.get("avg_price")
+        if raw_price is None:
+            raw_price = row.get("median")
+        price_val: Optional[float] = None
+        if isinstance(raw_price, (int, float)) and not isinstance(raw_price, bool) and float(raw_price) > 0:
+            price_val = float(raw_price)
+
+        total_vol += vol
+        if vol > 0 and price_val is not None:
+            total_weighted_sum += price_val * vol
+            total_weighted_vol += vol
+
         raw_rank = row.get("mod_rank")
         if isinstance(raw_rank, (int, float)) and not isinstance(raw_rank, bool):
             has_rank_field = True
             rk = int(raw_rank)
-            by_rank[rk] = by_rank.get(rk, 0) + vol
+            acc = rank_acc.setdefault(rk, [0.0, 0.0, 0.0])
+            acc[0] += vol
+            if vol > 0 and price_val is not None:
+                acc[1] += price_val * vol
+                acc[2] += vol
+
+    total_avg = round(total_weighted_sum / total_weighted_vol, 1) if total_weighted_vol > 0 else None
+    by_rank: Dict[int, Tuple[int, Optional[float]]] = {}
+    for rk, (rv, rw_sum, rw_vol) in rank_acc.items():
+        r_avg = round(rw_sum / rw_vol, 1) if rw_vol > 0 else None
+        by_rank[rk] = (int(rv), r_avg)
+    return total_vol, total_avg, by_rank, has_rank_field
+
+
+def extract_all_48h_volumes_from_statistics(payload: Any) -> Tuple[Optional[int], Dict[int, int], bool]:
+    """Extract total 48h volume and per-rank 48h volumes from WM v1 `/statistics` payload.
+
+    Returns `(total_volume_or_None, rank_volumes_dict, has_mod_rank_field)`.
+    """
+    total, _total_avg, by_rank_stats, has_rank_field = extract_48h_stats_from_statistics(payload)
+    if total is None:
+        return None, {}, False
+    by_rank = {rk: int(rv) for rk, (rv, _ravg) in by_rank_stats.items()}
     return total, by_rank, has_rank_field
 
 
@@ -934,8 +1491,8 @@ class WMItemVolumeCache:
         self._http_getter = http_getter or _default_wm_http_get_json
         self._lock = threading.Lock()
         self._loaded_disk = False
-        # cache_key -> (wall_epoch_ts, volume_int)
-        self._entries: Dict[str, Tuple[float, int]] = {}
+        # cache_key -> (wall_epoch_ts, volume_int, avg_price_or_None, has_avg_field)
+        self._entries: Dict[str, Tuple[float, int, Optional[float], bool]] = {}
 
     def _ensure_loaded_locked(self) -> None:
         if self._loaded_disk:
@@ -954,20 +1511,28 @@ class WMItemVolumeCache:
                     continue
                 ts = float(v[0])
                 vol = int(v[1])
+                has_avg = len(v) >= 3
+                avg_p: Optional[float] = None
+                if has_avg and isinstance(v[2], (int, float)) and not isinstance(v[2], bool):
+                    avg_p = float(v[2])
                 if (now - ts) <= self._cache_ttl_sec and vol >= 0:
-                    self._entries[k] = (ts, vol)
+                    self._entries[k] = (ts, vol, avg_p, has_avg)
         except Exception:
             pass
 
     def _save_disk_locked(self) -> None:
         try:
             now = time.time()
-            pruned = {
-                k: [round(ts, 1), int(vol)]
-                for k, (ts, vol) in self._entries.items()
-                if (now - ts) <= self._cache_ttl_sec
-            }
-            self._entries = {k: (float(v[0]), int(v[1])) for k, v in pruned.items()}
+            pruned: Dict[str, List[Any]] = {}
+            new_entries: Dict[str, Tuple[float, int, Optional[float], bool]] = {}
+            for k, (ts, vol, avg_p, has_avg) in self._entries.items():
+                if (now - ts) <= self._cache_ttl_sec:
+                    row: List[Any] = [round(ts, 1), int(vol)]
+                    if has_avg:
+                        row.append(round(float(avg_p), 1) if avg_p is not None else None)
+                    pruned[k] = row
+                    new_entries[k] = (float(ts), int(vol), avg_p, has_avg)
+            self._entries = new_entries
             self._cache_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self._cache_path.with_suffix(self._cache_path.suffix + ".tmp")
             tmp.write_text(
@@ -990,8 +1555,13 @@ class WMItemVolumeCache:
                         self._entries.pop(k, None)
             self._save_disk_locked()
 
-    def get_cached_48h_volume(self, slug: str, mod_rank: Optional[int] = None) -> Optional[int]:
-        """Instant O(1) lookup from 6-hour local cache (returns None on miss/expiry)."""
+    def _get_cached_entry(
+        self,
+        slug: str,
+        mod_rank: Optional[int] = None,
+        *,
+        allow_stale: bool = False,
+    ) -> Optional[Tuple[int, Optional[float], bool]]:
         s = str(slug or "").strip().lower()
         if not s:
             return None
@@ -1000,12 +1570,102 @@ class WMItemVolumeCache:
         with self._lock:
             self._ensure_loaded_locked()
             hit = self._entries.get(key)
-            if hit is not None and (now - hit[0]) <= self._cache_ttl_sec:
-                return int(hit[1])
+            if hit is not None and (allow_stale or (now - hit[0]) <= self._cache_ttl_sec):
+                return int(hit[1]), hit[2], bool(hit[3])
         return None
+
+    def get_cached_48h_stats(
+        self,
+        slug: str,
+        mod_rank: Optional[int] = None,
+        *,
+        allow_stale: bool = False,
+    ) -> Optional[Tuple[int, Optional[float]]]:
+        """Instant O(1) lookup of `(volume, avg_price)` from 6-hour local cache."""
+        entry = self._get_cached_entry(slug, mod_rank=mod_rank, allow_stale=allow_stale)
+        if entry is None:
+            return None
+        return entry[0], entry[1]
+
+    def get_cached_48h_volume(self, slug: str, mod_rank: Optional[int] = None) -> Optional[int]:
+        """Instant O(1) lookup from 6-hour local cache (returns None on miss/expiry)."""
+        stats = self.get_cached_48h_stats(slug, mod_rank=mod_rank)
+        return int(stats[0]) if stats is not None else None
 
     def has_fresh_entry(self, slug: str, mod_rank: Optional[int] = None) -> bool:
         return self.get_cached_48h_volume(slug, mod_rank=mod_rank) is not None
+
+    def fetch_48h_stats(
+        self,
+        slug: str,
+        *,
+        mod_rank: Optional[int] = None,
+        force_refresh: bool = False,
+        require_avg: bool = True,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[str, Optional[int], Optional[float], bool]:
+        """Fetch (or reuse 6h cached) 48h closed trade `(volume, avg_price)` under global rate limit.
+
+        Returns `(status, volume_or_None, avg_price_or_None, from_cache)` where `status` is one of:
+        `"ok"`, `"cancelled"`, `"rate_limited"`, `"error"`.
+        """
+        s = str(slug or "").strip().lower()
+        if not s:
+            return "error", None, None, False
+
+        if not force_refresh:
+            cached = self._get_cached_entry(s, mod_rank=mod_rank)
+            # Legacy 2-tuple disk entries (`[ts, vol]`, `has_avg=False`) lack `avg_price`;
+            # when `require_avg=True` and `vol > 0`, re-fetch once to upgrade to 3-tuple.
+            if cached is not None and (not require_avg or cached[2] or cached[0] == 0):
+                return "ok", cached[0], cached[1], True
+
+        if not self._rate_limiter.acquire(cancel_event=cancel_event):
+            if cancel_event is not None and cancel_event.is_set():
+                return "cancelled", None, None, False
+            stale = self.get_cached_48h_stats(s, mod_rank=mod_rank, allow_stale=True)
+            if stale is not None:
+                return "ok", stale[0], stale[1], True
+            return "rate_limited", None, None, False
+
+        quoted = urllib.parse.quote(s, safe="-_.")
+        url = WM_V1_ITEM_STATS_URL.format(slug=quoted)
+        try:
+            code, payload = self._http_getter(url, self._timeout_sec)
+            if code == 429:
+                self._rate_limiter.mark_rate_limited()
+                stale = self.get_cached_48h_stats(s, mod_rank=mod_rank, allow_stale=True)
+                if stale is not None:
+                    return "ok", stale[0], stale[1], True
+                return "rate_limited", None, None, False
+            if code == 200 and isinstance(payload, dict):
+                total, total_avg, by_rank, has_rank_field = extract_48h_stats_from_statistics(payload)
+                if total is not None:
+                    now = time.time()
+                    with self._lock:
+                        self._ensure_loaded_locked()
+                        self._entries[_stats_cache_key(s, None)] = (now, int(total), total_avg, True)
+                        if has_rank_field:
+                            for rk, (rvol, ravg) in by_rank.items():
+                                self._entries[_stats_cache_key(s, rk)] = (now, int(rvol), ravg, True)
+                            if mod_rank is not None:
+                                rvol, ravg = by_rank.get(int(mod_rank), (0, None))
+                                req_vol, req_avg = int(rvol), ravg
+                                self._entries[_stats_cache_key(s, mod_rank)] = (now, req_vol, req_avg, True)
+                            else:
+                                req_vol, req_avg = int(total), total_avg
+                        else:
+                            req_vol, req_avg = int(total), total_avg
+                            if mod_rank is not None:
+                                self._entries[_stats_cache_key(s, mod_rank)] = (now, req_vol, req_avg, True)
+                        self._save_disk_locked()
+                    return "ok", req_vol, req_avg, False
+        except Exception:
+            pass
+        stale = self.get_cached_48h_stats(s, mod_rank=mod_rank, allow_stale=True)
+        if stale is not None:
+            return "ok", stale[0], stale[1], True
+        return "error", None, None, False
 
     def fetch_48h_volume(
         self,
@@ -1015,56 +1675,15 @@ class WMItemVolumeCache:
         force_refresh: bool = False,
         cancel_event: Optional[threading.Event] = None,
     ) -> Tuple[str, Optional[int], bool]:
-        """Fetch (or reuse 6h cached) 48h closed trade volume under global rate limit.
-
-        Returns `(status, volume_or_None, from_cache)` where `status` is one of:
-        `"ok"`, `"cancelled"`, `"rate_limited"`, `"error"`.
-        """
-        s = str(slug or "").strip().lower()
-        if not s:
-            return "error", None, False
-
-        if not force_refresh:
-            cached = self.get_cached_48h_volume(s, mod_rank=mod_rank)
-            if cached is not None:
-                return "ok", cached, True
-
-        if not self._rate_limiter.acquire(cancel_event=cancel_event):
-            if cancel_event is not None and cancel_event.is_set():
-                return "cancelled", None, False
-            return "rate_limited", None, False
-
-        quoted = urllib.parse.quote(s, safe="-_.")
-        url = WM_V1_ITEM_STATS_URL.format(slug=quoted)
-        try:
-            code, payload = self._http_getter(url, self._timeout_sec)
-            if code == 429:
-                self._rate_limiter.mark_rate_limited()
-                return "rate_limited", None, False
-            if code == 200 and isinstance(payload, dict):
-                total, by_rank, has_rank_field = extract_all_48h_volumes_from_statistics(payload)
-                if total is not None:
-                    now = time.time()
-                    with self._lock:
-                        self._ensure_loaded_locked()
-                        self._entries[_stats_cache_key(s, None)] = (now, int(total))
-                        if has_rank_field:
-                            for rk, rvol in by_rank.items():
-                                self._entries[_stats_cache_key(s, rk)] = (now, int(rvol))
-                            if mod_rank is not None:
-                                req_vol = int(by_rank.get(int(mod_rank), 0))
-                                self._entries[_stats_cache_key(s, mod_rank)] = (now, req_vol)
-                            else:
-                                req_vol = int(total)
-                        else:
-                            req_vol = int(total)
-                            if mod_rank is not None:
-                                self._entries[_stats_cache_key(s, mod_rank)] = (now, req_vol)
-                        self._save_disk_locked()
-                    return "ok", req_vol, False
-        except Exception:
-            pass
-        return "error", None, False
+        """Fetch (or reuse 6h cached) 48h closed trade volume under global rate limit."""
+        status, vol, _avg, from_cache = self.fetch_48h_stats(
+            slug,
+            mod_rank=mod_rank,
+            force_refresh=force_refresh,
+            require_avg=False,
+            cancel_event=cancel_event,
+        )
+        return status, vol, from_cache
 
 
 def chinese_pinyin_sort_key(text: str) -> Tuple[Any, ...]:
@@ -1102,6 +1721,103 @@ class WMPublicItemOrder:
     user_status: str                # "ingame" | "online" | "offline"
     mod_rank: Optional[int] = None
     subtype: str = ""
+    user_ingame_name: str = ""
+    user_locale: str = ""
+
+
+def format_wm_locale_badge(locale: str) -> str:
+    """Format WM `user.locale` into a compact badge (`简中` / `繁中` / uppercase code like `EN`)."""
+    loc = str(locale or "").strip().lower().replace("_", "-")
+    if not loc:
+        return ""
+    if loc in ("zh-hans", "zh-cn", "zh"):
+        return "简中"
+    if loc in ("zh-hant", "zh-tw", "zh-hk"):
+        return "繁中"
+    return loc.split("-")[0].upper()
+
+
+def is_wm_locale_matching_app_lang(app_lang: str, seller_locale: str) -> bool:
+    """Return True if the counterparty's WM locale matches our Chinese app language for direct ZH whisper."""
+    app = str(app_lang or "").strip()
+    loc = str(seller_locale or "").strip().lower().replace("_", "-")
+    if app == "zh_CN" and loc in ("zh-hans", "zh-cn"):
+        return True
+    if app == "zh_TW" and loc in ("zh-hant", "zh-tw", "zh-hk"):
+        return True
+    return False
+
+
+def build_wm_whisper_message(
+    *,
+    player_ign: str,
+    order_type: str,
+    item_en: str,
+    platinum: int,
+    app_lang: str,
+    seller_locale: str = "",
+    item_zh: str = "",
+    item_zh_tw: str = "",
+    mod_rank: Optional[int] = None,
+) -> str:
+    """Build a `/w` Warframe trade whisper matching both local app language and counterparty locale.
+
+    `order_type`: the counterparty's order type:
+      - `"sell"` (WTS): we want to **buy** from them.
+      - `"buy"` (WTB): we want to **sell** to them.
+    """
+    ign = str(player_ign or "").strip()
+    is_buying = str(order_type or "sell").strip().lower() != "buy"
+    price = max(1, int(round(float(platinum))))
+    app = str(app_lang or "").strip()
+    loc = str(seller_locale or "").strip().lower().replace("_", "-")
+    en_clean = str(item_en or "").strip()
+    zh_clean = str(item_zh or "").strip()
+    tw_clean = str(item_zh_tw or "").strip()
+
+    # 1. Both sides Simplified Chinese (and Chinese item name available)
+    if app == "zh_CN" and loc in ("zh-hans", "zh-cn") and zh_clean:
+        rank_part = f"（等级 {int(mod_rank)}）" if mod_rank is not None else ""
+        verb = "购买" if is_buying else "出售"
+        return f"/w {ign} 你好，我想{verb}：{zh_clean}{rank_part}，价格 {price} 白金。(warframe.market)"
+
+    # 2. Both sides Traditional Chinese
+    if app == "zh_TW" and loc in ("zh-hant", "zh-tw", "zh-hk"):
+        disp = tw_clean or zh_clean or en_clean
+        if disp:
+            rank_part = f"（等級 {int(mod_rank)}）" if mod_rank is not None else ""
+            verb = "購買" if is_buying else "出售"
+            return f"/w {ign} 你好，我想{verb}：{disp}{rank_part}，價格 {price} 白金。(warframe.market)"
+
+    # 3. All other combinations: standard English template (prevents *** mojibake in client)
+    rank_en = f" (rank {int(mod_rank)})" if mod_rank is not None else ""
+    verb_en = "buy" if is_buying else "sell"
+    return f'/w {ign} Hi! I want to {verb_en}: "{en_clean}{rank_en}" for {price} platinum. (warframe.market)'
+
+
+def filter_top_ingame_orders(
+    orders: Sequence[WMPublicItemOrder],
+    *,
+    order_type: str = "sell",
+    mod_rank: Optional[int] = None,
+    top_n: Optional[int] = 10,
+) -> List[WMPublicItemOrder]:
+    """Filter visible `ingame` orders by side and optional `mod_rank`, returning best `top_n` (or all if `<= 0`/None)."""
+    otype = "buy" if str(order_type).strip().lower() == "buy" else "sell"
+    matched: List[WMPublicItemOrder] = []
+    for o in orders:
+        if not o.visible or o.order_type != otype:
+            continue
+        if o.user_status != "ingame":
+            continue
+        if mod_rank is not None and o.mod_rank != mod_rank:
+            continue
+        if o.platinum > 0:
+            matched.append(o)
+    matched.sort(key=lambda o: o.platinum, reverse=(otype == "buy"))
+    if top_n is None or int(top_n) <= 0:
+        return matched
+    return matched[: int(top_n)]
 
 
 @dataclass(frozen=True)
@@ -1152,6 +1868,8 @@ def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
                 continue
             user_obj = row.get("user") if isinstance(row.get("user"), dict) else {}
             user_status = str(user_obj.get("status") or "").strip().lower()
+            user_ign = str(user_obj.get("ingameName") or user_obj.get("ingame_name") or "").strip()
+            user_loc = str(user_obj.get("locale") or user_obj.get("region") or "").strip().lower()
             raw_rank = row.get("rank")
             rank_int = (
                 int(raw_rank)
@@ -1169,6 +1887,8 @@ def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
                     user_status=user_status,
                     mod_rank=rank_int,
                     subtype=str(row.get("subtype") or "").strip().lower(),
+                    user_ingame_name=user_ign,
+                    user_locale=user_loc,
                 )
             )
         return out
@@ -1191,6 +1911,8 @@ def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
                     continue
                 user_obj = row.get("user") if isinstance(row.get("user"), dict) else {}
                 user_status = str(user_obj.get("status") or "").strip().lower()
+                user_ign = str(user_obj.get("ingame_name") or user_obj.get("ingameName") or "").strip()
+                user_loc = str(user_obj.get("locale") or user_obj.get("region") or "").strip().lower()
                 raw_rank = row.get("mod_rank")
                 rank_int = (
                     int(raw_rank)
@@ -1208,6 +1930,8 @@ def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
                         user_status=user_status,
                         mod_rank=rank_int,
                         subtype=str(row.get("subtype") or "").strip().lower(),
+                        user_ingame_name=user_ign,
+                        user_locale=user_loc,
                     )
                 )
     return out
@@ -1559,6 +2283,8 @@ class WMUserOrderVerifier:
         self._lock = threading.Lock()
         # slug -> (monotonic_ts, wall_epoch_ts, all_orders_including_hidden)
         self._cache: Dict[str, Tuple[float, float, List[WMUserOrder]]] = {}
+        # slug -> (monotonic_ts, wall_epoch_ts, all_auctions_including_hidden)
+        self._auctions_cache: Dict[str, Tuple[float, float, List[WMUserAuction]]] = {}
 
     @staticmethod
     def _default_http_get_json(url: str, timeout: int) -> Tuple[int, Any]:
@@ -1613,8 +2339,94 @@ class WMUserOrderVerifier:
         with self._lock:
             if ign is None:
                 self._cache.clear()
+                self._auctions_cache.clear()
             else:
-                self._cache.pop(normalize_wm_user_slug(ign), None)
+                slug = normalize_wm_user_slug(ign)
+                self._cache.pop(slug, None)
+                self._auctions_cache.pop(slug, None)
+
+    def get_cached_auctions(
+        self,
+        ign: str,
+        *,
+        include_hidden: bool = True,
+        allow_stale: bool = False,
+    ) -> Optional[List[WMUserAuction]]:
+        """Return cached user auctions if present & within TTL (or any age if `allow_stale`)."""
+        slug = normalize_wm_user_slug(ign)
+        if not slug:
+            return None
+        now = time.monotonic()
+        with self._lock:
+            entry = self._auctions_cache.get(slug)
+            if entry is None:
+                return None
+            fetched_ts, _wall_ts, auctions = entry
+            if allow_stale or (now - fetched_ts) <= self._cache_ttl_sec:
+                return list(auctions) if include_hidden else [a for a in auctions if a.visible]
+        return None
+
+    def get_cached_auctions_wall_time(self, ign: str) -> float:
+        """Return wall-clock epoch timestamp of cached user auctions (0.0 if absent)."""
+        slug = normalize_wm_user_slug(ign)
+        if not slug:
+            return 0.0
+        with self._lock:
+            entry = self._auctions_cache.get(slug)
+            return float(entry[1]) if entry is not None else 0.0
+
+    def fetch_user_auctions(
+        self,
+        ign: str,
+        *,
+        force_refresh: bool = False,
+        include_hidden: bool = True,
+    ) -> Tuple[str, List[WMUserAuction], bool]:
+        """Fetch player's public WM v1 auctions synchronously (background thread only).
+
+        Uses `GET /v1/profile/{ign}/auctions` under the shared global rate limiter with
+        429 stale-cache fallback. Returns `(status, auctions, from_cache)`.
+        """
+        slug = normalize_wm_user_slug(ign)
+        if not slug:
+            return "no_ign", [], False
+
+        if not force_refresh:
+            cached = self.get_cached_auctions(ign, include_hidden=include_hidden)
+            if cached is not None:
+                return "ok", cached, True
+
+        if not self._respect_rate_limit():
+            stale = self.get_cached_auctions(ign, include_hidden=include_hidden, allow_stale=True)
+            if stale is not None:
+                return "ok", stale, True
+            return "rate_limited", [], False
+
+        quoted_slug = urllib.parse.quote(slug, safe="-_.")
+        url = WM_V1_USER_AUCTIONS_URL.format(slug=quoted_slug)
+        try:
+            code, payload = self._http_getter(url, self._timeout_sec)
+            if code == 429:
+                self._rate_limiter.mark_rate_limited()
+                stale = self.get_cached_auctions(ign, include_hidden=include_hidden, allow_stale=True)
+                return ("ok", stale, True) if stale is not None else ("rate_limited", [], False)
+            if code == 200 and isinstance(payload, dict):
+                all_auctions = parse_wm_user_auctions_payload(
+                    payload, include_hidden=True, include_closed=False
+                )
+                with self._lock:
+                    self._auctions_cache[slug] = (time.monotonic(), time.time(), all_auctions)
+                result = list(all_auctions) if include_hidden else [a for a in all_auctions if a.visible]
+                return "ok", result, False
+            if code == 404:
+                return "not_found", [], False
+        except Exception:
+            pass
+
+        stale = self.get_cached_auctions(ign, include_hidden=include_hidden, allow_stale=True)
+        if stale is not None:
+            return "ok", stale, True
+        return "error", [], False
 
     def _respect_rate_limit(self) -> bool:
         """Sleep briefly if needed to stay strictly under 3 req/s. Returns False if in 429 cooldown."""

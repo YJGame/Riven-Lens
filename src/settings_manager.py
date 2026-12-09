@@ -28,7 +28,7 @@ DEFAULT_WORLDSTATE_ALERTS: Dict[str, bool] = {
     "forma_alert": True,
     "baro_arrived": True,
 }
-DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "my_orders", "manual")
+DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "my_orders", "market_price", "manual")
 DEFAULT_WORLDSTATE_SUBVIEW_ORDER: Tuple[str, ...] = (
     "overview",
     "fissures",

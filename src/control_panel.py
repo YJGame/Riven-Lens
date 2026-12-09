@@ -101,6 +101,7 @@ from src.settings_manager import (
 from src.tray_manager import load_app_icon
 from src.version_info import APP_BUILD_DATE, DEFAULT_RELEASE_URL, is_newer_build_date
 from src.arbitration_tab import ArbitrationTabWidget
+from src.market_price_tab import MarketPriceTabWidget
 from src.my_orders_tab import MyOrdersTabWidget
 from src.user_manual_dialog import UserManualTabWidget
 from src.wm_client import WMMarketReport
@@ -452,6 +453,7 @@ class RivenControlPanel(QWidget):
     hotkeys_five_apply_requested = pyqtSignal(str, str, str, str, str)  # toggle, wm, hide, open_panel, snip_price
     wm_fetch_requested = pyqtSignal(str)                 # weapon_query (empty = current/last)
     open_wm_browser_requested = pyqtSignal(str)          # weapon_query (empty = use last search URL)
+    open_listing_copy_requested = pyqtSignal()           # open manual WM listing copy assistant
     db_update_requested = pyqtSignal()
     language_mode_changed = pyqtSignal(str)              # "auto" | any of 15 SUPPORTED_LANGS
     language_changed = pyqtSignal(str)                   # global language change signal
@@ -495,6 +497,7 @@ class RivenControlPanel(QWidget):
     worldstate_fissure_node_prefs_changed = pyqtSignal(list, list)  # (favorite_nodes, disliked_nodes)
     main_tab_order_changed = pyqtSignal(list)            # ordered top-level tab keys
     worldstate_tray_alert_requested = pyqtSignal(str, str)  # (title, body)
+    market_target_alert_triggered = pyqtSignal(str, str, str)  # (title, detail, badge_text)
     theme_changed = pyqtSignal(str, dict)                # (preset_key, colors_dict)
     panel_geometry_changed = pyqtSignal(int, int, int, int)  # x, y, width, height
     panel_closed = pyqtSignal()
@@ -556,6 +559,8 @@ class RivenControlPanel(QWidget):
             self._arbitration_tab.set_font_size(self._font_px)
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.set_font_size(self._font_px)
+        if hasattr(self, "_market_price_tab"):
+            self._market_price_tab.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_font_size(self._font_px)
 
@@ -1015,6 +1020,8 @@ class RivenControlPanel(QWidget):
             self._arbitration_tab.set_theme_colors(colors)
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.set_theme_colors(colors)
+        if hasattr(self, "_market_price_tab"):
+            self._market_price_tab.set_theme_colors(colors)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_theme_colors(colors)
 
@@ -1268,6 +1275,15 @@ class RivenControlPanel(QWidget):
         self._my_orders_tab.wm_ign_changed.connect(self._on_my_orders_ign_changed)
         self._my_orders_tab.jump_to_settings_requested.connect(self._focus_wm_ign_in_settings)
 
+        self._market_price_tab = MarketPriceTabWidget(
+            initial_lang=self._ui_lang,
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self,
+        )
+        self._market_price_tab.open_url_requested.connect(self.open_release_page_requested.emit)
+        self._market_price_tab.target_price_alert_triggered.connect(self.market_target_alert_triggered.emit)
+
         self._manual_tab = UserManualTabWidget(
             settings=self._settings,
             lang=self._ui_lang,
@@ -1279,6 +1295,7 @@ class RivenControlPanel(QWidget):
             "worldstate": self._worldstate_tab,
             "arbitration": self._arbitration_tab,
             "my_orders": self._my_orders_tab,
+            "market_price": self._market_price_tab,
             "manual": self._manual_tab,
         }
         self._main_tab_i18n_keys: dict[str, str] = {
@@ -1286,6 +1303,7 @@ class RivenControlPanel(QWidget):
             "worldstate": "panel.tab_worldstate",
             "arbitration": "panel.tab_arbitration",
             "my_orders": "panel.tab_my_orders",
+            "market_price": "panel.tab_market_price",
             "manual": "panel.tab_manual",
         }
         for tab_key in normalize_tab_order(self._settings.main_tab_order, DEFAULT_MAIN_TAB_ORDER):
@@ -1360,6 +1378,12 @@ class RivenControlPanel(QWidget):
         self._btn_open_wm_browser.setObjectName("SecondaryBtn")
         self._btn_open_wm_browser.clicked.connect(self._on_open_wm_browser_clicked)
         wm_link_row.addWidget(self._btn_open_wm_browser)
+
+        self._btn_listing_copy = QPushButton("")
+        self._btn_listing_copy.setObjectName("SecondaryBtn")
+        self._btn_listing_copy.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_listing_copy.clicked.connect(self.open_listing_copy_requested.emit)
+        wm_link_row.addWidget(self._btn_listing_copy)
         data_lay.addLayout(wm_link_row)
 
         wfsim_row = _FlowLayout(h_spacing=8, v_spacing=6)
@@ -1974,6 +1998,8 @@ class RivenControlPanel(QWidget):
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.set_font_size(self._font_px)
             self._my_orders_tab.set_ign(settings.wm_ign)
+        if hasattr(self, "_market_price_tab"):
+            self._market_price_tab.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_font_size(self._font_px)
             self._manual_tab.refresh_hotkeys(
@@ -2316,6 +2342,8 @@ class RivenControlPanel(QWidget):
             self._arbitration_tab.set_language(lang)
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.set_language(lang)
+        if hasattr(self, "_market_price_tab"):
+            self._market_price_tab.set_language(lang)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_language(lang)
 
@@ -2345,6 +2373,14 @@ class RivenControlPanel(QWidget):
         self._rebuild_weapon_completer_strings()
         self._btn_fetch_wm.setText(I18N.t("panel.wm_fetch_btn", lang))
         self._btn_open_wm_browser.setText(I18N.t("panel.wm_open_browser_btn", lang))
+        self._btn_listing_copy.setText(
+            "📤 上架复制" if lang in ("zh_CN", "zh_TW") else "📤 List Copy"
+        )
+        self._btn_listing_copy.setToolTip(
+            "打开最近识别紫卡的「手动上架复制助手」，逐项复制字段到 warframe.market"
+            if lang in ("zh_CN", "zh_TW")
+            else "Open Manual Listing Copy Assistant for the last recognized Riven"
+        )
         self.refresh_favorite_stats_count()
         self._btn_build_optimizer.setText(I18N.t("panel.opt_open_btn", lang))
         self._btn_build_optimizer.setToolTip(I18N.t("panel.opt_open_tooltip", lang))
@@ -2738,6 +2774,11 @@ class RivenControlPanel(QWidget):
                 self._my_orders_tab.activate_tab()
             else:
                 self._my_orders_tab.deactivate_tab()
+        if hasattr(self, "_market_price_tab"):
+            if cur_w is self._market_price_tab:
+                self._market_price_tab.activate_tab()
+            else:
+                self._market_price_tab.deactivate_tab()
 
     def _on_worldstate_prefs_changed(self, mirror_url: str, fissure_filters: dict) -> None:
         self._settings.worldstate_mirror_url = str(mirror_url or "").strip()
@@ -2777,6 +2818,8 @@ class RivenControlPanel(QWidget):
                 self._arbitration_tab.activate_tab()
             elif hasattr(self, "_my_orders_tab") and cur_w is self._my_orders_tab:
                 self._my_orders_tab.activate_tab()
+            elif hasattr(self, "_market_price_tab") and cur_w is self._market_price_tab:
+                self._market_price_tab.activate_tab()
 
     def changeEvent(self, event: QEvent) -> None:  # noqa: N802
         """Pause background tab polling/queues when the panel is minimized; resume on restore."""
@@ -2789,6 +2832,8 @@ class RivenControlPanel(QWidget):
                     self._arbitration_tab.deactivate_tab()
                 if hasattr(self, "_my_orders_tab"):
                     self._my_orders_tab.deactivate_tab()
+                if hasattr(self, "_market_price_tab"):
+                    self._market_price_tab.deactivate_tab()
             elif self.isVisible() and hasattr(self, "_main_tabs"):
                 cur_w = self._main_tabs.currentWidget()
                 if hasattr(self, "_worldstate_tab") and cur_w is self._worldstate_tab:
@@ -2797,6 +2842,8 @@ class RivenControlPanel(QWidget):
                     self._arbitration_tab.activate_tab()
                 elif hasattr(self, "_my_orders_tab") and cur_w is self._my_orders_tab:
                     self._my_orders_tab.activate_tab()
+                elif hasattr(self, "_market_price_tab") and cur_w is self._market_price_tab:
+                    self._market_price_tab.activate_tab()
 
     def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
         super().hideEvent(event)
@@ -2806,6 +2853,8 @@ class RivenControlPanel(QWidget):
             self._arbitration_tab.deactivate_tab()
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.deactivate_tab()
+        if hasattr(self, "_market_price_tab"):
+            self._market_price_tab.deactivate_tab()
 
     def shutdown(self) -> None:
         """Stop all background timers and detach/wait child workers cleanly before app exit."""
@@ -2817,6 +2866,8 @@ class RivenControlPanel(QWidget):
             self._arbitration_tab.shutdown()
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.shutdown()
+        if hasattr(self, "_market_price_tab"):
+            self._market_price_tab.shutdown()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Hide to system tray, save current window size/position, and re-lock overlay click-through."""
@@ -2826,6 +2877,8 @@ class RivenControlPanel(QWidget):
             self._arbitration_tab.deactivate_tab()
         if hasattr(self, "_my_orders_tab"):
             self._my_orders_tab.deactivate_tab()
+        if hasattr(self, "_market_price_tab"):
+            self._market_price_tab.deactivate_tab()
         if self._geo_save_timer.isActive():
             self._geo_save_timer.stop()
         if self._geometry_tracking_ready:

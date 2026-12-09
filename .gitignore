@@ -37,12 +37,16 @@ warframe icon source/
 
 # Personal runtime settings, WM cache & downloaded OCR models
 data/user_settings.json
+data/roi_profiles.json
 data/wm_top10_cache.json
+data/wm_48h_volume_cache.json
 data/worldstate_cache.json
 data/worldstate_notified_alerts.json
 data/arbitration_cache.json
+data/arbitration_notified_alerts.json
 data/weekly_vendor_claims.json
 data/worldstate_completed_tasks.json
+data/market_watchlist.json
 data/ocr_models/
 
 # Python / IDE / OS cache

@@ -209,10 +209,11 @@ class TestArbitrationTabUI(unittest.TestCase):
         panel._worldstate_tab._auto_fetch = False
         panel._arbitration_tab._auto_fetch = False
         panel._my_orders_tab._auto_fetch = False
-        self.assertEqual(panel._main_tabs.count(), 5)
+        self.assertEqual(panel._main_tabs.count(), 6)
         self.assertIn("仲裁", panel._main_tabs.tabText(2))
         self.assertIn("挂单", panel._main_tabs.tabText(3))
-        self.assertIn("手册", panel._main_tabs.tabText(4))
+        self.assertIn("查价", panel._main_tabs.tabText(4))
+        self.assertIn("手册", panel._main_tabs.tabText(5))
         self.assertFalse(panel._arbitration_tab.is_tab_active)
 
         panel._main_tabs.setCurrentIndex(2)

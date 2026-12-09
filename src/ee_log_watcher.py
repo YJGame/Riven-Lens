@@ -27,7 +27,8 @@ from typing import BinaryIO, Dict, List, Optional, Tuple, Union
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
-DEFAULT_POLL_INTERVAL_MS = 350
+DEFAULT_POLL_INTERVAL_MS = 100
+IDLE_ROTATION_CHECK_INTERVAL_SEC = 1.5   # Low-frequency path identity / recreation check when idle
 DEFAULT_CAPTURE_DELAY_MS = 1000   # Wait 1.0s (within 0.8~1.2s) for 4 reward cards to animate in
 DEFAULT_TRIGGER_COOLDOWN_SEC = 12.0
 DEFAULT_POST_SUCCESS_SILENCE_SEC = 20.0  # Stay silent 20s after auto-capture succeeds unless manually triggered
@@ -515,21 +516,37 @@ def parse_loading_state_line(line: str) -> Optional[bool]:
 
 
 class EELogTailReader:
-    """Stateless, non-locking read-only tail reader for `EE.log`.
+    """Persistent, non-locking read-only shared tail reader for `EE.log`.
 
-    Never holds an open file descriptor between polls so Warframe can freely write,
-    rotate, or truncate `EE.log` on restart without any sharing conflict.
+    Keeps a read-only shared handle (`FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE`
+    on Windows, standard read-only open on POSIX) and reads directly from the OS kernel page
+    cache without gating on `os.stat().st_size` (which lags 0.5–1.5s on Windows NTFS while
+    Warframe holds `EE.log` open for writing). Automatically detects truncation and log
+    recreation/rotation and closes handles cleanly on stop/GC.
     """
 
-    def __init__(self, log_path: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        log_path: Optional[Path] = None,
+        *,
+        rotation_check_interval_sec: float = IDLE_ROTATION_CHECK_INTERVAL_SEC,
+    ) -> None:
         self._path: Path = Path(log_path) if log_path is not None else resolve_default_ee_log_path()
+        self._fh: Optional[BinaryIO] = None
+        self._file_id: Optional[Tuple[int, int]] = None
         self._offset: int = 0
-        self._last_size: int = -1
-        self._last_mtime_ns: int = -1
+        self._last_rotation_check_ts: float = 0.0
+        self._rotation_check_interval_sec: float = max(0.0, float(rotation_check_interval_sec))
         self._carry: str = ""
         self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._initialized: bool = False
         self._last_poll_was_reset: bool = False
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
 
     @property
     def path(self) -> Path:
@@ -540,79 +557,46 @@ class EELogTailReader:
         """True if the most recent `poll_new_lines()` detected file truncation/recreation."""
         return self._last_poll_was_reset
 
-    def reset_to_end(self) -> None:
-        """Seek logically to current EOF so historical log lines never trigger false positives."""
-        self._carry = ""
-        self._decoder.reset()
-        self._last_poll_was_reset = False
+    def close(self) -> None:
+        """Safely close any open persistent read-only shared handle."""
+        fh = self._fh
+        self._fh = None
+        self._file_id = None
+        if fh is not None:
+            try:
+                fh.close()
+            except Exception:
+                pass
+
+    def _open_handle(self, *, seek_end: bool) -> bool:
+        """Open persistent shared read-only handle and position at EOF or `self._offset`."""
+        self.close()
+        fh: Optional[BinaryIO] = None
         try:
-            st = self._path.stat()
-            self._offset = int(st.st_size)
-            self._last_size = int(st.st_size)
-            self._last_mtime_ns = int(st.st_mtime_ns)
+            fh = _open_readonly_shared(self._path)
+            fst = os.fstat(fh.fileno())
+            self._file_id = (int(fst.st_dev), int(fst.st_ino))
+            if seek_end:
+                fh.seek(0, os.SEEK_END)
+                self._offset = int(fh.tell())
+            else:
+                fh.seek(self._offset, os.SEEK_SET)
+            self._fh = fh
             self._initialized = True
+            self._last_rotation_check_ts = time.monotonic()
+            return True
         except OSError:
-            self._offset = 0
-            self._last_size = -1
-            self._last_mtime_ns = -1
-            self._initialized = False
+            if fh is not None:
+                try:
+                    fh.close()
+                except Exception:
+                    pass
+            self._fh = None
+            self._file_id = None
+            return False
 
-    def poll_new_lines(self) -> List[str]:
-        """Return newly appended complete lines since last poll, or `[]` if unchanged/missing."""
-        self._last_poll_was_reset = False
-        try:
-            st = self._path.stat()
-        except OSError:
-            self._initialized = False
-            self._last_size = -1
-            self._last_mtime_ns = -1
-            self._offset = 0
-            self._carry = ""
-            self._decoder.reset()
-            return []
-
-        cur_size = int(st.st_size)
-        cur_mtime = int(st.st_mtime_ns)
-
-        # First time file appears after startup -> start tailing from current EOF
-        if not self._initialized:
-            self._offset = cur_size
-            self._last_size = cur_size
-            self._last_mtime_ns = cur_mtime
-            self._initialized = True
-            return []
-
-        # Fast path: file untouched AND no unread backlog remaining -> zero file open, zero disk read
-        if cur_size == self._last_size and cur_mtime == self._last_mtime_ns and self._offset >= cur_size:
-            return []
-
-        # Warframe restarted & truncated EE.log -> resume cleanly from byte 0
-        if cur_size < self._offset:
-            self._offset = 0
-            self._carry = ""
-            self._decoder.reset()
-            self._last_poll_was_reset = True
-
-        if cur_size <= self._offset:
-            self._last_size = cur_size
-            self._last_mtime_ns = cur_mtime
-            return []
-
-        to_read = min(cur_size - self._offset, MAX_READ_CHUNK_BYTES)
-        try:
-            with _open_readonly_shared(self._path) as fh:
-                fh.seek(self._offset)
-                chunk = fh.read(to_read)
-        except OSError:
-            return []
-
-        if not chunk:
-            return []
-
+    def _decode_chunk_to_lines(self, chunk: bytes) -> List[str]:
         self._offset += len(chunk)
-        self._last_size = cur_size
-        self._last_mtime_ns = cur_mtime
-
         text = self._carry + self._decoder.decode(chunk, final=False)
         parts = text.splitlines(keepends=True)
         complete_lines: List[str] = []
@@ -623,6 +607,102 @@ class EELogTailReader:
             else:
                 self._carry = p
         return complete_lines
+
+    def reset_to_end(self) -> None:
+        """Seek to current EOF on persistent handle so historical log lines never trigger false positives."""
+        self._carry = ""
+        self._decoder.reset()
+        self._last_poll_was_reset = False
+        if not self._open_handle(seek_end=True):
+            self._offset = 0
+            self._initialized = False
+
+    def poll_new_lines(self) -> List[str]:
+        """Return newly appended complete lines since last poll, or `[]` if unchanged/missing."""
+        self._last_poll_was_reset = False
+
+        # Ensure persistent read-only shared handle is open
+        if self._fh is None:
+            was_initialized = self._initialized
+            if not self._open_handle(seek_end=not was_initialized):
+                self._initialized = False
+                self._offset = 0
+                self._carry = ""
+                self._decoder.reset()
+                return []
+            if not was_initialized:
+                # First time file appears after startup -> start tailing from current EOF
+                return []
+
+        # Fast path: read directly from OS kernel page cache at self._offset (zero os.stat() lag!)
+        chunk = b""
+        read_failed = False
+        try:
+            self._fh.seek(self._offset, os.SEEK_SET)
+            chunk = self._fh.read(MAX_READ_CHUNK_BYTES)
+        except OSError:
+            read_failed = True
+
+        if chunk:
+            return self._decode_chunk_to_lines(chunk)
+
+        if read_failed:
+            self.close()
+            self._initialized = False
+            self._offset = 0
+            self._carry = ""
+            self._decoder.reset()
+            return []
+
+        # Idle path (read returned empty):
+        # 1. Instant handle-level fstat check detects in-place truncation immediately without NTFS path stat lag.
+        truncated = False
+        try:
+            fst = os.fstat(self._fh.fileno())
+            if int(fst.st_size) < self._offset:
+                truncated = True
+        except OSError:
+            truncated = True
+
+        # 2. Low-frequency path stat check (every ~1.5s) detects log deletion / replacement / new inode.
+        recreated = False
+        now = time.monotonic()
+        if not truncated and (now - self._last_rotation_check_ts) >= self._rotation_check_interval_sec:
+            self._last_rotation_check_ts = now
+            try:
+                st = self._path.stat()
+            except OSError:
+                self.close()
+                self._initialized = False
+                self._offset = 0
+                self._carry = ""
+                self._decoder.reset()
+                return []
+            path_id = (int(st.st_dev), int(st.st_ino))
+            if int(st.st_size) < self._offset:
+                truncated = True
+            elif self._file_id is not None and path_id != self._file_id and path_id != (0, 0):
+                recreated = True
+
+        if truncated or recreated:
+            self.close()
+            self._offset = 0
+            self._carry = ""
+            self._decoder.reset()
+            self._last_poll_was_reset = True
+            if not self._open_handle(seek_end=False):
+                self._initialized = False
+                return []
+            try:
+                chunk = self._fh.read(MAX_READ_CHUNK_BYTES)
+            except OSError:
+                self.close()
+                self._initialized = False
+                return []
+            if chunk:
+                return self._decode_chunk_to_lines(chunk)
+
+        return []
 
 
 class EELogRelicWatcher(QObject):
@@ -787,6 +867,7 @@ class EELogRelicWatcher(QObject):
         target = Path(raw) if raw else resolve_default_ee_log_path()
         if target == self._reader.path:
             return
+        self._reader.close()
         self._reader = EELogTailReader(target)
         if self.is_polling_active:
             self._reader.reset_to_end()
@@ -801,6 +882,7 @@ class EELogRelicWatcher(QObject):
                 self._poll_timer.stop()
             if self._loading_failsafe_timer.isActive():
                 self._loading_failsafe_timer.stop()
+            self._reader.close()
             self._is_loading = False
 
     def set_enabled(self, enabled: bool) -> None:
@@ -869,6 +951,7 @@ class EELogRelicWatcher(QObject):
         self._silence_until_ts = 0.0
         self._recent_whispers.clear()
         self._recent_squad_events.clear()
+        self._reader.close()
         self._is_loading = False
 
     def _on_poll_tick(self) -> None:

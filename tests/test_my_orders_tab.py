@@ -518,6 +518,60 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
         self.assertEqual(tab._orders, [], "Stale orders from previous IGN must be discarded")
         tab.shutdown()
 
+    def test_switch_from_riven_auction_back_to_sell_clears_cell_widgets(self) -> None:
+        from src.trade_helper import WMAuctionAttribute, WMUserAuction, WMUserOrder
+
+        _ensure_qapp()
+        tab = MyOrdersTabWidget(initial_ign="TennoTest", initial_lang="zh_CN", auto_fetch=False)
+        try:
+            tab._orders = [
+                WMUserOrder(
+                    order_id="o1",
+                    order_type="sell",
+                    platinum=65,
+                    quantity=6,
+                    visible=True,
+                    item_slug="mirage_prime_set",
+                )
+            ]
+            tab._auctions = [
+                WMUserAuction(
+                    auction_id="a1",
+                    item_type="riven",
+                    visible=True,
+                    closed=False,
+                    starting_price=500,
+                    buyout_price=699,
+                    weapon_url_name="torid",
+                    riven_name="Visi-critacan",
+                    attributes=(
+                        WMAuctionAttribute(url_name="critical_chance", value=185.0, positive=True),
+                    ),
+                    re_rolls=117,
+                    mastery_level=14,
+                    mod_rank=8,
+                    polarity="madurai",
+                )
+            ]
+
+            # 1. Switch to Riven Auction mode: cols 1 & 2 hold auction cellWidgets
+            tab.set_order_type_filter("riven")
+            self.assertEqual(tab._table.rowCount(), 1)
+            self.assertIsNotNone(tab._table.cellWidget(0, 1))
+            self.assertIsNotNone(tab._table.cellWidget(0, 2))
+
+            # 2. Switch back to Sell mode: cols 1 & 2 must have NO residual cellWidget
+            tab.set_order_type_filter("sell")
+            self.assertEqual(tab._table.rowCount(), 1)
+            self.assertIsNone(tab._table.cellWidget(0, 1))
+            self.assertIsNone(tab._table.cellWidget(0, 2))
+            self.assertEqual(tab._table.item(0, 1).text(), "×6")
+            self.assertEqual(tab._table.item(0, 2).text(), "65p")
+        finally:
+            tab.shutdown()
+            tab.deleteLater()
+
+
 
 if __name__ == "__main__":
     unittest.main()

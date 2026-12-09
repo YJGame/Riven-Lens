@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": 1795819150,
-  "updated_at_iso": "2026-11-27T22:39:10Z",
+  "updated_at": 1796800184,
+  "updated_at_iso": "2026-12-09T07:09:44Z",
   "sources": [
     "https://api.warframe.market/v2/items",
     "https://api.warframe.market/v1/tools/ducats",
@@ -15,9 +15,9 @@
       "slug": "acceltra_prime_barrel",
       "zh_name": "迅发电浆炮 Prime 枪管",
       "en_name": "Acceltra Prime Barrel",
-      "plat_price": 19.5,
+      "plat_price": 17.9,
       "ducats": 100,
-      "volume": 365,
+      "volume": 354,
       "vaulted": true
     },
     {
@@ -25,9 +25,9 @@
       "slug": "acceltra_prime_blueprint",
       "zh_name": "迅发电浆炮 Prime 蓝图",
       "en_name": "Acceltra Prime Blueprint",
-      "plat_price": 4.2,
+      "plat_price": 3.9,
       "ducats": 15,
-      "volume": 291,
+      "volume": 295,
       "vaulted": true
     },
     {
@@ -35,9 +35,9 @@
       "slug": "acceltra_prime_receiver",
       "zh_name": "迅发电浆炮 Prime 枪机",
       "en_name": "Acceltra Prime Receiver",
-      "plat_price": 7.2,
+      "plat_price": 5.7,
       "ducats": 45,
-      "volume": 399,
+      "volume": 306,
       "vaulted": true
     },
     {
@@ -45,9 +45,9 @@
       "slug": "acceltra_prime_stock",
       "zh_name": "迅发电浆炮 Prime 枪托",
       "en_name": "Acceltra Prime Stock",
-      "plat_price": 24.0,
+      "plat_price": 21.9,
       "ducats": 65,
-      "volume": 320,
+      "volume": 274,
       "vaulted": true
     },
     {
@@ -55,9 +55,9 @@
       "slug": "afentis_prime_barrel",
       "zh_name": "圣英 Prime 枪管",
       "en_name": "Afentis Prime Barrel",
-      "plat_price": 6.0,
+      "plat_price": 4.7,
       "ducats": 45,
-      "volume": 348,
+      "volume": 488,
       "vaulted": false
     },
     {
@@ -67,7 +67,7 @@
       "en_name": "Afentis Prime Blade",
       "plat_price": 9.9,
       "ducats": 100,
-      "volume": 296,
+      "volume": 266,
       "vaulted": false
     },
     {
@@ -75,9 +75,9 @@
       "slug": "afentis_prime_blueprint",
       "zh_name": "圣英 Prime 蓝图",
       "en_name": "Afentis Prime Blueprint",
-      "plat_price": 15.1,
+      "plat_price": 15.3,
       "ducats": 100,
-      "volume": 308,
+      "volume": 354,
       "vaulted": false
     },
     {
@@ -85,9 +85,9 @@
       "slug": "afentis_prime_handle",
       "zh_name": "圣英 Prime 握柄",
       "en_name": "Afentis Prime Handle",
-      "plat_price": 5.6,
+      "plat_price": 4.9,
       "ducats": 15,
-      "volume": 262,
+      "volume": 280,
       "vaulted": false
     },
     {
@@ -95,9 +95,9 @@
       "slug": "afuris_prime_barrel",
       "zh_name": "盗贼双枪 Prime 枪管",
       "en_name": "Afuris Prime Barrel",
-      "plat_price": 7.7,
+      "plat_price": 7.4,
       "ducats": 15,
-      "volume": 303,
+      "volume": 335,
       "vaulted": true
     },
     {
@@ -105,9 +105,9 @@
       "slug": "afuris_prime_blueprint",
       "zh_name": "盗贼双枪 Prime 蓝图",
       "en_name": "Afuris Prime Blueprint",
-      "plat_price": 4.3,
+      "plat_price": 4.2,
       "ducats": 15,
-      "volume": 223,
+      "volume": 240,
       "vaulted": true
     },
     {
@@ -115,9 +115,9 @@
       "slug": "afuris_prime_link",
       "zh_name": "盗贼双枪 Prime 连接器",
       "en_name": "Afuris Prime Link",
-      "plat_price": 5.2,
+      "plat_price": 4.9,
       "ducats": 45,
-      "volume": 184,
+      "volume": 196,
       "vaulted": true
     },
     {
@@ -127,7 +127,7 @@
       "en_name": "Afuris Prime Receiver",
       "plat_price": 40.2,
       "ducats": 100,
-      "volume": 310,
+      "volume": 228,
       "vaulted": true
     },
     {
@@ -135,9 +135,9 @@
       "slug": "akarius_prime_barrel",
       "zh_name": "阿利乌双枪 Prime 枪管",
       "en_name": "Akarius Prime Barrel",
-      "plat_price": 9.5,
+      "plat_price": 9.7,
       "ducats": 15,
-      "volume": 390,
+      "volume": 655,
       "vaulted": true
     },
     {
@@ -145,9 +145,9 @@
       "slug": "akarius_prime_blueprint",
       "zh_name": "阿利乌双枪 Prime 蓝图",
       "en_name": "Akarius Prime Blueprint",
-      "plat_price": 16.3,
+      "plat_price": 16.1,
       "ducats": 100,
-      "volume": 399,
+      "volume": 376,
       "vaulted": true
     },
     {
@@ -155,9 +155,9 @@
       "slug": "akarius_prime_link",
       "zh_name": "阿利乌双枪 Prime 连接器",
       "en_name": "Akarius Prime Link",
-      "plat_price": 4.8,
+      "plat_price": 4.9,
       "ducats": 45,
-      "volume": 370,
+      "volume": 522,
       "vaulted": true
     },
     {
@@ -165,9 +165,9 @@
       "slug": "akarius_prime_receiver",
       "zh_name": "阿利乌双枪 Prime 枪机",
       "en_name": "Akarius Prime Receiver",
-      "plat_price": 32.8,
+      "plat_price": 34.3,
       "ducats": 65,
-      "volume": 614,
+      "volume": 991,
       "vaulted": true
     },
     {
@@ -177,7 +177,7 @@
       "en_name": "Akbolto Prime Barrel",
       "plat_price": 8.3,
       "ducats": 45,
-      "volume": 418,
+      "volume": 380,
       "vaulted": true
     },
     {
@@ -185,9 +185,9 @@
       "slug": "akbolto_prime_blueprint",
       "zh_name": "螺钉双枪 Prime 蓝图",
       "en_name": "Akbolto Prime Blueprint",
-      "plat_price": 4.5,
+      "plat_price": 4.2,
       "ducats": 15,
-      "volume": 289,
+      "volume": 311,
       "vaulted": true
     },
     {
@@ -195,9 +195,9 @@
       "slug": "akbolto_prime_link",
       "zh_name": "螺钉双枪 Prime 连接器",
       "en_name": "Akbolto Prime Link",
-      "plat_price": 5.1,
+      "plat_price": 5.4,
       "ducats": 45,
-      "volume": 194,
+      "volume": 212,
       "vaulted": true
     },
     {
@@ -205,9 +205,9 @@
       "slug": "akbolto_prime_receiver",
       "zh_name": "螺钉双枪 Prime 枪机",
       "en_name": "Akbolto Prime Receiver",
-      "plat_price": 29.8,
+      "plat_price": 30.9,
       "ducats": 100,
-      "volume": 178,
+      "volume": 197,
       "vaulted": true
     },
     {
@@ -215,9 +215,9 @@
       "slug": "akbronco_prime_blueprint",
       "zh_name": "野马双枪 Prime 蓝图",
       "en_name": "Akbronco Prime Blueprint",
-      "plat_price": 3.6,
+      "plat_price": 3.3,
       "ducats": 15,
-      "volume": 169,
+      "volume": 210,
       "vaulted": false
     },
     {
@@ -225,9 +225,9 @@
       "slug": "akbronco_prime_link",
       "zh_name": "野马双枪 Prime 连接器",
       "en_name": "Akbronco Prime Link",
-      "plat_price": 3.5,
+      "plat_price": 3.6,
       "ducats": 45,
-      "volume": 329,
+      "volume": 388,
       "vaulted": false
     },
     {
@@ -235,9 +235,9 @@
       "slug": "akjagara_prime_barrel",
       "zh_name": "觉醒双枪 Prime 枪管",
       "en_name": "Akjagara Prime Barrel",
-      "plat_price": 32.8,
+      "plat_price": 32.1,
       "ducats": 100,
-      "volume": 198,
+      "volume": 207,
       "vaulted": true
     },
     {
@@ -245,9 +245,9 @@
       "slug": "akjagara_prime_blueprint",
       "zh_name": "觉醒双枪 Prime 蓝图",
       "en_name": "Akjagara Prime Blueprint",
-      "plat_price": 4.4,
+      "plat_price": 4.6,
       "ducats": 15,
-      "volume": 181,
+      "volume": 212,
       "vaulted": true
     },
     {
@@ -255,9 +255,9 @@
       "slug": "akjagara_prime_link",
       "zh_name": "觉醒双枪 Prime 连接器",
       "en_name": "Akjagara Prime Link",
-      "plat_price": 9.5,
+      "plat_price": 8.5,
       "ducats": 45,
-      "volume": 154,
+      "volume": 192,
       "vaulted": true
     },
     {
@@ -265,9 +265,9 @@
       "slug": "akjagara_prime_receiver",
       "zh_name": "觉醒双枪 Prime 枪机",
       "en_name": "Akjagara Prime Receiver",
-      "plat_price": 14.5,
+      "plat_price": 14.6,
       "ducats": 45,
-      "volume": 189,
+      "volume": 202,
       "vaulted": true
     },
     {
@@ -275,9 +275,9 @@
       "slug": "aklex_prime_blueprint",
       "zh_name": "雷克斯双枪 Prime 蓝图",
       "en_name": "Aklex Prime Blueprint",
-      "plat_price": 9.4,
+      "plat_price": 9.0,
       "ducats": 45,
-      "volume": 485,
+      "volume": 340,
       "vaulted": true
     },
     {
@@ -285,9 +285,9 @@
       "slug": "aklex_prime_link",
       "zh_name": "雷克斯双枪 Prime 连接器",
       "en_name": "Aklex Prime Link",
-      "plat_price": 39.8,
+      "plat_price": 39.9,
       "ducats": 100,
-      "volume": 438,
+      "volume": 457,
       "vaulted": true
     },
     {
@@ -295,9 +295,9 @@
       "slug": "akmagnus_prime_blueprint",
       "zh_name": "麦格努斯双枪 Prime 蓝图",
       "en_name": "Akmagnus Prime Blueprint",
-      "plat_price": 20.3,
+      "plat_price": 15.5,
       "ducats": 15,
-      "volume": 255,
+      "volume": 275,
       "vaulted": true
     },
     {
@@ -305,9 +305,9 @@
       "slug": "akmagnus_prime_link",
       "zh_name": "麦格努斯双枪 Prime 连接器",
       "en_name": "Akmagnus Prime Link",
-      "plat_price": 18.7,
+      "plat_price": 15.6,
       "ducats": 45,
-      "volume": 326,
+      "volume": 376,
       "vaulted": true
     },
     {
@@ -315,9 +315,9 @@
       "slug": "aksomati_prime_barrel",
       "zh_name": "轻灵月神双枪 Prime 枪管",
       "en_name": "Aksomati Prime Barrel",
-      "plat_price": 11.5,
+      "plat_price": 13.5,
       "ducats": 45,
-      "volume": 218,
+      "volume": 231,
       "vaulted": true
     },
     {
@@ -325,9 +325,9 @@
       "slug": "aksomati_prime_blueprint",
       "zh_name": "轻灵月神双枪 Prime 蓝图",
       "en_name": "Aksomati Prime Blueprint",
-      "plat_price": 5.0,
+      "plat_price": 5.2,
       "ducats": 15,
-      "volume": 241,
+      "volume": 288,
       "vaulted": true
     },
     {
@@ -335,9 +335,9 @@
       "slug": "aksomati_prime_link",
       "zh_name": "轻灵月神双枪 Prime 连接器",
       "en_name": "Aksomati Prime Link",
-      "plat_price": 28.5,
+      "plat_price": 30.4,
       "ducats": 100,
-      "volume": 176,
+      "volume": 181,
       "vaulted": true
     },
     {
@@ -345,9 +345,9 @@
       "slug": "aksomati_prime_receiver",
       "zh_name": "轻灵月神双枪 Prime 枪机",
       "en_name": "Aksomati Prime Receiver",
-      "plat_price": 9.4,
+      "plat_price": 8.7,
       "ducats": 15,
-      "volume": 272,
+      "volume": 294,
       "vaulted": true
     },
     {
@@ -355,9 +355,9 @@
       "slug": "akstiletto_prime_barrel",
       "zh_name": "史提托双枪 Prime 枪管",
       "en_name": "Akstiletto Prime Barrel",
-      "plat_price": 16.2,
+      "plat_price": 17.4,
       "ducats": 25,
-      "volume": 292,
+      "volume": 283,
       "vaulted": true
     },
     {
@@ -365,9 +365,9 @@
       "slug": "akstiletto_prime_blueprint",
       "zh_name": "史提托双枪 Prime 蓝图",
       "en_name": "Akstiletto Prime Blueprint",
-      "plat_price": 17.3,
+      "plat_price": 17.6,
       "ducats": 100,
-      "volume": 202,
+      "volume": 168,
       "vaulted": true
     },
     {
@@ -375,9 +375,9 @@
       "slug": "akstiletto_prime_link",
       "zh_name": "史提托双枪 Prime 连接器",
       "en_name": "Akstiletto Prime Link",
-      "plat_price": 9.7,
+      "plat_price": 9.9,
       "ducats": 45,
-      "volume": 140,
+      "volume": 150,
       "vaulted": true
     },
     {
@@ -385,9 +385,9 @@
       "slug": "akstiletto_prime_receiver",
       "zh_name": "史提托双枪 Prime 枪机",
       "en_name": "Akstiletto Prime Receiver",
-      "plat_price": 21.9,
+      "plat_price": 20.6,
       "ducats": 45,
-      "volume": 331,
+      "volume": 288,
       "vaulted": true
     },
     {
@@ -395,9 +395,9 @@
       "slug": "akvasto_prime_blueprint",
       "zh_name": "瓦斯托双枪 Prime 蓝图",
       "en_name": "Akvasto Prime Blueprint",
-      "plat_price": 40.0,
+      "plat_price": 41.3,
       "ducats": 100,
-      "volume": 158,
+      "volume": 170,
       "vaulted": true
     },
     {
@@ -405,9 +405,9 @@
       "slug": "akvasto_prime_link",
       "zh_name": "瓦斯托双枪 Prime 连接器",
       "en_name": "Akvasto Prime Link",
-      "plat_price": 15.5,
+      "plat_price": 15.3,
       "ducats": 45,
-      "volume": 270,
+      "volume": 188,
       "vaulted": true
     },
     {
@@ -415,9 +415,9 @@
       "slug": "alternox_prime_barrel",
       "zh_name": "电幻步枪 Prime 枪管",
       "en_name": "Alternox Prime Barrel",
-      "plat_price": 3.9,
+      "plat_price": 3.6,
       "ducats": 45,
-      "volume": 266,
+      "volume": 331,
       "vaulted": false
     },
     {
@@ -425,9 +425,9 @@
       "slug": "alternox_prime_blueprint",
       "zh_name": "电幻步枪 Prime 蓝图",
       "en_name": "Alternox Prime Blueprint",
-      "plat_price": 8.8,
+      "plat_price": 8.3,
       "ducats": 100,
-      "volume": 278,
+      "volume": 313,
       "vaulted": false
     },
     {
@@ -437,7 +437,7 @@
       "en_name": "Alternox Prime Receiver",
       "plat_price": 4.6,
       "ducats": 15,
-      "volume": 232,
+      "volume": 257,
       "vaulted": false
     },
     {
@@ -445,9 +445,9 @@
       "slug": "alternox_prime_stock",
       "zh_name": "电幻步枪 Prime 枪托",
       "en_name": "Alternox Prime Stock",
-      "plat_price": 12.8,
+      "plat_price": 9.9,
       "ducats": 100,
-      "volume": 401,
+      "volume": 190,
       "vaulted": false
     },
     {
@@ -455,9 +455,9 @@
       "slug": "ankyros_prime_blade",
       "zh_name": "甲龙双拳 Prime 刀刃",
       "en_name": "Ankyros Prime Blade",
-      "plat_price": 9.8,
+      "plat_price": 9.5,
       "ducats": 65,
-      "volume": 299,
+      "volume": 343,
       "vaulted": true
     },
     {
@@ -465,9 +465,9 @@
       "slug": "ankyros_prime_blueprint",
       "zh_name": "甲龙双拳 Prime 蓝图",
       "en_name": "Ankyros Prime Blueprint",
-      "plat_price": 9.4,
+      "plat_price": 8.9,
       "ducats": 15,
-      "volume": 132,
+      "volume": 152,
       "vaulted": true
     },
     {
@@ -475,9 +475,9 @@
       "slug": "ankyros_prime_gauntlet",
       "zh_name": "甲龙双拳 Prime 拳套",
       "en_name": "Ankyros Prime Gauntlet",
-      "plat_price": 16.8,
+      "plat_price": 16.9,
       "ducats": 15,
-      "volume": 488,
+      "volume": 471,
       "vaulted": true
     },
     {
@@ -485,9 +485,9 @@
       "slug": "ash_prime_blueprint",
       "zh_name": "Ash Prime 蓝图",
       "en_name": "Ash Prime Blueprint",
-      "plat_price": 11.4,
+      "plat_price": 10.0,
       "ducats": 45,
-      "volume": 415,
+      "volume": 345,
       "vaulted": true
     },
     {
@@ -495,9 +495,9 @@
       "slug": "ash_prime_chassis_blueprint",
       "zh_name": "Ash Prime 机体 蓝图",
       "en_name": "Ash Prime Chassis Blueprint",
-      "plat_price": 14.9,
+      "plat_price": 13.7,
       "ducats": 15,
-      "volume": 353,
+      "volume": 371,
       "vaulted": true
     },
     {
@@ -505,9 +505,9 @@
       "slug": "ash_prime_neuroptics_blueprint",
       "zh_name": "Ash Prime 头部神经光元 蓝图",
       "en_name": "Ash Prime Neuroptics Blueprint",
-      "plat_price": 13.5,
+      "plat_price": 9.6,
       "ducats": 45,
-      "volume": 602,
+      "volume": 378,
       "vaulted": true
     },
     {
@@ -515,9 +515,9 @@
       "slug": "ash_prime_systems_blueprint",
       "zh_name": "Ash Prime 系统 蓝图",
       "en_name": "Ash Prime Systems Blueprint",
-      "plat_price": 18.2,
+      "plat_price": 17.2,
       "ducats": 65,
-      "volume": 1079,
+      "volume": 894,
       "vaulted": true
     },
     {
@@ -525,9 +525,9 @@
       "slug": "astilla_prime_barrel",
       "zh_name": "碎裂者 Prime 枪管",
       "en_name": "Astilla Prime Barrel",
-      "plat_price": 25.3,
+      "plat_price": 24.4,
       "ducats": 100,
-      "volume": 203,
+      "volume": 202,
       "vaulted": true
     },
     {
@@ -535,9 +535,9 @@
       "slug": "astilla_prime_blueprint",
       "zh_name": "碎裂者 Prime 蓝图",
       "en_name": "Astilla Prime Blueprint",
-      "plat_price": 7.6,
+      "plat_price": 6.8,
       "ducats": 45,
-      "volume": 514,
+      "volume": 362,
       "vaulted": true
     },
     {
@@ -545,9 +545,9 @@
       "slug": "astilla_prime_receiver",
       "zh_name": "碎裂者 Prime 枪机",
       "en_name": "Astilla Prime Receiver",
-      "plat_price": 8.1,
+      "plat_price": 7.9,
       "ducats": 15,
-      "volume": 186,
+      "volume": 216,
       "vaulted": true
     },
     {
@@ -555,9 +555,9 @@
       "slug": "astilla_prime_stock",
       "zh_name": "碎裂者 Prime 枪托",
       "en_name": "Astilla Prime Stock",
-      "plat_price": 7.6,
+      "plat_price": 7.5,
       "ducats": 45,
-      "volume": 241,
+      "volume": 249,
       "vaulted": true
     },
     {
@@ -565,9 +565,9 @@
       "slug": "athodai_prime_barrel",
       "zh_name": "阿索代 Prime 枪管",
       "en_name": "Athodai Prime Barrel",
-      "plat_price": 9.8,
+      "plat_price": 9.7,
       "ducats": 100,
-      "volume": 251,
+      "volume": 283,
       "vaulted": false
     },
     {
@@ -575,9 +575,9 @@
       "slug": "athodai_prime_blueprint",
       "zh_name": "阿索代 Prime 蓝图",
       "en_name": "Athodai Prime Blueprint",
-      "plat_price": 4.4,
+      "plat_price": 4.1,
       "ducats": 15,
-      "volume": 202,
+      "volume": 241,
       "vaulted": false
     },
     {
@@ -585,9 +585,9 @@
       "slug": "athodai_prime_receiver",
       "zh_name": "阿索代 Prime 枪机",
       "en_name": "Athodai Prime Receiver",
-      "plat_price": 8.8,
+      "plat_price": 8.2,
       "ducats": 45,
-      "volume": 265,
+      "volume": 322,
       "vaulted": false
     },
     {
@@ -595,9 +595,9 @@
       "slug": "atlas_prime_blueprint",
       "zh_name": "Atlas Prime 蓝图",
       "en_name": "Atlas Prime Blueprint",
-      "plat_price": 4.7,
+      "plat_price": 4.6,
       "ducats": 15,
-      "volume": 333,
+      "volume": 391,
       "vaulted": true
     },
     {
@@ -605,9 +605,9 @@
       "slug": "atlas_prime_chassis_blueprint",
       "zh_name": "Atlas Prime 机体 蓝图",
       "en_name": "Atlas Prime Chassis Blueprint",
-      "plat_price": 8.3,
+      "plat_price": 8.2,
       "ducats": 45,
-      "volume": 392,
+      "volume": 432,
       "vaulted": true
     },
     {
@@ -615,9 +615,9 @@
       "slug": "atlas_prime_neuroptics_blueprint",
       "zh_name": "Atlas Prime 头部神经光元 蓝图",
       "en_name": "Atlas Prime Neuroptics Blueprint",
-      "plat_price": 55.9,
+      "plat_price": 53.8,
       "ducats": 100,
-      "volume": 505,
+      "volume": 306,
       "vaulted": true
     },
     {
@@ -627,7 +627,7 @@
       "en_name": "Atlas Prime Systems Blueprint",
       "plat_price": 5.4,
       "ducats": 45,
-      "volume": 350,
+      "volume": 391,
       "vaulted": true
     },
     {
@@ -635,9 +635,9 @@
       "slug": "ballistica_prime_blueprint",
       "zh_name": "布里斯提卡 Prime 蓝图",
       "en_name": "Ballistica Prime Blueprint",
-      "plat_price": 39.4,
+      "plat_price": 25.9,
       "ducats": 100,
-      "volume": 304,
+      "volume": 344,
       "vaulted": true
     },
     {
@@ -645,9 +645,9 @@
       "slug": "ballistica_prime_lower_limb",
       "zh_name": "布里斯提卡 Prime 下弓臂",
       "en_name": "Ballistica Prime Lower Limb",
-      "plat_price": 9.7,
+      "plat_price": 15.2,
       "ducats": 15,
-      "volume": 235,
+      "volume": 675,
       "vaulted": true
     },
     {
@@ -657,7 +657,7 @@
       "en_name": "Ballistica Prime Receiver",
       "plat_price": 8.8,
       "ducats": 45,
-      "volume": 335,
+      "volume": 337,
       "vaulted": true
     },
     {
@@ -665,9 +665,9 @@
       "slug": "ballistica_prime_string",
       "zh_name": "布里斯提卡 Prime 弓弦",
       "en_name": "Ballistica Prime String",
-      "plat_price": 21.8,
+      "plat_price": 9.2,
       "ducats": 45,
-      "volume": 274,
+      "volume": 386,
       "vaulted": true
     },
     {
@@ -675,9 +675,9 @@
       "slug": "ballistica_prime_upper_limb",
       "zh_name": "布里斯提卡 Prime 上弓臂",
       "en_name": "Ballistica Prime Upper Limb",
-      "plat_price": 13.3,
+      "plat_price": 7.6,
       "ducats": 45,
-      "volume": 314,
+      "volume": 438,
       "vaulted": true
     },
     {
@@ -685,9 +685,9 @@
       "slug": "banshee_prime_blueprint",
       "zh_name": "Banshee Prime 蓝图",
       "en_name": "Banshee Prime Blueprint",
-      "plat_price": 8.9,
+      "plat_price": 8.8,
       "ducats": 45,
-      "volume": 596,
+      "volume": 555,
       "vaulted": true
     },
     {
@@ -695,9 +695,9 @@
       "slug": "banshee_prime_chassis_blueprint",
       "zh_name": "Banshee Prime 机体 蓝图",
       "en_name": "Banshee Prime Chassis Blueprint",
-      "plat_price": 35.8,
+      "plat_price": 35.2,
       "ducats": 100,
-      "volume": 570,
+      "volume": 617,
       "vaulted": true
     },
     {
@@ -705,9 +705,9 @@
       "slug": "banshee_prime_neuroptics_blueprint",
       "zh_name": "Banshee Prime 头部神经光元 蓝图",
       "en_name": "Banshee Prime Neuroptics Blueprint",
-      "plat_price": 5.4,
+      "plat_price": 7.2,
       "ducats": 15,
-      "volume": 905,
+      "volume": 1129,
       "vaulted": true
     },
     {
@@ -715,9 +715,9 @@
       "slug": "banshee_prime_systems_blueprint",
       "zh_name": "Banshee Prime 系统 蓝图",
       "en_name": "Banshee Prime Systems Blueprint",
-      "plat_price": 24.9,
+      "plat_price": 24.8,
       "ducats": 65,
-      "volume": 794,
+      "volume": 667,
       "vaulted": true
     },
     {
@@ -725,9 +725,9 @@
       "slug": "baruuk_prime_blueprint",
       "zh_name": "Baruuk Prime 蓝图",
       "en_name": "Baruuk Prime Blueprint",
-      "plat_price": 19.0,
+      "plat_price": 18.5,
       "ducats": 100,
-      "volume": 743,
+      "volume": 714,
       "vaulted": true
     },
     {
@@ -735,9 +735,9 @@
       "slug": "baruuk_prime_chassis_blueprint",
       "zh_name": "Baruuk Prime 机体 蓝图",
       "en_name": "Baruuk Prime Chassis Blueprint",
-      "plat_price": 5.0,
+      "plat_price": 4.8,
       "ducats": 45,
-      "volume": 547,
+      "volume": 541,
       "vaulted": true
     },
     {
@@ -745,9 +745,9 @@
       "slug": "baruuk_prime_neuroptics_blueprint",
       "zh_name": "Baruuk Prime 头部神经光元 蓝图",
       "en_name": "Baruuk Prime Neuroptics Blueprint",
-      "plat_price": 19.7,
+      "plat_price": 19.8,
       "ducats": 65,
-      "volume": 1147,
+      "volume": 1428,
       "vaulted": true
     },
     {
@@ -755,9 +755,9 @@
       "slug": "baruuk_prime_systems_blueprint",
       "zh_name": "Baruuk Prime 系统 蓝图",
       "en_name": "Baruuk Prime Systems Blueprint",
-      "plat_price": 8.8,
+      "plat_price": 8.6,
       "ducats": 15,
-      "volume": 296,
+      "volume": 318,
       "vaulted": true
     },
     {
@@ -765,9 +765,9 @@
       "slug": "baza_prime_barrel",
       "zh_name": "苍鹰 Prime 枪管",
       "en_name": "Baza Prime Barrel",
-      "plat_price": 7.3,
+      "plat_price": 6.9,
       "ducats": 45,
-      "volume": 382,
+      "volume": 365,
       "vaulted": true
     },
     {
@@ -775,9 +775,9 @@
       "slug": "baza_prime_blueprint",
       "zh_name": "苍鹰 Prime 蓝图",
       "en_name": "Baza Prime Blueprint",
-      "plat_price": 8.6,
+      "plat_price": 9.0,
       "ducats": 65,
-      "volume": 440,
+      "volume": 473,
       "vaulted": true
     },
     {
@@ -785,9 +785,9 @@
       "slug": "baza_prime_receiver",
       "zh_name": "苍鹰 Prime 枪机",
       "en_name": "Baza Prime Receiver",
-      "plat_price": 8.6,
+      "plat_price": 7.5,
       "ducats": 15,
-      "volume": 238,
+      "volume": 286,
       "vaulted": true
     },
     {
@@ -795,9 +795,9 @@
       "slug": "baza_prime_stock",
       "zh_name": "苍鹰 Prime 枪托",
       "en_name": "Baza Prime Stock",
-      "plat_price": 30.3,
+      "plat_price": 31.9,
       "ducats": 100,
-      "volume": 130,
+      "volume": 148,
       "vaulted": true
     },
     {
@@ -805,9 +805,9 @@
       "slug": "bo_prime_blueprint",
       "zh_name": "玻之武杖 Prime 蓝图",
       "en_name": "Bo Prime Blueprint",
-      "plat_price": 17.8,
+      "plat_price": 16.2,
       "ducats": 15,
-      "volume": 539,
+      "volume": 585,
       "vaulted": true
     },
     {
@@ -815,9 +815,9 @@
       "slug": "bo_prime_handle",
       "zh_name": "玻之武杖 Prime 握柄",
       "en_name": "Bo Prime Handle",
-      "plat_price": 18.1,
+      "plat_price": 16.6,
       "ducats": 45,
-      "volume": 570,
+      "volume": 581,
       "vaulted": true
     },
     {
@@ -825,9 +825,9 @@
       "slug": "bo_prime_ornament",
       "zh_name": "玻之武杖 Prime 饰物",
       "en_name": "Bo Prime Ornament",
-      "plat_price": 27.0,
+      "plat_price": 24.2,
       "ducats": 15,
-      "volume": 826,
+      "volume": 793,
       "vaulted": true
     },
     {
@@ -835,9 +835,9 @@
       "slug": "boar_prime_barrel",
       "zh_name": "野猪 Prime 枪管",
       "en_name": "Boar Prime Barrel",
-      "plat_price": 19.6,
+      "plat_price": 19.2,
       "ducats": 45,
-      "volume": 394,
+      "volume": 748,
       "vaulted": true
     },
     {
@@ -845,9 +845,9 @@
       "slug": "boar_prime_blueprint",
       "zh_name": "野猪 Prime 蓝图",
       "en_name": "Boar Prime Blueprint",
-      "plat_price": 11.8,
+      "plat_price": 10.2,
       "ducats": 15,
-      "volume": 697,
+      "volume": 588,
       "vaulted": true
     },
     {
@@ -855,9 +855,9 @@
       "slug": "boar_prime_receiver",
       "zh_name": "野猪 Prime 枪机",
       "en_name": "Boar Prime Receiver",
-      "plat_price": 19.9,
+      "plat_price": 19.5,
       "ducats": 15,
-      "volume": 268,
+      "volume": 367,
       "vaulted": true
     },
     {
@@ -865,9 +865,9 @@
       "slug": "boar_prime_stock",
       "zh_name": "野猪 Prime 枪托",
       "en_name": "Boar Prime Stock",
-      "plat_price": 56.5,
+      "plat_price": 52.5,
       "ducats": 100,
-      "volume": 445,
+      "volume": 657,
       "vaulted": true
     },
     {
@@ -875,9 +875,9 @@
       "slug": "boltor_prime_barrel",
       "zh_name": "螺钉步枪 Prime 枪管",
       "en_name": "Boltor Prime Barrel",
-      "plat_price": 13.6,
+      "plat_price": 13.3,
       "ducats": 15,
-      "volume": 302,
+      "volume": 361,
       "vaulted": true
     },
     {
@@ -885,9 +885,9 @@
       "slug": "boltor_prime_blueprint",
       "zh_name": "螺钉步枪 Prime 蓝图",
       "en_name": "Boltor Prime Blueprint",
-      "plat_price": 20.5,
+      "plat_price": 20.2,
       "ducats": 100,
-      "volume": 237,
+      "volume": 285,
       "vaulted": true
     },
     {
@@ -895,9 +895,9 @@
       "slug": "boltor_prime_receiver",
       "zh_name": "螺钉步枪 Prime 枪机",
       "en_name": "Boltor Prime Receiver",
-      "plat_price": 8.8,
+      "plat_price": 8.9,
       "ducats": 45,
-      "volume": 456,
+      "volume": 483,
       "vaulted": true
     },
     {
@@ -907,7 +907,7 @@
       "en_name": "Boltor Prime Stock",
       "plat_price": 9.6,
       "ducats": 15,
-      "volume": 295,
+      "volume": 229,
       "vaulted": true
     },
     {
@@ -915,9 +915,9 @@
       "slug": "braton_prime_barrel",
       "zh_name": "布莱顿 Prime 枪管",
       "en_name": "Braton Prime Barrel",
-      "plat_price": 3.4,
+      "plat_price": 2.9,
       "ducats": 15,
-      "volume": 266,
+      "volume": 263,
       "vaulted": false
     },
     {
@@ -925,9 +925,9 @@
       "slug": "braton_prime_blueprint",
       "zh_name": "布莱顿 Prime 蓝图",
       "en_name": "Braton Prime Blueprint",
-      "plat_price": 2.4,
+      "plat_price": 2.7,
       "ducats": 25,
-      "volume": 337,
+      "volume": 362,
       "vaulted": false
     },
     {
@@ -935,9 +935,9 @@
       "slug": "braton_prime_receiver",
       "zh_name": "布莱顿 Prime 枪机",
       "en_name": "Braton Prime Receiver",
-      "plat_price": 4.8,
+      "plat_price": 4.9,
       "ducats": 45,
-      "volume": 241,
+      "volume": 310,
       "vaulted": false
     },
     {
@@ -945,9 +945,9 @@
       "slug": "braton_prime_stock",
       "zh_name": "布莱顿 Prime 枪托",
       "en_name": "Braton Prime Stock",
-      "plat_price": 2.7,
+      "plat_price": 2.4,
       "ducats": 25,
-      "volume": 431,
+      "volume": 388,
       "vaulted": false
     },
     {
@@ -955,9 +955,9 @@
       "slug": "bronco_prime_barrel",
       "zh_name": "野马 Prime 枪管",
       "en_name": "Bronco Prime Barrel",
-      "plat_price": 2.9,
+      "plat_price": 2.4,
       "ducats": 25,
-      "volume": 357,
+      "volume": 337,
       "vaulted": false
     },
     {
@@ -965,9 +965,9 @@
       "slug": "bronco_prime_blueprint",
       "zh_name": "野马 Prime 蓝图",
       "en_name": "Bronco Prime Blueprint",
-      "plat_price": 4.2,
+      "plat_price": 3.8,
       "ducats": 15,
-      "volume": 150,
+      "volume": 207,
       "vaulted": false
     },
     {
@@ -975,9 +975,9 @@
       "slug": "bronco_prime_receiver",
       "zh_name": "野马 Prime 枪机",
       "en_name": "Bronco Prime Receiver",
-      "plat_price": 3.0,
+      "plat_price": 2.4,
       "ducats": 15,
-      "volume": 247,
+      "volume": 238,
       "vaulted": false
     },
     {
@@ -987,7 +987,7 @@
       "en_name": "Burston Prime Barrel",
       "plat_price": 4.3,
       "ducats": 45,
-      "volume": 324,
+      "volume": 244,
       "vaulted": false
     },
     {
@@ -995,9 +995,9 @@
       "slug": "burston_prime_blueprint",
       "zh_name": "伯斯顿 Prime 蓝图",
       "en_name": "Burston Prime Blueprint",
-      "plat_price": 3.4,
+      "plat_price": 3.5,
       "ducats": 15,
-      "volume": 231,
+      "volume": 193,
       "vaulted": false
     },
     {
@@ -1005,9 +1005,9 @@
       "slug": "burston_prime_receiver",
       "zh_name": "伯斯顿 Prime 枪机",
       "en_name": "Burston Prime Receiver",
-      "plat_price": 3.7,
+      "plat_price": 3.9,
       "ducats": 15,
-      "volume": 289,
+      "volume": 232,
       "vaulted": false
     },
     {
@@ -1015,9 +1015,9 @@
       "slug": "burston_prime_stock",
       "zh_name": "伯斯顿 Prime 枪托",
       "en_name": "Burston Prime Stock",
-      "plat_price": 3.1,
+      "plat_price": 3.4,
       "ducats": 15,
-      "volume": 301,
+      "volume": 293,
       "vaulted": false
     },
     {
@@ -1027,7 +1027,7 @@
       "en_name": "Caliban Prime Blueprint",
       "plat_price": 3.4,
       "ducats": 45,
-      "volume": 531,
+      "volume": 674,
       "vaulted": false
     },
     {
@@ -1035,9 +1035,9 @@
       "slug": "caliban_prime_chassis_blueprint",
       "zh_name": "Caliban Prime 机体 蓝图",
       "en_name": "Caliban Prime Chassis Blueprint",
-      "plat_price": 3.3,
+      "plat_price": 3.2,
       "ducats": 15,
-      "volume": 498,
+      "volume": 674,
       "vaulted": false
     },
     {
@@ -1047,7 +1047,7 @@
       "en_name": "Caliban Prime Neuroptics Blueprint",
       "plat_price": 9.8,
       "ducats": 100,
-      "volume": 308,
+      "volume": 358,
       "vaulted": false
     },
     {
@@ -1055,9 +1055,9 @@
       "slug": "caliban_prime_systems_blueprint",
       "zh_name": "Caliban Prime 系统 蓝图",
       "en_name": "Caliban Prime Systems Blueprint",
-      "plat_price": 16.2,
+      "plat_price": 15.4,
       "ducats": 100,
-      "volume": 450,
+      "volume": 530,
       "vaulted": false
     },
     {
@@ -1065,9 +1065,9 @@
       "slug": "carrier_prime_blueprint",
       "zh_name": "搬运者 Prime 蓝图",
       "en_name": "Carrier Prime Blueprint",
-      "plat_price": 13.5,
+      "plat_price": 11.8,
       "ducats": 15,
-      "volume": 247,
+      "volume": 220,
       "vaulted": true
     },
     {
@@ -1075,9 +1075,9 @@
       "slug": "carrier_prime_carapace",
       "zh_name": "搬运者 Prime 外壳",
       "en_name": "Carrier Prime Carapace",
-      "plat_price": 15.8,
+      "plat_price": 14.9,
       "ducats": 15,
-      "volume": 230,
+      "volume": 214,
       "vaulted": true
     },
     {
@@ -1085,9 +1085,9 @@
       "slug": "carrier_prime_cerebrum",
       "zh_name": "搬运者 Prime 头部",
       "en_name": "Carrier Prime Cerebrum",
-      "plat_price": 49.1,
+      "plat_price": 47.2,
       "ducats": 65,
-      "volume": 224,
+      "volume": 289,
       "vaulted": true
     },
     {
@@ -1095,9 +1095,9 @@
       "slug": "carrier_prime_systems",
       "zh_name": "搬运者 Prime 系统",
       "en_name": "Carrier Prime Systems",
-      "plat_price": 9.0,
+      "plat_price": 8.7,
       "ducats": 15,
-      "volume": 263,
+      "volume": 240,
       "vaulted": true
     },
     {
@@ -1105,9 +1105,9 @@
       "slug": "cedo_prime_barrel",
       "zh_name": "塞多 Prime 枪管",
       "en_name": "Cedo Prime Barrel",
-      "plat_price": 3.8,
+      "plat_price": 3.9,
       "ducats": 45,
-      "volume": 439,
+      "volume": 519,
       "vaulted": false
     },
     {
@@ -1115,9 +1115,9 @@
       "slug": "cedo_prime_blueprint",
       "zh_name": "塞多 Prime 蓝图",
       "en_name": "Cedo Prime Blueprint",
-      "plat_price": 9.7,
+      "plat_price": 9.5,
       "ducats": 100,
-      "volume": 342,
+      "volume": 242,
       "vaulted": false
     },
     {
@@ -1125,9 +1125,9 @@
       "slug": "cedo_prime_receiver",
       "zh_name": "塞多 Prime 枪机",
       "en_name": "Cedo Prime Receiver",
-      "plat_price": 4.2,
+      "plat_price": 4.1,
       "ducats": 45,
-      "volume": 435,
+      "volume": 402,
       "vaulted": false
     },
     {
@@ -1135,9 +1135,9 @@
       "slug": "cedo_prime_stock",
       "zh_name": "塞多 Prime 枪托",
       "en_name": "Cedo Prime Stock",
-      "plat_price": 6.3,
+      "plat_price": 9.7,
       "ducats": 15,
-      "volume": 220,
+      "volume": 241,
       "vaulted": false
     },
     {
@@ -1145,9 +1145,9 @@
       "slug": "cernos_prime_blueprint",
       "zh_name": "西诺斯 Prime 蓝图",
       "en_name": "Cernos Prime Blueprint",
-      "plat_price": 5.4,
+      "plat_price": 6.7,
       "ducats": 45,
-      "volume": 192,
+      "volume": 307,
       "vaulted": false
     },
     {
@@ -1155,9 +1155,9 @@
       "slug": "cernos_prime_grip",
       "zh_name": "西诺斯 Prime 弓身",
       "en_name": "Cernos Prime Grip",
-      "plat_price": 9.4,
+      "plat_price": 9.0,
       "ducats": 15,
-      "volume": 252,
+      "volume": 236,
       "vaulted": false
     },
     {
@@ -1165,9 +1165,9 @@
       "slug": "cernos_prime_lower_limb",
       "zh_name": "西诺斯 Prime 下弓臂",
       "en_name": "Cernos Prime Lower Limb",
-      "plat_price": 31.0,
+      "plat_price": 28.0,
       "ducats": 100,
-      "volume": 208,
+      "volume": 166,
       "vaulted": false
     },
     {
@@ -1175,9 +1175,9 @@
       "slug": "cernos_prime_string",
       "zh_name": "西诺斯 Prime 弓弦",
       "en_name": "Cernos Prime String",
-      "plat_price": 8.2,
+      "plat_price": 8.5,
       "ducats": 25,
-      "volume": 236,
+      "volume": 226,
       "vaulted": false
     },
     {
@@ -1185,9 +1185,9 @@
       "slug": "cernos_prime_upper_limb",
       "zh_name": "西诺斯 Prime 上弓臂",
       "en_name": "Cernos Prime Upper Limb",
-      "plat_price": 9.1,
+      "plat_price": 9.7,
       "ducats": 15,
-      "volume": 192,
+      "volume": 200,
       "vaulted": false
     },
     {
@@ -1197,7 +1197,7 @@
       "en_name": "Chroma Prime Blueprint",
       "plat_price": 9.7,
       "ducats": 15,
-      "volume": 317,
+      "volume": 375,
       "vaulted": true
     },
     {
@@ -1205,9 +1205,9 @@
       "slug": "chroma_prime_chassis_blueprint",
       "zh_name": "Chroma Prime 机体 蓝图",
       "en_name": "Chroma Prime Chassis Blueprint",
-      "plat_price": 9.6,
+      "plat_price": 9.5,
       "ducats": 25,
-      "volume": 465,
+      "volume": 492,
       "vaulted": true
     },
     {
@@ -1215,9 +1215,9 @@
       "slug": "chroma_prime_neuroptics_blueprint",
       "zh_name": "Chroma Prime 头部神经光元 蓝图",
       "en_name": "Chroma Prime Neuroptics Blueprint",
-      "plat_price": 30.4,
+      "plat_price": 29.9,
       "ducats": 100,
-      "volume": 351,
+      "volume": 397,
       "vaulted": true
     },
     {
@@ -1225,9 +1225,9 @@
       "slug": "chroma_prime_systems_blueprint",
       "zh_name": "Chroma Prime 系统 蓝图",
       "en_name": "Chroma Prime Systems Blueprint",
-      "plat_price": 30.1,
+      "plat_price": 29.6,
       "ducats": 65,
-      "volume": 423,
+      "volume": 505,
       "vaulted": true
     },
     {
@@ -1235,9 +1235,9 @@
       "slug": "citrine_prime_blueprint",
       "zh_name": "Citrine Prime 蓝图",
       "en_name": "Citrine Prime Blueprint",
-      "plat_price": 13.2,
+      "plat_price": 12.9,
       "ducats": 100,
-      "volume": 550,
+      "volume": 542,
       "vaulted": false
     },
     {
@@ -1245,9 +1245,9 @@
       "slug": "citrine_prime_chassis_blueprint",
       "zh_name": "Citrine Prime 机体 蓝图",
       "en_name": "Citrine Prime Chassis Blueprint",
-      "plat_price": 7.3,
+      "plat_price": 7.1,
       "ducats": 15,
-      "volume": 710,
+      "volume": 486,
       "vaulted": false
     },
     {
@@ -1255,9 +1255,9 @@
       "slug": "citrine_prime_neuroptics_blueprint",
       "zh_name": "Citrine Prime 头部神经光元 蓝图",
       "en_name": "Citrine Prime Neuroptics Blueprint",
-      "plat_price": 29.8,
+      "plat_price": 28.7,
       "ducats": 100,
-      "volume": 424,
+      "volume": 559,
       "vaulted": false
     },
     {
@@ -1265,9 +1265,9 @@
       "slug": "citrine_prime_systems_blueprint",
       "zh_name": "Citrine Prime 系统 蓝图",
       "en_name": "Citrine Prime Systems Blueprint",
-      "plat_price": 7.5,
+      "plat_price": 6.0,
       "ducats": 45,
-      "volume": 508,
+      "volume": 370,
       "vaulted": false
     },
     {
@@ -1275,9 +1275,9 @@
       "slug": "cobra_and_crane_prime_blade",
       "zh_name": "眼镜蛇 & 鹤 Prime 刀刃",
       "en_name": "Cobra & Crane Prime Blade",
-      "plat_price": 5.6,
+      "plat_price": 5.5,
       "ducats": 45,
-      "volume": 184,
+      "volume": 207,
       "vaulted": true
     },
     {
@@ -1285,9 +1285,9 @@
       "slug": "cobra_and_crane_prime_blueprint",
       "zh_name": "眼镜蛇 & 鹤 Prime 蓝图",
       "en_name": "Cobra & Crane Prime Blueprint",
-      "plat_price": 4.7,
+      "plat_price": 4.5,
       "ducats": 45,
-      "volume": 194,
+      "volume": 250,
       "vaulted": true
     },
     {
@@ -1295,9 +1295,9 @@
       "slug": "cobra_and_crane_prime_guard",
       "zh_name": "眼镜蛇 & 鹤 Prime 护手",
       "en_name": "Cobra & Crane Prime Guard",
-      "plat_price": 16.3,
+      "plat_price": 16.4,
       "ducats": 100,
-      "volume": 226,
+      "volume": 217,
       "vaulted": true
     },
     {
@@ -1307,7 +1307,7 @@
       "en_name": "Cobra & Crane Prime Hilt",
       "plat_price": 5.9,
       "ducats": 15,
-      "volume": 178,
+      "volume": 207,
       "vaulted": true
     },
     {
@@ -1315,9 +1315,9 @@
       "slug": "corinth_prime_barrel",
       "zh_name": "科林斯 Prime 枪管",
       "en_name": "Corinth Prime Barrel",
-      "plat_price": 47.5,
+      "plat_price": 43.5,
       "ducats": 100,
-      "volume": 302,
+      "volume": 223,
       "vaulted": true
     },
     {
@@ -1325,9 +1325,9 @@
       "slug": "corinth_prime_blueprint",
       "zh_name": "科林斯 Prime 蓝图",
       "en_name": "Corinth Prime Blueprint",
-      "plat_price": 5.2,
+      "plat_price": 5.1,
       "ducats": 15,
-      "volume": 152,
+      "volume": 199,
       "vaulted": true
     },
     {
@@ -1335,9 +1335,9 @@
       "slug": "corinth_prime_receiver",
       "zh_name": "科林斯 Prime 枪机",
       "en_name": "Corinth Prime Receiver",
-      "plat_price": 7.1,
+      "plat_price": 6.8,
       "ducats": 45,
-      "volume": 281,
+      "volume": 342,
       "vaulted": true
     },
     {
@@ -1345,9 +1345,9 @@
       "slug": "corinth_prime_stock",
       "zh_name": "科林斯 Prime 枪托",
       "en_name": "Corinth Prime Stock",
-      "plat_price": 18.1,
+      "plat_price": 17.0,
       "ducats": 100,
-      "volume": 223,
+      "volume": 193,
       "vaulted": true
     },
     {
@@ -1355,9 +1355,9 @@
       "slug": "corufell_prime_blueprint",
       "zh_name": "闪劫 Prime 蓝图",
       "en_name": "Corufell Prime Blueprint",
-      "plat_price": 5.1,
+      "plat_price": 4.7,
       "ducats": 15,
-      "volume": 241,
+      "volume": 313,
       "vaulted": false
     },
     {
@@ -1365,9 +1365,9 @@
       "slug": "corufell_prime_handle",
       "zh_name": "闪劫 Prime 握柄",
       "en_name": "Corufell Prime Handle",
-      "plat_price": 8.0,
+      "plat_price": 7.0,
       "ducats": 45,
-      "volume": 512,
+      "volume": 481,
       "vaulted": false
     },
     {
@@ -1375,9 +1375,9 @@
       "slug": "corufell_prime_receiver",
       "zh_name": "闪劫 Prime 枪机",
       "en_name": "Corufell Prime Receiver",
-      "plat_price": 14.4,
+      "plat_price": 13.5,
       "ducats": 100,
-      "volume": 369,
+      "volume": 346,
       "vaulted": false
     },
     {
@@ -1385,9 +1385,9 @@
       "slug": "corufell_prime_stock",
       "zh_name": "闪劫 Prime 枪托",
       "en_name": "Corufell Prime Stock",
-      "plat_price": 5.8,
+      "plat_price": 5.0,
       "ducats": 15,
-      "volume": 267,
+      "volume": 248,
       "vaulted": false
     },
     {
@@ -1395,9 +1395,9 @@
       "slug": "corvas_prime_barrel",
       "zh_name": "黑鸦 Prime 枪管",
       "en_name": "Corvas Prime Barrel",
-      "plat_price": 29.2,
+      "plat_price": 26.9,
       "ducats": 100,
-      "volume": 247,
+      "volume": 255,
       "vaulted": true
     },
     {
@@ -1405,9 +1405,9 @@
       "slug": "corvas_prime_blueprint",
       "zh_name": "黑鸦 Prime 蓝图",
       "en_name": "Corvas Prime Blueprint",
-      "plat_price": 7.4,
+      "plat_price": 7.0,
       "ducats": 45,
-      "volume": 195,
+      "volume": 311,
       "vaulted": true
     },
     {
@@ -1415,9 +1415,9 @@
       "slug": "corvas_prime_receiver",
       "zh_name": "黑鸦 Prime 枪机",
       "en_name": "Corvas Prime Receiver",
-      "plat_price": 8.8,
+      "plat_price": 8.9,
       "ducats": 15,
-      "volume": 153,
+      "volume": 216,
       "vaulted": true
     },
     {
@@ -1425,9 +1425,9 @@
       "slug": "corvas_prime_stock",
       "zh_name": "黑鸦 Prime 枪托",
       "en_name": "Corvas Prime Stock",
-      "plat_price": 6.3,
+      "plat_price": 6.5,
       "ducats": 15,
-      "volume": 272,
+      "volume": 246,
       "vaulted": true
     },
     {
@@ -1435,9 +1435,9 @@
       "slug": "daikyu_prime_blueprint",
       "zh_name": "大久和弓 Prime 蓝图",
       "en_name": "Daikyu Prime Blueprint",
-      "plat_price": 2.6,
+      "plat_price": 2.2,
       "ducats": 15,
-      "volume": 208,
+      "volume": 202,
       "vaulted": false
     },
     {
@@ -1445,9 +1445,9 @@
       "slug": "daikyu_prime_grip",
       "zh_name": "大久和弓 Prime 弓身",
       "en_name": "Daikyu Prime Grip",
-      "plat_price": 9.6,
+      "plat_price": 8.9,
       "ducats": 100,
-      "volume": 258,
+      "volume": 319,
       "vaulted": false
     },
     {
@@ -1455,9 +1455,9 @@
       "slug": "daikyu_prime_lower_limb",
       "zh_name": "大久和弓 Prime 下弓臂",
       "en_name": "Daikyu Prime Lower Limb",
-      "plat_price": 4.3,
+      "plat_price": 3.9,
       "ducats": 45,
-      "volume": 213,
+      "volume": 236,
       "vaulted": false
     },
     {
@@ -1465,9 +1465,9 @@
       "slug": "daikyu_prime_string",
       "zh_name": "大久和弓 Prime 弓弦",
       "en_name": "Daikyu Prime String",
-      "plat_price": 3.6,
+      "plat_price": 3.3,
       "ducats": 15,
-      "volume": 250,
+      "volume": 245,
       "vaulted": false
     },
     {
@@ -1475,9 +1475,9 @@
       "slug": "daikyu_prime_upper_limb",
       "zh_name": "大久和弓 Prime 上弓臂",
       "en_name": "Daikyu Prime Upper Limb",
-      "plat_price": 3.4,
+      "plat_price": 3.2,
       "ducats": 45,
-      "volume": 416,
+      "volume": 428,
       "vaulted": false
     },
     {
@@ -1485,9 +1485,9 @@
       "slug": "dakra_prime_blade",
       "zh_name": "达克拉 Prime 刀刃",
       "en_name": "Dakra Prime Blade",
-      "plat_price": 18.3,
+      "plat_price": 18.1,
       "ducats": 65,
-      "volume": 223,
+      "volume": 230,
       "vaulted": true
     },
     {
@@ -1495,9 +1495,9 @@
       "slug": "dakra_prime_blueprint",
       "zh_name": "达克拉 Prime 蓝图",
       "en_name": "Dakra Prime Blueprint",
-      "plat_price": 8.8,
+      "plat_price": 8.7,
       "ducats": 45,
-      "volume": 193,
+      "volume": 187,
       "vaulted": true
     },
     {
@@ -1505,9 +1505,9 @@
       "slug": "dakra_prime_handle",
       "zh_name": "达克拉 Prime 握柄",
       "en_name": "Dakra Prime Handle",
-      "plat_price": 9.7,
+      "plat_price": 9.5,
       "ducats": 15,
-      "volume": 228,
+      "volume": 173,
       "vaulted": true
     },
     {
@@ -1515,9 +1515,9 @@
       "slug": "destreza_prime_blade",
       "zh_name": "技巧之剑 Prime 刀刃",
       "en_name": "Destreza Prime Blade",
-      "plat_price": 64.2,
+      "plat_price": 64.4,
       "ducats": 100,
-      "volume": 294,
+      "volume": 254,
       "vaulted": true
     },
     {
@@ -1525,9 +1525,9 @@
       "slug": "destreza_prime_blueprint",
       "zh_name": "技巧之剑 Prime 蓝图",
       "en_name": "Destreza Prime Blueprint",
-      "plat_price": 8.9,
+      "plat_price": 8.4,
       "ducats": 45,
-      "volume": 308,
+      "volume": 330,
       "vaulted": true
     },
     {
@@ -1535,9 +1535,9 @@
       "slug": "destreza_prime_handle",
       "zh_name": "技巧之剑 Prime 握柄",
       "en_name": "Destreza Prime Handle",
-      "plat_price": 15.3,
+      "plat_price": 13.1,
       "ducats": 15,
-      "volume": 355,
+      "volume": 333,
       "vaulted": true
     },
     {
@@ -1545,9 +1545,9 @@
       "slug": "dethcube_prime_blueprint",
       "zh_name": "死亡魔方 Prime 蓝图",
       "en_name": "Dethcube Prime Blueprint",
-      "plat_price": 24.8,
+      "plat_price": 23.8,
       "ducats": 100,
-      "volume": 329,
+      "volume": 333,
       "vaulted": true
     },
     {
@@ -1555,9 +1555,9 @@
       "slug": "dethcube_prime_carapace",
       "zh_name": "死亡魔方 Prime 外壳",
       "en_name": "Dethcube Prime Carapace",
-      "plat_price": 5.3,
+      "plat_price": 7.0,
       "ducats": 45,
-      "volume": 422,
+      "volume": 684,
       "vaulted": true
     },
     {
@@ -1565,9 +1565,9 @@
       "slug": "dethcube_prime_cerebrum",
       "zh_name": "死亡魔方 Prime 头部",
       "en_name": "Dethcube Prime Cerebrum",
-      "plat_price": 34.2,
+      "plat_price": 35.2,
       "ducats": 65,
-      "volume": 595,
+      "volume": 511,
       "vaulted": true
     },
     {
@@ -1575,9 +1575,9 @@
       "slug": "dethcube_prime_systems",
       "zh_name": "死亡魔方 Prime 系统",
       "en_name": "Dethcube Prime Systems",
-      "plat_price": 8.3,
+      "plat_price": 8.7,
       "ducats": 15,
-      "volume": 325,
+      "volume": 399,
       "vaulted": true
     },
     {
@@ -1587,7 +1587,7 @@
       "en_name": "Dual Kamas Prime Blade",
       "plat_price": 40.0,
       "ducats": 100,
-      "volume": 516,
+      "volume": 486,
       "vaulted": true
     },
     {
@@ -1595,9 +1595,9 @@
       "slug": "dual_kamas_prime_blueprint",
       "zh_name": "双短柄战镰 Prime 蓝图",
       "en_name": "Dual Kamas Prime Blueprint",
-      "plat_price": 8.0,
+      "plat_price": 7.2,
       "ducats": 15,
-      "volume": 173,
+      "volume": 238,
       "vaulted": true
     },
     {
@@ -1607,7 +1607,7 @@
       "en_name": "Dual Kamas Prime Handle",
       "plat_price": 8.9,
       "ducats": 45,
-      "volume": 582,
+      "volume": 604,
       "vaulted": true
     },
     {
@@ -1617,7 +1617,7 @@
       "en_name": "Dual Keres Prime Blade",
       "plat_price": 9.4,
       "ducats": 15,
-      "volume": 221,
+      "volume": 264,
       "vaulted": true
     },
     {
@@ -1625,7 +1625,7 @@
       "slug": "dual_keres_prime_blueprint",
       "zh_name": "凯瑞斯双刀 Prime 蓝图",
       "en_name": "Dual Keres Prime Blueprint",
-      "plat_price": 19.1,
+      "plat_price": 17.5,
       "ducats": 100,
       "volume": 212,
       "vaulted": true
@@ -1635,9 +1635,9 @@
       "slug": "dual_keres_prime_handle",
       "zh_name": "凯瑞斯双刀 Prime 握柄",
       "en_name": "Dual Keres Prime Handle",
-      "plat_price": 10.6,
+      "plat_price": 9.6,
       "ducats": 45,
-      "volume": 215,
+      "volume": 237,
       "vaulted": true
     },
     {
@@ -1645,9 +1645,9 @@
       "slug": "dual_zoren_prime_blade",
       "zh_name": "佐伦双斧 Prime 刀刃",
       "en_name": "Dual Zoren Prime Blade",
-      "plat_price": 10.0,
+      "plat_price": 11.9,
       "ducats": 100,
-      "volume": 251,
+      "volume": 238,
       "vaulted": false
     },
     {
@@ -1655,9 +1655,9 @@
       "slug": "dual_zoren_prime_blueprint",
       "zh_name": "佐伦双斧 Prime 蓝图",
       "en_name": "Dual Zoren Prime Blueprint",
-      "plat_price": 3.4,
+      "plat_price": 3.3,
       "ducats": 45,
-      "volume": 321,
+      "volume": 379,
       "vaulted": false
     },
     {
@@ -1665,9 +1665,9 @@
       "slug": "dual_zoren_prime_handle",
       "zh_name": "佐伦双斧 Prime 握柄",
       "en_name": "Dual Zoren Prime Handle",
-      "plat_price": 3.2,
+      "plat_price": 3.6,
       "ducats": 15,
-      "volume": 347,
+      "volume": 289,
       "vaulted": false
     },
     {
@@ -1675,9 +1675,9 @@
       "slug": "ember_prime_blueprint",
       "zh_name": "Ember Prime 蓝图",
       "en_name": "Ember Prime Blueprint",
-      "plat_price": 23.9,
+      "plat_price": 22.9,
       "ducats": 100,
-      "volume": 447,
+      "volume": 399,
       "vaulted": true
     },
     {
@@ -1685,9 +1685,9 @@
       "slug": "ember_prime_chassis_blueprint",
       "zh_name": "Ember Prime 机体 蓝图",
       "en_name": "Ember Prime Chassis Blueprint",
-      "plat_price": 9.3,
+      "plat_price": 9.4,
       "ducats": 15,
-      "volume": 665,
+      "volume": 610,
       "vaulted": true
     },
     {
@@ -1695,9 +1695,9 @@
       "slug": "ember_prime_neuroptics_blueprint",
       "zh_name": "Ember Prime 头部神经光元 蓝图",
       "en_name": "Ember Prime Neuroptics Blueprint",
-      "plat_price": 9.7,
+      "plat_price": 9.8,
       "ducats": 15,
-      "volume": 482,
+      "volume": 597,
       "vaulted": true
     },
     {
@@ -1705,9 +1705,9 @@
       "slug": "ember_prime_systems_blueprint",
       "zh_name": "Ember Prime 系统 蓝图",
       "en_name": "Ember Prime Systems Blueprint",
-      "plat_price": 14.1,
+      "plat_price": 9.4,
       "ducats": 45,
-      "volume": 732,
+      "volume": 565,
       "vaulted": true
     },
     {
@@ -1715,9 +1715,9 @@
       "slug": "epitaph_prime_barrel",
       "zh_name": "葬铭 Prime 枪管",
       "en_name": "Epitaph Prime Barrel",
-      "plat_price": 4.6,
+      "plat_price": 4.7,
       "ducats": 45,
-      "volume": 426,
+      "volume": 509,
       "vaulted": true
     },
     {
@@ -1725,9 +1725,9 @@
       "slug": "epitaph_prime_blueprint",
       "zh_name": "葬铭 Prime 蓝图",
       "en_name": "Epitaph Prime Blueprint",
-      "plat_price": 5.9,
+      "plat_price": 5.7,
       "ducats": 15,
-      "volume": 193,
+      "volume": 234,
       "vaulted": true
     },
     {
@@ -1735,9 +1735,9 @@
       "slug": "epitaph_prime_receiver",
       "zh_name": "葬铭 Prime 枪机",
       "en_name": "Epitaph Prime Receiver",
-      "plat_price": 14.4,
+      "plat_price": 13.0,
       "ducats": 100,
-      "volume": 315,
+      "volume": 366,
       "vaulted": true
     },
     {
@@ -1745,9 +1745,9 @@
       "slug": "equinox_prime_blueprint",
       "zh_name": "Equinox Prime 蓝图",
       "en_name": "Equinox Prime Blueprint",
-      "plat_price": 15.0,
+      "plat_price": 15.1,
       "ducats": 45,
-      "volume": 249,
+      "volume": 248,
       "vaulted": true
     },
     {
@@ -1755,9 +1755,9 @@
       "slug": "equinox_prime_chassis_blueprint",
       "zh_name": "Equinox Prime 机体 蓝图",
       "en_name": "Equinox Prime Chassis Blueprint",
-      "plat_price": 6.9,
+      "plat_price": 6.7,
       "ducats": 15,
-      "volume": 609,
+      "volume": 553,
       "vaulted": true
     },
     {
@@ -1765,9 +1765,9 @@
       "slug": "equinox_prime_neuroptics_blueprint",
       "zh_name": "Equinox Prime 头部神经光元 蓝图",
       "en_name": "Equinox Prime Neuroptics Blueprint",
-      "plat_price": 8.2,
+      "plat_price": 8.0,
       "ducats": 45,
-      "volume": 462,
+      "volume": 514,
       "vaulted": true
     },
     {
@@ -1775,9 +1775,9 @@
       "slug": "equinox_prime_systems_blueprint",
       "zh_name": "Equinox Prime 系统 蓝图",
       "en_name": "Equinox Prime Systems Blueprint",
-      "plat_price": 34.8,
+      "plat_price": 32.4,
       "ducats": 100,
-      "volume": 277,
+      "volume": 226,
       "vaulted": true
     },
     {
@@ -1785,9 +1785,9 @@
       "slug": "euphona_prime_barrel",
       "zh_name": "悦音 Prime 枪管",
       "en_name": "Euphona Prime Barrel",
-      "plat_price": 6.0,
+      "plat_price": 5.9,
       "ducats": 45,
-      "volume": 348,
+      "volume": 426,
       "vaulted": true
     },
     {
@@ -1797,7 +1797,7 @@
       "en_name": "Euphona Prime Blueprint",
       "plat_price": 4.5,
       "ducats": 15,
-      "volume": 277,
+      "volume": 295,
       "vaulted": true
     },
     {
@@ -1805,9 +1805,9 @@
       "slug": "euphona_prime_receiver",
       "zh_name": "悦音 Prime 枪机",
       "en_name": "Euphona Prime Receiver",
-      "plat_price": 40.7,
+      "plat_price": 39.9,
       "ducats": 100,
-      "volume": 398,
+      "volume": 446,
       "vaulted": true
     },
     {
@@ -1815,9 +1815,9 @@
       "slug": "fang_prime_blade",
       "zh_name": "狼牙 Prime 刀刃",
       "en_name": "Fang Prime Blade",
-      "plat_price": 3.6,
+      "plat_price": 3.3,
       "ducats": 15,
-      "volume": 220,
+      "volume": 265,
       "vaulted": false
     },
     {
@@ -1825,9 +1825,9 @@
       "slug": "fang_prime_blueprint",
       "zh_name": "狼牙 Prime 蓝图",
       "en_name": "Fang Prime Blueprint",
-      "plat_price": 2.2,
+      "plat_price": 2.0,
       "ducats": 15,
-      "volume": 201,
+      "volume": 221,
       "vaulted": false
     },
     {
@@ -1835,9 +1835,9 @@
       "slug": "fang_prime_handle",
       "zh_name": "狼牙 Prime 握柄",
       "en_name": "Fang Prime Handle",
-      "plat_price": 3.1,
+      "plat_price": 2.4,
       "ducats": 25,
-      "volume": 378,
+      "volume": 294,
       "vaulted": false
     },
     {
@@ -1845,9 +1845,9 @@
       "slug": "fragor_prime_blueprint",
       "zh_name": "重击巨锤 Prime 蓝图",
       "en_name": "Fragor Prime Blueprint",
-      "plat_price": 13.5,
+      "plat_price": 12.4,
       "ducats": 65,
-      "volume": 216,
+      "volume": 188,
       "vaulted": true
     },
     {
@@ -1855,9 +1855,9 @@
       "slug": "fragor_prime_handle",
       "zh_name": "重击巨锤 Prime 握柄",
       "en_name": "Fragor Prime Handle",
-      "plat_price": 14.1,
+      "plat_price": 13.9,
       "ducats": 65,
-      "volume": 226,
+      "volume": 212,
       "vaulted": true
     },
     {
@@ -1865,9 +1865,9 @@
       "slug": "fragor_prime_head",
       "zh_name": "重击巨锤 Prime 锤头",
       "en_name": "Fragor Prime Head",
-      "plat_price": 10.0,
+      "plat_price": 9.9,
       "ducats": 15,
-      "volume": 268,
+      "volume": 271,
       "vaulted": true
     },
     {
@@ -1875,9 +1875,9 @@
       "slug": "frost_prime_blueprint",
       "zh_name": "Frost Prime 蓝图",
       "en_name": "Frost Prime Blueprint",
-      "plat_price": 39.4,
+      "plat_price": 38.8,
       "ducats": 100,
-      "volume": 381,
+      "volume": 337,
       "vaulted": true
     },
     {
@@ -1885,9 +1885,9 @@
       "slug": "frost_prime_chassis_blueprint",
       "zh_name": "Frost Prime 机体 蓝图",
       "en_name": "Frost Prime Chassis Blueprint",
-      "plat_price": 16.6,
+      "plat_price": 15.0,
       "ducats": 15,
-      "volume": 475,
+      "volume": 549,
       "vaulted": true
     },
     {
@@ -1895,9 +1895,9 @@
       "slug": "frost_prime_neuroptics_blueprint",
       "zh_name": "Frost Prime 头部神经光元 蓝图",
       "en_name": "Frost Prime Neuroptics Blueprint",
-      "plat_price": 13.1,
+      "plat_price": 9.5,
       "ducats": 15,
-      "volume": 560,
+      "volume": 465,
       "vaulted": true
     },
     {
@@ -1905,9 +1905,9 @@
       "slug": "frost_prime_systems_blueprint",
       "zh_name": "Frost Prime 系统 蓝图",
       "en_name": "Frost Prime Systems Blueprint",
-      "plat_price": 13.3,
+      "plat_price": 13.0,
       "ducats": 45,
-      "volume": 546,
+      "volume": 510,
       "vaulted": true
     },
     {
@@ -1915,9 +1915,9 @@
       "slug": "fulmin_prime_barrel",
       "zh_name": "雷霆 Prime 枪管",
       "en_name": "Fulmin Prime Barrel",
-      "plat_price": 7.1,
+      "plat_price": 5.6,
       "ducats": 15,
-      "volume": 245,
+      "volume": 243,
       "vaulted": true
     },
     {
@@ -1925,9 +1925,9 @@
       "slug": "fulmin_prime_blueprint",
       "zh_name": "雷霆 Prime 蓝图",
       "en_name": "Fulmin Prime Blueprint",
-      "plat_price": 5.2,
+      "plat_price": 5.3,
       "ducats": 45,
-      "volume": 243,
+      "volume": 242,
       "vaulted": true
     },
     {
@@ -1935,9 +1935,9 @@
       "slug": "fulmin_prime_receiver",
       "zh_name": "雷霆 Prime 枪机",
       "en_name": "Fulmin Prime Receiver",
-      "plat_price": 28.6,
+      "plat_price": 28.9,
       "ducats": 100,
-      "volume": 236,
+      "volume": 202,
       "vaulted": true
     },
     {
@@ -1945,9 +1945,9 @@
       "slug": "fulmin_prime_stock",
       "zh_name": "雷霆 Prime 枪托",
       "en_name": "Fulmin Prime Stock",
-      "plat_price": 7.4,
+      "plat_price": 6.9,
       "ducats": 45,
-      "volume": 286,
+      "volume": 356,
       "vaulted": true
     },
     {
@@ -1955,9 +1955,9 @@
       "slug": "galatine_prime_blade",
       "zh_name": "迦伦提恩 Prime 刀刃",
       "en_name": "Galatine Prime Blade",
-      "plat_price": 7.3,
+      "plat_price": 7.2,
       "ducats": 15,
-      "volume": 234,
+      "volume": 282,
       "vaulted": true
     },
     {
@@ -1965,9 +1965,9 @@
       "slug": "galatine_prime_blueprint",
       "zh_name": "迦伦提恩 Prime 蓝图",
       "en_name": "Galatine Prime Blueprint",
-      "plat_price": 39.9,
+      "plat_price": 41.3,
       "ducats": 100,
-      "volume": 128,
+      "volume": 110,
       "vaulted": true
     },
     {
@@ -1975,9 +1975,9 @@
       "slug": "galatine_prime_handle",
       "zh_name": "迦伦提恩 Prime 握柄",
       "en_name": "Galatine Prime Handle",
-      "plat_price": 7.9,
+      "plat_price": 7.4,
       "ducats": 45,
-      "volume": 264,
+      "volume": 314,
       "vaulted": true
     },
     {
@@ -1985,9 +1985,9 @@
       "slug": "gara_prime_blueprint",
       "zh_name": "Gara Prime 蓝图",
       "en_name": "Gara Prime Blueprint",
-      "plat_price": 34.5,
+      "plat_price": 31.8,
       "ducats": 100,
-      "volume": 1225,
+      "volume": 822,
       "vaulted": true
     },
     {
@@ -1995,9 +1995,9 @@
       "slug": "gara_prime_chassis_blueprint",
       "zh_name": "Gara Prime 机体 蓝图",
       "en_name": "Gara Prime Chassis Blueprint",
-      "plat_price": 17.3,
+      "plat_price": 16.6,
       "ducats": 45,
-      "volume": 456,
+      "volume": 440,
       "vaulted": true
     },
     {
@@ -2005,9 +2005,9 @@
       "slug": "gara_prime_neuroptics_blueprint",
       "zh_name": "Gara Prime 头部神经光元 蓝图",
       "en_name": "Gara Prime Neuroptics Blueprint",
-      "plat_price": 8.1,
+      "plat_price": 7.6,
       "ducats": 45,
-      "volume": 628,
+      "volume": 645,
       "vaulted": true
     },
     {
@@ -2015,9 +2015,9 @@
       "slug": "gara_prime_systems_blueprint",
       "zh_name": "Gara Prime 系统 蓝图",
       "en_name": "Gara Prime Systems Blueprint",
-      "plat_price": 9.0,
+      "plat_price": 7.7,
       "ducats": 15,
-      "volume": 324,
+      "volume": 445,
       "vaulted": true
     },
     {
@@ -2025,9 +2025,9 @@
       "slug": "garuda_prime_blueprint",
       "zh_name": "Garuda Prime 蓝图",
       "en_name": "Garuda Prime Blueprint",
-      "plat_price": 5.1,
+      "plat_price": 5.0,
       "ducats": 15,
-      "volume": 359,
+      "volume": 364,
       "vaulted": true
     },
     {
@@ -2035,9 +2035,9 @@
       "slug": "garuda_prime_chassis_blueprint",
       "zh_name": "Garuda Prime 机体 蓝图",
       "en_name": "Garuda Prime Chassis Blueprint",
-      "plat_price": 8.6,
+      "plat_price": 8.3,
       "ducats": 45,
-      "volume": 492,
+      "volume": 528,
       "vaulted": true
     },
     {
@@ -2045,9 +2045,9 @@
       "slug": "garuda_prime_neuroptics_blueprint",
       "zh_name": "Garuda Prime 头部神经光元 蓝图",
       "en_name": "Garuda Prime Neuroptics Blueprint",
-      "plat_price": 28.9,
+      "plat_price": 28.1,
       "ducats": 100,
-      "volume": 317,
+      "volume": 372,
       "vaulted": true
     },
     {
@@ -2055,9 +2055,9 @@
       "slug": "garuda_prime_systems_blueprint",
       "zh_name": "Garuda Prime 系统 蓝图",
       "en_name": "Garuda Prime Systems Blueprint",
-      "plat_price": 36.9,
+      "plat_price": 35.9,
       "ducats": 65,
-      "volume": 1237,
+      "volume": 1136,
       "vaulted": true
     },
     {
@@ -2065,9 +2065,9 @@
       "slug": "gauss_prime_blueprint",
       "zh_name": "Gauss Prime 蓝图",
       "en_name": "Gauss Prime Blueprint",
-      "plat_price": 6.6,
+      "plat_price": 6.2,
       "ducats": 25,
-      "volume": 917,
+      "volume": 954,
       "vaulted": true
     },
     {
@@ -2075,9 +2075,9 @@
       "slug": "gauss_prime_chassis_blueprint",
       "zh_name": "Gauss Prime 机体 蓝图",
       "en_name": "Gauss Prime Chassis Blueprint",
-      "plat_price": 5.8,
+      "plat_price": 5.7,
       "ducats": 15,
-      "volume": 382,
+      "volume": 406,
       "vaulted": true
     },
     {
@@ -2087,7 +2087,7 @@
       "en_name": "Gauss Prime Neuroptics Blueprint",
       "plat_price": 9.7,
       "ducats": 45,
-      "volume": 521,
+      "volume": 561,
       "vaulted": true
     },
     {
@@ -2095,9 +2095,9 @@
       "slug": "gauss_prime_systems_blueprint",
       "zh_name": "Gauss Prime 系统 蓝图",
       "en_name": "Gauss Prime Systems Blueprint",
-      "plat_price": 28.9,
+      "plat_price": 28.7,
       "ducats": 100,
-      "volume": 365,
+      "volume": 433,
       "vaulted": true
     },
     {
@@ -2105,9 +2105,9 @@
       "slug": "glaive_prime_blade",
       "zh_name": "战刃 Prime 刀刃",
       "en_name": "Glaive Prime Blade",
-      "plat_price": 19.0,
+      "plat_price": 19.1,
       "ducats": 45,
-      "volume": 446,
+      "volume": 543,
       "vaulted": true
     },
     {
@@ -2115,9 +2115,9 @@
       "slug": "glaive_prime_blueprint",
       "zh_name": "战刃 Prime 蓝图",
       "en_name": "Glaive Prime Blueprint",
-      "plat_price": 19.8,
+      "plat_price": 18.4,
       "ducats": 100,
-      "volume": 472,
+      "volume": 453,
       "vaulted": true
     },
     {
@@ -2125,9 +2125,9 @@
       "slug": "glaive_prime_disc",
       "zh_name": "战刃 Prime 圆盘",
       "en_name": "Glaive Prime Disc",
-      "plat_price": 9.5,
+      "plat_price": 9.3,
       "ducats": 45,
-      "volume": 528,
+      "volume": 479,
       "vaulted": true
     },
     {
@@ -2135,9 +2135,9 @@
       "slug": "gram_prime_blade",
       "zh_name": "格拉姆 Prime 刀刃",
       "en_name": "Gram Prime Blade",
-      "plat_price": 6.5,
+      "plat_price": 5.2,
       "ducats": 15,
-      "volume": 228,
+      "volume": 226,
       "vaulted": true
     },
     {
@@ -2145,9 +2145,9 @@
       "slug": "gram_prime_blueprint",
       "zh_name": "格拉姆 Prime 蓝图",
       "en_name": "Gram Prime Blueprint",
-      "plat_price": 8.5,
+      "plat_price": 8.8,
       "ducats": 45,
-      "volume": 168,
+      "volume": 170,
       "vaulted": true
     },
     {
@@ -2155,9 +2155,9 @@
       "slug": "gram_prime_handle",
       "zh_name": "格拉姆 Prime 握柄",
       "en_name": "Gram Prime Handle",
-      "plat_price": 26.1,
+      "plat_price": 25.7,
       "ducats": 100,
-      "volume": 196,
+      "volume": 228,
       "vaulted": true
     },
     {
@@ -2165,9 +2165,9 @@
       "slug": "grendel_prime_blueprint",
       "zh_name": "Grendel Prime 蓝图",
       "en_name": "Grendel Prime Blueprint",
-      "plat_price": 16.3,
+      "plat_price": 15.6,
       "ducats": 100,
-      "volume": 407,
+      "volume": 439,
       "vaulted": true
     },
     {
@@ -2175,9 +2175,9 @@
       "slug": "grendel_prime_chassis_blueprint",
       "zh_name": "Grendel Prime 机体 蓝图",
       "en_name": "Grendel Prime Chassis Blueprint",
-      "plat_price": 5.4,
+      "plat_price": 5.2,
       "ducats": 45,
-      "volume": 340,
+      "volume": 378,
       "vaulted": true
     },
     {
@@ -2185,9 +2185,9 @@
       "slug": "grendel_prime_neuroptics_blueprint",
       "zh_name": "Grendel Prime 头部神经光元 蓝图",
       "en_name": "Grendel Prime Neuroptics Blueprint",
-      "plat_price": 7.9,
+      "plat_price": 7.6,
       "ducats": 15,
-      "volume": 293,
+      "volume": 382,
       "vaulted": true
     },
     {
@@ -2195,9 +2195,9 @@
       "slug": "grendel_prime_systems_blueprint",
       "zh_name": "Grendel Prime 系统 蓝图",
       "en_name": "Grendel Prime Systems Blueprint",
-      "plat_price": 35.3,
+      "plat_price": 36.3,
       "ducats": 65,
-      "volume": 825,
+      "volume": 770,
       "vaulted": true
     },
     {
@@ -2205,9 +2205,9 @@
       "slug": "guandao_prime_blade",
       "zh_name": "关刀 Prime 刀刃",
       "en_name": "Guandao Prime Blade",
-      "plat_price": 9.5,
+      "plat_price": 9.3,
       "ducats": 15,
-      "volume": 254,
+      "volume": 241,
       "vaulted": true
     },
     {
@@ -2215,9 +2215,9 @@
       "slug": "guandao_prime_blueprint",
       "zh_name": "关刀 Prime 蓝图",
       "en_name": "Guandao Prime Blueprint",
-      "plat_price": 6.8,
+      "plat_price": 6.1,
       "ducats": 45,
-      "volume": 245,
+      "volume": 242,
       "vaulted": true
     },
     {
@@ -2225,9 +2225,9 @@
       "slug": "guandao_prime_handle",
       "zh_name": "关刀 Prime 握柄",
       "en_name": "Guandao Prime Handle",
-      "plat_price": 25.8,
+      "plat_price": 24.6,
       "ducats": 100,
-      "volume": 182,
+      "volume": 191,
       "vaulted": true
     },
     {
@@ -2237,7 +2237,7 @@
       "en_name": "Gunsen Prime Blade",
       "plat_price": 20.2,
       "ducats": 100,
-      "volume": 273,
+      "volume": 278,
       "vaulted": true
     },
     {
@@ -2245,9 +2245,9 @@
       "slug": "gunsen_prime_blueprint",
       "zh_name": "军扇 Prime 蓝图",
       "en_name": "Gunsen Prime Blueprint",
-      "plat_price": 4.4,
+      "plat_price": 4.7,
       "ducats": 15,
-      "volume": 105,
+      "volume": 129,
       "vaulted": true
     },
     {
@@ -2255,9 +2255,9 @@
       "slug": "gunsen_prime_handle",
       "zh_name": "军扇 Prime 握柄",
       "en_name": "Gunsen Prime Handle",
-      "plat_price": 8.3,
+      "plat_price": 7.4,
       "ducats": 45,
-      "volume": 265,
+      "volume": 254,
       "vaulted": true
     },
     {
@@ -2265,9 +2265,9 @@
       "slug": "gyre_prime_blueprint",
       "zh_name": "Gyre Prime 蓝图",
       "en_name": "Gyre Prime Blueprint",
-      "plat_price": 6.8,
+      "plat_price": 6.0,
       "ducats": 45,
-      "volume": 353,
+      "volume": 306,
       "vaulted": false
     },
     {
@@ -2277,7 +2277,7 @@
       "en_name": "Gyre Prime Chassis Blueprint",
       "plat_price": 4.5,
       "ducats": 45,
-      "volume": 356,
+      "volume": 421,
       "vaulted": false
     },
     {
@@ -2285,9 +2285,9 @@
       "slug": "gyre_prime_neuroptics_blueprint",
       "zh_name": "Gyre Prime 头部神经光元 蓝图",
       "en_name": "Gyre Prime Neuroptics Blueprint",
-      "plat_price": 9.8,
+      "plat_price": 9.6,
       "ducats": 100,
-      "volume": 304,
+      "volume": 323,
       "vaulted": false
     },
     {
@@ -2295,9 +2295,9 @@
       "slug": "gyre_prime_systems_blueprint",
       "zh_name": "Gyre Prime 系统 蓝图",
       "en_name": "Gyre Prime Systems Blueprint",
-      "plat_price": 3.6,
+      "plat_price": 3.3,
       "ducats": 15,
-      "volume": 487,
+      "volume": 524,
       "vaulted": false
     },
     {
@@ -2305,9 +2305,9 @@
       "slug": "harrow_prime_blueprint",
       "zh_name": "Harrow Prime 蓝图",
       "en_name": "Harrow Prime Blueprint",
-      "plat_price": 7.6,
+      "plat_price": 7.2,
       "ducats": 45,
-      "volume": 522,
+      "volume": 586,
       "vaulted": true
     },
     {
@@ -2315,9 +2315,9 @@
       "slug": "harrow_prime_chassis_blueprint",
       "zh_name": "Harrow Prime 机体 蓝图",
       "en_name": "Harrow Prime Chassis Blueprint",
-      "plat_price": 11.9,
+      "plat_price": 10.1,
       "ducats": 15,
-      "volume": 277,
+      "volume": 198,
       "vaulted": true
     },
     {
@@ -2325,9 +2325,9 @@
       "slug": "harrow_prime_neuroptics_blueprint",
       "zh_name": "Harrow Prime 头部神经光元 蓝图",
       "en_name": "Harrow Prime Neuroptics Blueprint",
-      "plat_price": 8.7,
+      "plat_price": 8.8,
       "ducats": 45,
-      "volume": 492,
+      "volume": 461,
       "vaulted": true
     },
     {
@@ -2335,9 +2335,9 @@
       "slug": "harrow_prime_systems_blueprint",
       "zh_name": "Harrow Prime 系统 蓝图",
       "en_name": "Harrow Prime Systems Blueprint",
-      "plat_price": 34.4,
+      "plat_price": 35.5,
       "ducats": 100,
-      "volume": 307,
+      "volume": 318,
       "vaulted": true
     },
     {
@@ -2345,9 +2345,9 @@
       "slug": "helios_prime_blueprint",
       "zh_name": "赫利俄斯 Prime 蓝图",
       "en_name": "Helios Prime Blueprint",
-      "plat_price": 7.2,
+      "plat_price": 7.1,
       "ducats": 45,
-      "volume": 376,
+      "volume": 344,
       "vaulted": true
     },
     {
@@ -2355,9 +2355,9 @@
       "slug": "helios_prime_carapace",
       "zh_name": "赫利俄斯 Prime 外壳",
       "en_name": "Helios Prime Carapace",
-      "plat_price": 5.9,
+      "plat_price": 6.0,
       "ducats": 15,
-      "volume": 468,
+      "volume": 526,
       "vaulted": true
     },
     {
@@ -2365,9 +2365,9 @@
       "slug": "helios_prime_cerebrum",
       "zh_name": "赫利俄斯 Prime 头部",
       "en_name": "Helios Prime Cerebrum",
-      "plat_price": 30.5,
+      "plat_price": 31.2,
       "ducats": 100,
-      "volume": 286,
+      "volume": 347,
       "vaulted": true
     },
     {
@@ -2375,9 +2375,9 @@
       "slug": "helios_prime_systems",
       "zh_name": "赫利俄斯 Prime 系统",
       "en_name": "Helios Prime Systems",
-      "plat_price": 10.4,
+      "plat_price": 10.1,
       "ducats": 45,
-      "volume": 380,
+      "volume": 337,
       "vaulted": true
     },
     {
@@ -2385,9 +2385,9 @@
       "slug": "hikou_prime_blueprint",
       "zh_name": "飞扬 Prime 蓝图",
       "en_name": "Hikou Prime Blueprint",
-      "plat_price": 6.5,
+      "plat_price": 5.7,
       "ducats": 15,
-      "volume": 190,
+      "volume": 135,
       "vaulted": false
     },
     {
@@ -2395,9 +2395,9 @@
       "slug": "hikou_prime_pouch",
       "zh_name": "飞扬 Prime 镖袋",
       "en_name": "Hikou Prime Pouch",
-      "plat_price": 13.6,
+      "plat_price": 11.0,
       "ducats": 15,
-      "volume": 212,
+      "volume": 184,
       "vaulted": false
     },
     {
@@ -2405,9 +2405,9 @@
       "slug": "hikou_prime_stars",
       "zh_name": "飞扬 Prime 星镖",
       "en_name": "Hikou Prime Stars",
-      "plat_price": 9.8,
+      "plat_price": 9.4,
       "ducats": 15,
-      "volume": 247,
+      "volume": 222,
       "vaulted": false
     },
     {
@@ -2417,7 +2417,7 @@
       "en_name": "Hildryn Prime Blueprint",
       "plat_price": 37.5,
       "ducats": 100,
-      "volume": 1120,
+      "volume": 1062,
       "vaulted": true
     },
     {
@@ -2425,9 +2425,9 @@
       "slug": "hildryn_prime_chassis_blueprint",
       "zh_name": "Hildryn Prime 机体 蓝图",
       "en_name": "Hildryn Prime Chassis Blueprint",
-      "plat_price": 10.1,
+      "plat_price": 9.9,
       "ducats": 45,
-      "volume": 353,
+      "volume": 400,
       "vaulted": true
     },
     {
@@ -2437,7 +2437,7 @@
       "en_name": "Hildryn Prime Neuroptics Blueprint",
       "plat_price": 8.9,
       "ducats": 45,
-      "volume": 546,
+      "volume": 513,
       "vaulted": true
     },
     {
@@ -2445,9 +2445,9 @@
       "slug": "hildryn_prime_systems_blueprint",
       "zh_name": "Hildryn Prime 系统 蓝图",
       "en_name": "Hildryn Prime Systems Blueprint",
-      "plat_price": 4.8,
+      "plat_price": 4.6,
       "ducats": 15,
-      "volume": 646,
+      "volume": 702,
       "vaulted": true
     },
     {
@@ -2455,9 +2455,9 @@
       "slug": "hydroid_prime_blueprint",
       "zh_name": "Hydroid Prime 蓝图",
       "en_name": "Hydroid Prime Blueprint",
-      "plat_price": 15.5,
+      "plat_price": 14.8,
       "ducats": 45,
-      "volume": 293,
+      "volume": 391,
       "vaulted": true
     },
     {
@@ -2465,9 +2465,9 @@
       "slug": "hydroid_prime_chassis_blueprint",
       "zh_name": "Hydroid Prime 机体 蓝图",
       "en_name": "Hydroid Prime Chassis Blueprint",
-      "plat_price": 9.3,
+      "plat_price": 9.4,
       "ducats": 15,
-      "volume": 315,
+      "volume": 374,
       "vaulted": true
     },
     {
@@ -2475,9 +2475,9 @@
       "slug": "hydroid_prime_neuroptics_blueprint",
       "zh_name": "Hydroid Prime 头部神经光元 蓝图",
       "en_name": "Hydroid Prime Neuroptics Blueprint",
-      "plat_price": 15.3,
+      "plat_price": 14.5,
       "ducats": 45,
-      "volume": 365,
+      "volume": 394,
       "vaulted": true
     },
     {
@@ -2485,9 +2485,9 @@
       "slug": "hydroid_prime_systems_blueprint",
       "zh_name": "Hydroid Prime 系统 蓝图",
       "en_name": "Hydroid Prime Systems Blueprint",
-      "plat_price": 34.6,
+      "plat_price": 26.7,
       "ducats": 100,
-      "volume": 710,
+      "volume": 562,
       "vaulted": true
     },
     {
@@ -2495,9 +2495,9 @@
       "slug": "hystrix_prime_barrel",
       "zh_name": "豪猪 Prime 枪管",
       "en_name": "Hystrix Prime Barrel",
-      "plat_price": 7.3,
+      "plat_price": 7.1,
       "ducats": 15,
-      "volume": 230,
+      "volume": 243,
       "vaulted": true
     },
     {
@@ -2505,9 +2505,9 @@
       "slug": "hystrix_prime_blueprint",
       "zh_name": "豪猪 Prime 蓝图",
       "en_name": "Hystrix Prime Blueprint",
-      "plat_price": 7.5,
+      "plat_price": 6.9,
       "ducats": 45,
-      "volume": 228,
+      "volume": 240,
       "vaulted": true
     },
     {
@@ -2515,9 +2515,9 @@
       "slug": "hystrix_prime_receiver",
       "zh_name": "豪猪 Prime 枪机",
       "en_name": "Hystrix Prime Receiver",
-      "plat_price": 23.8,
+      "plat_price": 20.4,
       "ducats": 100,
-      "volume": 192,
+      "volume": 182,
       "vaulted": true
     },
     {
@@ -2525,9 +2525,9 @@
       "slug": "inaros_prime_blueprint",
       "zh_name": "Inaros Prime 蓝图",
       "en_name": "Inaros Prime Blueprint",
-      "plat_price": 9.4,
+      "plat_price": 9.3,
       "ducats": 45,
-      "volume": 334,
+      "volume": 344,
       "vaulted": true
     },
     {
@@ -2535,9 +2535,9 @@
       "slug": "inaros_prime_chassis_blueprint",
       "zh_name": "Inaros Prime 机体 蓝图",
       "en_name": "Inaros Prime Chassis Blueprint",
-      "plat_price": 5.7,
+      "plat_price": 5.3,
       "ducats": 45,
-      "volume": 474,
+      "volume": 440,
       "vaulted": true
     },
     {
@@ -2545,9 +2545,9 @@
       "slug": "inaros_prime_neuroptics_blueprint",
       "zh_name": "Inaros Prime 头部神经光元 蓝图",
       "en_name": "Inaros Prime Neuroptics Blueprint",
-      "plat_price": 42.8,
+      "plat_price": 40.5,
       "ducats": 100,
-      "volume": 278,
+      "volume": 255,
       "vaulted": true
     },
     {
@@ -2555,9 +2555,9 @@
       "slug": "inaros_prime_systems_blueprint",
       "zh_name": "Inaros Prime 系统 蓝图",
       "en_name": "Inaros Prime Systems Blueprint",
-      "plat_price": 9.1,
+      "plat_price": 9.0,
       "ducats": 15,
-      "volume": 430,
+      "volume": 452,
       "vaulted": true
     },
     {
@@ -2565,9 +2565,9 @@
       "slug": "ivara_prime_blueprint",
       "zh_name": "Ivara Prime 蓝图",
       "en_name": "Ivara Prime Blueprint",
-      "plat_price": 9.6,
+      "plat_price": 8.9,
       "ducats": 45,
-      "volume": 367,
+      "volume": 419,
       "vaulted": true
     },
     {
@@ -2575,9 +2575,9 @@
       "slug": "ivara_prime_chassis_blueprint",
       "zh_name": "Ivara Prime 机体 蓝图",
       "en_name": "Ivara Prime Chassis Blueprint",
-      "plat_price": 19.8,
+      "plat_price": 18.3,
       "ducats": 100,
-      "volume": 1367,
+      "volume": 11413,
       "vaulted": true
     },
     {
@@ -2585,9 +2585,9 @@
       "slug": "ivara_prime_neuroptics_blueprint",
       "zh_name": "Ivara Prime 头部神经光元 蓝图",
       "en_name": "Ivara Prime Neuroptics Blueprint",
-      "plat_price": 8.8,
+      "plat_price": 7.7,
       "ducats": 15,
-      "volume": 292,
+      "volume": 386,
       "vaulted": true
     },
     {
@@ -2595,9 +2595,9 @@
       "slug": "ivara_prime_systems_blueprint",
       "zh_name": "Ivara Prime 系统 蓝图",
       "en_name": "Ivara Prime Systems Blueprint",
-      "plat_price": 9.8,
+      "plat_price": 9.7,
       "ducats": 45,
-      "volume": 283,
+      "volume": 317,
       "vaulted": true
     },
     {
@@ -2605,9 +2605,9 @@
       "slug": "karyst_prime_blade",
       "zh_name": "凯洛斯特 Prime 刀刃",
       "en_name": "Karyst Prime Blade",
-      "plat_price": 29.1,
+      "plat_price": 28.7,
       "ducats": 100,
-      "volume": 173,
+      "volume": 181,
       "vaulted": true
     },
     {
@@ -2615,9 +2615,9 @@
       "slug": "karyst_prime_blueprint",
       "zh_name": "凯洛斯特 Prime 蓝图",
       "en_name": "Karyst Prime Blueprint",
-      "plat_price": 7.8,
+      "plat_price": 7.4,
       "ducats": 15,
-      "volume": 183,
+      "volume": 196,
       "vaulted": true
     },
     {
@@ -2625,9 +2625,9 @@
       "slug": "karyst_prime_handle",
       "zh_name": "凯洛斯特 Prime 握柄",
       "en_name": "Karyst Prime Handle",
-      "plat_price": 5.8,
+      "plat_price": 5.0,
       "ducats": 45,
-      "volume": 228,
+      "volume": 200,
       "vaulted": true
     },
     {
@@ -2635,9 +2635,9 @@
       "slug": "kavasa_prime_band",
       "zh_name": "喀婆萨 Prime 项圈带",
       "en_name": "Kavasa Prime Band",
-      "plat_price": 8.7,
+      "plat_price": 7.9,
       "ducats": 45,
-      "volume": 154,
+      "volume": 210,
       "vaulted": true
     },
     {
@@ -2645,9 +2645,9 @@
       "slug": "kavasa_prime_buckle",
       "zh_name": "喀婆萨 Prime 项圈扣",
       "en_name": "Kavasa Prime Buckle",
-      "plat_price": 23.6,
+      "plat_price": 22.6,
       "ducats": 65,
-      "volume": 87,
+      "volume": 77,
       "vaulted": true
     },
     {
@@ -2655,9 +2655,9 @@
       "slug": "kavasa_prime_kubrow_collar_blueprint",
       "zh_name": "喀婆萨 Prime 库狛项圈 蓝图",
       "en_name": "Kavasa Prime Kubrow Collar Blueprint",
-      "plat_price": 8.8,
+      "plat_price": 7.9,
       "ducats": 45,
-      "volume": 105,
+      "volume": 148,
       "vaulted": true
     },
     {
@@ -2665,9 +2665,9 @@
       "slug": "kestrel_prime_blade",
       "zh_name": "红隼 Prime 刀刃",
       "en_name": "Kestrel Prime Blade",
-      "plat_price": 4.3,
+      "plat_price": 4.1,
       "ducats": 15,
-      "volume": 250,
+      "volume": 298,
       "vaulted": false
     },
     {
@@ -2675,9 +2675,9 @@
       "slug": "kestrel_prime_blueprint",
       "zh_name": "红隼 Prime 蓝图",
       "en_name": "Kestrel Prime Blueprint",
-      "plat_price": 4.0,
+      "plat_price": 3.9,
       "ducats": 45,
-      "volume": 210,
+      "volume": 248,
       "vaulted": false
     },
     {
@@ -2685,9 +2685,9 @@
       "slug": "kestrel_prime_grip",
       "zh_name": "红隼 Prime 握把",
       "en_name": "Kestrel Prime Grip",
-      "plat_price": 9.6,
+      "plat_price": 8.9,
       "ducats": 100,
-      "volume": 231,
+      "volume": 264,
       "vaulted": false
     },
     {
@@ -2695,9 +2695,9 @@
       "slug": "khora_prime_blueprint",
       "zh_name": "Khora Prime 蓝图",
       "en_name": "Khora Prime Blueprint",
-      "plat_price": 29.6,
+      "plat_price": 29.5,
       "ducats": 65,
-      "volume": 433,
+      "volume": 482,
       "vaulted": true
     },
     {
@@ -2705,9 +2705,9 @@
       "slug": "khora_prime_chassis_blueprint",
       "zh_name": "Khora Prime 机体 蓝图",
       "en_name": "Khora Prime Chassis Blueprint",
-      "plat_price": 8.7,
+      "plat_price": 8.4,
       "ducats": 45,
-      "volume": 620,
+      "volume": 654,
       "vaulted": true
     },
     {
@@ -2715,9 +2715,9 @@
       "slug": "khora_prime_neuroptics_blueprint",
       "zh_name": "Khora Prime 头部神经光元 蓝图",
       "en_name": "Khora Prime Neuroptics Blueprint",
-      "plat_price": 29.6,
+      "plat_price": 29.2,
       "ducats": 100,
-      "volume": 982,
+      "volume": 1006,
       "vaulted": true
     },
     {
@@ -2725,9 +2725,9 @@
       "slug": "khora_prime_systems_blueprint",
       "zh_name": "Khora Prime 系统 蓝图",
       "en_name": "Khora Prime Systems Blueprint",
-      "plat_price": 8.3,
+      "plat_price": 7.8,
       "ducats": 15,
-      "volume": 485,
+      "volume": 562,
       "vaulted": true
     },
     {
@@ -2735,9 +2735,9 @@
       "slug": "knell_prime_barrel",
       "zh_name": "丧钟 Prime 枪管",
       "en_name": "Knell Prime Barrel",
-      "plat_price": 34.6,
+      "plat_price": 33.5,
       "ducats": 100,
-      "volume": 246,
+      "volume": 212,
       "vaulted": true
     },
     {
@@ -2745,9 +2745,9 @@
       "slug": "knell_prime_blueprint",
       "zh_name": "丧钟 Prime 蓝图",
       "en_name": "Knell Prime Blueprint",
-      "plat_price": 5.0,
+      "plat_price": 5.7,
       "ducats": 15,
-      "volume": 134,
+      "volume": 205,
       "vaulted": true
     },
     {
@@ -2755,9 +2755,9 @@
       "slug": "knell_prime_receiver",
       "zh_name": "丧钟 Prime 枪机",
       "en_name": "Knell Prime Receiver",
-      "plat_price": 5.0,
+      "plat_price": 5.1,
       "ducats": 45,
-      "volume": 193,
+      "volume": 257,
       "vaulted": true
     },
     {
@@ -2765,9 +2765,9 @@
       "slug": "kogake_prime_blueprint",
       "zh_name": "科加基 Prime 蓝图",
       "en_name": "Kogake Prime Blueprint",
-      "plat_price": 7.3,
+      "plat_price": 5.8,
       "ducats": 45,
-      "volume": 324,
+      "volume": 236,
       "vaulted": true
     },
     {
@@ -2775,9 +2775,9 @@
       "slug": "kogake_prime_boot",
       "zh_name": "科加基 Prime 靴子",
       "en_name": "Kogake Prime Boot",
-      "plat_price": 7.8,
+      "plat_price": 7.7,
       "ducats": 15,
-      "volume": 240,
+      "volume": 273,
       "vaulted": true
     },
     {
@@ -2785,9 +2785,9 @@
       "slug": "kogake_prime_gauntlet",
       "zh_name": "科加基 Prime 拳套",
       "en_name": "Kogake Prime Gauntlet",
-      "plat_price": 20.6,
+      "plat_price": 21.2,
       "ducats": 100,
-      "volume": 261,
+      "volume": 325,
       "vaulted": true
     },
     {
@@ -2797,7 +2797,7 @@
       "en_name": "Kompressa Prime Barrel",
       "plat_price": 9.6,
       "ducats": 100,
-      "volume": 262,
+      "volume": 260,
       "vaulted": false
     },
     {
@@ -2805,9 +2805,9 @@
       "slug": "kompressa_prime_blueprint",
       "zh_name": "卡帕压力枪 Prime 蓝图",
       "en_name": "Kompressa Prime Blueprint",
-      "plat_price": 2.1,
+      "plat_price": 2.0,
       "ducats": 15,
-      "volume": 276,
+      "volume": 265,
       "vaulted": false
     },
     {
@@ -2815,9 +2815,9 @@
       "slug": "kompressa_prime_receiver",
       "zh_name": "卡帕压力枪 Prime 枪机",
       "en_name": "Kompressa Prime Receiver",
-      "plat_price": 4.7,
+      "plat_price": 4.6,
       "ducats": 45,
-      "volume": 373,
+      "volume": 446,
       "vaulted": false
     },
     {
@@ -2825,9 +2825,9 @@
       "slug": "kronen_prime_blade",
       "zh_name": "皇家拐刃 Prime 刀刃",
       "en_name": "Kronen Prime Blade",
-      "plat_price": 42.2,
+      "plat_price": 39.2,
       "ducats": 100,
-      "volume": 282,
+      "volume": 241,
       "vaulted": true
     },
     {
@@ -2835,9 +2835,9 @@
       "slug": "kronen_prime_blueprint",
       "zh_name": "皇家拐刃 Prime 蓝图",
       "en_name": "Kronen Prime Blueprint",
-      "plat_price": 4.6,
+      "plat_price": 4.4,
       "ducats": 15,
-      "volume": 319,
+      "volume": 310,
       "vaulted": true
     },
     {
@@ -2845,9 +2845,9 @@
       "slug": "kronen_prime_handle",
       "zh_name": "皇家拐刃 Prime 握柄",
       "en_name": "Kronen Prime Handle",
-      "plat_price": 10.8,
+      "plat_price": 9.7,
       "ducats": 45,
-      "volume": 247,
+      "volume": 242,
       "vaulted": true
     },
     {
@@ -2855,9 +2855,9 @@
       "slug": "larkspur_prime_barrel",
       "zh_name": "翠雀 Prime 枪管",
       "en_name": "Larkspur Prime Barrel",
-      "plat_price": 40.0,
+      "plat_price": 39.7,
       "ducats": 100,
-      "volume": 281,
+      "volume": 304,
       "vaulted": true
     },
     {
@@ -2865,9 +2865,9 @@
       "slug": "larkspur_prime_blueprint",
       "zh_name": "翠雀 Prime 蓝图",
       "en_name": "Larkspur Prime Blueprint",
-      "plat_price": 7.9,
+      "plat_price": 7.2,
       "ducats": 15,
-      "volume": 266,
+      "volume": 270,
       "vaulted": true
     },
     {
@@ -2875,9 +2875,9 @@
       "slug": "larkspur_prime_receiver",
       "zh_name": "翠雀 Prime 枪机",
       "en_name": "Larkspur Prime Receiver",
-      "plat_price": 8.8,
+      "plat_price": 8.7,
       "ducats": 45,
-      "volume": 295,
+      "volume": 340,
       "vaulted": true
     },
     {
@@ -2885,9 +2885,9 @@
       "slug": "larkspur_prime_stock",
       "zh_name": "翠雀 Prime 枪托",
       "en_name": "Larkspur Prime Stock",
-      "plat_price": 8.4,
+      "plat_price": 8.7,
       "ducats": 45,
-      "volume": 313,
+      "volume": 377,
       "vaulted": true
     },
     {
@@ -2895,9 +2895,9 @@
       "slug": "latron_prime_barrel",
       "zh_name": "拉特昂 Prime 枪管",
       "en_name": "Latron Prime Barrel",
-      "plat_price": 20.1,
+      "plat_price": 18.7,
       "ducats": 15,
-      "volume": 336,
+      "volume": 388,
       "vaulted": true
     },
     {
@@ -2905,9 +2905,9 @@
       "slug": "latron_prime_blueprint",
       "zh_name": "拉特昂 Prime 蓝图",
       "en_name": "Latron Prime Blueprint",
-      "plat_price": 24.4,
+      "plat_price": 23.7,
       "ducats": 15,
-      "volume": 311,
+      "volume": 361,
       "vaulted": true
     },
     {
@@ -2915,9 +2915,9 @@
       "slug": "latron_prime_receiver",
       "zh_name": "拉特昂 Prime 枪机",
       "en_name": "Latron Prime Receiver",
-      "plat_price": 22.0,
+      "plat_price": 21.0,
       "ducats": 15,
-      "volume": 636,
+      "volume": 716,
       "vaulted": true
     },
     {
@@ -2925,9 +2925,9 @@
       "slug": "latron_prime_stock",
       "zh_name": "拉特昂 Prime 枪托",
       "en_name": "Latron Prime Stock",
-      "plat_price": 21.4,
+      "plat_price": 21.8,
       "ducats": 15,
-      "volume": 438,
+      "volume": 556,
       "vaulted": true
     },
     {
@@ -2935,9 +2935,9 @@
       "slug": "lavos_prime_blueprint",
       "zh_name": "Lavos Prime 蓝图",
       "en_name": "Lavos Prime Blueprint",
-      "plat_price": 4.0,
+      "plat_price": 3.9,
       "ducats": 45,
-      "volume": 514,
+      "volume": 492,
       "vaulted": false
     },
     {
@@ -2947,7 +2947,7 @@
       "en_name": "Lavos Prime Chassis Blueprint",
       "plat_price": 2.4,
       "ducats": 15,
-      "volume": 420,
+      "volume": 473,
       "vaulted": false
     },
     {
@@ -2955,9 +2955,9 @@
       "slug": "lavos_prime_neuroptics_blueprint",
       "zh_name": "Lavos Prime 头部神经光元 蓝图",
       "en_name": "Lavos Prime Neuroptics Blueprint",
-      "plat_price": 4.6,
+      "plat_price": 4.8,
       "ducats": 45,
-      "volume": 455,
+      "volume": 431,
       "vaulted": false
     },
     {
@@ -2965,9 +2965,9 @@
       "slug": "lavos_prime_systems_blueprint",
       "zh_name": "Lavos Prime 系统 蓝图",
       "en_name": "Lavos Prime Systems Blueprint",
-      "plat_price": 12.1,
+      "plat_price": 13.6,
       "ducats": 100,
-      "volume": 343,
+      "volume": 368,
       "vaulted": false
     },
     {
@@ -2975,9 +2975,9 @@
       "slug": "lex_prime_barrel",
       "zh_name": "雷克斯 Prime 枪管",
       "en_name": "Lex Prime Barrel",
-      "plat_price": 4.8,
+      "plat_price": 4.5,
       "ducats": 15,
-      "volume": 184,
+      "volume": 220,
       "vaulted": false
     },
     {
@@ -2985,9 +2985,9 @@
       "slug": "lex_prime_blueprint",
       "zh_name": "雷克斯 Prime 蓝图",
       "en_name": "Lex Prime Blueprint",
-      "plat_price": 3.1,
+      "plat_price": 2.9,
       "ducats": 25,
-      "volume": 245,
+      "volume": 250,
       "vaulted": false
     },
     {
@@ -2995,9 +2995,9 @@
       "slug": "lex_prime_receiver",
       "zh_name": "雷克斯 Prime 枪机",
       "en_name": "Lex Prime Receiver",
-      "plat_price": 3.9,
+      "plat_price": 3.6,
       "ducats": 15,
-      "volume": 168,
+      "volume": 198,
       "vaulted": false
     },
     {
@@ -3005,9 +3005,9 @@
       "slug": "limbo_prime_blueprint",
       "zh_name": "Limbo Prime 蓝图",
       "en_name": "Limbo Prime Blueprint",
-      "plat_price": 8.8,
+      "plat_price": 8.7,
       "ducats": 45,
-      "volume": 417,
+      "volume": 418,
       "vaulted": true
     },
     {
@@ -3015,9 +3015,9 @@
       "slug": "limbo_prime_chassis_blueprint",
       "zh_name": "Limbo Prime 机体 蓝图",
       "en_name": "Limbo Prime Chassis Blueprint",
-      "plat_price": 49.7,
+      "plat_price": 47.8,
       "ducats": 100,
-      "volume": 264,
+      "volume": 265,
       "vaulted": true
     },
     {
@@ -3025,9 +3025,9 @@
       "slug": "limbo_prime_neuroptics_blueprint",
       "zh_name": "Limbo Prime 头部神经光元 蓝图",
       "en_name": "Limbo Prime Neuroptics Blueprint",
-      "plat_price": 29.5,
+      "plat_price": 29.0,
       "ducats": 100,
-      "volume": 672,
+      "volume": 765,
       "vaulted": true
     },
     {
@@ -3035,9 +3035,9 @@
       "slug": "limbo_prime_systems_blueprint",
       "zh_name": "Limbo Prime 系统 蓝图",
       "en_name": "Limbo Prime Systems Blueprint",
-      "plat_price": 4.8,
+      "plat_price": 6.2,
       "ducats": 15,
-      "volume": 349,
+      "volume": 580,
       "vaulted": true
     },
     {
@@ -3045,9 +3045,9 @@
       "slug": "loki_prime_blueprint",
       "zh_name": "Loki Prime 蓝图",
       "en_name": "Loki Prime Blueprint",
-      "plat_price": 12.2,
+      "plat_price": 13.6,
       "ducats": 15,
-      "volume": 645,
+      "volume": 675,
       "vaulted": true
     },
     {
@@ -3055,9 +3055,9 @@
       "slug": "loki_prime_chassis_blueprint",
       "zh_name": "Loki Prime 机体 蓝图",
       "en_name": "Loki Prime Chassis Blueprint",
-      "plat_price": 20.2,
+      "plat_price": 25.1,
       "ducats": 45,
-      "volume": 436,
+      "volume": 241,
       "vaulted": true
     },
     {
@@ -3065,9 +3065,9 @@
       "slug": "loki_prime_neuroptics_blueprint",
       "zh_name": "Loki Prime 头部神经光元 蓝图",
       "en_name": "Loki Prime Neuroptics Blueprint",
-      "plat_price": 17.1,
+      "plat_price": 16.8,
       "ducats": 15,
-      "volume": 555,
+      "volume": 665,
       "vaulted": true
     },
     {
@@ -3075,9 +3075,9 @@
       "slug": "loki_prime_systems_blueprint",
       "zh_name": "Loki Prime 系统 蓝图",
       "en_name": "Loki Prime Systems Blueprint",
-      "plat_price": 30.4,
+      "plat_price": 30.7,
       "ducats": 100,
-      "volume": 585,
+      "volume": 447,
       "vaulted": true
     },
     {
@@ -3085,9 +3085,9 @@
       "slug": "mag_prime_blueprint",
       "zh_name": "Mag Prime 蓝图",
       "en_name": "Mag Prime Blueprint",
-      "plat_price": 38.8,
+      "plat_price": 33.9,
       "ducats": 100,
-      "volume": 484,
+      "volume": 507,
       "vaulted": true
     },
     {
@@ -3095,9 +3095,9 @@
       "slug": "mag_prime_chassis_blueprint",
       "zh_name": "Mag Prime 机体 蓝图",
       "en_name": "Mag Prime Chassis Blueprint",
-      "plat_price": 9.9,
+      "plat_price": 9.7,
       "ducats": 45,
-      "volume": 575,
+      "volume": 603,
       "vaulted": true
     },
     {
@@ -3105,9 +3105,9 @@
       "slug": "mag_prime_neuroptics_blueprint",
       "zh_name": "Mag Prime 头部神经光元 蓝图",
       "en_name": "Mag Prime Neuroptics Blueprint",
-      "plat_price": 10.2,
+      "plat_price": 10.1,
       "ducats": 15,
-      "volume": 697,
+      "volume": 549,
       "vaulted": true
     },
     {
@@ -3115,9 +3115,9 @@
       "slug": "mag_prime_systems_blueprint",
       "zh_name": "Mag Prime 系统 蓝图",
       "en_name": "Mag Prime Systems Blueprint",
-      "plat_price": 16.2,
+      "plat_price": 16.0,
       "ducats": 15,
-      "volume": 326,
+      "volume": 414,
       "vaulted": true
     },
     {
@@ -3125,9 +3125,9 @@
       "slug": "magnus_prime_barrel",
       "zh_name": "麦格努斯 Prime 枪管",
       "en_name": "Magnus Prime Barrel",
-      "plat_price": 22.5,
+      "plat_price": 20.3,
       "ducats": 100,
-      "volume": 352,
+      "volume": 454,
       "vaulted": true
     },
     {
@@ -3135,9 +3135,9 @@
       "slug": "magnus_prime_blueprint",
       "zh_name": "麦格努斯 Prime 蓝图",
       "en_name": "Magnus Prime Blueprint",
-      "plat_price": 8.9,
+      "plat_price": 7.8,
       "ducats": 15,
-      "volume": 249,
+      "volume": 299,
       "vaulted": true
     },
     {
@@ -3145,9 +3145,9 @@
       "slug": "magnus_prime_receiver",
       "zh_name": "麦格努斯 Prime 枪机",
       "en_name": "Magnus Prime Receiver",
-      "plat_price": 6.8,
+      "plat_price": 6.0,
       "ducats": 45,
-      "volume": 295,
+      "volume": 433,
       "vaulted": true
     },
     {
@@ -3155,9 +3155,9 @@
       "slug": "masseter_prime_blade",
       "zh_name": "咀嚼金杖 Prime 刀刃",
       "en_name": "Masseter Prime Blade",
-      "plat_price": 18.6,
+      "plat_price": 18.5,
       "ducats": 100,
-      "volume": 456,
+      "volume": 435,
       "vaulted": true
     },
     {
@@ -3167,7 +3167,7 @@
       "en_name": "Masseter Prime Blueprint",
       "plat_price": 4.3,
       "ducats": 45,
-      "volume": 174,
+      "volume": 160,
       "vaulted": true
     },
     {
@@ -3175,9 +3175,9 @@
       "slug": "masseter_prime_handle",
       "zh_name": "咀嚼金杖 Prime 握柄",
       "en_name": "Masseter Prime Handle",
-      "plat_price": 4.4,
+      "plat_price": 4.0,
       "ducats": 15,
-      "volume": 130,
+      "volume": 230,
       "vaulted": true
     },
     {
@@ -3185,9 +3185,9 @@
       "slug": "mesa_prime_blueprint",
       "zh_name": "Mesa Prime 蓝图",
       "en_name": "Mesa Prime Blueprint",
-      "plat_price": 7.1,
+      "plat_price": 5.5,
       "ducats": 45,
-      "volume": 686,
+      "volume": 527,
       "vaulted": true
     },
     {
@@ -3195,9 +3195,9 @@
       "slug": "mesa_prime_chassis_blueprint",
       "zh_name": "Mesa Prime 机体 蓝图",
       "en_name": "Mesa Prime Chassis Blueprint",
-      "plat_price": 5.6,
+      "plat_price": 5.2,
       "ducats": 15,
-      "volume": 432,
+      "volume": 467,
       "vaulted": true
     },
     {
@@ -3205,9 +3205,9 @@
       "slug": "mesa_prime_neuroptics_blueprint",
       "zh_name": "Mesa Prime 头部神经光元 蓝图",
       "en_name": "Mesa Prime Neuroptics Blueprint",
-      "plat_price": 25.9,
+      "plat_price": 24.9,
       "ducats": 100,
-      "volume": 487,
+      "volume": 495,
       "vaulted": true
     },
     {
@@ -3215,9 +3215,9 @@
       "slug": "mesa_prime_systems_blueprint",
       "zh_name": "Mesa Prime 系统 蓝图",
       "en_name": "Mesa Prime Systems Blueprint",
-      "plat_price": 16.2,
+      "plat_price": 15.8,
       "ducats": 100,
-      "volume": 1484,
+      "volume": 1584,
       "vaulted": true
     },
     {
@@ -3225,9 +3225,9 @@
       "slug": "mirage_prime_blueprint",
       "zh_name": "Mirage Prime 蓝图",
       "en_name": "Mirage Prime Blueprint",
-      "plat_price": 30.1,
+      "plat_price": 29.6,
       "ducats": 100,
-      "volume": 498,
+      "volume": 688,
       "vaulted": true
     },
     {
@@ -3235,9 +3235,9 @@
       "slug": "mirage_prime_chassis_blueprint",
       "zh_name": "Mirage Prime 机体 蓝图",
       "en_name": "Mirage Prime Chassis Blueprint",
-      "plat_price": 8.9,
+      "plat_price": 8.7,
       "ducats": 15,
-      "volume": 539,
+      "volume": 510,
       "vaulted": true
     },
     {
@@ -3245,9 +3245,9 @@
       "slug": "mirage_prime_neuroptics_blueprint",
       "zh_name": "Mirage Prime 头部神经光元 蓝图",
       "en_name": "Mirage Prime Neuroptics Blueprint",
-      "plat_price": 5.1,
+      "plat_price": 6.7,
       "ducats": 15,
-      "volume": 547,
+      "volume": 825,
       "vaulted": true
     },
     {
@@ -3255,9 +3255,9 @@
       "slug": "mirage_prime_systems_blueprint",
       "zh_name": "Mirage Prime 系统 蓝图",
       "en_name": "Mirage Prime Systems Blueprint",
-      "plat_price": 13.4,
+      "plat_price": 12.8,
       "ducats": 45,
-      "volume": 550,
+      "volume": 458,
       "vaulted": true
     },
     {
@@ -3265,9 +3265,9 @@
       "slug": "nagantaka_prime_barrel",
       "zh_name": "噬蛇弩 Prime 枪管",
       "en_name": "Nagantaka Prime Barrel",
-      "plat_price": 9.3,
+      "plat_price": 9.5,
       "ducats": 15,
-      "volume": 204,
+      "volume": 188,
       "vaulted": true
     },
     {
@@ -3275,9 +3275,9 @@
       "slug": "nagantaka_prime_blueprint",
       "zh_name": "噬蛇弩 Prime 蓝图",
       "en_name": "Nagantaka Prime Blueprint",
-      "plat_price": 17.9,
+      "plat_price": 17.5,
       "ducats": 100,
-      "volume": 205,
+      "volume": 217,
       "vaulted": true
     },
     {
@@ -3285,9 +3285,9 @@
       "slug": "nagantaka_prime_receiver",
       "zh_name": "噬蛇弩 Prime 枪机",
       "en_name": "Nagantaka Prime Receiver",
-      "plat_price": 6.9,
+      "plat_price": 5.9,
       "ducats": 45,
-      "volume": 254,
+      "volume": 200,
       "vaulted": true
     },
     {
@@ -3295,9 +3295,9 @@
       "slug": "nagantaka_prime_stock",
       "zh_name": "噬蛇弩 Prime 枪托",
       "en_name": "Nagantaka Prime Stock",
-      "plat_price": 8.6,
+      "plat_price": 8.4,
       "ducats": 45,
-      "volume": 209,
+      "volume": 226,
       "vaulted": true
     },
     {
@@ -3305,9 +3305,9 @@
       "slug": "nami_skyla_prime_blade",
       "zh_name": "海波斯库拉对剑 Prime 刀刃",
       "en_name": "Nami Skyla Prime Blade",
-      "plat_price": 31.5,
+      "plat_price": 19.7,
       "ducats": 65,
-      "volume": 233,
+      "volume": 416,
       "vaulted": true
     },
     {
@@ -3315,9 +3315,9 @@
       "slug": "nami_skyla_prime_blueprint",
       "zh_name": "海波斯库拉对剑 Prime 蓝图",
       "en_name": "Nami Skyla Prime Blueprint",
-      "plat_price": 9.3,
+      "plat_price": 9.0,
       "ducats": 15,
-      "volume": 162,
+      "volume": 238,
       "vaulted": true
     },
     {
@@ -3325,9 +3325,9 @@
       "slug": "nami_skyla_prime_handle",
       "zh_name": "海波斯库拉对剑 Prime 握柄",
       "en_name": "Nami Skyla Prime Handle",
-      "plat_price": 9.5,
+      "plat_price": 9.6,
       "ducats": 45,
-      "volume": 531,
+      "volume": 314,
       "vaulted": true
     },
     {
@@ -3335,9 +3335,9 @@
       "slug": "nautilus_prime_blueprint",
       "zh_name": "鹦鹉螺 Prime 蓝图",
       "en_name": "Nautilus Prime Blueprint",
-      "plat_price": 13.3,
+      "plat_price": 13.0,
       "ducats": 100,
-      "volume": 505,
+      "volume": 411,
       "vaulted": true
     },
     {
@@ -3347,7 +3347,7 @@
       "en_name": "Nautilus Prime Carapace",
       "plat_price": 8.2,
       "ducats": 15,
-      "volume": 568,
+      "volume": 456,
       "vaulted": true
     },
     {
@@ -3355,9 +3355,9 @@
       "slug": "nautilus_prime_cerebrum",
       "zh_name": "鹦鹉螺 Prime 头部",
       "en_name": "Nautilus Prime Cerebrum",
-      "plat_price": 24.5,
+      "plat_price": 19.3,
       "ducats": 100,
-      "volume": 455,
+      "volume": 477,
       "vaulted": true
     },
     {
@@ -3365,9 +3365,9 @@
       "slug": "nautilus_prime_systems",
       "zh_name": "鹦鹉螺 Prime 系统",
       "en_name": "Nautilus Prime Systems",
-      "plat_price": 4.6,
+      "plat_price": 4.8,
       "ducats": 45,
-      "volume": 808,
+      "volume": 772,
       "vaulted": true
     },
     {
@@ -3375,9 +3375,9 @@
       "slug": "nekros_prime_blueprint",
       "zh_name": "Nekros Prime 蓝图",
       "en_name": "Nekros Prime Blueprint",
-      "plat_price": 27.5,
+      "plat_price": 26.9,
       "ducats": 65,
-      "volume": 515,
+      "volume": 589,
       "vaulted": true
     },
     {
@@ -3385,9 +3385,9 @@
       "slug": "nekros_prime_chassis_blueprint",
       "zh_name": "Nekros Prime 机体 蓝图",
       "en_name": "Nekros Prime Chassis Blueprint",
-      "plat_price": 12.7,
+      "plat_price": 9.5,
       "ducats": 15,
-      "volume": 575,
+      "volume": 402,
       "vaulted": true
     },
     {
@@ -3397,7 +3397,7 @@
       "en_name": "Nekros Prime Neuroptics Blueprint",
       "plat_price": 25.2,
       "ducats": 45,
-      "volume": 306,
+      "volume": 299,
       "vaulted": true
     },
     {
@@ -3405,9 +3405,9 @@
       "slug": "nekros_prime_systems_blueprint",
       "zh_name": "Nekros Prime 系统 蓝图",
       "en_name": "Nekros Prime Systems Blueprint",
-      "plat_price": 29.7,
+      "plat_price": 29.6,
       "ducats": 100,
-      "volume": 509,
+      "volume": 560,
       "vaulted": true
     },
     {
@@ -3415,9 +3415,9 @@
       "slug": "nezha_prime_blueprint",
       "zh_name": "Nezha Prime 蓝图",
       "en_name": "Nezha Prime Blueprint",
-      "plat_price": 9.0,
+      "plat_price": 8.9,
       "ducats": 45,
-      "volume": 382,
+      "volume": 504,
       "vaulted": true
     },
     {
@@ -3425,9 +3425,9 @@
       "slug": "nezha_prime_chassis_blueprint",
       "zh_name": "Nezha Prime 机体 蓝图",
       "en_name": "Nezha Prime Chassis Blueprint",
-      "plat_price": 32.0,
+      "plat_price": 30.6,
       "ducats": 100,
-      "volume": 374,
+      "volume": 321,
       "vaulted": true
     },
     {
@@ -3435,9 +3435,9 @@
       "slug": "nezha_prime_neuroptics_blueprint",
       "zh_name": "Nezha Prime 头部神经光元 蓝图",
       "en_name": "Nezha Prime Neuroptics Blueprint",
-      "plat_price": 26.3,
+      "plat_price": 27.2,
       "ducats": 100,
-      "volume": 569,
+      "volume": 523,
       "vaulted": true
     },
     {
@@ -3445,9 +3445,9 @@
       "slug": "nezha_prime_systems_blueprint",
       "zh_name": "Nezha Prime 系统 蓝图",
       "en_name": "Nezha Prime Systems Blueprint",
-      "plat_price": 5.2,
+      "plat_price": 5.1,
       "ducats": 15,
-      "volume": 350,
+      "volume": 383,
       "vaulted": true
     },
     {
@@ -3455,9 +3455,9 @@
       "slug": "nidus_prime_blueprint",
       "zh_name": "Nidus Prime 蓝图",
       "en_name": "Nidus Prime Blueprint",
-      "plat_price": 9.4,
+      "plat_price": 8.8,
       "ducats": 45,
-      "volume": 591,
+      "volume": 646,
       "vaulted": true
     },
     {
@@ -3465,9 +3465,9 @@
       "slug": "nidus_prime_chassis_blueprint",
       "zh_name": "Nidus Prime 机体 蓝图",
       "en_name": "Nidus Prime Chassis Blueprint",
-      "plat_price": 26.7,
+      "plat_price": 20.9,
       "ducats": 100,
-      "volume": 900,
+      "volume": 597,
       "vaulted": true
     },
     {
@@ -3475,9 +3475,9 @@
       "slug": "nidus_prime_neuroptics_blueprint",
       "zh_name": "Nidus Prime 头部神经光元 蓝图",
       "en_name": "Nidus Prime Neuroptics Blueprint",
-      "plat_price": 15.1,
+      "plat_price": 15.3,
       "ducats": 65,
-      "volume": 733,
+      "volume": 845,
       "vaulted": true
     },
     {
@@ -3485,9 +3485,9 @@
       "slug": "nidus_prime_systems_blueprint",
       "zh_name": "Nidus Prime 系统 蓝图",
       "en_name": "Nidus Prime Systems Blueprint",
-      "plat_price": 13.0,
+      "plat_price": 11.7,
       "ducats": 15,
-      "volume": 545,
+      "volume": 931,
       "vaulted": true
     },
     {
@@ -3495,9 +3495,9 @@
       "slug": "nikana_prime_blade",
       "zh_name": "侍刃 Prime 刀刃",
       "en_name": "Nikana Prime Blade",
-      "plat_price": 10.0,
+      "plat_price": 10.8,
       "ducats": 65,
-      "volume": 295,
+      "volume": 545,
       "vaulted": true
     },
     {
@@ -3505,9 +3505,9 @@
       "slug": "nikana_prime_blueprint",
       "zh_name": "侍刃 Prime 蓝图",
       "en_name": "Nikana Prime Blueprint",
-      "plat_price": 7.6,
+      "plat_price": 5.8,
       "ducats": 25,
-      "volume": 773,
+      "volume": 505,
       "vaulted": true
     },
     {
@@ -3515,9 +3515,9 @@
       "slug": "nikana_prime_hilt",
       "zh_name": "侍刃 Prime 握柄",
       "en_name": "Nikana Prime Hilt",
-      "plat_price": 31.8,
+      "plat_price": 30.1,
       "ducats": 100,
-      "volume": 336,
+      "volume": 387,
       "vaulted": true
     },
     {
@@ -3525,9 +3525,9 @@
       "slug": "ninkondi_prime_blueprint",
       "zh_name": "降灵追猎者 Prime 蓝图",
       "en_name": "Ninkondi Prime Blueprint",
-      "plat_price": 7.1,
+      "plat_price": 5.8,
       "ducats": 15,
-      "volume": 188,
+      "volume": 164,
       "vaulted": true
     },
     {
@@ -3535,9 +3535,9 @@
       "slug": "ninkondi_prime_chain",
       "zh_name": "降灵追猎者 Prime 链条",
       "en_name": "Ninkondi Prime Chain",
-      "plat_price": 5.1,
+      "plat_price": 4.8,
       "ducats": 45,
-      "volume": 268,
+      "volume": 302,
       "vaulted": true
     },
     {
@@ -3545,9 +3545,9 @@
       "slug": "ninkondi_prime_handle",
       "zh_name": "降灵追猎者 Prime 握柄",
       "en_name": "Ninkondi Prime Handle",
-      "plat_price": 30.1,
+      "plat_price": 29.4,
       "ducats": 100,
-      "volume": 225,
+      "volume": 268,
       "vaulted": true
     },
     {
@@ -3555,9 +3555,9 @@
       "slug": "nova_prime_blueprint",
       "zh_name": "Nova Prime 蓝图",
       "en_name": "Nova Prime Blueprint",
-      "plat_price": 14.0,
+      "plat_price": 13.8,
       "ducats": 45,
-      "volume": 590,
+      "volume": 600,
       "vaulted": true
     },
     {
@@ -3565,9 +3565,9 @@
       "slug": "nova_prime_chassis_blueprint",
       "zh_name": "Nova Prime 机体 蓝图",
       "en_name": "Nova Prime Chassis Blueprint",
-      "plat_price": 29.8,
+      "plat_price": 29.5,
       "ducats": 100,
-      "volume": 798,
+      "volume": 627,
       "vaulted": true
     },
     {
@@ -3577,7 +3577,7 @@
       "en_name": "Nova Prime Neuroptics Blueprint",
       "plat_price": 15.0,
       "ducats": 15,
-      "volume": 452,
+      "volume": 514,
       "vaulted": true
     },
     {
@@ -3587,7 +3587,7 @@
       "en_name": "Nova Prime Systems Blueprint",
       "plat_price": 13.2,
       "ducats": 15,
-      "volume": 393,
+      "volume": 538,
       "vaulted": true
     },
     {
@@ -3595,9 +3595,9 @@
       "slug": "nyx_prime_blueprint",
       "zh_name": "Nyx Prime 蓝图",
       "en_name": "Nyx Prime Blueprint",
-      "plat_price": 9.8,
+      "plat_price": 9.6,
       "ducats": 15,
-      "volume": 315,
+      "volume": 349,
       "vaulted": false
     },
     {
@@ -3605,9 +3605,9 @@
       "slug": "nyx_prime_chassis_blueprint",
       "zh_name": "Nyx Prime 机体 蓝图",
       "en_name": "Nyx Prime Chassis Blueprint",
-      "plat_price": 9.5,
+      "plat_price": 9.4,
       "ducats": 65,
-      "volume": 1196,
+      "volume": 1146,
       "vaulted": false
     },
     {
@@ -3615,9 +3615,9 @@
       "slug": "nyx_prime_neuroptics_blueprint",
       "zh_name": "Nyx Prime 头部神经光元 蓝图",
       "en_name": "Nyx Prime Neuroptics Blueprint",
-      "plat_price": 31.4,
+      "plat_price": 29.3,
       "ducats": 100,
-      "volume": 672,
+      "volume": 1069,
       "vaulted": false
     },
     {
@@ -3625,9 +3625,9 @@
       "slug": "nyx_prime_systems_blueprint",
       "zh_name": "Nyx Prime 系统 蓝图",
       "en_name": "Nyx Prime Systems Blueprint",
-      "plat_price": 9.6,
+      "plat_price": 9.4,
       "ducats": 45,
-      "volume": 327,
+      "volume": 251,
       "vaulted": false
     },
     {
@@ -3635,9 +3635,9 @@
       "slug": "oberon_prime_blueprint",
       "zh_name": "Oberon Prime 蓝图",
       "en_name": "Oberon Prime Blueprint",
-      "plat_price": 9.6,
+      "plat_price": 9.8,
       "ducats": 45,
-      "volume": 278,
+      "volume": 230,
       "vaulted": true
     },
     {
@@ -3645,9 +3645,9 @@
       "slug": "oberon_prime_chassis_blueprint",
       "zh_name": "Oberon Prime 机体 蓝图",
       "en_name": "Oberon Prime Chassis Blueprint",
-      "plat_price": 15.0,
+      "plat_price": 13.5,
       "ducats": 15,
-      "volume": 387,
+      "volume": 355,
       "vaulted": true
     },
     {
@@ -3655,9 +3655,9 @@
       "slug": "oberon_prime_neuroptics_blueprint",
       "zh_name": "Oberon Prime 头部神经光元 蓝图",
       "en_name": "Oberon Prime Neuroptics Blueprint",
-      "plat_price": 40.3,
+      "plat_price": 36.6,
       "ducats": 100,
-      "volume": 243,
+      "volume": 395,
       "vaulted": true
     },
     {
@@ -3667,7 +3667,7 @@
       "en_name": "Oberon Prime Systems Blueprint",
       "plat_price": 19.5,
       "ducats": 65,
-      "volume": 1346,
+      "volume": 1376,
       "vaulted": true
     },
     {
@@ -3675,9 +3675,9 @@
       "slug": "octavia_prime_blueprint",
       "zh_name": "Octavia Prime 蓝图",
       "en_name": "Octavia Prime Blueprint",
-      "plat_price": 49.9,
+      "plat_price": 49.2,
       "ducats": 100,
-      "volume": 578,
+      "volume": 571,
       "vaulted": true
     },
     {
@@ -3685,9 +3685,9 @@
       "slug": "octavia_prime_chassis_blueprint",
       "zh_name": "Octavia Prime 机体 蓝图",
       "en_name": "Octavia Prime Chassis Blueprint",
-      "plat_price": 11.9,
+      "plat_price": 11.8,
       "ducats": 45,
-      "volume": 330,
+      "volume": 356,
       "vaulted": true
     },
     {
@@ -3695,9 +3695,9 @@
       "slug": "octavia_prime_neuroptics_blueprint",
       "zh_name": "Octavia Prime 头部神经光元 蓝图",
       "en_name": "Octavia Prime Neuroptics Blueprint",
-      "plat_price": 5.6,
+      "plat_price": 6.6,
       "ducats": 15,
-      "volume": 343,
+      "volume": 467,
       "vaulted": true
     },
     {
@@ -3705,9 +3705,9 @@
       "slug": "octavia_prime_systems_blueprint",
       "zh_name": "Octavia Prime 系统 蓝图",
       "en_name": "Octavia Prime Systems Blueprint",
-      "plat_price": 9.7,
+      "plat_price": 9.6,
       "ducats": 15,
-      "volume": 316,
+      "volume": 294,
       "vaulted": true
     },
     {
@@ -3715,9 +3715,9 @@
       "slug": "odonata_prime_blueprint",
       "zh_name": "陨蜓 Prime 蓝图",
       "en_name": "Odonata Prime Blueprint",
-      "plat_price": 8.9,
+      "plat_price": 9.0,
       "ducats": 45,
-      "volume": 463,
+      "volume": 389,
       "vaulted": true
     },
     {
@@ -3725,9 +3725,9 @@
       "slug": "odonata_prime_harness_blueprint",
       "zh_name": "陨蜓 Prime 外甲 蓝图",
       "en_name": "Odonata Prime Harness Blueprint",
-      "plat_price": 9.6,
+      "plat_price": 13.2,
       "ducats": 15,
-      "volume": 210,
+      "volume": 310,
       "vaulted": true
     },
     {
@@ -3735,9 +3735,9 @@
       "slug": "odonata_prime_systems_blueprint",
       "zh_name": "陨蜓 Prime 系统 蓝图",
       "en_name": "Odonata Prime Systems Blueprint",
-      "plat_price": 9.5,
+      "plat_price": 9.0,
       "ducats": 15,
-      "volume": 295,
+      "volume": 360,
       "vaulted": true
     },
     {
@@ -3745,9 +3745,9 @@
       "slug": "odonata_prime_wings_blueprint",
       "zh_name": "陨蜓 Prime 机翼 蓝图",
       "en_name": "Odonata Prime Wings Blueprint",
-      "plat_price": 20.8,
+      "plat_price": 23.2,
       "ducats": 65,
-      "volume": 251,
+      "volume": 276,
       "vaulted": true
     },
     {
@@ -3755,9 +3755,9 @@
       "slug": "okina_prime_blade",
       "zh_name": "翁 Prime 刀刃",
       "en_name": "Okina Prime Blade",
-      "plat_price": 8.7,
+      "plat_price": 8.3,
       "ducats": 15,
-      "volume": 657,
+      "volume": 604,
       "vaulted": true
     },
     {
@@ -3765,9 +3765,9 @@
       "slug": "okina_prime_blueprint",
       "zh_name": "翁 Prime 蓝图",
       "en_name": "Okina Prime Blueprint",
-      "plat_price": 16.5,
+      "plat_price": 16.3,
       "ducats": 100,
-      "volume": 390,
+      "volume": 392,
       "vaulted": true
     },
     {
@@ -3775,9 +3775,9 @@
       "slug": "okina_prime_handle",
       "zh_name": "翁 Prime 握柄",
       "en_name": "Okina Prime Handle",
-      "plat_price": 8.0,
+      "plat_price": 7.7,
       "ducats": 45,
-      "volume": 515,
+      "volume": 563,
       "vaulted": true
     },
     {
@@ -3785,9 +3785,9 @@
       "slug": "orthos_prime_blade",
       "zh_name": "欧特鲁斯 Prime 刀刃",
       "en_name": "Orthos Prime Blade",
-      "plat_price": 4.6,
+      "plat_price": 4.5,
       "ducats": 45,
-      "volume": 272,
+      "volume": 307,
       "vaulted": false
     },
     {
@@ -3795,9 +3795,9 @@
       "slug": "orthos_prime_blueprint",
       "zh_name": "欧特鲁斯 Prime 蓝图",
       "en_name": "Orthos Prime Blueprint",
-      "plat_price": 3.7,
+      "plat_price": 3.3,
       "ducats": 45,
-      "volume": 247,
+      "volume": 277,
       "vaulted": false
     },
     {
@@ -3805,9 +3805,9 @@
       "slug": "orthos_prime_handle",
       "zh_name": "欧特鲁斯 Prime 握柄",
       "en_name": "Orthos Prime Handle",
-      "plat_price": 2.7,
+      "plat_price": 2.2,
       "ducats": 15,
-      "volume": 316,
+      "volume": 260,
       "vaulted": false
     },
     {
@@ -3815,9 +3815,9 @@
       "slug": "pandero_prime_barrel",
       "zh_name": "手鼓 Prime 枪管",
       "en_name": "Pandero Prime Barrel",
-      "plat_price": 7.1,
+      "plat_price": 7.2,
       "ducats": 45,
-      "volume": 317,
+      "volume": 272,
       "vaulted": true
     },
     {
@@ -3825,9 +3825,9 @@
       "slug": "pandero_prime_blueprint",
       "zh_name": "手鼓 Prime 蓝图",
       "en_name": "Pandero Prime Blueprint",
-      "plat_price": 8.4,
+      "plat_price": 6.7,
       "ducats": 15,
-      "volume": 183,
+      "volume": 190,
       "vaulted": true
     },
     {
@@ -3835,9 +3835,9 @@
       "slug": "pandero_prime_receiver",
       "zh_name": "手鼓 Prime 枪机",
       "en_name": "Pandero Prime Receiver",
-      "plat_price": 30.0,
+      "plat_price": 29.3,
       "ducats": 100,
-      "volume": 192,
+      "volume": 244,
       "vaulted": true
     },
     {
@@ -3845,9 +3845,9 @@
       "slug": "pangolin_prime_blade",
       "zh_name": "鲮鲤剑 Prime 刀刃",
       "en_name": "Pangolin Prime Blade",
-      "plat_price": 8.6,
+      "plat_price": 8.2,
       "ducats": 45,
-      "volume": 273,
+      "volume": 264,
       "vaulted": true
     },
     {
@@ -3855,9 +3855,9 @@
       "slug": "pangolin_prime_blueprint",
       "zh_name": "鲮鲤剑 Prime 蓝图",
       "en_name": "Pangolin Prime Blueprint",
-      "plat_price": 15.3,
+      "plat_price": 15.0,
       "ducats": 100,
-      "volume": 169,
+      "volume": 184,
       "vaulted": true
     },
     {
@@ -3865,9 +3865,9 @@
       "slug": "pangolin_prime_handle",
       "zh_name": "鲮鲤剑 Prime 握柄",
       "en_name": "Pangolin Prime Handle",
-      "plat_price": 7.9,
+      "plat_price": 7.7,
       "ducats": 15,
-      "volume": 198,
+      "volume": 193,
       "vaulted": true
     },
     {
@@ -3875,9 +3875,9 @@
       "slug": "panthera_prime_barrel",
       "zh_name": "猎豹 Prime 枪管",
       "en_name": "Panthera Prime Barrel",
-      "plat_price": 28.9,
+      "plat_price": 29.1,
       "ducats": 100,
-      "volume": 197,
+      "volume": 217,
       "vaulted": true
     },
     {
@@ -3885,7 +3885,7 @@
       "slug": "panthera_prime_blueprint",
       "zh_name": "猎豹 Prime 蓝图",
       "en_name": "Panthera Prime Blueprint",
-      "plat_price": 7.2,
+      "plat_price": 7.0,
       "ducats": 15,
       "volume": 157,
       "vaulted": true
@@ -3895,9 +3895,9 @@
       "slug": "panthera_prime_receiver",
       "zh_name": "猎豹 Prime 枪机",
       "en_name": "Panthera Prime Receiver",
-      "plat_price": 20.2,
+      "plat_price": 21.9,
       "ducats": 100,
-      "volume": 271,
+      "volume": 337,
       "vaulted": true
     },
     {
@@ -3905,9 +3905,9 @@
       "slug": "panthera_prime_stock",
       "zh_name": "猎豹 Prime 枪托",
       "en_name": "Panthera Prime Stock",
-      "plat_price": 9.4,
+      "plat_price": 8.9,
       "ducats": 45,
-      "volume": 293,
+      "volume": 230,
       "vaulted": true
     },
     {
@@ -3915,9 +3915,9 @@
       "slug": "paris_prime_blueprint",
       "zh_name": "帕里斯 Prime 蓝图",
       "en_name": "Paris Prime Blueprint",
-      "plat_price": 3.6,
+      "plat_price": 3.1,
       "ducats": 15,
-      "volume": 202,
+      "volume": 151,
       "vaulted": false
     },
     {
@@ -3925,9 +3925,9 @@
       "slug": "paris_prime_grip",
       "zh_name": "帕里斯 Prime 弓身",
       "en_name": "Paris Prime Grip",
-      "plat_price": 3.9,
+      "plat_price": 3.4,
       "ducats": 45,
-      "volume": 1293,
+      "volume": 297,
       "vaulted": false
     },
     {
@@ -3935,9 +3935,9 @@
       "slug": "paris_prime_lower_limb",
       "zh_name": "帕里斯 Prime 下弓臂",
       "en_name": "Paris Prime Lower Limb",
-      "plat_price": 2.4,
+      "plat_price": 2.1,
       "ducats": 15,
-      "volume": 230,
+      "volume": 275,
       "vaulted": false
     },
     {
@@ -3945,9 +3945,9 @@
       "slug": "paris_prime_string",
       "zh_name": "帕里斯 Prime 弓弦",
       "en_name": "Paris Prime String",
-      "plat_price": 3.6,
+      "plat_price": 3.1,
       "ducats": 15,
-      "volume": 232,
+      "volume": 259,
       "vaulted": false
     },
     {
@@ -3955,9 +3955,9 @@
       "slug": "paris_prime_upper_limb",
       "zh_name": "帕里斯 Prime 上弓臂",
       "en_name": "Paris Prime Upper Limb",
-      "plat_price": 3.4,
+      "plat_price": 3.0,
       "ducats": 25,
-      "volume": 283,
+      "volume": 238,
       "vaulted": false
     },
     {
@@ -3965,9 +3965,9 @@
       "slug": "perigale_prime_barrel",
       "zh_name": "月面狂风 Prime 枪管",
       "en_name": "Perigale Prime Barrel",
-      "plat_price": 17.4,
+      "plat_price": 16.3,
       "ducats": 100,
-      "volume": 302,
+      "volume": 383,
       "vaulted": false
     },
     {
@@ -3975,9 +3975,9 @@
       "slug": "perigale_prime_blueprint",
       "zh_name": "月面狂风 Prime 蓝图",
       "en_name": "Perigale Prime Blueprint",
-      "plat_price": 2.3,
+      "plat_price": 2.8,
       "ducats": 15,
-      "volume": 207,
+      "volume": 254,
       "vaulted": false
     },
     {
@@ -3985,9 +3985,9 @@
       "slug": "perigale_prime_receiver",
       "zh_name": "月面狂风 Prime 枪机",
       "en_name": "Perigale Prime Receiver",
-      "plat_price": 4.5,
+      "plat_price": 4.2,
       "ducats": 45,
-      "volume": 270,
+      "volume": 295,
       "vaulted": false
     },
     {
@@ -3995,9 +3995,9 @@
       "slug": "perigale_prime_stock",
       "zh_name": "月面狂风 Prime 枪托",
       "en_name": "Perigale Prime Stock",
-      "plat_price": 4.8,
+      "plat_price": 4.6,
       "ducats": 15,
-      "volume": 284,
+      "volume": 234,
       "vaulted": false
     },
     {
@@ -4005,9 +4005,9 @@
       "slug": "phantasma_prime_barrel",
       "zh_name": "幻离子 Prime 枪管",
       "en_name": "Phantasma Prime Barrel",
-      "plat_price": 26.8,
+      "plat_price": 26.1,
       "ducats": 100,
-      "volume": 363,
+      "volume": 256,
       "vaulted": true
     },
     {
@@ -4015,9 +4015,9 @@
       "slug": "phantasma_prime_blueprint",
       "zh_name": "幻离子 Prime 蓝图",
       "en_name": "Phantasma Prime Blueprint",
-      "plat_price": 5.5,
+      "plat_price": 5.2,
       "ducats": 45,
-      "volume": 324,
+      "volume": 303,
       "vaulted": true
     },
     {
@@ -4025,9 +4025,9 @@
       "slug": "phantasma_prime_receiver",
       "zh_name": "幻离子 Prime 枪机",
       "en_name": "Phantasma Prime Receiver",
-      "plat_price": 7.4,
+      "plat_price": 5.9,
       "ducats": 15,
-      "volume": 325,
+      "volume": 278,
       "vaulted": true
     },
     {
@@ -4035,9 +4035,9 @@
       "slug": "phantasma_prime_stock",
       "zh_name": "幻离子 Prime 枪托",
       "en_name": "Phantasma Prime Stock",
-      "plat_price": 25.5,
+      "plat_price": 25.9,
       "ducats": 65,
-      "volume": 314,
+      "volume": 305,
       "vaulted": true
     },
     {
@@ -4045,9 +4045,9 @@
       "slug": "protea_prime_blueprint",
       "zh_name": "Protea Prime 蓝图",
       "en_name": "Protea Prime Blueprint",
-      "plat_price": 4.2,
+      "plat_price": 3.9,
       "ducats": 15,
-      "volume": 519,
+      "volume": 539,
       "vaulted": true
     },
     {
@@ -4057,7 +4057,7 @@
       "en_name": "Protea Prime Chassis Blueprint",
       "plat_price": 17.1,
       "ducats": 100,
-      "volume": 594,
+      "volume": 607,
       "vaulted": true
     },
     {
@@ -4065,9 +4065,9 @@
       "slug": "protea_prime_neuroptics_blueprint",
       "zh_name": "Protea Prime 头部神经光元 蓝图",
       "en_name": "Protea Prime Neuroptics Blueprint",
-      "plat_price": 4.5,
+      "plat_price": 4.6,
       "ducats": 45,
-      "volume": 550,
+      "volume": 505,
       "vaulted": true
     },
     {
@@ -4075,9 +4075,9 @@
       "slug": "protea_prime_systems_blueprint",
       "zh_name": "Protea Prime 系统 蓝图",
       "en_name": "Protea Prime Systems Blueprint",
-      "plat_price": 14.7,
+      "plat_price": 13.2,
       "ducats": 100,
-      "volume": 1240,
+      "volume": 887,
       "vaulted": true
     },
     {
@@ -4085,9 +4085,9 @@
       "slug": "pyrana_prime_barrel",
       "zh_name": "食人鱼 Prime 枪管",
       "en_name": "Pyrana Prime Barrel",
-      "plat_price": 7.5,
+      "plat_price": 7.1,
       "ducats": 15,
-      "volume": 200,
+      "volume": 271,
       "vaulted": true
     },
     {
@@ -4095,9 +4095,9 @@
       "slug": "pyrana_prime_blueprint",
       "zh_name": "食人鱼 Prime 蓝图",
       "en_name": "Pyrana Prime Blueprint",
-      "plat_price": 41.9,
+      "plat_price": 40.3,
       "ducats": 100,
-      "volume": 153,
+      "volume": 196,
       "vaulted": true
     },
     {
@@ -4105,9 +4105,9 @@
       "slug": "pyrana_prime_receiver",
       "zh_name": "食人鱼 Prime 枪机",
       "en_name": "Pyrana Prime Receiver",
-      "plat_price": 8.8,
+      "plat_price": 8.6,
       "ducats": 45,
-      "volume": 327,
+      "volume": 298,
       "vaulted": true
     },
     {
@@ -4115,9 +4115,9 @@
       "slug": "quassus_prime_blade",
       "zh_name": "威震武扇 Prime 刀刃",
       "en_name": "Quassus Prime Blade",
-      "plat_price": 12.9,
+      "plat_price": 11.6,
       "ducats": 100,
-      "volume": 275,
+      "volume": 245,
       "vaulted": true
     },
     {
@@ -4135,9 +4135,9 @@
       "slug": "quassus_prime_handle",
       "zh_name": "威震武扇 Prime 握柄",
       "en_name": "Quassus Prime Handle",
-      "plat_price": 4.8,
+      "plat_price": 5.0,
       "ducats": 15,
-      "volume": 202,
+      "volume": 262,
       "vaulted": true
     },
     {
@@ -4145,9 +4145,9 @@
       "slug": "reaper_prime_blade",
       "zh_name": "收割者 Prime 刀刃",
       "en_name": "Reaper Prime Blade",
-      "plat_price": 11.2,
+      "plat_price": 9.8,
       "ducats": 45,
-      "volume": 285,
+      "volume": 206,
       "vaulted": true
     },
     {
@@ -4155,9 +4155,9 @@
       "slug": "reaper_prime_blueprint",
       "zh_name": "收割者 Prime 蓝图",
       "en_name": "Reaper Prime Blueprint",
-      "plat_price": 9.6,
+      "plat_price": 9.8,
       "ducats": 15,
-      "volume": 146,
+      "volume": 138,
       "vaulted": true
     },
     {
@@ -4165,9 +4165,9 @@
       "slug": "reaper_prime_handle",
       "zh_name": "收割者 Prime 握柄",
       "en_name": "Reaper Prime Handle",
-      "plat_price": 14.1,
+      "plat_price": 13.5,
       "ducats": 15,
-      "volume": 250,
+      "volume": 308,
       "vaulted": true
     },
     {
@@ -4175,9 +4175,9 @@
       "slug": "redeemer_prime_blade",
       "zh_name": "救赎者 Prime 刀刃",
       "en_name": "Redeemer Prime Blade",
-      "plat_price": 7.0,
+      "plat_price": 6.8,
       "ducats": 15,
-      "volume": 288,
+      "volume": 319,
       "vaulted": true
     },
     {
@@ -4185,9 +4185,9 @@
       "slug": "redeemer_prime_blueprint",
       "zh_name": "救赎者 Prime 蓝图",
       "en_name": "Redeemer Prime Blueprint",
-      "plat_price": 5.1,
+      "plat_price": 7.3,
       "ducats": 45,
-      "volume": 201,
+      "volume": 362,
       "vaulted": true
     },
     {
@@ -4195,9 +4195,9 @@
       "slug": "redeemer_prime_handle",
       "zh_name": "救赎者 Prime 握柄",
       "en_name": "Redeemer Prime Handle",
-      "plat_price": 41.2,
+      "plat_price": 40.8,
       "ducats": 100,
-      "volume": 198,
+      "volume": 165,
       "vaulted": true
     },
     {
@@ -4205,9 +4205,9 @@
       "slug": "revenant_prime_blueprint",
       "zh_name": "Revenant Prime 蓝图",
       "en_name": "Revenant Prime Blueprint",
-      "plat_price": 30.0,
+      "plat_price": 29.3,
       "ducats": 100,
-      "volume": 633,
+      "volume": 623,
       "vaulted": true
     },
     {
@@ -4215,9 +4215,9 @@
       "slug": "revenant_prime_chassis_blueprint",
       "zh_name": "Revenant Prime 机体 蓝图",
       "en_name": "Revenant Prime Chassis Blueprint",
-      "plat_price": 8.1,
+      "plat_price": 7.8,
       "ducats": 15,
-      "volume": 638,
+      "volume": 676,
       "vaulted": true
     },
     {
@@ -4225,9 +4225,9 @@
       "slug": "revenant_prime_neuroptics_blueprint",
       "zh_name": "Revenant Prime 头部神经光元 蓝图",
       "en_name": "Revenant Prime Neuroptics Blueprint",
-      "plat_price": 8.4,
+      "plat_price": 8.3,
       "ducats": 45,
-      "volume": 724,
+      "volume": 704,
       "vaulted": true
     },
     {
@@ -4235,9 +4235,9 @@
       "slug": "revenant_prime_systems_blueprint",
       "zh_name": "Revenant Prime 系统 蓝图",
       "en_name": "Revenant Prime Systems Blueprint",
-      "plat_price": 9.8,
+      "plat_price": 9.9,
       "ducats": 45,
-      "volume": 419,
+      "volume": 412,
       "vaulted": true
     },
     {
@@ -4245,9 +4245,9 @@
       "slug": "rhino_prime_blueprint",
       "zh_name": "Rhino Prime 蓝图",
       "en_name": "Rhino Prime Blueprint",
-      "plat_price": 20.4,
+      "plat_price": 19.5,
       "ducats": 100,
-      "volume": 662,
+      "volume": 717,
       "vaulted": true
     },
     {
@@ -4255,9 +4255,9 @@
       "slug": "rhino_prime_chassis_blueprint",
       "zh_name": "Rhino Prime 机体 蓝图",
       "en_name": "Rhino Prime Chassis Blueprint",
-      "plat_price": 9.5,
+      "plat_price": 9.3,
       "ducats": 65,
-      "volume": 597,
+      "volume": 623,
       "vaulted": true
     },
     {
@@ -4265,9 +4265,9 @@
       "slug": "rhino_prime_neuroptics_blueprint",
       "zh_name": "Rhino Prime 头部神经光元 蓝图",
       "en_name": "Rhino Prime Neuroptics Blueprint",
-      "plat_price": 15.2,
+      "plat_price": 14.4,
       "ducats": 45,
-      "volume": 316,
+      "volume": 381,
       "vaulted": true
     },
     {
@@ -4275,9 +4275,9 @@
       "slug": "rhino_prime_systems_blueprint",
       "zh_name": "Rhino Prime 系统 蓝图",
       "en_name": "Rhino Prime Systems Blueprint",
-      "plat_price": 8.9,
+      "plat_price": 8.7,
       "ducats": 15,
-      "volume": 521,
+      "volume": 509,
       "vaulted": true
     },
     {
@@ -4285,9 +4285,9 @@
       "slug": "rubico_prime_barrel",
       "zh_name": "绝路 Prime 枪管",
       "en_name": "Rubico Prime Barrel",
-      "plat_price": 8.1,
+      "plat_price": 7.7,
       "ducats": 25,
-      "volume": 268,
+      "volume": 324,
       "vaulted": true
     },
     {
@@ -4295,9 +4295,9 @@
       "slug": "rubico_prime_blueprint",
       "zh_name": "绝路 Prime 蓝图",
       "en_name": "Rubico Prime Blueprint",
-      "plat_price": 22.5,
+      "plat_price": 21.4,
       "ducats": 100,
-      "volume": 193,
+      "volume": 169,
       "vaulted": true
     },
     {
@@ -4305,9 +4305,9 @@
       "slug": "rubico_prime_receiver",
       "zh_name": "绝路 Prime 枪机",
       "en_name": "Rubico Prime Receiver",
-      "plat_price": 5.2,
+      "plat_price": 5.1,
       "ducats": 15,
-      "volume": 257,
+      "volume": 267,
       "vaulted": true
     },
     {
@@ -4315,9 +4315,9 @@
       "slug": "rubico_prime_stock",
       "zh_name": "绝路 Prime 枪托",
       "en_name": "Rubico Prime Stock",
-      "plat_price": 8.9,
+      "plat_price": 8.3,
       "ducats": 45,
-      "volume": 356,
+      "volume": 315,
       "vaulted": true
     },
     {
@@ -4327,7 +4327,7 @@
       "en_name": "Sarofang Prime Blade",
       "plat_price": 9.4,
       "ducats": 100,
-      "volume": 246,
+      "volume": 339,
       "vaulted": false
     },
     {
@@ -4335,9 +4335,9 @@
       "slug": "sarofang_prime_blueprint",
       "zh_name": "沙罗之牙 Prime 蓝图",
       "en_name": "Sarofang Prime Blueprint",
-      "plat_price": 4.2,
+      "plat_price": 4.1,
       "ducats": 45,
-      "volume": 227,
+      "volume": 289,
       "vaulted": false
     },
     {
@@ -4345,9 +4345,9 @@
       "slug": "sarofang_prime_handle",
       "zh_name": "沙罗之牙 Prime 握柄",
       "en_name": "Sarofang Prime Handle",
-      "plat_price": 4.0,
+      "plat_price": 3.6,
       "ducats": 15,
-      "volume": 213,
+      "volume": 234,
       "vaulted": false
     },
     {
@@ -4355,9 +4355,9 @@
       "slug": "saryn_prime_blueprint",
       "zh_name": "Saryn Prime 蓝图",
       "en_name": "Saryn Prime Blueprint",
-      "plat_price": 9.3,
+      "plat_price": 11.0,
       "ducats": 65,
-      "volume": 1224,
+      "volume": 2444,
       "vaulted": true
     },
     {
@@ -4365,9 +4365,9 @@
       "slug": "saryn_prime_chassis_blueprint",
       "zh_name": "Saryn Prime 机体 蓝图",
       "en_name": "Saryn Prime Chassis Blueprint",
-      "plat_price": 30.2,
+      "plat_price": 26.6,
       "ducats": 100,
-      "volume": 506,
+      "volume": 732,
       "vaulted": true
     },
     {
@@ -4375,9 +4375,9 @@
       "slug": "saryn_prime_neuroptics_blueprint",
       "zh_name": "Saryn Prime 头部神经光元 蓝图",
       "en_name": "Saryn Prime Neuroptics Blueprint",
-      "plat_price": 9.8,
+      "plat_price": 9.1,
       "ducats": 45,
-      "volume": 861,
+      "volume": 754,
       "vaulted": true
     },
     {
@@ -4385,9 +4385,9 @@
       "slug": "saryn_prime_systems_blueprint",
       "zh_name": "Saryn Prime 系统 蓝图",
       "en_name": "Saryn Prime Systems Blueprint",
-      "plat_price": 13.2,
+      "plat_price": 12.2,
       "ducats": 15,
-      "volume": 583,
+      "volume": 683,
       "vaulted": true
     },
     {
@@ -4395,9 +4395,9 @@
       "slug": "scindo_prime_blade",
       "zh_name": "分裂斩斧 Prime 刀刃",
       "en_name": "Scindo Prime Blade",
-      "plat_price": 17.8,
+      "plat_price": 17.4,
       "ducats": 100,
-      "volume": 336,
+      "volume": 356,
       "vaulted": false
     },
     {
@@ -4405,9 +4405,9 @@
       "slug": "scindo_prime_blueprint",
       "zh_name": "分裂斩斧 Prime 蓝图",
       "en_name": "Scindo Prime Blueprint",
-      "plat_price": 6.6,
+      "plat_price": 5.6,
       "ducats": 45,
-      "volume": 180,
+      "volume": 168,
       "vaulted": false
     },
     {
@@ -4417,7 +4417,7 @@
       "en_name": "Scindo Prime Handle",
       "plat_price": 9.5,
       "ducats": 25,
-      "volume": 229,
+      "volume": 214,
       "vaulted": false
     },
     {
@@ -4425,9 +4425,9 @@
       "slug": "scourge_prime_barrel",
       "zh_name": "祸根 Prime 枪管",
       "en_name": "Scourge Prime Barrel",
-      "plat_price": 39.0,
+      "plat_price": 39.3,
       "ducats": 100,
-      "volume": 232,
+      "volume": 174,
       "vaulted": true
     },
     {
@@ -4435,9 +4435,9 @@
       "slug": "scourge_prime_blade",
       "zh_name": "祸根 Prime 刀刃",
       "en_name": "Scourge Prime Blade",
-      "plat_price": 5.2,
+      "plat_price": 5.1,
       "ducats": 15,
-      "volume": 178,
+      "volume": 232,
       "vaulted": true
     },
     {
@@ -4445,9 +4445,9 @@
       "slug": "scourge_prime_blueprint",
       "zh_name": "祸根 Prime 蓝图",
       "en_name": "Scourge Prime Blueprint",
-      "plat_price": 21.6,
+      "plat_price": 19.6,
       "ducats": 100,
-      "volume": 197,
+      "volume": 188,
       "vaulted": true
     },
     {
@@ -4455,9 +4455,9 @@
       "slug": "scourge_prime_handle",
       "zh_name": "祸根 Prime 握柄",
       "en_name": "Scourge Prime Handle",
-      "plat_price": 8.2,
+      "plat_price": 6.9,
       "ducats": 45,
-      "volume": 264,
+      "volume": 253,
       "vaulted": true
     },
     {
@@ -4465,9 +4465,9 @@
       "slug": "sevagoth_prime_blueprint",
       "zh_name": "Sevagoth Prime 蓝图",
       "en_name": "Sevagoth Prime Blueprint",
-      "plat_price": 5.8,
+      "plat_price": 5.1,
       "ducats": 45,
-      "volume": 369,
+      "volume": 349,
       "vaulted": true
     },
     {
@@ -4475,9 +4475,9 @@
       "slug": "sevagoth_prime_chassis_blueprint",
       "zh_name": "Sevagoth Prime 机体 蓝图",
       "en_name": "Sevagoth Prime Chassis Blueprint",
-      "plat_price": 30.3,
+      "plat_price": 26.7,
       "ducats": 100,
-      "volume": 811,
+      "volume": 597,
       "vaulted": true
     },
     {
@@ -4485,9 +4485,9 @@
       "slug": "sevagoth_prime_neuroptics_blueprint",
       "zh_name": "Sevagoth Prime 头部神经光元 蓝图",
       "en_name": "Sevagoth Prime Neuroptics Blueprint",
-      "plat_price": 4.0,
+      "plat_price": 3.7,
       "ducats": 15,
-      "volume": 768,
+      "volume": 530,
       "vaulted": true
     },
     {
@@ -4495,9 +4495,9 @@
       "slug": "sevagoth_prime_systems_blueprint",
       "zh_name": "Sevagoth Prime 系统 蓝图",
       "en_name": "Sevagoth Prime Systems Blueprint",
-      "plat_price": 4.4,
+      "plat_price": 4.7,
       "ducats": 15,
-      "volume": 347,
+      "volume": 379,
       "vaulted": true
     },
     {
@@ -4507,7 +4507,7 @@
       "en_name": "Shade Prime Blueprint",
       "plat_price": 7.0,
       "ducats": 45,
-      "volume": 402,
+      "volume": 345,
       "vaulted": true
     },
     {
@@ -4515,9 +4515,9 @@
       "slug": "shade_prime_carapace",
       "zh_name": "阴影 Prime 外壳",
       "en_name": "Shade Prime Carapace",
-      "plat_price": 31.2,
+      "plat_price": 32.2,
       "ducats": 100,
-      "volume": 314,
+      "volume": 328,
       "vaulted": true
     },
     {
@@ -4525,9 +4525,9 @@
       "slug": "shade_prime_cerebrum",
       "zh_name": "阴影 Prime 头部",
       "en_name": "Shade Prime Cerebrum",
-      "plat_price": 7.6,
+      "plat_price": 7.7,
       "ducats": 15,
-      "volume": 288,
+      "volume": 309,
       "vaulted": true
     },
     {
@@ -4535,9 +4535,9 @@
       "slug": "shade_prime_systems",
       "zh_name": "阴影 Prime 系统",
       "en_name": "Shade Prime Systems",
-      "plat_price": 5.1,
+      "plat_price": 5.0,
       "ducats": 45,
-      "volume": 300,
+      "volume": 371,
       "vaulted": true
     },
     {
@@ -4545,9 +4545,9 @@
       "slug": "sicarus_prime_barrel",
       "zh_name": "暗杀者 Prime 枪管",
       "en_name": "Sicarus Prime Barrel",
-      "plat_price": 13.0,
+      "plat_price": 11.8,
       "ducats": 15,
-      "volume": 405,
+      "volume": 397,
       "vaulted": true
     },
     {
@@ -4555,9 +4555,9 @@
       "slug": "sicarus_prime_blueprint",
       "zh_name": "暗杀者 Prime 蓝图",
       "en_name": "Sicarus Prime Blueprint",
-      "plat_price": 9.5,
+      "plat_price": 9.8,
       "ducats": 15,
-      "volume": 363,
+      "volume": 433,
       "vaulted": true
     },
     {
@@ -4565,9 +4565,9 @@
       "slug": "sicarus_prime_receiver",
       "zh_name": "暗杀者 Prime 枪机",
       "en_name": "Sicarus Prime Receiver",
-      "plat_price": 43.7,
+      "plat_price": 39.0,
       "ducats": 100,
-      "volume": 247,
+      "volume": 180,
       "vaulted": true
     },
     {
@@ -4575,9 +4575,9 @@
       "slug": "silva_and_aegis_prime_blade",
       "zh_name": "席瓦 & 神盾 Prime 刀刃",
       "en_name": "Silva & Aegis Prime Blade",
-      "plat_price": 8.9,
+      "plat_price": 9.1,
       "ducats": 45,
-      "volume": 200,
+      "volume": 226,
       "vaulted": true
     },
     {
@@ -4585,9 +4585,9 @@
       "slug": "silva_and_aegis_prime_blueprint",
       "zh_name": "席瓦 & 神盾 Prime 蓝图",
       "en_name": "Silva & Aegis Prime Blueprint",
-      "plat_price": 9.3,
+      "plat_price": 9.5,
       "ducats": 45,
-      "volume": 144,
+      "volume": 181,
       "vaulted": true
     },
     {
@@ -4595,9 +4595,9 @@
       "slug": "silva_and_aegis_prime_guard",
       "zh_name": "席瓦 & 神盾 Prime 护手",
       "en_name": "Silva & Aegis Prime Guard",
-      "plat_price": 25.2,
+      "plat_price": 23.8,
       "ducats": 100,
-      "volume": 173,
+      "volume": 203,
       "vaulted": true
     },
     {
@@ -4607,7 +4607,7 @@
       "en_name": "Silva & Aegis Prime Hilt",
       "plat_price": 8.0,
       "ducats": 15,
-      "volume": 242,
+      "volume": 362,
       "vaulted": true
     },
     {
@@ -4615,9 +4615,9 @@
       "slug": "soma_prime_barrel",
       "zh_name": "月神 Prime 枪管",
       "en_name": "Soma Prime Barrel",
-      "plat_price": 13.0,
+      "plat_price": 12.0,
       "ducats": 15,
-      "volume": 316,
+      "volume": 259,
       "vaulted": true
     },
     {
@@ -4625,9 +4625,9 @@
       "slug": "soma_prime_blueprint",
       "zh_name": "月神 Prime 蓝图",
       "en_name": "Soma Prime Blueprint",
-      "plat_price": 7.6,
+      "plat_price": 8.1,
       "ducats": 15,
-      "volume": 350,
+      "volume": 349,
       "vaulted": true
     },
     {
@@ -4635,9 +4635,9 @@
       "slug": "soma_prime_receiver",
       "zh_name": "月神 Prime 枪机",
       "en_name": "Soma Prime Receiver",
-      "plat_price": 12.4,
+      "plat_price": 9.4,
       "ducats": 45,
-      "volume": 427,
+      "volume": 273,
       "vaulted": true
     },
     {
@@ -4645,9 +4645,9 @@
       "slug": "soma_prime_stock",
       "zh_name": "月神 Prime 枪托",
       "en_name": "Soma Prime Stock",
-      "plat_price": 25.3,
+      "plat_price": 26.2,
       "ducats": 100,
-      "volume": 311,
+      "volume": 297,
       "vaulted": true
     },
     {
@@ -4655,9 +4655,9 @@
       "slug": "spira_prime_blade",
       "zh_name": "旋刃飞刀 Prime 刀刃",
       "en_name": "Spira Prime Blade",
-      "plat_price": 15.8,
+      "plat_price": 14.0,
       "ducats": 65,
-      "volume": 692,
+      "volume": 659,
       "vaulted": true
     },
     {
@@ -4665,9 +4665,9 @@
       "slug": "spira_prime_blueprint",
       "zh_name": "旋刃飞刀 Prime 蓝图",
       "en_name": "Spira Prime Blueprint",
-      "plat_price": 7.7,
+      "plat_price": 5.1,
       "ducats": 15,
-      "volume": 585,
+      "volume": 333,
       "vaulted": true
     },
     {
@@ -4675,9 +4675,9 @@
       "slug": "spira_prime_pouch",
       "zh_name": "旋刃飞刀 Prime 镖袋",
       "en_name": "Spira Prime Pouch",
-      "plat_price": 38.1,
+      "plat_price": 30.7,
       "ducats": 100,
-      "volume": 294,
+      "volume": 327,
       "vaulted": true
     },
     {
@@ -4685,9 +4685,9 @@
       "slug": "steflos_prime_barrel",
       "zh_name": "石晶之花 Prime 枪管",
       "en_name": "Steflos Prime Barrel",
-      "plat_price": 19.4,
+      "plat_price": 18.9,
       "ducats": 100,
-      "volume": 226,
+      "volume": 204,
       "vaulted": false
     },
     {
@@ -4695,9 +4695,9 @@
       "slug": "steflos_prime_blueprint",
       "zh_name": "石晶之花 Prime 蓝图",
       "en_name": "Steflos Prime Blueprint",
-      "plat_price": 5.2,
+      "plat_price": 4.8,
       "ducats": 45,
-      "volume": 353,
+      "volume": 452,
       "vaulted": false
     },
     {
@@ -4707,7 +4707,7 @@
       "en_name": "Steflos Prime Receiver",
       "plat_price": 4.8,
       "ducats": 15,
-      "volume": 217,
+      "volume": 265,
       "vaulted": false
     },
     {
@@ -4715,9 +4715,9 @@
       "slug": "steflos_prime_stock",
       "zh_name": "石晶之花 Prime 枪托",
       "en_name": "Steflos Prime Stock",
-      "plat_price": 6.7,
+      "plat_price": 5.0,
       "ducats": 45,
-      "volume": 357,
+      "volume": 303,
       "vaulted": false
     },
     {
@@ -4725,9 +4725,9 @@
       "slug": "stradavar_prime_barrel",
       "zh_name": "斯特拉迪瓦 Prime 枪管",
       "en_name": "Stradavar Prime Barrel",
-      "plat_price": 4.9,
+      "plat_price": 4.8,
       "ducats": 45,
-      "volume": 211,
+      "volume": 234,
       "vaulted": true
     },
     {
@@ -4735,9 +4735,9 @@
       "slug": "stradavar_prime_blueprint",
       "zh_name": "斯特拉迪瓦 Prime 蓝图",
       "en_name": "Stradavar Prime Blueprint",
-      "plat_price": 16.2,
+      "plat_price": 15.7,
       "ducats": 100,
-      "volume": 159,
+      "volume": 231,
       "vaulted": true
     },
     {
@@ -4745,9 +4745,9 @@
       "slug": "stradavar_prime_receiver",
       "zh_name": "斯特拉迪瓦 Prime 枪机",
       "en_name": "Stradavar Prime Receiver",
-      "plat_price": 7.5,
+      "plat_price": 7.0,
       "ducats": 15,
-      "volume": 249,
+      "volume": 222,
       "vaulted": true
     },
     {
@@ -4755,9 +4755,9 @@
       "slug": "stradavar_prime_stock",
       "zh_name": "斯特拉迪瓦 Prime 枪托",
       "en_name": "Stradavar Prime Stock",
-      "plat_price": 9.5,
+      "plat_price": 9.3,
       "ducats": 15,
-      "volume": 148,
+      "volume": 142,
       "vaulted": true
     },
     {
@@ -4765,9 +4765,9 @@
       "slug": "strun_prime_barrel",
       "zh_name": "斯特朗 Prime 枪管",
       "en_name": "Strun Prime Barrel",
-      "plat_price": 8.8,
+      "plat_price": 8.3,
       "ducats": 45,
-      "volume": 835,
+      "volume": 927,
       "vaulted": true
     },
     {
@@ -4775,9 +4775,9 @@
       "slug": "strun_prime_blueprint",
       "zh_name": "斯特朗 Prime 蓝图",
       "en_name": "Strun Prime Blueprint",
-      "plat_price": 19.5,
+      "plat_price": 16.5,
       "ducats": 100,
-      "volume": 524,
+      "volume": 772,
       "vaulted": true
     },
     {
@@ -4785,9 +4785,9 @@
       "slug": "strun_prime_receiver",
       "zh_name": "斯特朗 Prime 枪机",
       "en_name": "Strun Prime Receiver",
-      "plat_price": 9.4,
+      "plat_price": 8.4,
       "ducats": 15,
-      "volume": 369,
+      "volume": 521,
       "vaulted": true
     },
     {
@@ -4795,9 +4795,9 @@
       "slug": "strun_prime_stock",
       "zh_name": "斯特朗 Prime 枪托",
       "en_name": "Strun Prime Stock",
-      "plat_price": 12.2,
+      "plat_price": 9.5,
       "ducats": 45,
-      "volume": 449,
+      "volume": 361,
       "vaulted": true
     },
     {
@@ -4805,9 +4805,9 @@
       "slug": "styanax_prime_blueprint",
       "zh_name": "Styanax Prime 蓝图",
       "en_name": "Styanax Prime Blueprint",
-      "plat_price": 5.1,
+      "plat_price": 5.0,
       "ducats": 15,
-      "volume": 332,
+      "volume": 339,
       "vaulted": false
     },
     {
@@ -4815,9 +4815,9 @@
       "slug": "styanax_prime_chassis_blueprint",
       "zh_name": "Styanax Prime 机体 蓝图",
       "en_name": "Styanax Prime Chassis Blueprint",
-      "plat_price": 5.6,
+      "plat_price": 4.7,
       "ducats": 45,
-      "volume": 522,
+      "volume": 407,
       "vaulted": false
     },
     {
@@ -4825,9 +4825,9 @@
       "slug": "styanax_prime_neuroptics_blueprint",
       "zh_name": "Styanax Prime 头部神经光元 蓝图",
       "en_name": "Styanax Prime Neuroptics Blueprint",
-      "plat_price": 13.7,
+      "plat_price": 13.4,
       "ducats": 100,
-      "volume": 391,
+      "volume": 318,
       "vaulted": false
     },
     {
@@ -4835,9 +4835,9 @@
       "slug": "styanax_prime_systems_blueprint",
       "zh_name": "Styanax Prime 系统 蓝图",
       "en_name": "Styanax Prime Systems Blueprint",
-      "plat_price": 6.1,
+      "plat_price": 6.0,
       "ducats": 45,
-      "volume": 425,
+      "volume": 400,
       "vaulted": false
     },
     {
@@ -4845,9 +4845,9 @@
       "slug": "sybaris_prime_barrel",
       "zh_name": "席芭莉丝 Prime 枪管",
       "en_name": "Sybaris Prime Barrel",
-      "plat_price": 40.9,
+      "plat_price": 40.8,
       "ducats": 100,
-      "volume": 219,
+      "volume": 230,
       "vaulted": true
     },
     {
@@ -4855,9 +4855,9 @@
       "slug": "sybaris_prime_blueprint",
       "zh_name": "席芭莉丝 Prime 蓝图",
       "en_name": "Sybaris Prime Blueprint",
-      "plat_price": 8.1,
+      "plat_price": 7.8,
       "ducats": 15,
-      "volume": 228,
+      "volume": 271,
       "vaulted": true
     },
     {
@@ -4865,9 +4865,9 @@
       "slug": "sybaris_prime_receiver",
       "zh_name": "席芭莉丝 Prime 枪机",
       "en_name": "Sybaris Prime Receiver",
-      "plat_price": 9.5,
+      "plat_price": 8.8,
       "ducats": 45,
-      "volume": 280,
+      "volume": 198,
       "vaulted": true
     },
     {
@@ -4875,9 +4875,9 @@
       "slug": "sybaris_prime_stock",
       "zh_name": "席芭莉丝 Prime 枪托",
       "en_name": "Sybaris Prime Stock",
-      "plat_price": 12.3,
+      "plat_price": 10.2,
       "ducats": 15,
-      "volume": 238,
+      "volume": 228,
       "vaulted": true
     },
     {
@@ -4885,9 +4885,9 @@
       "slug": "tatsu_prime_blade",
       "zh_name": "龙辰 Prime 刀刃",
       "en_name": "Tatsu Prime Blade",
-      "plat_price": 6.5,
+      "plat_price": 5.6,
       "ducats": 45,
-      "volume": 286,
+      "volume": 210,
       "vaulted": true
     },
     {
@@ -4895,9 +4895,9 @@
       "slug": "tatsu_prime_blueprint",
       "zh_name": "龙辰 Prime 蓝图",
       "en_name": "Tatsu Prime Blueprint",
-      "plat_price": 4.7,
+      "plat_price": 4.6,
       "ducats": 15,
-      "volume": 197,
+      "volume": 216,
       "vaulted": true
     },
     {
@@ -4905,9 +4905,9 @@
       "slug": "tatsu_prime_handle",
       "zh_name": "龙辰 Prime 握柄",
       "en_name": "Tatsu Prime Handle",
-      "plat_price": 25.2,
+      "plat_price": 24.4,
       "ducats": 100,
-      "volume": 217,
+      "volume": 238,
       "vaulted": true
     },
     {
@@ -4915,9 +4915,9 @@
       "slug": "tekko_prime_blade",
       "zh_name": "铁钩手甲 Prime 刀刃",
       "en_name": "Tekko Prime Blade",
-      "plat_price": 26.4,
+      "plat_price": 26.0,
       "ducats": 100,
-      "volume": 178,
+      "volume": 195,
       "vaulted": true
     },
     {
@@ -4925,9 +4925,9 @@
       "slug": "tekko_prime_blueprint",
       "zh_name": "铁钩手甲 Prime 蓝图",
       "en_name": "Tekko Prime Blueprint",
-      "plat_price": 4.9,
+      "plat_price": 4.8,
       "ducats": 45,
-      "volume": 175,
+      "volume": 225,
       "vaulted": true
     },
     {
@@ -4935,9 +4935,9 @@
       "slug": "tekko_prime_gauntlet",
       "zh_name": "铁钩手甲 Prime 拳套",
       "en_name": "Tekko Prime Gauntlet",
-      "plat_price": 9.9,
+      "plat_price": 9.6,
       "ducats": 15,
-      "volume": 224,
+      "volume": 268,
       "vaulted": true
     },
     {
@@ -4945,9 +4945,9 @@
       "slug": "tenora_prime_barrel",
       "zh_name": "双簧管 Prime 枪管",
       "en_name": "Tenora Prime Barrel",
-      "plat_price": 19.7,
+      "plat_price": 19.0,
       "ducats": 100,
-      "volume": 202,
+      "volume": 216,
       "vaulted": true
     },
     {
@@ -4957,7 +4957,7 @@
       "en_name": "Tenora Prime Blueprint",
       "plat_price": 6.7,
       "ducats": 15,
-      "volume": 190,
+      "volume": 260,
       "vaulted": true
     },
     {
@@ -4965,9 +4965,9 @@
       "slug": "tenora_prime_receiver",
       "zh_name": "双簧管 Prime 枪机",
       "en_name": "Tenora Prime Receiver",
-      "plat_price": 31.1,
+      "plat_price": 31.0,
       "ducats": 100,
-      "volume": 236,
+      "volume": 192,
       "vaulted": true
     },
     {
@@ -4975,9 +4975,9 @@
       "slug": "tenora_prime_stock",
       "zh_name": "双簧管 Prime 枪托",
       "en_name": "Tenora Prime Stock",
-      "plat_price": 9.8,
+      "plat_price": 12.5,
       "ducats": 45,
-      "volume": 124,
+      "volume": 186,
       "vaulted": true
     },
     {
@@ -4985,9 +4985,9 @@
       "slug": "tiberon_prime_barrel",
       "zh_name": "狂鲨 Prime 枪管",
       "en_name": "Tiberon Prime Barrel",
-      "plat_price": 14.8,
+      "plat_price": 14.6,
       "ducats": 65,
-      "volume": 182,
+      "volume": 200,
       "vaulted": true
     },
     {
@@ -4995,9 +4995,9 @@
       "slug": "tiberon_prime_blueprint",
       "zh_name": "狂鲨 Prime 蓝图",
       "en_name": "Tiberon Prime Blueprint",
-      "plat_price": 7.2,
+      "plat_price": 7.1,
       "ducats": 25,
-      "volume": 179,
+      "volume": 188,
       "vaulted": true
     },
     {
@@ -5007,7 +5007,7 @@
       "en_name": "Tiberon Prime Receiver",
       "plat_price": 9.3,
       "ducats": 15,
-      "volume": 178,
+      "volume": 192,
       "vaulted": true
     },
     {
@@ -5015,9 +5015,9 @@
       "slug": "tiberon_prime_stock",
       "zh_name": "狂鲨 Prime 枪托",
       "en_name": "Tiberon Prime Stock",
-      "plat_price": 32.3,
+      "plat_price": 30.7,
       "ducats": 100,
-      "volume": 190,
+      "volume": 143,
       "vaulted": true
     },
     {
@@ -5025,9 +5025,9 @@
       "slug": "tigris_prime_barrel",
       "zh_name": "猛虎 Prime 枪管",
       "en_name": "Tigris Prime Barrel",
-      "plat_price": 7.8,
+      "plat_price": 7.7,
       "ducats": 45,
-      "volume": 291,
+      "volume": 312,
       "vaulted": true
     },
     {
@@ -5035,9 +5035,9 @@
       "slug": "tigris_prime_blueprint",
       "zh_name": "猛虎 Prime 蓝图",
       "en_name": "Tigris Prime Blueprint",
-      "plat_price": 28.9,
+      "plat_price": 29.5,
       "ducats": 100,
-      "volume": 227,
+      "volume": 269,
       "vaulted": true
     },
     {
@@ -5045,9 +5045,9 @@
       "slug": "tigris_prime_receiver",
       "zh_name": "猛虎 Prime 枪机",
       "en_name": "Tigris Prime Receiver",
-      "plat_price": 10.0,
+      "plat_price": 10.7,
       "ducats": 45,
-      "volume": 197,
+      "volume": 240,
       "vaulted": true
     },
     {
@@ -5055,9 +5055,9 @@
       "slug": "tigris_prime_stock",
       "zh_name": "猛虎 Prime 枪托",
       "en_name": "Tigris Prime Stock",
-      "plat_price": 8.2,
+      "plat_price": 8.4,
       "ducats": 15,
-      "volume": 242,
+      "volume": 284,
       "vaulted": true
     },
     {
@@ -5065,9 +5065,9 @@
       "slug": "tipedo_prime_blueprint",
       "zh_name": "提佩多 Prime 蓝图",
       "en_name": "Tipedo Prime Blueprint",
-      "plat_price": 6.5,
+      "plat_price": 5.1,
       "ducats": 15,
-      "volume": 249,
+      "volume": 167,
       "vaulted": true
     },
     {
@@ -5075,9 +5075,9 @@
       "slug": "tipedo_prime_handle",
       "zh_name": "提佩多 Prime 握柄",
       "en_name": "Tipedo Prime Handle",
-      "plat_price": 43.4,
+      "plat_price": 39.9,
       "ducats": 100,
-      "volume": 179,
+      "volume": 249,
       "vaulted": true
     },
     {
@@ -5085,9 +5085,9 @@
       "slug": "tipedo_prime_ornament",
       "zh_name": "提佩多 Prime 饰物",
       "en_name": "Tipedo Prime Ornament",
-      "plat_price": 14.8,
+      "plat_price": 13.5,
       "ducats": 45,
-      "volume": 379,
+      "volume": 264,
       "vaulted": true
     },
     {
@@ -5095,9 +5095,9 @@
       "slug": "titania_prime_blueprint",
       "zh_name": "Titania Prime 蓝图",
       "en_name": "Titania Prime Blueprint",
-      "plat_price": 12.7,
+      "plat_price": 9.6,
       "ducats": 45,
-      "volume": 629,
+      "volume": 469,
       "vaulted": true
     },
     {
@@ -5105,9 +5105,9 @@
       "slug": "titania_prime_chassis_blueprint",
       "zh_name": "Titania Prime 机体 蓝图",
       "en_name": "Titania Prime Chassis Blueprint",
-      "plat_price": 9.5,
+      "plat_price": 10.1,
       "ducats": 15,
-      "volume": 450,
+      "volume": 618,
       "vaulted": true
     },
     {
@@ -5115,9 +5115,9 @@
       "slug": "titania_prime_neuroptics_blueprint",
       "zh_name": "Titania Prime 头部神经光元 蓝图",
       "en_name": "Titania Prime Neuroptics Blueprint",
-      "plat_price": 9.4,
+      "plat_price": 9.0,
       "ducats": 45,
-      "volume": 483,
+      "volume": 497,
       "vaulted": true
     },
     {
@@ -5125,9 +5125,9 @@
       "slug": "titania_prime_systems_blueprint",
       "zh_name": "Titania Prime 系统 蓝图",
       "en_name": "Titania Prime Systems Blueprint",
-      "plat_price": 37.1,
+      "plat_price": 36.5,
       "ducats": 100,
-      "volume": 1013,
+      "volume": 920,
       "vaulted": true
     },
     {
@@ -5135,9 +5135,9 @@
       "slug": "trinity_prime_blueprint",
       "zh_name": "Trinity Prime 蓝图",
       "en_name": "Trinity Prime Blueprint",
-      "plat_price": 15.9,
+      "plat_price": 18.1,
       "ducats": 45,
-      "volume": 272,
+      "volume": 303,
       "vaulted": true
     },
     {
@@ -5145,9 +5145,9 @@
       "slug": "trinity_prime_chassis_blueprint",
       "zh_name": "Trinity Prime 机体 蓝图",
       "en_name": "Trinity Prime Chassis Blueprint",
-      "plat_price": 9.9,
+      "plat_price": 9.7,
       "ducats": 45,
-      "volume": 330,
+      "volume": 273,
       "vaulted": true
     },
     {
@@ -5155,9 +5155,9 @@
       "slug": "trinity_prime_neuroptics_blueprint",
       "zh_name": "Trinity Prime 头部神经光元 蓝图",
       "en_name": "Trinity Prime Neuroptics Blueprint",
-      "plat_price": 11.7,
+      "plat_price": 11.6,
       "ducats": 25,
-      "volume": 336,
+      "volume": 255,
       "vaulted": true
     },
     {
@@ -5165,9 +5165,9 @@
       "slug": "trinity_prime_systems_blueprint",
       "zh_name": "Trinity Prime 系统 蓝图",
       "en_name": "Trinity Prime Systems Blueprint",
-      "plat_price": 9.8,
+      "plat_price": 9.7,
       "ducats": 15,
-      "volume": 550,
+      "volume": 514,
       "vaulted": true
     },
     {
@@ -5175,9 +5175,9 @@
       "slug": "trumna_prime_barrel",
       "zh_name": "灭杀者 Prime 枪管",
       "en_name": "Trumna Prime Barrel",
-      "plat_price": 9.8,
+      "plat_price": 9.9,
       "ducats": 100,
-      "volume": 229,
+      "volume": 265,
       "vaulted": true
     },
     {
@@ -5185,9 +5185,9 @@
       "slug": "trumna_prime_blueprint",
       "zh_name": "灭杀者 Prime 蓝图",
       "en_name": "Trumna Prime Blueprint",
-      "plat_price": 3.0,
+      "plat_price": 2.6,
       "ducats": 15,
-      "volume": 216,
+      "volume": 251,
       "vaulted": true
     },
     {
@@ -5195,9 +5195,9 @@
       "slug": "trumna_prime_receiver",
       "zh_name": "灭杀者 Prime 枪机",
       "en_name": "Trumna Prime Receiver",
-      "plat_price": 16.1,
+      "plat_price": 15.0,
       "ducats": 100,
-      "volume": 324,
+      "volume": 321,
       "vaulted": true
     },
     {
@@ -5205,9 +5205,9 @@
       "slug": "trumna_prime_stock",
       "zh_name": "灭杀者 Prime 枪托",
       "en_name": "Trumna Prime Stock",
-      "plat_price": 5.0,
+      "plat_price": 4.8,
       "ducats": 45,
-      "volume": 259,
+      "volume": 246,
       "vaulted": true
     },
     {
@@ -5215,9 +5215,9 @@
       "slug": "vadarya_prime_barrel",
       "zh_name": "瓦德雅 Prime 枪管",
       "en_name": "Vadarya Prime Barrel",
-      "plat_price": 3.8,
+      "plat_price": 3.7,
       "ducats": 45,
-      "volume": 309,
+      "volume": 316,
       "vaulted": false
     },
     {
@@ -5225,9 +5225,9 @@
       "slug": "vadarya_prime_blueprint",
       "zh_name": "瓦德雅 Prime 蓝图",
       "en_name": "Vadarya Prime Blueprint",
-      "plat_price": 9.5,
+      "plat_price": 9.6,
       "ducats": 100,
-      "volume": 237,
+      "volume": 350,
       "vaulted": false
     },
     {
@@ -5235,9 +5235,9 @@
       "slug": "vadarya_prime_receiver",
       "zh_name": "瓦德雅 Prime 枪机",
       "en_name": "Vadarya Prime Receiver",
-      "plat_price": 3.7,
+      "plat_price": 3.2,
       "ducats": 45,
-      "volume": 592,
+      "volume": 539,
       "vaulted": false
     },
     {
@@ -5245,9 +5245,9 @@
       "slug": "vadarya_prime_stock",
       "zh_name": "瓦德雅 Prime 枪托",
       "en_name": "Vadarya Prime Stock",
-      "plat_price": 4.2,
+      "plat_price": 4.0,
       "ducats": 15,
-      "volume": 240,
+      "volume": 215,
       "vaulted": false
     },
     {
@@ -5255,9 +5255,9 @@
       "slug": "valkyr_prime_blueprint",
       "zh_name": "Valkyr Prime 蓝图",
       "en_name": "Valkyr Prime Blueprint",
-      "plat_price": 7.5,
+      "plat_price": 7.3,
       "ducats": 15,
-      "volume": 354,
+      "volume": 374,
       "vaulted": false
     },
     {
@@ -5265,9 +5265,9 @@
       "slug": "valkyr_prime_chassis_blueprint",
       "zh_name": "Valkyr Prime 机体 蓝图",
       "en_name": "Valkyr Prime Chassis Blueprint",
-      "plat_price": 39.0,
+      "plat_price": 39.6,
       "ducats": 100,
-      "volume": 567,
+      "volume": 634,
       "vaulted": false
     },
     {
@@ -5275,9 +5275,9 @@
       "slug": "valkyr_prime_neuroptics_blueprint",
       "zh_name": "Valkyr Prime 头部神经光元 蓝图",
       "en_name": "Valkyr Prime Neuroptics Blueprint",
-      "plat_price": 12.0,
+      "plat_price": 9.8,
       "ducats": 45,
-      "volume": 489,
+      "volume": 315,
       "vaulted": false
     },
     {
@@ -5285,9 +5285,9 @@
       "slug": "valkyr_prime_systems_blueprint",
       "zh_name": "Valkyr Prime 系统 蓝图",
       "en_name": "Valkyr Prime Systems Blueprint",
-      "plat_price": 16.5,
+      "plat_price": 15.0,
       "ducats": 65,
-      "volume": 987,
+      "volume": 452,
       "vaulted": false
     },
     {
@@ -5295,9 +5295,9 @@
       "slug": "vasto_prime_barrel",
       "zh_name": "瓦斯托 Prime 枪管",
       "en_name": "Vasto Prime Barrel",
-      "plat_price": 12.0,
+      "plat_price": 10.9,
       "ducats": 15,
-      "volume": 242,
+      "volume": 201,
       "vaulted": true
     },
     {
@@ -5305,9 +5305,9 @@
       "slug": "vasto_prime_blueprint",
       "zh_name": "瓦斯托 Prime 蓝图",
       "en_name": "Vasto Prime Blueprint",
-      "plat_price": 8.5,
+      "plat_price": 8.6,
       "ducats": 45,
-      "volume": 251,
+      "volume": 240,
       "vaulted": true
     },
     {
@@ -5315,9 +5315,9 @@
       "slug": "vasto_prime_receiver",
       "zh_name": "瓦斯托 Prime 枪机",
       "en_name": "Vasto Prime Receiver",
-      "plat_price": 9.6,
+      "plat_price": 9.8,
       "ducats": 15,
-      "volume": 304,
+      "volume": 273,
       "vaulted": true
     },
     {
@@ -5325,9 +5325,9 @@
       "slug": "vauban_prime_blueprint",
       "zh_name": "Vauban Prime 蓝图",
       "en_name": "Vauban Prime Blueprint",
-      "plat_price": 19.0,
+      "plat_price": 16.8,
       "ducats": 65,
-      "volume": 540,
+      "volume": 432,
       "vaulted": true
     },
     {
@@ -5335,9 +5335,9 @@
       "slug": "vauban_prime_chassis_blueprint",
       "zh_name": "Vauban Prime 机体 蓝图",
       "en_name": "Vauban Prime Chassis Blueprint",
-      "plat_price": 24.3,
+      "plat_price": 21.2,
       "ducats": 25,
-      "volume": 414,
+      "volume": 364,
       "vaulted": true
     },
     {
@@ -5345,9 +5345,9 @@
       "slug": "vauban_prime_neuroptics_blueprint",
       "zh_name": "Vauban Prime 头部神经光元 蓝图",
       "en_name": "Vauban Prime Neuroptics Blueprint",
-      "plat_price": 33.5,
+      "plat_price": 32.3,
       "ducats": 100,
-      "volume": 356,
+      "volume": 397,
       "vaulted": true
     },
     {
@@ -5355,9 +5355,9 @@
       "slug": "vauban_prime_systems_blueprint",
       "zh_name": "Vauban Prime 系统 蓝图",
       "en_name": "Vauban Prime Systems Blueprint",
-      "plat_price": 40.5,
+      "plat_price": 40.1,
       "ducats": 100,
-      "volume": 299,
+      "volume": 363,
       "vaulted": true
     },
     {
@@ -5367,7 +5367,7 @@
       "en_name": "Vectis Prime Barrel",
       "plat_price": 26.2,
       "ducats": 15,
-      "volume": 350,
+      "volume": 379,
       "vaulted": true
     },
     {
@@ -5377,7 +5377,7 @@
       "en_name": "Vectis Prime Blueprint",
       "plat_price": 9.8,
       "ducats": 45,
-      "volume": 208,
+      "volume": 228,
       "vaulted": true
     },
     {
@@ -5385,9 +5385,9 @@
       "slug": "vectis_prime_receiver",
       "zh_name": "守望者 Prime 枪机",
       "en_name": "Vectis Prime Receiver",
-      "plat_price": 59.0,
+      "plat_price": 54.0,
       "ducats": 100,
-      "volume": 280,
+      "volume": 254,
       "vaulted": true
     },
     {
@@ -5395,9 +5395,9 @@
       "slug": "vectis_prime_stock",
       "zh_name": "守望者 Prime 枪托",
       "en_name": "Vectis Prime Stock",
-      "plat_price": 31.9,
+      "plat_price": 24.7,
       "ducats": 65,
-      "volume": 330,
+      "volume": 313,
       "vaulted": true
     },
     {
@@ -5405,9 +5405,9 @@
       "slug": "velox_prime_barrel",
       "zh_name": "逐电 Prime 枪管",
       "en_name": "Velox Prime Barrel",
-      "plat_price": 11.9,
+      "plat_price": 12.2,
       "ducats": 100,
-      "volume": 271,
+      "volume": 243,
       "vaulted": true
     },
     {
@@ -5415,9 +5415,9 @@
       "slug": "velox_prime_blueprint",
       "zh_name": "逐电 Prime 蓝图",
       "en_name": "Velox Prime Blueprint",
-      "plat_price": 4.3,
+      "plat_price": 4.1,
       "ducats": 45,
-      "volume": 311,
+      "volume": 324,
       "vaulted": true
     },
     {
@@ -5425,9 +5425,9 @@
       "slug": "velox_prime_receiver",
       "zh_name": "逐电 Prime 枪机",
       "en_name": "Velox Prime Receiver",
-      "plat_price": 5.6,
+      "plat_price": 5.2,
       "ducats": 15,
-      "volume": 166,
+      "volume": 174,
       "vaulted": true
     },
     {
@@ -5435,9 +5435,9 @@
       "slug": "venato_prime_blade",
       "zh_name": "脉纹 Prime 刀刃",
       "en_name": "Venato Prime Blade",
-      "plat_price": 9.6,
+      "plat_price": 9.5,
       "ducats": 100,
-      "volume": 269,
+      "volume": 267,
       "vaulted": false
     },
     {
@@ -5445,9 +5445,9 @@
       "slug": "venato_prime_blueprint",
       "zh_name": "脉纹 Prime 蓝图",
       "en_name": "Venato Prime Blueprint",
-      "plat_price": 3.9,
+      "plat_price": 4.0,
       "ducats": 45,
-      "volume": 314,
+      "volume": 301,
       "vaulted": false
     },
     {
@@ -5455,9 +5455,9 @@
       "slug": "venato_prime_handle",
       "zh_name": "脉纹 Prime 握柄",
       "en_name": "Venato Prime Handle",
-      "plat_price": 3.8,
+      "plat_price": 3.6,
       "ducats": 15,
-      "volume": 281,
+      "volume": 223,
       "vaulted": false
     },
     {
@@ -5465,9 +5465,9 @@
       "slug": "venka_prime_blades",
       "zh_name": "凯旋之爪 Prime 爪刃",
       "en_name": "Venka Prime Blades",
-      "plat_price": 8.6,
+      "plat_price": 8.7,
       "ducats": 15,
-      "volume": 267,
+      "volume": 248,
       "vaulted": false
     },
     {
@@ -5475,9 +5475,9 @@
       "slug": "venka_prime_blueprint",
       "zh_name": "凯旋之爪 Prime 蓝图",
       "en_name": "Venka Prime Blueprint",
-      "plat_price": 6.6,
+      "plat_price": 6.2,
       "ducats": 45,
-      "volume": 302,
+      "volume": 297,
       "vaulted": false
     },
     {
@@ -5485,9 +5485,9 @@
       "slug": "venka_prime_gauntlet",
       "zh_name": "凯旋之爪 Prime 手套",
       "en_name": "Venka Prime Gauntlet",
-      "plat_price": 27.2,
+      "plat_price": 25.8,
       "ducats": 100,
-      "volume": 407,
+      "volume": 403,
       "vaulted": false
     },
     {
@@ -5497,7 +5497,7 @@
       "en_name": "Volnus Prime Blueprint",
       "plat_price": 4.7,
       "ducats": 15,
-      "volume": 179,
+      "volume": 151,
       "vaulted": true
     },
     {
@@ -5505,9 +5505,9 @@
       "slug": "volnus_prime_handle",
       "zh_name": "创伤 Prime 握柄",
       "en_name": "Volnus Prime Handle",
-      "plat_price": 28.0,
+      "plat_price": 27.2,
       "ducats": 100,
-      "volume": 339,
+      "volume": 260,
       "vaulted": true
     },
     {
@@ -5517,7 +5517,7 @@
       "en_name": "Volnus Prime Head",
       "plat_price": 8.1,
       "ducats": 45,
-      "volume": 251,
+      "volume": 273,
       "vaulted": true
     },
     {
@@ -5525,9 +5525,9 @@
       "slug": "volt_prime_blueprint",
       "zh_name": "Volt Prime 蓝图",
       "en_name": "Volt Prime Blueprint",
-      "plat_price": 13.0,
+      "plat_price": 9.8,
       "ducats": 25,
-      "volume": 1133,
+      "volume": 367,
       "vaulted": true
     },
     {
@@ -5535,9 +5535,9 @@
       "slug": "volt_prime_chassis_blueprint",
       "zh_name": "Volt Prime 机体 蓝图",
       "en_name": "Volt Prime Chassis Blueprint",
-      "plat_price": 9.6,
+      "plat_price": 9.5,
       "ducats": 45,
-      "volume": 695,
+      "volume": 571,
       "vaulted": true
     },
     {
@@ -5545,9 +5545,9 @@
       "slug": "volt_prime_neuroptics_blueprint",
       "zh_name": "Volt Prime 头部神经光元 蓝图",
       "en_name": "Volt Prime Neuroptics Blueprint",
-      "plat_price": 23.7,
+      "plat_price": 21.2,
       "ducats": 65,
-      "volume": 616,
+      "volume": 596,
       "vaulted": true
     },
     {
@@ -5555,9 +5555,9 @@
       "slug": "volt_prime_systems_blueprint",
       "zh_name": "Volt Prime 系统 蓝图",
       "en_name": "Volt Prime Systems Blueprint",
-      "plat_price": 9.5,
+      "plat_price": 10.7,
       "ducats": 45,
-      "volume": 639,
+      "volume": 1108,
       "vaulted": true
     },
     {
@@ -5565,9 +5565,9 @@
       "slug": "voruna_prime_blueprint",
       "zh_name": "Voruna Prime 蓝图",
       "en_name": "Voruna Prime Blueprint",
-      "plat_price": 24.2,
+      "plat_price": 21.4,
       "ducats": 100,
-      "volume": 430,
+      "volume": 501,
       "vaulted": false
     },
     {
@@ -5575,9 +5575,9 @@
       "slug": "voruna_prime_chassis_blueprint",
       "zh_name": "Voruna Prime 机体 蓝图",
       "en_name": "Voruna Prime Chassis Blueprint",
-      "plat_price": 7.3,
+      "plat_price": 5.5,
       "ducats": 45,
-      "volume": 505,
+      "volume": 501,
       "vaulted": false
     },
     {
@@ -5585,9 +5585,9 @@
       "slug": "voruna_prime_neuroptics_blueprint",
       "zh_name": "Voruna Prime 头部神经光元 蓝图",
       "en_name": "Voruna Prime Neuroptics Blueprint",
-      "plat_price": 3.8,
+      "plat_price": 3.5,
       "ducats": 45,
-      "volume": 775,
+      "volume": 687,
       "vaulted": false
     },
     {
@@ -5595,9 +5595,9 @@
       "slug": "voruna_prime_systems_blueprint",
       "zh_name": "Voruna Prime 系统 蓝图",
       "en_name": "Voruna Prime Systems Blueprint",
-      "plat_price": 9.4,
+      "plat_price": 8.9,
       "ducats": 100,
-      "volume": 426,
+      "volume": 467,
       "vaulted": false
     },
     {
@@ -5605,9 +5605,9 @@
       "slug": "wisp_prime_blueprint",
       "zh_name": "Wisp Prime 蓝图",
       "en_name": "Wisp Prime Blueprint",
-      "plat_price": 36.0,
+      "plat_price": 35.8,
       "ducats": 100,
-      "volume": 564,
+      "volume": 554,
       "vaulted": true
     },
     {
@@ -5615,9 +5615,9 @@
       "slug": "wisp_prime_chassis_blueprint",
       "zh_name": "Wisp Prime 机体 蓝图",
       "en_name": "Wisp Prime Chassis Blueprint",
-      "plat_price": 19.5,
+      "plat_price": 19.1,
       "ducats": 65,
-      "volume": 1072,
+      "volume": 1281,
       "vaulted": true
     },
     {
@@ -5625,9 +5625,9 @@
       "slug": "wisp_prime_neuroptics_blueprint",
       "zh_name": "Wisp Prime 头部神经光元 蓝图",
       "en_name": "Wisp Prime Neuroptics Blueprint",
-      "plat_price": 5.9,
+      "plat_price": 5.8,
       "ducats": 45,
-      "volume": 651,
+      "volume": 679,
       "vaulted": true
     },
     {
@@ -5635,9 +5635,9 @@
       "slug": "wisp_prime_systems_blueprint",
       "zh_name": "Wisp Prime 系统 蓝图",
       "en_name": "Wisp Prime Systems Blueprint",
-      "plat_price": 7.5,
+      "plat_price": 7.0,
       "ducats": 15,
-      "volume": 517,
+      "volume": 628,
       "vaulted": true
     },
     {
@@ -5645,9 +5645,9 @@
       "slug": "wukong_prime_blueprint",
       "zh_name": "Wukong Prime 蓝图",
       "en_name": "Wukong Prime Blueprint",
-      "plat_price": 31.1,
+      "plat_price": 29.5,
       "ducats": 100,
-      "volume": 1079,
+      "volume": 999,
       "vaulted": true
     },
     {
@@ -5657,7 +5657,7 @@
       "en_name": "Wukong Prime Chassis Blueprint",
       "plat_price": 10.1,
       "ducats": 45,
-      "volume": 299,
+      "volume": 279,
       "vaulted": true
     },
     {
@@ -5665,9 +5665,9 @@
       "slug": "wukong_prime_neuroptics_blueprint",
       "zh_name": "Wukong Prime 头部神经光元 蓝图",
       "en_name": "Wukong Prime Neuroptics Blueprint",
-      "plat_price": 8.9,
+      "plat_price": 8.8,
       "ducats": 15,
-      "volume": 487,
+      "volume": 444,
       "vaulted": true
     },
     {
@@ -5675,9 +5675,9 @@
       "slug": "wukong_prime_systems_blueprint",
       "zh_name": "Wukong Prime 系统 蓝图",
       "en_name": "Wukong Prime Systems Blueprint",
-      "plat_price": 17.7,
+      "plat_price": 15.9,
       "ducats": 45,
-      "volume": 386,
+      "volume": 436,
       "vaulted": true
     },
     {
@@ -5685,9 +5685,9 @@
       "slug": "wyrm_prime_blueprint",
       "zh_name": "蛟龙 Prime 蓝图",
       "en_name": "Wyrm Prime Blueprint",
-      "plat_price": 14.9,
+      "plat_price": 14.1,
       "ducats": 15,
-      "volume": 444,
+      "volume": 404,
       "vaulted": true
     },
     {
@@ -5695,9 +5695,9 @@
       "slug": "wyrm_prime_carapace",
       "zh_name": "蛟龙 Prime 外壳",
       "en_name": "Wyrm Prime Carapace",
-      "plat_price": 14.3,
+      "plat_price": 13.5,
       "ducats": 15,
-      "volume": 1103,
+      "volume": 1318,
       "vaulted": true
     },
     {
@@ -5705,9 +5705,9 @@
       "slug": "wyrm_prime_cerebrum",
       "zh_name": "蛟龙 Prime 头部",
       "en_name": "Wyrm Prime Cerebrum",
-      "plat_price": 19.8,
+      "plat_price": 20.2,
       "ducats": 15,
-      "volume": 444,
+      "volume": 486,
       "vaulted": true
     },
     {
@@ -5715,9 +5715,9 @@
       "slug": "wyrm_prime_systems",
       "zh_name": "蛟龙 Prime 系统",
       "en_name": "Wyrm Prime Systems",
-      "plat_price": 36.2,
+      "plat_price": 34.1,
       "ducats": 45,
-      "volume": 605,
+      "volume": 406,
       "vaulted": true
     },
     {
@@ -5725,9 +5725,9 @@
       "slug": "xaku_prime_blueprint",
       "zh_name": "Xaku Prime 蓝图",
       "en_name": "Xaku Prime Blueprint",
-      "plat_price": 15.5,
+      "plat_price": 15.9,
       "ducats": 100,
-      "volume": 404,
+      "volume": 407,
       "vaulted": true
     },
     {
@@ -5735,9 +5735,9 @@
       "slug": "xaku_prime_chassis_blueprint",
       "zh_name": "Xaku Prime 机体 蓝图",
       "en_name": "Xaku Prime Chassis Blueprint",
-      "plat_price": 5.4,
+      "plat_price": 5.2,
       "ducats": 45,
-      "volume": 417,
+      "volume": 424,
       "vaulted": true
     },
     {
@@ -5745,9 +5745,9 @@
       "slug": "xaku_prime_neuroptics_blueprint",
       "zh_name": "Xaku Prime 头部神经光元 蓝图",
       "en_name": "Xaku Prime Neuroptics Blueprint",
-      "plat_price": 4.7,
+      "plat_price": 4.5,
       "ducats": 15,
-      "volume": 434,
+      "volume": 574,
       "vaulted": true
     },
     {
@@ -5755,9 +5755,9 @@
       "slug": "xaku_prime_systems_blueprint",
       "zh_name": "Xaku Prime 系统 蓝图",
       "en_name": "Xaku Prime Systems Blueprint",
-      "plat_price": 5.2,
+      "plat_price": 6.7,
       "ducats": 45,
-      "volume": 359,
+      "volume": 529,
       "vaulted": true
     },
     {
@@ -5765,9 +5765,9 @@
       "slug": "yareli_prime_blueprint",
       "zh_name": "Yareli Prime 蓝图",
       "en_name": "Yareli Prime Blueprint",
-      "plat_price": 3.6,
+      "plat_price": 3.4,
       "ducats": 45,
-      "volume": 567,
+      "volume": 605,
       "vaulted": false
     },
     {
@@ -5775,9 +5775,9 @@
       "slug": "yareli_prime_chassis_blueprint",
       "zh_name": "Yareli Prime 机体 蓝图",
       "en_name": "Yareli Prime Chassis Blueprint",
-      "plat_price": 3.1,
+      "plat_price": 3.0,
       "ducats": 15,
-      "volume": 1427,
+      "volume": 1477,
       "vaulted": false
     },
     {
@@ -5785,9 +5785,9 @@
       "slug": "yareli_prime_neuroptics_blueprint",
       "zh_name": "Yareli Prime 头部神经光元 蓝图",
       "en_name": "Yareli Prime Neuroptics Blueprint",
-      "plat_price": 9.8,
+      "plat_price": 9.7,
       "ducats": 100,
-      "volume": 360,
+      "volume": 349,
       "vaulted": false
     },
     {
@@ -5795,9 +5795,9 @@
       "slug": "yareli_prime_systems_blueprint",
       "zh_name": "Yareli Prime 系统 蓝图",
       "en_name": "Yareli Prime Systems Blueprint",
-      "plat_price": 13.3,
+      "plat_price": 13.4,
       "ducats": 100,
-      "volume": 335,
+      "volume": 373,
       "vaulted": false
     },
     {
@@ -5805,9 +5805,9 @@
       "slug": "zakti_prime_barrel",
       "zh_name": "毒芽 Prime 枪管",
       "en_name": "Zakti Prime Barrel",
-      "plat_price": 6.0,
+      "plat_price": 5.8,
       "ducats": 45,
-      "volume": 191,
+      "volume": 282,
       "vaulted": true
     },
     {
@@ -5815,9 +5815,9 @@
       "slug": "zakti_prime_blueprint",
       "zh_name": "毒芽 Prime 蓝图",
       "en_name": "Zakti Prime Blueprint",
-      "plat_price": 29.5,
+      "plat_price": 29.3,
       "ducats": 100,
-      "volume": 115,
+      "volume": 122,
       "vaulted": true
     },
     {
@@ -5825,9 +5825,9 @@
       "slug": "zakti_prime_receiver",
       "zh_name": "毒芽 Prime 枪机",
       "en_name": "Zakti Prime Receiver",
-      "plat_price": 9.2,
+      "plat_price": 7.8,
       "ducats": 15,
-      "volume": 207,
+      "volume": 215,
       "vaulted": true
     },
     {
@@ -5835,9 +5835,9 @@
       "slug": "zephyr_prime_blueprint",
       "zh_name": "Zephyr Prime 蓝图",
       "en_name": "Zephyr Prime Blueprint",
-      "plat_price": 19.1,
+      "plat_price": 19.0,
       "ducats": 65,
-      "volume": 354,
+      "volume": 360,
       "vaulted": true
     },
     {
@@ -5845,9 +5845,9 @@
       "slug": "zephyr_prime_chassis_blueprint",
       "zh_name": "Zephyr Prime 机体 蓝图",
       "en_name": "Zephyr Prime Chassis Blueprint",
-      "plat_price": 8.3,
+      "plat_price": 7.8,
       "ducats": 25,
-      "volume": 429,
+      "volume": 467,
       "vaulted": true
     },
     {
@@ -5855,9 +5855,9 @@
       "slug": "zephyr_prime_neuroptics_blueprint",
       "zh_name": "Zephyr Prime 头部神经光元 蓝图",
       "en_name": "Zephyr Prime Neuroptics Blueprint",
-      "plat_price": 8.2,
+      "plat_price": 7.3,
       "ducats": 15,
-      "volume": 405,
+      "volume": 377,
       "vaulted": true
     },
     {
@@ -5865,9 +5865,9 @@
       "slug": "zephyr_prime_systems_blueprint",
       "zh_name": "Zephyr Prime 系统 蓝图",
       "en_name": "Zephyr Prime Systems Blueprint",
-      "plat_price": 43.0,
+      "plat_price": 41.1,
       "ducats": 100,
-      "volume": 293,
+      "volume": 302,
       "vaulted": true
     },
     {
@@ -5875,9 +5875,9 @@
       "slug": "zhuge_prime_barrel",
       "zh_name": "诸葛连弩 Prime 枪管",
       "en_name": "Zhuge Prime Barrel",
-      "plat_price": 19.6,
+      "plat_price": 18.2,
       "ducats": 100,
-      "volume": 273,
+      "volume": 163,
       "vaulted": true
     },
     {
@@ -5885,9 +5885,9 @@
       "slug": "zhuge_prime_blueprint",
       "zh_name": "诸葛连弩 Prime 蓝图",
       "en_name": "Zhuge Prime Blueprint",
-      "plat_price": 8.3,
+      "plat_price": 8.0,
       "ducats": 45,
-      "volume": 255,
+      "volume": 274,
       "vaulted": true
     },
     {
@@ -5897,7 +5897,7 @@
       "en_name": "Zhuge Prime Grip",
       "plat_price": 7.5,
       "ducats": 15,
-      "volume": 211,
+      "volume": 212,
       "vaulted": true
     },
     {
@@ -5905,9 +5905,9 @@
       "slug": "zhuge_prime_receiver",
       "zh_name": "诸葛连弩 Prime 枪机",
       "en_name": "Zhuge Prime Receiver",
-      "plat_price": 8.1,
+      "plat_price": 8.6,
       "ducats": 45,
-      "volume": 661,
+      "volume": 706,
       "vaulted": true
     },
     {
@@ -5915,9 +5915,9 @@
       "slug": "zhuge_prime_string",
       "zh_name": "诸葛连弩 Prime 弓弦",
       "en_name": "Zhuge Prime String",
-      "plat_price": 9.8,
+      "plat_price": 9.7,
       "ducats": 15,
-      "volume": 164,
+      "volume": 160,
       "vaulted": true
     },
     {
@@ -5925,9 +5925,9 @@
       "slug": "zylok_prime_barrel",
       "zh_name": "席尔火枪 Prime 枪管",
       "en_name": "Zylok Prime Barrel",
-      "plat_price": 7.0,
+      "plat_price": 6.7,
       "ducats": 15,
-      "volume": 211,
+      "volume": 280,
       "vaulted": true
     },
     {
@@ -5937,7 +5937,7 @@
       "en_name": "Zylok Prime Blueprint",
       "plat_price": 14.6,
       "ducats": 100,
-      "volume": 213,
+      "volume": 207,
       "vaulted": true
     },
     {
@@ -5945,9 +5945,9 @@
       "slug": "zylok_prime_receiver",
       "zh_name": "席尔火枪 Prime 枪机",
       "en_name": "Zylok Prime Receiver",
-      "plat_price": 4.6,
+      "plat_price": 4.9,
       "ducats": 45,
-      "volume": 214,
+      "volume": 262,
       "vaulted": true
     }
   ]

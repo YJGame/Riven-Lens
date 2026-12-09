@@ -1345,7 +1345,10 @@ class TestWorldstateTabUI(unittest.TestCase):
                 main_tab_order=["arbitration", "invalid_key", "worldstate", "arbitration"],
                 worldstate_subview_order=["baro_news", "sortie", "bogus"],
             )
-            self.assertEqual(s.main_tab_order, ["arbitration", "worldstate", "settings", "my_orders", "manual"])
+            self.assertEqual(
+                s.main_tab_order,
+                ["arbitration", "worldstate", "settings", "my_orders", "market_price", "manual"],
+            )
             self.assertEqual(
                 s.worldstate_subview_order,
                 ["baro_news", "sortie", "overview", "fissures", "invasions", "nightwave"],
@@ -1366,12 +1369,21 @@ class TestWorldstateTabUI(unittest.TestCase):
         panel.worldstate_subview_order_changed.connect(lambda o: subview_orders.append(list(o)))
 
         self.assertTrue(panel._main_tabs.isMovable())
-        self.assertEqual(panel.main_tab_order(), ["settings", "worldstate", "arbitration", "my_orders", "manual"])
+        self.assertEqual(
+            panel.main_tab_order(),
+            ["settings", "worldstate", "arbitration", "my_orders", "market_price", "manual"],
+        )
 
         # Simulate mouse dragging Arbitration tab (index 2) to slot 0
         panel._main_tabs.tabBar().moveTab(2, 0)
-        self.assertEqual(panel.main_tab_order(), ["arbitration", "settings", "worldstate", "my_orders", "manual"])
-        self.assertEqual(moved_orders[-1], ["arbitration", "settings", "worldstate", "my_orders", "manual"])
+        self.assertEqual(
+            panel.main_tab_order(),
+            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "manual"],
+        )
+        self.assertEqual(
+            moved_orders[-1],
+            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "manual"],
+        )
 
         # Switching to index 0 now activates Arbitration (not Settings!), and index 2 activates Worldstate
         panel._main_tabs.setCurrentIndex(0)
@@ -1386,7 +1398,8 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertIn("Arbitration", panel._main_tabs.tabText(0))
         self.assertIn("Worldstate", panel._main_tabs.tabText(2))
         self.assertIn("Orders", panel._main_tabs.tabText(3))
-        self.assertIn("Manual", panel._main_tabs.tabText(4))
+        self.assertIn("Market", panel._main_tabs.tabText(4))
+        self.assertIn("Manual", panel._main_tabs.tabText(5))
         self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._main_tabs.tabToolTip(0)))
 
         # 3. Worldstate 3x2 sub-tabs reorder cleanly & emit persistence signal
@@ -1401,14 +1414,17 @@ class TestWorldstateTabUI(unittest.TestCase):
 
         # 4. Restoring a new ControlPanel from saved settings launches with user's exact dragged order
         saved_settings = UserSettings(
-            main_tab_order=["arbitration", "my_orders", "settings", "worldstate", "manual"],
+            main_tab_order=["arbitration", "my_orders", "market_price", "settings", "worldstate", "manual"],
             worldstate_subview_order=["baro_news", "sortie", "overview", "fissures", "invasions", "nightwave"],
         )
         panel2 = RivenControlPanel(saved_settings, initial_ui_lang="zh_CN")
         panel2._worldstate_tab._auto_fetch = False
         panel2._arbitration_tab._auto_fetch = False
         panel2._my_orders_tab._auto_fetch = False
-        self.assertEqual(panel2.main_tab_order(), ["arbitration", "my_orders", "settings", "worldstate", "manual"])
+        self.assertEqual(
+            panel2.main_tab_order(),
+            ["arbitration", "my_orders", "market_price", "settings", "worldstate", "manual"],
+        )
         self.assertIn("仲裁", panel2._main_tabs.tabText(0))
         self.assertIn("挂单", panel2._main_tabs.tabText(1))
         self.assertEqual(panel2._worldstate_tab.subview_order[0], "baro_news")
