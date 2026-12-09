@@ -19,6 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -1421,6 +1422,106 @@ def extract_48h_stats_from_statistics(
     return total_vol, total_avg, by_rank, has_rank_field
 
 
+def _parse_wm_stat_datetime(raw: Any) -> Optional[datetime]:
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip()
+    if not s:
+        return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def extract_7d_avg_from_statistics(
+    payload: Any,
+    *,
+    now_utc: Optional[datetime] = None,
+) -> Tuple[Optional[float], Dict[int, Optional[float]], bool]:
+    """Extract 7-day closed (sold) volume-weighted avg price from WM v1 `/statistics` payload.
+
+    Uses `statistics_closed.90days` filtered to the last 7 UTC calendar days, with
+    fallback to `statistics_closed.48hours` when `90days` has no recent entries for
+    the item or a specific `mod_rank` (e.g. brand-new trades before UTC rollover).
+
+    Returns `(total_avg_7d_or_None, by_rank_avg_7d_dict, has_mod_rank_field)`.
+    """
+    if not isinstance(payload, dict):
+        return None, {}, False
+    inner = payload.get("payload")
+    if not isinstance(inner, dict):
+        return None, {}, False
+    closed = inner.get("statistics_closed")
+    if not isinstance(closed, dict):
+        return None, {}, False
+
+    ref_dt = (now_utc.astimezone(timezone.utc) if now_utc is not None else datetime.now(timezone.utc))
+    cutoff = (ref_dt - timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    total_wsum = 0.0
+    total_wvol = 0
+    rank_acc: Dict[int, List[float]] = {}
+    has_rank_field = False
+
+    rows_90 = closed.get("90days")
+    if isinstance(rows_90, list):
+        for row in rows_90:
+            if not isinstance(row, dict):
+                continue
+            dt = _parse_wm_stat_datetime(row.get("datetime"))
+            if dt is not None and dt < cutoff:
+                continue
+            raw_vol = row.get("volume", 0)
+            try:
+                vol = max(0, int(round(float(raw_vol))))
+            except (TypeError, ValueError):
+                vol = 0
+            raw_price = row.get("wa_price")
+            if raw_price is None:
+                raw_price = row.get("avg_price")
+            if raw_price is None:
+                raw_price = row.get("median")
+            price_val: Optional[float] = None
+            if isinstance(raw_price, (int, float)) and not isinstance(raw_price, bool) and float(raw_price) > 0:
+                price_val = float(raw_price)
+
+            if vol > 0 and price_val is not None:
+                total_wsum += price_val * vol
+                total_wvol += vol
+
+            raw_rank = row.get("mod_rank")
+            if isinstance(raw_rank, (int, float)) and not isinstance(raw_rank, bool):
+                has_rank_field = True
+                rk = int(raw_rank)
+                acc = rank_acc.setdefault(rk, [0.0, 0.0])
+                if vol > 0 and price_val is not None:
+                    acc[0] += price_val * vol
+                    acc[1] += vol
+
+    total_avg = round(total_wsum / total_wvol, 1) if total_wvol > 0 else None
+    by_rank: Dict[int, Optional[float]] = {}
+    for rk, (rw_sum, rw_vol) in rank_acc.items():
+        by_rank[rk] = round(rw_sum / rw_vol, 1) if rw_vol > 0 else None
+
+    # Fallback to 48hours closed avg if 90days had no recent 7-day records (48h is a subset of 7d)
+    _vol48, avg48_total, by_rank48, has_rank48 = extract_48h_stats_from_statistics(payload)
+    if has_rank48:
+        has_rank_field = True
+    if total_avg is None and avg48_total is not None:
+        total_avg = avg48_total
+    for rk, (_rv, ravg48) in by_rank48.items():
+        if by_rank.get(rk) is None and ravg48 is not None:
+            by_rank[rk] = ravg48
+
+    return total_avg, by_rank, has_rank_field
+
+
 def extract_all_48h_volumes_from_statistics(payload: Any) -> Tuple[Optional[int], Dict[int, int], bool]:
     """Extract total 48h volume and per-rank 48h volumes from WM v1 `/statistics` payload.
 
@@ -1491,8 +1592,8 @@ class WMItemVolumeCache:
         self._http_getter = http_getter or _default_wm_http_get_json
         self._lock = threading.Lock()
         self._loaded_disk = False
-        # cache_key -> (wall_epoch_ts, volume_int, avg_price_or_None, has_avg_field)
-        self._entries: Dict[str, Tuple[float, int, Optional[float], bool]] = {}
+        # cache_key -> (wall_epoch_ts, volume_int, avg_48h_or_None, has_avg_48h, avg_7d_or_None, has_avg_7d)
+        self._entries: Dict[str, Tuple[float, int, Optional[float], bool, Optional[float], bool]] = {}
 
     def _ensure_loaded_locked(self) -> None:
         if self._loaded_disk:
@@ -1515,8 +1616,12 @@ class WMItemVolumeCache:
                 avg_p: Optional[float] = None
                 if has_avg and isinstance(v[2], (int, float)) and not isinstance(v[2], bool):
                     avg_p = float(v[2])
+                has_avg_7d = len(v) >= 4
+                avg_7d: Optional[float] = None
+                if has_avg_7d and isinstance(v[3], (int, float)) and not isinstance(v[3], bool):
+                    avg_7d = float(v[3])
                 if (now - ts) <= self._cache_ttl_sec and vol >= 0:
-                    self._entries[k] = (ts, vol, avg_p, has_avg)
+                    self._entries[k] = (ts, vol, avg_p, has_avg, avg_7d, has_avg_7d)
         except Exception:
             pass
 
@@ -1524,14 +1629,16 @@ class WMItemVolumeCache:
         try:
             now = time.time()
             pruned: Dict[str, List[Any]] = {}
-            new_entries: Dict[str, Tuple[float, int, Optional[float], bool]] = {}
-            for k, (ts, vol, avg_p, has_avg) in self._entries.items():
+            new_entries: Dict[str, Tuple[float, int, Optional[float], bool, Optional[float], bool]] = {}
+            for k, (ts, vol, avg_p, has_avg, avg_7d, has_avg_7d) in self._entries.items():
                 if (now - ts) <= self._cache_ttl_sec:
                     row: List[Any] = [round(ts, 1), int(vol)]
-                    if has_avg:
+                    if has_avg or has_avg_7d:
                         row.append(round(float(avg_p), 1) if avg_p is not None else None)
+                    if has_avg_7d:
+                        row.append(round(float(avg_7d), 1) if avg_7d is not None else None)
                     pruned[k] = row
-                    new_entries[k] = (float(ts), int(vol), avg_p, has_avg)
+                    new_entries[k] = (float(ts), int(vol), avg_p, has_avg, avg_7d, has_avg_7d)
             self._entries = new_entries
             self._cache_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self._cache_path.with_suffix(self._cache_path.suffix + ".tmp")
@@ -1561,7 +1668,7 @@ class WMItemVolumeCache:
         mod_rank: Optional[int] = None,
         *,
         allow_stale: bool = False,
-    ) -> Optional[Tuple[int, Optional[float], bool]]:
+    ) -> Optional[Tuple[int, Optional[float], bool, Optional[float], bool]]:
         s = str(slug or "").strip().lower()
         if not s:
             return None
@@ -1571,7 +1678,7 @@ class WMItemVolumeCache:
             self._ensure_loaded_locked()
             hit = self._entries.get(key)
             if hit is not None and (allow_stale or (now - hit[0]) <= self._cache_ttl_sec):
-                return int(hit[1]), hit[2], bool(hit[3])
+                return int(hit[1]), hit[2], bool(hit[3]), hit[4], bool(hit[5])
         return None
 
     def get_cached_48h_stats(
@@ -1587,13 +1694,36 @@ class WMItemVolumeCache:
             return None
         return entry[0], entry[1]
 
-    def get_cached_48h_volume(self, slug: str, mod_rank: Optional[int] = None) -> Optional[int]:
-        """Instant O(1) lookup from 6-hour local cache (returns None on miss/expiry)."""
-        stats = self.get_cached_48h_stats(slug, mod_rank=mod_rank)
+    def get_cached_7d_avg(
+        self,
+        slug: str,
+        mod_rank: Optional[int] = None,
+        *,
+        allow_stale: bool = False,
+    ) -> Optional[float]:
+        """Instant O(1) lookup of 7-day closed (sold) avg price from 6-hour local cache."""
+        entry = self._get_cached_entry(slug, mod_rank=mod_rank, allow_stale=allow_stale)
+        if entry is None:
+            return None
+        return entry[3]
+
+    def get_cached_48h_volume(
+        self,
+        slug: str,
+        mod_rank: Optional[int] = None,
+        *,
+        allow_stale: bool = False,
+    ) -> Optional[int]:
+        """Instant O(1) lookup from 6-hour local cache (returns None on miss/expiry unless allow_stale)."""
+        stats = self.get_cached_48h_stats(slug, mod_rank=mod_rank, allow_stale=allow_stale)
         return int(stats[0]) if stats is not None else None
 
     def has_fresh_entry(self, slug: str, mod_rank: Optional[int] = None) -> bool:
         return self.get_cached_48h_volume(slug, mod_rank=mod_rank) is not None
+
+    def has_fresh_7d_entry(self, slug: str, mod_rank: Optional[int] = None) -> bool:
+        entry = self._get_cached_entry(slug, mod_rank=mod_rank, allow_stale=False)
+        return entry is not None and bool(entry[4])
 
     def fetch_48h_stats(
         self,
@@ -1602,6 +1732,7 @@ class WMItemVolumeCache:
         mod_rank: Optional[int] = None,
         force_refresh: bool = False,
         require_avg: bool = True,
+        require_7d_avg: bool = False,
         cancel_event: Optional[threading.Event] = None,
     ) -> Tuple[str, Optional[int], Optional[float], bool]:
         """Fetch (or reuse 6h cached) 48h closed trade `(volume, avg_price)` under global rate limit.
@@ -1615,9 +1746,11 @@ class WMItemVolumeCache:
 
         if not force_refresh:
             cached = self._get_cached_entry(s, mod_rank=mod_rank)
-            # Legacy 2-tuple disk entries (`[ts, vol]`, `has_avg=False`) lack `avg_price`;
-            # when `require_avg=True` and `vol > 0`, re-fetch once to upgrade to 3-tuple.
-            if cached is not None and (not require_avg or cached[2] or cached[0] == 0):
+            # Legacy 2-tuple (`[ts, vol]`) or 3-tuple (`[ts, vol, avg48]`) disk entries
+            # upgrade once when `require_avg` or `require_7d_avg` is requested.
+            avg48_ok = (not require_avg) or (cached is not None and (cached[2] or cached[0] == 0))
+            avg7d_ok = (not require_7d_avg) or (cached is not None and cached[4])
+            if cached is not None and avg48_ok and avg7d_ok:
                 return "ok", cached[0], cached[1], True
 
         if not self._rate_limiter.acquire(cancel_event=cancel_event):
@@ -1640,24 +1773,39 @@ class WMItemVolumeCache:
                 return "rate_limited", None, None, False
             if code == 200 and isinstance(payload, dict):
                 total, total_avg, by_rank, has_rank_field = extract_48h_stats_from_statistics(payload)
-                if total is not None:
+                total_avg_7d, by_rank_7d, has_rank_7d = extract_7d_avg_from_statistics(payload)
+                if total is not None or total_avg_7d is not None:
+                    eff_total = int(total) if total is not None else 0
+                    any_rank_field = has_rank_field or has_rank_7d
                     now = time.time()
                     with self._lock:
                         self._ensure_loaded_locked()
-                        self._entries[_stats_cache_key(s, None)] = (now, int(total), total_avg, True)
-                        if has_rank_field:
-                            for rk, (rvol, ravg) in by_rank.items():
-                                self._entries[_stats_cache_key(s, rk)] = (now, int(rvol), ravg, True)
+                        self._entries[_stats_cache_key(s, None)] = (
+                            now, eff_total, total_avg, True, total_avg_7d, True
+                        )
+                        if any_rank_field:
+                            all_ranks = set(by_rank.keys()) | set(by_rank_7d.keys())
+                            for rk in all_ranks:
+                                rvol, ravg = by_rank.get(rk, (0, None))
+                                ravg7d = by_rank_7d.get(rk)
+                                self._entries[_stats_cache_key(s, rk)] = (
+                                    now, int(rvol), ravg, True, ravg7d, True
+                                )
                             if mod_rank is not None:
                                 rvol, ravg = by_rank.get(int(mod_rank), (0, None))
+                                ravg7d = by_rank_7d.get(int(mod_rank))
                                 req_vol, req_avg = int(rvol), ravg
-                                self._entries[_stats_cache_key(s, mod_rank)] = (now, req_vol, req_avg, True)
+                                self._entries[_stats_cache_key(s, mod_rank)] = (
+                                    now, req_vol, req_avg, True, ravg7d, True
+                                )
                             else:
-                                req_vol, req_avg = int(total), total_avg
+                                req_vol, req_avg = eff_total, total_avg
                         else:
-                            req_vol, req_avg = int(total), total_avg
+                            req_vol, req_avg = eff_total, total_avg
                             if mod_rank is not None:
-                                self._entries[_stats_cache_key(s, mod_rank)] = (now, req_vol, req_avg, True)
+                                self._entries[_stats_cache_key(s, mod_rank)] = (
+                                    now, req_vol, req_avg, True, total_avg_7d, True
+                                )
                         self._save_disk_locked()
                     return "ok", req_vol, req_avg, False
         except Exception:
@@ -1666,6 +1814,28 @@ class WMItemVolumeCache:
         if stale is not None:
             return "ok", stale[0], stale[1], True
         return "error", None, None, False
+
+    def fetch_item_stats(
+        self,
+        slug: str,
+        *,
+        mod_rank: Optional[int] = None,
+        force_refresh: bool = False,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[str, Optional[int], Optional[float], bool]:
+        """Fetch (or reuse 6h cached) `(48h_volume, 7d_sold_avg)` under global rate limit."""
+        status, vol, _avg48, from_cache = self.fetch_48h_stats(
+            slug,
+            mod_rank=mod_rank,
+            force_refresh=force_refresh,
+            require_avg=True,
+            require_7d_avg=True,
+            cancel_event=cancel_event,
+        )
+        if status != "ok":
+            return status, vol, None, from_cache
+        avg_7d = self.get_cached_7d_avg(slug, mod_rank=mod_rank, allow_stale=True)
+        return status, vol, avg_7d, from_cache
 
     def fetch_48h_volume(
         self,
@@ -1681,6 +1851,7 @@ class WMItemVolumeCache:
             mod_rank=mod_rank,
             force_refresh=force_refresh,
             require_avg=False,
+            require_7d_avg=False,
             cancel_event=cancel_event,
         )
         return status, vol, from_cache

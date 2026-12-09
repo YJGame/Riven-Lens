@@ -188,6 +188,8 @@ class _OrderRowView:
     market: Optional[WMMarketTop10Summary]
     deviation: Optional[PriceDeviation]
     volume_48h: Optional[int]
+    avg_7d: Optional[float] = None
+    stats_loaded: bool = False
 
 
 @dataclass
@@ -360,14 +362,14 @@ class WMMarketQueueWorker(QThread):
                 self.queue_finished.emit(self._gen, True, False)
                 return
 
-        # --- Phase 2: 48h Historical Volume (6-hour local cache; silent fallback) ---
+        # --- Phase 2: 7d Sold Avg & 48h Historical Volume (6-hour local cache; silent fallback) ---
         # Deduplicate by slug since one /statistics call populates ALL ranks of a slug!
         dedup_vol: List[Tuple[str, Optional[int], str]] = []
         seen_vol_slugs: set[str] = set()
         for slug, mod_rank, label in self._volume_targets:
             if not slug or slug in seen_vol_slugs:
                 continue
-            if self._volume_cache.has_fresh_entry(slug, mod_rank=mod_rank):
+            if not self._force_refresh_prices and self._volume_cache.has_fresh_7d_entry(slug, mod_rank=mod_rank):
                 continue
             seen_vol_slugs.add(slug)
             dedup_vol.append((slug, mod_rank, label))
@@ -381,10 +383,10 @@ class WMMarketQueueWorker(QThread):
 
             self.progress_updated.emit(self._gen, "volume", done_v, total_v, label or slug)
             try:
-                status, _vol, _from_cache = self._volume_cache.fetch_48h_volume(
+                status, _vol, _avg7d, _from_cache = self._volume_cache.fetch_item_stats(
                     slug,
                     mod_rank=mod_rank,
-                    force_refresh=False,
+                    force_refresh=self._force_refresh_prices,
                     cancel_event=self._cancel_event,
                 )
             except Exception:
@@ -1411,9 +1413,9 @@ class MyOrdersTabWidget(QWidget):
             self._table.setHorizontalHeaderLabels(cols)
             return
         market_hdr = (
-            _t(lang, "市场均价 · 48h成交", "Market · 48h Vol") + arrow
+            _t(lang, "7天均价 · 48h成交", "7d Avg · 48h Vol") + arrow
             if self._sort_key == "volume_48h"
-            else _t(lang, "市场 Top-10 均价 / 偏离", "Market Top-10 / Diff")
+            else _t(lang, "7天出售均价 / 偏离", "7d Sold Avg / Diff")
             + (arrow if self._sort_key == "diff" else "")
         )
         cols = [
@@ -1587,6 +1589,8 @@ class MyOrdersTabWidget(QWidget):
 
         market = None
         vol_48h: Optional[int] = None
+        avg_7d: Optional[float] = None
+        stats_loaded = False
         if slug:
             market = self._market_cache.get_cached_top10(
                 slug,
@@ -1602,13 +1606,11 @@ class MyOrdersTabWidget(QWidget):
                     subtype=order.subtype,
                     status=self._slug_error_status[slug],
                 )
-            vol_48h = self._volume_cache.get_cached_48h_volume(slug, mod_rank=order.mod_rank)
+            vol_48h = self._volume_cache.get_cached_48h_volume(slug, mod_rank=order.mod_rank, allow_stale=True)
+            avg_7d = self._volume_cache.get_cached_7d_avg(slug, mod_rank=order.mod_rank, allow_stale=True)
+            stats_loaded = self._volume_cache.has_fresh_7d_entry(slug, mod_rank=order.mod_rank)
 
-        dev = (
-            compute_price_deviation(order.platinum, market.avg_price)
-            if market is not None and market.status == "ok" and market.avg_price is not None
-            else None
-        )
+        dev = compute_price_deviation(order.platinum, avg_7d) if avg_7d is not None else None
         return _OrderRowView(
             order=order,
             slug=slug,
@@ -1618,6 +1620,8 @@ class MyOrdersTabWidget(QWidget):
             market=market,
             deviation=dev,
             volume_48h=vol_48h,
+            avg_7d=avg_7d,
+            stats_loaded=stats_loaded,
         )
 
     def _build_filtered_sorted_views(self) -> Tuple[List[_OrderRowView], List[_OrderRowView]]:
@@ -2318,7 +2322,7 @@ class MyOrdersTabWidget(QWidget):
         lay.setSpacing(2)
 
         m = view.market
-        if m is None:
+        if m is None and view.avg_7d is None and not view.stats_loaded:
             txt = (
                 _t(lang, "等待同步...", "Queued...")
                 if self.is_market_sync_running
@@ -2330,48 +2334,48 @@ class MyOrdersTabWidget(QWidget):
             lay.addWidget(self._build_volume_label(view, muted_hex))
             return box
 
-        if m.status == "no_data":
-            lbl = QLabel(_t(lang, "暂无在线挂单", "No ingame orders"))
-            lbl.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
-            lay.addWidget(lbl)
-            lay.addWidget(self._build_volume_label(view, muted_hex))
-            return box
-
-        if m.status == "rate_limited":
+        if m is not None and m.status == "rate_limited" and view.avg_7d is None and not view.stats_loaded:
             lbl = QLabel(_t(lang, "限流保护 · 稍后重试", "429 · retry later"))
             lbl.setStyleSheet(f"color: #FCD34D; font-size: {f11}px; background: transparent;")
             lay.addWidget(lbl)
             lay.addWidget(self._build_volume_label(view, muted_hex))
             return box
 
-        if m.status != "ok" or m.avg_price is None:
-            lbl = QLabel(_t(lang, "暂无数据", "Unavailable"))
-            lbl.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
-            lay.addWidget(lbl)
-            lay.addWidget(self._build_volume_label(view, muted_hex))
-            return box
-
-        # Line 1: Market Top-10 Avg + clickable Best Price chip + quick -1 / +1 reprice chip
+        # Line 1: 7d Closed (Sold) Avg + clickable Best Price chip + quick -1 / +1 reprice chip
         top_row = QHBoxLayout()
         top_row.setContentsMargins(0, 0, 0, 0)
         top_row.setSpacing(4)
 
         is_sell = view.order.order_type == "sell"
         best_label = _t(lang, "最低", "Min") if is_sell else _t(lang, "最高", "Max")
-        avg_str = _fmt_price(m.avg_price)
 
-        lbl_avg = QLabel(_t(lang, f"均价 {avg_str}", f"Avg {avg_str}"))
-        lbl_avg.setStyleSheet(f"color: {text_hex}; font-size: {f12}px; font-weight: 600; background: transparent;")
-        lbl_avg.setToolTip(
-            _t(
-                lang,
-                f"基于当前在线 (ingame) 前 {m.sample_count} 条同类挂单计算",
-                f"Based on top {m.sample_count} ingame orders",
+        if view.avg_7d is not None:
+            avg_str = _fmt_price(view.avg_7d)
+            lbl_avg = QLabel(_t(lang, f"7天均价 {avg_str}", f"7d Avg {avg_str}"))
+            lbl_avg.setStyleSheet(f"color: {text_hex}; font-size: {f12}px; font-weight: 600; background: transparent;")
+            lbl_avg.setToolTip(
+                _t(
+                    lang,
+                    "基于近 7 天已成交 (出售) 数据的成交量加权均价",
+                    "Volume-weighted avg of closed sales over the last 7 days",
+                )
             )
-        )
+        elif not view.stats_loaded and self.is_market_sync_running:
+            lbl_avg = QLabel(_t(lang, "7天均价 同步中...", "7d Avg syncing..."))
+            lbl_avg.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
+        else:
+            lbl_avg = QLabel(_t(lang, "7天均价 -", "7d Avg -"))
+            lbl_avg.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
+            lbl_avg.setToolTip(
+                _t(
+                    lang,
+                    "近 7 天暂无已成交记录",
+                    "No closed sales recorded in the last 7 days",
+                )
+            )
         top_row.addWidget(lbl_avg)
 
-        if m.best_price is not None and m.best_price > 0:
+        if m is not None and m.status == "ok" and m.best_price is not None and m.best_price > 0:
             best_p = int(m.best_price)
             btn_best = QPushButton(f"{best_label} {best_p}p")
             btn_best.setObjectName("MarketPriceChip")
@@ -2417,6 +2421,10 @@ class MyOrdersTabWidget(QWidget):
             )
             btn_step.clicked.connect(lambda _=False, p=target_p: self._copy_target_price(p, undercut=True))
             top_row.addWidget(btn_step)
+        elif m is not None and m.status == "no_data":
+            lbl_none = QLabel(_t(lang, "暂无在线", "No ingame"))
+            lbl_none.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
+            top_row.addWidget(lbl_none)
 
         top_row.addStretch(1)
         lay.addLayout(top_row)
@@ -2545,7 +2553,9 @@ class MyOrdersTabWidget(QWidget):
                     seen_price.add(v.slug)
                     price_targets.append((v.slug, label))
             vkey = (v.slug, o.mod_rank)
-            if vkey not in seen_vol and not self._volume_cache.has_fresh_entry(v.slug, mod_rank=o.mod_rank):
+            if vkey not in seen_vol and (
+                not only_missing_prices or not self._volume_cache.has_fresh_7d_entry(v.slug, mod_rank=o.mod_rank)
+            ):
                 seen_vol.add(vkey)
                 vol_targets.append((v.slug, o.mod_rank, label))
 
@@ -2681,6 +2691,8 @@ class MyOrdersTabWidget(QWidget):
             self._slug_error_status[slug] = status
             if status == "rate_limited":
                 self._queue_rate_limited = True
+        if self._is_auction_mode():
+            return
 
         # Re-sort / re-filter if currently sorting by diff or filtering by high/low deviation
         if self._sort_key == "diff" or self._deviation_filter != "all":
@@ -2704,15 +2716,22 @@ class MyOrdersTabWidget(QWidget):
             return
         if status == "rate_limited":
             self._queue_rate_limited = True
-        if self._sort_key == "volume_48h":
+        if self._is_auction_mode():
+            return
+        if self._sort_key in ("volume_48h", "diff") or self._deviation_filter != "all":
             self._rebuild_table()
             return
+        updated_any = False
         for row_idx, old_view in enumerate(self._rendered_rows):
             if old_view.slug == slug:
                 new_view = self._resolve_order_view(old_view.order)
                 self._rendered_rows[row_idx] = new_view
                 if row_idx < self._table.rowCount():
                     self._table.setCellWidget(row_idx, self._COL_MARKET, self._build_market_widget(new_view))
+                updated_any = True
+        if updated_any:
+            views, base_views = self._build_filtered_sorted_views()
+            self._update_summary_bar(views, base_views)
 
     def _on_queue_progress(self, gen: int, phase: str, done: int, total: int, _label: str) -> None:
         if gen != self._queue_gen:
@@ -2730,9 +2749,14 @@ class MyOrdersTabWidget(QWidget):
         self._queue_worker = None
         self._queue_paused_notice = False
         self._update_status_line()
-        if not cancelled and self._orders:
-            views, base_views = self._build_filtered_sorted_views()
-            self._update_summary_bar(views, base_views)
+        if self._is_auction_mode():
+            return
+        if self._orders:
+            if any(not v.stats_loaded or v.market is None for v in self._rendered_rows):
+                self._rebuild_table()
+            elif not cancelled:
+                views, base_views = self._build_filtered_sorted_views()
+                self._update_summary_bar(views, base_views)
 
     def _cleanup_queue_worker(self, worker: WMMarketQueueWorker) -> None:
         if worker is self._queue_worker:
@@ -2921,11 +2945,7 @@ class MyOrdersTabWidget(QWidget):
         self._queue_done = 0
         self._queue_total = 1
         label = view.zh_name if _is_zh(self._lang) else view.en_name
-        vol_targets = (
-            [(view.slug, view.order.mod_rank, label)]
-            if not self._volume_cache.has_fresh_entry(view.slug, mod_rank=view.order.mod_rank)
-            else []
-        )
+        vol_targets = [(view.slug, view.order.mod_rank, label)]
         worker = WMMarketQueueWorker(
             generation=gen,
             price_targets=[(view.slug, label)],

@@ -2447,6 +2447,105 @@ class TestWorldstateTabUI(unittest.TestCase):
             self.assertIn("yonta_kuva", tab._weekly_claims.claimed_ids(week_key=expected_week))
             tab.shutdown()
 
+    def test_tau_fissure_localization_and_fornax_syndicate_hooks(self) -> None:
+        from src.worldstate_client import (
+            TAU_NODE_OVERRIDES,
+            localize_faction,
+            localize_mission_type,
+            localize_planet,
+            localize_planet_node,
+            localize_syndicate,
+            resolve_tau_node,
+        )
+
+        _ensure_qapp()
+        # 1. Raw TauNodeXXX & Convoy_defense normalization + localization
+        self.assertEqual(resolve_tau_node("TauNode104", "TauNode104"), ("TauNode104 (Tau)", "Sentient"))
+        self.assertEqual(localize_mission_type("Convoy_defense", "zh_CN"), "护送防御")
+        self.assertEqual(localize_mission_type("Convoy_defense", "en_US"), "Convoy Defense")
+        self.assertEqual(localize_mission_type("Racket", "zh_CN"), "帮派火拼")
+        self.assertEqual(localize_mission_type("Mayhem", "zh_CN"), "大乱斗")
+        self.assertEqual(localize_planet("Tau", "zh_CN"), "Tau 星系")
+        self.assertEqual(localize_planet_node("TauNode104 (Tau)", "zh_CN"), "TauNode104 (Tau 星系)")
+        self.assertEqual(localize_faction("Fornax Drowners", "zh_CN"), "福纳克斯溺亡者")
+        self.assertEqual(localize_syndicate("TauFornaxSyndicate", "zh_CN"), "Tau 福纳克斯 · 集团赏金")
+        self.assertEqual(localize_syndicate("TauFornaxSyndicate", "en_US"), "Tau · Fornax Syndicate")
+
+        # 2. Extensible TAU_NODE_OVERRIDES hook works when populated
+        TAU_NODE_OVERRIDES["TauNode999"] = ("终末港", "Lastbloom", "Fornax", "Fornax Drowners")
+        try:
+            self.assertEqual(
+                resolve_tau_node("TauNode999", "TauNode999"),
+                ("Lastbloom (Fornax)", "Fornax Drowners"),
+            )
+            self.assertEqual(localize_planet_node("Lastbloom (Fornax)", "zh_CN"), "终末港 (福纳克斯 (Tau))")
+        finally:
+            TAU_NODE_OVERRIDES.pop("TauNode999", None)
+
+        # 3. Parse live-like Tau fissure + TauFornaxSyndicate rotation (without oracle jobs yet)
+        now = datetime.now(tz=timezone.utc)
+        payload = _sample_worldstate_payload(now)
+        payload["fissures"].append(
+            {
+                "node": "TauNode156",
+                "missionType": "Convoy_defense",
+                "enemy": "TauNode156",
+                "tier": "Omnia",
+                "tierNum": 6,
+                "isHard": False,
+                "isStorm": False,
+                "expired": False,
+                "expiry": (now + timedelta(minutes=40)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            }
+        )
+        payload["syndicateMissions"].append(
+            {
+                "syndicate": "TauFornaxSyndicate",
+                "activation": (now - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                "expiry": (now + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                "nodes": [],
+                "jobs": [],
+            }
+        )
+        snap = parse_worldstate_payload(payload, lang="zh_CN", now=now)
+        tau_fiss = next(f for f in snap.fissures if f.node == "TauNode156 (Tau)")
+        self.assertEqual(tau_fiss.planet, "Tau")
+        self.assertEqual(tau_fiss.enemy, "Sentient")
+        fornax_syn = next(s for s in snap.syndicates if s.syndicate == "TauFornaxSyndicate")
+        self.assertEqual(fornax_syn.jobs, [])
+        self.assertIsNotNone(fornax_syn.expiry_utc)
+
+        # 4. UI renders pending TauFornaxSyndicate cleanly (no `(0)` badge, shows pending hint on expand)
+        tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        tab.set_snapshot(snap)
+        tab.set_subview("nightwave")
+        tab.toggle_section("sec_syndicates")
+        tab.toggle_section("bounty_hub_TauFornaxSyndicate")
+        hub_btns = [
+            b.text()
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.property("bounty_hub_key") == "TauFornaxSyndicate"
+        ]
+        self.assertTrue(hub_btns)
+        self.assertNotIn("(0)", hub_btns[0])
+        labels_txt = " ".join(l.text() for l in tab._scroll_body.findChildren(QLabel))
+        self.assertIn("oracle.browse.wf", labels_txt)
+        tab.shutdown()
+
+        # 5. Reserved oracle hook auto-activates as soon as oracle.browse.wf returns TauFornaxSyndicate
+        payload["_oracleBounties"] = {
+            "expiry": int((now + timedelta(hours=2)).timestamp() * 1000),
+            "bounties": {
+                "TauFornaxSyndicate": [
+                    {"node": "TauNode156", "missionType": "Convoy_defense", "challenge": "Kill 50 enemies"},
+                ]
+            },
+        }
+        snap_oracle = parse_worldstate_payload(payload, lang="zh_CN", now=now)
+        fornax_live = next(s for s in snap_oracle.syndicates if s.syndicate == "TauFornaxSyndicate")
+        self.assertEqual(len(fornax_live.jobs), 1)
+        self.assertEqual(fornax_live.jobs[0].mission_type, "Convoy_defense")
+
 
 if __name__ == "__main__":
     unittest.main()

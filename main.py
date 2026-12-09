@@ -478,7 +478,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         OCRModelDownloadWorker,
         QThreadRetainer,
         SnipPriceWorker,
-        WMOrderVerifyWorker,
     )
     from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
     from src.ee_log_watcher import EELogRelicWatcher
@@ -486,8 +485,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     from src.relic_prices import PRIME_PRICE_STORE
     from src.trade_helper import (
         LOCAL_ITEM_DICT,
-        WM_ORDER_VERIFIER,
-        PriceCheckResult,
         parse_trade_whisper,
         translate_trade_slang,
     )
@@ -910,8 +907,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         "awaiting_game_focus": False,
         "ee_auto_restore_mode": None,
         "ee_auto_retry_token": 0,
-        "wm_verify_req_id": 0,
-        "wm_verify_worker": None,
         "game_loading": False,
         "tray": None,
     }
@@ -2188,54 +2183,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             if parsed_trade is not None
             else (translate_trade_slang(message_text) if message_text else [])
         )
-        price_check: Optional[PriceCheckResult] = None
-        verify_req_id = 0
-
-        if parsed_trade is not None:
-            effective_ign = (settings.wm_ign or ee_log_watcher.detected_ign or "").strip()
-            cached_check = WM_ORDER_VERIFIER.verify_cached(effective_ign, parsed_trade)
-            if cached_check is not None:
-                price_check = cached_check
-            else:
-                price_check = PriceCheckResult(
-                    status="loading",
-                    offer_platinum=parsed_trade.offer_platinum,
-                    summary_zh="⏳ 正在核对你的 WM 公开挂单...",
-                    summary_en="⏳ Checking your public WM orders...",
-                    from_cache=False,
-                )
-
-            if effective_ign and WM_ORDER_VERIFIER.should_background_refresh(effective_ign):
-                state["wm_verify_req_id"] += 1
-                verify_req_id = state["wm_verify_req_id"]
-                v_worker = WMOrderVerifyWorker(
-                    req_id=verify_req_id,
-                    ign=effective_ign,
-                    trade=parsed_trade,
-                    verifier=WM_ORDER_VERIFIER,
-                    force_refresh=True,
-                )
-
-                def _on_wm_verified(rid: int, res_obj: object) -> None:
-                    if rid != state["wm_verify_req_id"]:
-                        return
-                    whisper_popup.update_price_check(rid, res_obj)
-
-                v_worker.verified.connect(_on_wm_verified)
-                state["wm_verify_worker"] = v_worker
-                thread_retainer.track(
-                    v_worker,
-                    on_finished=lambda w=v_worker: _clear_worker_slot("wm_verify_worker", w),
-                )
-                v_worker.start()
-
         whisper_popup.show_whisper(
             player_name,
             raw_message=message_text,
             parsed_trade=parsed_trade,
-            price_check=price_check,
             slang_notes=slang_notes,
-            verify_request_id=verify_req_id,
         )
         _sync_esc_timer()
         if state["tray"] is not None and not focus_watcher.is_warframe_focused():
@@ -2274,23 +2226,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
     def handle_whisper_test() -> None:
         sample_name = "TennoTrader"
-        sample_msg = 'Hi! I want to buy: "Glaive Prime Blueprint" for 25 platinum. (warframe.market) inv'
-        parsed_sample = parse_trade_whisper(sample_msg, dictionary=LOCAL_ITEM_DICT)
-        sample_check = PriceCheckResult(
-            status="mismatch",
-            offer_platinum=25,
-            listed_platinum=45,
-            diff_platinum=-20,
-            summary_zh="⚠️ 疑似改价！对方出价 25p，你的挂单为 45p（少 20p）",
-            summary_en="⚠️ Price altered! Offered 25p vs your 45p (-20p)",
-            from_cache=True,
-        )
-        whisper_popup.show_whisper(
-            sample_name,
-            raw_message=sample_msg,
-            parsed_trade=parsed_sample,
-            price_check=sample_check,
-        )
+        whisper_popup.show_whisper(sample_name)
         _sync_esc_timer()
         _debug_log("Whisper popup test preview triggered from Control Panel.")
 

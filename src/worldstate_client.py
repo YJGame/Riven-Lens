@@ -76,7 +76,35 @@ HUB_SYNDICATE_ORDER: Dict[str, int] = {
     "The Holdfasts": 4,
     "Cavia": 5,
     "The Hex": 6,
+    "TauFornaxSyndicate": 7,
 }
+
+# Extensible Tau System node table: TauNodeXXX -> (name_zh, name_en, planet_en, default_faction_en)
+# Add exact official node names here as soon as DE Public Export / warframestat.us publishes them.
+TAU_NODE_OVERRIDES: Dict[str, Tuple[str, str, str, str]] = {}
+
+_TAU_NODE_CODE_RE = re.compile(r"^TauNode\d+$", re.IGNORECASE)
+
+
+def resolve_tau_node(raw_node: str, raw_enemy: str = "") -> Tuple[str, str]:
+    """Normalize raw `TauNodeXXX` fissure/mission codes and fallback enemy until upstream maps them."""
+    node = (raw_node or "").strip()
+    enemy = (raw_enemy or "").strip()
+    if not node:
+        return node, enemy
+    override = TAU_NODE_OVERRIDES.get(node)
+    if override is not None:
+        _name_zh, name_en, planet_en, faction_en = override
+        norm_node = f"{name_en} ({planet_en})" if planet_en else name_en
+        if not enemy or enemy.lower() == node.lower() or _TAU_NODE_CODE_RE.match(enemy):
+            enemy = faction_en or "Sentient"
+        return norm_node, enemy
+    if _TAU_NODE_CODE_RE.match(node):
+        norm_node = f"{node} (Tau)"
+        if not enemy or enemy.lower() == node.lower() or _TAU_NODE_CODE_RE.match(enemy):
+            enemy = "Sentient"
+        return norm_node, enemy
+    return node, enemy
 
 # Exact SolNode -> (name_zh, name_en, mission_type_en) for Zariman / Sanctum Anatomica / 1999 Hollvania
 SOLNODE_BOUNTY_INFO: Dict[str, Tuple[str, str, str]] = {
@@ -137,6 +165,8 @@ HEX_TIER_SPECS: Tuple[Tuple[str, str, str], ...] = (
     ("115-120", "6000/9000 声望", "6000/9000 Rep"),
     ("125-130", "7500/11250 声望", "7500/11250 Rep"),
 )
+# Reserved tier specs for Tau Fornax bounties once oracle.browse.wf/bounty-cycle exposes `TauFornaxSyndicate`
+TAU_FORNAX_TIER_SPECS: Tuple[Tuple[str, str, str], ...] = ()
 
 # Canonical deterministic phase sequences `(state_raw, duration_sec)` for open-world/planet cycles
 CYCLE_PHASES: Dict[str, Tuple[Tuple[str, int], ...]] = {
@@ -219,6 +249,12 @@ MISSION_TYPE_ZH: Dict[str, str] = {
     "Hell-Scrub": "生存",
     "Stage Defense": "防御",
     "Faceoff": "对战",
+    # Update 45: Tau mission modes
+    "Convoy_defense": "护送防御",
+    "Convoy Defense": "护送防御",
+    "Convoy": "护送",
+    "Racket": "帮派火拼",
+    "Mayhem": "大乱斗",
 }
 
 FAST_FISSURE_TYPES = frozenset({"Capture", "Extermination", "Exterminate", "Rescue", "Sabotage"})
@@ -252,6 +288,10 @@ PLANET_ZH: Dict[str, str] = {
     "Höllvania": "霍瓦尼亚",
     "Hollvania": "霍瓦尼亚",
     "Sanctum Anatomica": "解剖圣所",
+    # Update 45: Tau System
+    "Tau": "Tau 星系",
+    "Fornax": "福纳克斯 (Tau)",
+    "Perita": "佩里塔 (Tau)",
 }
 
 CYCLE_STATE_ZH: Dict[str, str] = {
@@ -329,6 +369,8 @@ SYNDICATE_ZH: Dict[str, str] = {
     "The Holdfasts": "羽化之穹 · 坚守者 (扎里曼)",
     "Cavia": "解剖圣所 · 科维兽",
     "The Hex": "1999 霍瓦尼亚 · 六人组",
+    "TauFornaxSyndicate": "Tau 福纳克斯 · 集团赏金",
+    "Fornax": "Tau 福纳克斯 · 集团赏金",
     "Steel Meridian": "钢铁防线",
     "Arbiters of Hexis": "均衡仲裁者",
     "Cephalon Suda": "苏达中枢",
@@ -339,6 +381,10 @@ SYNDICATE_ZH: Dict[str, str] = {
     "Vox Solaris": "索拉里斯之声",
     "Ventkids": "通风小子",
     "Necraloid": "殁世械灵",
+}
+
+SYNDICATE_EN: Dict[str, str] = {
+    "TauFornaxSyndicate": "Tau · Fornax Syndicate",
 }
 
 FACTION_ZH: Dict[str, str] = {
@@ -355,6 +401,11 @@ FACTION_ZH: Dict[str, str] = {
     "scaldra": "炽蛇军",
     "techrot": "科腐者",
     "narmer": "合一众",
+    # Update 45: Tau factions
+    "tau": "Tau 派系",
+    "fornax drowners": "福纳克斯溺亡者",
+    "sump dazannah": "沉渣达扎纳",
+    "cleaving glaive": "裂刃达克斯",
 }
 
 BOSS_ZH: Dict[str, str] = {
@@ -1016,9 +1067,21 @@ def format_countdown(
 
 def localize_mission_type(raw: str, lang: str = "zh_CN") -> str:
     txt = (raw or "").strip()
-    if not txt or lang not in ("zh_CN", "zh_TW"):
+    if not txt:
         return txt
-    return MISSION_TYPE_ZH.get(txt, txt)
+    spaced = txt.replace("_", " ").strip()
+    if lang not in ("zh_CN", "zh_TW"):
+        if "_" in txt:
+            return " ".join(w.capitalize() for w in spaced.split())
+        return txt
+    hit = MISSION_TYPE_ZH.get(txt) or MISSION_TYPE_ZH.get(spaced)
+    if hit:
+        return hit
+    low = spaced.lower()
+    for k, v in MISSION_TYPE_ZH.items():
+        if k.replace("_", " ").lower() == low:
+            return v
+    return txt
 
 
 def localize_tier(raw: str, lang: str = "zh_CN") -> str:
@@ -1058,6 +1121,10 @@ def localize_planet_node(raw: str, lang: str = "zh_CN") -> str:
     txt = (raw or "").strip()
     if not txt or lang not in ("zh_CN", "zh_TW"):
         return txt
+    if txt in TAU_NODE_OVERRIDES:
+        n_zh, _n_en, pl_en, _fac = TAU_NODE_OVERRIDES[txt]
+        pl_zh = PLANET_ZH.get(pl_en, pl_en) if pl_en else ""
+        return f"{n_zh} ({pl_zh})" if pl_zh else n_zh
     m = _NODE_PLANET_RE.match(txt)
     if not m:
         low = txt.lower()
@@ -1066,6 +1133,11 @@ def localize_planet_node(raw: str, lang: str = "zh_CN") -> str:
         return PLANET_ZH.get(txt, txt)
     node_part, planet_part = m.group(1).strip(), m.group(2).strip()
     node_zh = RELAY_NODE_ZH.get(node_part.lower(), node_part)
+    if node_zh == node_part:
+        for _n_zh, _n_en, _pl_en, _fac in TAU_NODE_OVERRIDES.values():
+            if _n_en.lower() == node_part.lower():
+                node_zh = _n_zh
+                break
     planet_zh = PLANET_ZH.get(planet_part, planet_part)
     return f"{node_zh} ({planet_zh})"
 
@@ -1332,8 +1404,10 @@ def localize_modifier(raw: str, lang: str = "zh_CN") -> str:
 
 def localize_syndicate(raw: str, lang: str = "zh_CN") -> str:
     txt = (raw or "").strip()
-    if not txt or lang not in ("zh_CN", "zh_TW"):
+    if not txt:
         return txt
+    if lang not in ("zh_CN", "zh_TW"):
+        return SYNDICATE_EN.get(txt, txt)
     return SYNDICATE_ZH.get(txt, txt)
 
 
@@ -2176,11 +2250,15 @@ def parse_worldstate_payload(
         exp = parse_iso_utc(f.get("expiry"))
         tier = str(f.get("tier") or "")
         tnum = _safe_int(f.get("tierNum"), TIER_ORDER.get(tier, 99))
+        norm_node, norm_enemy = resolve_tau_node(
+            str(f.get("node") or ""),
+            str(f.get("enemy") or ""),
+        )
         snap.fissures.append(
             FissureInfo(
-                node=str(f.get("node") or ""),
+                node=norm_node,
                 mission_type=str(f.get("missionType") or ""),
-                enemy=str(f.get("enemy") or ""),
+                enemy=norm_enemy,
                 tier=tier,
                 tier_num=tnum,
                 is_hard=bool(f.get("isHard", False)),
@@ -2273,6 +2351,7 @@ def parse_worldstate_payload(
     # 8. Open-World & Hub Bounties ONLY (Classic 6 Relay Syndicates removed; deduplicated; Normal + SP combined)
     seen_hubs: Dict[str, SyndicateInfo] = {}
     seen_hub_rank: Dict[str, Tuple[int, float]] = {}
+    tau_fornax_exp: Optional[datetime] = None
     is_zh = lang in ("zh_CN", "zh_TW")
     for syn in raw.get("syndicateMissions") or []:
         if not isinstance(syn, dict):
@@ -2280,10 +2359,13 @@ def parse_worldstate_payload(
         name = str(syn.get("syndicate") or "").strip()
         if not name or name.lower() in CLASSIC_SIX_SYNDICATES:
             continue
+        exp_utc = parse_iso_utc(syn.get("expiry"))
+        if name == "TauFornaxSyndicate" and exp_utc is not None:
+            if tau_fornax_exp is None or (exp_utc > now_utc and (tau_fornax_exp <= now_utc or exp_utc < tau_fornax_exp)):
+                tau_fornax_exp = exp_utc
         raw_jobs = [j for j in (syn.get("jobs") or []) if isinstance(j, dict) and str(j.get("type") or "").strip()]
         if not raw_jobs:
             continue
-        exp_utc = parse_iso_utc(syn.get("expiry"))
         act_utc = parse_iso_utc(syn.get("activation"))
         # Deduplicate upcoming/expired rotations: prefer currently active (0) -> upcoming (1) -> expired (2)
         is_exp = exp_utc is not None and exp_utc <= now_utc
@@ -2347,6 +2429,8 @@ def parse_worldstate_payload(
             ("ZarimanSyndicate", "The Holdfasts", ZARIMAN_TIER_SPECS),
             ("EntratiLabSyndicate", "Cavia", CAVIA_TIER_SPECS),
             ("HexSyndicate", "The Hex", HEX_TIER_SPECS),
+            # Reserved hook: auto-activates once oracle.browse.wf/bounty-cycle adds TauFornaxSyndicate
+            ("TauFornaxSyndicate", "TauFornaxSyndicate", TAU_FORNAX_TIER_SPECS),
         )
         for okey, syn_name, tier_specs in oracle_specs:
             items = ob_map.get(okey)
@@ -2357,7 +2441,13 @@ def parse_worldstate_payload(
                 if not isinstance(it, dict):
                     continue
                 node_code = str(it.get("node") or "").strip()
-                n_zh, n_en, mtype = SOLNODE_BOUNTY_INFO.get(node_code, (node_code, node_code, ""))
+                if node_code in SOLNODE_BOUNTY_INFO:
+                    n_zh, n_en, mtype = SOLNODE_BOUNTY_INFO[node_code]
+                elif node_code in TAU_NODE_OVERRIDES:
+                    n_zh, n_en, _pl_en, _fac = TAU_NODE_OVERRIDES[node_code]
+                    mtype = str(it.get("missionType") or "").strip()
+                else:
+                    n_zh, n_en, mtype = (node_code, node_code, str(it.get("missionType") or "").strip())
                 node_disp = n_zh if is_zh else n_en
                 chal = _translate_oracle_challenge(str(it.get("challenge") or ""), lang)
                 ally = _extract_protoframe_ally(str(it.get("ally") or ""), lang)
@@ -2386,6 +2476,26 @@ def parse_worldstate_payload(
                     node_count=0,
                     expiry_utc=ob_exp,
                 )
+
+    # Fallback rotation timer for Tau Fornax Syndicate until oracle.browse.wf exposes its job list
+    if "TauFornaxSyndicate" not in seen_hubs:
+        if tau_fornax_exp is None:
+            official_sync = raw.get("_officialSync")
+            if isinstance(official_sync, dict):
+                raw_tf_exp = official_sync.get("tau_fornax_exp")
+                if isinstance(raw_tf_exp, (int, float)) and raw_tf_exp > 1_500_000_000:
+                    try:
+                        tau_fornax_exp = datetime.fromtimestamp(float(raw_tf_exp), tz=timezone.utc)
+                    except Exception:
+                        tau_fornax_exp = None
+        if tau_fornax_exp is not None:
+            seen_hubs["TauFornaxSyndicate"] = SyndicateInfo(
+                syndicate="TauFornaxSyndicate",
+                job_titles=[],
+                jobs=[],
+                node_count=0,
+                expiry_utc=tau_fornax_exp,
+            )
 
     snap.syndicates = sorted(
         seen_hubs.values(),
@@ -2745,6 +2855,7 @@ def _fetch_official_worldstate_sync(timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC) ->
         "EntratiSyndicate": ("entrati_act", "entrati_exp"),
         "ZarimanSyndicate": ("zariman_act", "zariman_exp"),
         "SolarisSyndicate": ("solaris_act", "solaris_exp"),
+        "TauFornaxSyndicate": ("tau_fornax_act", "tau_fornax_exp"),
     }
     for sm in data.get("SyndicateMissions") or []:
         if not isinstance(sm, dict):

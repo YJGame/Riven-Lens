@@ -2,7 +2,7 @@
 
 **[English](README_EN.md)** | **[简体中文](README_CN.md)**
 
-**Riven Lens** is a **pure-vision OCR companion app for Warframe** featuring Riven Mod evaluation & pricing, Void Relic reward comparison, on-demand Inventory / Region-Snip pricing, a zero-auth **My Orders** Warframe.market dashboard & anti-tamper whisper guard, interactive local Build Optimization, live Worldstate tracking, Arbitration schedules, and Weekly Vendor checklists.  
+**Riven Lens** is a **pure-vision OCR companion app for Warframe** featuring Riven Mod evaluation & pricing, Void Relic reward comparison, on-demand Inventory / Region-Snip pricing, a zero-auth **My Orders** & **Market Price** Warframe.market dashboard, low-latency whisper/squad alerts, interactive local Build Optimization, live Worldstate tracking, Arbitration schedules, and Weekly Vendor checklists.  
 It operates strictly via screen capture OCR and optional read-only shared access (`FILE_SHARE_READ | FILE_SHARE_WRITE`) to local `EE.log` (**zero memory reading, zero game injection, zero file modification, zero WM login/tokens**), with support for **Windows**, **macOS (Apple Silicon & Intel — running Warframe via CrossOver)**, and **Linux Wayland** (untested).
 
 This application is 100% AI-generated using Antigravity!
@@ -17,14 +17,17 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
 - **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
 
 > **What's New (2026-12-09 — Windows first, macOS / Linux to follow):**
+> - **🌌 Update 45: Tau System Support & Full Dictionary Sync**:
+>   - Normalized and localized Tau Omnia Void Fissure nodes (`TauNodeXXX`), new mission modes (`Convoy Defense`, `Racket`, `Mayhem`), and Tau factions (`Fornax Drowners`, `Sump Dazannah`, `Cleaving Glaive`).
+>   - Added live rotation countdown for **Tau · Fornax Syndicate** (`TauFornaxSyndicate`) with an auto-activating `oracle.browse.wf/bounty-cycle` hook and extensible `TAU_NODE_OVERRIDES` table.
+>   - Synced full Warframe.market v2 dictionary (**3,990 items**, **183/183 Arcanes** incl. 12 new Tau Arcanes), **605 Prime relic prices** (`Kullervo Prime`, `Rauta Prime`, `Vitrica Prime`), and **676 Riven weapons** (`Vondar`, `Dabormu`).
+> - **📦 "My Orders" 7-Day Sold Average & Auctions**:
+>   - Switched price reference & deviation strictly to the **7-day volume-weighted closed (sold) average** (matching `mod_rank`, with 429 stale-cache UI fallback and cross-tab isolation), plus read-only **Riven Auctions** and **Lich / Sister / Coda Auctions** sub-tabs.
 > - **🔍 New Dedicated "Market Price" Top-Level Tab (Zero-Auth Public WM)**:
->   - Bilingual fuzzy autocomplete search (`wm_items_dict.json`) + recent 10 search history chips.
->   - **48h Closed Average Price & Volume** (anti-price-baiting), **Mod / Arcane Rank Filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips.
->   - **Watchlist / Favorites**: batch rate-limited refresh, relative price deltas (`-5p` / `+10p`), configurable target price (`≤ Buy` / `≥ Sell`) with green hit highlights and deduplicated popup alerts.
->   - **Customizable Order Limit (`10 / 20 / 30 / 50 / All`, persisted)**, fixed-width leading colored **Player Locale Pill Badges** (`简中` / `繁中` / `EN`), and **Smart Bilingual `/w` Whisper Copy** matching both app UI language and seller `user.locale`.
-> - **📦 "My Orders" Riven & Lich/Sister/Coda Auctions**: Added read-only **Riven Auctions** and **Lich / Sister / Coda Auctions** sub-tabs with weapon names, stats, valence/ephemera, one-click trade text copy, and WM auction page jump.
-> - **📤 Riven "Listing Copy Assistant" Dialog**: After scanning a Riven, click `📤 Listing Copy` to open an always-on-top local copy helper ordered for Warframe.market's Create Auction page (zero login, per-field copy, copy all, and direct jump to WM).
-> - **⚡ Low-Latency `EE.log` Whisper Popups**: Replaced NTFS `st_size`-gated polling with a persistent shared read-only handle (`100ms` tick) and zero-network-blocking cache lookup, eliminating 0.5–1.5s whisper popup delay.
+>   - Bilingual fuzzy autocomplete search (`wm_items_dict.json`) + recent 10 search history chips, **48h Closed Average Price & Volume**, **Mod / Arcane Rank Filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips.
+>   - **Watchlist / Favorites** (batch refresh, price deltas, target-price highlights/alerts), **Customizable Order Limit (`10 / 20 / 30 / 50 / All`)**, leading colored **Player Locale Pill Badges**, and **Smart Bilingual `/w` Whisper Copy**.
+> - **📤 Riven "Listing Copy Assistant" & ⚡ Low-Latency `EE.log` Whisper Popups**:
+>   - Added always-on-top local **Listing Copy** dialog for Warframe.market auctions; upgraded `EE.log` reader to a persistent shared read-only handle (`100ms` tick) for instant whisper popups (removed legacy anti-tamper wording since `EE.log` only logs player names).
 >
 > **Previous Highlights (2026-12-07):**
 > - **Live Worldstate Default All-Collapsed**, **Void Fissures Icons & Right-Click Favorite / Disliked Maps**, **Arbitration Right-Click Favorites & Popup Alert Toggle**, **Invasions 2-Row Dual-Faction Layout & Section Reordering**, and **Full Localization & 54 Official Inline Icons**.
@@ -52,19 +55,18 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
   - **Market Lookup** supports live bilingual autocomplete matching and a quick weapon dropdown;
   - Covers all official Incarnon Genesis & Zariman Incarnon weapons, estimates Steel Path practical DPS deltas during reroll comparisons, and includes OCR correction for uncommon weapon names.
 
-### 2. 📦 My Orders · 🔍 Market Price · Low-Latency Whisper Guard & Squad Alerts
+### 2. 📦 My Orders · 🔍 Market Price · Low-Latency Whisper & Squad Alerts
 - **📦 Dedicated "My Orders" Main Tab (Zero-Auth Public WM Dashboard)**:
   - Auto-discovers your In-Game Name from `EE.log` or binds it directly in the **My Orders** top bar (zero login, zero tokens; mirrored as a lightweight status strip in Settings). Displays your active **Selling (Sell)**, **Buying (Buy)**, **Riven Auctions**, and **Lich / Sister / Coda Auctions** with a **Visible Only** toggle and live bilingual keyword search.
-  - **Market Top-10 In-Game Average & 48h Closed Trade Volume**: Compares your price against the top 10 online (`ingame`) matching orders (strictly respecting `mod_rank`), showing average and min/max prices with color-coded price deviation (`±10%` Fair, `>+15%` High, `<-15%` Low / underpriced warning) and clickable **`▲ High X` / `▼ Low Y` filter pills** in the summary bar. Silently fetches **48-hour closed trade volume** in a non-blocking second phase with a **6-hour local disk+memory cache**.
+  - **7-Day Closed Sold Average & 48h Closed Trade Volume**: Compares your price against the **7-day volume-weighted closed (sold) average** (strictly respecting `mod_rank`), alongside live online min/max prices, color-coded price deviation (`±10%` Fair, `>+15%` High, `<-15%` Low / underpriced warning), clickable **`▲ High X` / `▼ Low Y` filter pills**, and **48-hour closed trade volume** (backed by a 6-hour local disk+memory cache).
   - **Full Column Header Sorting & One-Click Reprice Copy**: Sort ascending/descending by Item Name (EN / Chinese Pinyin), My Price, Quantity, Price Deviation, or **48h Volume** via clickable column headers or dropdown (bidirectionally synced). Click any market min/max price chip or adjacent `-1` / `+1` chip to copy the target integer straight to your clipboard for instant `Ctrl+V` repricing on `warframe.market`.
   - **Unified Global Rate Limiter & Lifecycle Protection**: All Warframe.market HTTP modules share a single process-wide serial limiter (`≥ 400ms` spacing, `≤ 2.5 req/s`, automatic HTTP 429 cooldown) and polite `User-Agent`; switching tabs or minimizing the Control Panel immediately pauses the background queue and resumes seamlessly on return.
 - **🔍 Dedicated "Market Price" Main Tab (Manual Lookup + Watchlist + Smart `/w`)**:
-  - **Bilingual Fuzzy Search & History**: Autocomplete across 3,893+ items (`wm_items_dict.json`) with recent 10 search chips, **48h closed average price & volume**, **Mod/Arcane rank filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips.
+  - **Bilingual Fuzzy Search & History**: Autocomplete across 3,990+ items (`wm_items_dict.json`, incl. all 183 Arcanes) with recent 10 search chips, **48h closed average price & volume**, **Mod/Arcane rank filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips.
   - **Watchlist / Favorites & Target Price Alerts**: Pin favorite items for batch rate-limited refresh, price delta indicators (`-5p` / `+10p`), and configurable target price alerts (`≤ Buy` / `≥ Sell`) with green row highlights and deduplicated popup notifications.
   - **Leading Locale Pill Badges & Smart Bilingual `/w` Whisper**: Customizable order display limit (`10 / 20 / 30 / 50 / All`), fixed-width leading player language badges (`简中` / `繁中` / `EN` highlighted when matching your app language), and 1-click `/w` whisper copy that matches both local UI language and seller `user.locale` to avoid in-game `***` mojibake.
-- **💬 Low-Latency `EE.log` Whisper Translation, Stacking Queue & Anti-Tamper Guard**:
-  - Uses a persistent read-only shared handle (`100ms` poll, bypassing Windows NTFS `st_size` metadata lag) and zero-network-blocking memory cache checks for instant popup response. Parses standard `warframe.market` buy/sell whisper templates from `EE.log`, resolves official Chinese item names in `<1ms`, and annotates common trade slang (`inv`, `omw`, `sec`, `1m`, `full`, `ty`, `wts`, `wtb`, etc.).
-  - Automatically verifies incoming offers against your public WM orders: green badge for exact matches, **high-contrast red alert with exact Platinum diff** when a buyer alters the price (with multi-rank reference), plus 1-click `/w` reply and `/invite <player>` copy buttons. Multiple simultaneous popups stack vertically upward with `8px` spacing and automatic reflow (never overlapping).
+- **💬 Low-Latency `EE.log` Whisper Alerts & Stacking Queue**:
+  - Uses a persistent read-only shared handle (`100ms` poll, bypassing Windows NTFS `st_size` metadata lag) for instant non-focus-stealing bottom-right whisper popups with 1-click `/w <player>` reply and `/invite <player>` copy buttons. Multiple simultaneous popups stack vertically upward with `8px` spacing and automatic reflow (never overlapping).
 - **👥 Squad Invite & Squad/Dojo Join Toasts**: Detects incoming squad invites, squad joins (clean info-only toast without copy buttons), and dojo visitors from `EE.log` in the non-focus-stealing bottom-right stack.
 - **🛡 Zero-UI Background State Machine**: Automatically resets internal debounce/cooldown locks on Warframe restart (`EE.log` rewrite/header) and auto-hibernates background OCR polling during Loading screens to reduce CPU/GPU usage.
 

@@ -224,7 +224,7 @@ def _normalize_faction_key(faction_raw: str) -> str:
         return "orokin"
     if "murmur" in low:
         return "murmur"
-    if "sentient" in low:
+    if any(tok in low for tok in ("sentient", "tau", "fornax", "dazannah", "cleaving glaive", "drowner")):
         return "sentient"
     if "crossfire" in low:
         return "crossfire"
@@ -4770,7 +4770,10 @@ class WorldstateTabWidget(QWidget):
                     hdr = QHBoxLayout()
                     hdr.setSpacing(6)
                     arrow = "▸" if hub_collapsed else "▾"
-                    btn_hub = QPushButton(f"{arrow} {localize_syndicate(syn.syndicate, lang)}  ({len(syn.jobs)})")
+                    hub_title = localize_syndicate(syn.syndicate, lang)
+                    if syn.jobs:
+                        hub_title = f"{hub_title}  ({len(syn.jobs)})"
+                    btn_hub = QPushButton(f"{arrow} {hub_title}")
                     btn_hub.setObjectName("WsMiniLink")
                     btn_hub.setProperty("bounty_hub_key", syn.syndicate)
                     btn_hub.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -4809,6 +4812,17 @@ class WorldstateTabWidget(QWidget):
                     lay.addLayout(hdr)
 
                     if not hub_collapsed:
+                        if not syn.jobs:
+                            pending_lbl = QLabel(
+                                _t(
+                                    lang,
+                                    "当前集团轮换倒计时已实时同步；具体赏金任务列表待上游数据源（oracle.browse.wf）上线后自动展示。",
+                                    "Rotation timer is synced live; detailed bounty list will appear automatically once oracle.browse.wf exposes it.",
+                                )
+                            )
+                            pending_lbl.setObjectName("WsCardMeta")
+                            pending_lbl.setWordWrap(True)
+                            lay.addWidget(pending_lbl)
                         for bj in syn.jobs:
                             box = QFrame()
                             box.setObjectName("WsBountyBox")

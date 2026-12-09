@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": 1796800182,
-  "updated_at_iso": "2026-12-09T07:09:42Z",
+  "updated_at": 1796844094,
+  "updated_at_iso": "2026-12-09T19:21:34Z",
   "sources": [
     "https://api.warframe.market/v2/riven/attributes",
     "Warframe Official Riven Math (Rank 8 = 9x base)"

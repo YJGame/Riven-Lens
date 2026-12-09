@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "updated_at": 1796800184,
-  "updated_at_iso": "2026-12-09T07:09:44Z",
+  "updated_at": 1796844094,
+  "updated_at_iso": "2026-12-09T19:21:34Z",
   "sources": [
     "https://api.warframe.market/v2/items",
     "https://api.warframe.market/v1/tools/ducats",
     "https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/json/Relics.json"
   ],
-  "item_count": 594,
+  "item_count": 605,
   "vaulted_count": 466,
   "items": [
     {
@@ -2851,6 +2851,46 @@
       "vaulted": true
     },
     {
+      "item_id": "6b1981f5093df71c914b3e90",
+      "slug": "kullervo_prime_blueprint",
+      "zh_name": "Kullervo Prime 蓝图",
+      "en_name": "Kullervo Prime Blueprint",
+      "plat_price": 0.0,
+      "ducats": 15,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1981f8093df71c914b3e92",
+      "slug": "kullervo_prime_chassis_blueprint",
+      "zh_name": "Kullervo Prime 机体 蓝图",
+      "en_name": "Kullervo Prime Chassis Blueprint",
+      "plat_price": 0.0,
+      "ducats": 45,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1981f6093df71c914b3e91",
+      "slug": "kullervo_prime_neuroptics_blueprint",
+      "zh_name": "Kullervo Prime 头部神经光元 蓝图",
+      "en_name": "Kullervo Prime Neuroptics Blueprint",
+      "plat_price": 0.0,
+      "ducats": 100,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1981fa093df71c914b3e93",
+      "slug": "kullervo_prime_systems_blueprint",
+      "zh_name": "Kullervo Prime 系统 蓝图",
+      "en_name": "Kullervo Prime Systems Blueprint",
+      "plat_price": 0.0,
+      "ducats": 45,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
       "item_id": "641263e07d179f02100c6d47",
       "slug": "larkspur_prime_barrel",
       "zh_name": "翠雀 Prime 枪管",
@@ -4139,6 +4179,46 @@
       "ducats": 15,
       "volume": 262,
       "vaulted": true
+    },
+    {
+      "item_id": "6b1984d7093df71c914b3e9d",
+      "slug": "rauta_prime_barrel",
+      "zh_name": "锐铁 Prime 枪管",
+      "en_name": "Rauta Prime Barrel",
+      "plat_price": 0.0,
+      "ducats": 15,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1984d4093df71c914b3e9b",
+      "slug": "rauta_prime_blueprint",
+      "zh_name": "锐铁 Prime 蓝图",
+      "en_name": "Rauta Prime Blueprint",
+      "plat_price": 0.0,
+      "ducats": 100,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1984d5093df71c914b3e9c",
+      "slug": "rauta_prime_receiver",
+      "zh_name": "锐铁 Prime 枪机",
+      "en_name": "Rauta Prime Receiver",
+      "plat_price": 0.0,
+      "ducats": 100,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1984d8093df71c914b3e9e",
+      "slug": "rauta_prime_stock",
+      "zh_name": "锐铁 Prime 枪托",
+      "en_name": "Rauta Prime Stock",
+      "plat_price": 0.0,
+      "ducats": 45,
+      "volume": 0,
+      "vaulted": false
     },
     {
       "item_id": "54a73e65e779893a797fff58",
@@ -5488,6 +5568,36 @@
       "plat_price": 25.8,
       "ducats": 100,
       "volume": 403,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1984a2093df71c914b3e97",
+      "slug": "vitrica_prime_blade",
+      "zh_name": "金璃剑 Prime 刀刃",
+      "en_name": "Vitrica Prime Blade",
+      "plat_price": 0.0,
+      "ducats": 45,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1984a1093df71c914b3e96",
+      "slug": "vitrica_prime_blueprint",
+      "zh_name": "金璃剑 Prime 蓝图",
+      "en_name": "Vitrica Prime Blueprint",
+      "plat_price": 0.0,
+      "ducats": 15,
+      "volume": 0,
+      "vaulted": false
+    },
+    {
+      "item_id": "6b1984a3093df71c914b3e98",
+      "slug": "vitrica_prime_handle",
+      "zh_name": "金璃剑 Prime 握柄",
+      "en_name": "Vitrica Prime Handle",
+      "plat_price": 0.0,
+      "ducats": 100,
+      "volume": 0,
       "vaulted": false
     },
     {

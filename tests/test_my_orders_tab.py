@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -33,6 +34,7 @@ from src.trade_helper import (
     chinese_pinyin_sort_key,
     compute_market_top10,
     compute_price_deviation,
+    extract_7d_avg_from_statistics,
     is_meaningful_subtype,
     parse_wm_48h_volume_from_statistics,
     parse_wm_user_orders_payload,
@@ -40,10 +42,15 @@ from src.trade_helper import (
 from src.wm_rate_limit import build_wm_headers, is_warframe_market_url
 
 
+_QAPP_REF: Optional[QApplication] = None
+
+
 def _ensure_qapp() -> QApplication:
+    global _QAPP_REF
     app = QApplication.instance()
     if app is None:
         app = QApplication([])
+    _QAPP_REF = app
     return app
 
 
@@ -320,10 +327,31 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
         def fake_stats_get(url: str, _timeout: int) -> Tuple[int, Any]:
             http_log.append(f"vol:{url}")
             if "arcane_energize" in url:
-                return 200, {"payload": {"statistics_closed": {"48hours": [{"volume": 12, "mod_rank": 5}]}}}
+                return 200, {
+                    "payload": {
+                        "statistics_closed": {
+                            "48hours": [{"volume": 12, "wa_price": 510.0, "mod_rank": 5}],
+                            "90days": [{"volume": 40, "wa_price": 510.0, "mod_rank": 5}],
+                        }
+                    }
+                }
             if "primed_continuity" in url:
-                return 200, {"payload": {"statistics_closed": {"48hours": []}}}  # 0 sold
-            return 200, {"payload": {"statistics_closed": {"48hours": [{"volume": 34}]}}}
+                return 200, {
+                    "payload": {
+                        "statistics_closed": {
+                            "48hours": [],
+                            "90days": [{"volume": 8, "wa_price": 100.0, "mod_rank": 10}],
+                        }
+                    }
+                }  # 0 sold in 48h, 100p avg in 7d
+            return 200, {
+                "payload": {
+                    "statistics_closed": {
+                        "48hours": [{"volume": 34, "wa_price": 40.0}],
+                        "90days": [{"volume": 120, "wa_price": 40.0}],
+                    }
+                }
+            }
 
         with tempfile.TemporaryDirectory() as td:
             limiter = WMRateLimiter(min_interval_sec=0.03)
@@ -571,6 +599,195 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
             tab.shutdown()
             tab.deleteLater()
 
+    def test_7d_sold_avg_extraction_and_my_orders_deviation_uses_7d_not_live_top10(self) -> None:
+        now = datetime(2026, 12, 9, 12, 0, 0, tzinfo=timezone.utc)
+        payload = {
+            "payload": {
+                "statistics_closed": {
+                    "48hours": [
+                        {"volume": 5, "wa_price": 200.0, "mod_rank": 5},
+                        {"volume": 10, "wa_price": 20.0, "mod_rank": 0},
+                    ],
+                    "90days": [
+                        # Older than 7 days -> must be excluded!
+                        {"datetime": "2026-11-20T00:00:00.000+00:00", "volume": 999, "wa_price": 999.0, "mod_rank": 5},
+                        # Within last 7 days (Dec 2 .. Dec 8)
+                        {"datetime": "2026-12-02T00:00:00.000+00:00", "volume": 10, "wa_price": 100.0, "mod_rank": 5},
+                        {"datetime": "2026-12-08T00:00:00.000+00:00", "volume": 30, "wa_price": 140.0, "mod_rank": 5},
+                        {"datetime": "2026-12-08T00:00:00.000+00:00", "volume": 20, "wa_price": 10.0, "mod_rank": 0},
+                    ],
+                }
+            }
+        }
+        total_7d, by_rank_7d, has_rank = extract_7d_avg_from_statistics(payload, now_utc=now)
+        self.assertTrue(has_rank)
+        # Rank 5: (10*100 + 30*140) / 40 = 5200 / 40 = 130.0
+        self.assertAlmostEqual(by_rank_7d[5] or 0.0, 130.0, places=1)
+        # Rank 0: 10.0
+        self.assertAlmostEqual(by_rank_7d[0] or 0.0, 10.0, places=1)
+        # Total: (10*100 + 30*140 + 20*10) / 60 = 5400 / 60 = 90.0
+        self.assertAlmostEqual(total_7d or 0.0, 90.0, places=1)
+
+        # Verify MyOrdersTabWidget computes deviation strictly from 7d sold avg (100p),
+        # NOT current live Top-10 avg (500p).
+        app = _ensure_qapp()
+        d = LocalItemDictionary()
+        d.hydrate_for_tests([WMItemEntry("id_ener", "arcane_energize", "Arcane Energize", "赋能·充沛", max_rank=5)])
+        with tempfile.TemporaryDirectory() as td:
+            lim = WMRateLimiter(min_interval_sec=0.0)
+            m_cache = WMMarketPriceCache(
+                cache_ttl_sec=720.0,
+                rate_limiter=lim,
+                http_getter=lambda _u, _t: (
+                    200,
+                    {
+                        "data": [
+                            {"type": "sell", "platinum": 500, "visible": True, "rank": 5, "user": {"status": "ingame"}},
+                            {"type": "sell", "platinum": 500, "visible": True, "rank": 5, "user": {"status": "ingame"}},
+                        ]
+                    },
+                ),
+            )
+            v_cache = WMItemVolumeCache(
+                cache_path=Path(td) / "vol7d.json",
+                rate_limiter=lim,
+                http_getter=lambda _u, _t: (
+                    200,
+                    {
+                        "payload": {
+                            "statistics_closed": {
+                                "48hours": [{"volume": 20, "wa_price": 100.0, "mod_rank": 5}],
+                                "90days": [{"volume": 80, "wa_price": 100.0, "mod_rank": 5}],
+                            }
+                        }
+                    },
+                ),
+            )
+            # Pre-populate both caches
+            m_cache.fetch_slug_orders("arcane_energize")
+            st, vol, avg7d, fc = v_cache.fetch_item_stats("arcane_energize", mod_rank=5)
+            self.assertEqual(st, "ok")
+            self.assertEqual(vol, 20)
+            self.assertAlmostEqual(avg7d or 0.0, 100.0, places=1)
+            self.assertFalse(fc)
+
+            # Reload from disk -> 7d avg persists with zero HTTP calls
+            v_cache2 = WMItemVolumeCache(
+                cache_path=Path(td) / "vol7d.json",
+                rate_limiter=lim,
+                http_getter=lambda _u, _t: self.fail("Should not call HTTP on fresh 4-tuple disk cache"),
+            )
+            self.assertAlmostEqual(v_cache2.get_cached_7d_avg("arcane_energize", mod_rank=5) or 0.0, 100.0, places=1)
+
+            tab = MyOrdersTabWidget(
+                initial_lang="zh_CN",
+                initial_ign="TestTenno",
+                dictionary=d,
+                market_cache=m_cache,
+                volume_cache=v_cache2,
+                auto_fetch=False,
+            )
+            try:
+                # My price = 130p; live Top-10 avg = 500p; 7d sold avg = 100p -> must be +30% (high), NOT -74% (low)!
+                tab.set_orders_for_display(
+                    [WMUserOrder("o1", "sell", 130, 1, True, "id_ener", "arcane_energize", 5)],
+                    fetched_wall_ts=time.time(),
+                )
+                app.processEvents()
+                self.assertEqual(len(tab._rendered_rows), 1)
+                row_v = tab._rendered_rows[0]
+                self.assertAlmostEqual(row_v.avg_7d or 0.0, 100.0, places=1)
+                self.assertIsNotNone(row_v.deviation)
+                self.assertEqual(row_v.deviation.level, "high")
+                self.assertAlmostEqual(row_v.deviation.diff_pct, 30.0, places=1)
+                self.assertIn("偏高 1", tab._btn_filter_high.text())
+                self.assertIn("偏低 0", tab._btn_filter_low.text())
+            finally:
+                tab.shutdown()
+                tab.deleteLater()
+
+    def test_queue_callbacks_do_not_overwrite_auction_tab_and_stale_7d_fallback_visible(self) -> None:
+        from PyQt6.QtWidgets import QLabel
+        from src.my_orders_tab import MyOrdersTabWidget
+        from src.trade_helper import (
+            LocalItemDictionary,
+            WMItemEntry,
+            WMMarketPriceCache,
+            WMItemVolumeCache,
+            WMRateLimiter,
+            WMUserAuction,
+            WMUserOrder,
+        )
+
+        app = _ensure_qapp()
+        with tempfile.TemporaryDirectory() as td:
+            d = LocalItemDictionary()
+            d.hydrate_for_tests([WMItemEntry("id_ener", "arcane_energize", "Arcane Energize", "赋能·充沛", max_rank=5)])
+
+            lim = WMRateLimiter(min_interval_sec=0.0)
+            m_cache = WMMarketPriceCache(
+                cache_ttl_sec=720.0,
+                rate_limiter=lim,
+                http_getter=lambda _u, _t: (429, None),
+            )
+            v_cache = WMItemVolumeCache(
+                cache_path=Path(td) / "vol7d.json",
+                rate_limiter=lim,
+                cache_ttl_sec=60.0,
+                http_getter=lambda _u, _t: (429, None),
+            )
+            # Inject an expired 7d entry (simulating 429 stale fallback)
+            v_cache._loaded_disk = True
+            v_cache._entries["arcane_energize::r5"] = (time.time() - 3600.0, 25, 110.0, True, 120.0, True)
+
+            tab = MyOrdersTabWidget(
+                initial_lang="zh_CN",
+                initial_ign="TestTenno",
+                dictionary=d,
+                market_cache=m_cache,
+                volume_cache=v_cache,
+                auto_fetch=False,
+            )
+            try:
+                tab.set_orders_for_display(
+                    [WMUserOrder("o1", "sell", 150, 1, True, "id_ener", "arcane_energize", 5)],
+                    fetched_wall_ts=time.time(),
+                )
+                app.processEvents()
+                # 1. Stale 7d avg & 48h vol are still surfaced on 429 fallback
+                self.assertEqual(len(tab._rendered_rows), 1)
+                self.assertAlmostEqual(tab._rendered_rows[0].avg_7d or 0.0, 120.0, places=1)
+                self.assertEqual(tab._rendered_rows[0].volume_48h, 25)
+
+                # 2. Switch to Riven Auctions tab; stale queue callbacks must NOT overwrite auction table col 3/4
+                tab._auctions = [
+                    WMUserAuction(
+                        auction_id="auc1",
+                        item_type="riven",
+                        visible=True,
+                        closed=False,
+                        starting_price=500,
+                        buyout_price=800,
+                        weapon_url_name="torid",
+                        riven_name="Visican",
+                    )
+                ]
+                tab.set_order_type_filter("riven")
+                app.processEvents()
+                before_widget = tab._table.cellWidget(0, tab._COL_MARKET)
+                tab._on_queue_slug_synced(tab._queue_gen, "arcane_energize", "ok")
+                tab._on_queue_volume_synced(tab._queue_gen, "arcane_energize", "ok")
+                tab._on_queue_finished(tab._queue_gen, False, False)
+                app.processEvents()
+                # Col 3 in auction tab must NOT be replaced by a normal order MarketWidget ("7天均价")
+                after_widget = tab._table.cellWidget(0, tab._COL_MARKET)
+                self.assertIs(after_widget, before_widget)
+                if after_widget is not None:
+                    txt = " ".join(l.text() for l in after_widget.findChildren(QLabel))
+                    self.assertNotIn("7天均价", txt)
+            finally:
+                tab.shutdown()
+                tab.deleteLater()
 
 
 if __name__ == "__main__":
