@@ -18,6 +18,7 @@ import email.utils
 import gzip
 import json
 import re
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -79,11 +80,170 @@ HUB_SYNDICATE_ORDER: Dict[str, int] = {
     "TauFornaxSyndicate": 7,
 }
 
-# Extensible Tau System node table: TauNodeXXX -> (name_zh, name_en, planet_en, default_faction_en)
-# Add exact official node names here as soon as DE Public Export / warframestat.us publishes them.
-TAU_NODE_OVERRIDES: Dict[str, Tuple[str, str, str, str]] = {}
+# Official DE ExportRegions Tau System node table:
+# TauNodeXXX -> (name_zh, name_en, planet_en, default_faction_en)
+TAU_NODE_OVERRIDES: Dict[str, Tuple[str, str, str, str]] = {
+    # Fornax (熔城, worldState.php Region 26)
+    "TauNode102": ("刺杀", "Assassination", "Fornax", "Fornax Drowners"),
+    "TauNode104": ("虚空覆涌", "Void Cascade", "Fornax", "Fornax Drowners"),
+    "TauNode112": ("作乱", "Mayhem", "Fornax", "Fornax Drowners"),
+    "TauNode120": ("黑产", "Racket", "Fornax", "Fornax Drowners"),
+    "TauNode122": ("间谍", "Spy", "Fornax", "Fornax Drowners"),
+    "TauNode124": ("生存", "Survival", "Fornax", "Fornax Drowners"),
+    # Perita (佩里塔, worldState.php Region 27)
+    "TauNode151": ("橄榄石", "Olivine", "Perita", "Sentient"),
+    "TauNode152": ("卵石", "Ooid", "Perita", "Sentient"),
+    "TauNode153": ("石榴石", "Garnet", "Perita", "Sentient"),
+    "TauNode154": ("硅石", "Silica", "Perita", "Sentient"),
+    "TauNode155": ("珊瑚石", "Coral", "Perita", "Sentient"),
+    "TauNode156": ("玄武岩", "Basalt", "Perita", "Sentient"),
+}
 
-_TAU_NODE_CODE_RE = re.compile(r"^TauNode\d+$", re.IGNORECASE)
+# Tau nodes whose official `worldState.php` `MissionType` reuses a generic enum (e.g. `MT_DEFENSE`)
+# even though the node runs a Tau-specific mission mode in-game.
+TAU_NODE_MISSION_TYPE_OVERRIDES: Dict[str, str] = {
+    "TauNode155": "Harvest",
+    "Coral (Perita)": "Harvest",
+}
+
+_TAU_NODE_CODE_RE = re.compile(r"^TauNode(\d+)$", re.IGNORECASE)
+
+_OFFICIAL_TIER_MAP: Dict[str, Tuple[str, int]] = {
+    "VoidT1": ("Lith", 1),
+    "VoidT2": ("Meso", 2),
+    "VoidT3": ("Neo", 3),
+    "VoidT4": ("Axi", 4),
+    "VoidT5": ("Requiem", 5),
+    "VoidT6": ("Omnia", 6),
+}
+
+_OFFICIAL_MISSION_TYPE_MAP: Dict[str, str] = {
+    "MT_ASSASSINATION": "Assassination",
+    "MT_ASSAULT": "Assault",
+    "MT_ARTIFACT": "Disruption",
+    "MT_ALCHEMY": "Alchemy",
+    "MT_ARMAGEDDON": "Void Armageddon",
+    "MT_CAPTURE": "Capture",
+    "MT_CONVOY_DEFENSE": "Convoy_defense",
+    "MT_CORRUPTION": "Void Flood",
+    "MT_DEFENSE": "Defense",
+    "MT_DEFENSE_MIRROR": "Mirror Defense",
+    "MT_ENDLESS_CAPTURE": "Legacyte Harvest",
+    "MT_EVACUATION": "Defection",
+    "MT_EXCAVATE": "Excavation",
+    "MT_EXTERMINATION": "Extermination",
+    "MT_HIVE": "Hive",
+    "MT_INTEL": "Spy",
+    "MT_MAYHEM": "Mayhem",
+    "MT_MIRROR_DEFENSE": "Mirror Defense",
+    "MT_MOBILE_DEFENSE": "Mobile Defense",
+    "MT_PURIFY": "Infested Salvage",
+    "MT_RACKET": "Racket",
+    "MT_RESCUE": "Rescue",
+    "MT_RETRIEVAL": "Hijack",
+    "MT_SABOTAGE": "Sabotage",
+    "MT_SURVIVAL": "Survival",
+    "MT_SURVIVAL_HELLSCRUB": "Hell-Scrub",
+    "MT_TERRITORY": "Interception",
+    "MT_VOID_ARMAGEDDON": "Void Armageddon",
+    "MT_VOID_CASCADE": "Void Cascade",
+    "MT_VOID_FLOOD": "Void Flood",
+}
+
+_SOL_NODES_CACHE: Optional[Dict[str, Tuple[str, str, str, str]]] = None
+_SOL_NODE_TYPES_CACHE: Optional[Dict[str, str]] = None
+
+
+def _load_sol_nodes() -> Dict[str, Tuple[str, str, str, str]]:
+    """Lazy-load official Star Chart & Tau node metadata (`data/sol_nodes.json`)."""
+    global _SOL_NODES_CACHE, _SOL_NODE_TYPES_CACHE
+    if _SOL_NODES_CACHE is not None:
+        return _SOL_NODES_CACHE
+    loaded: Dict[str, Tuple[str, str, str, str]] = {}
+    loaded_types: Dict[str, str] = {}
+    candidates: List[Path] = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "data" / "sol_nodes.json")
+    candidates.extend(
+        [
+            get_data_dir() / "sol_nodes.json",
+            Path(__file__).resolve().parent.parent / "data" / "sol_nodes.json",
+        ]
+    )
+    for path in candidates:
+        try:
+            if not path.is_file():
+                continue
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                for uid, vals in raw.items():
+                    if isinstance(vals, list) and len(vals) >= 4:
+                        loaded[str(uid)] = (
+                            str(vals[0] or ""),
+                            str(vals[1] or ""),
+                            str(vals[2] or ""),
+                            str(vals[3] or ""),
+                        )
+                        if len(vals) >= 5 and str(vals[4] or "").strip():
+                            loaded_types[str(uid)] = str(vals[4]).strip()
+                break
+        except Exception:
+            continue
+    _SOL_NODES_CACHE = loaded
+    _SOL_NODE_TYPES_CACHE = loaded_types
+    return loaded
+
+
+def _load_sol_node_mission_types() -> Dict[str, str]:
+    """Return mapping of raw `SolNode*`/`ClanNode*` -> canonical English mission type."""
+    if _SOL_NODE_TYPES_CACHE is None:
+        _load_sol_nodes()
+    return _SOL_NODE_TYPES_CACHE or {}
+
+
+def resolve_official_node(raw_node: str, raw_enemy: str = "") -> Tuple[str, str]:
+    """Resolve raw `SolNodeXXX` / `TauNodeXXX` from official `worldState.php` into `(Node (Planet), Faction)`."""
+    node = (raw_node or "").strip()
+    enemy = (raw_enemy or "").strip()
+    if not node:
+        return node, enemy
+    if node in TAU_NODE_OVERRIDES or _TAU_NODE_CODE_RE.match(node):
+        return resolve_tau_node(node, enemy)
+    sol_entry = _load_sol_nodes().get(node)
+    if sol_entry is not None:
+        name_en, _name_zh, planet_en, faction_en = sol_entry
+        norm_node = f"{name_en} ({planet_en})" if planet_en else name_en
+        if not enemy or enemy.lower() == node.lower():
+            enemy = faction_en or enemy
+        return norm_node, enemy
+    bounty_entry = SOLNODE_BOUNTY_INFO.get(node)
+    if bounty_entry is not None:
+        _name_zh, name_en, _mtype = bounty_entry
+        return name_en, enemy
+    return node, enemy
+
+
+def _map_official_mission_type(raw_mt: str) -> str:
+    mt = (raw_mt or "").strip()
+    if not mt:
+        return ""
+    hit = _OFFICIAL_MISSION_TYPE_MAP.get(mt.upper())
+    if hit:
+        return hit
+    cleaned = mt[3:] if mt.upper().startswith("MT_") else mt
+    return " ".join(w.capitalize() for w in cleaned.replace("_", " ").split())
+
+
+def resolve_tau_mission_type(raw_node: str, norm_node: str, mission_type: str) -> str:
+    """Override generic DE mission enum for Tau nodes that run a dedicated Tau mode in-game."""
+    override = (
+        TAU_NODE_MISSION_TYPE_OVERRIDES.get((raw_node or "").strip())
+        or TAU_NODE_MISSION_TYPE_OVERRIDES.get((norm_node or "").strip())
+    )
+    if override:
+        return override
+    return mission_type
 
 
 def resolve_tau_node(raw_node: str, raw_enemy: str = "") -> Tuple[str, str]:
@@ -99,8 +259,18 @@ def resolve_tau_node(raw_node: str, raw_enemy: str = "") -> Tuple[str, str]:
         if not enemy or enemy.lower() == node.lower() or _TAU_NODE_CODE_RE.match(enemy):
             enemy = faction_en or "Sentient"
         return norm_node, enemy
-    if _TAU_NODE_CODE_RE.match(node):
-        norm_node = f"{node} (Tau)"
+    m = _TAU_NODE_CODE_RE.match(node)
+    if m is not None:
+        num = int(m.group(1))
+        # Official worldState.php regions: Region 26 (TauNode100..149) = Fornax (熔城),
+        # Region 27 (TauNode150..199) = Perita (佩里塔).
+        if 100 <= num < 150:
+            planet_en = "Fornax"
+        elif 150 <= num < 200:
+            planet_en = "Perita"
+        else:
+            planet_en = "Tau"
+        norm_node = f"{node} ({planet_en})"
         if not enemy or enemy.lower() == node.lower() or _TAU_NODE_CODE_RE.match(enemy):
             enemy = "Sentient"
         return norm_node, enemy
@@ -238,6 +408,20 @@ MISSION_TYPE_ZH: Dict[str, str] = {
     "Volatile": "动荡",
     "Orphix": "奥菲斯",
     "Mirror Defense": "镜像防御",
+    "Shrine Defense": "祭坛防御",
+    "Ascension": "扬升",
+    "Orokin Sabotage": "奥罗金破坏",
+    "Dark Sector Survival": "暗黑地带生存",
+    "Dark Sector Defense": "暗黑地带防御",
+    "Dark Sector Disruption": "暗黑地带中断",
+    "Dark Sector Excavation": "暗黑地带挖掘",
+    "Dark Sector Defection": "暗黑地带叛逃",
+    "Extermination (Archwing)": "歼灭（空战）",
+    "Interception (Archwing)": "拦截（空战）",
+    "Mobile Defense (Archwing)": "移动防御（空战）",
+    "Pursuit (Archwing)": "追击（空战）",
+    "Rush (Archwing)": "突袭（空战）",
+    "Sabotage (Archwing)": "破坏（空战）",
     "Conjunction Survival": "结合生存",
     "Assault": "突袭",
     "Arena": "竞技场",
@@ -250,11 +434,13 @@ MISSION_TYPE_ZH: Dict[str, str] = {
     "Stage Defense": "防御",
     "Faceoff": "对战",
     # Update 45: Tau mission modes
-    "Convoy_defense": "护送防御",
-    "Convoy Defense": "护送防御",
+    "Harvest": "采收花粉",
+    "Pollen Harvest": "采收花粉",
+    "Convoy_defense": "护送车队",
+    "Convoy Defense": "护送车队",
     "Convoy": "护送",
-    "Racket": "帮派火拼",
-    "Mayhem": "大乱斗",
+    "Racket": "黑产",
+    "Mayhem": "作乱",
 }
 
 FAST_FISSURE_TYPES = frozenset({"Capture", "Extermination", "Exterminate", "Rescue", "Sabotage"})
@@ -275,10 +461,13 @@ PLANET_ZH: Dict[str, str] = {
     "Pluto": "冥王星",
     "Sedna": "赛德娜",
     "Eris": "阋神星",
+    "Eris Mortem": "阋神星",
     "Void": "虚空",
     "Lua": "月球",
     "Kuva Fortress": "赤毒要塞",
     "Zariman": "扎里曼",
+    "Duviri": "双衍王境",
+    "Dark Refractory, Deimos": "深溯池，火卫二",
     "Veil": "面纱比邻星",
     "Saturn Proxima": "土星比邻星",
     "Earth Proxima": "地球比邻星",
@@ -290,8 +479,8 @@ PLANET_ZH: Dict[str, str] = {
     "Sanctum Anatomica": "解剖圣所",
     # Update 45: Tau System
     "Tau": "Tau 星系",
-    "Fornax": "福纳克斯 (Tau)",
-    "Perita": "佩里塔 (Tau)",
+    "Fornax": "熔城",
+    "Perita": "佩里塔",
 }
 
 CYCLE_STATE_ZH: Dict[str, str] = {
@@ -369,8 +558,8 @@ SYNDICATE_ZH: Dict[str, str] = {
     "The Holdfasts": "羽化之穹 · 坚守者 (扎里曼)",
     "Cavia": "解剖圣所 · 科维兽",
     "The Hex": "1999 霍瓦尼亚 · 六人组",
-    "TauFornaxSyndicate": "Tau 福纳克斯 · 集团赏金",
-    "Fornax": "Tau 福纳克斯 · 集团赏金",
+    "TauFornaxSyndicate": "Tau 熔城 · 集团赏金",
+    "Fornax": "Tau 熔城 · 集团赏金",
     "Steel Meridian": "钢铁防线",
     "Arbiters of Hexis": "均衡仲裁者",
     "Cephalon Suda": "苏达中枢",
@@ -403,7 +592,7 @@ FACTION_ZH: Dict[str, str] = {
     "narmer": "合一众",
     # Update 45: Tau factions
     "tau": "Tau 派系",
-    "fornax drowners": "福纳克斯溺亡者",
+    "fornax drowners": "熔城溺亡者",
     "sump dazannah": "沉渣达扎纳",
     "cleaving glaive": "裂刃达克斯",
 }
@@ -1135,11 +1324,28 @@ def localize_planet_node(raw: str, lang: str = "zh_CN") -> str:
     node_zh = RELAY_NODE_ZH.get(node_part.lower(), node_part)
     if node_zh == node_part:
         for _n_zh, _n_en, _pl_en, _fac in TAU_NODE_OVERRIDES.values():
-            if _n_en.lower() == node_part.lower():
+            if _n_en.lower() == node_part.lower() and (
+                not _pl_en or _pl_en.lower() == planet_part.lower()
+            ):
                 node_zh = _n_zh
                 break
     planet_zh = PLANET_ZH.get(planet_part, planet_part)
     return f"{node_zh} ({planet_zh})"
+
+
+def format_mission_node_title(mission_type: str, node: str, lang: str = "zh_CN") -> str:
+    """Format `{mission_type} · {node} ({planet})`, deduplicating when mission type equals node name."""
+    m_loc = localize_mission_type(mission_type, lang).strip()
+    n_loc = localize_planet_node(node, lang).strip()
+    if not m_loc:
+        return n_loc
+    if not n_loc:
+        return m_loc
+    m = _NODE_PLANET_RE.match(n_loc)
+    node_base = m.group(1).strip() if m else n_loc
+    if m_loc.casefold() == node_base.casefold():
+        return n_loc
+    return f"{m_loc} · {n_loc}"
 
 
 def localize_item_name(raw: str, lang: str = "zh_CN") -> str:
@@ -1702,6 +1908,12 @@ class FissureInfo:
     def planet(self) -> str:
         return extract_planet_from_node(self.node)
 
+    @property
+    def is_tau(self) -> bool:
+        p = (self.planet or "").strip().lower()
+        n = (self.node or "").strip().lower()
+        return p in ("tau", "fornax", "perita") or n.startswith("taunode")
+
 
 @dataclass
 class InvasionInfo:
@@ -1889,6 +2101,200 @@ class SteelPathInfo:
     expiry_utc: Optional[datetime] = None
 
 
+SP_INCURSIONS_URL = "https://browse.wf/sp-incursions.txt"
+SP_INCURSIONS_TIMEOUT_SEC = 8
+SP_INCURSIONS_CACHE_FILENAME = "sp_incursions_cache.json"
+SP_INCURSIONS_CACHE_TTL_SEC = 12 * 3600
+
+# Canonical mission type filter options for Steel Path Daily Incursions: (key, zh_label, en_label)
+SP_INCURSION_FILTER_TYPES: Tuple[Tuple[str, str, str], ...] = (
+    ("Capture", "捕获", "Capture"),
+    ("Extermination", "歼灭", "Extermination"),
+    ("Sabotage", "破坏", "Sabotage"),
+    ("Rescue", "救援", "Rescue"),
+    ("Spy", "间谍", "Spy"),
+    ("Mobile Defense", "移动防御", "Mobile Defense"),
+    ("Survival", "生存", "Survival"),
+    ("Defense", "防御", "Defense"),
+    ("Interception", "拦截", "Interception"),
+    ("Excavation", "挖掘", "Excavation"),
+    ("Disruption", "中断", "Disruption"),
+    ("Assassination", "刺杀", "Assassination"),
+    ("Hijack", "劫持", "Hijack"),
+    ("Defection", "叛逃", "Defection"),
+    ("Other", "其他", "Other"),
+)
+_SP_INCURSION_VALID_FILTER_KEYS = frozenset(k for k, _, _ in SP_INCURSION_FILTER_TYPES)
+
+
+def normalize_sp_incursion_mission_type(raw_type: str) -> str:
+    """Map raw mission type strings (incl. Dark Sector / Archwing variants) into canonical filter keys."""
+    s = (raw_type or "").strip()
+    if not s:
+        return "Other"
+    if s in _SP_INCURSION_VALID_FILTER_KEYS and s != "Other":
+        return s
+    low = s.lower()
+    if "mobile defense" in low:
+        return "Mobile Defense"
+    if "exterminat" in low:
+        return "Extermination"
+    if "capture" in low:
+        return "Capture"
+    if "sabotage" in low:
+        return "Sabotage"
+    if "rescue" in low:
+        return "Rescue"
+    if "spy" in low:
+        return "Spy"
+    if "survival" in low:
+        return "Survival"
+    if "defense" in low:
+        return "Defense"
+    if "interception" in low:
+        return "Interception"
+    if "excavation" in low:
+        return "Excavation"
+    if "disruption" in low:
+        return "Disruption"
+    if "assassination" in low:
+        return "Assassination"
+    if "hijack" in low:
+        return "Hijack"
+    if "defection" in low:
+        return "Defection"
+    return "Other"
+
+
+@dataclass
+class SteelPathIncursionInfo:
+    node_id: str
+    node: str
+    mission_type: str
+    filter_type: str
+    faction: str = ""
+
+
+def parse_sp_incursions_text(
+    text: str,
+    *,
+    now_utc: Optional[datetime] = None,
+) -> Tuple[List[SteelPathIncursionInfo], datetime]:
+    """Parse `browse.wf/sp-incursions.txt` for the current UTC day (resets 00:00 UTC)."""
+    ref = (now_utc or datetime.now(tz=timezone.utc)).astimezone(timezone.utc)
+    today_midnight = datetime(ref.year, ref.month, ref.day, 0, 0, 0, tzinfo=timezone.utc)
+    today_ts = int(today_midnight.timestamp())
+    next_reset = today_midnight + timedelta(days=1)
+
+    if not text or not isinstance(text, str):
+        return [], next_reset
+
+    node_types = _load_sol_node_mission_types()
+    matched_nodes: List[str] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or ";" not in line:
+            continue
+        ts_part, nodes_part = line.split(";", 1)
+        try:
+            ts_val = int(ts_part.strip())
+        except ValueError:
+            continue
+        if ts_val == today_ts:
+            matched_nodes = [n.strip() for n in nodes_part.split(",") if n.strip()]
+            break
+
+    items: List[SteelPathIncursionInfo] = []
+    for nid in matched_nodes:
+        norm_node, norm_faction = resolve_official_node(nid)
+        raw_mtype = node_types.get(nid, "")
+        items.append(
+            SteelPathIncursionInfo(
+                node_id=nid,
+                node=norm_node or nid,
+                mission_type=raw_mtype,
+                filter_type=normalize_sp_incursion_mission_type(raw_mtype),
+                faction=norm_faction,
+            )
+        )
+    return items, next_reset
+
+
+def filter_sp_incursions(
+    items: Sequence[SteelPathIncursionInfo],
+    allowed_types: Optional[Sequence[str]],
+) -> List[SteelPathIncursionInfo]:
+    """Filter Steel Path Incursions by user-selected canonical mission types (`None` = all)."""
+    if allowed_types is None:
+        return list(items)
+    allowed_set = {str(t).strip() for t in allowed_types if str(t).strip()}
+    return [it for it in items if it.filter_type in allowed_set]
+
+
+def _default_get_text(url: str, timeout: int) -> str:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "WarframeRivenLens/3.0 (https://github.com/YJGame/Riven-Lens)",
+            "Accept": "text/plain,*/*;q=0.8",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", errors="replace")
+
+
+def fetch_sp_incursions(
+    *,
+    now_utc: Optional[datetime] = None,
+    cache_path: Optional[Path] = None,
+    fetcher: Optional[Callable[[str, int], str]] = None,
+    timeout: int = SP_INCURSIONS_TIMEOUT_SEC,
+) -> Tuple[List[SteelPathIncursionInfo], datetime]:
+    """Fetch and cache `browse.wf/sp-incursions.txt` (12h local cache + stale fallback)."""
+    ref = (now_utc or datetime.now(tz=timezone.utc)).astimezone(timezone.utc)
+    cpath = cache_path if cache_path is not None else (get_data_dir() / SP_INCURSIONS_CACHE_FILENAME)
+
+    cached_text: Optional[str] = None
+    cached_ts: float = 0.0
+    if cpath is not None and cpath.is_file():
+        try:
+            obj = json.loads(cpath.read_text(encoding="utf-8"))
+            if isinstance(obj, dict) and isinstance(obj.get("text"), str):
+                cached_text = obj["text"]
+                cached_ts = float(obj.get("fetched_at") or 0.0)
+        except Exception:
+            cached_text = None
+
+    if cached_text and (time.time() - cached_ts) < SP_INCURSIONS_CACHE_TTL_SEC and fetcher is None:
+        return parse_sp_incursions_text(cached_text, now_utc=ref)
+
+    get_fn = fetcher or _default_get_text
+    try:
+        fresh_text = get_fn(SP_INCURSIONS_URL, timeout)
+        if isinstance(fresh_text, str) and ";" in fresh_text:
+            if cpath is not None:
+                try:
+                    cpath.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = cpath.with_suffix(".tmp")
+                    tmp.write_text(
+                        json.dumps(
+                            {"fetched_at": time.time(), "text": fresh_text},
+                            ensure_ascii=False,
+                        ),
+                        encoding="utf-8",
+                    )
+                    tmp.replace(cpath)
+                except Exception:
+                    pass
+            return parse_sp_incursions_text(fresh_text, now_utc=ref)
+    except Exception:
+        pass
+
+    if cached_text:
+        return parse_sp_incursions_text(cached_text, now_utc=ref)
+    return parse_sp_incursions_text("", now_utc=ref)
+
+
 @dataclass
 class WorldstateSnapshot:
     fetched_at_utc: datetime
@@ -1909,6 +2315,8 @@ class WorldstateSnapshot:
     daily_deals: List[DailyDealInfo] = field(default_factory=list)
     news: List[NewsItem] = field(default_factory=list)
     steel_path: Optional[SteelPathInfo] = None
+    sp_incursions: List[SteelPathIncursionInfo] = field(default_factory=list)
+    sp_incursions_reset_utc: Optional[datetime] = None
     circuit: Optional[CircuitInfo] = None
     descendia: Optional[DescendiaInfo] = None
     calendar: Optional[CalendarInfo] = None
@@ -2243,30 +2651,131 @@ def parse_worldstate_payload(
         snap.archimedeas = [v[3] for v in seen_arch.values()]
         snap.archimedeas.sort(key=lambda a: (0 if a.kind == "CT_LAB" else (1 if a.kind == "CT_HEX" else 2)))
 
-    # 5. Void Fissures (active only, sorted by Steel Path / Storm / Tier)
-    for f in raw.get("fissures") or []:
-        if not isinstance(f, dict) or f.get("expired"):
-            continue
-        exp = parse_iso_utc(f.get("expiry"))
-        tier = str(f.get("tier") or "")
-        tnum = _safe_int(f.get("tierNum"), TIER_ORDER.get(tier, 99))
-        norm_node, norm_enemy = resolve_tau_node(
-            str(f.get("node") or ""),
-            str(f.get("enemy") or ""),
-        )
-        snap.fissures.append(
-            FissureInfo(
-                node=norm_node,
-                mission_type=str(f.get("missionType") or ""),
-                enemy=norm_enemy,
-                tier=tier,
-                tier_num=tnum,
-                is_hard=bool(f.get("isHard", False)),
-                is_storm=bool(f.get("isStorm", False)),
-                expiry_utc=exp,
+    # 5. Void Fissures (prefer live DE official ActiveMissions when synced, plus Void Storms)
+    ws_fissures_raw = [f for f in (raw.get("fissures") or []) if isinstance(f, dict)]
+    official_active_missions = (
+        official_sync.get("active_missions")
+        if official_sync and isinstance(official_sync.get("active_missions"), list)
+        else None
+    )
+    if official_active_missions:
+        ws_by_id: Dict[str, Dict[str, Any]] = {}
+        for f in ws_fissures_raw:
+            fid = str(f.get("id") or "").strip()
+            if fid and not f.get("isStorm"):
+                ws_by_id[fid] = f
+        for am in official_active_missions:
+            if not isinstance(am, dict):
+                continue
+            raw_node = str(am.get("node") or "").strip()
+            act_ms = am.get("activation_ms")
+            exp_ms = am.get("expiry_ms")
+            if not raw_node or not isinstance(exp_ms, (int, float)) or exp_ms <= 0:
+                continue
+            if isinstance(act_ms, (int, float)) and act_ms > 0:
+                act = datetime.fromtimestamp(float(act_ms) / 1000.0, tz=timezone.utc)
+                if act > now_utc:
+                    continue
+            exp = datetime.fromtimestamp(float(exp_ms) / 1000.0, tz=timezone.utc)
+            if exp <= now_utc:
+                continue
+            mod_key = str(am.get("modifier") or "").strip()
+            tier, tnum = _OFFICIAL_TIER_MAP.get(mod_key, (mod_key, 99))
+            mtype = _map_official_mission_type(str(am.get("mission_type") or ""))
+            oid = str(am.get("id") or "").strip()
+            ws_hit = ws_by_id.get(oid) if oid else None
+            if raw_node in TAU_NODE_OVERRIDES or _TAU_NODE_CODE_RE.match(raw_node):
+                norm_node, norm_enemy = resolve_tau_node(raw_node, "")
+            elif ws_hit is not None and str(ws_hit.get("node") or "").strip():
+                norm_node, norm_enemy = resolve_official_node(
+                    str(ws_hit.get("node") or ""),
+                    str(ws_hit.get("enemy") or ""),
+                )
+            else:
+                norm_node, norm_enemy = resolve_official_node(raw_node, "")
+            mtype = resolve_tau_mission_type(raw_node, norm_node, mtype)
+            snap.fissures.append(
+                FissureInfo(
+                    node=norm_node,
+                    mission_type=mtype,
+                    enemy=norm_enemy,
+                    tier=tier,
+                    tier_num=tnum,
+                    is_hard=bool(am.get("hard", False)),
+                    is_storm=False,
+                    expiry_utc=exp,
+                )
             )
+        # Retain Void Storms from WarframeStatus (ActiveMissions only covers non-Railjack fissures)
+        for f in ws_fissures_raw:
+            if f.get("expired") or not f.get("isStorm"):
+                continue
+            act = parse_iso_utc(f.get("activation"))
+            if act is not None and act > now_utc:
+                continue
+            exp = parse_iso_utc(f.get("expiry"))
+            if exp is not None and exp <= now_utc:
+                continue
+            tier = str(f.get("tier") or "")
+            tnum = _safe_int(f.get("tierNum"), TIER_ORDER.get(tier, 99))
+            norm_node, norm_enemy = resolve_tau_node(
+                str(f.get("node") or ""),
+                str(f.get("enemy") or ""),
+            )
+            snap.fissures.append(
+                FissureInfo(
+                    node=norm_node,
+                    mission_type=str(f.get("missionType") or ""),
+                    enemy=norm_enemy,
+                    tier=tier,
+                    tier_num=tnum,
+                    is_hard=bool(f.get("isHard", False)),
+                    is_storm=True,
+                    expiry_utc=exp,
+                )
+            )
+    else:
+        for f in ws_fissures_raw:
+            if f.get("expired"):
+                continue
+            act = parse_iso_utc(f.get("activation"))
+            if act is not None and act > now_utc:
+                continue
+            exp = parse_iso_utc(f.get("expiry"))
+            if exp is not None and exp <= now_utc:
+                continue
+            tier = str(f.get("tier") or "")
+            tnum = _safe_int(f.get("tierNum"), TIER_ORDER.get(tier, 99))
+            raw_ws_node = str(f.get("node") or "")
+            norm_node, norm_enemy = resolve_tau_node(
+                raw_ws_node,
+                str(f.get("enemy") or ""),
+            )
+            mtype = resolve_tau_mission_type(
+                raw_ws_node,
+                norm_node,
+                str(f.get("missionType") or ""),
+            )
+            snap.fissures.append(
+                FissureInfo(
+                    node=norm_node,
+                    mission_type=mtype,
+                    enemy=norm_enemy,
+                    tier=tier,
+                    tier_num=tnum,
+                    is_hard=bool(f.get("isHard", False)),
+                    is_storm=bool(f.get("isStorm", False)),
+                    expiry_utc=exp,
+                )
+            )
+    snap.fissures.sort(
+        key=lambda x: (
+            TIER_ORDER.get(x.tier, x.tier_num if x.tier_num > 0 else 99),
+            1 if x.is_storm else 0,
+            1 if x.is_hard else 0,
+            x.mission_type,
         )
-    snap.fissures.sort(key=lambda x: (1 if x.is_storm else 0, 1 if x.is_hard else 0, x.tier_num, x.mission_type))
+    )
 
     # 6. Invasions (non-completed only)
     for inv in raw.get("invasions") or []:
@@ -2753,13 +3262,28 @@ def load_cached_worldstate(
         payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else raw
         fetched = parse_iso_utc(raw.get("fetched_at_iso"))
         clock_off = float(raw.get("clock_offset_sec") or 0.0)
-        return parse_worldstate_payload(
+        snap = parse_worldstate_payload(
             payload,
             lang=lang,
             from_cache=True,
             fetched_at_utc=fetched,
             clock_offset_sec=clock_off,
         )
+        # Load cached Steel Path Incursions from disk (zero network call)
+        try:
+            sp_cpath = get_data_dir() / SP_INCURSIONS_CACHE_FILENAME
+            if sp_cpath.is_file():
+                sp_obj = json.loads(sp_cpath.read_text(encoding="utf-8"))
+                if isinstance(sp_obj, dict) and isinstance(sp_obj.get("text"), str):
+                    inc_items, inc_reset = parse_sp_incursions_text(
+                        sp_obj["text"],
+                        now_utc=snap.aligned_now_utc(),
+                    )
+                    snap.sp_incursions = inc_items
+                    snap.sp_incursions_reset_utc = inc_reset
+        except Exception:
+            pass
+        return snap
     except Exception:
         return None
 
@@ -2873,6 +3397,38 @@ def _fetch_official_worldstate_sync(timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC) ->
                 sync[exp_k] = exp_ms / 1000.0
         except Exception:
             continue
+    active_missions: List[Dict[str, Any]] = []
+    for am in data.get("ActiveMissions") or []:
+        if not isinstance(am, dict):
+            continue
+        node = str(am.get("Node") or "").strip()
+        if not node:
+            continue
+        try:
+            act_ms = float(((am.get("Activation") or {}).get("$date") or {}).get("$numberLong") or 0)
+        except Exception:
+            act_ms = 0.0
+        try:
+            exp_ms = float(((am.get("Expiry") or {}).get("$date") or {}).get("$numberLong") or 0)
+        except Exception:
+            exp_ms = 0.0
+        if exp_ms <= 0:
+            continue
+        oid = str((am.get("_id") or {}).get("$oid") or "").strip() if isinstance(am.get("_id"), dict) else ""
+        active_missions.append(
+            {
+                "id": oid,
+                "node": node,
+                "mission_type": str(am.get("MissionType") or "").strip(),
+                "modifier": str(am.get("Modifier") or "").strip(),
+                "hard": bool(am.get("Hard", False)),
+                "activation_ms": act_ms,
+                "expiry_ms": exp_ms,
+            }
+        )
+    if active_missions:
+        sync["active_missions"] = active_missions
+
     return sync, server_offset
 
 
@@ -2929,8 +3485,9 @@ def fetch_worldstate(
 
             aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=clock_offset)
 
-            # When WarframeStatus upstream lags or returns expired cycles, auto-sync directly with DE official CDN
-            if fetcher is None and "_officialSync" not in raw and _needs_official_cycle_sync(raw, aligned_now=aligned_now):
+            # Always sync with DE official CDN for live ActiveMissions (eliminating WarframeStatus fissure lag)
+            # and accurate server clock / syndicate cycle anchors (fail-silent fallback to WarframeStatus).
+            if fetcher is None and "_officialSync" not in raw:
                 try:
                     off_sync, off_clock = _fetch_official_worldstate_sync()
                     if off_sync:
@@ -2960,7 +3517,7 @@ def fetch_worldstate(
                 except Exception:
                     pass
             _save_worldstate_cache(raw, cache_path=cache_path, clock_offset_sec=clock_offset)
-            return parse_worldstate_payload(
+            snap = parse_worldstate_payload(
                 raw,
                 lang=lang,
                 from_cache=False,
@@ -2968,6 +3525,14 @@ def fetch_worldstate(
                 source_label=src_label,
                 clock_offset_sec=clock_offset,
             )
+            if fetcher is None:
+                try:
+                    inc_items, inc_reset = fetch_sp_incursions(now_utc=aligned_now)
+                    snap.sp_incursions = inc_items
+                    snap.sp_incursions_reset_utc = inc_reset
+                except Exception:
+                    pass
+            return snap
         except Exception as exc:
             last_exc = exc
 

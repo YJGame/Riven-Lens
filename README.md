@@ -16,21 +16,20 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
 - **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
 - **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
 
-> **What's New (2026-12-09 — Windows first, macOS / Linux to follow):**
-> - **🌌 Update 45: Tau System Support & Full Dictionary Sync**:
->   - Normalized and localized Tau Omnia Void Fissure nodes (`TauNodeXXX`), new mission modes (`Convoy Defense`, `Racket`, `Mayhem`), and Tau factions (`Fornax Drowners`, `Sump Dazannah`, `Cleaving Glaive`).
->   - Added live rotation countdown for **Tau · Fornax Syndicate** (`TauFornaxSyndicate`) with an auto-activating `oracle.browse.wf/bounty-cycle` hook and extensible `TAU_NODE_OVERRIDES` table.
->   - Synced full Warframe.market v2 dictionary (**3,990 items**, **183/183 Arcanes** incl. 12 new Tau Arcanes), **605 Prime relic prices** (`Kullervo Prime`, `Rauta Prime`, `Vitrica Prime`), and **676 Riven weapons** (`Vondar`, `Dabormu`).
-> - **📦 "My Orders" 7-Day Sold Average & Auctions**:
->   - Switched price reference & deviation strictly to the **7-day volume-weighted closed (sold) average** (matching `mod_rank`, with 429 stale-cache UI fallback and cross-tab isolation), plus read-only **Riven Auctions** and **Lich / Sister / Coda Auctions** sub-tabs.
-> - **🔍 New Dedicated "Market Price" Top-Level Tab (Zero-Auth Public WM)**:
->   - Bilingual fuzzy autocomplete search (`wm_items_dict.json`) + recent 10 search history chips, **48h Closed Average Price & Volume**, **Mod / Arcane Rank Filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips.
->   - **Watchlist / Favorites** (batch refresh, price deltas, target-price highlights/alerts), **Customizable Order Limit (`10 / 20 / 30 / 50 / All`)**, leading colored **Player Locale Pill Badges**, and **Smart Bilingual `/w` Whisper Copy**.
-> - **📤 Riven "Listing Copy Assistant" & ⚡ Low-Latency `EE.log` Whisper Popups**:
->   - Added always-on-top local **Listing Copy** dialog for Warframe.market auctions; upgraded `EE.log` reader to a persistent shared read-only handle (`100ms` tick) for instant whisper popups (removed legacy anti-tamper wording since `EE.log` only logs player names).
+> **What's New (2026-12-10 — Windows first, macOS / Linux to follow):**
+> - **📖 New Dedicated "Resources" Top-Level Tab (`材料图鉴`, 100% Offline)**:
+>   - Built-in local knowledge base covering **74 core Warframe resources** across 7 categories with real-time bilingual & alias fuzzy search, category filter chips, click-to-expand **Top 3 Farming Methods**, and direct `wiki.warframe.com` links.
+> - **⚔️ Steel Path Daily Incursions & Custom Mission-Type Filter**:
+>   - Added **Steel Path Daily Incursions** card under **Worldstate → Daily / Weekly** with 00:00 UTC reset countdown, +5 Steel Essence badges, and a persistent **Filter Mission Types** checklist (`Select All` / `Clear` + 15 mission types).
+> - **🌌 Tau Fissures Direct Official Sync & Perita / Fornax Fixes**:
+>   - Added dedicated **Tau** fissure tab (`Lith → Meso → Neo → Axi → Requiem → Omnia`, Capture filter added, streamlined to Mission Type multi-select) synced directly with DE's official `worldState.php` `ActiveMissions` (strictly filtering unactivated `Activation > now` & expired fissures).
+>   - Mapped all 12 official **Perita & Fornax** nodes, fixed **Coral (Perita)** → `Harvest (采收花粉)` & **Basalt (Perita)** → `Convoy Defense (护送车队)`, and deduplicated matching Fornax node/mission titles (e.g. `Survival (Fornax)`).
+>   - Added weekly vendor **World-Seeder Oasis · Catulast** split into 3 independent Aya tiers (`×5 / ×10 / ×15`, weekly reset) with inline **Distilled Lashali** icon.
+> - **🔍 Market Price UX, `EE.log` Relic Auto-Trigger & Centralized Data Credits**:
+>   - Added slim horizontal scrollbar + mouse-wheel horizontal scrolling for the Market Price recent-search strip (no chip clipping); fixed `EE.log` persistent handle buffering/truncation so Relic Auto-Trigger works reliably; consolidated all external data source attributions into the **User Manual** tab.
 >
-> **Previous Highlights (2026-12-07):**
-> - **Live Worldstate Default All-Collapsed**, **Void Fissures Icons & Right-Click Favorite / Disliked Maps**, **Arbitration Right-Click Favorites & Popup Alert Toggle**, **Invasions 2-Row Dual-Faction Layout & Section Reordering**, and **Full Localization & 54 Official Inline Icons**.
+> **Previous Highlights (2026-12-09):**
+> - **Update 45: Tau Dictionary Sync** (3,990 WM items, 183/183 Arcanes, 605 Prime relic prices, 676 Riven weapons), **My Orders 7-Day Sold Average & Riven/Adversary Auctions**, **Market Price Tab (Zero-Auth Watchlist + Smart `/w`)**, **Riven Listing Copy Assistant**, and **100ms Low-Latency `EE.log` Whisper Popups**.
 
 > On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and switching to the top **User Manual** tab.  
 > If Warframe runs with Administrator privileges, launch via `启动悬浮窗_管理员.bat` (or click **Restart as Administrator** inside **Settings & Controls**).  
@@ -95,7 +94,7 @@ Integrated directly in the Control Panel (all network calls run in background th
 ### 5. Clean Control Panel UI & Global Customization
 - **De-Boxed, Responsive Control Panel**: Compact single-row status header with instant mode switching & overlay preview; **Common Toolbox** and **Core Toggles** sit upfront while **Custom Hotkeys** (with a live summary line) and **Advanced Settings & Appearance** collapse cleanly by default. Pure PyQt6 responsive wrapping layouts, concentric radii, 3-tier dynamic text contrast, and 3-state hover/pressed/disabled feedback ensure zero text or button overlap even at minimum window width (`600px`).
 - **Unified Global Font Scaling (`10px – 24px`)**: Scales **the entire application** — all overlays, all 6 Control Panel tabs, dialogs, and menus — while blocking accidental mouse-wheel changes on sliders, spinboxes, and dropdowns.
-- **6 Draggable Top-Level Tabs & Compact Pill Sub-Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / Market Price / User Manual** and all 6 Worldstate capsule sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
+- **7 Draggable Top-Level Tabs & Compact Pill Sub-Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / Market Price / Resources / User Manual** and all 6 Worldstate capsule sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
 - **Independent Overlay Drag, Resize & Preview**: Freely position and resize each overlay window with 16px magnetic edge & sibling snapping.
 - **6 Curated Themes + 4 Custom Color Slots**, **Auto-Standby on Alt-Tab**, **15 Official UI & OCR Languages**, **`Ctrl+Alt+S` Showcase PNG Export**, and **One-Click Reset to Defaults**.
 

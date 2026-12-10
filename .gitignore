@@ -41,6 +41,7 @@ data/roi_profiles.json
 data/wm_top10_cache.json
 data/wm_48h_volume_cache.json
 data/worldstate_cache.json
+data/sp_incursions_cache.json
 data/worldstate_notified_alerts.json
 data/arbitration_cache.json
 data/arbitration_notified_alerts.json

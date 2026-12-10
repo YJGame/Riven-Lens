@@ -513,19 +513,13 @@ class TestWorldstateTabUI(unittest.TestCase):
             for cb in tab.findChildren(QCheckBox):
                 self.assertNotIn("速刷", cb.text())
 
-        # 3. Fine-grained fissure filters (auto-hides expired StaleNode, supports planet & mission multi-select + keyword search)
+        # 3. Fine-grained fissure filters (auto-hides expired StaleNode, supports mission type multi-select + keyword search)
         tab.set_subview("fissures")
         live = [f for f in snap.fissures if not is_expired(f.expiry_utc, now=now)]
         self.assertEqual(len(live), 3)  # StaleNode auto-filtered!
         self.assertEqual(len(tab._filter_fissures(live)), 3)
 
-        # Multi-select Planets (Void + Lua -> 2 matches; Void only -> 1 match)
-        tab._toggle_fissure_planet("Void", True)
-        self.assertEqual(len(tab._filter_fissures(live)), 1)
-        tab._toggle_fissure_planet("Lua", True)
-        self.assertEqual(len(tab._filter_fissures(live)), 2)
-
-        # Multi-select Missions layered with Planets (Disruption -> narrows to Apollo/Lua only)
+        # Planet multi-select removed; mission type multi-select works cleanly
         tab._toggle_fissure_mission("Disruption", True)
         self.assertEqual(len(tab._filter_fissures(live)), 1)
         self.assertEqual(tab._filter_fissures(live)[0].node, "Apollo (Lua)")
@@ -595,9 +589,9 @@ class TestWorldstateTabUI(unittest.TestCase):
         panel = RivenControlPanel(UserSettings(), initial_ui_lang="zh_CN")
         panel._worldstate_tab._auto_fetch = False
         panel.worldstate_prefs_changed.connect(lambda u, f: emitted_prefs.append((u, f)))
-        panel._worldstate_tab._toggle_fissure_planet("Void", True)
+        panel._worldstate_tab._toggle_fissure_mission("Capture", True)
         self.assertEqual(len(emitted_prefs), 1)
-        self.assertEqual(emitted_prefs[0][1]["planets"], ["Void"])
+        self.assertEqual(emitted_prefs[0][1]["missions"], ["Capture"])
 
         panel._main_tabs.setCurrentIndex(1)
         self.assertTrue(panel._worldstate_tab.is_tab_active)
@@ -1170,6 +1164,7 @@ class TestWorldstateTabUI(unittest.TestCase):
             "nightcap",
             "zorba",
             "hunhow",
+            "catulast",
         ):
             self.assertIn(required, vkeys)
         self.assertNotIn("kaya", vkeys)
@@ -1179,6 +1174,40 @@ class TestWorldstateTabUI(unittest.TestCase):
         by_id = {it.item_id: it for it in items}
         self.assertIn("ironwake_cipher", by_id)
         self.assertEqual(by_id["ironwake_cipher"].item_zh, "裂罅破解器")
+        self.assertNotIn("catulast_aya", by_id)
+        for cid, qty in (("catulast_aya_5", 5), ("catulast_aya_10", 10), ("catulast_aya_15", 15)):
+            self.assertIn(cid, by_id)
+            it = by_id[cid]
+            self.assertIn("卡图拉斯特", it.vendor_zh)
+            self.assertEqual(it.item_zh, f"阿耶精华 ×{qty}")
+            self.assertEqual(it.item_en, f"Aya ×{qty}")
+            self.assertEqual(it.limit_zh, "限 1 次/周")
+            self.assertEqual(it.limit_en, "1 / week")
+            self.assertIn("提纯拉沙利", it.cost_zh)
+            self.assertIn("450", it.cost_zh)
+            self.assertIn("Distilled Lashali", it.cost_en)
+
+        # Verify Catulast 3-tier independent claim persistence & legacy `catulast_aya` compatibility
+        import json as _json
+
+        with tempfile.TemporaryDirectory() as td_cat:
+            cat_path = Path(td_cat) / "weekly_vendor_claims.json"
+            cat_path.write_text(
+                _json.dumps({"week_key": "2026-12-07", "claimed_ids": ["catulast_aya"]}),
+                encoding="utf-8",
+            )
+            st_cat = WeeklyVendorClaimStore(path=cat_path)
+            # Legacy key loads cleanly without error and does not mark new per-tier keys
+            self.assertFalse(st_cat.is_claimed("catulast_aya_5", week_key="2026-12-07"))
+            self.assertFalse(st_cat.is_claimed("catulast_aya_10", week_key="2026-12-07"))
+            self.assertFalse(st_cat.is_claimed("catulast_aya_15", week_key="2026-12-07"))
+            st_cat.mark_claimed("catulast_aya_5", week_key="2026-12-07")
+            st_cat.mark_claimed("catulast_aya_15", week_key="2026-12-07")
+
+            st_cat_reload = WeeklyVendorClaimStore(path=cat_path)
+            self.assertTrue(st_cat_reload.is_claimed("catulast_aya_5", week_key="2026-12-07"))
+            self.assertFalse(st_cat_reload.is_claimed("catulast_aya_10", week_key="2026-12-07"))
+            self.assertTrue(st_cat_reload.is_claimed("catulast_aya_15", week_key="2026-12-07"))
         self.assertEqual(by_id["teshin_cipher"].item_zh, "裂罅破解器")
         self.assertFalse(any("未开裂罅破解器" in it.item_zh for it in items))
         self.assertIn("铁离石", by_id["nightcap_kuva"].cost_zh)
@@ -1347,7 +1376,7 @@ class TestWorldstateTabUI(unittest.TestCase):
             )
             self.assertEqual(
                 s.main_tab_order,
-                ["arbitration", "worldstate", "settings", "my_orders", "market_price", "manual"],
+                ["arbitration", "worldstate", "settings", "my_orders", "market_price", "resource_wiki", "manual"],
             )
             self.assertEqual(
                 s.worldstate_subview_order,
@@ -1371,18 +1400,18 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertTrue(panel._main_tabs.isMovable())
         self.assertEqual(
             panel.main_tab_order(),
-            ["settings", "worldstate", "arbitration", "my_orders", "market_price", "manual"],
+            ["settings", "worldstate", "arbitration", "my_orders", "market_price", "resource_wiki", "manual"],
         )
 
         # Simulate mouse dragging Arbitration tab (index 2) to slot 0
         panel._main_tabs.tabBar().moveTab(2, 0)
         self.assertEqual(
             panel.main_tab_order(),
-            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "manual"],
+            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "resource_wiki", "manual"],
         )
         self.assertEqual(
             moved_orders[-1],
-            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "manual"],
+            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "resource_wiki", "manual"],
         )
 
         # Switching to index 0 now activates Arbitration (not Settings!), and index 2 activates Worldstate
@@ -1399,7 +1428,8 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertIn("Worldstate", panel._main_tabs.tabText(2))
         self.assertIn("Orders", panel._main_tabs.tabText(3))
         self.assertIn("Market", panel._main_tabs.tabText(4))
-        self.assertIn("Manual", panel._main_tabs.tabText(5))
+        self.assertIn("Resources", panel._main_tabs.tabText(5))
+        self.assertIn("Manual", panel._main_tabs.tabText(6))
         self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._main_tabs.tabToolTip(0)))
 
         # 3. Worldstate 3x2 sub-tabs reorder cleanly & emit persistence signal
@@ -1414,7 +1444,7 @@ class TestWorldstateTabUI(unittest.TestCase):
 
         # 4. Restoring a new ControlPanel from saved settings launches with user's exact dragged order
         saved_settings = UserSettings(
-            main_tab_order=["arbitration", "my_orders", "market_price", "settings", "worldstate", "manual"],
+            main_tab_order=["arbitration", "my_orders", "market_price", "resource_wiki", "settings", "worldstate", "manual"],
             worldstate_subview_order=["baro_news", "sortie", "overview", "fissures", "invasions", "nightwave"],
         )
         panel2 = RivenControlPanel(saved_settings, initial_ui_lang="zh_CN")
@@ -1423,7 +1453,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         panel2._my_orders_tab._auto_fetch = False
         self.assertEqual(
             panel2.main_tab_order(),
-            ["arbitration", "my_orders", "market_price", "settings", "worldstate", "manual"],
+            ["arbitration", "my_orders", "market_price", "resource_wiki", "settings", "worldstate", "manual"],
         )
         self.assertIn("仲裁", panel2._main_tabs.tabText(0))
         self.assertIn("挂单", panel2._main_tabs.tabText(1))
@@ -2459,16 +2489,27 @@ class TestWorldstateTabUI(unittest.TestCase):
         )
 
         _ensure_qapp()
-        # 1. Raw TauNodeXXX & Convoy_defense normalization + localization
-        self.assertEqual(resolve_tau_node("TauNode104", "TauNode104"), ("TauNode104 (Tau)", "Sentient"))
-        self.assertEqual(localize_mission_type("Convoy_defense", "zh_CN"), "护送防御")
+        # 1. Official DE ExportRegions Tau nodes (Fornax 102..124 / Perita 151..156) & Convoy_defense localization
+        self.assertEqual(len(TAU_NODE_OVERRIDES), 12)
+        self.assertEqual(resolve_tau_node("TauNode104", "TauNode104"), ("Void Cascade (Fornax)", "Fornax Drowners"))
+        self.assertEqual(resolve_tau_node("TauNode124", "TauNode124"), ("Survival (Fornax)", "Fornax Drowners"))
+        self.assertEqual(resolve_tau_node("TauNode155", "TauNode155"), ("Coral (Perita)", "Sentient"))
+        self.assertEqual(resolve_tau_node("TauNode156", "TauNode156"), ("Basalt (Perita)", "Sentient"))
+        # Unknown future TauNode fallback still maps by Region range (100-149 Fornax, 150-199 Perita)
+        self.assertEqual(resolve_tau_node("TauNode199", "TauNode199"), ("TauNode199 (Perita)", "Sentient"))
+        self.assertEqual(localize_mission_type("Convoy_defense", "zh_CN"), "护送车队")
         self.assertEqual(localize_mission_type("Convoy_defense", "en_US"), "Convoy Defense")
-        self.assertEqual(localize_mission_type("Racket", "zh_CN"), "帮派火拼")
-        self.assertEqual(localize_mission_type("Mayhem", "zh_CN"), "大乱斗")
+        self.assertEqual(localize_mission_type("Racket", "zh_CN"), "黑产")
+        self.assertEqual(localize_mission_type("Mayhem", "zh_CN"), "作乱")
         self.assertEqual(localize_planet("Tau", "zh_CN"), "Tau 星系")
-        self.assertEqual(localize_planet_node("TauNode104 (Tau)", "zh_CN"), "TauNode104 (Tau 星系)")
-        self.assertEqual(localize_faction("Fornax Drowners", "zh_CN"), "福纳克斯溺亡者")
-        self.assertEqual(localize_syndicate("TauFornaxSyndicate", "zh_CN"), "Tau 福纳克斯 · 集团赏金")
+        self.assertEqual(localize_planet("Fornax", "zh_CN"), "熔城")
+        self.assertEqual(localize_planet("Perita", "zh_CN"), "佩里塔")
+        self.assertEqual(localize_planet_node("Void Cascade (Fornax)", "zh_CN"), "虚空覆涌 (熔城)")
+        self.assertEqual(localize_planet_node("Survival (Fornax)", "zh_CN"), "生存 (熔城)")
+        self.assertEqual(localize_planet_node("Coral (Perita)", "zh_CN"), "珊瑚石 (佩里塔)")
+        self.assertEqual(localize_planet_node("Basalt (Perita)", "zh_CN"), "玄武岩 (佩里塔)")
+        self.assertEqual(localize_faction("Fornax Drowners", "zh_CN"), "熔城溺亡者")
+        self.assertEqual(localize_syndicate("TauFornaxSyndicate", "zh_CN"), "Tau 熔城 · 集团赏金")
         self.assertEqual(localize_syndicate("TauFornaxSyndicate", "en_US"), "Tau · Fornax Syndicate")
 
         # 2. Extensible TAU_NODE_OVERRIDES hook works when populated
@@ -2478,25 +2519,60 @@ class TestWorldstateTabUI(unittest.TestCase):
                 resolve_tau_node("TauNode999", "TauNode999"),
                 ("Lastbloom (Fornax)", "Fornax Drowners"),
             )
-            self.assertEqual(localize_planet_node("Lastbloom (Fornax)", "zh_CN"), "终末港 (福纳克斯 (Tau))")
+            self.assertEqual(localize_planet_node("Lastbloom (Fornax)", "zh_CN"), "终末港 (熔城)")
         finally:
             TAU_NODE_OVERRIDES.pop("TauNode999", None)
 
-        # 3. Parse live-like Tau fissure + TauFornaxSyndicate rotation (without oracle jobs yet)
+        # 3. Parse live-like Tau fissure + TauFornaxSyndicate rotation + tier sorting (Lith..Omnia)
         now = datetime.now(tz=timezone.utc)
         payload = _sample_worldstate_payload(now)
-        payload["fissures"].append(
-            {
-                "node": "TauNode156",
-                "missionType": "Convoy_defense",
-                "enemy": "TauNode156",
-                "tier": "Omnia",
-                "tierNum": 6,
-                "isHard": False,
-                "isStorm": False,
-                "expired": False,
-                "expiry": (now + timedelta(minutes=40)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-            }
+        payload["fissures"].extend(
+            [
+                {
+                    "node": "TauNode156",
+                    "missionType": "Convoy_defense",
+                    "enemy": "TauNode156",
+                    "tier": "Omnia",
+                    "tierNum": 6,
+                    "isHard": False,
+                    "isStorm": False,
+                    "expired": False,
+                    "expiry": (now + timedelta(minutes=40)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                },
+                {
+                    "node": "Kuva Fortress",
+                    "missionType": "Survival",
+                    "enemy": "Grineer",
+                    "tier": "Requiem",
+                    "tierNum": 5,
+                    "isHard": False,
+                    "isStorm": False,
+                    "expired": False,
+                    "expiry": (now + timedelta(minutes=35)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                },
+                {
+                    "node": "Hepit (Void)",
+                    "missionType": "Extermination",
+                    "enemy": "Orokin",
+                    "tier": "Meso",
+                    "tierNum": 2,
+                    "isHard": True,
+                    "isStorm": False,
+                    "expired": False,
+                    "expiry": (now + timedelta(minutes=35)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                },
+                {
+                    "node": "Mot (Void)",
+                    "missionType": "Survival",
+                    "enemy": "Orokin",
+                    "tier": "Neo",
+                    "tierNum": 3,
+                    "isHard": False,
+                    "isStorm": True,
+                    "expired": False,
+                    "expiry": (now + timedelta(minutes=35)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                },
+            ]
         )
         payload["syndicateMissions"].append(
             {
@@ -2508,15 +2584,57 @@ class TestWorldstateTabUI(unittest.TestCase):
             }
         )
         snap = parse_worldstate_payload(payload, lang="zh_CN", now=now)
-        tau_fiss = next(f for f in snap.fissures if f.node == "TauNode156 (Tau)")
-        self.assertEqual(tau_fiss.planet, "Tau")
+        # Verify strict tier order: Lith -> Meso -> Neo -> Axi -> Requiem -> Omnia
+        live_tiers = [f.tier for f in snap.fissures if f.expiry_utc and f.expiry_utc > now]
+        tier_rank = {"Lith": 1, "Meso": 2, "Neo": 3, "Axi": 4, "Requiem": 5, "Omnia": 6}
+        self.assertEqual([tier_rank[t] for t in live_tiers], sorted(tier_rank[t] for t in live_tiers))
+
+        tau_fiss = next(f for f in snap.fissures if f.node == "Basalt (Perita)")
+        self.assertEqual(tau_fiss.planet, "Perita")
+        self.assertTrue(tau_fiss.is_tau)
         self.assertEqual(tau_fiss.enemy, "Sentient")
         fornax_syn = next(s for s in snap.syndicates if s.syndicate == "TauFornaxSyndicate")
         self.assertEqual(fornax_syn.jobs, [])
         self.assertIsNotNone(fornax_syn.expiry_utc)
 
-        # 4. UI renders pending TauFornaxSyndicate cleanly (no `(0)` badge, shows pending hint on expand)
+        # 4. UI renders Tau mode pill next to Void Storm, removes planet multi-select,
+        # renames mission filter to 任务类型, and keeps 捕获 even when no live Capture exists
+        from PyQt6.QtWidgets import QCheckBox
+
         tab = WorldstateTabWidget(initial_lang="zh_CN", auto_fetch=False)
+        snap_no_capture = parse_worldstate_payload(
+            {
+                **payload,
+                "fissures": [f for f in payload["fissures"] if f.get("missionType") != "Capture"],
+            },
+            lang="zh_CN",
+            now=now,
+        )
+        tab.set_snapshot(snap_no_capture)
+        tab.set_subview("fissures")
+        tab.toggle_section("fissure_filter_box")
+        tab.toggle_section("fissure_missions")
+        pill_texts = [
+            b.text() for b in tab._scroll_body.findChildren(QPushButton) if b.objectName() == "WsFilterPill"
+        ]
+        self.assertEqual(pill_texts, ["全部", "普通星图", "钢铁之路", "虚空风暴", "Tau"])
+        link_texts = [
+            b.text() for b in tab._scroll_body.findChildren(QPushButton) if b.objectName() == "WsMiniLink"
+        ]
+        self.assertFalse(any("星系多选" in t for t in link_texts))
+        self.assertTrue(any("任务类型" in t for t in link_texts))
+        chk_texts = [
+            cb.text() for cb in tab._scroll_body.findChildren(QCheckBox) if cb.objectName() == "WsFilterChk"
+        ]
+        self.assertIn("捕获", chk_texts)
+
+        # Tau mode filters strictly to Tau fissures (Perita & Fornax)
+        tab._set_fissure_mode("tau")
+        tau_only = tab._filter_fissures([f for f in snap_no_capture.fissures if f.expiry_utc and f.expiry_utc > now])
+        self.assertEqual(len(tau_only), 1)
+        self.assertEqual(tau_only[0].node, "Basalt (Perita)")
+
+        # 5. UI renders pending TauFornaxSyndicate cleanly (no `(0)` badge, shows pending hint on expand)
         tab.set_snapshot(snap)
         tab.set_subview("nightwave")
         tab.toggle_section("sec_syndicates")
@@ -2529,7 +2647,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertTrue(hub_btns)
         self.assertNotIn("(0)", hub_btns[0])
         labels_txt = " ".join(l.text() for l in tab._scroll_body.findChildren(QLabel))
-        self.assertIn("oracle.browse.wf", labels_txt)
+        self.assertIn("具体赏金任务列表待上游开放后自动展示", labels_txt)
         tab.shutdown()
 
         # 5. Reserved oracle hook auto-activates as soon as oracle.browse.wf returns TauFornaxSyndicate
@@ -2545,6 +2663,284 @@ class TestWorldstateTabUI(unittest.TestCase):
         fornax_live = next(s for s in snap_oracle.syndicates if s.syndicate == "TauFornaxSyndicate")
         self.assertEqual(len(fornax_live.jobs), 1)
         self.assertEqual(fornax_live.jobs[0].mission_type, "Convoy_defense")
+
+    def test_official_active_missions_override_stale_warframestat_fissures(self) -> None:
+        now = datetime.now(tz=timezone.utc)
+        payload = _sample_worldstate_payload(now)
+        # WarframeStatus has stale non-storm fissures plus 1 live Void Storm
+        payload["fissures"] = [
+            {
+                "id": "stale_ws_1",
+                "node": "Narcissus (Pluto)",
+                "missionType": "Extermination",
+                "enemy": "Corpus",
+                "tier": "Axi",
+                "tierNum": 4,
+                "isHard": True,
+                "isStorm": False,
+                "expired": False,
+                "expiry": (now + timedelta(minutes=25)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            },
+            {
+                "id": "storm_1",
+                "node": "Flexa (Veil)",
+                "missionType": "Skirmish",
+                "enemy": "Grineer",
+                "tier": "Axi",
+                "tierNum": 4,
+                "isHard": False,
+                "isStorm": True,
+                "expired": False,
+                "expiry": (now + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            },
+        ]
+        # Official DE worldState.php ActiveMissions replaces stale non-storm fissures with real-time ones
+        exp_ms = int((now + timedelta(minutes=45)).timestamp() * 1000)
+        payload["_officialSync"] = {
+            "active_missions": [
+                {
+                    "id": "off_sol_1",
+                    "node": "SolNode102",
+                    "mission_type": "MT_INTEL",
+                    "modifier": "VoidT4",
+                    "hard": True,
+                    "expiry_ms": exp_ms,
+                },
+                {
+                    "id": "off_tau_1",
+                    "node": "TauNode156",
+                    "mission_type": "MT_CONVOY_DEFENSE",
+                    "modifier": "VoidT6",
+                    "hard": False,
+                    "expiry_ms": exp_ms,
+                },
+                {
+                    "id": "off_tau_2",
+                    "node": "TauNode124",
+                    "mission_type": "MT_SURVIVAL",
+                    "modifier": "VoidT6",
+                    "hard": True,
+                    "expiry_ms": exp_ms,
+                },
+            ]
+        }
+        snap = parse_worldstate_payload(payload, lang="zh_CN", now=now)
+        nodes = [f.node for f in snap.fissures]
+        # Stale warframestat non-storm fissure must be dropped
+        self.assertNotIn("Narcissus (Pluto)", nodes)
+        # Newly spawned official SolNode + TauNodes + retained Void Storm must all be present
+        self.assertIn("Oceanum (Pluto)", nodes)
+        self.assertIn("Basalt (Perita)", nodes)
+        self.assertIn("Survival (Fornax)", nodes)
+        self.assertIn("Flexa (Veil)", nodes)
+        from src.worldstate_client import localize_planet_node
+
+        # Verify Chinese localization & faction mapping
+        f_tau_perita = next(f for f in snap.fissures if f.node == "Basalt (Perita)")
+        self.assertEqual(localize_planet_node(f_tau_perita.node, "zh_CN"), "玄武岩 (佩里塔)")
+        self.assertEqual(f_tau_perita.tier, "Omnia")
+        self.assertTrue(f_tau_perita.is_tau)
+        f_tau_fornax = next(f for f in snap.fissures if f.node == "Survival (Fornax)")
+        self.assertEqual(localize_planet_node(f_tau_fornax.node, "zh_CN"), "生存 (熔城)")
+        self.assertEqual(f_tau_fornax.enemy, "Fornax Drowners")
+        self.assertTrue(f_tau_fornax.is_hard)
+        f_sol = next(f for f in snap.fissures if f.node == "Oceanum (Pluto)")
+        self.assertEqual(f_sol.mission_type, "Spy")
+        self.assertEqual(f_sol.enemy, "Corpus")
+        self.assertEqual(f_sol.tier, "Axi")
+
+    def test_tau_coral_harvest_override_and_duplicate_mission_title_dedup(self) -> None:
+        from src.worldstate_client import format_mission_node_title, localize_mission_type
+
+        now = datetime(2026, 4, 10, 12, 0, tzinfo=timezone.utc)
+        exp_ms = int((now + timedelta(minutes=45)).timestamp() * 1000)
+
+        # 1. Official ActiveMissions sends MT_DEFENSE for TauNode155 (Coral, Perita) -> Harvest (采收花粉)
+        payload_official = {
+            "timestamp": now.isoformat(),
+            "_officialSync": {
+                "active_missions": [
+                    {
+                        "id": "tau_coral",
+                        "node": "TauNode155",
+                        "mission_type": "MT_DEFENSE",
+                        "modifier": "VoidT6",
+                        "hard": False,
+                        "expiry_ms": exp_ms,
+                    },
+                    {
+                        "id": "tau_basalt",
+                        "node": "TauNode156",
+                        "mission_type": "MT_CONVOY_DEFENSE",
+                        "modifier": "VoidT6",
+                        "hard": True,
+                        "expiry_ms": exp_ms,
+                    },
+                    {
+                        "id": "tau_surv",
+                        "node": "TauNode124",
+                        "mission_type": "MT_SURVIVAL",
+                        "modifier": "VoidT6",
+                        "hard": False,
+                        "expiry_ms": exp_ms,
+                    },
+                    {
+                        "id": "tau_cascade",
+                        "node": "TauNode104",
+                        "mission_type": "MT_VOID_CASCADE",
+                        "modifier": "VoidT6",
+                        "hard": True,
+                        "expiry_ms": exp_ms,
+                    },
+                ]
+            },
+        }
+        snap = parse_worldstate_payload(payload_official, lang="zh_CN", now=now)
+        by_node = {f.node: f for f in snap.fissures}
+        self.assertEqual(by_node["Coral (Perita)"].mission_type, "Harvest")
+        self.assertEqual(localize_mission_type(by_node["Coral (Perita)"].mission_type, "zh_CN"), "采收花粉")
+        self.assertEqual(
+            format_mission_node_title(by_node["Coral (Perita)"].mission_type, by_node["Coral (Perita)"].node, "zh_CN"),
+            "采收花粉 · 珊瑚石 (佩里塔)",
+        )
+        self.assertEqual(
+            format_mission_node_title(by_node["Coral (Perita)"].mission_type, by_node["Coral (Perita)"].node, "en_US"),
+            "Harvest · Coral (Perita)",
+        )
+        self.assertEqual(
+            format_mission_node_title(by_node["Basalt (Perita)"].mission_type, by_node["Basalt (Perita)"].node, "zh_CN"),
+            "护送车队 · 玄武岩 (佩里塔)",
+        )
+
+        # 2. Fornax nodes where mission_type == node name must deduplicate cleanly
+        self.assertEqual(
+            format_mission_node_title(by_node["Survival (Fornax)"].mission_type, by_node["Survival (Fornax)"].node, "zh_CN"),
+            "生存 (熔城)",
+        )
+        self.assertEqual(
+            format_mission_node_title(by_node["Void Cascade (Fornax)"].mission_type, by_node["Void Cascade (Fornax)"].node, "zh_CN"),
+            "虚空覆涌 (熔城)",
+        )
+        self.assertEqual(
+            format_mission_node_title(by_node["Void Cascade (Fornax)"].mission_type, by_node["Void Cascade (Fornax)"].node, "en_US"),
+            "Void Cascade (Fornax)",
+        )
+        # Non-duplicate normal Star Chart node keeps `{mission} · {node}`
+        self.assertEqual(format_mission_node_title("Capture", "Hepit (Void)", "zh_CN"), "捕获 · Hepit (虚空)")
+
+        # 3. WarframeStatus fallback payload also overrides Coral (Perita) Defense -> Harvest
+        payload_ws = {
+            "timestamp": now.isoformat(),
+            "fissures": [
+                {
+                    "id": "ws_coral",
+                    "node": "Coral (Perita)",
+                    "missionType": "Defense",
+                    "enemy": "Sentient",
+                    "tier": "Omnia",
+                    "tierNum": 6,
+                    "isHard": False,
+                    "isStorm": False,
+                    "expired": False,
+                    "expiry": (now + timedelta(minutes=30)).isoformat(),
+                }
+            ],
+        }
+        snap_ws = parse_worldstate_payload(payload_ws, lang="zh_CN", now=now)
+        self.assertEqual(snap_ws.fissures[0].mission_type, "Harvest")
+
+    def test_fissures_before_activation_or_expired_are_filtered_out(self) -> None:
+        now = datetime(2026, 4, 10, 12, 0, tzinfo=timezone.utc)
+        past_ms = int((now - timedelta(minutes=10)).timestamp() * 1000)
+        future_act_ms = int((now + timedelta(minutes=5)).timestamp() * 1000)
+        future_exp_ms = int((now + timedelta(minutes=45)).timestamp() * 1000)
+        expired_ms = int((now - timedelta(seconds=1)).timestamp() * 1000)
+
+        # Official ActiveMissions: keep active, drop unactivated (Activation > now) & expired (Expiry <= now)
+        payload_official = {
+            "timestamp": now.isoformat(),
+            "_officialSync": {
+                "active_missions": [
+                    {
+                        "id": "active_ok",
+                        "node": "TauNode156",
+                        "mission_type": "MT_CONVOY_DEFENSE",
+                        "modifier": "VoidT6",
+                        "hard": True,
+                        "activation_ms": past_ms,
+                        "expiry_ms": future_exp_ms,
+                    },
+                    {
+                        "id": "future_unactivated",
+                        "node": "TauNode104",
+                        "mission_type": "MT_VOID_CASCADE",
+                        "modifier": "VoidT6",
+                        "hard": True,
+                        "activation_ms": future_act_ms,
+                        "expiry_ms": future_exp_ms,
+                    },
+                    {
+                        "id": "already_expired",
+                        "node": "TauNode124",
+                        "mission_type": "MT_SURVIVAL",
+                        "modifier": "VoidT6",
+                        "hard": False,
+                        "activation_ms": past_ms,
+                        "expiry_ms": expired_ms,
+                    },
+                ]
+            },
+        }
+        snap = parse_worldstate_payload(payload_official, lang="zh_CN", now=now)
+        self.assertEqual([f.node for f in snap.fissures], ["Basalt (Perita)"])
+
+        # WarframeStatus fallback: also drop unactivated (activation > now) & expired (expiry <= now)
+        payload_ws = {
+            "timestamp": now.isoformat(),
+            "fissures": [
+                {
+                    "id": "ws_ok",
+                    "node": "Hepit (Void)",
+                    "missionType": "Capture",
+                    "enemy": "Corrupted",
+                    "tier": "Lith",
+                    "tierNum": 1,
+                    "isHard": False,
+                    "isStorm": False,
+                    "expired": False,
+                    "activation": (now - timedelta(minutes=5)).isoformat(),
+                    "expiry": (now + timedelta(minutes=30)).isoformat(),
+                },
+                {
+                    "id": "ws_future",
+                    "node": "Ukko (Void)",
+                    "missionType": "Capture",
+                    "enemy": "Corrupted",
+                    "tier": "Meso",
+                    "tierNum": 2,
+                    "isHard": False,
+                    "isStorm": False,
+                    "expired": False,
+                    "activation": (now + timedelta(minutes=3)).isoformat(),
+                    "expiry": (now + timedelta(minutes=30)).isoformat(),
+                },
+                {
+                    "id": "ws_expired",
+                    "node": "Oxomoco (Void)",
+                    "missionType": "Extermination",
+                    "enemy": "Corrupted",
+                    "tier": "Neo",
+                    "tierNum": 3,
+                    "isHard": False,
+                    "isStorm": False,
+                    "expired": False,
+                    "activation": (now - timedelta(minutes=40)).isoformat(),
+                    "expiry": (now - timedelta(seconds=5)).isoformat(),
+                },
+            ],
+        }
+        snap_ws = parse_worldstate_payload(payload_ws, lang="zh_CN", now=now)
+        self.assertEqual([f.node for f in snap_ws.fissures], ["Hepit (Void)"])
 
 
 if __name__ == "__main__":

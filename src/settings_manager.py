@@ -28,7 +28,7 @@ DEFAULT_WORLDSTATE_ALERTS: Dict[str, bool] = {
     "forma_alert": True,
     "baro_arrived": True,
 }
-DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "my_orders", "market_price", "manual")
+DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "my_orders", "market_price", "resource_wiki", "manual")
 DEFAULT_WORLDSTATE_SUBVIEW_ORDER: Tuple[str, ...] = (
     "overview",
     "fissures",
@@ -261,7 +261,7 @@ def _parse_worldstate_fissure_filters(value: Any) -> Dict[str, Any]:
     if not isinstance(value, dict):
         return default
     mode = str(value.get("mode") or "all").strip()
-    if mode not in ("all", "normal", "sp", "storm"):
+    if mode not in ("all", "normal", "sp", "storm", "tau"):
         mode = "all"
     tier = str(value.get("tier") or "all").strip()
     if tier not in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia"):
@@ -430,6 +430,7 @@ class UserSettings:
     fissure_disliked_nodes: List[str] = field(default_factory=list)
     arbitration_favorite_nodes: List[str] = field(default_factory=list)
     arbitration_fav_popup_enabled: bool = False
+    sp_incursion_mission_types: Optional[List[str]] = None
 
     def __post_init__(self) -> None:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
@@ -460,6 +461,18 @@ class UserSettings:
         ]
         self.arbitration_favorite_nodes = _parse_fissure_node_list(self.arbitration_favorite_nodes)
         self.arbitration_fav_popup_enabled = bool(self.arbitration_fav_popup_enabled)
+        if self.sp_incursion_mission_types is not None:
+            if isinstance(self.sp_incursion_mission_types, (list, tuple, set)):
+                seen_sp: set[str] = set()
+                cleaned_sp: List[str] = []
+                for x in self.sp_incursion_mission_types:
+                    s = str(x or "").strip()
+                    if s and s not in seen_sp:
+                        seen_sp.add(s)
+                        cleaned_sp.append(s)
+                self.sp_incursion_mission_types = cleaned_sp
+            else:
+                self.sp_incursion_mission_types = None
         # Keep legacy `overlay_pos_x_ratio`/`overlay_pos_y_ratio` synchronized with `riven_pos`
         if self.riven_pos is None and self.overlay_pos_x_ratio is not None and self.overlay_pos_y_ratio is not None:
             self.riven_pos = [round(float(self.overlay_pos_x_ratio), 5), round(float(self.overlay_pos_y_ratio), 5)]
@@ -652,6 +665,11 @@ class UserSettings:
             fissure_disliked_nodes=_parse_fissure_node_list(raw.get("fissure_disliked_nodes")),
             arbitration_favorite_nodes=_parse_fissure_node_list(raw.get("arbitration_favorite_nodes")),
             arbitration_fav_popup_enabled=bool(raw.get("arbitration_fav_popup_enabled", False)),
+            sp_incursion_mission_types=(
+                [str(x).strip() for x in raw["sp_incursion_mission_types"] if str(x).strip()]
+                if isinstance(raw.get("sp_incursion_mission_types"), list)
+                else None
+            ),
         )
 
 

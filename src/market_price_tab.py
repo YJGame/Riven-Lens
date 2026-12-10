@@ -16,7 +16,7 @@ import threading
 from typing import Dict, List, Optional, Tuple
 
 from PyQt6.QtCore import QStringListModel, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QGuiApplication
+from PyQt6.QtGui import QColor, QGuiApplication, QWheelEvent
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -367,6 +367,21 @@ class _TargetPriceDialog(QDialog):
         return self._result_direction, self._result_price
 
 
+class _HorizontalWheelScrollArea(QScrollArea):
+    """Single-row horizontal chip scroll area that maps vertical wheel scrolls horizontally."""
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # type: ignore[override]
+        hbar = self.horizontalScrollBar()
+        if hbar is not None and hbar.maximum() > hbar.minimum():
+            delta = event.angleDelta().x() or event.angleDelta().y()
+            if delta:
+                step = int(delta / 2) or (1 if delta > 0 else -1)
+                hbar.setValue(hbar.value() - step)
+                event.accept()
+                return
+        super().wheelEvent(event)
+
+
 class MarketPriceTabWidget(QWidget):
     """Top-level `🔍 市场查价` tab with fuzzy search, watchlist, 48h stats, rank filter & smart whisper."""
 
@@ -486,16 +501,16 @@ class MarketPriceTabWidget(QWidget):
         self._lbl_history_title.setObjectName("MarketSubtleLabel")
         h_outer.addWidget(self._lbl_history_title)
 
-        self._history_scroll = QScrollArea(self._history_row_widget)
+        self._history_scroll = _HorizontalWheelScrollArea(self._history_row_widget)
         self._history_scroll.setObjectName("MarketChipScroll")
         self._history_scroll.setWidgetResizable(True)
         self._history_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._history_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._history_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._history_scroll.setFixedHeight(30)
+        self._history_scroll.setFixedHeight(40)
         self._history_container = QWidget()
         self._history_chips_lay = QHBoxLayout(self._history_container)
-        self._history_chips_lay.setContentsMargins(0, 1, 0, 1)
+        self._history_chips_lay.setContentsMargins(0, 2, 0, 2)
         self._history_chips_lay.setSpacing(5)
         self._history_chips_lay.addStretch(1)
         self._history_scroll.setWidget(self._history_container)
@@ -718,16 +733,16 @@ class MarketPriceTabWidget(QWidget):
         self._lbl_prime_title.setObjectName("MarketSubtleLabel")
         pb_lay.addWidget(self._lbl_prime_title)
 
-        self._prime_scroll = QScrollArea(self._prime_bar_widget)
+        self._prime_scroll = _HorizontalWheelScrollArea(self._prime_bar_widget)
         self._prime_scroll.setObjectName("MarketChipScroll")
         self._prime_scroll.setWidgetResizable(True)
         self._prime_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._prime_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._prime_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._prime_scroll.setFixedHeight(32)
+        self._prime_scroll.setFixedHeight(40)
         self._prime_container = QWidget()
         self._prime_chips_lay = QHBoxLayout(self._prime_container)
-        self._prime_chips_lay.setContentsMargins(0, 1, 0, 1)
+        self._prime_chips_lay.setContentsMargins(0, 2, 0, 2)
         self._prime_chips_lay.setSpacing(5)
         self._prime_chips_lay.addStretch(1)
         self._prime_scroll.setWidget(self._prime_container)
@@ -1639,6 +1654,31 @@ class MarketPriceTabWidget(QWidget):
             QScrollArea#MarketChipScroll > QWidget > QWidget,
             QScrollArea#MarketWatchlistScroll > QWidget > QWidget {{
                 background: transparent;
+            }}
+            QScrollArea#MarketChipScroll QScrollBar:horizontal {{
+                background: {_rgba_str(c_card_alt, 0.55)};
+                height: 6px;
+                margin: 0px;
+                border-radius: 3px;
+            }}
+            QScrollArea#MarketChipScroll QScrollBar::handle:horizontal {{
+                background: {_rgba_str(c_border, 0.72)};
+                min-width: 24px;
+                border-radius: 3px;
+            }}
+            QScrollArea#MarketChipScroll QScrollBar::handle:horizontal:hover {{
+                background: {_rgba_str(c_accent, 0.85)};
+            }}
+            QScrollArea#MarketChipScroll QScrollBar::add-line:horizontal,
+            QScrollArea#MarketChipScroll QScrollBar::sub-line:horizontal {{
+                width: 0px;
+                height: 0px;
+                border: none;
+                background: none;
+            }}
+            QScrollArea#MarketChipScroll QScrollBar::add-page:horizontal,
+            QScrollArea#MarketChipScroll QScrollBar::sub-page:horizontal {{
+                background: none;
             }}
             QFrame#MarketFavCard {{
                 background-color: {c_card_alt};

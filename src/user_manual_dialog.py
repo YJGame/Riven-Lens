@@ -197,6 +197,17 @@ def render_user_manual_html(
             <li><b>系統匣常駐</b>：關閉設定視窗僅縮小至右下角系統匣，雙擊匣圖示或按 <span class="kbd">{hk_p}</span> 重新開啟；右鍵系統匣選「退出軟體」徹底結束。</li>
           </ul>
         </div>
+
+        <div class="card">
+          <h3>📡 資料來源與致謝</h3>
+          <ul>
+            <li><b>Digital Extremes 官方 CDN</b>（<span class="kbd">api.warframe.com/cdn/worldState.php</span>）：虛空裂縫與 Tau 裂縫即時輪換、開放世界週期校準與伺服器時鐘同步。</li>
+            <li><b>WarframeStatus API</b>（<span class="kbd">api.warframestat.us/pc</span>）：即時世界狀態（突擊、執刑官獵殺、科研、雙衍王境、午夜電波、警報、入侵、虛空風暴與虛空商人等）。</li>
+            <li><b>browse.wf / oracle.browse.wf</b>（<span class="kbd">browse.wf/arbys.txt</span>、<span class="kbd">browse.wf/sp-incursions.txt</span>、<span class="kbd">oracle.browse.wf/bounty-cycle</span>）：仲裁每小時排班、鋼鐵之路每日侵襲，以及札里曼 / 解剖聖所 / 霍瓦尼亞賞金輪換。</li>
+            <li><b>Warframe.market 公開唯讀介面</b>（<span class="kbd">api.warframe.market</span>）：市場查價、48 小時與 7 天成交均價、我的掛單與紫卡 / 玄骸拍賣公開查詢（全程免登入）。</li>
+            <li><b>Warframe 官方 Wiki 與 WFCD 開源詞庫</b>（<span class="kbd">wiki.warframe.com</span>、<span class="kbd">WFCD/warframe-items</span>）：材料圖鑑外鏈與本地靜態物品詞庫參考。</li>
+          </ul>
+        </div>
         """
     elif lang == "zh_CN":
         body = f"""
@@ -251,6 +262,17 @@ def render_user_manual_html(
             <li><b>系统托盘常驻</b>：关闭主窗口仅最小化至系统托盘，双击托盘图标或按 <span class="kbd">{hk_p}</span> 随时呼出；右键托盘选择「退出软件」彻底关闭。</li>
           </ul>
         </div>
+
+        <div class="card">
+          <h3>📡 数据来源与致谢</h3>
+          <ul>
+            <li><b>Digital Extremes 官方 CDN</b>（<span class="kbd">api.warframe.com/cdn/worldState.php</span>）：虚空裂缝与 Tau 裂缝实时轮换、开放世界周期校准与服务器时钟同步。</li>
+            <li><b>WarframeStatus API</b>（<span class="kbd">api.warframestat.us/pc</span>）：实时世界状态汇总（突击、执刑官猎杀、深层/时光科研、双衍王境、午夜电波、警报、入侵、虚空风暴与虚空商人等）。</li>
+            <li><b>browse.wf / oracle.browse.wf</b>（<span class="kbd">browse.wf/arbys.txt</span>、<span class="kbd">browse.wf/sp-incursions.txt</span>、<span class="kbd">oracle.browse.wf/bounty-cycle</span>）：仲裁每小时排期、钢铁之路每日侵袭，以及扎里曼 / 解剖圣所 / 霍瓦尼亚赏金轮换。</li>
+            <li><b>Warframe.market 公开只读接口</b>（<span class="kbd">api.warframe.market</span>）：市场查价、48 小时与 7 天成交均价、我的挂单与紫卡 / 玄骸拍卖公开查询（全程免登录）。</li>
+            <li><b>Warframe 官方 Wiki 与 WFCD 开源词库</b>（<span class="kbd">wiki.warframe.com</span>、<span class="kbd">WFCD/warframe-items</span>）：材料图鉴外链与本地静态物品词库参考。</li>
+          </ul>
+        </div>
         """
     else:
         body = f"""
@@ -303,6 +325,17 @@ def render_user_manual_html(
             <li><b>Magnetic Edge Snapping &amp; Preview</b>: Preview overlays or unlock drag in Settings with automatic 16px screen-edge &amp; sibling snapping.</li>
             <li><b>Themes &amp; 15 Languages</b>: 6 curated palettes + 4 custom color pickers, live font scaling, and on-demand RapidOCR models for all 15 official languages.</li>
             <li><b>System Tray</b>: Closing the window minimizes to tray; double-click the tray icon or press <span class="kbd">{hk_p}</span> to reopen, or right-click tray → Quit to exit completely.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>📡 Data Sources &amp; Credits</h3>
+          <ul>
+            <li><b>Digital Extremes Official CDN</b> (<span class="kbd">api.warframe.com/cdn/worldState.php</span>): Live Void &amp; Tau Fissure rotations, open-world cycle anchors, and server clock sync.</li>
+            <li><b>WarframeStatus API</b> (<span class="kbd">api.warframestat.us/pc</span>): Live PC Worldstate overview (Sortie, Archon Hunt, Archimedea, Duviri Circuit, Nightwave, Alerts, Invasions, Void Storms, Void Trader, etc.).</li>
+            <li><b>browse.wf / oracle.browse.wf</b> (<span class="kbd">browse.wf/arbys.txt</span>, <span class="kbd">browse.wf/sp-incursions.txt</span>, <span class="kbd">oracle.browse.wf/bounty-cycle</span>): Hourly Arbitration schedule, Steel Path Daily Incursions, and Zariman / Cavia / 1999 Hex bounty rotations.</li>
+            <li><b>Warframe.market Public Read-Only API</b> (<span class="kbd">api.warframe.market</span>): Live market price lookup, 48h &amp; 7-day average statistics, personal orders, and public Riven / Adversary auctions (no login required).</li>
+            <li><b>Warframe Official Wiki &amp; WFCD</b> (<span class="kbd">wiki.warframe.com</span>, <span class="kbd">WFCD/warframe-items</span>): Resource guide links and local static item reference data.</li>
           </ul>
         </div>
         """

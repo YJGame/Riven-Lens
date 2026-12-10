@@ -50,6 +50,7 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QVBoxLayout,
     QWidget,
+    QWidgetAction,
 )
 
 from src.companion_overlays import WorkingSpinnerWidget
@@ -65,15 +66,19 @@ from src.settings_manager import (
     scale_ui_font_px,
 )
 from src.worldstate_client import (
+    SP_INCURSION_FILTER_TYPES,
     CycleInfo,
     FissureInfo,
+    SteelPathIncursionInfo,
     WorldstateAlertEvaluator,
     WorldstateSnapshot,
     advance_cycle_to_now,
     compute_cycle_progress,
     dedupe_reward_tokens,
     fetch_worldstate,
+    filter_sp_incursions,
     format_countdown,
+    format_mission_node_title,
     is_expired,
     is_high_value_reward,
     is_untranslated_english,
@@ -728,6 +733,7 @@ class WorldstateTabWidget(QWidget):
     nightwave_section_order_changed = pyqtSignal(list)  # custom order for Nightwave/Bounties sections
     bounty_syndicate_order_changed = pyqtSignal(list)   # custom order for Bounty hub syndicates
     fissure_node_prefs_changed = pyqtSignal(list, list)  # (favorite_nodes, disliked_nodes)
+    sp_incursion_types_changed = pyqtSignal(object)     # Optional[List[str]] (None = all)
     tray_alert_requested = pyqtSignal(str, str)  # (title, body)
 
     def __init__(
@@ -745,6 +751,7 @@ class WorldstateTabWidget(QWidget):
         initial_bounty_syndicate_order: Optional[List[str]] = None,
         initial_fissure_favorite_nodes: Optional[List[str]] = None,
         initial_fissure_disliked_nodes: Optional[List[str]] = None,
+        initial_sp_incursion_types: Optional[List[str]] = None,
         font_px: int = DEFAULT_OVERLAY_FONT_PX,
         cache_path: Optional[str | Path] = None,
         fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
@@ -779,6 +786,11 @@ class WorldstateTabWidget(QWidget):
             for x in (initial_fissure_disliked_nodes or [])
             if str(x).strip() and str(x).strip() not in self._fissure_favorite_nodes
         }
+        self._sp_incursion_types: Optional[List[str]] = (
+            [str(x).strip() for x in initial_sp_incursion_types if str(x).strip()]
+            if isinstance(initial_sp_incursion_types, list)
+            else None
+        )
         self._show_hidden_fissures: bool = False
         self._active_subview: str = "overview"
         self._tab_active: bool = False
@@ -818,15 +830,15 @@ class WorldstateTabWidget(QWidget):
         self._show_completed_groups: Set[str] = set()
         self._pending_scroll_restore: Optional[int] = None
 
-        # Fissure filters (restored from persisted settings; fast_only removed)
+        # Fissure filters (restored from persisted settings; fast_only & planet multi-select removed)
         ff = initial_fissure_filters if isinstance(initial_fissure_filters, dict) else {}
         mode_val = str(ff.get("mode") or "all")
-        self._fissure_mode: str = mode_val if mode_val in ("all", "normal", "sp", "storm") else "all"
+        self._fissure_mode: str = mode_val if mode_val in ("all", "normal", "sp", "storm", "tau") else "all"
         tier_val = str(ff.get("tier") or "all")
         self._fissure_tier: str = (
             tier_val if tier_val in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia") else "all"
         )
-        self._fissure_planets: Set[str] = {str(x).strip() for x in (ff.get("planets") or []) if str(x).strip()}
+        self._fissure_planets: Set[str] = set()
         self._fissure_missions: Set[str] = {str(x).strip() for x in (ff.get("missions") or []) if str(x).strip()}
         self._fissure_search: str = ""
         self._baro_search: str = ""
@@ -1142,14 +1154,12 @@ class WorldstateTabWidget(QWidget):
             self._inp_mirror.setText(self._mirror_url)
         if isinstance(fissure_filters, dict):
             mode_val = str(fissure_filters.get("mode") or "all")
-            self._fissure_mode = mode_val if mode_val in ("all", "normal", "sp", "storm") else "all"
+            self._fissure_mode = mode_val if mode_val in ("all", "normal", "sp", "storm", "tau") else "all"
             tier_val = str(fissure_filters.get("tier") or "all")
             self._fissure_tier = (
                 tier_val if tier_val in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia") else "all"
             )
-            self._fissure_planets = {
-                str(x).strip() for x in (fissure_filters.get("planets") or []) if str(x).strip()
-            }
+            self._fissure_planets = set()
             self._fissure_missions = {
                 str(x).strip() for x in (fissure_filters.get("missions") or []) if str(x).strip()
             }
@@ -2797,6 +2807,12 @@ class WorldstateTabWidget(QWidget):
                 _t(self._lang, "虚空光体", "Void Traces"),
                 True,
             ),
+            (
+                r"提纯拉沙利" if is_zh else r"\bDistilled\s+Lashali\b",
+                "distilled_lashali",
+                _t(self._lang, "提纯拉沙利", "Distilled Lashali"),
+                True,
+            ),
         )
         multi_specs = (
             (r"银土豆" if is_zh else r"\bCatalyst\b", "catalyst", _t(self._lang, "奥罗金催化剂", "Orokin Catalyst"), False),
@@ -2968,7 +2984,7 @@ class WorldstateTabWidget(QWidget):
             if self._snapshot is None:
                 card, lay = self._make_card()
                 if self._is_fetching:
-                    msg = _t(lang, "正在连接 WarframeStatus 获取实时数据…", "Connecting to WarframeStatus for live data...")
+                    msg = _t(lang, "正在获取实时世界状态数据…", "Fetching live Worldstate data...")
                 elif self._last_error:
                     msg = _t(
                         lang,
@@ -3363,6 +3379,40 @@ class WorldstateTabWidget(QWidget):
                 _build_summary,
             )
 
+    _COMMON_FISSURE_MISSIONS: Tuple[str, ...] = (
+        "Capture",
+        "Extermination",
+        "Rescue",
+        "Sabotage",
+        "Defense",
+        "Survival",
+        "Disruption",
+        "Mobile Defense",
+        "Interception",
+        "Excavation",
+        "Spy",
+        "Void Cascade",
+        "Void Flood",
+        "Void Armageddon",
+        "Alchemy",
+        "Mirror Defense",
+        "Skirmish",
+        "Volatile",
+        "Orphix",
+        "Assault",
+        "Convoy_defense",
+    )
+
+    @staticmethod
+    def _canonical_fissure_mission(mission_type: str) -> str:
+        raw = str(mission_type or "").strip()
+        low = raw.lower()
+        if low in ("exterminate", "extermination"):
+            return "Extermination"
+        if low in ("convoy_defense", "convoy defense"):
+            return "Convoy_defense"
+        return raw
+
     def _active_fissure_filter_tags(self) -> List[str]:
         """Collect concise human-readable tags for all currently active fissure filters."""
         lang = self._lang
@@ -3371,6 +3421,7 @@ class WorldstateTabWidget(QWidget):
             "normal": _t(lang, "普通星图", "Normal"),
             "sp": _t(lang, "钢铁之路", "Steel Path"),
             "storm": _t(lang, "虚空风暴", "Void Storm"),
+            "tau": _t(lang, "Tau", "Tau"),
         }
         if self._fissure_mode in mode_labels:
             tags.append(mode_labels[self._fissure_mode])
@@ -3378,13 +3429,11 @@ class WorldstateTabWidget(QWidget):
             tags.append(localize_tier(self._fissure_tier, lang))
         for ms in sorted(self._fissure_missions):
             tags.append(localize_mission_type(ms, lang))
-        for pl in sorted(self._fissure_planets):
-            tags.append(localize_planet(pl, lang))
         if self._fissure_search.strip():
             tags.append(f'"{self._fissure_search.strip()}"')
         return tags
 
-    # 2. Void Fissures (No fast-run option; collapsible filter panel + multi-select planets & missions + faction icons)
+    # 2. Void Fissures (No fast-run option; collapsible filter panel + mission type multi-select + faction icons)
     def _render_fissures(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
         now_utc = self._aligned_now_utc()
@@ -3394,13 +3443,11 @@ class WorldstateTabWidget(QWidget):
         active_tags = self._active_fissure_filter_tags()
         fissure_box_collapsed = self.is_section_collapsed("fissure_filter_box")
         sel_tag = ""
-        if not fissure_box_collapsed and (
-            self._fissure_planets or self._fissure_missions or self._fissure_mode != "all" or self._fissure_tier != "all"
-        ):
+        if not fissure_box_collapsed and self._fissure_missions:
             sel_tag = _t(
                 lang,
-                f"（已选星系 {len(self._fissure_planets)} · 任务 {len(self._fissure_missions)}）",
-                f" ({len(self._fissure_planets)} planets · {len(self._fissure_missions)} missions)",
+                f"（已选任务类型 {len(self._fissure_missions)}）",
+                f" ({len(self._fissure_missions)} mission types)",
             )
 
         def _build_fissure_filters() -> None:
@@ -3414,6 +3461,7 @@ class WorldstateTabWidget(QWidget):
                 ("normal", _t(lang, "普通星图", "Normal")),
                 ("sp", _t(lang, "钢铁之路", "Steel Path")),
                 ("storm", _t(lang, "虚空风暴", "Void Storm")),
+                ("tau", _t(lang, "Tau", "Tau")),
             )
             for mkey, mlabel in modes:
                 b = QPushButton(mlabel)
@@ -3459,48 +3507,18 @@ class WorldstateTabWidget(QWidget):
             inp_search.textEdited.connect(self._on_fissure_search_edited)
             filt_lay.addWidget(inp_search)
 
-            avail_planets = sorted({f.planet for f in live_fissures if f.planet} | self._fissure_planets)
-            avail_missions = sorted({f.mission_type for f in live_fissures if f.mission_type} | self._fissure_missions)
-
-            # Collapsible Planets Multi-Select
-            if "fissure_planets" not in self._current_view_section_keys:
-                self._current_view_section_keys.append("fissure_planets")
-            p_collapsed = self.is_section_collapsed("fissure_planets")
-            p_hdr = QHBoxLayout()
-            p_btn = QPushButton(
-                _t(
-                    lang,
-                    f"{'▸' if p_collapsed else '▾'} 🪐 星系多选（不勾选=全部）",
-                    f"{'▸' if p_collapsed else '▾'} 🪐 Planets (none = All)",
-                )
+            avail_missions: List[str] = list(self._COMMON_FISSURE_MISSIONS)
+            seen_canon = {self._canonical_fissure_mission(m) for m in avail_missions}
+            extra_missions = sorted(
+                {f.mission_type for f in live_fissures if f.mission_type} | self._fissure_missions
             )
-            p_btn.setObjectName("WsMiniLink")
-            p_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            p_btn.clicked.connect(lambda: self.toggle_section("fissure_planets"))
-            p_hdr.addWidget(p_btn)
-            p_hdr.addStretch(1)
-            if self._fissure_planets:
-                btn_clr_p = QPushButton(_t(lang, "清空星系", "Clear planets"))
-                btn_clr_p.setObjectName("WsMiniLink")
-                btn_clr_p.setCursor(Qt.CursorShape.PointingHandCursor)
-                btn_clr_p.clicked.connect(self._clear_fissure_planets)
-                p_hdr.addWidget(btn_clr_p)
-            filt_lay.addLayout(p_hdr)
+            for ms in extra_missions:
+                canon = self._canonical_fissure_mission(ms)
+                if canon not in seen_canon:
+                    seen_canon.add(canon)
+                    avail_missions.append(canon)
 
-            if not p_collapsed:
-                p_grid = QGridLayout()
-                p_grid.setHorizontalSpacing(8)
-                p_grid.setVerticalSpacing(4)
-                for idx, pl in enumerate(avail_planets):
-                    cb = QCheckBox(localize_planet(pl, lang))
-                    cb.setObjectName("WsFilterChk")
-                    cb.setChecked(pl in self._fissure_planets)
-                    cb.setCursor(Qt.CursorShape.PointingHandCursor)
-                    cb.toggled.connect(lambda checked, p=pl: self._toggle_fissure_planet(p, checked))
-                    p_grid.addWidget(cb, idx // 4, idx % 4)
-                filt_lay.addLayout(p_grid)
-
-            # Collapsible Missions Multi-Select
+            # Collapsible Mission Types Multi-Select
             if "fissure_missions" not in self._current_view_section_keys:
                 self._current_view_section_keys.append("fissure_missions")
             m_collapsed = self.is_section_collapsed("fissure_missions")
@@ -3508,8 +3526,8 @@ class WorldstateTabWidget(QWidget):
             m_btn = QPushButton(
                 _t(
                     lang,
-                    f"{'▸' if m_collapsed else '▾'} 🎯 任务多选（不勾选=全部）",
-                    f"{'▸' if m_collapsed else '▾'} 🎯 Missions (none = All)",
+                    f"{'▸' if m_collapsed else '▾'} 🎯 任务类型（不勾选=全部）",
+                    f"{'▸' if m_collapsed else '▾'} 🎯 Mission Types (none = All)",
                 )
             )
             m_btn.setObjectName("WsMiniLink")
@@ -3526,13 +3544,14 @@ class WorldstateTabWidget(QWidget):
             filt_lay.addLayout(m_hdr)
 
             if not m_collapsed:
+                selected_canon = {self._canonical_fissure_mission(m) for m in self._fissure_missions}
                 m_grid = QGridLayout()
                 m_grid.setHorizontalSpacing(8)
                 m_grid.setVerticalSpacing(4)
                 for idx, ms in enumerate(avail_missions):
                     cb = QCheckBox(localize_mission_type(ms, lang))
                     cb.setObjectName("WsFilterChk")
-                    cb.setChecked(ms in self._fissure_missions)
+                    cb.setChecked(self._canonical_fissure_mission(ms) in selected_canon)
                     cb.setCursor(Qt.CursorShape.PointingHandCursor)
                     cb.toggled.connect(lambda checked, m=ms: self._toggle_fissure_mission(m, checked))
                     m_grid.addWidget(cb, idx // 4, idx % 4)
@@ -3731,12 +3750,20 @@ class WorldstateTabWidget(QWidget):
                         "#CBD5E1" if is_disliked else "#FFFFFF",
                     )
                 )
+            if f.is_tau:
+                top.addWidget(
+                    self._make_badge(
+                        "Tau",
+                        "#475569" if is_disliked else "#0F766E",
+                        "#CBD5E1" if is_disliked else "#FFFFFF",
+                    )
+                )
 
             # Faction emblem icon (Grineer / Corpus / Infested / Orokin / Murmur / Sentient / Crossfire crossed swords)
             if f.enemy:
                 top.addWidget(FactionIconWidget(f.enemy, lang=lang, size_px=20))
 
-            m_title = QLabel(f"{localize_mission_type(f.mission_type, lang)} · {localize_planet_node(f.node, lang)}")
+            m_title = QLabel(format_mission_node_title(f.mission_type, f.node, lang))
             m_title.setObjectName("WsCardMeta" if is_disliked else "WsCardTitle")
             m_title.setWordWrap(True)
             top.addWidget(m_title, stretch=1)
@@ -3746,6 +3773,11 @@ class WorldstateTabWidget(QWidget):
 
     def _filter_fissures(self, fissures: List[FissureInfo]) -> List[FissureInfo]:
         q = self._fissure_search.strip().lower()
+        selected_missions = (
+            {self._canonical_fissure_mission(m) for m in self._fissure_missions}
+            if self._fissure_missions
+            else set()
+        )
         out: List[FissureInfo] = []
         for f in fissures:
             if self._fissure_mode == "normal" and (f.is_hard or f.is_storm):
@@ -3754,11 +3786,11 @@ class WorldstateTabWidget(QWidget):
                 continue
             if self._fissure_mode == "storm" and not f.is_storm:
                 continue
+            if self._fissure_mode == "tau" and not f.is_tau:
+                continue
             if self._fissure_tier != "all" and f.tier != self._fissure_tier:
                 continue
-            if self._fissure_planets and f.planet not in self._fissure_planets:
-                continue
-            if self._fissure_missions and f.mission_type not in self._fissure_missions:
+            if selected_missions and self._canonical_fissure_mission(f.mission_type) not in selected_missions:
                 continue
             if q:
                 haystack = " ".join(
@@ -3832,6 +3864,145 @@ class WorldstateTabWidget(QWidget):
                 self._populate_fissure_list(live, len(self._snapshot.fissures) - len(live))
             except RuntimeError:
                 self._fissure_list_lay = None
+
+    def set_sp_incursion_types(
+        self,
+        allowed_types: Optional[List[str]],
+        *,
+        emit_change: bool = True,
+    ) -> None:
+        """Update Steel Path Daily Incursion mission-type filter (`None` = all selected)."""
+        all_keys = [k for k, _, _ in SP_INCURSION_FILTER_TYPES]
+        if allowed_types is None:
+            new_val: Optional[List[str]] = None
+        else:
+            valid = set(all_keys)
+            cleaned = [k for k in all_keys if k in set(allowed_types) and k in valid]
+            new_val = None if len(cleaned) == len(all_keys) else cleaned
+        if self._sp_incursion_types == new_val:
+            return
+        self._sp_incursion_types = new_val
+        if emit_change:
+            self.sp_incursion_types_changed.emit(None if new_val is None else list(new_val))
+        if self._snapshot is not None and self._active_subview == "sortie":
+            self._render_current_view()
+
+    def _open_sp_incursion_filter_menu(self, anchor: QPushButton) -> None:
+        """Open a compact dark-theme checkbox menu for filtering Steel Path Daily Incursions."""
+        lang = self._lang
+        all_keys = [k for k, _, _ in SP_INCURSION_FILTER_TYPES]
+        selected_set = set(all_keys) if self._sp_incursion_types is None else set(self._sp_incursion_types)
+
+        menu = QMenu(self)
+        menu.setObjectName("WsIncursionFilterMenu")
+        menu.aboutToHide.connect(menu.deleteLater)
+
+        bg_hex = self._theme_colors.get("bg", "#141824")
+        border_hex = self._theme_colors.get("border", "#2D3954")
+        accent_hex = self._theme_colors.get("accent", "#FFD54F")
+        text_hex = self._theme_colors.get("text", "#F0F4FC")
+        menu.setStyleSheet(
+            f"""
+            QMenu#WsIncursionFilterMenu {{
+                background: {bg_hex};
+                border: 1px solid {border_hex};
+                border-radius: 7px;
+                padding: 6px;
+            }}
+            QCheckBox {{
+                color: {text_hex};
+                spacing: 5px;
+                padding: 2px 4px;
+            }}
+            QCheckBox::indicator {{
+                width: 14px;
+                height: 14px;
+                border: 1px solid {border_hex};
+                border-radius: 3px;
+                background: rgba(0, 0, 0, 80);
+            }}
+            QCheckBox::indicator:checked {{
+                background: {accent_hex};
+                border: 1px solid {accent_hex};
+            }}
+            QPushButton#WsIncursionMenuBtn {{
+                background: rgba(255, 255, 255, 16);
+                color: {text_hex};
+                border: 1px solid {border_hex};
+                border-radius: 5px;
+                padding: 3px 10px;
+                font-weight: 600;
+            }}
+            QPushButton#WsIncursionMenuBtn:hover {{
+                border: 1px solid {accent_hex};
+                color: {accent_hex};
+            }}
+            """
+        )
+
+        panel = QWidget(menu)
+        p_lay = QVBoxLayout(panel)
+        p_lay.setContentsMargins(6, 4, 6, 6)
+        p_lay.setSpacing(6)
+
+        act_row = QHBoxLayout()
+        act_row.setSpacing(6)
+        btn_all = QPushButton(_t(lang, "✓ 全选", "✓ Select All"), panel)
+        btn_all.setObjectName("WsIncursionMenuBtn")
+        btn_all.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_clear = QPushButton(_t(lang, "✕ 清空", "✕ Clear"), panel)
+        btn_clear.setObjectName("WsIncursionMenuBtn")
+        btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
+        act_row.addWidget(btn_all)
+        act_row.addWidget(btn_clear)
+        act_row.addStretch(1)
+        p_lay.addLayout(act_row)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(4)
+        checkboxes: Dict[str, QCheckBox] = {}
+        syncing = {"flag": False}
+
+        def _commit_from_boxes() -> None:
+            if syncing["flag"]:
+                return
+            chosen = [k for k, cb in checkboxes.items() if cb.isChecked()]
+            self.set_sp_incursion_types(chosen, emit_change=True)
+
+        for idx, (key, zh_lbl, en_lbl) in enumerate(SP_INCURSION_FILTER_TYPES):
+            cb = QCheckBox(_t(lang, zh_lbl, en_lbl), panel)
+            cb.setChecked(key in selected_set)
+            cb.toggled.connect(lambda _checked=False: _commit_from_boxes())
+            checkboxes[key] = cb
+            grid.addWidget(cb, idx // 3, idx % 3)
+        p_lay.addLayout(grid)
+
+        def _select_all() -> None:
+            syncing["flag"] = True
+            try:
+                for cb in checkboxes.values():
+                    cb.setChecked(True)
+            finally:
+                syncing["flag"] = False
+            self.set_sp_incursion_types(None, emit_change=True)
+
+        def _clear_all() -> None:
+            syncing["flag"] = True
+            try:
+                for cb in checkboxes.values():
+                    cb.setChecked(False)
+            finally:
+                syncing["flag"] = False
+            self.set_sp_incursion_types([], emit_change=True)
+
+        btn_all.clicked.connect(_select_all)
+        btn_clear.clicked.connect(_clear_all)
+
+        wa = QWidgetAction(menu)
+        wa.setDefaultWidget(panel)
+        menu.addAction(wa)
+        menu.popup(anchor.mapToGlobal(QPoint(0, anchor.height() + 4)))
 
     # 3. Sortie & Archon Hunt (Collapsible + Faction Icon + Full Boss/Modifier Translation)
     def _render_sortie_and_archon(self, snap: WorldstateSnapshot) -> None:
@@ -3911,6 +4082,100 @@ class WorldstateTabWidget(QWidget):
                 "sec_sortie",
                 _t(lang, "⚔ 每日突击", "⚔ Daily Sortie") + (done_tag if sortie_done else ""),
                 _build_sortie,
+            )
+        )
+
+        # Steel Path Daily Incursions (browse.wf/sp-incursions.txt, resets 00:00 UTC)
+        def _build_sp_incursions() -> None:
+            card, lay = self._make_card()
+            hdr = QHBoxLayout()
+            hdr.setSpacing(6)
+            ttl = QLabel(_t(lang, "⚔️ 钢铁之路每日侵袭", "⚔️ Steel Path Daily Incursions"))
+            ttl.setObjectName("WsCardTitle")
+            hdr.addWidget(ttl, stretch=1)
+            if snap.sp_incursions_reset_utc is not None:
+                hdr.addWidget(
+                    self._make_countdown_label(
+                        snap.sp_incursions_reset_utc,
+                        zh_prefix="重置：",
+                        en_prefix="Resets: ",
+                    )
+                )
+            btn_filter = QPushButton(_t(lang, "筛选任务类型", "Filter Types"))
+            btn_filter.setObjectName("WsTinyBtn")
+            btn_filter.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_filter.clicked.connect(lambda _=False, b=btn_filter: self._open_sp_incursion_filter_menu(b))
+            hdr.addWidget(btn_filter)
+            lay.addLayout(hdr)
+
+            all_inc = list(snap.sp_incursions or [])
+            if not all_inc:
+                empty_lbl = self._make_wrapped_label(
+                    _t(lang, "暂未获取到今日钢铁侵袭数据（请点击刷新重试）。", "No Steel Path Incursion data yet. Click Refresh."),
+                    "WsCardMeta",
+                )
+                lay.addWidget(empty_lbl)
+            else:
+                visible_inc = filter_sp_incursions(all_inc, self._sp_incursion_types)
+                hidden_cnt = max(0, len(all_inc) - len(visible_inc))
+                if not visible_inc:
+                    empty_lbl = self._make_wrapped_label(
+                        _t(
+                            lang,
+                            f"今日无符合筛选条件的侵袭任务（已隐藏 {hidden_cnt} 项）",
+                            f"No incursions match your filter ({hidden_cnt} hidden)",
+                        ),
+                        "WsCardMeta",
+                    )
+                    lay.addWidget(empty_lbl)
+                else:
+                    for inc in visible_inc:
+                        box = QFrame()
+                        box.setObjectName("WsBountyBox")
+                        box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+                        b_lay = QHBoxLayout(box)
+                        b_lay.setContentsMargins(8, 6, 8, 6)
+                        b_lay.setSpacing(6)
+
+                        mtype_disp = (
+                            localize_mission_type(inc.mission_type, lang)
+                            if inc.mission_type
+                            else _t(lang, "任务", "Mission")
+                        )
+                        b_lay.addWidget(self._make_badge(mtype_disp, "#7C3AED"))
+                        node_lbl = self._make_wrapped_label(
+                            localize_planet_node(inc.node, lang),
+                            "WsCardTitle",
+                        )
+                        b_lay.addWidget(node_lbl, stretch=1)
+                        b_lay.addWidget(
+                            self._make_badge(
+                                _t(lang, "+5 钢铁精华", "+5 Steel Essence"),
+                                "#B45309",
+                                "#FEF3C7",
+                            )
+                        )
+                        lay.addWidget(box)
+
+            if all_inc:
+                visible_cnt = len(filter_sp_incursions(all_inc, self._sp_incursion_types))
+                hidden_cnt = max(0, len(all_inc) - visible_cnt)
+                if hidden_cnt > 0 and visible_cnt > 0:
+                    foot = QHBoxLayout()
+                    foot.setSpacing(6)
+                    foot.addStretch(1)
+                    hid_lbl = QLabel(_t(lang, f"已隐藏 {hidden_cnt} 项", f"{hidden_cnt} hidden"))
+                    hid_lbl.setObjectName("WsCardMeta")
+                    foot.addWidget(hid_lbl)
+                    lay.addLayout(foot)
+            self._body_lay.addWidget(card)
+
+        sections_to_add.append(
+            (
+                False,
+                "sec_sp_incursions",
+                _t(lang, "⚔️ 钢铁之路每日侵袭", "⚔️ Steel Path Daily Incursions"),
+                _build_sp_incursions,
             )
         )
 
@@ -4816,8 +5081,8 @@ class WorldstateTabWidget(QWidget):
                             pending_lbl = QLabel(
                                 _t(
                                     lang,
-                                    "当前集团轮换倒计时已实时同步；具体赏金任务列表待上游数据源（oracle.browse.wf）上线后自动展示。",
-                                    "Rotation timer is synced live; detailed bounty list will appear automatically once oracle.browse.wf exposes it.",
+                                    "当前集团轮换倒计时已实时同步；具体赏金任务列表待上游开放后自动展示。",
+                                    "Rotation timer is synced live; detailed bounty list will appear automatically once available.",
                                 )
                             )
                             pending_lbl.setObjectName("WsCardMeta")

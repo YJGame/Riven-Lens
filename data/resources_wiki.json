@@ -1,0 +1,2074 @@
+[
+  {
+    "id": "argon_crystal",
+    "name_zh": "氩结晶",
+    "name_en": "Argon Crystal",
+    "aliases": ["氩", "氩晶体", "argon"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Argon_Crystal",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "虚空捕获/歼灭 — 全图砸罐子",
+        "location": "虚空 - Hepit（捕获）/ Ukko（捕获）/ Oxomoco（歼灭）",
+        "tips": "携带高范围 Xaku 或 Limbo 炸箱子，配合寻物雷达（盗贼大师/动物本能）与资源数量加成，重点扫荡隐藏房间内的氩结晶簇，单局 2–3 分钟可出 2–6 个。"
+      },
+      {
+        "rank": 2,
+        "title": "虚空生存 — 摸尸队定点刷怪",
+        "location": "虚空 - Mot（生存）/ Ani（生存）",
+        "tips": "使用 Nekros + Khora（贪夺穹顶）组队卡点刷怪，钢铁之路自带 +100% 资源掉落几率加成，适合顺带开核桃或刷久一点。"
+      },
+      {
+        "rank": 3,
+        "title": "虚空防御 — 顺带开遗物",
+        "location": "虚空 - Taranis（防御）/ Belenus（防御）",
+        "tips": "开虚空裂缝时顺手获取，注意氩结晶每日 UTC 0:00 会衰减一半，建议按需现刷现用。"
+      }
+    ]
+  },
+  {
+    "id": "orokin_cell",
+    "name_zh": "奥罗金电池",
+    "name_en": "Orokin Cell",
+    "aliases": ["电池", "金电池", "cell", "oc"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Orokin_Cell",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "谷神星暗黑地带生存 — 摸尸刷怪",
+        "location": "谷神星 - Gabii（生存）",
+        "tips": "钢铁之路下 +100% 掉落几率叠加暗黑地带 +35% 资源加成，带 Nekros / Khora / Hydroid + 野兽同伴（丰沛寻回），20 分钟可稳定产 15–30 个。"
+      },
+      {
+        "rank": 2,
+        "title": "火卫二刺杀 — 速刷三头 Boss",
+        "location": "火卫二 - Magnacidium（刺杀 Lephantis）",
+        "tips": "Lephantis 三个头与二阶段共有 4 次独立稀有资源掉落判定，配合 Titania 等高爆发战甲 2 分钟一局，单人效率极高。"
+      },
+      {
+        "rank": 3,
+        "title": "土星/谷神星歼灭或防御 — 砸电池簇与水经验",
+        "location": "土星 - Helene（防御）/ Telesto（歼灭）；谷神星 - Exta（刺杀）",
+        "tips": "土星 Helene 练级时顺带出电池；或用高范围 Xaku 速刷土星 Telesto 砸「奥罗金电池阵列」。"
+      }
+    ]
+  },
+  {
+    "id": "neural_sensors",
+    "name_zh": "神经传感器",
+    "name_en": "Neural Sensors",
+    "aliases": ["神传", "传感器", "neural"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Neural_Sensors",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "木星刺杀 — 速刷 Alad V",
+        "location": "木星 - Themisto（刺杀）",
+        "tips": "Alad V 拥有极高的神经传感器掉落率，用 Titania / Volt / Gauss 速通 1 分钟一局，单次稳定掉 1–2 个，受双倍加成影响。"
+      },
+      {
+        "rank": 2,
+        "title": "木星暗黑地带生存 — 摸尸挂机刷怪",
+        "location": "木星 - Cameria（生存）",
+        "tips": "暗黑地带自带资源掉落率加成，配合钢铁之路与 Nekros / Khora 刷怪，同时还能大量顺带获取六醇燃剂与合金板。"
+      },
+      {
+        "rank": 3,
+        "title": "木星捕获/破坏 — 砸神经传感器阵列",
+        "location": "木星 - Ananke（捕获）/ Io（防御）",
+        "tips": "用高范围 Limbo / Xaku 边跑图边炸容器，或在 Io 防御顺带刷奥席金属与中纪遗物。"
+      }
+    ]
+  },
+  {
+    "id": "neurodes",
+    "name_zh": "神经元",
+    "name_en": "Neurodes",
+    "aliases": ["神经", "neurode"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Neurodes",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "火卫二刺杀 — 速刷 Lephantis",
+        "location": "火卫二 - Magnacidium（刺杀）",
+        "tips": "Lephantis 四个阶段独立判定稀有掉落，同时高概率产出神经元与奥罗金电池，配合资源数量加成效率顶尖。"
+      },
+      {
+        "rank": 2,
+        "title": "月球生存 — 击杀 Sentient 与刷怪",
+        "location": "月球 - Tycho / Yuvarium / Circulus（生存）",
+        "tips": "月球出现的 Sentient 敌人高概率掉落神经元，结合生存节点（Yuvarium / Circulus）还可顺带刷月球凶魂浆质与赋能。"
+      },
+      {
+        "rank": 3,
+        "title": "地球/阋神星暗黑地带生存",
+        "location": "地球 - Tikal（挖掘）/ 阋神星 - Zabala（生存）",
+        "tips": "前期新手可在地球 Mariana 砸神经质块，中后期可在阋神星 Zabala 或火卫二 Terrorem 带 Nekros 摸尸获取。"
+      }
+    ]
+  },
+  {
+    "id": "tellurium",
+    "name_zh": "碲",
+    "name_en": "Tellurium",
+    "aliases": ["泰卢姆", "碲矿", "tellurium"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Tellurium",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "天王星水下生存 — 摸尸定点刷怪",
+        "location": "天王星 - Ophelia（生存）",
+        "tips": "Ophelia 为水下 Archwing 地图，陆地击杀的敌人同样会计入 Archwing 掉落池并产出碲。带 Nekros + Khora + 钢铁之路是全游最高效的刷法。"
+      },
+      {
+        "rank": 2,
+        "title": "航道星舰九重天任务 — 击杀登舰与太空怪",
+        "location": "地球 / 土星 / 面纱比邻星（任意航道星舰任务）",
+        "tips": "航道星舰任务中的敌人与部分空间站容器均可掉落碲，刷堕落全息密钥或赋能时顺带获取。"
+      },
+      {
+        "rank": 3,
+        "title": "Archwing 移动防御 — 集中清怪",
+        "location": "海王星 - Salacia（Archwing 移动防御）",
+        "tips": "刷 Archwing 武器经验时顺带产出碲，建议配合 Itzal 的 3 技能大范围吸取掉落物。"
+      }
+    ]
+  },
+  {
+    "id": "control_module",
+    "name_zh": "控制模块",
+    "name_en": "Control Module",
+    "aliases": ["控模", "模块"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Control_Module",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "虚空任意任务 — 顺带大量溢出",
+        "location": "虚空 - Mot（生存）/ Ani（生存）/ Ukko（捕获）",
+        "tips": "虚空所有节点均高概率掉落控制模块，刷氩结晶或开虚空遗物时极易大量产出，基本无需专门单刷。"
+      },
+      {
+        "rank": 2,
+        "title": "海王星刺杀 — 速刷鬣狗群",
+        "location": "海王星 - Psamathe（刺杀）",
+        "tips": "鬣狗群为多 Boss 机制，每次击杀独立判定掉落，前期缺控制模块时速刷效率很高。"
+      },
+      {
+        "rank": 3,
+        "title": "欧罗巴暗黑地带生存",
+        "location": "欧罗巴 - Cholistan（挖掘）/ Larzac（防御）",
+        "tips": "欧罗巴和海王星节点均有稳定产出，带资源数量加成一局即可满足全部制造需求。"
+      }
+    ]
+  },
+  {
+    "id": "gallium",
+    "name_zh": "镓",
+    "name_en": "Gallium",
+    "aliases": ["镓矿"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Gallium",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "火星刺杀 — 速刷中尉 Lech Kril",
+        "location": "火星 - War（刺杀）",
+        "tips": "火星地图结构简单、Boss 掉落稀有资源几率高，速通顺带砸沿途的镓沉积矿即可快速攒够。"
+      },
+      {
+        "rank": 2,
+        "title": "天王星水下生存 — 刷碲顺带获取",
+        "location": "天王星 - Ophelia（生存）",
+        "tips": "Ophelia 刷碲、聚合物束与生物质时会大量顺带产出镓，配合 Nekros / Khora 钢铁之路效率极佳。"
+      },
+      {
+        "rank": 3,
+        "title": "火星中断/防御",
+        "location": "火星 - Olympus（中断）/ Wahiba（生存）",
+        "tips": "在火星刷中纪遗物（Olympus）或暗黑地带生存（Wahiba）时稳定掉落，可顺便完成氏族制造需求。"
+      }
+    ]
+  },
+  {
+    "id": "morphics",
+    "name_zh": "非晶态合金",
+    "name_en": "Morphics",
+    "aliases": ["非晶", "非晶合金"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Morphics",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "火星刺杀/生存 — 砸非晶稳定器",
+        "location": "火星 - War（刺杀）/ Wahiba（生存）",
+        "tips": "火星同时掉落非晶态合金与镓，携带高范围 Xaku 砸箱子或带 Nekros 打暗黑地带生存（Wahiba）产出极快。"
+      },
+      {
+        "rank": 2,
+        "title": "冥王星暗黑地带挖掘/生存",
+        "location": "冥王星 - Hieracon（挖掘）/ Palus（生存）",
+        "tips": "在 Hieracon 刷永冻晶矿与遗物时顺带大量产出，配合钢铁之路与资源加成轻松溢出。"
+      },
+      {
+        "rank": 3,
+        "title": "水星/火卫一速刷",
+        "location": "水星 - Tolstoj（刺杀）/ 火卫一 - Iliad（刺杀）",
+        "tips": "前期新手开图阶段即可在水星和火卫一刺杀 Boss 快速获取。"
+      }
+    ]
+  },
+  {
+    "id": "forma",
+    "name_zh": "Forma",
+    "name_en": "Forma",
+    "aliases": ["塑形块", "福马", "光头", "蓝图"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Forma",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "虚空裂缝开核桃 — 稳定获取 Forma 蓝图",
+        "location": "任意虚空裂缝（优先捕获/歼灭速刷或全能裂缝）",
+        "tips": "大量普通遗物的铜/银奖池包含 Forma 蓝图（部分银档一次给 2 张），每天在铸造厂保持 1 个 23 小时不间断制造。"
+      },
+      {
+        "rank": 2,
+        "title": "瘟疫之星活动 — 无限兑换成品 Forma",
+        "location": "地球 - 希图斯（限时活动：瘟疫之星）",
+        "tips": "活动开放期间用行动声望直接兑换已制造好的成品 Forma，无每日上限，是全游最强的成品 Forma 来源。"
+      },
+      {
+        "rank": 3,
+        "title": "月球音乐密室 / 1999 日历与商城 3 连包",
+        "location": "月球 - 任意任务音乐密室 / 商城（35 白金 3 个）",
+        "tips": "月球音乐密室有几率直接掉成品 Forma；急需成品时，游戏内商城 35 白金购买 3 连包性价比远高于加速制造。"
+      }
+    ]
+  },
+  {
+    "id": "endo",
+    "name_zh": "内融核心",
+    "name_en": "Endo",
+    "aliases": ["内融", "狗粮", "阿耶檀识"],
+    "category": "稀有掉落",
+    "wiki_url": "https://wiki.warframe.com/w/Endo",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "赛德娜钢铁竞技场 — 四人速刷（全游最快）",
+        "location": "赛德娜 - Yam / Vodyanoi（钢铁之路竞技场）",
+        "tips": "标准 4 人配队（Khora + Nekros + Nidus + 增伤/掉落辅助）配合 Mod 掉落几率加成，2 分钟一局可产 3,000–4,500 内融核心。"
+      },
+      {
+        "rank": 2,
+        "title": "仲裁任务 — 稳定挂机与阿耶檀识塑像",
+        "location": "星图右上角「仲裁」（任意轮换，优先防御/中断/拦截）",
+        "tips": "每轮次奖励大量 900–2,000 内融核心或完整阿耶檀识塑像，同时产出可兑换赤毒与镀层 Mod 的生息精华。"
+      },
+      {
+        "rank": 3,
+        "title": "扎里曼/解剖圣所/1999 高级赏金 + 拆多余 Mod",
+        "location": "羽化之穹 / 解剖圣所 / 霍瓦尼亚高级赏金",
+        "tips": "5 级赏金单次奖励高达 3,000–4,000 内融核心；定期在 Mod 控制台分解重复 Mod 与航道星舰多余部件也能快速变现。"
+      }
+    ]
+  },
+  {
+    "id": "ferrite",
+    "name_zh": "铁氧体",
+    "name_en": "Ferrite",
+    "aliases": ["铁", "氧体"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Ferrite",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "地球/水星生存 — 摸尸刷怪",
+        "location": "水星 - Apollodorus（生存）/ 虚空 - Ani（生存）",
+        "tips": "铁氧体为水星、地球、海王星与虚空的基础掉落，带 Nekros / Khora 在钢铁之路虚空生存或水星生存可顺带刷大量铁氧体。"
+      },
+      {
+        "rank": 2,
+        "title": "海王星防御/中断 — 刷钱或刷遗物顺带",
+        "location": "海王星 - Proteus（防御）/ Laomedeia（中断）",
+        "tips": "海王星全图掉落铁氧体，日常清任务与开裂缝时即可快速积累上万。"
+      },
+      {
+        "rank": 3,
+        "title": "地球挖掘/捕获 — 速刷容器",
+        "location": "地球 - Everest（挖掘）/ Mantle（捕获）",
+        "tips": "新手期刷永冻晶矿或地球遗物时顺带大量获取，配合采集器部署在水星/地球可挂机补给。"
+      }
+    ]
+  },
+  {
+    "id": "alloy_plate",
+    "name_zh": "合金板",
+    "name_en": "Alloy Plate",
+    "aliases": ["合金"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Alloy_Plate",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "谷神星暗黑地带生存 — 刷电池顺带大量产出",
+        "location": "谷神星 - Gabii（生存）",
+        "tips": "在钢铁之路 Gabii 刷奥罗金电池时，合金板是最主要的基础掉落，20 分钟轻松获取数万。"
+      },
+      {
+        "rank": 2,
+        "title": "虚空生存 — 刷氩结晶顺带",
+        "location": "虚空 - Mot（生存）/ Ani（生存）",
+        "tips": "虚空节点基础掉落池包含合金板，配合 Khora / Nekros 刷怪效率极高。"
+      },
+      {
+        "rank": 3,
+        "title": "赛德娜防御 — Hydron 练级顺带",
+        "location": "赛德娜 - Hydron（防御）",
+        "tips": "赛德娜与木星均大量掉落合金板，日常水武器经验或刷神经传感器时自然溢出。"
+      }
+    ]
+  },
+  {
+    "id": "salvage",
+    "name_zh": "回收金属",
+    "name_en": "Salvage",
+    "aliases": ["废铁", "回收"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Salvage",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "木星暗黑地带生存 — 摸尸刷怪",
+        "location": "木星 - Cameria（生存）",
+        "tips": "Cameria 拥有暗黑地带资源加成，配合钢铁之路与 Nekros / Khora 刷怪，20 分钟可产出数万回收金属并顺带出神经传感器。"
+      },
+      {
+        "rank": 2,
+        "title": "火星暗黑地带生存",
+        "location": "火星 - Wahiba（生存）",
+        "tips": "前期即可进入，Infested 敌人密集且血量低，带摸尸战甲快速清怪收益很高。"
+      },
+      {
+        "rank": 3,
+        "title": "赛德娜暗黑地带生存",
+        "location": "赛德娜 - Amarna（生存）",
+        "tips": "高等级 Infested 刷怪点，敌人刷新密集，适合同时获取回收金属、合金板与红化结晶。"
+      }
+    ]
+  },
+  {
+    "id": "nano_spores",
+    "name_zh": "纳米孢子",
+    "name_en": "Nano Spores",
+    "aliases": ["孢子", "纳米"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Nano_Spores",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "阋神星暗黑地带生存 — 摸尸挂机",
+        "location": "阋神星 - Zabala（生存）/ Akkad（防御）",
+        "tips": "阋神星 Infested 密集且纳米孢子为常见掉落，钢铁之路配合 Nekros + Khora 20 分钟可刷 30,000+。"
+      },
+      {
+        "rank": 2,
+        "title": "火卫二生存 — 刷生物质与电池顺带",
+        "location": "火卫二 - Terrorem（生存）",
+        "tips": "火卫二所有常规任务均大量掉落纳米孢子，同时还能产出奥罗金电池、生物质与样本突变原。"
+      },
+      {
+        "rank": 3,
+        "title": "土星防御 — Helene 练级顺带",
+        "location": "土星 - Helene（防御）/ Piscinas（生存）",
+        "tips": "土星 Piscinas 暗黑地带生存同样是经典纳米孢子与生物质双刷点。"
+      }
+    ]
+  },
+  {
+    "id": "plastids",
+    "name_zh": "生物质",
+    "name_en": "Plastids",
+    "aliases": ["塑料", "生物"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Plastids",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "土星暗黑地带生存 — 摸尸刷怪",
+        "location": "土星 - Piscinas（生存）",
+        "tips": "暗黑地带高额资源加成叠加钢铁之路，带 Nekros + Khora 卡点清 Infested，同时顺带产奥罗金电池与纳米孢子。"
+      },
+      {
+        "rank": 2,
+        "title": "天王星水下生存 — 刷碲与聚合物束一举三得",
+        "location": "天王星 - Ophelia（生存）",
+        "tips": "天王星同时产出生物质、聚合物束与碲，钢铁之路摸尸队综合性价比全游最高。"
+      },
+      {
+        "rank": 3,
+        "title": "火卫一/阋神星暗黑地带生存",
+        "location": "火卫一 - Zeugma（生存）/ 阋神星 - Zabala（生存）",
+        "tips": "前期急需生物质可在火卫一 Zeugma 刷取，后期阋神星或魔胎之境打破生物质囊也很快。"
+      }
+    ]
+  },
+  {
+    "id": "polymer_bundle",
+    "name_zh": "聚合物束",
+    "name_en": "Polymer Bundle",
+    "aliases": ["聚合物", "井盖材料"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Polymer_Bundle",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "天王星暗黑地带生存 — 经典聚合物刷点",
+        "location": "天王星 - Assur（生存）/ Ophelia（生存）",
+        "tips": "Assur 为暗黑地带高加成 Infested 生存，Ophelia 则能兼顾刷碲；配合钢铁之路 + Nekros + Khora 效率极高。"
+      },
+      {
+        "rank": 2,
+        "title": "金星生存/防御 — 新手快速获取",
+        "location": "金星 - Malva（生存）/ Romula（防御）",
+        "tips": "金星暗黑地带生存（Malva）难度低、刷怪快，适合前期制作能量井盖与基础战甲部件。"
+      },
+      {
+        "rank": 3,
+        "title": "水星生存 — Apollodorus",
+        "location": "水星 - Apollodorus（生存）",
+        "tips": "水星同时产出铁氧体与聚合物束，适合前期开图阶段顺带囤积。"
+      }
+    ]
+  },
+  {
+    "id": "circuits",
+    "name_zh": "电路",
+    "name_en": "Circuits",
+    "aliases": ["电路板"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Circuits",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "谷神星暗黑地带生存 — 刷电池顺带溢出",
+        "location": "谷神星 - Gabii（生存）",
+        "tips": "谷神星电路为常见掉落，在 Gabii 钢铁之路摸尸刷电池时可顺带刷出上万电路。"
+      },
+      {
+        "rank": 2,
+        "title": "金星生存/防御",
+        "location": "金星 - Malva（生存）/ Kiliken（挖掘）",
+        "tips": "金星同时产出电路与聚合物束，新手期打 Malva 或 Kiliken 即可快速补齐。"
+      },
+      {
+        "rank": 3,
+        "title": "赤毒要塞生存 — Taveuni",
+        "location": "赤毒要塞 - Taveuni（赤毒生存）",
+        "tips": "在 Taveuni 刷赤毒或全能裂缝时，电路为副产品持续稳定产出。"
+      }
+    ]
+  },
+  {
+    "id": "rubedo",
+    "name_zh": "红化结晶",
+    "name_en": "Rubedo",
+    "aliases": ["红晶", "红化"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Rubedo",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "火卫一暗黑地带生存 — 摸尸刷怪",
+        "location": "火卫一 - Zeugma（生存）",
+        "tips": "暗黑地带资源加成配合 Nekros / Khora，同时还能产出大量生物质。"
+      },
+      {
+        "rank": 2,
+        "title": "虚空生存 — 刷氩结晶顺带",
+        "location": "虚空 - Mot（生存）/ Ani（生存）",
+        "tips": "虚空掉落池包含红化结晶，钢铁之路摸尸队 20 分钟即可产出数千。"
+      },
+      {
+        "rank": 3,
+        "title": "冥王星/赛德娜生存与挖掘",
+        "location": "冥王星 - Hieracon（挖掘）/ 赛德娜 - Amarna（生存）",
+        "tips": "地球、欧罗巴、冥王星、赛德娜均掉落红化结晶，刷永冻晶矿或开核桃时即可顺带积累。"
+      }
+    ]
+  },
+  {
+    "id": "cryotic",
+    "name_zh": "永冻晶矿",
+    "name_en": "Cryotic",
+    "aliases": ["哭泣岩", "冰矿", "挖掘矿", "cryotic"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Cryotic",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "挖掘裂缝 — 双开挖掘机同步刷核桃",
+        "location": "冥王星 - Hieracon / 地球 - Everest / 金星 - Kiliken（优先选虚空裂缝挖掘）",
+        "tips": "每台完成的挖掘机固定给 100 永冻晶矿（受资源数量加成翻倍至 200）。组队双开或三开挖掘机并用 Frost / Limbo / Khora 保护，效率最高。"
+      },
+      {
+        "rank": 2,
+        "title": "双衍王境无尽回廊 — 顺带完成挖掘轮次",
+        "location": "双衍王境 - 无尽回廊（普通/钢铁）",
+        "tips": "回廊中的挖掘阶段每台固定提供 100 永冻晶矿，刷灵化之源时可顺带稳定积累。"
+      },
+      {
+        "rank": 3,
+        "title": "仲裁挖掘 — 兼顾生息精华与内融核心",
+        "location": "星图「仲裁」挖掘轮换",
+        "tips": "仲裁挖掘节奏快且奖励丰厚，适合同时刷永冻晶矿（做冰锤等武器）与内融核心。"
+      }
+    ]
+  },
+  {
+    "id": "oxium",
+    "name_zh": "奥席金属",
+    "name_en": "Oxium",
+    "aliases": ["奥西姆合金", "奥西姆", "奥席", "oxium"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Oxium",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "木星防御 — 经典奥席鱼鹰刷点",
+        "location": "木星 - Io（防御）",
+        "tips": "Io 地形开阔且刷新大量奥席鱼鹰，切记在鱼鹰自爆前击杀才会掉落（每只 7–12 个）。带 Nekros / Khora + 加速 Nova 效率极高。"
+      },
+      {
+        "rank": 2,
+        "title": "海王星防御/捕获 — 钢铁之路摸尸",
+        "location": "海王星 - Galatea（捕获倒地刷怪）/ Proteus（防御）",
+        "tips": "Corpus 飞船地图高波次持续刷新奥席鱼鹰，配合钢铁之路与资源数量加成 15 分钟可刷 1,500–3,000。"
+      },
+      {
+        "rank": 3,
+        "title": "金星/福尔图娜赏金与 Corpus 破坏",
+        "location": "奥布山谷赏金 / 冥王星 - Outer Terminus（防御）",
+        "tips": "福尔图娜部分赏金奖励直接包含 200–300 奥席金属，也可在刷 Corpus 裂缝时顺带击杀奥席鱼鹰。"
+      }
+    ]
+  },
+  {
+    "id": "hexenon",
+    "name_zh": "六醇燃剂",
+    "name_en": "Hexenon",
+    "aliases": ["六醇", "燃剂"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Hexenon",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "木星暗黑地带生存 — 钢铁摸尸",
+        "location": "木星 - Cameria（生存）",
+        "tips": "六醇燃剂为木星专属材料，在 Cameria 钢铁之路配合 Nekros + Khora + 野兽同伴（丰沛寻回）刷怪，20 分钟可稳定产 400–800 个。"
+      },
+      {
+        "rank": 2,
+        "title": "木星中断 — 高密度清怪",
+        "location": "木星 - Ganymede（中断）",
+        "tips": "合并体与爆破使密集刷新，刷高斯部件或中纪/后纪遗物时可顺带大量获取六醇燃剂。"
+      },
+      {
+        "rank": 3,
+        "title": "木星部署采集器 — 离线稳定补给",
+        "location": "星图 - 木星（泰坦/精粹采集器）",
+        "tips": "若不急用，通过 Warframe 伴侣 App 或星图在木星长期部署精粹采集器，每次可稳定回收数十个。"
+      }
+    ]
+  },
+  {
+    "id": "mutagen_sample",
+    "name_zh": "样本突变原",
+    "name_en": "Mutagen Sample",
+    "aliases": ["突变原样本", "异融样本", "血肢材料"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Mutagen_Sample",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "火卫二生存 — 钢铁之路摸尸队（唯一推荐主力点）",
+        "location": "火卫二 - Terrorem（生存）",
+        "tips": "火卫二（原遗迹）的样本突变原掉落率远高于阋神星！钢铁之路配合 Nekros + Khora + 加速 Nova + 资源掉落/数量双加成，30 分钟可出 200–400 个。"
+      },
+      {
+        "rank": 2,
+        "title": "火卫二防御 — 加速速刷",
+        "location": "火卫二 - Hyf（防御）",
+        "tips": "火卫二防御波次节奏紧凑，适合 4 人小队快速刷样本突变原凑氏族血肢研究。"
+      },
+      {
+        "rank": 3,
+        "title": "魔胎之境隔离库 — 顺带刷取",
+        "location": "火卫二 - 魔胎之境（隔离库赏金）",
+        "tips": "隔离库内的 Infested 敌人也会掉落样本突变原，刷殁世机甲部件与闪烁体时可顺带积累。"
+      }
+    ]
+  },
+  {
+    "id": "fieldron_sample",
+    "name_zh": "电磁力场装置样本",
+    "name_en": "Fieldron Sample",
+    "aliases": ["电磁样本", "力场样本", "电磁力场"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Fieldron_Sample",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "入侵任务 — 直接拿成品电磁力场装置",
+        "location": "星图「入侵」（支持 Corpus 阵营）",
+        "tips": "若目标是制造氏族武器，直接打 Corpus 入侵每次可白嫖 3 个成品电磁力场装置，省去大量样本与 12 小时制造时间。"
+      },
+      {
+        "rank": 2,
+        "title": "金星/木星/海王星生存 — 摸尸刷样本",
+        "location": "金星 - Malva（生存）/ 木星 - Cameria（生存）",
+        "tips": "所有 Corpus 占领星球（金星、火星、木星、欧罗巴、海王星、冥王星）均有掉落，日常刷怪即可轻松溢出。"
+      },
+      {
+        "rank": 3,
+        "title": "奥布山谷赏金 — 直接掉成品",
+        "location": "金星 - 福尔图娜（赏金轮换）",
+        "tips": "福尔图娜赏金特定轮换可直接产出成品电磁力场装置。"
+      }
+    ]
+  },
+  {
+    "id": "detonite_ampule",
+    "name_zh": "爆燃安瓿",
+    "name_en": "Detonite Ampule",
+    "aliases": ["爆燃样本", "爆燃喷射器"],
+    "category": "星图基础",
+    "wiki_url": "https://wiki.warframe.com/w/Detonite_Ampule",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "入侵任务 — 直接拿成品爆燃喷射器",
+        "location": "星图「入侵」（支持 Grineer 阵营）",
+        "tips": "打 3 局 Grineer 入侵直接获得 3 个成品爆燃喷射器，比用样本合成性价比高得多。"
+      },
+      {
+        "rank": 2,
+        "title": "谷神星/土星/天王星生存 — 刷怪顺带",
+        "location": "谷神星 - Gabii（生存）/ 土星 - Piscinas（生存）",
+        "tips": "Grineer 占领星球（水星、地球、谷神星、土星、天王星、赛德娜、赤毒要塞）均稳定产出。"
+      },
+      {
+        "rank": 3,
+        "title": "夜灵平野赏金 — 直接掉成品",
+        "location": "地球 - 希图斯（赏金轮换）",
+        "tips": "希图斯部分赏金轮换直接奖励成品爆燃喷射器，刷声望时可一并获取。"
+      }
+    ]
+  },
+  {
+    "id": "cetus_wisp",
+    "name_zh": "希图斯幽魂",
+    "name_en": "Cetus Wisp",
+    "aliases": ["幽魂", "夜灵幽魂", "wisp"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Cetus_Wisp",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "夜灵平野夜晚 — Archwing 沿湖高速巡航",
+        "location": "地球 - 夜灵平野（夜晚刷新数量翻倍）",
+        "tips": "装满寻物雷达（盗贼大师 + 战利品探测器 + 动物本能）骑 Itzal 沿中央大湖、盖拉湖与河流低空飞行，看到水边光点直接贴近吸取；每次进出希图斯大门约 2–3 分钟可收 5–8 个。"
+      },
+      {
+        "rank": 2,
+        "title": "夜羽声望直接兑换 — 最省心",
+        "location": "地球 - 希图斯（夜羽 Onkko）",
+        "tips": "夜羽 5 级声望后可直接用 2,000 声望兑换 1 个希图斯幽魂，刷完三傻后多余的夜灵核心换声望买幽魂最轻松。"
+      },
+      {
+        "rank": 3,
+        "title": "希图斯 5 级赏金",
+        "location": "地球 - 希图斯（Konzu 赏金）",
+        "tips": "5 级赏金与尸鬼净化赏金池中均包含希图斯幽魂（一次 2 个），适合顺带刷阿耶精华。"
+      }
+    ]
+  },
+  {
+    "id": "breath_of_the_eidolon",
+    "name_zh": "夜灵之息",
+    "name_en": "Breath of the Eidolon",
+    "aliases": ["夜灵息", "气息"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Breath_of_the_Eidolon",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "希图斯 5 级赏金 — 唯一主力来源",
+        "location": "地球 - 希图斯（Konzu 5 级赏金：40–60 级）",
+        "tips": "夜灵之息仅从赏金产出，5 级赏金常见/非常见池每次稳定奖励 5 个，配合 Mesa / Volt 快速清阶段效率最高。"
+      },
+      {
+        "rank": 2,
+        "title": "钢铁之路希图斯赏金",
+        "location": "地球 - 希图斯（钢铁之路赏金）",
+        "tips": "同享 5 级赏金奖励池，顺带额外获取阿耶精华与大量希图斯声望。"
+      },
+      {
+        "rank": 3,
+        "title": "尸鬼净化限时赏金",
+        "location": "地球 - 希图斯（尸鬼净化活动赏金）",
+        "tips": "尸鬼净化开放时高阶赏金同样包含夜灵之息，节奏比常规赏金更短。"
+      }
+    ]
+  },
+  {
+    "id": "eidolon_gems",
+    "name_zh": "夜灵平野矿石与宝石",
+    "name_en": "Plains of Eidolon Gems & Ores",
+    "aliases": ["炎晶", "绯红石", "灵息石", "心智晶核", "pyrol", "crimzian", "nyth", "sentirum"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Mining",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "阳点等离子钻头 — 洞穴集中挖矿",
+        "location": "地球 - 夜灵平野（双角岩/中央湖东北大洞穴）",
+        "tips": "务必先去福尔图娜买「阳点等离子钻头」并安装静音零件，洞穴内矿脉极密：红脉出炎晶/铁矿，蓝脉出绯红石/灵息石/心智晶核。"
+      },
+      {
+        "rank": 2,
+        "title": "击杀巨牙重击者 — 免挖矿白嫖全套成品/矿石",
+        "location": "地球 - 夜灵平野（白天巡逻的巨牙重击者 / 巨牙重击者朵玛）",
+        "tips": "重击者被击杀后必定掉落大量平野矿石、宝石与鱼类部件，配合 Nekros 摸尸与资源数量加成比手挖更爽。"
+      },
+      {
+        "rank": 3,
+        "title": "老者 Suumbaat 蓝图精炼与玩家交易",
+        "location": "地球 - 希图斯（老者 Suumbaat）",
+        "tips": "灵息石与心智晶核的精炼宝石支持玩家间直接交易（WM 可买），急做赋能时可直接收成品省时间。"
+      }
+    ]
+  },
+  {
+    "id": "toroids",
+    "name_zh": "环型装置",
+    "name_en": "Toroids",
+    "aliases": ["维加", "卡尔达", "索拉", "圣油", "拉祖莱", "toroid", "大蜘蛛"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Toroid",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "三大定点刷怪 — 维加 / 卡尔达 / 索拉环型装置",
+        "location": "金星 - 奥布山谷：航天港（维加）/ 精炼实验室（卡尔达）/ 利益神殿（索拉）",
+        "tips": "进入对应室内区域保持 4 级通缉警报（不要打掉警报信标），用 Nekros + Khora + 资源双倍加成，15 分钟可出 20–40 个。"
+      },
+      {
+        "rank": 2,
+        "title": "速刷利润收割者（大蜘蛛） — 圣油环型装置",
+        "location": "金星 - 福尔图娜密室（利润收割者第 4 阶段）",
+        "tips": "每次击杀必掉 1 个圣油环型装置（6,000 索拉里斯之声声望，受资源数量加成翻倍），同时顺带刷大量现金（Chroma 4 技能可翻倍现金）。"
+      },
+      {
+        "rank": 3,
+        "title": "击杀剥削者圆蛛 — 拉祖莱环型装置",
+        "location": "金星 - 奥布山谷（12 号甲板，需消耗稀释的热美亚）",
+        "tips": "每次击杀必掉 1 个拉祖莱环型装置（12,000 声望，受双倍加成）及大量奥布山谷稀有矿石与鱼类零件。"
+      }
+    ]
+  },
+  {
+    "id": "debt_bonds",
+    "name_zh": "债务债券",
+    "name_en": "Debt-Bonds",
+    "aliases": ["家族债务债券", "进阶债务债券", "医疗债务债券", "庇护债务债券", "培训债务债券", "债券", "debt bond"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Debt-Bond",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "福尔图娜 Ticker 商店 — 现金与基础材料直购",
+        "location": "金星 - 福尔图娜（Ticker）",
+        "tips": "每隔几小时刷新一批债务套餐，优先买光培训/庇护/医疗债券；高阶债券刷出时立刻入手，是最轻松的途径。"
+      },
+      {
+        "rank": 2,
+        "title": "索拉里斯赏金 — 只刷第 1 阶段反复重置",
+        "location": "金星 - 福尔图娜（Eudico 对应等级赏金）",
+        "tips": "各阶债务债券在对应等级赏金的第 1 阶段掉率最高（20%–25%），若只缺某一种债券，打完第 1 阶段拿奖后立刻回电梯重接最快。"
+      },
+      {
+        "rank": 3,
+        "title": "利润收割者第 4 阶段 — 必掉多张高阶债券",
+        "location": "金星 - 福尔图娜密室（利润收割者第 4 阶段）",
+        "tips": "解锁大蜘蛛后，每局固定产出医疗、进阶与家族债务债券，刷现金顺带解决所有债券需求。"
+      }
+    ]
+  },
+  {
+    "id": "atmo_gyromag_repeller",
+    "name_zh": "大气 / 陀螺磁抵 / 斥极系统",
+    "name_en": "Atmo, Gyromag & Repeller Systems",
+    "aliases": ["大气系统", "陀螺磁抵系统", "斥极系统", "大蜘蛛二阶段"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Atmo_Systems",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "利润收割者第 2 阶段 — 1 分钟极速刷本",
+        "location": "金星 - 福尔图娜密室（利润收割者第 2 阶段）",
+        "tips": "任务仅需击杀精炼实验室的 3 名指挥官与 1 只大使后拾取数据块返回，熟练后 1–2 分钟一局，是三种系统最快获取途径。"
+      },
+      {
+        "rank": 2,
+        "title": "Little Duck 声望商店直接兑换",
+        "location": "金星 - 福尔图娜密室（Little Duck）",
+        "tips": "索拉里斯之声达到对应等级后可直接用声望购买三种系统，脸黑刷不到大气系统时可直接换。"
+      },
+      {
+        "rank": 3,
+        "title": "利润收割者第 1 / 3 阶段",
+        "location": "金星 - 福尔图娜密室（利润收割者赏金）",
+        "tips": "同享三种系统掉落池，但耗时明显长于第 2 阶段，仅建议首次开锁时顺带获取。"
+      }
+    ]
+  },
+  {
+    "id": "diluted_thermia",
+    "name_zh": "稀释的热美亚",
+    "name_en": "Diluted Thermia",
+    "aliases": ["热美亚", "热美亚裂缝"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Diluted_Thermia",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "热美亚裂缝活动 — 单罐填满 4 处裂缝",
+        "location": "金星 - 奥布山谷（热美亚裂缝周期活动期间）",
+        "tips": "在利益神殿外围击杀剥削者周围的冷却蛛型机拾取冷却剂罐，同一罐子连续封堵 4 处裂缝可一次产出 1 份稀释的热美亚（外加额外积分）。"
+      },
+      {
+        "rank": 2,
+        "title": "四人协作 — 一次塞入 4 罐极速充能",
+        "location": "金星 - 奥布山谷（热美亚裂缝）",
+        "tips": "一处裂缝直接连续投入 4 个冷却剂罐可瞬间触发满进度快速封口（注意难度上升并带好保护战甲如 Frost / Amesha）。"
+      },
+      {
+        "rank": 3,
+        "title": "组队共享消耗 — 刷剥削者省热美亚",
+        "location": "金星 - 奥布山谷（12 号甲板）",
+        "tips": "打剥削者圆蛛时，全队仅需 1 人消耗 1 份稀释的热美亚即可开启，4 人轮流开可大幅减少刷取次数。"
+      }
+    ]
+  },
+  {
+    "id": "scintillant",
+    "name_zh": "闪烁体",
+    "name_en": "Scintillant",
+    "aliases": ["闪烁"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Scintillant",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "隔离库内漂浮拾取 — 顺带刷殁世机甲",
+        "location": "火卫二 - 魔胎之境（隔离库赏金 1–3 阶）",
+        "tips": "打开隔离库密室后抬头寻找发出嗡嗡声的金色漂浮球（闪烁体），用指挥官虚空弹射或跳起触碰即可拾取，受资源数量加成影响。"
+      },
+      {
+        "rank": 2,
+        "title": "击杀隔离库守卫殁世机甲",
+        "location": "火卫二 - 魔胎之境（隔离库赏金）",
+        "tips": "隔离库内的敌方殁世机甲死亡时有几率直接掉落闪烁体，可被 Nekros 亵渎额外摸出。"
+      },
+      {
+        "rank": 3,
+        "title": "母亲 2 级常规赏金 — 快速反复刷阶段",
+        "location": "火卫二 - 殁世幽都（母亲 2 级赏金：15–25 级）",
+        "tips": "2 级常规赏金常见池含闪烁体，不想打隔离库时可单刷第 1–2 阶段快速获取。"
+      }
+    ]
+  },
+  {
+    "id": "thaumica",
+    "name_zh": "萨莫感染石",
+    "name_en": "Thaumica",
+    "aliases": ["萨莫", "魔胎矿"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Thaumica",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "安魂方尖碑 — 指挥官触发后击杀刷材料（最快）",
+        "location": "火卫二 - 魔胎之境（地表安魂方尖碑）",
+        "tips": "用指挥官增幅器射击激活方尖碑，按对应符文条件击杀周围敌人会直接喷出大量稀有矿石（含萨莫感染石）与鱼类材料，无需手挖。"
+      },
+      {
+        "rank": 2,
+        "title": "隔离库密室 — 砸箱子与洞穴黄矿脉",
+        "location": "火卫二 - 魔胎之境（隔离库与地下洞穴）",
+        "tips": "隔离库开启后的奖励箱子与洞穴内黄色矿脉均高概率出萨莫感染石，使用阳点等离子钻头挖黄脉时尽量命中奖励区。"
+      },
+      {
+        "rank": 3,
+        "title": "火卫二洞穴黄脉巡回挖矿",
+        "location": "火卫二 - 魔胎之境（瑟瑞格拉斯与东南洞穴群）",
+        "tips": "携带资源数量与掉落几率加成，专注挖掘黄色矿点（蓝色出宝石，黄色出金属矿石）。"
+      }
+    ]
+  },
+  {
+    "id": "namalon",
+    "name_zh": "纳莫原石",
+    "name_en": "Namalon",
+    "aliases": ["纳莫", "纳莫矿"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Namalon",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "魔胎之境地表与洞穴 — 挖黄色矿脉",
+        "location": "火卫二 - 魔胎之境（全图洞穴与峡谷岩壁）",
+        "tips": "使用阳点等离子钻头专注挖掘黄色矿脉，纳莫原石为非常见矿石，带资源数量加成 10 分钟可挖上百个。"
+      },
+      {
+        "rank": 2,
+        "title": "隔离库奖励密室 — 砸资源箱",
+        "location": "火卫二 - 魔胎之境（1–3 阶隔离库密室）",
+        "tips": "开启密室后打碎全部发光容器，会一次性掉落大量魔胎之境矿石与宝石。"
+      },
+      {
+        "rank": 3,
+        "title": "安魂方尖碑 — 刷怪掉落",
+        "location": "火卫二 - 魔胎之境（安魂方尖碑）",
+        "tips": "完成方尖碑挑战时高概率直接爆出纳莫原石，可与萨莫感染石一起囤积。"
+      }
+    ]
+  },
+  {
+    "id": "seriglass_shard",
+    "name_zh": "玻璃窗碎片",
+    "name_en": "Seriglass Shard",
+    "aliases": ["玻璃碎片", "奶奶碎片"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Seriglass_Shard",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "祖母商店兑换 — 唯一直接来源",
+        "location": "火卫二 - 殁世幽都（祖母）",
+        "tips": "需英择谛声望达到 5 级，用 20 个祖母石印兑换 1 个玻璃窗碎片。平时多逛祖母「修补家族」用多余的母亲/女儿/父亲/儿子石印换祖母石印。"
+      },
+      {
+        "rank": 2,
+        "title": "速刷母亲石印批量换祖母石印",
+        "location": "火卫二 - 殁世幽都（母亲 5 级 / 钢铁赏金）",
+        "tips": "单次 5 级/钢铁赏金可给 140+ 母亲石印，配合抓动物换儿子石印、交废料换父亲石印，最快凑齐 20 祖母石印。"
+      },
+      {
+        "rank": 3,
+        "title": "隔离库全通 — 综合攒全家族石印",
+        "location": "火卫二 - 魔胎之境（1–3 阶隔离库连刷）",
+        "tips": "隔离库掉的矿石/鱼料直接交奥塔克、女儿和父亲换石印，再统一去祖母处兑换祖母石印。"
+      }
+    ]
+  },
+  {
+    "id": "vome_fass_residue",
+    "name_zh": "Vome 与 Fass 残留物",
+    "name_en": "Vome & Fass Residue",
+    "aliases": ["残留物", "蠕虫残留", "vome", "fass"],
+    "category": "开放世界",
+    "wiki_url": "https://wiki.warframe.com/w/Vome_Residue",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "魔胎之境巡航 — 收集大蠕虫残骸光点",
+        "location": "火卫二 - 魔胎之境（Fass 周期捡 Vome 残留物，Vome 周期捡 Fass 残留物）",
+        "tips": "骑 Archwing 沿空旷地面寻找大型蓝/橙色发光孢子团，靠近按互动或直接飞过破坏收集（受资源数量加成影响）。"
+      },
+      {
+        "rank": 2,
+        "title": "切换大门刷新 — 2 分钟一轮",
+        "location": "火卫二 - 殁世幽都大门往返",
+        "tips": "进图绕大圈捡完地面残留物后立刻回殁世幽都结算再出图，比漫无目的乱找快得多。"
+      },
+      {
+        "rank": 3,
+        "title": "配合钓鱼与抓动物同时收集",
+        "location": "火卫二 - 魔胎之境（外分泌液湖泊周边）",
+        "tips": "残留物是魔胎之境稀有鱼类的专属诱饵，钓鱼前在湖边顺手拾取即可满足需求。"
+      }
+    ]
+  },
+  {
+    "id": "titanium",
+    "name_zh": "钛",
+    "name_en": "Titanium",
+    "aliases": ["钛矿", "九重天钛"],
+    "category": "航道星舰",
+    "wiki_url": "https://wiki.warframe.com/w/Titanium",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "地球比邻星 — 清完敌机后贴近扫小行星带",
+        "location": "地球比邻星 - 自由飞行 / Sover Strait（低难度快速清场）",
+        "tips": "清空敌方战机后，用装有高范围「粒子冲撞」或「碎裂脉冲」的航道星舰贴近小行星与红桶轰炸，配合资源数量加成一局可收 3,000–6,000 钛。"
+      },
+      {
+        "rank": 2,
+        "title": "面纱比邻星虚空风暴 — 边开核桃边捡",
+        "location": "面纱比邻星（Grineer 虚空风暴）",
+        "tips": "刷堕落全息密钥与内融核心时，战舰真空吸取与任务结算奖励会持续产出大量钛。"
+      },
+      {
+        "rank": 3,
+        "title": "土星比邻星 — 兼顾反物质燃料棒与星状体",
+        "location": "土星比邻星 - Kasio's Rest / Lupal Pass",
+        "tips": "土星比邻星陨石密集，适合同时刷钛、晶状彗星碎片和反物质燃料棒。"
+      }
+    ]
+  },
+  {
+    "id": "asterite",
+    "name_zh": "晶状彗星碎片",
+    "name_en": "Asterite",
+    "aliases": ["星状体", "彗星碎片", "asterite"],
+    "category": "航道星舰",
+    "wiki_url": "https://wiki.warframe.com/w/Asterite",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "地球比邻星 — 碎裂脉冲扫荡发光陨石",
+        "location": "地球比邻星 - Sover Strait / 自由飞行",
+        "tips": "全比邻星通用掉落，地球难度最低且陨石密集。装备「碎裂脉冲」与最大范围吸取，专门轰炸带发光晶体的岩石与黄色矿舱。"
+      },
+      {
+        "rank": 2,
+        "title": "面纱比邻星速刷 — 兼顾高阶任务结算",
+        "location": "面纱比邻星 - Flexa / Gian Point 类 Grineer 节点",
+        "tips": "高阶比邻星任务结算奖励与地图内稀有容器产出更丰厚，配合资源数量加成一局可拿 80–150 个。"
+      },
+      {
+        "rank": 3,
+        "title": "航道星舰虚空风暴 — 顺带获取",
+        "location": "任意比邻星虚空风暴",
+        "tips": "开核桃顺带沿途清陨石，避免枯燥单刷。"
+      }
+    ]
+  },
+  {
+    "id": "corrupted_holokey",
+    "name_zh": "堕落全息密钥",
+    "name_en": "Corrupted Holokey",
+    "aliases": ["全息密钥", "信条币", "全息", "holokey"],
+    "category": "航道星舰",
+    "wiki_url": "https://wiki.warframe.com/w/Corrupted_Holokey",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "面纱比邻星虚空风暴 — 单次掉 10 个（最高效）",
+        "location": "面纱比邻星（虚空风暴：优先 Grineer 歼灭/速通节点）",
+        "tips": "任务结算有 37.5% 几率直接奖励 10 个堕落全息密钥（全星域最多），且面纱 Grineer 节点流程短、无需进 Corpus 飞船打长任务。"
+      },
+      {
+        "rank": 2,
+        "title": "冥王星/土星比邻星虚空风暴",
+        "location": "冥王星比邻星（每次 6 个）/ 土星比邻星（每次 4 个）",
+        "tips": "若面纱暂无合适节点，优先选土星 Grineer 虚空风暴，流程快于 Corpus 防御/生存。"
+      },
+      {
+        "rank": 3,
+        "title": "击杀帕尔沃斯的姐妹 — 必掉 1 个保底",
+        "location": "海王星比邻星（帕尔沃斯的姐妹最终决战）",
+        "tips": "决战中每击败一位姐妹（含队友的）全队每人必得 1 个全息密钥，4 人组队一局稳拿 4 个。"
+      }
+    ]
+  },
+  {
+    "id": "gallos_rods",
+    "name_zh": "反物质燃料棒",
+    "name_en": "Gallos Rods",
+    "aliases": ["燃料棒", "gallos"],
+    "category": "航道星舰",
+    "wiki_url": "https://wiki.warframe.com/w/Gallos_Rods",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "土星比邻星 — 轰炸 Grineer 战机与货舱",
+        "location": "土星比邻星 - Kasio's Rest / Vand Cluster",
+        "tips": "反物质燃料棒主要在土星与面纱比邻星掉落，击毁敌方战机、战舰及地图内的红色/黄色罐体均会掉落。"
+      },
+      {
+        "rank": 2,
+        "title": "面纱比邻星 Grineer 节点 — 顺带刷内融与密钥",
+        "location": "面纱比邻星 - Flexa / R-9 Cloud",
+        "tips": "高密度 Grineer 战机群配合自动炮台 AI 船员快速清场，一局可稳定收获数十个。"
+      },
+      {
+        "rank": 3,
+        "title": "登舰破坏 Grineer 兴趣点内部容器",
+        "location": "土星 / 面纱比邻星（小行星基地/导弹平台内部）",
+        "tips": "完成次要目标时顺手打破内部储存箱，能稳定补充反物质燃料棒。"
+      }
+    ]
+  },
+  {
+    "id": "isos",
+    "name_zh": "修复凝液",
+    "name_en": "Isos",
+    "aliases": ["凝液", "isos"],
+    "category": "航道星舰",
+    "wiki_url": "https://wiki.warframe.com/w/Isos",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "面纱比邻星 — 任务结算与太空容器",
+        "location": "面纱比邻星 - Flexa / H-2 Cloud",
+        "tips": "面纱比邻星结算与战利品容器掉落修复凝液的几率与数量最高，配合资源数量加成很快攒够。"
+      },
+      {
+        "rank": 2,
+        "title": "地球比邻星 — 低难度速刷太空箱子",
+        "location": "地球比邻星 - Sover Strait / Korms Belt",
+        "tips": "地球比邻星同样稳定产出修复凝液，清完战机后巡航破坏残骸周围发光容器即可。"
+      },
+      {
+        "rank": 3,
+        "title": "金星/海王星比邻星 Corpus 节点",
+        "location": "金星 / 海王星比邻星（任意节点）",
+        "tips": "刷信条/姐妹武器部件或 Corpus 航道星舰任务时可顺带产出。"
+      }
+    ]
+  },
+  {
+    "id": "carbides",
+    "name_zh": "碳化物",
+    "name_en": "Carbides",
+    "aliases": ["碳化"],
+    "category": "航道星舰",
+    "wiki_url": "https://wiki.warframe.com/w/Carbides",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "谷神星生存 — 击杀 Grineer 卓越者（星图直刷）",
+        "location": "谷神星 - Gabii（生存）/ Draco（生存）",
+        "tips": "星图中谷神星的 Grineer 卓越者必定掉落碳化物（带 Nekros 可额外摸出），造航道星舰前置任务时无需上太空即可刷齐。"
+      },
+      {
+        "rank": 2,
+        "title": "地球/土星/面纱比邻星 — 航道星舰任务",
+        "location": "地球 / 土星 / 面纱比邻星",
+        "tips": "所有 Grineer 比邻星小行星与任务结算均大量产出碳化物。"
+      },
+      {
+        "rank": 3,
+        "title": "谷神星中断/防御 — 高频刷卓越者",
+        "location": "谷神星 - Casta（防御）/ Lex（捕获）",
+        "tips": "钢铁之路下卓越者刷新频率更高，配合资源数量加成 10 分钟即可刷满。"
+      }
+    ]
+  },
+  {
+    "id": "cubic_diodes",
+    "name_zh": "立方二极管",
+    "name_en": "Cubic Diodes",
+    "aliases": ["二极管"],
+    "category": "航道星舰",
+    "wiki_url": "https://wiki.warframe.com/w/Cubic_Diodes",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "欧罗巴生存/防御 — 击杀 Corpus 卓越者（星图直刷）",
+        "location": "欧罗巴 - Paimon（防御）/ Cholistan（挖掘）",
+        "tips": "欧罗巴的 Corpus 卓越者稳定掉落立方二极管，做「澎湃狂潮」前置任务时带 Nekros 刷欧罗巴生存/防御最快。"
+      },
+      {
+        "rank": 2,
+        "title": "金星/海王星/冥王星比邻星 — Corpus 航道星舰",
+        "location": "金星 / 海王星 / 冥王星比邻星",
+        "tips": "Corpus 比邻星击毁敌机、陨石与任务结算均会大量给予立方二极管。"
+      },
+      {
+        "rank": 3,
+        "title": "面纱比邻星虚空风暴 — 顺带获取",
+        "location": "面纱比邻星（Corpus 节点）",
+        "tips": "刷全息密钥时顺手囤积，后期基本溢出。"
+      }
+    ]
+  },
+  {
+    "id": "entrati_lanthorn",
+    "name_zh": "英择谛灯笼",
+    "name_en": "Entrati Lanthorn",
+    "aliases": ["熵离子", "灯笼", "英择谛提灯", "lanthorn"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Entrati_Lanthorn",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "解剖圣所 — 击杀暴躁低语者（必掉 1 个，最稳最快）",
+        "location": "火卫二 - 阿尔布雷希特的实验室（任意任务，如 Effervo / Persto / Munio）",
+        "tips": "地图中固定刷新「低语魔典」（蓝光漂浮书本），互动召唤并击败「暴躁低语者」必定掉落 1 个英择谛灯笼（受资源数量加成翻倍，且可被摸尸）！"
+      },
+      {
+        "rank": 2,
+        "title": "解剖圣所 — 击杀赤毒/实验室殁世机甲与篮子任务",
+        "location": "火卫二 - 阿尔布雷希特的实验室（篮子/深层科研）",
+        "tips": "实验室内的敌方重型机甲（骨骸/虚空机甲）极高几率掉落英择谛灯笼，每周打篮子与深层科研时自然大量溢出。"
+      },
+      {
+        "rank": 3,
+        "title": "扎里曼歼灭砸箱子 + 部署采集器",
+        "location": "扎里曼 - 哈拉科周边（歼灭）+ 星图扎里曼采集器",
+        "tips": "用高范围 Xaku 速刷扎里曼歼灭砸全图容器，并常驻在扎里曼部署精粹采集器被动白嫖。"
+      }
+    ]
+  },
+  {
+    "id": "voidplume",
+    "name_zh": "虚空羽翎",
+    "name_en": "Voidplumes",
+    "aliases": ["羽翎", "翅羽", "羽冠", "尾羽", "绒羽", "羽毛", "voidplume"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Voidplume",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "扎里曼高阶歼灭赏金 — 速刷翅羽（Quill）",
+        "location": "扎里曼 - 羽化之穹（Quinn 4 级 / 5 级歼灭赏金）",
+        "tips": "遇到「歼灭」高阶赏金时全力速刷，2–3 分钟一局稳定拿 3–5 根虚空翅羽（每根 2,500 声望），性价比全游最高。"
+      },
+      {
+        "rank": 2,
+        "title": "击杀虚空天使 — 必掉 1 根虚空羽翎（Pinion）",
+        "location": "扎里曼 - 任意任务（优先歼灭/移动防御）",
+        "tips": "每局扎里曼必刷 1 只沉睡虚空天使，唤醒并击杀必定掉 1 根虚空羽翎（5,000 声望，不可被双倍加成）。"
+      },
+      {
+        "rank": 3,
+        "title": "黄金本能/奥罗金之眼寻宝 — 收集全图 8 根地面羽翎",
+        "location": "扎里曼 - 哈拉科周边（歼灭）",
+        "tips": "每局固定散落 8 根绒羽/尾羽/羽冠，使用 Parallax 登陆艇空中支援「奥罗金之眼」一键标记附近羽翎与隐藏物资。"
+      }
+    ]
+  },
+  {
+    "id": "voidgel_orb",
+    "name_zh": "虚空胶丸",
+    "name_en": "Voidgel Orb",
+    "aliases": ["虚空凝胶", "胶丸", "凝胶", "voidgel"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Voidgel_Orb",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "扎里曼歼灭 — Xaku 全图炸箱子",
+        "location": "扎里曼 - 哈拉科周边（歼灭）",
+        "tips": "扎里曼地图容器密度极高，用高范围 Xaku 或 Limbo 一路炸箱子顺带捡虚空羽翎，一局可出 15–30 个虚空胶丸。"
+      },
+      {
+        "rank": 2,
+        "title": "虚空覆涌/虚空洪流 — 摸尸刷怪顺带",
+        "location": "扎里曼 - 图乌尔公地（虚空覆涌）/ 永视弧（虚空洪流）",
+        "tips": "刷全能裂缝或赋能时，敌人与任务轮次奖励会持续大量产出虚空胶丸。"
+      },
+      {
+        "rank": 3,
+        "title": "星图扎里曼部署采集器",
+        "location": "星图 - 扎里曼（泰坦/精粹采集器）",
+        "tips": "虚空胶丸属于扎里曼非常见材料，常驻采集器即可离线稳定补充。"
+      }
+    ]
+  },
+  {
+    "id": "thrax_plasm",
+    "name_zh": "凶魂浆质",
+    "name_en": "Thrax Plasm",
+    "aliases": ["凶魂", "浆质", "thrax"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Thrax_Plasm",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "虚空覆涌（钢铁/全能裂缝） — 凶魂最密集节点",
+        "location": "扎里曼 - 图乌尔公地（虚空覆涌）",
+        "tips": "每个净化装置均会刷出大量凶魂百夫长与副官，配合钢铁之路掉落加成与资源数量加成，20 分钟轻松出 100+ 凶魂浆质与海量赋能。"
+      },
+      {
+        "rank": 2,
+        "title": "虚空洪流 — 顺带刷灵化材料",
+        "location": "扎里曼 - 永视弧（虚空洪流）",
+        "tips": "每闭合 3 个裂口会固定刷新凶魂，单人节奏舒服，顺带可刷羽翎与武器蓝图。"
+      },
+      {
+        "rank": 3,
+        "title": "扎里曼歼灭/赏金 — 顺带少量获取",
+        "location": "扎里曼 - 哈拉科周边（歼灭）",
+        "tips": "任务中也会刷新少量凶魂，适合缺少量浆质时随手刷几局。"
+      }
+    ]
+  },
+  {
+    "id": "lua_thrax_plasm",
+    "name_zh": "月球凶魂浆质",
+    "name_en": "Lua Thrax Plasm",
+    "aliases": ["月球浆质", "结合生存", "lua thrax"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Lua_Thrax_Plasm",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "月球结合生存（高阶钢铁全能裂缝） — 效率最高",
+        "location": "月球 - Circulus（钢铁之路结合生存，优先选全能裂缝）",
+        "tips": "每 5 分钟轮次结算固定奖励 6 个（钢铁之路额外受掉落加成，凶魂击杀也会额外掉），带 Nekros 摸尸可显著提升产出。"
+      },
+      {
+        "rank": 2,
+        "title": "月球结合生存（普通 Circulus）",
+        "location": "月球 - Circulus（80–100 级结合生存）",
+        "tips": "比 Yuvarium 轮次奖励更高（每轮 6 个 vs 3 个），刷 Voruna 部件与赋能时自然攒够。"
+      },
+      {
+        "rank": 3,
+        "title": "月球结合生存（低阶 Yuvarium）",
+        "location": "月球 - Yuvarium（25–30 级结合生存）",
+        "tips": "配装未成型时的过渡刷点，难度低但每轮仅给 3 个，建议尽快转战 Circulus。"
+      }
+    ]
+  },
+  {
+    "id": "pathos_clamp",
+    "name_zh": "苦栓",
+    "name_en": "Pathos Clamp",
+    "aliases": ["哀叹", "苦痛钳", "奥金魇龙", "pathos"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Pathos_Clamp",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "钢铁之路「独行故事」 — 15 苦栓 / 局（最快）",
+        "location": "双衍王境 - 独行故事（钢铁之路）",
+        "tips": "独行故事跳过支线直推 6 个主线阶段 + 击杀奥金魇龙，钢铁之路每局必掉 15 个苦栓（普通 10 个），4 人配合约 12–15 分钟一局。"
+      },
+      {
+        "rank": 2,
+        "title": "普通「独行故事」 — 10 苦栓 / 局（单人最稳）",
+        "location": "双衍王境 - 独行故事（普通模式）",
+        "tips": "若当次抽到的战甲/武器输出一般，普通难度 10 分钟速通比钢铁卡关更省时间，注意苦栓不受资源数量加成影响。"
+      },
+      {
+        "rank": 3,
+        "title": "双衍历程 — 顺带打额外地穴传送门",
+        "location": "双衍王境 - 双衍历程（恐惧/悲伤/愤怒复眠螺旋）",
+        "tips": "刷 Kullervo 灾刃或双衍植物时顺带通关奥金魇龙结算，开启地图上的额外 3 个地穴传送门还可额外拿赋能。"
+      }
+    ]
+  },
+  {
+    "id": "rune_marrow",
+    "name_zh": "密印髓质",
+    "name_en": "Rune Marrow",
+    "aliases": ["符文髓质", "髓质", "rune marrow"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Rune_Marrow",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "双衍王境「无尽回廊」 — 边推进度边砸密印罐",
+        "location": "双衍王境 - 无尽回廊（普通/钢铁）",
+        "tips": "地穴每张图都会刷新 3–6 个发光的「密印压实块」，打碎掉落密印髓质；**用指挥官/漂泊者形态或战甲均可拾取且受资源数量加成影响**，打每周回廊时顺手砸完即可溢出。"
+      },
+      {
+        "rank": 2,
+        "title": "双衍历程/独行故事 — 地穴阶段全清",
+        "location": "双衍王境 - 地穴阶段",
+        "tips": "推主线进地穴时用范围技能或近战震地顺手打破角落里的密印罐，一局独行故事约可额外收 15–30 个。"
+      },
+      {
+        "rank": 3,
+        "title": "单人进普通回廊 — 砸完第 1 关直接撤离",
+        "location": "双衍王境 - 普通无尽回廊",
+        "tips": "若急缺少量安装灵化之源，选普通回廊进图先砸满全场密印罐再快速打完 1 轮撤离即可。"
+      }
+    ]
+  },
+  {
+    "id": "tasoma_extract",
+    "name_zh": "塔苏摩萃取物",
+    "name_en": "Tasoma Extract",
+    "aliases": ["塔苏摩", "洞穴草", "tasoma"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Tasoma_Extract",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "双衍历程 — 专搜地下洞穴（唯一刷新地）",
+        "location": "双衍王境 - 双衍历程（各岛屿洞穴内部，如主岛中部、王宫下方与北方矿洞）",
+        "tips": "塔苏摩只在洞穴内生长！将骑术内源之力升到 5 级（顺畅之路）后地图会直接高亮附近材料，配合资源数量加成与「富饶收成」王令收益翻倍。"
+      },
+      {
+        "rank": 2,
+        "title": "收集完立刻做 1 个支线存盘退出",
+        "location": "双衍王境 - 双衍历程",
+        "tips": "双衍王境每次获得任意「王令」时自动保存之前捡到的所有资源！采完洞穴草后随便做一个小支线拿到王令即可直接放弃任务保留材料。"
+      },
+      {
+        "rank": 3,
+        "title": "Acrithis 商店轮换直购",
+        "location": "双衍王境 / 宿舍区（Acrithis）",
+        "tips": "Acrithis 偶尔会用其他双衍材料兑换塔苏摩萃取物，路过时可顺手看一眼。"
+      }
+    ]
+  },
+  {
+    "id": "yao_shrub",
+    "name_zh": "瑶丛",
+    "name_en": "Yao Shrub",
+    "aliases": ["瑶草", "雪地草", "yao"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Yao_Shrub",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "双衍王境北方雪地 — 集中采摘",
+        "location": "双衍王境 - 双衍历程（北部寒冷雪原，如泰坦之息、女高音之泉周边）",
+        "tips": "瑶丛集中刷新在地图北部的雪地与山坡，骑绝灵骥（点出 5 级骑术雷达）绕雪原一圈 3 分钟可收 25–50 个。"
+      },
+      {
+        "rank": 2,
+        "title": "叠加「富饶收成」王令 + 存盘退出",
+        "location": "双衍王境 - 双衍历程",
+        "tips": "刷出「富饶收成」（植物与容器双倍掉落）王令后再扫雪原，采完触发任意一个王令存盘即可退出重进。"
+      },
+      {
+        "rank": 3,
+        "title": "独行故事路过顺手采集",
+        "location": "双衍王境 - 独行故事",
+        "tips": "主线点刷在北方时顺路打破路边瑶丛，积少成多。"
+      }
+    ]
+  },
+  {
+    "id": "silphsela",
+    "name_zh": "日精灵瘦果",
+    "name_en": "Silphsela",
+    "aliases": ["精灵果", "瘦果", "silphsela"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Silphsela",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "双衍历程 — 空中/山坡巡航收割悬浮种子",
+        "location": "双衍王境 - 双衍历程（空旷山坡与高地，太阳精灵株周围漂浮光球）",
+        "tips": "日精灵瘦果不仅长在植物本体上，靠近后会飘起大量空中光球；骑绝灵骥飞起直接穿过光球即可快速吸取。"
+      },
+      {
+        "rank": 2,
+        "title": "叠加「富饶收成」王令 + 资源加成",
+        "location": "双衍王境 - 双衍历程",
+        "tips": "先做几个简单支线赌出「富饶收成」王令，再绕中央山丘采集，完成后拿 1 个王令存盘即可退出。"
+      },
+      {
+        "rank": 3,
+        "title": "悲伤/喜悦螺旋巡回采集",
+        "location": "双衍王境 - 双衍历程（视野明亮的螺旋优先）",
+        "tips": "喜悦或嫉妒螺旋光照清晰，更容易肉眼分辨空中飘浮的日精灵种子。"
+      }
+    ]
+  },
+  {
+    "id": "dracroot",
+    "name_zh": "龙旋根",
+    "name_en": "Dracroot",
+    "aliases": ["龙根", "dracroot"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Dracroot",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "双衍历程 — 全岛荒野与丘陵采集",
+        "location": "双衍王境 - 双衍历程（古堡广场周边、干涸河谷与丘陵）",
+        "tips": "龙旋根分布广泛，点出骑术 5 级寻物雷达后骑绝灵骥沿荒野快速打破即可，每次产出 3–6 个。"
+      },
+      {
+        "rank": 2,
+        "title": "叠加「富饶收成」王令后批量收割",
+        "location": "双衍王境 - 双衍历程",
+        "tips": "拿到「富饶收成」后单株龙旋根配合资源加成可出 12+ 个，10 分钟即可囤够多把灵化武器用量。"
+      },
+      {
+        "rank": 3,
+        "title": "做支线任务沿途打破",
+        "location": "双衍王境 - 独行故事 / 双衍历程",
+        "tips": "推主线或刷 Kullervo 时顺手用近战拍碎路径上的龙旋根即可。"
+      }
+    ]
+  },
+  {
+    "id": "kullervos_bane",
+    "name_zh": "Kullervo 的灾刃",
+    "name_en": "Kullervo's Bane",
+    "aliases": ["灾刃", "库勒沃灾刃", "kullervo"],
+    "category": "扎里曼与双衍王境",
+    "wiki_url": "https://wiki.warframe.com/w/Kullervo%27s_Bane",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "钢铁之路双衍历程 — 恐惧/悲伤/愤怒螺旋击杀 Kullervo",
+        "location": "双衍王境 - 双衍历程（仅在「恐惧 / 悲伤 / 愤怒」螺旋刷新 Kullervo 的牢狱）",
+        "tips": "前往 Kullervo 的牢狱与狱卒对话击败 Kullervo 后，**必须再击杀最终 Boss 奥金魇龙才能结算拿到灾刃**！钢铁之路每次掉 6–8 个。"
+      },
+      {
+        "rank": 2,
+        "title": "普通双衍历程 — 速通 4–6 个 / 局",
+        "location": "双衍王境 - 双衍历程（恐惧 / 悲伤 / 愤怒螺旋）",
+        "tips": "普通模式每局掉 4–6 个，若只缺最后几个凑满 42 个（换全套战甲与霰弹枪），普通速通更省心。"
+      },
+      {
+        "rank": 3,
+        "title": "组队分工 — 顺带刷苦栓一举两得",
+        "location": "双衍王境 - 双衍历程",
+        "tips": "建议与刷苦栓合并进行，进图先直奔牢狱打完 Kullervo，再一路推进 6 个主线击杀奥金魇龙。"
+      }
+    ]
+  },
+  {
+    "id": "stela",
+    "name_zh": "虚空石块",
+    "name_en": "Stela",
+    "aliases": ["星碑", "圣所石块", "融合石", "stela"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Stela",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "解剖圣所镜像防御 — 吃浮印稳定高产",
+        "location": "火卫二 - Munio（镜像防御，推荐钢铁之路）",
+        "tips": "在 Munio 每收集 50 个浮印都会额外奖励虚空石块，同时轮次结算也有高额石块，是专门刷融合执刑官源力石材料的最快方法。"
+      },
+      {
+        "rank": 2,
+        "title": "解剖圣所石棺与容器 — Xaku 全图炸箱",
+        "location": "火卫二 - 阿尔布雷希特的实验室（Effervo 刺杀 / Nex 歼灭）",
+        "tips": "实验室内的「石棺」类特殊容器打碎必出虚空石块（受资源数量加成影响），带 Xaku 速刷歼灭赏金时顺手全炸收益极高。"
+      },
+      {
+        "rank": 3,
+        "title": "每周篮子与深层科研",
+        "location": "火卫二 - 解剖圣所（篮子 / 深层科研）",
+        "tips": "每周必做的篮子与深层科研任务中敌人与结算均会持续提供大量虚空石块。"
+      }
+    ]
+  },
+  {
+    "id": "entrati_obols",
+    "name_zh": "英择谛硬币",
+    "name_en": "Entrati Obols",
+    "aliases": ["圣所硬币", "硬币", "obols"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Entrati_Obols",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "阿尔布雷希特实验室炼金/生存 — 高密度刷怪",
+        "location": "火卫二 - Cambire（炼金）/ Persto（生存，优先全能裂缝）",
+        "tips": "英择谛硬币为实验室常见掉落，带 Nekros / Khora 在 Persto 开全能裂缝或打炼金 15 分钟即可产出数千枚。"
+      },
+      {
+        "rank": 2,
+        "title": "实验室歼灭赏金 — Xaku 炸箱顺带",
+        "location": "火卫二 - Nex（歼灭）",
+        "tips": "刷音魂和声望时用 Xaku 炸遍全图储物罐，一局 3 分钟可收数百枚。"
+      },
+      {
+        "rank": 3,
+        "title": "每周篮子与深层科研",
+        "location": "火卫二 - 解剖圣所（篮子 / 深层科研）",
+        "tips": "每周日常清理高难实验室内容时自然大量溢出。"
+      }
+    ]
+  },
+  {
+    "id": "necracoil",
+    "name_zh": "殁世线圈",
+    "name_en": "Necracoil",
+    "aliases": ["死灵线圈", "线圈", "necracoil"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Necracoil",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "实验室全能裂缝生存 — 摸尸刷怪",
+        "location": "火卫二 - Persto（生存）/ Cambire（炼金）",
+        "tips": "殁世线圈为实验室非常见材料，钢铁之路配合 Nekros + Khora + 资源数量加成 20 分钟可刷 100–200 个。"
+      },
+      {
+        "rank": 2,
+        "title": "解剖圣所歼灭 — Xaku 扫容器",
+        "location": "火卫二 - Nex（歼灭）",
+        "tips": "实验室内的容器高概率掉落殁世线圈，单人速刷赏金时顺手炸箱子效率很高。"
+      },
+      {
+        "rank": 3,
+        "title": "解剖圣所赏金结算",
+        "location": "火卫二 - 解剖圣所（Fibonacci 赏金）",
+        "tips": "中低阶赏金奖励池包含成捆殁世线圈，刷科维兽声望时即可顺带攒齐。"
+      }
+    ]
+  },
+  {
+    "id": "voca",
+    "name_zh": "音魂",
+    "name_en": "Voca",
+    "aliases": ["回响音魂", "咆哮音魂", "尖啸音魂", "voca"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Voca",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "解剖圣所歼灭 — 奥罗金之眼全图扫 8 个音魂",
+        "location": "火卫二 - Nex（歼灭，建议叠加 Fibonacci 赏金）",
+        "tips": "每局实验室任务固定刷新 8 个地面音魂（尖啸 500 / 咆哮 1,000 / 回响 2,000 声望）。用 Parallax「奥罗金之眼」与高范围 Xaku 炸开干扰箱子，剩下的地图白点即为音魂。"
+      },
+      {
+        "rank": 2,
+        "title": "解剖圣所赏金 — 必掉固定声望 + 额外音魂",
+        "location": "火卫二 - 解剖圣所（Fibonacci 赏金）",
+        "tips": "优先刷带「找到 2 个音魂」或简单条件的歼灭赏金，同时拿大量声望与赏金奖励的音魂。"
+      },
+      {
+        "rank": 3,
+        "title": "三号鸟商店 — 每日材料直换音魂",
+        "location": "火卫二 - 解剖圣所（三号鸟）",
+        "tips": "每天可用多余的英择谛硬币、殁世线圈等实验室材料在三号鸟处直接兑换音魂。"
+      }
+    ]
+  },
+  {
+    "id": "vessel_capillaries",
+    "name_zh": "承载体毛细血管",
+    "name_en": "Vessel Capillaries",
+    "aliases": ["毛细血管", "血管", "但丁材料", "capillaries"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Vessel_Capillaries",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "火卫二中断（钢铁之路） — 唯一节点，高产高效",
+        "location": "火卫二 - Armatus（中断，钢铁之路）",
+        "tips": "每波击杀爆破使与完成导管结算均掉落承载体毛细血管（钢铁之路数量显著更高，单只爆破使掉 5–7 个），用于在洛德处兑换 Dante 与武器。"
+      },
+      {
+        "rank": 2,
+        "title": "火卫二中断（普通 Armatus）",
+        "location": "火卫二 - Armatus（中断，普通模式）",
+        "tips": "普通模式每只爆破使掉 2–4 个，且击杀低语者等额外目标后同样加快积累，组队 4 人轮守导管极快。"
+      },
+      {
+        "rank": 3,
+        "title": "优先保 C 轮 — 顺带直接出 Dante 蓝图省材料",
+        "location": "火卫二 - Armatus（中断）",
+        "tips": "Armatus C 轮直接掉落 Dante 部件与武器蓝图，刷齐所需毛细血管前通常已直接掉出大半部件，大幅节省兑换开销。"
+      }
+    ]
+  },
+  {
+    "id": "efervon_sample",
+    "name_zh": "艾弗旺样本",
+    "name_en": "Efervon Sample",
+    "aliases": ["艾弗旺", "1999样本", "efervon"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Efervon_Sample",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "霍瓦尼亚地狱清扫 — 炽蛇军刷怪",
+        "location": "霍瓦尼亚 - 地狱清扫：炽蛇军（生存）",
+        "tips": "艾弗旺样本为霍瓦尼亚炽蛇军阵营常见材料，在钢铁之路地狱清扫带 Nekros / Khora 刷怪可快速产出数百份。"
+      },
+      {
+        "rank": 2,
+        "title": "霍瓦尼亚歼灭/赏金 — 顺带砸箱子",
+        "location": "霍瓦尼亚 - 炽蛇军歼灭 / 六人组赏金",
+        "tips": "推 1999 日历任务与六人组每日赏金时，沿途击杀炽蛇军与打破艾弗旺罐体即可稳定积累。"
+      },
+      {
+        "rank": 3,
+        "title": "H-09 艾弗旺坦克刺杀",
+        "location": "霍瓦尼亚 - 胜利广场（刺杀）",
+        "tips": "刷坦克刺杀与日历任务时顺带大量掉落，也可喂给 Helminth 补充胆汁。"
+      }
+    ]
+  },
+  {
+    "id": "experimental_arc_relay",
+    "name_zh": "实验性电弧继电器",
+    "name_en": "Experimental Arc-Relay",
+    "aliases": ["电弧继电器", "继电器", "arc relay"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Experimental_Arc-Relay",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "霍瓦尼亚歼灭 — Xaku 炸街道与地下容器",
+        "location": "霍瓦尼亚 - 任意歼灭/传承种收割任务",
+        "tips": "实验性电弧继电器大量产出自动破坏霍瓦尼亚场景内的「实验性电弧继电器储箱」，用高范围 Xaku 边推任务边炸箱子最快。"
+      },
+      {
+        "rank": 2,
+        "title": "霍瓦尼亚地狱清扫 — 钢铁之路摸尸",
+        "location": "霍瓦尼亚 - 地狱清扫（炽蛇军 / 科腐者）",
+        "tips": "钢铁之路 +100% 掉落几率叠加资源数量加成，配合 Nekros 刷怪 15 分钟即可攒够六人组升阶与武器制造需求。"
+      },
+      {
+        "rank": 3,
+        "title": "六人组赏金与 1999 日历",
+        "location": "霍瓦尼亚中央商场（赏金公告板 / POM-2 日历）",
+        "tips": "完成六人组赏金与每周 1999 日历时自然稳定获取。"
+      }
+    ]
+  },
+  {
+    "id": "techrot_chitin",
+    "name_zh": "科腐者几丁质",
+    "name_en": "Techrot Chitin",
+    "aliases": ["几丁质", "科腐几丁质", "chitin"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Techrot_Chitin",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "霍瓦尼亚地狱清扫：科腐者 — 钢铁摸尸",
+        "location": "霍瓦尼亚 - 地狱清扫：科腐者（地下商场生存）",
+        "tips": "科腐者敌人高密度刷新，带 Nekros / Khora 在地下区域卡点清怪，配合资源加成 15 分钟可轻松刷出上百份。"
+      },
+      {
+        "rank": 2,
+        "title": "传承种收割 — 地下科腐者清剿",
+        "location": "霍瓦尼亚 - 传承种收割（无尽捕获）",
+        "tips": "跟随卡利莫斯追猎传承种的途中会刷大量科腐者与容器，边打赏金边收割几丁质与主板。"
+      },
+      {
+        "rank": 3,
+        "title": "霍瓦尼亚舞台防御",
+        "location": "霍瓦尼亚 - 至日广场（舞台防御）",
+        "tips": "刷 Temple 与律动心弦时，科腐者波次会顺带大量掉落科腐者几丁质。"
+      }
+    ]
+  },
+  {
+    "id": "techrot_motherboard",
+    "name_zh": "科腐者主板",
+    "name_en": "Techrot Motherboard",
+    "aliases": ["主板", "科腐主板", "motherboard"],
+    "category": "解剖圣所与1999",
+    "wiki_url": "https://wiki.warframe.com/w/Techrot_Motherboard",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "霍瓦尼亚地下商场 — Xaku 专炸「科腐者主板簇」",
+        "location": "霍瓦尼亚 - 科腐者歼灭 / 传承种收割（地下商城区域）",
+        "tips": "科腐者主板为 1999 稀有材料，地图中会刷出显眼的「科腐者主板簇」资源点，携带高范围 Xaku + 寻物雷达 + 资源数量加成扫荡地下区域最快。"
+      },
+      {
+        "rank": 2,
+        "title": "霍瓦尼亚地狱清扫：科腐者 — 钢铁之路摸尸",
+        "location": "霍瓦尼亚 - 地狱清扫：科腐者（钢铁之路）",
+        "tips": "在钢铁之路叠加 +100% 掉落几率，用 Nekros + Khora 击杀科腐者与巴巴乌，顺带可刷大量几丁质与 1999 赋能。"
+      },
+      {
+        "rank": 3,
+        "title": "1999 日历与六人组高阶赏金",
+        "location": "霍瓦尼亚中央商场（六人组赏金 / POM-2 日历）",
+        "tips": "日常清 1999 日历与赏金时顺手打碎沿途紫色科腐者容器即可稳定囤积。"
+      }
+    ]
+  },
+  {
+    "id": "kuva",
+    "name_zh": "赤毒",
+    "name_en": "Kuva",
+    "aliases": ["红毒", "洗卡材料", "kuva"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Kuva",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "钢铁精华 / 生息精华 / 裂罅碎块每周全额兑换（最高效）",
+        "location": "中继站 Teshin（每周 25 万）/ 均衡仲裁者（无限换）/ 地球钢铁守望（每周 3.5 万）",
+        "tips": "刷全能钢铁裂缝攒钢铁精华、刷仲裁攒生息精华，以及每周去地球钢铁守望用裂罅碎块换 35,000 赤毒 + 扎里曼 Yonta 每周换 35,000 赤毒，单位时间收益远超手刷。"
+      },
+      {
+        "rank": 2,
+        "title": "赤毒要塞全能裂缝生存 — 边开核桃边产赤毒",
+        "location": "赤毒要塞 - Taveuni（赤毒生存，优先选钢铁全能裂缝）",
+        "tips": "将生命维持装置转化为赤毒收集器，每台产 200 赤毒（受资源数量加成翻倍至 400），同时产钢铁精华、虚空光体与裂罅碎块，一举多得。"
+      },
+      {
+        "rank": 3,
+        "title": "赤毒虹吸器 / 赤毒洪潮 — 快速单局补充",
+        "location": "星图「赤毒虹吸器」与每小时刷新的「赤毒洪潮」",
+        "tips": "赤毒洪潮固定产 1,200 赤毒（双倍 2,400）外加 1 颗安魂遗物，遇到捕获/救援类洪潮 2 分钟一局很划算。"
+      }
+    ]
+  },
+  {
+    "id": "nitain_extract",
+    "name_zh": "泥炭萃取物",
+    "name_en": "Nitain Extract",
+    "aliases": ["泥炭", "警报矿", "nitain"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Nitain_Extract",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "午夜电波币商店兑换 — 唯一推荐主力来源",
+        "location": "飞船电台 / 星图右下角「午夜电波」币商店",
+        "tips": "仅需 15 电波币即可直接兑换 5 个泥炭萃取物，无购买上限！新手强烈建议先留一部分电波币专门换泥炭。"
+      },
+      {
+        "rank": 2,
+        "title": "尸鬼净化赏金（电波币用光时的备选）",
+        "location": "地球 - 希图斯（尸鬼净化活动赏金）",
+        "tips": "尸鬼净化赏金末端有较低几率（约 4%–6%）掉落泥炭，仅作为电波换季空窗期的应急手段。"
+      },
+      {
+        "rank": 3,
+        "title": "反应堆破坏 3 隐藏储藏箱（不推荐硬刷）",
+        "location": "地球/虚空/赤毒要塞破坏任务（找齐 3 个储藏箱）",
+        "tips": "掉率仅约 1%–2%，远不如完成 1 个午夜电波周常拿电波币直接买。"
+      }
+    ]
+  },
+  {
+    "id": "steel_essence",
+    "name_zh": "钢铁精华",
+    "name_en": "Steel Essence",
+    "aliases": ["钢精", "钢铁币", "se"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Steel_Essence",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "每日 6 个钢铁之路入侵任务 — 保底 30 钢精/天",
+        "location": "星图右上角「钢铁之路入侵」（每日 UTC 0:00 刷新）",
+        "tips": "每完成 1 个入侵任务必给 5 个钢铁精华，加上途中击杀追随者（每只 2 个，双倍 4 个），每天花 15 分钟即可轻松拿 35–45 个。"
+      },
+      {
+        "rank": 2,
+        "title": "钢铁全能裂缝无尽任务 — 追随者 + 裂缝加成",
+        "location": "虚空覆涌 / 结合生存 / 阿尔布雷希特实验室（钢铁全能裂缝）",
+        "tips": "追随者约每 5 分钟刷新 1 次（必掉 2 个，受资源数量加成与野兽同伴「丰沛寻回」影响），叠加开核桃轮次加成与赋能收益，是最热门的长线刷法。"
+      },
+      {
+        "rank": 3,
+        "title": "钢铁之路无尽回廊与每周 25 精华奖励",
+        "location": "双衍王境 - 钢铁之路无尽回廊",
+        "tips": "刷每周灵化之源的同时，阶段奖励可直接提供 25 个钢铁精华。"
+      }
+    ]
+  },
+  {
+    "id": "vitus_essence",
+    "name_zh": "生息精华",
+    "name_en": "Vitus Essence",
+    "aliases": ["仲裁币", "生息", "vitus"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Vitus_Essence",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "仲裁高产防御/拦截地图 — 四人速刷队",
+        "location": "星图「仲裁」（黄金地图：谷神星 Casta / 谷神星 Seimeni / 水星 Odin / 火星 Spear 等）",
+        "tips": "仲裁无人机有 6% 几率掉落生息精华（受资源掉落几率 + 资源数量加成 + 野兽同伴「丰沛寻回」影响），组队快刷高密度防御 1 小时可出 150–300+ 个。"
+      },
+      {
+        "rank": 2,
+        "title": "仲裁中断 — 单人/野队高效轮次结算",
+        "location": "星图「仲裁」（任意中断节点）",
+        "tips": "中断每轮最快仅需 2 分钟，每轮结算必给 1 个生息精华外加大量内融核心与雕像，节奏极快。"
+      },
+      {
+        "rank": 3,
+        "title": "仲裁生存 — 轻松挂机刷无人机",
+        "location": "星图「仲裁」（Infested 暗黑地带生存）",
+        "tips": "Infested 地图刷怪密集、仲裁无人机生成多，适合用本软件「仲裁」页提前盯住喜爱地图进场。"
+      }
+    ]
+  },
+  {
+    "id": "aya",
+    "name_zh": "阿耶精华",
+    "name_en": "Aya",
+    "aliases": ["阿耶", "蓝币", "重生币", "aya"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Aya",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "魔胎之境 / 希图斯 5 级赏金 — 全游最高产",
+        "location": "火卫二 - 魔胎之境（母亲 5 级赏金）/ 地球 - 希图斯（5 级赏金）",
+        "tips": "5 级赏金每个阶段均有高概率（最高约 38%–50%）掉阿耶精华，且完成全部额外目标还能多一次最终结算判定，熟练小队 1 小时可出 12–20 个。"
+      },
+      {
+        "rank": 2,
+        "title": "虚空捕获极速速刷 — 单人无脑稳定",
+        "location": "虚空 - Hepit（捕获，前纪）/ Ukko（捕获，中/后纪）",
+        "tips": "Titania / Gauss 45 秒一局，结算约 8% 几率出阿耶精华，同时稳定产出大量常用遗物。"
+      },
+      {
+        "rank": 3,
+        "title": "集团声望买遗物包 + 世界播种器绿洲每周兑换",
+        "location": "六大集团遗物包（2 万声望/包）+ 世界播种器绿洲·卡图拉斯特（每周 30 阿耶）",
+        "tips": "溢出的集团声望全换遗物包可稳定开出阿耶；同时别忘了每周去世界播种器绿洲找卡图拉斯特用提纯拉沙利换 3 档共 30 个阿耶精华！"
+      }
+    ]
+  },
+  {
+    "id": "void_traces",
+    "name_zh": "虚空光体",
+    "name_en": "Void Traces",
+    "aliases": ["光体", "核桃粉", "精炼粉", "traces"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Void_Traces",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "四人全队开核桃 — 捕获/歼灭极速刷",
+        "location": "虚空裂缝（前/中/后纪捕获或歼灭节点）",
+        "tips": "集齐 10 个反应物固定给 6–30 光体（受资源数量加成与野兽同伴「丰沛寻回」翻倍），队友每选一次你的奖励还会额外 +5 光体，野队 1–2 分钟一局最快。"
+      },
+      {
+        "rank": 2,
+        "title": "无尽裂缝长刷 — 叠加轮次资源加成",
+        "location": "虚空裂缝（中断 / 虚空覆涌 / 结合生存全能裂缝）",
+        "tips": "无尽裂缝每完成 1 轮资源加成递增（+25% → +50% → +75% → +100%），刷得越久单轮光体产出越高。"
+      },
+      {
+        "rank": 3,
+        "title": "不带遗物空跑快速反应物任务（仅限缺遗物时）",
+        "location": "任意捕获/歼灭虚空裂缝",
+        "tips": "即使不装备遗物，集齐 10 个反应物依然会发放基础虚空光体，但一般仍建议带多余铜遗物顺便换杜卡德金币。"
+      }
+    ]
+  },
+  {
+    "id": "riven_sliver",
+    "name_zh": "裂罅碎块",
+    "name_en": "Riven Sliver",
+    "aliases": ["紫卡碎片", "碎块", "裂罅碎片", "sliver"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Riven_Sliver",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "钢铁之路无尽任务 — 击杀大量卓越者（最快溢出）",
+        "location": "任意钢铁之路生存 / 虚空覆涌 / 结合生存（带全能裂缝更佳）",
+        "tips": "所有卓越者均有几率掉落裂罅碎块，钢铁之路 +100% 掉落几率叠加摸尸，日常刷钢精与赋能即可轻松屯出上千个。"
+      },
+      {
+        "rank": 2,
+        "title": "开启安魂遗物 — 银/铜档稳定获取",
+        "location": "赤毒要塞（安魂裂缝）",
+        "tips": "刷玄骸/姐妹解密 Mod 时，安魂遗物奖池本身包含 2 个裂罅碎块。"
+      },
+      {
+        "rank": 3,
+        "title": "每周前往地球钢铁守望兑换紫卡与赤毒",
+        "location": "地球 - 钢铁守望（Palladino）",
+        "tips": "每周可用裂罅碎块在 Palladino 处稳定兑换 2 张未开裂罅 Mod、35,000 赤毒与 150,000 现金（总计 35 碎块/周）。"
+      }
+    ]
+  },
+  {
+    "id": "orokin_ducats",
+    "name_zh": "奥罗金杜卡德金币",
+    "name_en": "Orokin Ducats",
+    "aliases": ["奸商币", "杜卡德", "废件币", "ducats"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Orokin_Ducats",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "高速虚空裂缝（捕获/歼灭） — 狂刷 Prime 废件",
+        "location": "任意前/中/后纪捕获或歼灭虚空裂缝",
+        "tips": "四人组队 1–2 分钟一局，优先拿 45 / 65 / 100 杜卡德的高档 Prime 部件，在任意中继站大厅的杜卡德终端出售换币。"
+      },
+      {
+        "rank": 2,
+        "title": "全能裂缝无尽任务 — 顺带刷赋能与钢精",
+        "location": "虚空覆涌 / 结合生存 / 阿尔布雷希特实验室（全能裂缝）",
+        "tips": "一局多赚，开完核桃把低价 Prime 零件全拆成杜卡德，高价部件挂 WM 卖白金。"
+      },
+      {
+        "rank": 3,
+        "title": "WM 市场低价批量收购 45/100 杜卡德废件",
+        "location": "warframe.market（搜索 Ducats / 废件）",
+        "tips": "奸商来访前若时间紧，可在 WM 或交易频道按比例收 Prime 废件直接换币（用本软件「市场查价」可快速比价）。"
+      }
+    ]
+  },
+  {
+    "id": "live_heartcell",
+    "name_zh": "活体心肌细胞",
+    "name_en": "Live Heartcell",
+    "aliases": ["心肌细胞", "终幕币", "coda币", "heartcell"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Live_Heartcell",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "击杀科技细胞终幕者（Technocyte Coda） — 必掉 10–15 个",
+        "location": "霍瓦尼亚任务触发 → 地球比邻星终幕者最终决战",
+        "tips": "选择「消灭（Vanquish）」而非「感化」科技细胞终幕者，每次固定奖励 10–15 个活体心肌细胞，足够直接去 Eleanor 处换 1 把终幕武器（10 个/把）。"
+      },
+      {
+        "rank": 2,
+        "title": "四人联机同步决战 — 大幅提速",
+        "location": "地球比邻星（终幕者决战节点）",
+        "tips": "4 人轮流上台击杀各自的终幕者，流程比单人更稳更快，还可顺带收集全套终幕幻纹与装饰。"
+      },
+      {
+        "rank": 3,
+        "title": "提前备齐全部 8 张杀毒 Mod 与效能 Mod",
+        "location": "霍瓦尼亚中央商场（杀毒 Mod 赏金）",
+        "tips": "刷终幕者前先刷齐杀毒 Mod 并装上加速进度的效能 Mod，可将单轮终幕者养成周期压缩到 30 分钟以内。"
+      }
+    ]
+  },
+  {
+    "id": "distilled_lashali",
+    "name_zh": "提纯拉沙利",
+    "name_en": "Distilled Lashali",
+    "aliases": ["拉沙利", "卡图拉斯特", "世界播种器绿洲", "lashali"],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Distilled_Lashali",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "Tau 星系（佩里塔 / 熔城）任务 — 主力产出",
+        "location": "Tau 星系 - 佩里塔 / 熔城（推荐钢铁之路或全能裂缝）",
+        "tips": "在 Tau 星系节点完成任务并击杀敌人可稳定获取提纯拉沙利，建议结合 Tau 全能裂缝同时开遗物。"
+      },
+      {
+        "rank": 2,
+        "title": "每周前往世界播种器绿洲兑换 30 阿耶精华",
+        "location": "世界播种器绿洲 - 卡图拉斯特（每周限 3 档：5 / 10 / 15 阿耶）",
+        "tips": "优先留足提纯拉沙利完成每周卡图拉斯特的 3 档阿耶精华兑换（总计 30 个阿耶精华），可在「实时世界状态 -> 奸商/兑换」中打卡追踪。"
+      },
+      {
+        "rank": 3,
+        "title": "组队携带资源加成与摸尸战甲",
+        "location": "Tau 星系 - 熔城生存 / 虚空覆涌",
+        "tips": "配合资源数量加成与摸尸阵容在无尽任务中持续刷取，可一次性囤够数周兑换额度。"
+      }
+    ]
+  }
+]

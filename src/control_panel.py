@@ -103,6 +103,7 @@ from src.version_info import APP_BUILD_DATE, DEFAULT_RELEASE_URL, is_newer_build
 from src.arbitration_tab import ArbitrationTabWidget
 from src.market_price_tab import MarketPriceTabWidget
 from src.my_orders_tab import MyOrdersTabWidget
+from src.resource_wiki_tab import ResourceWikiTabWidget
 from src.user_manual_dialog import UserManualTabWidget
 from src.wm_client import WMMarketReport
 from src.worldstate_tab import WorldstateTabWidget
@@ -495,6 +496,7 @@ class RivenControlPanel(QWidget):
     worldstate_nightwave_section_order_changed = pyqtSignal(list)  # custom order for Nightwave/Bounties sections
     worldstate_bounty_syndicate_order_changed = pyqtSignal(list)   # custom order for Bounty hub syndicates
     worldstate_fissure_node_prefs_changed = pyqtSignal(list, list)  # (favorite_nodes, disliked_nodes)
+    worldstate_sp_incursion_types_changed = pyqtSignal(object)  # Optional[List[str]] (None = all)
     main_tab_order_changed = pyqtSignal(list)            # ordered top-level tab keys
     worldstate_tray_alert_requested = pyqtSignal(str, str)  # (title, body)
     market_target_alert_triggered = pyqtSignal(str, str, str)  # (title, detail, badge_text)
@@ -561,6 +563,8 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.set_font_size(self._font_px)
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.set_font_size(self._font_px)
+        if hasattr(self, "_resource_wiki_tab"):
+            self._resource_wiki_tab.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_font_size(self._font_px)
 
@@ -1022,6 +1026,8 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.set_theme_colors(colors)
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.set_theme_colors(colors)
+        if hasattr(self, "_resource_wiki_tab"):
+            self._resource_wiki_tab.set_theme_colors(colors)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_theme_colors(colors)
 
@@ -1232,6 +1238,7 @@ class RivenControlPanel(QWidget):
             initial_bounty_syndicate_order=self._settings.worldstate_bounty_syndicate_order,
             initial_fissure_favorite_nodes=self._settings.fissure_favorite_nodes,
             initial_fissure_disliked_nodes=self._settings.fissure_disliked_nodes,
+            initial_sp_incursion_types=self._settings.sp_incursion_mission_types,
             font_px=self._font_px,
             parent=self,
         )
@@ -1250,6 +1257,9 @@ class RivenControlPanel(QWidget):
         )
         self._worldstate_tab.fissure_node_prefs_changed.connect(
             self._on_worldstate_fissure_node_prefs_changed
+        )
+        self._worldstate_tab.sp_incursion_types_changed.connect(
+            self._on_worldstate_sp_incursion_types_changed
         )
         self._worldstate_tab.tray_alert_requested.connect(self.worldstate_tray_alert_requested.emit)
 
@@ -1284,6 +1294,14 @@ class RivenControlPanel(QWidget):
         self._market_price_tab.open_url_requested.connect(self.open_release_page_requested.emit)
         self._market_price_tab.target_price_alert_triggered.connect(self.market_target_alert_triggered.emit)
 
+        self._resource_wiki_tab = ResourceWikiTabWidget(
+            initial_lang=self._ui_lang,
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self,
+        )
+        self._resource_wiki_tab.open_url_requested.connect(self.open_release_page_requested.emit)
+
         self._manual_tab = UserManualTabWidget(
             settings=self._settings,
             lang=self._ui_lang,
@@ -1296,6 +1314,7 @@ class RivenControlPanel(QWidget):
             "arbitration": self._arbitration_tab,
             "my_orders": self._my_orders_tab,
             "market_price": self._market_price_tab,
+            "resource_wiki": self._resource_wiki_tab,
             "manual": self._manual_tab,
         }
         self._main_tab_i18n_keys: dict[str, str] = {
@@ -1304,6 +1323,7 @@ class RivenControlPanel(QWidget):
             "arbitration": "panel.tab_arbitration",
             "my_orders": "panel.tab_my_orders",
             "market_price": "panel.tab_market_price",
+            "resource_wiki": "panel.tab_resource_wiki",
             "manual": "panel.tab_manual",
         }
         for tab_key in normalize_tab_order(self._settings.main_tab_order, DEFAULT_MAIN_TAB_ORDER):
@@ -1991,6 +2011,10 @@ class RivenControlPanel(QWidget):
                 fissure_favorite_nodes=settings.fissure_favorite_nodes,
                 fissure_disliked_nodes=settings.fissure_disliked_nodes,
             )
+            self._worldstate_tab.set_sp_incursion_types(
+                settings.sp_incursion_mission_types,
+                emit_change=False,
+            )
         if hasattr(self, "_arbitration_tab"):
             self._arbitration_tab.set_font_size(self._font_px)
             self._arbitration_tab.set_favorite_nodes(settings.arbitration_favorite_nodes, emit_change=False)
@@ -2000,6 +2024,8 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.set_ign(settings.wm_ign)
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.set_font_size(self._font_px)
+        if hasattr(self, "_resource_wiki_tab"):
+            self._resource_wiki_tab.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_font_size(self._font_px)
             self._manual_tab.refresh_hotkeys(
@@ -2344,6 +2370,8 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.set_language(lang)
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.set_language(lang)
+        if hasattr(self, "_resource_wiki_tab"):
+            self._resource_wiki_tab.set_language(lang)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_language(lang)
 
@@ -2756,6 +2784,15 @@ class RivenControlPanel(QWidget):
         self._settings.fissure_favorite_nodes = list(favorites)
         self._settings.fissure_disliked_nodes = list(disliked)
         self.worldstate_fissure_node_prefs_changed.emit(list(favorites), list(disliked))
+
+    def _on_worldstate_sp_incursion_types_changed(self, allowed_types: object) -> None:
+        if allowed_types is None:
+            self._settings.sp_incursion_mission_types = None
+            self.worldstate_sp_incursion_types_changed.emit(None)
+        else:
+            cleaned = [str(x).strip() for x in (allowed_types or []) if str(x).strip()]
+            self._settings.sp_incursion_mission_types = cleaned
+            self.worldstate_sp_incursion_types_changed.emit(list(cleaned))
 
     def _on_main_tab_changed(self, index: int) -> None:
         cur_w = self._main_tabs.widget(int(index)) if hasattr(self, "_main_tabs") else None

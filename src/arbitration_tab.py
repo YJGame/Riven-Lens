@@ -769,7 +769,7 @@ class ArbitrationTabWidget(QWidget):
         f11 = self._fpx(11)
         if self._is_fetching:
             self._lbl_status.setText(
-                _t(lang, "正在后台拉取 browse.wf/arbys.txt 并校验服务器时间…", "Fetching browse.wf/arbys.txt & syncing server time...")
+                _t(lang, "正在后台拉取仲裁排期并校验服务器时间…", "Fetching Arbitration schedule & syncing server time...")
             )
             self._lbl_status.setStyleSheet(f"color: #38BDF8; font-size: {f11}px; background: transparent; border: none;")
             return
@@ -784,7 +784,7 @@ class ArbitrationTabWidget(QWidget):
             return
         if self._schedule is None or self._window is None:
             self._lbl_status.setText(
-                _t(lang, "尚未加载仲裁排期，点击右侧「刷新」从 browse.wf 拉取。", "No Arbitration schedule loaded. Click Refresh to fetch from browse.wf.")
+                _t(lang, "尚未加载仲裁排期，点击右侧「刷新」获取。", "No Arbitration schedule loaded. Click Refresh to fetch.")
             )
             self._lbl_status.setStyleSheet("")
             return
@@ -817,8 +817,8 @@ class ArbitrationTabWidget(QWidget):
             self._lbl_status.setText(
                 _t(
                     lang,
-                    f"● 已与 browse.wf 实时对齐（偏差 {off_txt} · 更新于 {local_ts} · 共 {len(self._schedule.slots):,} 条排期）",
-                    f"● Synced with browse.wf (skew {off_txt} · {local_ts} · {len(self._schedule.slots):,} hourly slots)",
+                    f"● 已实时同步（偏差 {off_txt} · 更新于 {local_ts} · 共 {len(self._schedule.slots):,} 条排期）",
+                    f"● Live synced (skew {off_txt} · {local_ts} · {len(self._schedule.slots):,} hourly slots)",
                 )
             )
             self._lbl_status.setStyleSheet(f"color: #6EE7B7; font-size: {f11}px; background: transparent; border: none;")
@@ -1051,7 +1051,7 @@ class ArbitrationTabWidget(QWidget):
             lay.setContentsMargins(12, 10, 12, 10)
             lay.setSpacing(6)
             if self._is_fetching:
-                msg = _t(lang, "正在后台拉取 browse.wf/arbys.txt 仲裁排期…", "Fetching Arbitration schedule from browse.wf/arbys.txt...")
+                msg = _t(lang, "正在后台拉取仲裁排期…", "Fetching Arbitration schedule...")
             elif self._last_error:
                 msg = _t(
                     lang,

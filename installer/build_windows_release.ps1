@@ -34,6 +34,7 @@ $runtimeDrops = @(
     "wm_orders_cache.json",
     "wm_recommendations_cache.json",
     "worldstate_cache.json",
+    "sp_incursions_cache.json",
     "worldstate_notified_alerts.json",
     "arbitration_cache.json",
     "arbitration_notified_alerts.json",

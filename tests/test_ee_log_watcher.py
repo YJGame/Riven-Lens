@@ -29,10 +29,15 @@ from src.settings_manager import (
 )
 
 
+_QAPP_REF: QApplication | None = None
+
+
 def _ensure_qapp() -> QApplication:
+    global _QAPP_REF
     app = QApplication.instance()
     if app is None:
         app = QApplication([])
+    _QAPP_REF = app
     return app
 
 
@@ -734,6 +739,51 @@ class TestEELogWatcher(unittest.TestCase):
             finally:
                 reader.close()
                 self.assertIsNone(reader._fh)
+
+    def test_stale_ntfs_path_stat_size_never_resets_reader_or_cancels_relic_trigger(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from src.ee_log_watcher import EELogRelicWatcher
+
+        app = _ensure_qapp()
+        with tempfile.TemporaryDirectory() as tmp:
+            log_file = Path(tmp) / "EE.log"
+            log_file.write_bytes(b"0.001 Sys [Info]: Boot\n")
+
+            watcher = EELogRelicWatcher(
+                log_file,
+                poll_interval_ms=30,
+                capture_delay_ms=120,
+                cooldown_sec=1.0,
+            )
+            watcher._reader._rotation_check_interval_sec = 0.0
+            hits = []
+            restarts = []
+            watcher.relic_screen_triggered.connect(hits.append)
+            watcher.game_restarted.connect(restarts.append)
+            watcher.set_enabled(True)
+
+            # Simulate Windows NTFS lagging directory-entry `Path.stat().st_size` (smaller than true EOF!)
+            real_st = log_file.stat()
+            stale_st = SimpleNamespace(
+                st_dev=real_st.st_dev,
+                st_ino=real_st.st_ino,
+                st_size=10,  # Stale NTFS metadata much smaller than current offset
+            )
+            try:
+                with patch.object(Path, "stat", return_value=stale_st):
+                    with log_file.open("ab") as writer:
+                        writer.write(b"18384.445 Script [Info]: ProjectionRewardChoice.lua: Got rewards\n")
+                        writer.flush()
+                    loop = QEventLoop()
+                    QTimer.singleShot(280, loop.quit)
+                    loop.exec()
+                self.assertEqual(restarts, [])
+                self.assertEqual(len(hits), 1)
+                self.assertIn("Got rewards", hits[0])
+            finally:
+                watcher.stop()
+                app.processEvents()
 
 
 if __name__ == "__main__":

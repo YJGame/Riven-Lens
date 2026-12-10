@@ -269,7 +269,7 @@ def _open_readonly_shared(path: Path) -> BinaryIO:
                     kernel32.CloseHandle(ctypes.c_void_p(handle))
                     raise
                 try:
-                    return os.fdopen(fd, "rb")
+                    return os.fdopen(fd, "rb", buffering=0)
                 except Exception:
                     try:
                         os.close(fd)
@@ -278,7 +278,7 @@ def _open_readonly_shared(path: Path) -> BinaryIO:
                     raise
         except Exception:
             pass
-    return path.open("rb")
+    return path.open("rb", buffering=0)
 
 
 def _clean_player_token(raw: str) -> Optional[str]:
@@ -655,16 +655,21 @@ class EELogTailReader:
             return []
 
         # Idle path (read returned empty):
-        # 1. Instant handle-level fstat check detects in-place truncation immediately without NTFS path stat lag.
+        # 1. Instant handle-level SEEK_END check detects genuine in-place truncation
+        #    directly from the kernel file object without Windows NTFS path stat lag.
         truncated = False
         try:
-            fst = os.fstat(self._fh.fileno())
-            if int(fst.st_size) < self._offset:
+            end_pos = int(self._fh.seek(0, os.SEEK_END))
+            if end_pos < self._offset:
                 truncated = True
         except OSError:
             truncated = True
 
         # 2. Low-frequency path stat check (every ~1.5s) detects log deletion / replacement / new inode.
+        #    CRITICAL: NEVER compare `st.st_size < self._offset` here! On Windows NTFS, directory-entry
+        #    `Path.stat().st_size` lags behind kernel page-cache reads while Warframe holds `EE.log` open;
+        #    comparing stale `st.st_size` against `self._offset` causes false truncation resets that rewind
+        #    to byte 0 and cancel pending relic auto-capture delay timers.
         recreated = False
         now = time.monotonic()
         if not truncated and (now - self._last_rotation_check_ts) >= self._rotation_check_interval_sec:
@@ -679,9 +684,7 @@ class EELogTailReader:
                 self._decoder.reset()
                 return []
             path_id = (int(st.st_dev), int(st.st_ino))
-            if int(st.st_size) < self._offset:
-                truncated = True
-            elif self._file_id is not None and path_id != self._file_id and path_id != (0, 0):
+            if self._file_id is not None and path_id != self._file_id and path_id != (0, 0):
                 recreated = True
 
         if truncated or recreated:

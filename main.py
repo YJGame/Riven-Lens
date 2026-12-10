@@ -2418,6 +2418,16 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             f"disliked={len(settings.fissure_disliked_nodes)}"
         )
 
+    def handle_worldstate_sp_incursion_types_changed(allowed_types: object) -> None:
+        if allowed_types is None:
+            settings.sp_incursion_mission_types = None
+        else:
+            settings.sp_incursion_mission_types = [
+                str(x).strip() for x in (allowed_types or []) if str(x).strip()
+            ]
+        _schedule_settings_save()
+        _debug_log(f"Worldstate SP incursion mission types queued: {settings.sp_incursion_mission_types}")
+
     def handle_worldstate_tray_alert(title: str, body: str) -> None:
         if state["tray"] is not None:
             state["tray"].show_message(title, body, duration_ms=5000)
@@ -2819,6 +2829,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     )
     control_panel.worldstate_fissure_node_prefs_changed.connect(
         handle_worldstate_fissure_node_prefs_changed
+    )
+    control_panel.worldstate_sp_incursion_types_changed.connect(
+        handle_worldstate_sp_incursion_types_changed
     )
     control_panel.main_tab_order_changed.connect(handle_main_tab_order_changed)
     control_panel.worldstate_tray_alert_requested.connect(handle_worldstate_tray_alert)
