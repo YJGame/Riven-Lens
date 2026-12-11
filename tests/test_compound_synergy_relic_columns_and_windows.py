@@ -138,6 +138,22 @@ class TestCompoundSynergyRelicAndWindows(unittest.TestCase):
         self.assertEqual(len(glued_matches), 3)
         self.assertTrue(all(m.is_matched for m in glued_matches))
 
+    def test_relic_single_cjk_wrapped_char_kompressa_receiver(self) -> None:
+        """Wrapped single CJK character ('机' / '枪') on line 2 must not be dropped as noise."""
+        boxes = [
+            OCRBox(text="帕里斯 Prime 上弓臂", confidence=0.98, bbox=[[40, 70], [420, 70], [420, 110], [40, 110]]),
+            OCRBox(text="卡帕压力枪", confidence=0.97, bbox=[[520, 30], [740, 30], [740, 75], [520, 75]]),
+            OCRBox(text="Prime", confidence=0.96, bbox=[[745, 30], [860, 30], [860, 75], [745, 75]]),
+            OCRBox(text="枪", confidence=0.95, bbox=[[870, 30], [920, 30], [920, 75], [870, 75]]),
+            OCRBox(text="机", confidence=0.95, bbox=[[695, 75], [745, 75], [745, 115], [695, 115]]),
+            OCRBox(text="红隼 Prime 刀刃", confidence=0.98, bbox=[[1470, 70], [1790, 70], [1790, 110], [1470, 110]]),
+        ]
+        matches = PRIME_PRICE_STORE.match_ocr_boxes(boxes, image_width=1920)
+        self.assertEqual(len(matches), 3)
+        kompressa = matches[1]
+        self.assertEqual(kompressa.matched_zh, "卡帕压力枪 Prime 枪机")
+        self.assertEqual(kompressa.ducats, 45)
+
     def test_reroll_s_grade_synergy_popup_triggers_and_hides_correctly(self) -> None:
         """3+1- or 2+1- with >=1 S-grade positive triggers independent synergy popup; otherwise hides."""
         left_r = self.parser.parse([

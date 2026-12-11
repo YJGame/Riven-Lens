@@ -16,12 +16,19 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
 - **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
 - **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
 
-> **What's New (2026-12-07 — Windows first, macOS / Linux to follow):**
-> - **Live Worldstate Default All-Collapsed**: All collapsible Worldstate sections default to collapsed on startup for a cleaner overview.
-> - **Void Fissures Icons & Right-Click Favorite / Disliked Maps**: Replaced navigation/header emoji with a local Void Traces icon; right-click any fissure card to mark **★ Favorite** (gold star, pinned to top) or **🚫 Disliked** (hidden with a quick `👁 Show Hidden (N)` toggle).
-> - **Arbitration Right-Click Favorites & Popup Alert Toggle**: Right-click Arbitration nodes to mark **★ Favorite**, plus an opt-in **Popup Alert for Favorite Arbitrations** toggle in **Settings & Controls** (deduplicated once per rotation).
-> - **Invasions 2-Row Dual-Faction Layout & Section Reordering**: Upgraded Invasion cards to a dual-faction 2-row layout, removed the obsolete Kuva Siphon/Flood block, and added persistent `↑` / `↓` reordering for Nightwave, Bounties (including individual hubs/syndicates), and Invasions/Alerts/Events sections.
-> - **Full Localization & 54 Official Inline Icons**: Eliminated remaining English/`[PH]` entries in Nightwave, Thermia Fractures, and 1999 Calendar (`Exilus Adapter` → `战甲特殊功能器`), and expanded inline official PNG icons (Weekly Vendor currencies, Void Traces, Steel Essence, Pathos Clamp, Riven Sliver, etc.) to **54** assets.
+> **What's New (2026-12-11 — Windows first, macOS / Linux to follow):**
+> - **💎 Void Trader (Baro Ki'Teer) Inventory Overhaul**:
+>   - **Categorized & Collapsible Groups**: Groups inventory into **MODs / Weapons / Relics & Utility / Cosmetics & Decor** with clickable group headers to fold/unfold, hiding empty groups during search.
+>   - **Complete Simplified Chinese Localization**: Expanded local ZH catalog mapping while preserving bilingual (ZH + EN) instant search.
+>   - **Aligned Ducat & Credit Icons + Adaptive Single-Line Names**: Replaced plain text prices with fixed-width right-aligned Ducat & Credit icon columns while item names expand cleanly without premature wrapping.
+>   - **Community Buy Recommendations**: Added **`Must Buy` / `Rec` / `Skip`** (`必买` / `推荐` / `避坑`) badges with hover tooltips explaining each pick.
+>   - **Owned Marking & Auto-Hide**: Mark owned items via the far-right toggle (persisted by stable `uniqueName`/English ID across future Baro visits), with a top **Hide owned** switch, dimmed display when shown, inline `+ Show N hidden items` group expanders for instant undo, and pixel-accurate scroll position preservation.
+> - **✨ Favorite Fissures Bypass Filters & Relic Single-Char Wrap OCR Fix**:
+>   - Fissure maps marked **★ Favorite** are now pinned and never filtered out by tier, mission type, or search within the active mode.
+>   - Fixed Void Relic 4-card OCR misreading wrapped single-character Chinese part suffixes (e.g. `Kompressa Prime Receiver` / `卡帕压力枪 Prime 枪机`).
+>
+> **Previous Highlights (2026-12-10):**
+> - Dedicated offline **📖 Resources** tab (74 core resources with Top 3 farming methods), **⚔️ Steel Path Daily Incursions** with persistent mission-type filtering, direct DE official **Tau Fissures** sync (12 Perita/Fornax nodes + Catulast 3-tier Aya checklist), and centralized data credits in the **User Manual**.
 
 > On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and switching to the top **User Manual** tab.  
 > If Warframe runs with Administrator privileges, launch via `启动悬浮窗_管理员.bat` (or click **Restart as Administrator** inside **Settings & Controls**).  

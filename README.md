@@ -16,20 +16,19 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
 - **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
 - **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
 
-> **What's New (2026-12-10 — Windows first, macOS / Linux to follow):**
-> - **📖 New Dedicated "Resources" Top-Level Tab (`材料图鉴`, 100% Offline)**:
->   - Built-in local knowledge base covering **74 core Warframe resources** across 7 categories with real-time bilingual & alias fuzzy search, category filter chips, click-to-expand **Top 3 Farming Methods**, and direct `wiki.warframe.com` links.
-> - **⚔️ Steel Path Daily Incursions & Custom Mission-Type Filter**:
->   - Added **Steel Path Daily Incursions** card under **Worldstate → Daily / Weekly** with 00:00 UTC reset countdown, +5 Steel Essence badges, and a persistent **Filter Mission Types** checklist (`Select All` / `Clear` + 15 mission types).
-> - **🌌 Tau Fissures Direct Official Sync & Perita / Fornax Fixes**:
->   - Added dedicated **Tau** fissure tab (`Lith → Meso → Neo → Axi → Requiem → Omnia`, Capture filter added, streamlined to Mission Type multi-select) synced directly with DE's official `worldState.php` `ActiveMissions` (strictly filtering unactivated `Activation > now` & expired fissures).
->   - Mapped all 12 official **Perita & Fornax** nodes, fixed **Coral (Perita)** → `Harvest (采收花粉)` & **Basalt (Perita)** → `Convoy Defense (护送车队)`, and deduplicated matching Fornax node/mission titles (e.g. `Survival (Fornax)`).
->   - Added weekly vendor **World-Seeder Oasis · Catulast** split into 3 independent Aya tiers (`×5 / ×10 / ×15`, weekly reset) with inline **Distilled Lashali** icon.
-> - **🔍 Market Price UX, `EE.log` Relic Auto-Trigger & Centralized Data Credits**:
->   - Added slim horizontal scrollbar + mouse-wheel horizontal scrolling for the Market Price recent-search strip (no chip clipping); fixed `EE.log` persistent handle buffering/truncation so Relic Auto-Trigger works reliably; consolidated all external data source attributions into the **User Manual** tab.
+> **What's New (2026-12-11 — Windows first, macOS / Linux to follow):**
+> - **💎 Void Trader (Baro Ki'Teer) Inventory Overhaul**:
+>   - **Categorized & Collapsible Groups**: Groups inventory into **MODs / Weapons / Relics & Utility / Cosmetics & Decor** with clickable group headers to fold/unfold, hiding empty groups during search.
+>   - **Complete Simplified Chinese Localization**: Expanded local ZH catalog mapping while preserving bilingual (ZH + EN) instant search.
+>   - **Aligned Ducat & Credit Icons + Adaptive Single-Line Names**: Replaced plain text prices with fixed-width right-aligned Ducat & Credit icon columns while item names expand cleanly without premature wrapping.
+>   - **Community Buy Recommendations**: Added **`Must Buy` / `Rec` / `Skip`** (`必买` / `推荐` / `避坑`) badges with hover tooltips explaining each pick.
+>   - **Owned Marking & Auto-Hide**: Mark owned items via the far-right toggle (persisted by stable `uniqueName`/English ID across future Baro visits), with a top **Hide owned** switch, dimmed display when shown, inline `+ Show N hidden items` group expanders for instant undo, and pixel-accurate scroll position preservation.
+> - **✨ Favorite Fissures Bypass Filters & Relic Single-Char Wrap OCR Fix**:
+>   - Fissure maps marked **★ Favorite** are now pinned and never filtered out by tier, mission type, or search within the active mode.
+>   - Fixed Void Relic 4-card OCR misreading wrapped single-character Chinese part suffixes (e.g. `Kompressa Prime Receiver` / `卡帕压力枪 Prime 枪机`).
 >
-> **Previous Highlights (2026-12-09):**
-> - **Update 45: Tau Dictionary Sync** (3,990 WM items, 183/183 Arcanes, 605 Prime relic prices, 676 Riven weapons), **My Orders 7-Day Sold Average & Riven/Adversary Auctions**, **Market Price Tab (Zero-Auth Watchlist + Smart `/w`)**, **Riven Listing Copy Assistant**, and **100ms Low-Latency `EE.log` Whisper Popups**.
+> **Previous Highlights (2026-12-10):**
+> - Dedicated offline **📖 Resources** tab (74 core resources with Top 3 farming methods), **⚔️ Steel Path Daily Incursions** with persistent mission-type filtering, direct DE official **Tau Fissures** sync (12 Perita/Fornax nodes + Catulast 3-tier Aya checklist), and centralized data credits in the **User Manual**.
 
 > On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and switching to the top **User Manual** tab.  
 > If Warframe runs with Administrator privileges, launch via `启动悬浮窗_管理员.bat` (or click **Restart as Administrator** inside **Settings & Controls**).  

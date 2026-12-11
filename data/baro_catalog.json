@@ -1,0 +1,347 @@
+{
+  "schema_version": 1,
+  "zh_overrides": {
+    "liset prop baro ki teer xenoflora pedestal": "Baro Ki'Teer 异星植物基座",
+    "pedestal prime": "基座 Prime",
+    "pedestal umbra": "基座 Umbra",
+    "baro treasure box": "虚空余货（奸商盲盒）",
+    "void surplus": "虚空余货（奸商盲盒）",
+    "sands of inaros blueprint": "Inaros 之沙蓝图",
+    "rakta syandana": "绯红披饰",
+    "prisma arrows": "棱晶 箭矢",
+    "baro ki'teer colors": "Ki'Teer 调色板",
+    "ki'teer foros shoulder plates": "Ki'Teer 福罗斯肩甲",
+    "ki'teer foros chest plate": "Ki'Teer 福罗斯胸甲",
+    "ki'teer foros leg plates": "Ki'Teer 福罗斯腿甲",
+    "nexus gene-masking kit": "纳瑟斯基因伪装包",
+    "ki'teer cornu diadem": "Ki'Teer 角型头冠",
+    "vez luxxum ornament": "时光 乐升饰物",
+    "elixis tiberon": "狂鲨 镀铜外观",
+    "tn ribbon staff skin": "浮萍长棍外观",
+    "lemnas staff skin": "浮萍长棍外观",
+    "deimos fass prex": "火卫二“混乱”Prex 卡牌",
+    "masker's theodolite crewsuit leggings": "「蒙面者的经纬仪号」船员套服绑腿",
+    "gauss tower of altra deco": "反重力提升器工厂（装饰）",
+    "dog days protea display": "三伏天 Protea 展示图",
+    "baro stalker badge item": "绝望徽章",
+    "despair emblem": "绝望徽章",
+    "empyrean song item": "《九重天》乐曲",
+    "veilbreaker login song item": "《破障者》登录音乐",
+    "glyph faction techrot": "科腐者浮印",
+    "plushy loid": "洛德玩偶",
+    "loid floof": "洛德玩偶",
+    "noggle statue - baro ki'teer": "Baro Ki'Teer 摇头娃娃",
+    "fae path ephemera": "仙子之径幻纹",
+    "ki'teer syandana": "Ki'Teer 披饰",
+    "ki'teer diax syandana": "Ki'Teer 迪亚克斯披饰",
+    "ki'teer razza syandana": "Ki'Teer 雷萨披饰",
+    "ki'teer solstice syandana": "Ki'Teer 至日披饰",
+    "prisma yamako syandana": "棱晶 亚玛科披饰",
+    "prisma hecate syandana": "棱晶 赫卡忒披饰",
+    "prisma uru syandana": "棱晶 乌鲁披饰",
+    "prisma naberus": "棱晶 纳贝流士肩甲",
+    "prisma daedalus chest plate": "棱晶 戴达罗斯胸甲",
+    "prisma daedalus knee plates": "棱晶 戴达罗斯护膝",
+    "prisma daedalus shoulder guards": "棱晶 戴达罗斯护肩",
+    "prisma edo chest plate": "棱晶 江户胸甲",
+    "prisma edo knee plates": "棱晶 江户护膝",
+    "prisma edo shoulder plates": "棱晶 江户护肩",
+    "prisma latron leg plate": "棱晶 拉特昂腿甲",
+    "prisma latron chest plate": "棱晶 拉特昂胸甲",
+    "prisma latron shoulder plate": "棱晶 拉特昂肩甲",
+    "ki'teer presence": "Ki'Teer 风范（表情）",
+    "ki'teer sekhara": "Ki'Teer 纹章",
+    "baro ki'teer glyph": "Baro Ki'Teer 浮印",
+    "in-game market": "商店道具",
+    "3-day affinity booster": "3天经验值加成",
+    "3-day credit booster": "3天现金加成",
+    "3-day resource booster": "3天资源数量加成",
+    "3-day resource drop chance booster": "3天资源掉落几率加成",
+    "3-day mod drop chance booster": "3天 Mod 掉落几率加成",
+    "stalker beacon": "追猎者信标",
+    "grustrag three beacon": "三霸信标",
+    "zanuka hunter beacon": "Zanuka 猎手信标",
+    "orokin catalyst": "Orokin 催化剂",
+    "orokin reactor": "Orokin 反应堆",
+    "primed magazine warp": "弹匣增幅 Prime",
+    "crash course": "连续冲击",
+    "scattering inferno": "炼狱轰击",
+    "tempo royale": "皇家节奏",
+    "jolt": "电击触点",
+    "voltaic strike": "伏打电能",
+    "high voltage": "高压电流",
+    "shell shock": "电冲弹药",
+    "scorch": "灼痕焦点",
+    "vermilion storm": "朱红暴风",
+    "astral twilight": "星界微光"
+  },
+  "en_overrides": {
+    "liset prop baro ki teer xenoflora pedestal": "Baro Ki'Teer Xenoflora Pedestal",
+    "baro treasure box": "Void Surplus",
+    "tn ribbon staff skin": "Lemnas Staff Skin",
+    "baro stalker badge item": "Despair Emblem",
+    "empyrean song item": "Empyrean Somachord Tone",
+    "veilbreaker login song item": "Veilbreaker Login Music",
+    "glyph faction techrot": "Techrot Glyph",
+    "plushy loid": "Loid Floof",
+    "gauss tower of altra deco": "Grav Lifter Factory",
+    "elixis tiberon": "Tiberon Elixis Skin"
+  },
+  "category_overrides": {
+    "prisma arrows": "cosmetic",
+    "elixis tiberon": "cosmetic",
+    "baro treasure box": "utility",
+    "void surplus": "utility",
+    "sands of inaros blueprint": "utility",
+    "prisma skana": "weapon",
+    "prisma dual cleavers": "weapon",
+    "opticor vandal": "weapon",
+    "gotva prime": "weapon",
+    "vastilok": "weapon",
+    "zylok": "weapon",
+    "vericres": "weapon",
+    "mara detron": "weapon",
+    "tempo royale": "mod",
+    "crash course": "mod",
+    "scattering inferno": "mod",
+    "jolt": "mod",
+    "voltaic strike": "mod",
+    "high voltage": "mod",
+    "shell shock": "mod",
+    "scorch": "mod",
+    "vermilion storm": "mod",
+    "astral twilight": "mod"
+  },
+  "recommendations": {
+    "primed heated charge": {
+      "tier": "must_buy",
+      "reason_zh": "核心副手火伤 Prime 卡，泛用性极高，必换",
+      "reason_en": "Core secondary Heat damage Primed mod; top priority."
+    },
+    "primed continuity": {
+      "tier": "must_buy",
+      "reason_zh": "战甲最核心的持续时间 Prime 卡，几乎全战甲通用",
+      "reason_en": "Essential Warframe Duration Primed mod used across nearly all builds."
+    },
+    "primed flow": {
+      "tier": "must_buy",
+      "reason_zh": "战甲核心最大能量 Prime 卡，绝大多数配装刚需",
+      "reason_en": "Core Warframe Max Energy Primed mod for most builds."
+    },
+    "primed reach": {
+      "tier": "must_buy",
+      "reason_zh": "近战核心攻击范围 Prime 卡，极大提升清图手感",
+      "reason_en": "Core Melee Range Primed mod for vastly improved clear feel."
+    },
+    "primed pressure point": {
+      "tier": "must_buy",
+      "reason_zh": "近战核心基伤 Prime 卡，重击与直伤流常用",
+      "reason_en": "Core Melee base damage Primed mod for direct & heavy attack builds."
+    },
+    "primed ravage": {
+      "tier": "must_buy",
+      "reason_zh": "霰弹枪核心暴击伤害 Prime 卡，暴击霰弹必带",
+      "reason_en": "Essential Shotgun Critical Damage Primed mod."
+    },
+    "primed target cracker": {
+      "tier": "must_buy",
+      "reason_zh": "副手核心暴击伤害 Prime 卡，暴击副手刚需",
+      "reason_en": "Essential Secondary Critical Damage Primed mod."
+    },
+    "primed fever strike": {
+      "tier": "must_buy",
+      "reason_zh": "近战核心毒素 Prime 卡，病毒/腐蚀配装核心",
+      "reason_en": "Core Melee Toxin Primed mod for Viral/Corrosive builds."
+    },
+    "primed pistol gambit": {
+      "tier": "must_buy",
+      "reason_zh": "副手高额暴击几率 Prime 卡，高泛用性",
+      "reason_en": "High-value Secondary Critical Chance Primed mod."
+    },
+    "primed point blank": {
+      "tier": "must_buy",
+      "reason_zh": "霰弹枪核心基伤 Prime 卡，前期到后期均实用",
+      "reason_en": "Core Shotgun base damage Primed mod."
+    },
+    "primed chilling grasp": {
+      "tier": "must_buy",
+      "reason_zh": "霰弹枪核心冰冻 Prime 卡，配病毒/磁力常用",
+      "reason_en": "Core Shotgun Cold Primed mod for Viral/Magnetic builds."
+    },
+    "primed animal instinct": {
+      "tier": "must_buy",
+      "reason_zh": "同伴核心雷达 Prime 卡，大幅扩大寻物与敌情范围",
+      "reason_en": "Essential Companion Loot & Enemy Radar Primed mod."
+    },
+    "jolt": {
+      "tier": "must_buy",
+      "reason_zh": "奸商限定副手电 60/60 卡，配腐蚀/电触发极实用",
+      "reason_en": "Baro-exclusive Secondary 60/60 Electric mod; high demand."
+    },
+    "voltaic strike": {
+      "tier": "must_buy",
+      "reason_zh": "奸商限定近战电 60/60 卡，近战电感/腐蚀流核心",
+      "reason_en": "Baro-exclusive Melee 60/60 Electric mod; core for Melee Influence."
+    },
+    "high voltage": {
+      "tier": "must_buy",
+      "reason_zh": "步枪电 60/60 卡，常规刷取极难，奸商直换最省心",
+      "reason_en": "Rifle 60/60 Electric mod; painful to farm, easy grab from Baro."
+    },
+    "shell shock": {
+      "tier": "must_buy",
+      "reason_zh": "霰弹枪电 60/60 卡，常规刷取极难，奸商直换最省心",
+      "reason_en": "Shotgun 60/60 Electric mod; painful to farm, easy grab from Baro."
+    },
+    "baro treasure box": {
+      "tier": "must_buy",
+      "reason_zh": "仅需 50,000 星币的虚空余货盲盒，性价比极高，每次必买",
+      "reason_en": "Only 50,000 Credits for Void Surplus loot box — always grab!"
+    },
+    "void surplus": {
+      "tier": "must_buy",
+      "reason_zh": "仅需 50,000 星币的虚空余货盲盒，性价比极高，每次必买",
+      "reason_en": "Only 50,000 Credits for Void Surplus loot box — always grab!"
+    },
+    "sands of inaros blueprint": {
+      "tier": "must_buy",
+      "reason_zh": "开启 Inaros 战甲系列任务唯一途径，新手必买",
+      "reason_en": "Required quest blueprint to unlock Inaros Warframe."
+    },
+    "primed cryo rounds": {
+      "tier": "recommended",
+      "reason_zh": "步枪高额冰伤 Prime 卡，直伤/病毒配置强力但吃极化容量",
+      "reason_en": "Strong Rifle Cold Primed mod; high drain, great for late-game builds."
+    },
+    "primed morphic transformer": {
+      "tier": "recommended",
+      "reason_zh": "反重力曲翼核心技能强度卡，航道星舰与空战毕业必备",
+      "reason_en": "Top Archwing Ability Strength Primed mod for Railjack & Archwing."
+    },
+    "primed tactical pump": {
+      "tier": "recommended",
+      "reason_zh": "霰弹枪装填速度 Prime 卡，提升长装填霰弹手感",
+      "reason_en": "Nice QoL Shotgun reload speed Primed mod for slow-reload shotguns."
+    },
+    "primed firestorm": {
+      "tier": "recommended",
+      "reason_zh": "步枪爆炸范围 Prime 卡，AOE 武器核心增幅",
+      "reason_en": "Core Blast Radius Primed mod for AOE primary weapons."
+    },
+    "primed fulmination": {
+      "tier": "recommended",
+      "reason_zh": "副手爆炸范围 Prime 卡，AOE 副手强力增幅",
+      "reason_en": "Core Blast Radius Primed mod for AOE secondary weapons."
+    },
+    "primed convulsion": {
+      "tier": "recommended",
+      "reason_zh": "副手高额电伤 Prime 卡，腐蚀/辐射/纯电配装强力",
+      "reason_en": "Strong Secondary Electric Primed mod for Corrosive/Electric builds."
+    },
+    "primed charged shell": {
+      "tier": "recommended",
+      "reason_zh": "霰弹枪高额电伤 Prime 卡，腐蚀/辐射直伤流实用",
+      "reason_en": "Strong Shotgun Electric Primed mod for Corrosive/Radiation builds."
+    },
+    "tempo royale": {
+      "tier": "recommended",
+      "reason_zh": "巨刃手感最好的架势卡之一，常规掉落率较低",
+      "reason_en": "One of the smoothest Heavy Blade stances; low regular drop rate."
+    },
+    "prisma skana": {
+      "tier": "recommended",
+      "reason_zh": "支持双衍王境「空刃灵化之源」，灵化后强度优秀且提供段位经验",
+      "reason_en": "Compatible with Skana Incarnon Genesis; strong melee + Mastery."
+    },
+    "prisma gorgon": {
+      "tier": "recommended",
+      "reason_zh": "支持「蛇发女妖灵化之源」，灵化强度可观且提供段位经验",
+      "reason_en": "Compatible with Gorgon Incarnon Genesis + Mastery."
+    },
+    "prisma angstrum": {
+      "tier": "recommended",
+      "reason_zh": "支持「安格斯壮灵化之源」，灵化追踪弹幕清图极强",
+      "reason_en": "Compatible with Angstrum Incarnon Genesis — top-tier clear weapon."
+    },
+    "prisma dual cleavers": {
+      "tier": "recommended",
+      "reason_zh": "支持专属集团增幅卡，双刀手感不错且提供段位经验",
+      "reason_en": "Solid dual swords with Syndicate augment + Mastery."
+    },
+    "opticor vandal": {
+      "tier": "recommended",
+      "reason_zh": "省去热美亚 100 裂缝肝度，直接入手高射速激光炮与段位经验",
+      "reason_en": "Skips the Thermia Fractures grind; solid beam rifle + Mastery."
+    },
+    "gotva prime": {
+      "tier": "recommended",
+      "reason_zh": "独特异常触发固定 300% 暴击机制，实用步枪且加段位",
+      "reason_en": "Unique status-triggered 300% crit mechanic + Mastery."
+    },
+    "vastilok": {
+      "tier": "recommended",
+      "reason_zh": "高弹片枪刃，配合碎裂冲击可快速剥甲（夜灵/Boss 常用）",
+      "reason_en": "High-pellet gunblade great for Shattering Impact armor stripping."
+    },
+    "neo o1 relic (intact)": {
+      "tier": "recommended",
+      "reason_zh": "奸商限定绝版遗物（含伏特 Prime / 奥多纳塔 Prime 部件），价值高",
+      "reason_en": "Baro-exclusive relic containing vaulted Volt / Odonata Prime parts."
+    },
+    "axi a2 relic (intact)": {
+      "tier": "recommended",
+      "reason_zh": "奸商限定遗物（含双持雷克斯 Prime），只能通过奸商获取",
+      "reason_en": "Baro-exclusive relic for Aklex Prime."
+    },
+    "axi a5 relic (intact)": {
+      "tier": "recommended",
+      "reason_zh": "奸商限定遗物（含双持瓦斯托 Prime），绝版收藏推荐",
+      "reason_en": "Baro-exclusive relic for Akvasto Prime."
+    },
+    "scattering inferno": {
+      "tier": "avoid",
+      "reason_zh": "常规低级间谍任务即可轻松刷出，市场仅几白金，切勿浪费杜卡德",
+      "reason_en": "Easily farmed from low-level Spy missions; cheap on WM — save Ducats."
+    },
+    "crash course": {
+      "tier": "avoid",
+      "reason_zh": "120% 冲击活动卡泛用性低且市场极便宜，不建议花杜卡德换取",
+      "reason_en": "120% Impact mod is niche and very cheap on WM — skip."
+    },
+    "scorch": {
+      "tier": "avoid",
+      "reason_zh": "常规间谍任务即可刷出，市场极便宜，不值得消耗杜卡德",
+      "reason_en": "Easily farmed from Spy missions and cheap on WM — skip."
+    },
+    "thermite rounds": {
+      "tier": "avoid",
+      "reason_zh": "常规间谍任务易刷，市场极便宜，不值得花杜卡德",
+      "reason_en": "Easily farmed from Spy missions and cheap on WM — skip."
+    },
+    "rime rounds": {
+      "tier": "avoid",
+      "reason_zh": "常规间谍任务可刷，市场较便宜，按需直接收更划算",
+      "reason_en": "Farmable from Spy missions; usually cheaper to buy with Plat."
+    },
+    "fanged fusillade": {
+      "tier": "avoid",
+      "reason_zh": "120% 切割卡市场极便宜，不建议消耗杜卡德换取",
+      "reason_en": "Very cheap on WM; not worth spending Ducats."
+    },
+    "sweeping serration": {
+      "tier": "avoid",
+      "reason_zh": "120% 切割卡市场极便宜，不建议消耗杜卡德换取",
+      "reason_en": "Very cheap on WM; not worth spending Ducats."
+    },
+    "buzz kill": {
+      "tier": "avoid",
+      "reason_zh": "120% 切割卡市场极便宜，不建议消耗杜卡德换取",
+      "reason_en": "Very cheap on WM; not worth spending Ducats."
+    },
+    "maim": {
+      "tier": "avoid",
+      "reason_zh": "120% 切割卡市场极便宜，不建议消耗杜卡德换取",
+      "reason_en": "Very cheap on WM; not worth spending Ducats."
+    }
+  }
+}

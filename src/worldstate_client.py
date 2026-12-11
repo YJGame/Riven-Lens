@@ -951,6 +951,334 @@ def _get_weapon_en_to_zh() -> Dict[str, str]:
     _WEAPON_EN_TO_ZH_CACHE = mapping
     return mapping
 
+
+_WM_ITEM_EN_TO_ZH_CACHE: Optional[Dict[str, str]] = None
+_BARO_CATALOG_CACHE: Optional[Dict[str, Any]] = None
+
+BARO_CATEGORY_ORDER: Tuple[str, ...] = ("mod", "weapon", "utility", "cosmetic")
+BARO_CATEGORY_LABELS: Dict[str, Tuple[str, str]] = {
+    "mod": ("MOD", "Mods"),
+    "weapon": ("武器", "Weapons"),
+    "utility": ("遗物与功能道具", "Relics & Utility"),
+    "cosmetic": ("外观与装饰", "Cosmetics & Decorations"),
+}
+
+_BARO_RELIC_RE = re.compile(
+    r"^(Lith|Meso|Neo|Axi|Requiem)\s+([A-Z0-9]+)\s+Relic(?:\s*\((Intact|Exceptional|Flawless|Radiant)\))?$",
+    re.IGNORECASE,
+)
+_BARO_FACTION_PRIMED_RE = re.compile(
+    r"^primed\s+(bane|cleanse|expel|smite)\s+of\s+",
+    re.IGNORECASE,
+)
+_BARO_COSMETIC_KEYWORDS = (
+    "syandana",
+    "armor",
+    "armour",
+    "shoulder",
+    "chest plate",
+    "leg plate",
+    "knee plate",
+    "skin",
+    "arrows",
+    "colors",
+    "palette",
+    "ephemera",
+    "noggle",
+    "statue",
+    "plushy",
+    "floof",
+    "glyph",
+    "badge",
+    "emblem",
+    "sigil",
+    "prex",
+    "ornament",
+    "display",
+    "deco",
+    "pedestal",
+    "liset",
+    "song",
+    "music",
+    "scene",
+    "captura",
+    "gene-masking",
+    "masking kit",
+    "diadem",
+    "earpiece",
+    "crewsuit",
+    "leggings",
+    "sleeves",
+    "cuirass",
+    "hood",
+    "sugatra",
+    "elixis",
+    "solstice",
+    "immortal",
+    "sekhara",
+    "presence",
+    "kavat",
+    "kubrow",
+    "sentinel",
+    "mask",
+    "tail",
+    "wings",
+)
+_BARO_UTILITY_KEYWORDS = (
+    "relic",
+    "sands of inaros",
+    "baro treasure box",
+    "void surplus",
+    "booster",
+    "beacon",
+    "catalyst",
+    "reactor",
+    "forma",
+    "adapter",
+    "blueprint",
+)
+_BARO_WEAPON_TOKENS = ("prisma ", " vandal", " wraith", "mara ", " prime")
+
+
+def _resolve_static_data_file(filename: str) -> Optional[Path]:
+    candidates: List[Path] = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "data" / filename)
+    candidates.append(Path(__file__).resolve().parent.parent / "data" / filename)
+    candidates.append(get_data_dir() / filename)
+    for p in candidates:
+        if p.is_file():
+            return p
+    return None
+
+
+def _get_wm_item_en_to_zh() -> Dict[str, str]:
+    """Lazy-load EN -> ZH item names from `data/wm_items_dict.json`."""
+    global _WM_ITEM_EN_TO_ZH_CACHE
+    if _WM_ITEM_EN_TO_ZH_CACHE is not None:
+        return _WM_ITEM_EN_TO_ZH_CACHE
+    mapping: Dict[str, str] = {}
+    try:
+        p = _resolve_static_data_file("wm_items_dict.json")
+        if p is not None:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            rows = data.get("items") if isinstance(data, dict) else None
+            if isinstance(rows, list):
+                for row in rows:
+                    if isinstance(row, list) and len(row) >= 4:
+                        en_n = str(row[2] or "").strip()
+                        zh_n = str(row[3] or "").strip()
+                        if en_n and zh_n:
+                            mapping[en_n.lower()] = zh_n
+    except Exception:
+        pass
+    _WM_ITEM_EN_TO_ZH_CACHE = mapping
+    return mapping
+
+
+def _get_baro_catalog() -> Dict[str, Any]:
+    """Lazy-load static Baro Ki'Teer localization & recommendation catalog (`data/baro_catalog.json`)."""
+    global _BARO_CATALOG_CACHE
+    if _BARO_CATALOG_CACHE is not None:
+        return _BARO_CATALOG_CACHE
+    loaded: Dict[str, Any] = {}
+    try:
+        p = _resolve_static_data_file("baro_catalog.json")
+        if p is not None:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                loaded = raw
+    except Exception:
+        pass
+    _BARO_CATALOG_CACHE = loaded
+    return loaded
+
+
+def localize_baro_item_name(raw: str, lang: str = "zh_CN") -> str:
+    """Resolve official ZH (or cleaned EN) display name for a Baro Ki'Teer inventory item."""
+    txt = (raw or "").strip()
+    if not txt:
+        return txt
+    low = txt.lower()
+    cat = _get_baro_catalog()
+    if lang not in ("zh_CN", "zh_TW"):
+        en_ov = cat.get("en_overrides")
+        if isinstance(en_ov, dict) and low in en_ov:
+            return str(en_ov[low])
+        return txt
+
+    zh_ov = cat.get("zh_overrides")
+    if isinstance(zh_ov, dict) and low in zh_ov:
+        return str(zh_ov[low])
+
+    # Relics such as "Neo O1 Relic (Intact)" -> "后纪 O1 遗物"
+    m_rel = _BARO_RELIC_RE.match(txt)
+    if m_rel:
+        era_en = m_rel.group(1).capitalize()
+        code = m_rel.group(2).upper()
+        era_zh = TIER_ZH.get(era_en, era_en)
+        return f"{era_zh} {code} 遗物"
+
+    # Reuse local Warframe.market official ZH dictionary (covers all tradable Primed Mods, Mods & Weapons)
+    wm_hit = _get_wm_item_en_to_zh().get(low)
+    if wm_hit:
+        return wm_hit.replace("·", " ")
+
+    return localize_item_name(txt, lang)
+
+
+def classify_baro_item(raw_en: str, zh_name: str = "") -> str:
+    """Classify a Baro Ki'Teer item into one of: `mod`, `weapon`, `utility`, `cosmetic`."""
+    low = (raw_en or "").strip().lower()
+    if not low:
+        return "cosmetic"
+    cat = _get_baro_catalog()
+    cat_ov = cat.get("category_overrides")
+    if isinstance(cat_ov, dict) and low in cat_ov:
+        val = str(cat_ov[low])
+        if val in BARO_CATEGORY_LABELS:
+            return val
+
+    # 1. Explicit cosmetics first (prevents e.g. "Prisma Arrows" / "Elixis Tiberon" from matching weapon)
+    if any(kw in low for kw in _BARO_COSMETIC_KEYWORDS):
+        return "cosmetic"
+
+    # 2. Relics & utility consumables
+    if _BARO_RELIC_RE.match(raw_en or "") or any(kw in low for kw in _BARO_UTILITY_KEYWORDS):
+        return "utility"
+
+    # 3. Primed Mods
+    if low.startswith("primed "):
+        return "mod"
+
+    # 4. Known weapons from weapons_riven.json or weapon variant patterns
+    if low in _get_weapon_en_to_zh():
+        return "weapon"
+    if any(tok in low for tok in _BARO_WEAPON_TOKENS):
+        return "weapon"
+
+    # 5. Remaining tradable items in WM dict that are not cosmetics/weapons/relics are Baro Mods/Stances
+    if low in _get_wm_item_en_to_zh():
+        return "mod"
+
+    return "cosmetic"
+
+
+def get_baro_recommendation(raw_en: str, lang: str = "zh_CN") -> Optional[Tuple[str, str, str]]:
+    """Return `(tier, badge_label, tooltip_reason)` for a Baro item, or `None` if unbadged.
+
+    Tiers: `must_buy` (必买) | `recommended` (推荐) | `avoid` (避坑).
+    """
+    low = (raw_en or "").strip().lower()
+    if not low:
+        return None
+    is_zh = lang in ("zh_CN", "zh_TW")
+    cat = _get_baro_catalog()
+    recs = cat.get("recommendations")
+    entry: Optional[Dict[str, Any]] = None
+    if isinstance(recs, dict):
+        hit = recs.get(low)
+        if isinstance(hit, dict):
+            entry = hit
+    if entry is None and _BARO_FACTION_PRIMED_RE.match(low):
+        entry = {
+            "tier": "recommended",
+            "reason_zh": "派系歧视 Prime 卡，独立乘区增伤，高波/后期配装强力推荐",
+            "reason_en": "Multiplicative Primed Faction mod; strong for endgame & Steel Path builds.",
+        }
+    if entry is None:
+        return None
+
+    tier = str(entry.get("tier") or "").strip()
+    if tier == "must_buy":
+        label = "必买" if is_zh else "Must Buy"
+    elif tier == "recommended":
+        label = "推荐" if is_zh else "Rec"
+    elif tier == "avoid":
+        label = "避坑" if is_zh else "Skip"
+    else:
+        return None
+    reason = str(entry.get("reason_zh" if is_zh else "reason_en") or "").strip()
+    return (tier, label, reason)
+
+
+def baro_item_stable_id(raw_en: str, unique_name: str = "") -> str:
+    """Return a stable, translation-independent identifier for a Baro Ki'Teer item.
+
+    Prefers the official DE `uniqueName` path when available; falls back to
+    whitespace-normalized lowercase English name. Never uses localized ZH names.
+    """
+    un = str(unique_name or "").strip()
+    if un:
+        return un
+    return re.sub(r"\s+", " ", str(raw_en or "").strip()).lower()
+
+
+def group_and_sort_baro_inventory(
+    inventory: Sequence[Any],
+    *,
+    query: str = "",
+    lang: str = "zh_CN",
+) -> List[Tuple[str, List[Dict[str, Any]]]]:
+    """Filter, classify, and sort Baro inventory into ordered non-empty category groups.
+
+    Sorting inside each group: recommendation priority (`must_buy` > `recommended` > unbadged > `avoid`),
+    then Ducats descending, then Credits descending.
+    """
+    q = (query or "").strip().lower()
+    tier_rank = {"must_buy": 0, "recommended": 1, "": 2, "avoid": 3}
+    buckets: Dict[str, List[Dict[str, Any]]] = {k: [] for k in BARO_CATEGORY_ORDER}
+
+    for it in inventory:
+        raw_en = str(getattr(it, "item", "") or "").strip()
+        if not raw_en:
+            continue
+        unique_name = str(getattr(it, "unique_name", "") or "").strip()
+        item_id = baro_item_stable_id(raw_en, unique_name)
+        norm_en = baro_item_stable_id(raw_en, "")
+        ducats = int(getattr(it, "ducats", 0) or 0)
+        credits = int(getattr(it, "credits", 0) or 0)
+        zh_name = localize_baro_item_name(raw_en, "zh_CN")
+        en_clean = localize_baro_item_name(raw_en, "en_US")
+        display_name = zh_name if lang in ("zh_CN", "zh_TW") else en_clean
+
+        if q:
+            hay = f"{raw_en} {en_clean} {zh_name}".lower()
+            if q not in hay:
+                continue
+
+        cat_key = classify_baro_item(raw_en, zh_name)
+        rec = get_baro_recommendation(raw_en, lang)
+        rec_tier = rec[0] if rec else ""
+        buckets[cat_key].append(
+            {
+                "raw_en": raw_en,
+                "unique_name": unique_name,
+                "item_id": item_id,
+                "norm_en": norm_en,
+                "en_clean": en_clean,
+                "zh_name": zh_name,
+                "display_name": display_name,
+                "ducats": ducats,
+                "credits": credits,
+                "category": cat_key,
+                "rec_tier": rec_tier,
+                "rec_label": rec[1] if rec else "",
+                "rec_reason": rec[2] if rec else "",
+                "_sort_key": (tier_rank.get(rec_tier, 2), -ducats, -credits, display_name.lower()),
+            }
+        )
+
+    out: List[Tuple[str, List[Dict[str, Any]]]] = []
+    for cat_key in BARO_CATEGORY_ORDER:
+        rows = buckets[cat_key]
+        if not rows:
+            continue
+        rows.sort(key=lambda r: r["_sort_key"])
+        out.append((cat_key, rows))
+    return out
+
 ARCHON_SHARD_ZH: Dict[str, str] = {
     "boreal": "蔚蓝执刑官源力石（蓝）",
     "amar": "赤红执刑官源力石（红）",
@@ -1774,6 +2102,7 @@ class VoidTraderItem:
     item: str
     ducats: int
     credits: int
+    unique_name: str = ""
 
 
 @dataclass
@@ -2496,6 +2825,7 @@ def parse_worldstate_payload(
                             item=nm,
                             ducats=_safe_int(it.get("ducats"), 0),
                             credits=_safe_int(it.get("credits"), 0),
+                            unique_name=str(it.get("uniqueName") or it.get("unique_name") or "").strip(),
                         )
                     )
         is_act = bool(vt.get("active")) or (

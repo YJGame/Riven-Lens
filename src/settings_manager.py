@@ -250,6 +250,20 @@ def _parse_worldstate_mirror_url(value: Any) -> str:
     return ""
 
 
+def _parse_baro_owned_items(value: Any) -> List[str]:
+    """Sanitize persisted Baro Ki'Teer owned item IDs (deduplicated non-empty strings)."""
+    if not isinstance(value, (list, tuple, set)):
+        return []
+    seen: set[str] = set()
+    out: List[str] = []
+    for raw in value:
+        s = str(raw or "").strip()
+        if s and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
 def _parse_worldstate_fissure_filters(value: Any) -> Dict[str, Any]:
     default = {
         "mode": "all",
@@ -431,6 +445,8 @@ class UserSettings:
     arbitration_favorite_nodes: List[str] = field(default_factory=list)
     arbitration_fav_popup_enabled: bool = False
     sp_incursion_mission_types: Optional[List[str]] = None
+    baro_owned_items: List[str] = field(default_factory=list)
+    baro_hide_owned: bool = True
 
     def __post_init__(self) -> None:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
@@ -473,6 +489,8 @@ class UserSettings:
                 self.sp_incursion_mission_types = cleaned_sp
             else:
                 self.sp_incursion_mission_types = None
+        self.baro_owned_items = _parse_baro_owned_items(self.baro_owned_items)
+        self.baro_hide_owned = bool(self.baro_hide_owned)
         # Keep legacy `overlay_pos_x_ratio`/`overlay_pos_y_ratio` synchronized with `riven_pos`
         if self.riven_pos is None and self.overlay_pos_x_ratio is not None and self.overlay_pos_y_ratio is not None:
             self.riven_pos = [round(float(self.overlay_pos_x_ratio), 5), round(float(self.overlay_pos_y_ratio), 5)]
@@ -670,6 +688,8 @@ class UserSettings:
                 if isinstance(raw.get("sp_incursion_mission_types"), list)
                 else None
             ),
+            baro_owned_items=_parse_baro_owned_items(raw.get("baro_owned_items")),
+            baro_hide_owned=bool(raw.get("baro_hide_owned", True)),
         )
 
 

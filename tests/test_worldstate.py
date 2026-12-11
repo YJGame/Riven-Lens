@@ -2942,6 +2942,523 @@ class TestWorldstateTabUI(unittest.TestCase):
         snap_ws = parse_worldstate_payload(payload_ws, lang="zh_CN", now=now)
         self.assertEqual([f.node for f in snap_ws.fissures], ["Hepit (Void)"])
 
+    def test_favorite_fissure_maps_bypass_tier_mission_and_search_filters(self) -> None:
+        from PyQt6.QtWidgets import QApplication
+        from src.worldstate_client import FissureInfo, WorldstateSnapshot
+        from src.worldstate_tab import WorldstateTabWidget
+
+        _app = QApplication.instance() or QApplication([])
+        now = datetime.now(tz=timezone.utc)
+        exp = now + timedelta(minutes=30)
+        snap = WorldstateSnapshot(
+            fetched_at_utc=now,
+            fissures=[
+                FissureInfo(
+                    node="Tuvul Commons (Zariman)",
+                    mission_type="Void Cascade",
+                    enemy="Grineer",
+                    tier="Omnia",
+                    tier_num=6,
+                    is_hard=True,
+                    is_storm=False,
+                    expiry_utc=exp,
+                ),
+                FissureInfo(
+                    node="Hepit (Void)",
+                    mission_type="Capture",
+                    enemy="Corrupted",
+                    tier="Lith",
+                    tier_num=1,
+                    is_hard=True,
+                    is_storm=False,
+                    expiry_utc=exp,
+                ),
+                FissureInfo(
+                    node="Oxomoco (Void)",
+                    mission_type="Extermination",
+                    enemy="Corrupted",
+                    tier="Meso",
+                    tier_num=2,
+                    is_hard=False,
+                    is_storm=False,
+                    expiry_utc=exp,
+                ),
+            ],
+        )
+        tab = WorldstateTabWidget(
+            initial_lang="zh_CN",
+            initial_fissure_favorite_nodes=["Tuvul Commons (Zariman)", "Oxomoco (Void)"],
+            auto_fetch=False,
+        )
+        try:
+            tab._snapshot = snap
+            tab._fissure_mode = "sp"
+            tab._fissure_tier = "Lith"
+            tab._fissure_missions = {"Capture"}
+            tab._fissure_search = "Hepit"
+            filtered = tab._filter_fissures(snap.fissures)
+            nodes = [f.node for f in filtered]
+            # SP favorite bypasses tier/mission/search filters, while non-SP favorite stays in normal mode
+            self.assertIn("Tuvul Commons (Zariman)", nodes)
+            self.assertIn("Hepit (Void)", nodes)
+            self.assertNotIn("Oxomoco (Void)", nodes)
+        finally:
+            tab.shutdown()
+
+    def test_baro_grouped_ui_zh_localization_badges_and_aligned_price_icons(self) -> None:
+        from PyQt6.QtWidgets import QApplication, QFrame, QLabel
+        from src.worldstate_client import (
+            VoidTraderInfo,
+            VoidTraderItem,
+            WorldstateSnapshot,
+            classify_baro_item,
+            get_baro_recommendation,
+            group_and_sort_baro_inventory,
+            localize_baro_item_name,
+        )
+        from src.worldstate_tab import WorldstateTabWidget, get_worldstate_icon_path
+
+        # 1. Verify icons exist (reusing existing ducats.png & credits.png)
+        self.assertTrue(get_worldstate_icon_path("ducats").is_file())
+        self.assertTrue(get_worldstate_icon_path("credits").is_file())
+
+        # 2. Verify ZH localization for internal/previously English Baro items
+        expected_zh = {
+            "Liset Prop Baro Ki Teer Xenoflora Pedestal": "Baro Ki'Teer 异星植物基座",
+            "Primed Magazine Warp": "弹匣增幅 Prime",
+            "Crash Course": "连续冲击",
+            "Scattering Inferno": "炼狱轰击",
+            "Tempo Royale": "皇家节奏",
+            "Tn Ribbon Staff Skin": "浮萍长棍外观",
+            "Baro Stalker Badge Item": "绝望徽章",
+            "Baro Treasure Box": "虚空余货（奸商盲盒）",
+            "Neo O1 Relic (Intact)": "中纪 O1 遗物",
+        }
+        for en_name, zh_name in expected_zh.items():
+            self.assertEqual(localize_baro_item_name(en_name, "zh_CN"), zh_name)
+
+        # 3. Verify categorization, recommendation tiers, and sorting
+        inv = [
+            VoidTraderItem(item="Liset Prop Baro Ki Teer Xenoflora Pedestal", ducats=0, credits=1000000),
+            VoidTraderItem(item="Scattering Inferno", ducats=300, credits=150000),
+            VoidTraderItem(item="Primed Magazine Warp", ducats=280, credits=200000),
+            VoidTraderItem(item="Primed Heated Charge", ducats=350, credits=175000),
+            VoidTraderItem(item="Tempo Royale", ducats=385, credits=175000),
+            VoidTraderItem(item="Prisma Skana", ducats=510, credits=175000),
+            VoidTraderItem(item="Prisma Arrows", ducats=350, credits=75000),
+            VoidTraderItem(item="Baro Treasure Box", ducats=0, credits=50000),
+            VoidTraderItem(item="Neo O1 Relic (Intact)", ducats=125, credits=55000),
+        ]
+        self.assertEqual(classify_baro_item("Prisma Arrows"), "cosmetic")
+        self.assertEqual(classify_baro_item("Prisma Skana"), "weapon")
+        self.assertEqual(get_baro_recommendation("Primed Heated Charge", "zh_CN")[0], "must_buy")
+        self.assertEqual(get_baro_recommendation("Tempo Royale", "zh_CN")[0], "recommended")
+        self.assertEqual(get_baro_recommendation("Scattering Inferno", "zh_CN")[0], "avoid")
+        self.assertIsNone(get_baro_recommendation("Primed Magazine Warp", "zh_CN"))
+        self.assertIsNone(get_baro_recommendation("Prisma Arrows", "zh_CN"))
+
+        groups = group_and_sort_baro_inventory(inv, lang="zh_CN")
+        self.assertEqual([g[0] for g in groups], ["mod", "weapon", "utility", "cosmetic"])
+        mod_order = [r["raw_en"] for r in groups[0][1]]
+        self.assertEqual(
+            mod_order,
+            ["Primed Heated Charge", "Tempo Royale", "Primed Magazine Warp", "Scattering Inferno"],
+        )
+
+        # Bilingual search hides empty groups
+        filtered_groups = group_and_sort_baro_inventory(inv, query="Tempo Royale", lang="zh_CN")
+        self.assertEqual([g[0] for g in filtered_groups], ["mod"])
+        self.assertEqual(len(filtered_groups[0][1]), 1)
+
+        # 4. UI rendering test: group headers, badges, fixed-width aligned price columns
+        _app = QApplication.instance() or QApplication([])
+        now = datetime.now(tz=timezone.utc)
+        snap = WorldstateSnapshot(
+            fetched_at_utc=now,
+            void_trader=VoidTraderInfo(
+                character="Baro Ki'Teer",
+                location="Larunda Relay (Mercury)",
+                is_active=True,
+                activation_utc=now - timedelta(hours=1),
+                expiry_utc=now + timedelta(hours=40),
+                inventory=inv,
+            ),
+        )
+        tab = WorldstateTabWidget(
+            initial_lang="zh_CN",
+            initial_collapsed_sections=["expanded:sec_baro"],
+            auto_fetch=False,
+        )
+        try:
+            tab._snapshot = snap
+            tab._active_subview = "baro_news"
+            tab._render_current_view()
+
+            grp_hdrs = [
+                f.property("baro_group_key")
+                for f in tab.findChildren(QFrame)
+                if f.objectName() == "WsBaroGroupHeader"
+            ]
+            self.assertEqual(grp_hdrs, ["mod", "weapon", "utility", "cosmetic"])
+
+            badges = [lbl.text() for lbl in tab.findChildren(QLabel) if lbl.objectName() == "WsBaroRecBadge"]
+            self.assertIn("必买", badges)
+            self.assertIn("推荐", badges)
+            self.assertIn("避坑", badges)
+
+            duc_widths = {lbl.width() for lbl in tab.findChildren(QLabel) if lbl.objectName() == "WsBaroDucatsNum"}
+            cr_widths = {lbl.width() for lbl in tab.findChildren(QLabel) if lbl.objectName() == "WsBaroCreditsNum"}
+            self.assertEqual(len(duc_widths), 1)
+            self.assertEqual(len(cr_widths), 1)
+
+            # Adaptive name width: on a wide window (900px), long names must NOT wrap prematurely
+            tab.resize(900, 700)
+            tab.show()
+            _app.processEvents()
+            long_lbls = [
+                lbl
+                for lbl in tab.findChildren(QLabel)
+                if lbl.property("baro_item_name_lbl") and "异星植物基座" in lbl.text()
+            ]
+            self.assertEqual(len(long_lbls), 1)
+            lbl_long = long_lbls[0]
+            single_w = lbl_long.fontMetrics().horizontalAdvance(lbl_long.text())
+            self.assertGreaterEqual(lbl_long.width(), single_w)
+            self.assertLess(lbl_long.height(), lbl_long.fontMetrics().height() * 2)
+
+            # Search filter dynamically hides empty groups
+            tab._on_baro_search_edited("Baro Treasure Box")
+            grp_hdrs_filtered = [
+                f.property("baro_group_key")
+                for f in tab.findChildren(QFrame)
+                if f.objectName() == "WsBaroGroupHeader"
+            ]
+            self.assertEqual(grp_hdrs_filtered, ["utility"])
+        finally:
+            tab.shutdown()
+
+    def test_baro_owned_marking_auto_hide_group_collapse_and_persistence(self) -> None:
+        from PyQt6.QtWidgets import QApplication, QCheckBox, QLabel, QPushButton, QWidget
+        from src.settings_manager import UserSettings, load_user_settings, save_user_settings
+        from src.worldstate_client import (
+            VoidTraderInfo,
+            VoidTraderItem,
+            WorldstateSnapshot,
+            baro_item_stable_id,
+            parse_worldstate_payload,
+        )
+        from src.worldstate_tab import WorldstateTabWidget
+
+        # 1. Stable ID prefers uniqueName, falls back to normalized lowercase English (never ZH)
+        self.assertEqual(
+            baro_item_stable_id("Primed Heated Charge", "/Lotus/Upgrades/Mods/Pistol/Expert/WeaponFireDamageModExpert"),
+            "/Lotus/Upgrades/Mods/Pistol/Expert/WeaponFireDamageModExpert",
+        )
+        self.assertEqual(
+            baro_item_stable_id("  Liset Prop   Baro Ki Teer Xenoflora Pedestal "),
+            "liset prop baro ki teer xenoflora pedestal",
+        )
+
+        # 2. Payload parsing preserves uniqueName
+        now = datetime.now(tz=timezone.utc)
+        raw_payload = {
+            "voidTrader": {
+                "character": "Baro Ki'Teer",
+                "location": "Larunda Relay (Mercury)",
+                "active": True,
+                "activation": (now - timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+                "expiry": (now + timedelta(hours=40)).isoformat().replace("+00:00", "Z"),
+                "inventory": [
+                    {
+                        "item": "Primed Heated Charge",
+                        "uniqueName": "/Lotus/Upgrades/Mods/Pistol/Expert/WeaponFireDamageModExpert",
+                        "ducats": 350,
+                        "credits": 175000,
+                    },
+                    {
+                        "item": "Liset Prop Baro Ki Teer Xenoflora Pedestal",
+                        "ducats": 0,
+                        "credits": 1000000,
+                    },
+                    {
+                        "item": "Prisma Arrows",
+                        "uniqueName": "/Lotus/Upgrades/Skins/Arrow/PrismaArrowSkin",
+                        "ducats": 350,
+                        "credits": 75000,
+                    },
+                ],
+            }
+        }
+        snap = parse_worldstate_payload(raw_payload, lang="zh_CN")
+        assert snap.void_trader is not None
+        self.assertEqual(
+            snap.void_trader.inventory[0].unique_name,
+            "/Lotus/Upgrades/Mods/Pistol/Expert/WeaponFireDamageModExpert",
+        )
+        self.assertEqual(snap.void_trader.inventory[1].unique_name, "")
+
+        # 3. Settings persistence roundtrip (default baro_hide_owned=True)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg_path = Path(tmpdir) / "user_settings.json"
+            s0 = UserSettings()
+            self.assertTrue(s0.baro_hide_owned)
+            self.assertEqual(s0.baro_owned_items, [])
+
+            _app = QApplication.instance() or QApplication([])
+            emitted: List[tuple] = []
+            tab = WorldstateTabWidget(
+                initial_lang="zh_CN",
+                initial_collapsed_sections=["expanded:sec_baro"],
+                initial_baro_owned_items=[],
+                initial_baro_hide_owned=True,
+                auto_fetch=False,
+            )
+            tab.baro_owned_prefs_changed.connect(lambda items, hide: emitted.append((list(items), bool(hide))))
+            try:
+                tab._snapshot = snap
+                tab._active_subview = "baro_news"
+                tab._render_current_view()
+
+                # Mark one cosmetic item ("Prisma Arrows") as owned
+                own_btns = [
+                    b for b in tab.findChildren(QPushButton)
+                    if b.objectName() == "WsBaroOwnedBtn" and b.property("baro_item_en") == "Prisma Arrows"
+                ]
+                self.assertEqual(len(own_btns), 1)
+                own_btns[0].click()
+                _app.processEvents()
+
+                # Signal emitted with stable uniqueName (not Chinese)
+                self.assertTrue(emitted)
+                saved_items, saved_hide = emitted[-1]
+                self.assertEqual(saved_items, ["/Lotus/Upgrades/Skins/Arrow/PrismaArrowSkin"])
+                self.assertTrue(saved_hide)
+
+                # Top summary & group header reflect 1 hidden item
+                sum_lbl = tab.findChild(QLabel, "WsBaroHiddenSummary")
+                self.assertIsNotNone(sum_lbl)
+                self.assertIn("已隐藏 1 项", sum_lbl.text())
+                cos_hdr = [
+                    b for b in tab.findChildren(QPushButton)
+                    if b.objectName() == "WsBaroGroupToggleBtn" and b.property("baro_group_key") == "cosmetic"
+                ][0]
+                self.assertIn("显示 1 / 2 · 已隐藏 1 项", cos_hdr.text())
+
+                # Mark the second cosmetic item too -> 0 / 2 visible, only header + expand bar remain
+                own_ped = [
+                    b for b in tab.findChildren(QPushButton)
+                    if b.objectName() == "WsBaroOwnedBtn"
+                    and b.property("baro_item_en") == "Liset Prop Baro Ki Teer Xenoflora Pedestal"
+                ][0]
+                own_ped.click()
+                _app.processEvents()
+
+                cos_rows_hidden = [
+                    w for w in tab.findChildren(QWidget)
+                    if w.property("baro_category") == "cosmetic" and w.property("baro_item_en")
+                ]
+                self.assertEqual(cos_rows_hidden, [])
+                exp_btns = [
+                    b for b in tab.findChildren(QPushButton)
+                    if b.objectName() == "WsBaroExpandHiddenBtn" and b.property("baro_expand_group") == "cosmetic"
+                ]
+                self.assertEqual(len(exp_btns), 1)
+                self.assertIn("+ 展开 2 项已隐藏物品", exp_btns[0].text())
+
+                # Save to disk and simulate app restart with a fresh tab
+                s1 = UserSettings(
+                    baro_owned_items=emitted[-1][0],
+                    baro_hide_owned=emitted[-1][1],
+                )
+                save_user_settings(s1, cfg_path)
+                reloaded = load_user_settings(cfg_path)
+                self.assertEqual(sorted(reloaded.baro_owned_items), sorted(emitted[-1][0]))
+                self.assertTrue(reloaded.baro_hide_owned)
+            finally:
+                tab.shutdown()
+
+            tab2 = WorldstateTabWidget(
+                initial_lang="zh_CN",
+                initial_collapsed_sections=["expanded:sec_baro"],
+                initial_baro_owned_items=reloaded.baro_owned_items,
+                initial_baro_hide_owned=reloaded.baro_hide_owned,
+                auto_fetch=False,
+            )
+            try:
+                tab2._snapshot = snap
+                tab2._active_subview = "baro_news"
+                tab2._render_current_view()
+
+                # Still hidden after restart
+                cos_rows_after = [
+                    w for w in tab2.findChildren(QWidget)
+                    if w.property("baro_category") == "cosmetic" and w.property("baro_item_en")
+                ]
+                self.assertEqual(cos_rows_after, [])
+
+                # Click "+ 展开 2 项已隐藏物品" -> dimmed rows appear inline
+                exp_btn2 = [
+                    b for b in tab2.findChildren(QPushButton)
+                    if b.objectName() == "WsBaroExpandHiddenBtn" and b.property("baro_expand_group") == "cosmetic"
+                ][0]
+                exp_btn2.click()
+                _app.processEvents()
+                dimmed_rows = [
+                    w for w in tab2.findChildren(QWidget)
+                    if w.property("baro_category") == "cosmetic" and w.property("baro_dimmed") is True
+                ]
+                self.assertEqual(len(dimmed_rows), 2)
+
+                # Unmark "Prisma Arrows" directly from inline expanded view -> becomes unowned & visible
+                unmark_btn = [
+                    b for b in tab2.findChildren(QPushButton)
+                    if b.objectName() == "WsBaroOwnedBtn" and b.property("baro_item_en") == "Prisma Arrows"
+                ][0]
+                unmark_btn.click()
+                _app.processEvents()
+                self.assertNotIn("/Lotus/Upgrades/Skins/Arrow/PrismaArrowSkin", tab2._baro_owned_items)
+
+                # Click group header -> collapses entire cosmetic group (no rows and no expand bar)
+                cos_hdr2 = [
+                    b for b in tab2.findChildren(QPushButton)
+                    if b.objectName() == "WsBaroGroupToggleBtn" and b.property("baro_group_key") == "cosmetic"
+                ][0]
+                cos_hdr2.click()
+                _app.processEvents()
+                self.assertIn("cosmetic", tab2._baro_collapsed_groups)
+                self.assertEqual(
+                    [w for w in tab2.findChildren(QWidget) if w.property("baro_category") == "cosmetic" and w.property("baro_item_en")],
+                    [],
+                )
+
+                # Uncollapse and uncheck "隐藏已拥有" -> owned items show dimmed, summary hidden
+                cos_hdr3 = [
+                    b for b in tab2.findChildren(QPushButton)
+                    if b.objectName() == "WsBaroGroupToggleBtn" and b.property("baro_group_key") == "cosmetic"
+                ][0]
+                cos_hdr3.click()
+                _app.processEvents()
+                chk_hide = tab2.findChild(QCheckBox, "WsBaroHideOwnedChk")
+                self.assertIsNotNone(chk_hide)
+                chk_hide.setChecked(False)
+                _app.processEvents()
+                self.assertFalse(tab2._baro_hide_owned)
+                sum_lbl2 = tab2.findChild(QLabel, "WsBaroHiddenSummary")
+                self.assertTrue(sum_lbl2.isHidden())
+                dimmed_after_unhide = [
+                    w for w in tab2.findChildren(QWidget)
+                    if w.property("baro_category") == "cosmetic" and w.property("baro_dimmed") is True
+                ]
+                self.assertEqual(len(dimmed_after_unhide), 1)
+
+                # Layout alignment & non-premature-wrap check on wide window (900px)
+                tab2.resize(900, 700)
+                tab2.show()
+                _app.processEvents()
+                own_widths = {
+                    b.width() for b in tab2.findChildren(QPushButton) if b.objectName() == "WsBaroOwnedBtn"
+                }
+                self.assertEqual(own_widths, {18})
+                long_lbls = [
+                    lbl for lbl in tab2.findChildren(QLabel)
+                    if lbl.property("baro_item_name_lbl") and "异星植物基座" in lbl.text()
+                ]
+                self.assertEqual(len(long_lbls), 1)
+                self.assertLess(long_lbls[0].height(), long_lbls[0].fontMetrics().height() * 2)
+            finally:
+                tab2.shutdown()
+
+    def test_baro_scroll_position_preserved_on_owned_toggle_and_expand_hidden(self) -> None:
+        from PyQt6.QtWidgets import QApplication, QPushButton
+        from src.worldstate_client import VoidTraderInfo, VoidTraderItem, WorldstateSnapshot
+        from src.worldstate_tab import WorldstateTabWidget
+
+        _app = QApplication.instance() or QApplication([])
+        now = datetime.now(tz=timezone.utc)
+        # Build a tall Baro inventory (10 mods + 18 cosmetics) so the scroll area has substantial scroll range
+        inv = [
+            VoidTraderItem(item=f"Primed Test Mod {i}", ducats=300 + i, credits=150000, unique_name=f"/Mod/{i}")
+            for i in range(10)
+        ] + [
+            VoidTraderItem(
+                item=f"Ki'Teer Cosmetic Pedestal {i}",
+                ducats=100 + i,
+                credits=100000,
+                unique_name=f"/Cosmetic/{i}",
+            )
+            for i in range(18)
+        ]
+        owned_initial = [f"/Cosmetic/{i}" for i in range(12, 18)]
+        snap = WorldstateSnapshot(
+            fetched_at_utc=now,
+            void_trader=VoidTraderInfo(
+                character="Baro Ki'Teer",
+                location="Larunda Relay (Mercury)",
+                is_active=True,
+                activation_utc=now - timedelta(hours=1),
+                expiry_utc=now + timedelta(hours=40),
+                inventory=inv,
+            ),
+        )
+        tab = WorldstateTabWidget(
+            initial_lang="zh_CN",
+            initial_collapsed_sections=["expanded:sec_baro"],
+            initial_baro_owned_items=owned_initial,
+            initial_baro_hide_owned=True,
+            auto_fetch=False,
+        )
+        try:
+            tab.resize(640, 420)
+            tab._snapshot = snap
+            tab._active_subview = "baro_news"
+            tab._render_current_view()
+            tab.show()
+            _app.processEvents()
+
+            sb = tab._scroll_area.verticalScrollBar()
+            self.assertGreater(sb.maximum(), 150)
+
+            # Scroll to bottom and click "+ 展开 6 项已隐藏物品" with focus on that button
+            target_scroll = sb.maximum()
+            sb.setValue(target_scroll)
+            _app.processEvents()
+            exp_btn = [
+                b for b in tab.findChildren(QPushButton)
+                if b.objectName() == "WsBaroExpandHiddenBtn" and b.property("baro_expand_group") == "cosmetic"
+            ][0]
+            exp_btn.setFocus()
+            exp_btn.click()
+            _app.processEvents()
+            _app.processEvents()
+            # Must stay at the exact saved pixel offset (since list grew, target_scroll <= new max)
+            self.assertEqual(sb.value(), target_scroll)
+
+            # Now scroll down to the newly expanded bottom and mark an item as owned
+            bottom_scroll = sb.maximum() - 20
+            sb.setValue(bottom_scroll)
+            _app.processEvents()
+            own_btn = [
+                b for b in tab.findChildren(QPushButton)
+                if b.objectName() == "WsBaroOwnedBtn" and b.property("baro_item_id") == "/Cosmetic/11"
+            ][0]
+            own_btn.setFocus()
+            own_btn.click()
+            _app.processEvents()
+            _app.processEvents()
+            expected_after_mark = min(bottom_scroll, sb.maximum())
+            self.assertGreater(sb.value(), 100)
+            self.assertEqual(sb.value(), expected_after_mark)
+
+            # Switching subview right after a Baro click cancels pending restore timers and lands at 0
+            tab.set_subview("overview")
+            _app.processEvents()
+            _app.processEvents()
+            self.assertIsNone(tab._baro_items_container)
+            self.assertFalse(tab._baro_scroll_restore_timer.isActive())
+            self.assertEqual(sb.value(), 0)
+        finally:
+            tab.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -497,6 +497,7 @@ class RivenControlPanel(QWidget):
     worldstate_bounty_syndicate_order_changed = pyqtSignal(list)   # custom order for Bounty hub syndicates
     worldstate_fissure_node_prefs_changed = pyqtSignal(list, list)  # (favorite_nodes, disliked_nodes)
     worldstate_sp_incursion_types_changed = pyqtSignal(object)  # Optional[List[str]] (None = all)
+    worldstate_baro_owned_prefs_changed = pyqtSignal(list, bool)  # (baro_owned_items, baro_hide_owned)
     main_tab_order_changed = pyqtSignal(list)            # ordered top-level tab keys
     worldstate_tray_alert_requested = pyqtSignal(str, str)  # (title, body)
     market_target_alert_triggered = pyqtSignal(str, str, str)  # (title, detail, badge_text)
@@ -1239,6 +1240,8 @@ class RivenControlPanel(QWidget):
             initial_fissure_favorite_nodes=self._settings.fissure_favorite_nodes,
             initial_fissure_disliked_nodes=self._settings.fissure_disliked_nodes,
             initial_sp_incursion_types=self._settings.sp_incursion_mission_types,
+            initial_baro_owned_items=self._settings.baro_owned_items,
+            initial_baro_hide_owned=self._settings.baro_hide_owned,
             font_px=self._font_px,
             parent=self,
         )
@@ -1260,6 +1263,9 @@ class RivenControlPanel(QWidget):
         )
         self._worldstate_tab.sp_incursion_types_changed.connect(
             self._on_worldstate_sp_incursion_types_changed
+        )
+        self._worldstate_tab.baro_owned_prefs_changed.connect(
+            self._on_worldstate_baro_owned_prefs_changed
         )
         self._worldstate_tab.tray_alert_requested.connect(self.worldstate_tray_alert_requested.emit)
 
@@ -2013,6 +2019,11 @@ class RivenControlPanel(QWidget):
             )
             self._worldstate_tab.set_sp_incursion_types(
                 settings.sp_incursion_mission_types,
+                emit_change=False,
+            )
+            self._worldstate_tab.set_baro_owned_prefs(
+                settings.baro_owned_items,
+                settings.baro_hide_owned,
                 emit_change=False,
             )
         if hasattr(self, "_arbitration_tab"):
@@ -2793,6 +2804,12 @@ class RivenControlPanel(QWidget):
             cleaned = [str(x).strip() for x in (allowed_types or []) if str(x).strip()]
             self._settings.sp_incursion_mission_types = cleaned
             self.worldstate_sp_incursion_types_changed.emit(list(cleaned))
+
+    def _on_worldstate_baro_owned_prefs_changed(self, owned_items: list, hide_owned: bool) -> None:
+        cleaned = [str(x).strip() for x in (owned_items or []) if str(x).strip()]
+        self._settings.baro_owned_items = cleaned
+        self._settings.baro_hide_owned = bool(hide_owned)
+        self.worldstate_baro_owned_prefs_changed.emit(list(cleaned), bool(hide_owned))
 
     def _on_main_tab_changed(self, index: int) -> None:
         cur_w = self._main_tabs.widget(int(index)) if hasattr(self, "_main_tabs") else None

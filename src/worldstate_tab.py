@@ -29,7 +29,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from PyQt6.QtCore import QMimeData, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QConicalGradient, QDrag, QIcon, QPainter, QPainterPath, QPen, QPixmap
@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QDialog,
     QFrame,
+    QGraphicsOpacityEffect,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -66,6 +67,7 @@ from src.settings_manager import (
     scale_ui_font_px,
 )
 from src.worldstate_client import (
+    BARO_CATEGORY_LABELS,
     SP_INCURSION_FILTER_TYPES,
     CycleInfo,
     FissureInfo,
@@ -79,6 +81,7 @@ from src.worldstate_client import (
     filter_sp_incursions,
     format_countdown,
     format_mission_node_title,
+    group_and_sort_baro_inventory,
     is_expired,
     is_high_value_reward,
     is_untranslated_english,
@@ -165,19 +168,45 @@ def _t(lang: str, zh: str, en: str) -> str:
     return zh if _is_zh_lang(lang) else en
 
 
+class _AdaptiveWrapLabel(QLabel):
+    """Word-wrapping QLabel whose sizeHint prefers a full single line.
+
+    Prevents sibling `addStretch(1)` items in an QHBoxLayout from squeezing the label
+    into premature multi-line wraps on wide windows, while still wrapping gracefully
+    when the container becomes narrower than the single-line text width.
+    """
+
+    def __init__(self, text: str = "", parent: Optional[QWidget] = None) -> None:
+        super().__init__(text, parent)
+        self.setWordWrap(True)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+
+    def sizeHint(self) -> QSize:
+        fm = self.fontMetrics()
+        single_w = fm.horizontalAdvance(self.text()) + 8
+        return QSize(single_w, fm.height() + 4)
+
+    def minimumSizeHint(self) -> QSize:
+        fm = self.fontMetrics()
+        return QSize(0, fm.height() + 4)
+
+
 def get_worldstate_icon_path(icon_key: str) -> Path:
-    """Resolve `assets/icons/worldstate/<icon_key>.(png|webp)` (supports PyInstaller `_MEIPASS`)."""
+    """Resolve `assets/icons/worldstate/<icon_key>.(png|webp)` (fallback `assets/icons/<icon_key>.(png|webp)`)."""
     meipass = getattr(sys, "_MEIPASS", None)
     roots = []
     if meipass:
         roots.append(Path(meipass) / "assets" / "icons" / "worldstate")
-    roots.append(Path(__file__).resolve().parent.parent / "assets" / "icons" / "worldstate")
+        roots.append(Path(meipass) / "assets" / "icons")
+    base = Path(__file__).resolve().parent.parent / "assets" / "icons"
+    roots.append(base / "worldstate")
+    roots.append(base)
     for root in roots:
         for ext in (".png", ".webp"):
             cand = root / f"{icon_key}{ext}"
             if cand.is_file():
                 return cand
-    return roots[-1] / f"{icon_key}.png"
+    return roots[-2] / f"{icon_key}.png"
 
 
 def load_worldstate_icon_pixmap(
@@ -734,6 +763,7 @@ class WorldstateTabWidget(QWidget):
     bounty_syndicate_order_changed = pyqtSignal(list)   # custom order for Bounty hub syndicates
     fissure_node_prefs_changed = pyqtSignal(list, list)  # (favorite_nodes, disliked_nodes)
     sp_incursion_types_changed = pyqtSignal(object)     # Optional[List[str]] (None = all)
+    baro_owned_prefs_changed = pyqtSignal(list, bool)   # (baro_owned_items, baro_hide_owned)
     tray_alert_requested = pyqtSignal(str, str)  # (title, body)
 
     def __init__(
@@ -752,6 +782,8 @@ class WorldstateTabWidget(QWidget):
         initial_fissure_favorite_nodes: Optional[List[str]] = None,
         initial_fissure_disliked_nodes: Optional[List[str]] = None,
         initial_sp_incursion_types: Optional[List[str]] = None,
+        initial_baro_owned_items: Optional[List[str]] = None,
+        initial_baro_hide_owned: bool = True,
         font_px: int = DEFAULT_OVERLAY_FONT_PX,
         cache_path: Optional[str | Path] = None,
         fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
@@ -842,6 +874,14 @@ class WorldstateTabWidget(QWidget):
         self._fissure_missions: Set[str] = {str(x).strip() for x in (ff.get("missions") or []) if str(x).strip()}
         self._fissure_search: str = ""
         self._baro_search: str = ""
+        self._baro_owned_items: Set[str] = {
+            str(x).strip() for x in (initial_baro_owned_items or []) if str(x).strip()
+        }
+        self._baro_hide_owned: bool = bool(initial_baro_hide_owned)
+        self._baro_collapsed_groups: Set[str] = set()
+        self._baro_expanded_hidden_groups: Set[str] = set()
+        self._baro_hidden_summary_lbl: Optional[QLabel] = None
+        self._baro_hide_owned_chk: Optional[QCheckBox] = None
 
         # Live countdown tracking: [QLabel, target_utc, zh_prefix, en_prefix, was_positive]
         self._countdown_entries: List[List[Any]] = []
@@ -877,6 +917,12 @@ class WorldstateTabWidget(QWidget):
         self._scroll_restore_timer.setInterval(50)
         self._scroll_restore_timer.timeout.connect(self._on_scroll_restore_timeout)
         self._scroll_restore_target: Optional[int] = None
+
+        self._baro_scroll_restore_timer = QTimer(self)
+        self._baro_scroll_restore_timer.setSingleShot(True)
+        self._baro_scroll_restore_timer.setInterval(0)
+        self._baro_scroll_restore_timer.timeout.connect(self._on_baro_scroll_restore_timeout)
+        self._baro_scroll_restore_target: Optional[int] = None
 
         self._build_ui()
         self._apply_theme()
@@ -1485,6 +1531,8 @@ class WorldstateTabWidget(QWidget):
             self._cooldown_tick_timer.stop()
         if self._scroll_restore_timer.isActive():
             self._scroll_restore_timer.stop()
+        if self._baro_scroll_restore_timer.isActive():
+            self._baro_scroll_restore_timer.stop()
         self._spinner.stop()
         for w in list(self._active_workers):
             for sig in (w.fetched, w.failed, w.finished):
@@ -1933,6 +1981,20 @@ class WorldstateTabWidget(QWidget):
                 height: 14px;
                 border-radius: 4px;
             }}
+            QCheckBox#WsBaroHideOwnedChk {{
+                font-size: {f11}px;
+                spacing: 6px;
+                color: {text_tier2};
+                outline: none;
+            }}
+            QCheckBox#WsBaroHideOwnedChk:hover {{
+                color: {text};
+            }}
+            QCheckBox#WsBaroHideOwnedChk::indicator {{
+                width: 14px;
+                height: 14px;
+                border-radius: 4px;
+            }}
             QFrame#WsCard {{
                 background-color: {surface};
                 border: 1px solid {border_dim};
@@ -2349,7 +2411,10 @@ class WorldstateTabWidget(QWidget):
         self._current_view_section_keys.clear()
         self._empty_section_keys.clear()
         self._fissure_list_lay = None
+        self._baro_items_container = None
         self._baro_items_lay = None
+        self._baro_hidden_summary_lbl = None
+        self._baro_hide_owned_chk = None
         while self._body_lay.count():
             item = self._body_lay.takeAt(0)
             w = item.widget()
@@ -2969,6 +3034,13 @@ class WorldstateTabWidget(QWidget):
             else 0
         )
         self._pending_scroll_restore = saved_scroll if (preserve_scroll and saved_scroll > 0) else None
+        if not preserve_scroll:
+            self._scroll_restore_target = None
+            self._baro_scroll_restore_target = None
+            if self._scroll_restore_timer.isActive():
+                self._scroll_restore_timer.stop()
+            if self._baro_scroll_restore_timer.isActive():
+                self._baro_scroll_restore_timer.stop()
         # Clear focus inside scroll body before deleting widgets so Qt never
         # auto-focuses a bottom button (e.g. News Open) and jumps to the bottom!
         fw = QApplication.focusWidget()
@@ -3787,6 +3859,10 @@ class WorldstateTabWidget(QWidget):
             if self._fissure_mode == "storm" and not f.is_storm:
                 continue
             if self._fissure_mode == "tau" and not f.is_tau:
+                continue
+            # Favorite maps in the active mode are always pinned and never filtered out by tier/mission/search
+            if (f.node or "").strip() in self._fissure_favorite_nodes:
+                out.append(f)
                 continue
             if self._fissure_tier != "all" and f.tier != self._fissure_tier:
                 continue
@@ -5231,12 +5307,34 @@ class WorldstateTabWidget(QWidget):
                 inp_baro.textEdited.connect(self._on_baro_search_edited)
                 lay.addWidget(inp_baro)
 
+                ctrl_lay = QHBoxLayout()
+                ctrl_lay.setContentsMargins(0, 2, 0, 0)
+                ctrl_lay.setSpacing(10)
+                chk_hide = QCheckBox(_t(lang, "隐藏已拥有", "Hide owned"))
+                chk_hide.setObjectName("WsBaroHideOwnedChk")
+                chk_hide.setChecked(self._baro_hide_owned)
+                chk_hide.setCursor(Qt.CursorShape.PointingHandCursor)
+                chk_hide.toggled.connect(self._on_baro_hide_owned_toggled)
+                self._baro_hide_owned_chk = chk_hide
+                ctrl_lay.addWidget(chk_hide)
+
+                lbl_hidden = QLabel("")
+                lbl_hidden.setObjectName("WsBaroHiddenSummary")
+                lbl_hidden.setStyleSheet(
+                    f"QLabel {{ font-size: {self._fpx(11)}px; color: rgba(148, 163, 184, 210); background: transparent; }}"
+                )
+                lbl_hidden.hide()
+                self._baro_hidden_summary_lbl = lbl_hidden
+                ctrl_lay.addWidget(lbl_hidden)
+                ctrl_lay.addStretch(1)
+                lay.addLayout(ctrl_lay)
+
                 self._baro_items_container = QWidget()
                 self._baro_items_lay = QVBoxLayout(self._baro_items_container)
                 self._baro_items_lay.setContentsMargins(0, 4, 0, 0)
                 self._baro_items_lay.setSpacing(4)
                 lay.addWidget(self._baro_items_container)
-                self._populate_baro_inventory(vt.inventory)
+                self._populate_baro_inventory(vt.inventory, preserve_scroll=False)
             else:
                 away_lbl = QLabel(
                     _t(
@@ -5659,8 +5757,157 @@ class WorldstateTabWidget(QWidget):
 
         self._body_lay.addWidget(card)
 
-    def _populate_baro_inventory(self, inventory: List[Any]) -> None:
+    def set_baro_owned_prefs(
+        self,
+        owned_items: Optional[Sequence[str]],
+        hide_owned: bool,
+        *,
+        emit_change: bool = False,
+    ) -> None:
+        self._baro_owned_items = {str(x).strip() for x in (owned_items or []) if str(x).strip()}
+        self._baro_hide_owned = bool(hide_owned)
+        if not self._baro_hide_owned:
+            self._baro_expanded_hidden_groups.clear()
+        if self._baro_hide_owned_chk is not None:
+            try:
+                self._baro_hide_owned_chk.blockSignals(True)
+                self._baro_hide_owned_chk.setChecked(self._baro_hide_owned)
+                self._baro_hide_owned_chk.blockSignals(False)
+            except RuntimeError:
+                self._baro_hide_owned_chk = None
+        if emit_change:
+            self.baro_owned_prefs_changed.emit(sorted(self._baro_owned_items), self._baro_hide_owned)
+        if (
+            self._snapshot is not None
+            and self._snapshot.void_trader is not None
+            and getattr(self, "_baro_items_lay", None) is not None
+        ):
+            try:
+                self._populate_baro_inventory(self._snapshot.void_trader.inventory)
+            except RuntimeError:
+                self._baro_items_lay = None
+
+    def _is_baro_row_owned(self, row: Dict[str, Any]) -> bool:
+        iid = str(row.get("item_id") or "").strip()
+        nen = str(row.get("norm_en") or "").strip()
+        return (bool(iid) and iid in self._baro_owned_items) or (bool(nen) and nen in self._baro_owned_items)
+
+    def _toggle_baro_item_owned(self, item_id: str, norm_en: str, owned: bool) -> None:
+        iid = str(item_id or "").strip()
+        nen = str(norm_en or "").strip()
+        if owned:
+            if iid:
+                self._baro_owned_items.add(iid)
+            elif nen:
+                self._baro_owned_items.add(nen)
+        else:
+            if iid:
+                self._baro_owned_items.discard(iid)
+            if nen:
+                self._baro_owned_items.discard(nen)
+        self.baro_owned_prefs_changed.emit(sorted(self._baro_owned_items), self._baro_hide_owned)
+        if (
+            self._snapshot is not None
+            and self._snapshot.void_trader is not None
+            and getattr(self, "_baro_items_lay", None) is not None
+        ):
+            try:
+                self._populate_baro_inventory(self._snapshot.void_trader.inventory)
+            except RuntimeError:
+                self._baro_items_lay = None
+
+    def _on_baro_hide_owned_toggled(self, checked: bool) -> None:
+        self._baro_hide_owned = bool(checked)
+        if not self._baro_hide_owned:
+            self._baro_expanded_hidden_groups.clear()
+        self.baro_owned_prefs_changed.emit(sorted(self._baro_owned_items), self._baro_hide_owned)
+        if (
+            self._snapshot is not None
+            and self._snapshot.void_trader is not None
+            and getattr(self, "_baro_items_lay", None) is not None
+        ):
+            try:
+                self._populate_baro_inventory(self._snapshot.void_trader.inventory)
+            except RuntimeError:
+                self._baro_items_lay = None
+
+    def _on_baro_group_header_clicked(self, cat_key: str) -> None:
+        if cat_key in self._baro_collapsed_groups:
+            self._baro_collapsed_groups.discard(cat_key)
+        else:
+            self._baro_collapsed_groups.add(cat_key)
+        if (
+            self._snapshot is not None
+            and self._snapshot.void_trader is not None
+            and getattr(self, "_baro_items_lay", None) is not None
+        ):
+            try:
+                self._populate_baro_inventory(self._snapshot.void_trader.inventory)
+            except RuntimeError:
+                self._baro_items_lay = None
+
+    def _on_baro_expand_hidden_clicked(self, cat_key: str) -> None:
+        if cat_key in self._baro_expanded_hidden_groups:
+            self._baro_expanded_hidden_groups.discard(cat_key)
+        else:
+            self._baro_expanded_hidden_groups.add(cat_key)
+        if (
+            self._snapshot is not None
+            and self._snapshot.void_trader is not None
+            and getattr(self, "_baro_items_lay", None) is not None
+        ):
+            try:
+                self._populate_baro_inventory(self._snapshot.void_trader.inventory)
+            except RuntimeError:
+                self._baro_items_lay = None
+
+    def _on_baro_scroll_restore_timeout(self) -> None:
+        target = self._baro_scroll_restore_target
+        self._baro_scroll_restore_target = None
+        if target is not None:
+            self._restore_scroll_value(target)
+
+    def _populate_baro_inventory(self, inventory: List[Any], *, preserve_scroll: bool = True) -> None:
         lang = self._lang
+        if not preserve_scroll:
+            self._populate_baro_inventory_inner(inventory, lang)
+            return
+
+        saved_scroll = (
+            self._scroll_area.verticalScrollBar().value()
+            if hasattr(self, "_scroll_area") and self._scroll_area.verticalScrollBar() is not None
+            else 0
+        )
+        # Clear focus only if the focused widget is inside `_baro_items_container` (being rebuilt),
+        # so Qt never transfers focus to the top search input and jumps the scroll area to top,
+        # while keeping focus intact if the user is actively typing in the search box.
+        fw = QApplication.focusWidget()
+        baro_container = getattr(self, "_baro_items_container", None)
+        if fw is not None and baro_container is not None:
+            try:
+                if baro_container.isAncestorOf(fw):
+                    fw.clearFocus()
+            except RuntimeError:
+                self._baro_items_container = None
+
+        if saved_scroll > 0:
+            self._pending_scroll_restore = saved_scroll
+
+        if hasattr(self, "_scroll_body"):
+            self._scroll_body.setUpdatesEnabled(False)
+        try:
+            self._populate_baro_inventory_inner(inventory, lang)
+        finally:
+            if hasattr(self, "_scroll_body"):
+                self._scroll_body.setUpdatesEnabled(True)
+            if saved_scroll > 0:
+                self._restore_scroll_value(saved_scroll)
+                self._baro_scroll_restore_target = saved_scroll
+                self._baro_scroll_restore_timer.start()
+                self._scroll_restore_target = saved_scroll
+                self._scroll_restore_timer.start()
+
+    def _populate_baro_inventory_inner(self, inventory: List[Any], lang: str) -> None:
         while self._baro_items_lay.count():
             item = self._baro_items_lay.takeAt(0)
             w = item.widget()
@@ -5671,35 +5918,296 @@ class WorldstateTabWidget(QWidget):
             elif item.layout() is not None:
                 self._clear_sublayout(item.layout())
 
-        q = self._baro_search.strip().lower()
-        shown = 0
-        for it in inventory:
-            loc_name = localize_item_name(it.item, lang)
-            if q:
-                hay = f"{it.item} {localize_item_name(it.item, 'zh_CN')}".lower()
-                if q not in hay:
-                    continue
-            shown += 1
-            row_w = QWidget()
-            irow = QHBoxLayout(row_w)
-            irow.setContentsMargins(0, 1, 0, 1)
-            nm = QLabel(loc_name)
-            nm.setObjectName("WsCardMeta")
-            nm.setWordWrap(True)
-            if _is_zh_lang(lang) and loc_name != it.item:
-                nm.setToolTip(it.item)
-            irow.addWidget(nm, stretch=1)
-            cost = QLabel(
-                _t(lang, f"{it.ducats:,} 杜卡德 · {it.credits:,} 星币", f"{it.ducats:,} Ducats · {it.credits:,} Cr")
-            )
-            cost.setObjectName("WsCountdown")
-            irow.addWidget(cost)
-            self._baro_items_lay.addWidget(row_w)
-
-        if shown == 0:
+        groups = group_and_sort_baro_inventory(inventory, query=self._baro_search, lang=lang)
+        if not groups:
+            if self._baro_hidden_summary_lbl is not None:
+                try:
+                    self._baro_hidden_summary_lbl.setText("")
+                    self._baro_hidden_summary_lbl.hide()
+                except RuntimeError:
+                    self._baro_hidden_summary_lbl = None
             empty = QLabel(_t(lang, "未找到匹配的奸商商品。", "No matching Baro items found."))
             empty.setObjectName("WsCardMeta")
             self._baro_items_lay.addWidget(empty)
+            return
+
+        cat_icons = {
+            "mod": "🧩",
+            "weapon": "⚔",
+            "utility": "🗝",
+            "cosmetic": "✨",
+        }
+        f11 = self._fpx(11)
+        f12 = self._fpx(12)
+        icon_sz = max(15, self._fpx(15))
+        duc_w = max(46, int(round(f12 * 3.8)))
+        cr_w = max(84, int(round(f12 * 7.2)))
+        own_col_w = 24
+
+        badge_styles = {
+            "must_buy": (
+                f"QLabel {{ background-color: rgba(245, 158, 11, 52); color: #FDE68A; "
+                f"border: 1px solid rgba(251, 191, 36, 175); border-radius: 4px; "
+                f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
+            ),
+            "recommended": (
+                f"QLabel {{ background-color: rgba(14, 165, 233, 45); color: #7DD3FC; "
+                f"border: 1px solid rgba(56, 189, 248, 155); border-radius: 4px; "
+                f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
+            ),
+            "avoid": (
+                f"QLabel {{ background-color: rgba(153, 27, 27, 52); color: #FCA5A5; "
+                f"border: 1px solid rgba(248, 113, 113, 135); border-radius: 4px; "
+                f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; }}"
+            ),
+        }
+        num_style_active = (
+            f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+            f"font-size: {f12}px; font-weight: bold; color: #FDE68A; background: transparent; }}"
+        )
+        num_style_cr = (
+            f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+            f"font-size: {f12}px; color: #CBD5E1; background: transparent; }}"
+        )
+        num_style_zero = (
+            f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+            f"font-size: {f12}px; color: #64748B; background: transparent; }}"
+        )
+        own_btn_style = (
+            "QPushButton#WsBaroOwnedBtn { "
+            "background-color: rgba(0, 0, 0, 50); "
+            "border: 1px solid rgba(148, 163, 184, 115); "
+            "border-radius: 4px; color: transparent; font-size: 12px; font-weight: bold; padding: 0px; }"
+            "QPushButton#WsBaroOwnedBtn:hover { "
+            "border-color: #34D399; background-color: rgba(52, 211, 153, 28); }"
+            "QPushButton#WsBaroOwnedBtn:checked { "
+            "background-color: rgba(16, 185, 129, 75); "
+            "border: 1px solid #34D399; color: #6EE7B7; }"
+            "QPushButton#WsBaroOwnedBtn:checked:hover { "
+            "background-color: rgba(16, 185, 129, 105); border-color: #6EE7B7; }"
+        )
+        expand_btn_style = (
+            f"QPushButton#WsBaroExpandHiddenBtn {{ "
+            f"background-color: rgba(255, 255, 255, 8); "
+            f"border: 1px dashed rgba(148, 163, 184, 80); "
+            f"border-radius: 4px; color: rgba(148, 163, 184, 220); "
+            f"font-size: {f11}px; text-align: left; padding: 3px 8px; }}"
+            f"QPushButton#WsBaroExpandHiddenBtn:hover {{ "
+            f"background-color: rgba(255, 255, 255, 16); "
+            f"border-color: rgba(56, 189, 248, 150); color: #E2E8F0; }}"
+        )
+
+        def _append_baro_row(r: Dict[str, Any], *, cat_key: str, is_owned: bool, dimmed: bool) -> None:
+            row_w = QWidget()
+            row_w.setProperty("baro_item_en", r["raw_en"])
+            row_w.setProperty("baro_item_id", r["item_id"])
+            row_w.setProperty("baro_category", cat_key)
+            row_w.setProperty("baro_rec_tier", r["rec_tier"])
+            row_w.setProperty("baro_owned", is_owned)
+            row_w.setProperty("baro_dimmed", dimmed)
+            irow = QHBoxLayout(row_w)
+            irow.setContentsMargins(6, 2, 4, 2)
+            irow.setSpacing(6)
+
+            # Left: localized item name + optional recommendation badge (adaptive single-line on wide windows)
+            left_box = QWidget()
+            left_box.setMinimumWidth(0)
+            left_box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+            left_lay = QHBoxLayout(left_box)
+            left_lay.setContentsMargins(0, 0, 0, 0)
+            left_lay.setSpacing(6)
+
+            nm = _AdaptiveWrapLabel(r["display_name"])
+            nm.setObjectName("WsCardMeta")
+            nm.setProperty("baro_item_name_lbl", True)
+            if _is_zh_lang(lang) and r["display_name"] != r["raw_en"]:
+                nm.setToolTip(r["en_clean"] if r["en_clean"] != r["raw_en"] else r["raw_en"])
+            left_lay.addWidget(nm)
+
+            if r["rec_tier"]:
+                badge = QLabel(r["rec_label"])
+                badge.setObjectName("WsBaroRecBadge")
+                badge.setProperty("baro_rec_tier", r["rec_tier"])
+                badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+                badge.setStyleSheet(badge_styles.get(r["rec_tier"], ""))
+                if r["rec_reason"]:
+                    badge.setToolTip(r["rec_reason"])
+                left_lay.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
+
+            left_lay.addStretch(1)
+            if dimmed:
+                eff_l = QGraphicsOpacityEffect(left_box)
+                eff_l.setOpacity(0.45)
+                left_box.setGraphicsEffect(eff_l)
+            irow.addWidget(left_box, stretch=1)
+
+            # Right: strictly aligned two-column Ducats + Credits with icons
+            price_box = QWidget()
+            price_box.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            p_lay = QHBoxLayout(price_box)
+            p_lay.setContentsMargins(0, 0, 0, 0)
+            p_lay.setSpacing(4)
+
+            duc_lbl = QLabel(f"{r['ducats']:,}")
+            duc_lbl.setObjectName("WsBaroDucatsNum")
+            duc_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            duc_lbl.setFixedWidth(duc_w)
+            duc_lbl.setStyleSheet(num_style_active if r["ducats"] > 0 else num_style_zero)
+            p_lay.addWidget(duc_lbl)
+
+            duc_ic = self._make_icon_lbl("ducats", _t(lang, "杜卡德金币", "Ducats"), size_px=icon_sz)
+            if duc_ic is not None:
+                duc_ic.setFixedSize(icon_sz, icon_sz)
+                p_lay.addWidget(duc_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+
+            p_lay.addSpacing(8)
+
+            cr_lbl = QLabel(f"{r['credits']:,}")
+            cr_lbl.setObjectName("WsBaroCreditsNum")
+            cr_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            cr_lbl.setFixedWidth(cr_w)
+            cr_lbl.setStyleSheet(num_style_cr if r["credits"] > 0 else num_style_zero)
+            p_lay.addWidget(cr_lbl)
+
+            cr_ic = self._make_icon_lbl("credits", _t(lang, "星币", "Credits"), size_px=icon_sz)
+            if cr_ic is not None:
+                cr_ic.setFixedSize(icon_sz, icon_sz)
+                p_lay.addWidget(cr_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+
+            if dimmed:
+                eff_p = QGraphicsOpacityEffect(price_box)
+                eff_p.setOpacity(0.45)
+                price_box.setGraphicsEffect(eff_p)
+            irow.addWidget(price_box, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+            # Far right: fixed-width compact "Mark as owned" checkbox button (never dimmed so easy to unmark)
+            own_slot = QWidget()
+            own_slot.setFixedWidth(own_col_w)
+            own_slot.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            own_lay = QHBoxLayout(own_slot)
+            own_lay.setContentsMargins(4, 0, 0, 0)
+            own_lay.setSpacing(0)
+
+            own_btn = QPushButton("✓" if is_owned else "")
+            own_btn.setObjectName("WsBaroOwnedBtn")
+            own_btn.setProperty("baro_item_id", r["item_id"])
+            own_btn.setProperty("baro_item_en", r["raw_en"])
+            own_btn.setCheckable(True)
+            own_btn.setChecked(is_owned)
+            own_btn.setFixedSize(18, 18)
+            own_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            own_btn.setToolTip(
+                _t(lang, "已拥有（点击取消标记）", "Owned (click to unmark)")
+                if is_owned
+                else _t(lang, "标记为已拥有", "Mark as owned")
+            )
+            own_btn.setStyleSheet(own_btn_style)
+            own_btn.clicked.connect(
+                lambda checked, iid=r["item_id"], nen=r["norm_en"]: self._toggle_baro_item_owned(
+                    iid, nen, bool(checked)
+                )
+            )
+            own_lay.addWidget(own_btn, 0, Qt.AlignmentFlag.AlignCenter)
+            irow.addWidget(own_slot, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+            self._baro_items_lay.addWidget(row_w)
+
+        total_hidden = 0
+        for grp_idx, (cat_key, rows) in enumerate(groups):
+            zh_lbl, en_lbl = BARO_CATEGORY_LABELS.get(cat_key, (cat_key, cat_key))
+            unowned_rows = [r for r in rows if not self._is_baro_row_owned(r)]
+            owned_rows = [r for r in rows if self._is_baro_row_owned(r)]
+            total_cnt = len(rows)
+            hidden_cnt = len(owned_rows) if self._baro_hide_owned else 0
+            shown_cnt = len(unowned_rows) if self._baro_hide_owned else total_cnt
+            total_hidden += hidden_cnt
+
+            is_collapsed = cat_key in self._baro_collapsed_groups
+            arrow = "▶" if is_collapsed else "▼"
+            if hidden_cnt > 0:
+                hdr_text = _t(
+                    lang,
+                    f"{arrow} {cat_icons.get(cat_key, '•')} {zh_lbl} (显示 {shown_cnt} / {total_cnt} · 已隐藏 {hidden_cnt} 项)",
+                    f"{arrow} {cat_icons.get(cat_key, '•')} {en_lbl} (Showing {shown_cnt} / {total_cnt} · {hidden_cnt} hidden)",
+                )
+            else:
+                hdr_text = f"{arrow} {cat_icons.get(cat_key, '•')} {_t(lang, zh_lbl, en_lbl)} ({total_cnt})"
+
+            hdr_w = QFrame()
+            hdr_w.setObjectName("WsBaroGroupHeader")
+            hdr_w.setProperty("baro_group_key", cat_key)
+            hdr_w.setStyleSheet(
+                "QFrame#WsBaroGroupHeader { background-color: rgba(255, 255, 255, 14); "
+                "border-left: 3px solid #38BDF8; border-radius: 4px; }"
+                "QFrame#WsBaroGroupHeader:hover { background-color: rgba(255, 255, 255, 22); }"
+            )
+            hdr_lay = QHBoxLayout(hdr_w)
+            hdr_lay.setContentsMargins(6, 2, 8, 2)
+            hdr_lay.setSpacing(6)
+
+            hdr_btn = QPushButton(hdr_text)
+            hdr_btn.setObjectName("WsBaroGroupToggleBtn")
+            hdr_btn.setProperty("baro_group_key", cat_key)
+            hdr_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            hdr_btn.setStyleSheet(
+                f"QPushButton#WsBaroGroupToggleBtn {{ background: transparent; border: none; "
+                f"color: #F8FAFC; font-size: {f12}px; font-weight: bold; text-align: left; padding: 1px 2px; }}"
+            )
+            hdr_btn.clicked.connect(lambda _checked=False, ck=cat_key: self._on_baro_group_header_clicked(ck))
+            hdr_lay.addWidget(hdr_btn, stretch=1)
+
+            if grp_idx > 0:
+                spacer_wrap = QWidget()
+                sw_lay = QVBoxLayout(spacer_wrap)
+                sw_lay.setContentsMargins(0, 6, 0, 0)
+                sw_lay.setSpacing(0)
+                sw_lay.addWidget(hdr_w)
+                self._baro_items_lay.addWidget(spacer_wrap)
+            else:
+                self._baro_items_lay.addWidget(hdr_w)
+
+            if is_collapsed:
+                continue
+
+            if self._baro_hide_owned:
+                for r in unowned_rows:
+                    _append_baro_row(r, cat_key=cat_key, is_owned=False, dimmed=False)
+                if hidden_cnt > 0:
+                    expanded = cat_key in self._baro_expanded_hidden_groups
+                    if expanded:
+                        for r in owned_rows:
+                            _append_baro_row(r, cat_key=cat_key, is_owned=True, dimmed=True)
+                    toggle_lbl = (
+                        _t(lang, f"− 收起 {hidden_cnt} 项已隐藏物品", f"− Collapse {hidden_cnt} hidden items")
+                        if expanded
+                        else _t(lang, f"+ 展开 {hidden_cnt} 项已隐藏物品", f"+ Show {hidden_cnt} hidden items")
+                    )
+                    exp_btn = QPushButton(toggle_lbl)
+                    exp_btn.setObjectName("WsBaroExpandHiddenBtn")
+                    exp_btn.setProperty("baro_expand_group", cat_key)
+                    exp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                    exp_btn.setStyleSheet(expand_btn_style)
+                    exp_btn.clicked.connect(
+                        lambda _checked=False, ck=cat_key: self._on_baro_expand_hidden_clicked(ck)
+                    )
+                    self._baro_items_lay.addWidget(exp_btn)
+            else:
+                for r in rows:
+                    owned = self._is_baro_row_owned(r)
+                    _append_baro_row(r, cat_key=cat_key, is_owned=owned, dimmed=owned)
+
+        if self._baro_hidden_summary_lbl is not None:
+            try:
+                if total_hidden > 0:
+                    self._baro_hidden_summary_lbl.setText(
+                        _t(lang, f"已隐藏 {total_hidden} 项", f"{total_hidden} hidden")
+                    )
+                    self._baro_hidden_summary_lbl.show()
+                else:
+                    self._baro_hidden_summary_lbl.setText("")
+                    self._baro_hidden_summary_lbl.hide()
+            except RuntimeError:
+                self._baro_hidden_summary_lbl = None
 
     def _on_baro_search_edited(self, text: str) -> None:
         self._baro_search = text

@@ -182,7 +182,7 @@ def _is_forma_text(text: str) -> bool:
 
 # Single-character Chinese wrap fragments that RapidOCR may emit on line 2/3 of inventory cards
 _SINGLE_CJK_WRAP_CHARS = frozenset(
-    "图圖蓝藍管机機托刃柄弦臂头頭体體统統元套壳殼饰飾物件盘盤翼尾首身"
+    "图圖蓝藍枪槍管机機托刃柄弦臂头頭体體统統元套壳殼饰飾物件盘盤翼尾首身链鏈环環核甲弓刀剑劍拳"
 )
 
 
@@ -408,7 +408,8 @@ def split_ocr_boxes_into_relic_columns_with_centers(
 
     for box in boxes:
         text, x_min, x_max, y_min, y_max = _extract_box_geometry(box)
-        if not text or _is_noise_line(text):
+        is_single_cjk_wrap = len(text) == 1 and text in _SINGLE_CJK_WRAP_CHARS
+        if not text or (not is_single_cjk_wrap and _is_noise_line(text)):
             continue
         box_w = x_max - x_min
         # If a single OCR detector box spanned > 1.35 card widths and glued 2+ Prime names, split first
