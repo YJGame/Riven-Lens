@@ -187,8 +187,37 @@ class TestResourceWikiTabWidget(unittest.TestCase):
             self.assertEqual(widget._inp_search.text(), "")
             self.assertGreaterEqual(len(widget.visible_resource_ids()), 40)
             self.assertTrue(widget._lbl_empty.isHidden())
+
+            # Language switch dynamically updates expanded method details to English with zero CJK
+            import re
+
+            cjk_re = re.compile(r"[\u4e00-\u9fff]")
+            card.set_expanded(True)
+            widget.set_language("en_US")
+            for _m, lbl_title, lbl_loc, lbl_tips in card._method_label_refs:
+                self.assertTrue(lbl_title.text())
+                self.assertIsNone(cjk_re.search(lbl_title.text()))
+                if lbl_loc is not None:
+                    self.assertIsNone(cjk_re.search(lbl_loc.text()))
+                if lbl_tips is not None:
+                    self.assertIsNone(cjk_re.search(lbl_tips.text()))
         finally:
             widget.deleteLater()
+
+    def test_all_resources_have_english_method_details(self) -> None:
+        import re
+
+        cjk_re = re.compile(r"[\u4e00-\u9fff]")
+        entries = load_resources_wiki()
+        self.assertGreaterEqual(len(entries), 70)
+        for e in entries:
+            for m in e.top_methods:
+                self.assertTrue(m.title_en, f"Missing title_en for {e.id} rank {m.rank}")
+                self.assertTrue(m.location_en, f"Missing location_en for {e.id} rank {m.rank}")
+                self.assertTrue(m.tips_en, f"Missing tips_en for {e.id} rank {m.rank}")
+                self.assertIsNone(cjk_re.search(m.title_en))
+                self.assertIsNone(cjk_re.search(m.location_en))
+                self.assertIsNone(cjk_re.search(m.tips_en))
 
 
 if __name__ == "__main__":

@@ -107,6 +107,9 @@ class ResourceMethod:
     title: str
     location: str
     tips: str
+    title_en: str = ""
+    location_en: str = ""
+    tips_en: str = ""
 
 
 @dataclass(frozen=True)
@@ -183,9 +186,20 @@ def load_resources_wiki(path: Optional[Path] = None) -> List[ResourceEntry]:
                 title = str(m.get("title") or "").strip()
                 location = str(m.get("location") or "").strip()
                 tips = str(m.get("tips") or "").strip()
+                title_en = str(m.get("title_en") or "").strip()
+                location_en = str(m.get("location_en") or "").strip()
+                tips_en = str(m.get("tips_en") or "").strip()
                 if title:
                     methods.append(
-                        ResourceMethod(rank=rank, title=title, location=location, tips=tips)
+                        ResourceMethod(
+                            rank=rank,
+                            title=title,
+                            location=location,
+                            tips=tips,
+                            title_en=title_en,
+                            location_en=location_en,
+                            tips_en=tips_en,
+                        )
                     )
         methods.sort(key=lambda x: x.rank)
         seen_ids.add(rid)
@@ -309,6 +323,7 @@ class ResourceAccordionCard(QFrame):
         self._lang = lang
         self._expanded = False
         self._details_built = False
+        self._method_label_refs: List[Tuple[ResourceMethod, QLabel, Optional[QLabel], Optional[QLabel]]] = []
 
         self.setObjectName("ResourceCard")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -411,6 +426,27 @@ class ResourceAccordionCard(QFrame):
             f"border: 1px solid {_rgba_str(cat_hex, 0.42)}; border-radius: 9px; "
             f"padding: 1px 7px; font-weight: 600;"
         )
+        self._refresh_detail_texts()
+
+    def _method_text(self, m: ResourceMethod) -> Tuple[str, str, str]:
+        if _is_zh(self._lang):
+            return m.title, m.location, m.tips
+        return (
+            m.title_en or m.title,
+            m.location_en or m.location,
+            m.tips_en or m.tips,
+        )
+
+    def _refresh_detail_texts(self) -> None:
+        if not self._details_built:
+            return
+        for m, lbl_title, lbl_loc, lbl_tips in self._method_label_refs:
+            title_txt, loc_txt, tips_txt = self._method_text(m)
+            lbl_title.setText(title_txt)
+            if lbl_loc is not None:
+                lbl_loc.setText(f"📍 {loc_txt}" if loc_txt else "")
+            if lbl_tips is not None:
+                lbl_tips.setText(f"💡 {tips_txt}" if tips_txt else "")
 
     def _build_details(self) -> None:
         if self._details_built:
@@ -430,6 +466,8 @@ class ResourceAccordionCard(QFrame):
             m_lay.setContentsMargins(9, 7, 9, 7)
             m_lay.setSpacing(4)
 
+            title_txt, loc_txt, tips_txt = self._method_text(m)
+
             title_row = QHBoxLayout()
             title_row.setSpacing(6)
             fg, bg, bd = rank_colors.get(m.rank, rank_colors[3])
@@ -443,26 +481,29 @@ class ResourceAccordionCard(QFrame):
             )
             title_row.addWidget(badge)
 
-            lbl_title = QLabel(m.title, row_frame)
+            lbl_title = QLabel(title_txt, row_frame)
             lbl_title.setObjectName("ResourceMethodTitle")
             lbl_title.setWordWrap(True)
             title_row.addWidget(lbl_title, stretch=1)
             m_lay.addLayout(title_row)
 
-            if m.location:
-                lbl_loc = QLabel(f"📍 {m.location}", row_frame)
+            lbl_loc: Optional[QLabel] = None
+            if m.location or m.location_en:
+                lbl_loc = QLabel(f"📍 {loc_txt}", row_frame)
                 lbl_loc.setObjectName("ResourceMethodLoc")
                 lbl_loc.setWordWrap(True)
                 lbl_loc.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
                 m_lay.addWidget(lbl_loc)
 
-            if m.tips:
-                lbl_tips = QLabel(f"💡 {m.tips}", row_frame)
+            lbl_tips: Optional[QLabel] = None
+            if m.tips or m.tips_en:
+                lbl_tips = QLabel(f"💡 {tips_txt}", row_frame)
                 lbl_tips.setObjectName("ResourceMethodTips")
                 lbl_tips.setWordWrap(True)
                 lbl_tips.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
                 m_lay.addWidget(lbl_tips)
 
+            self._method_label_refs.append((m, lbl_title, lbl_loc, lbl_tips))
             self._detail_lay.addWidget(row_frame)
 
 

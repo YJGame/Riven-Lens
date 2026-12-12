@@ -1,7 +1,9 @@
 # 裂罅透镜 (Riven Lens) — macOS 适配版使用与编译指南
 
 支持 **Apple Silicon (M1 / M2 / M3 / M4, `arm64`)** 与 **Intel (`x86_64`)**，最低要求 **macOS 12 Monterey** 及以上。  
-所有核心功能与 Windows 版一致：单卡自动识别、洗卡双卡对比、聊天紫卡 F9 抓取、虚空遗物开核桃查价 + 入库标识、Warframe.market 实时查询、6 套主题 + 4 项自定义配色、15 种语言自动切换、内置《用户手册》及高清紫卡 PNG 导出。
+所有核心功能与 Windows 版一致：单卡自动识别、洗卡双卡对比、聊天紫卡 F9 抓取、虚空遗物开核桃查价 + 入库标识、Warframe.market 实时行情与我的订单、材料图鉴（中英双语）、实时世界状态（含奸商分组与钢铁之路入侵）、6 套主题 + 4 项自定义配色、15 种语言自动切换、内置《用户手册》及高清紫卡 PNG 导出。
+
+> **直接安装**：Apple Silicon (M1–M4) 用户可直接从 GitHub Releases 下载 `RivenLens_v3.0.0_macOS_arm64.dmg`，双击拖入 `/Applications` 即可使用（若提示未签名隔离，见下方第三节第 1 条 `xattr -cr`）。
 
 ---
 
@@ -68,12 +70,14 @@ bash macos/run_macos.sh --source
 2. **Mac 键盘功能键与自定义热键**
    - Mac 笔记本默认将顶排键设为音量/亮度键，需要按 **`Fn + F8`** / **`Fn + F9`**，或者在 **系统设置 → 键盘 → 键盘快捷键 → 功能键** 中勾选「将 F1、F2 等键用作标准功能键」。
    - 也可以直接在裂罅透镜控制面板自定义顺手的组合键，原生支持 `Cmd` / `Option (Alt)` / `Ctrl` / `Shift`（含 `Option` 组合键的物理键码映射）。
-3. **《星际战甲》运行方式、校准识别框与悬浮窗拖拽**
+3. **《星际战甲》运行方式、校准识别框、弹窗置顶与悬浮窗拖拽**
    - 无论通过 **CrossOver / Whisky / Parallels Desktop / GeForce NOW / Moonlight** 游玩，建议将游戏设为 **无边框窗口 / 窗口化**，并首次使用「校准识别框」对齐卡片区域。
-   - 校准识别框与区域截屏在 macOS 上直接以半透明悬浮层覆盖当前桌面/游戏空间（不再触发原生全屏黑屏空间）；悬浮窗通过原生 Cocoa `NSWindow` 设置 `setHidesOnDeactivate(NO)`、`CanJoinAllSpaces` 与 `FullScreenAuxiliary`，切回游戏时不消失，解锁拖拽后可自由拖动定位。
-4. **macOS 15 Sequoia 截屏兼容**
-   - 默认优先使用高速 `mss` 截屏；若 `mss` 在特定 macOS 15 环境下报错，会自动无缝回退到 macOS 原生无声 `screencapture -x -t png`。也可手动指定 `RIVEN_MAC_CAPTURE=screencapture`。
-5. **配置文件与缓存路径**
+   - 校准识别框与区域截屏在 macOS 上直接以半透明悬浮层覆盖当前桌面/游戏空间（不再触发原生全屏黑屏空间）；主悬浮窗、私聊弹窗、截图查价结果浮层均通过原生 Cocoa `NSWindow` 设置 `setHidesOnDeactivate(NO)`、`CanJoinAllSpaces` 与 `FullScreenAuxiliary`，切回游戏时不消失，解锁拖拽后可自由拖动定位。
+4. **`EE.log` 自动定位（私聊弹窗 / 核桃自动识别 / 组队提醒）**
+   - 在 macOS 上无需手动填写路径，程序会自动扫描 **CrossOver**、**Whisky** 与 **Wine** 容器内的最新 `Warframe/EE.log`（只读监听，不修改游戏文件）。
+5. **macOS 15+ 截屏兼容**
+   - 默认优先使用高速 `mss` 截屏；若 `mss` 在特定环境下报错，会自动无缝回退到 macOS 原生无声 `screencapture -x -t png`。也可手动指定 `RIVEN_MAC_CAPTURE=screencapture`。
+6. **配置文件、缓存路径与版本升级**
    - 打包为 `.app` 运行时，所有个人设置、校准框坐标、价格缓存和下载的多语言 OCR 模型均保存在：
      `~/Library/Application Support/WarframeRivenOverlay/`
-   - 不会污染只读 `.app` 包内部。
+   - 不会污染只读 `.app` 包内部；升级新版 `.app` 时，内置静态数据目录（如材料图鉴、奸商目录、星图节点等）会自动同步更新，同时完整保留个人设置与缓存。

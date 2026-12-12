@@ -42,13 +42,16 @@ $dataDst = Join-Path $StageDir "data"
 New-Item -ItemType Directory -Force -Path $dataDst | Out-Null
 foreach ($jsonName in @(
     "archimedea_dict.json",
+    "baro_catalog.json",
     "bounty_challenges.json",
     "custom_riven_stats.json",
     "optimizer_catalog.json",
     "prime_prices.json",
     "recommended_tiers.json",
+    "resources_wiki.json",
     "riven_attributes.json",
     "roi_profiles.json",
+    "sol_nodes.json",
     "weapons.json",
     "weapons_riven.json",
     "wm_items_dict.json"

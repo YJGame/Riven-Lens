@@ -366,10 +366,6 @@ class _WrappingSectionButton(QPushButton):
         super().resizeEvent(event)
         self.updateGeometry()
 
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
-        super().resizeEvent(event)
-        self.updateGeometry()
-
 
 class HotkeyInput(QLineEdit):
     """Interactive hotkey recorder input with gameplay-key safety guard.

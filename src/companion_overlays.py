@@ -2646,6 +2646,11 @@ class WhisperPopupWindow(QWidget):
                 user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
             except Exception:
                 pass
+        elif sys.platform == "darwin":
+            try:
+                apply_macos_overlay_window_style(int(self.winId()), click_through=False)
+            except Exception:
+                pass
         if not self._hovered:
             # Give slightly longer visibility when a tamper warning is displayed
             is_tamper = bool(
@@ -3421,6 +3426,11 @@ class SnipPricePopupWindow(QWidget):
                     hwnd, GWL_EXSTYLE, cur | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE
                 )
                 user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
+            except Exception:
+                pass
+        elif sys.platform == "darwin":
+            try:
+                apply_macos_overlay_window_style(int(self.winId()), click_through=True)
             except Exception:
                 pass
 

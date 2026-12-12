@@ -53,9 +53,26 @@ def get_data_dir() -> Path:
         if bundled_dir.is_dir():
             import shutil
 
+            # Purely read-only bundled catalogs that should refresh automatically on app upgrades
+            _STATIC_BUNDLED_CATALOGS = {
+                "archimedea_dict.json",
+                "baro_catalog.json",
+                "bounty_challenges.json",
+                "optimizer_catalog.json",
+                "recommended_tiers.json",
+                "resources_wiki.json",
+                "sol_nodes.json",
+                "weapons.json",
+            }
             for src_file in bundled_dir.glob("*.json"):
                 dst_file = cfg_data / src_file.name
-                if not dst_file.exists():
+                should_copy = not dst_file.exists()
+                if not should_copy and src_file.name in _STATIC_BUNDLED_CATALOGS:
+                    try:
+                        should_copy = src_file.stat().st_mtime > dst_file.stat().st_mtime
+                    except OSError:
+                        should_copy = False
+                if should_copy:
                     try:
                         shutil.copy2(src_file, dst_file)
                     except Exception:
