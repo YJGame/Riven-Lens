@@ -301,10 +301,35 @@ def _clean_player_token(raw: str) -> Optional[str]:
 
 
 def resolve_default_ee_log_path() -> Path:
-    """Return standard Windows Warframe `EE.log` path (`%LOCALAPPDATA%\\Warframe\\EE.log`)."""
+    """Return standard Warframe `EE.log` path (Windows `%LOCALAPPDATA%` or macOS CrossOver/Whisky/Wine bottles)."""
     local_app = os.environ.get("LOCALAPPDATA", "").strip()
     if local_app:
         return Path(local_app) / "Warframe" / "EE.log"
+    if sys.platform == "darwin":
+        home = Path.home()
+        bottle_globs = (
+            home / "Library" / "Application Support" / "CrossOver" / "Bottles",
+            home / "Library" / "Containers" / "com.isaacmarovitz.Whisky" / "Bottles",
+            home / ".wine",
+        )
+        candidates: List[Path] = []
+        for base in bottle_globs:
+            if not base.is_dir():
+                continue
+            try:
+                if base.name == ".wine":
+                    candidates.extend(base.glob("drive_c/users/*/AppData/Local/Warframe/EE.log"))
+                else:
+                    candidates.extend(base.glob("*/drive_c/users/*/AppData/Local/Warframe/EE.log"))
+            except OSError:
+                continue
+        existing = [p for p in candidates if p.is_file()]
+        if existing:
+            try:
+                existing.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+            except OSError:
+                pass
+            return existing[0]
     return Path.home() / "AppData" / "Local" / "Warframe" / "EE.log"
 
 
