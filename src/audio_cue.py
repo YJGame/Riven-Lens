@@ -112,6 +112,10 @@ class AudioCuePlayer:
     def __init__(self, enabled: bool = True, custom_rare_sound_path: str = "") -> None:
         self._enabled = bool(enabled)
         self._normal_wav: bytes = _synthesize_wav_bytes([(660.0, 60, 0.24)])
+        self._wishlist_wav: bytes = _synthesize_wav_bytes(
+            [(783.99, 75, 0.28), (987.77, 75, 0.30), (1318.51, 140, 0.34)],
+            gap_ms=16,
+        )
         self._default_rare_wav: bytes = _load_default_rare_wav()
         self._custom_rare_path: str = ""
         self._custom_rare_wav: Optional[bytes] = None
@@ -168,6 +172,13 @@ class AudioCuePlayer:
         if not self._enabled and not force:
             return False
         self._dispatch_play("normal", self._normal_wav)
+        return True
+
+    def play_wishlist_cue(self, force: bool = False) -> bool:
+        """Play distinct bright ascending triad chime for Wishlist missing Prime part hits."""
+        if not self._enabled and not force:
+            return False
+        self._dispatch_play("wishlist", self._wishlist_wav)
         return True
 
     def play_rare_drop_cue(self, force: bool = False) -> bool:

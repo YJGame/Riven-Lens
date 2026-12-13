@@ -55,6 +55,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.companion_overlays import WorkingSpinnerWidget
+from src.icon_manager import IconManager, infer_item_category_key, normalize_wiki_title
 from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
@@ -81,6 +82,7 @@ from src.worldstate_client import (
     filter_sp_incursions,
     format_countdown,
     format_mission_node_title,
+    get_source_health_report,
     group_and_sort_baro_inventory,
     is_expired,
     is_high_value_reward,
@@ -220,6 +222,14 @@ def load_worldstate_icon_pixmap(
     cached = _WS_ICON_CACHE.get(cache_key)
     if cached is not None and not cached.isNull():
         return cached
+    # Prefer unified static Text Icons from `data/icons/` when available (currencies, relics, rewards)
+    if not tint_hex:
+        mgr = IconManager.instance()
+        if mgr.get_static_icon_path(icon_key) is not None:
+            pm_ti = mgr.get_text_icon(icon_key, size=sz)
+            if not pm_ti.isNull():
+                _WS_ICON_CACHE[cache_key] = pm_ti
+                return pm_ti
     p = get_worldstate_icon_path(icon_key)
     if not p.is_file():
         return QPixmap()
@@ -488,6 +498,7 @@ class WorldstateFetchWorker(QThread):
         cache_path: Optional[str | Path] = None,
         mirror_url: str = "",
         fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
+        force_probe: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -495,6 +506,7 @@ class WorldstateFetchWorker(QThread):
         self._cache_path = cache_path
         self._mirror_url = mirror_url
         self._fetcher = fetcher
+        self._force_probe = bool(force_probe)
 
     def run(self) -> None:
         try:
@@ -503,6 +515,7 @@ class WorldstateFetchWorker(QThread):
                 cache_path=self._cache_path,
                 mirror_url=self._mirror_url,
                 fetcher=self._fetcher,
+                force_probe=self._force_probe,
             )
             self.fetched.emit(snap)
         except Exception as exc:
@@ -765,6 +778,7 @@ class WorldstateTabWidget(QWidget):
     sp_incursion_types_changed = pyqtSignal(object)     # Optional[List[str]] (None = all)
     baro_owned_prefs_changed = pyqtSignal(list, bool)   # (baro_owned_items, baro_hide_owned)
     tray_alert_requested = pyqtSignal(str, str)  # (title, body)
+    snapshot_updated = pyqtSignal(object)        # WorldstateSnapshot
 
     def __init__(
         self,
@@ -877,6 +891,7 @@ class WorldstateTabWidget(QWidget):
         self._baro_owned_items: Set[str] = {
             str(x).strip() for x in (initial_baro_owned_items or []) if str(x).strip()
         }
+        self._notified_wishlist_keys: Set[str] = set()
         self._baro_hide_owned: bool = bool(initial_baro_hide_owned)
         self._baro_collapsed_groups: Set[str] = set()
         self._baro_expanded_hidden_groups: Set[str] = set()
@@ -1551,14 +1566,21 @@ class WorldstateTabWidget(QWidget):
             return
         self._lang = lang
         if self._snapshot is not None and self._snapshot.raw_payload is not None:
-            self._snapshot = parse_worldstate_payload(
-                self._snapshot.raw_payload,
+            prev = self._snapshot
+            re_snap = parse_worldstate_payload(
+                prev.raw_payload,
                 lang=lang,
-                from_cache=self._snapshot.from_cache,
-                fetched_at_utc=self._snapshot.fetched_at_utc,
-                source_label=self._snapshot.source_label,
-                clock_offset_sec=self._snapshot.clock_offset_sec,
+                from_cache=prev.from_cache,
+                fetched_at_utc=prev.fetched_at_utc,
+                source_label=prev.source_label,
+                clock_offset_sec=prev.clock_offset_sec,
             )
+            re_snap.used_fallback_source = prev.used_fallback_source
+            re_snap.source_display_zh = prev.source_display_zh
+            re_snap.source_display_en = prev.source_display_en
+            re_snap.sp_incursions = list(prev.sp_incursions or [])
+            re_snap.sp_incursions_reset_utc = prev.sp_incursions_reset_utc
+            self._snapshot = re_snap
         self._retranslate_chrome()
         self._update_status_bar()
         self._render_current_view()
@@ -1599,8 +1621,8 @@ class WorldstateTabWidget(QWidget):
         self._render_current_view(preserve_scroll=False)
         self._scroll_area.verticalScrollBar().setValue(0)
 
-    def refresh_now(self, force: bool = False) -> None:
-        """Trigger an asynchronous WarframeStatus fetch with anti-spam cooldown."""
+    def refresh_now(self, force: bool = False, *, force_probe: bool = False) -> None:
+        """Trigger an asynchronous WorldState fetch with built-in multi-source failover & anti-spam cooldown."""
         if self._is_fetching:
             return
         if not force and self._cooldown_remaining_sec > 0:
@@ -1617,6 +1639,7 @@ class WorldstateTabWidget(QWidget):
             cache_path=self._cache_path,
             mirror_url=self._mirror_url,
             fetcher=self._fetcher,
+            force_probe=bool(force_probe),
             parent=self,
         )
         self._active_workers.append(worker)
@@ -1653,7 +1676,7 @@ class WorldstateTabWidget(QWidget):
         self._btn_refresh = QPushButton("")
         self._btn_refresh.setObjectName("SecondaryBtn")
         self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False))
+        self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False, force_probe=True))
         tb_row1.addWidget(self._btn_refresh)
         tb_outer.addLayout(tb_row1)
 
@@ -1681,11 +1704,14 @@ class WorldstateTabWidget(QWidget):
         tb_outer.addLayout(tb_row2)
         root.addWidget(self._toolbar_frame)
 
-        # Collapsible Backup/Mirror API URL bar
+        # Collapsible Backup/Mirror API URL bar + Built-in Source Health Monitor
         self._mirror_bar = QFrame()
         self._mirror_bar.setObjectName("WsToolbar")
-        m_lay = QHBoxLayout(self._mirror_bar)
-        m_lay.setContentsMargins(12, 8, 12, 8)
+        m_outer = QVBoxLayout(self._mirror_bar)
+        m_outer.setContentsMargins(12, 8, 12, 8)
+        m_outer.setSpacing(6)
+        m_lay = QHBoxLayout()
+        m_lay.setContentsMargins(0, 0, 0, 0)
         m_lay.setSpacing(8)
         self._inp_mirror = QLineEdit(self._mirror_url)
         m_lay.addWidget(self._inp_mirror, stretch=1)
@@ -1699,6 +1725,12 @@ class WorldstateTabWidget(QWidget):
         self._btn_mirror_clear.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_mirror_clear.clicked.connect(self._on_clear_mirror_clicked)
         m_lay.addWidget(self._btn_mirror_clear)
+        m_outer.addLayout(m_lay)
+
+        self._lbl_source_health = QLabel("")
+        self._lbl_source_health.setObjectName("WsCardMeta")
+        self._lbl_source_health.setWordWrap(True)
+        m_outer.addWidget(self._lbl_source_health)
         self._mirror_bar.hide()
         root.addWidget(self._mirror_bar)
 
@@ -2159,12 +2191,14 @@ class WorldstateTabWidget(QWidget):
                     stale_note = _t(lang, "（当前显示上次缓存）", " (showing cached snapshot)")
             self._lbl_status.setText(f"⚠ {self._last_error}{stale_note}")
             self._lbl_status.setStyleSheet(f"color: #F59E0B; font-size: {f11}px; background: transparent; border: none;")
+            self._refresh_source_health_label()
             return
         if self._snapshot is None:
             self._lbl_status.setText(
                 _t(lang, "尚未拉取世界状态，点击右侧「刷新」获取最新轮换。", "No Worldstate loaded yet. Click Refresh to fetch live rotations.")
             )
             self._lbl_status.setStyleSheet("")
+            self._refresh_source_health_label()
             return
 
         local_ts = self._snapshot.fetched_at_utc.astimezone().strftime("%H:%M:%S")
@@ -2188,32 +2222,76 @@ class WorldstateTabWidget(QWidget):
             )
             self._lbl_status.setStyleSheet(f"color: #FDE68A; font-size: {f11}px; background: transparent; border: none;")
         else:
-            src_tag = (
-                _t(lang, "备用镜像源", "Mirror")
-                if self._snapshot.source_label == "Mirror"
-                else _t(lang, "PC 国际服实时同步", "PC Live Sync")
+            is_fallback = bool(
+                getattr(self._snapshot, "used_fallback_source", False)
+                or self._snapshot.source_label not in ("WarframeStatus", "")
             )
-            sync_badges: List[str] = []
-            if self._snapshot.official_synced:
-                sync_badges.append(_t(lang, "官方源校准", "Official Sync"))
-            if abs(self._snapshot.clock_offset_sec) >= 10.0:
-                off_s = int(round(self._snapshot.clock_offset_sec))
-                sign = "+" if off_s > 0 else ""
-                sync_badges.append(
-                    _t(lang, f"时钟自动校准 {sign}{off_s}s", f"Clock {sign}{off_s}s")
+            if is_fallback:
+                disp_zh = getattr(self._snapshot, "source_display_zh", "") or (
+                    "自定义备用源" if self._snapshot.source_label == "Mirror" else self._snapshot.source_label
                 )
-            sync_suffix = (
-                f"（{' · '.join(sync_badges)}）" if (_is_zh_lang(lang) and sync_badges)
-                else (f" ({' · '.join(sync_badges)})" if sync_badges else "")
-            )
-            self._lbl_status.setText(
-                _t(
-                    lang,
-                    f"● {src_tag}{sync_suffix} · 更新于 {local_ts}（倒计时与进度每秒推进）",
-                    f"● {src_tag}{sync_suffix} · Updated {local_ts} (live local countdown)",
+                disp_en = getattr(self._snapshot, "source_display_en", "") or (
+                    "Custom Mirror" if self._snapshot.source_label == "Mirror" else self._snapshot.source_label
                 )
-            )
-            self._lbl_status.setStyleSheet(f"color: #6EE7B7; font-size: {f11}px; background: transparent; border: none;")
+                self._lbl_status.setText(
+                    _t(
+                        lang,
+                        f"● 已自动切换至备用源（{disp_zh}）· 更新于 {local_ts}",
+                        f"● Auto-switched to backup ({disp_en}) · Updated {local_ts}",
+                    )
+                )
+                self._lbl_status.setStyleSheet(
+                    f"color: #38BDF8; font-size: {f11}px; background: transparent; border: none;"
+                )
+            else:
+                src_tag = _t(lang, "PC 国际服实时同步", "PC Live Sync")
+                sync_badges: List[str] = []
+                if self._snapshot.official_synced:
+                    sync_badges.append(_t(lang, "官方源校准", "Official Sync"))
+                if abs(self._snapshot.clock_offset_sec) >= 10.0:
+                    off_s = int(round(self._snapshot.clock_offset_sec))
+                    sign = "+" if off_s > 0 else ""
+                    sync_badges.append(
+                        _t(lang, f"时钟自动校准 {sign}{off_s}s", f"Clock {sign}{off_s}s")
+                    )
+                sync_suffix = (
+                    f"（{' · '.join(sync_badges)}）" if (_is_zh_lang(lang) and sync_badges)
+                    else (f" ({' · '.join(sync_badges)})" if sync_badges else "")
+                )
+                self._lbl_status.setText(
+                    _t(
+                        lang,
+                        f"● {src_tag}{sync_suffix} · 更新于 {local_ts}（倒计时与进度每秒推进）",
+                        f"● {src_tag}{sync_suffix} · Updated {local_ts} (live local countdown)",
+                    )
+                )
+                self._lbl_status.setStyleSheet(
+                    f"color: #6EE7B7; font-size: {f11}px; background: transparent; border: none;"
+                )
+        self._refresh_source_health_label()
+
+    def _refresh_source_health_label(self) -> None:
+        if not hasattr(self, "_lbl_source_health"):
+            return
+        if not self._mirror_panel_open:
+            self._lbl_source_health.clear()
+            return
+        lang = self._lang
+        rows = get_source_health_report(self._mirror_url)
+        parts: List[str] = []
+        for r in rows:
+            name = r["label_zh"] if _is_zh_lang(lang) else r["label_en"]
+            st = r["state"]
+            if st == "healthy":
+                badge = _t(lang, "🟢 正常", "🟢 Healthy")
+            elif st == "cooling":
+                mins = max(1, int(round(r["cooldown_sec"] / 60.0)))
+                badge = _t(lang, f"🟡 冷却中({mins}分)", f"🟡 Cooldown({mins}m)")
+            else:
+                badge = _t(lang, "⚪ 待探测", "⚪ Idle")
+            parts.append(f"{name}: {badge}")
+        prefix = _t(lang, "内置多源健康状态（失败自动切换，冷却15分钟）：", "Built-in sources (auto-failover, 15m cooldown): ")
+        self._lbl_source_health.setText(prefix + "  |  ".join(parts))
 
     # ---- Mirror URL & Filter Persistence Slots ----
 
@@ -2222,6 +2300,8 @@ class WorldstateTabWidget(QWidget):
 
     def _on_toggle_mirror_bar(self, checked: bool) -> None:
         self._mirror_panel_open = bool(checked)
+        if self._mirror_panel_open:
+            self._refresh_source_health_label()
         self._mirror_bar.setVisible(self._mirror_panel_open)
 
     def _on_save_mirror_clicked(self) -> None:
@@ -2258,6 +2338,8 @@ class WorldstateTabWidget(QWidget):
         self._update_status_bar()
         self._render_current_view()
         self._evaluate_and_emit_alerts(snap)
+        self._evaluate_wishlist_notifications(snap)
+        self.snapshot_updated.emit(snap)
 
     def _aligned_now_utc(self) -> datetime:
         if self._snapshot is not None:
@@ -2298,6 +2380,45 @@ class WorldstateTabWidget(QWidget):
     def _on_bg_alert_timeout(self) -> None:
         if self._alerts_prefs.get("enabled", False) and not self._is_fetching and not self._tab_active:
             self.refresh_now(force=True)
+
+    def _evaluate_wishlist_notifications(self, snap: WorldstateSnapshot) -> None:
+        """Emit a deduplicated desktop notification when Baro or Coda/Tenet hits active Wishlist targets."""
+        try:
+            from src.wishlist_store import WishlistStore
+            wl = WishlistStore.instance()
+            hits = wl.evaluate_actionable_items(snap)
+        except Exception:
+            return
+        new_msgs: List[str] = []
+        for h in hits:
+            it = h.item
+            is_baro_hit = (h.source_kind == "baro") or (
+                it.item_type == "rotation_item" and it.rotation_source == "baro"
+            )
+            is_valence_hit = it.item_type == "rotation_item" and it.rotation_source in ("coda", "tenet")
+            if is_baro_hit:
+                if not getattr(it, "baro_notify_enabled", True):
+                    continue
+                dedup_key = f"baro:{it.id}:{h.reason_en}"
+            elif is_valence_hit:
+                dedup_key = f"{it.rotation_source}:{it.id}:{h.reason_en}"
+            else:
+                continue
+            if dedup_key in self._notified_wishlist_keys:
+                continue
+            self._notified_wishlist_keys.add(dedup_key)
+            new_msgs.append(
+                f"• {it.display_name(self._lang)}：{h.reason_zh}"
+                if _is_zh_lang(self._lang)
+                else f"• {it.display_name(self._lang)}: {h.reason_en}"
+            )
+        if new_msgs:
+            title = _t(
+                self._lang,
+                f"💝 愿望单命中提醒 ({len(new_msgs)})",
+                f"💝 Wishlist Target Available ({len(new_msgs)})",
+            )
+            self.tray_alert_requested.emit(title, "\n".join(new_msgs[:5]))
 
     def _on_fetch_failed(self, err_msg: str) -> None:
         self._is_fetching = False
@@ -2922,6 +3043,8 @@ class WorldstateTabWidget(QWidget):
                 prefix_icon_key, prefix_icon_tip = "forma_stance", _t(self._lang, "架式福马", "Stance Forma")
             elif "福马" in raw or "forma" in low:
                 prefix_icon_key, prefix_icon_tip = "forma", _t(self._lang, "福马", "Forma")
+            elif "阿耶" in raw or re.search(r"\baya\b", low):
+                prefix_icon_key, prefix_icon_tip = "aya", _t(self._lang, "阿耶精华", "Aya")
 
         if not matches and not prefix_icon_key:
             return _make_text_lbl(raw, allow_wrap=(not centered or len(raw) > 20))
@@ -2965,6 +3088,62 @@ class WorldstateTabWidget(QWidget):
         row.addStretch(1)
         return box
 
+    @staticmethod
+    def _clean_reward_wiki_name(raw: str) -> str:
+        """Normalize reward/item name (strip quantities/suffixes & reverse-lookup Chinese -> English)."""
+        s = str(raw or "").strip()
+        if not s:
+            return ""
+        return normalize_wiki_title(s) or s
+
+    def _infer_reward_icon_category(self, raw_en: str, disp_name: str = "") -> str:
+        """Infer the exact Phase 1.7 Text Icon key for an alert/invasion/SP reward string."""
+        raw = str(raw_en or "").strip()
+        low = raw.lower()
+        disp = str(disp_name or "").strip()
+        if "catalyst" in low or "催化剂" in disp or "银土豆" in disp:
+            return "orokin_catalyst"
+        if "reactor" in low or "反应堆" in disp or "金土豆" in disp:
+            return "orokin_reactor"
+        if "forma" in low or "福马" in disp:
+            return "forma"
+        if "steel essence" in low or "钢铁精华" in disp:
+            return "steel_essence"
+        if re.search(r"\baya\b", low) or "阿耶" in disp:
+            return "aya"
+        if any(
+            k in low
+            for k in (
+                "fieldron",
+                "detonite",
+                "mutagen",
+                "kuva",
+                "endo",
+                "nitain",
+                "orokin cell",
+                "argon",
+                "neural",
+                "neurode",
+                "tellurium",
+                "plastids",
+                "polymer",
+                "alloy",
+                "ferrite",
+                "rubedo",
+                "credits",
+                "void traces",
+                "riven sliver",
+            )
+        ) or any(k in disp for k in ("电磁力场", "爆燃喷射", "突变原", "赤毒", "内融核心", "泥炭")):
+            return "resource"
+        clean_en = self._clean_reward_wiki_name(raw)
+        cat = infer_item_category_key(en_name=raw or clean_en, zh_name=disp)
+        if cat != "default":
+            return cat
+        if "blueprint" in low or "component" in low or "蓝图" in disp or "部件" in disp:
+            return "modular"
+        return "resource"
+
     def _make_reward_box(
         self,
         text: str,
@@ -2972,6 +3151,7 @@ class WorldstateTabWidget(QWidget):
         object_name: str = "WsCardTitle",
         centered: bool = True,
         tier_border: str = "",
+        clickable_icon: Optional[QWidget] = None,
     ) -> QFrame:
         """Wrap an individual reward or option inside a clean centered bordered box (with optional tier border)."""
         tb = (tier_border or "").strip().lower()
@@ -2992,7 +3172,10 @@ class WorldstateTabWidget(QWidget):
             box.setStyleSheet(tier_css_map[tb])
         lay = QHBoxLayout(box)
         lay.setContentsMargins(8, 5, 8, 5)
-        lay.setSpacing(4)
+        lay.setSpacing(6)
+        if clickable_icon is not None:
+            clickable_icon.setParent(box)
+            lay.addWidget(clickable_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self._make_item_icon_widget(text, object_name=object_name, centered=centered), stretch=1)
         return box
 
@@ -3305,12 +3488,28 @@ class WorldstateTabWidget(QWidget):
                     sp_hdr.addWidget(btn_sp_claim)
                     l_sp.addLayout(sp_hdr)
                     sp_name = localize_item_name(sp.reward_name, lang)
+                    sp_row = QHBoxLayout()
+                    sp_row.setContentsMargins(0, 0, 0, 0)
+                    sp_row.setSpacing(6)
+                    sp_clean_en = self._clean_reward_wiki_name(sp.reward_name)
+                    sp_ic = IconManager.instance().create_clickable_icon(
+                        self._infer_reward_icon_category(sp.reward_name, sp_name),
+                        sp_name,
+                        wiki_name=sp_clean_en or sp.reward_name,
+                        en_name=sp_clean_en or sp.reward_name,
+                        zh_name=sp_name,
+                        size=20,
+                        lang=lang,
+                        theme_colors=self._theme_colors,
+                    )
+                    sp_row.addWidget(sp_ic, 0, Qt.AlignmentFlag.AlignVCenter)
                     v_sp = self._make_item_icon_widget(
                         _t(lang, f"{sp_name}（{sp.cost} 钢铁精华）", f"{sp_name} ({sp.cost} Steel Essence)"),
                         object_name="WsCardMeta",
                         centered=False,
                     )
-                    l_sp.addWidget(v_sp)
+                    sp_row.addWidget(v_sp, stretch=1)
+                    l_sp.addLayout(sp_row)
                     l_sp.addWidget(self._make_countdown_label(sp.expiry_utc, zh_prefix="剩余：", en_prefix="Left: "))
                     dual_grid.addWidget(c_sp, 0, col_idx)
                     col_idx += 1
@@ -3799,6 +3998,23 @@ class WorldstateTabWidget(QWidget):
                 dis_lbl.setToolTip(_t(lang, "讨厌地图（已隐藏 · 右键可取消隐藏）", "Disliked map (hidden · right-click to unhide)"))
                 top.addWidget(dis_lbl)
 
+            tier_icon_map = {
+                "Lith": "relic_lith",
+                "Meso": "relic_meso",
+                "Neo": "relic_neo",
+                "Axi": "relic_axi",
+                "Requiem": "relic_requiem",
+                "Omnia": "relic_axi",
+            }
+            tier_ic_key = tier_icon_map.get(f.tier, "")
+            if tier_ic_key:
+                top.addWidget(
+                    IconManager.instance().create_static_icon_label(
+                        tier_ic_key,
+                        size=20,
+                        tooltip=localize_tier(f.tier, lang),
+                    )
+                )
             top.addWidget(
                 self._make_badge(
                     localize_tier(f.tier, lang),
@@ -4502,10 +4718,41 @@ class WorldstateTabWidget(QWidget):
                     ng.setHorizontalSpacing(6)
                     ng.setVerticalSpacing(5)
                     wf_tiers = rank_circuit_warframes(ci.normal_frames)
+                    try:
+                        from src.wishlist_store import WishlistStore as _WLStore
+                        _wl_circ = _WLStore.instance()
+                    except Exception:
+                        _wl_circ = None
                     for idx, wf in enumerate(ci.normal_frames):
                         wf_tier = wf_tiers[idx]
+                        wf_en = (
+                            ci.normal_frames_en[idx]
+                            if idx < len(ci.normal_frames_en) and ci.normal_frames_en[idx]
+                            else (self._clean_reward_wiki_name(wf) or wf)
+                        )
+                        wl_hit = (
+                            _wl_circ is not None
+                            and _wl_circ.match_circuit_reward(is_steel_path=False, name_en=wf_en, name_zh=wf) is not None
+                        )
+                        wf_ic = IconManager.instance().create_clickable_icon(
+                            "warframe",
+                            wf,
+                            wiki_name=wf_en,
+                            en_name=wf_en,
+                            zh_name=wf,
+                            size=20,
+                            lang=lang,
+                            theme_colors=self._theme_colors,
+                        )
+                        wf_lbl_txt = f"★ {wf} · {_t(lang, '本周可刷', 'This Week')}" if wl_hit else wf
                         ng.addWidget(
-                            self._make_reward_box(wf, object_name="WsCardTitle", centered=True, tier_border=wf_tier),
+                            self._make_reward_box(
+                                wf_lbl_txt,
+                                object_name="WsCardTitle",
+                                centered=True,
+                                tier_border="gold" if wl_hit else wf_tier,
+                                clickable_icon=wf_ic,
+                            ),
                             idx // 3,
                             idx % 3,
                         )
@@ -4536,10 +4783,44 @@ class WorldstateTabWidget(QWidget):
                     sg.setHorizontalSpacing(6)
                     sg.setVerticalSpacing(5)
                     inc_tiers = rank_circuit_incarnons(ci.steel_path_incarnons)
+                    try:
+                        from src.wishlist_store import WishlistStore as _WLStore
+                        _wl_sp = _WLStore.instance()
+                    except Exception:
+                        _wl_sp = None
                     for idx, inc in enumerate(ci.steel_path_incarnons):
                         inc_tier = inc_tiers[idx]
+                        inc_en = (
+                            ci.steel_path_incarnons_en[idx]
+                            if idx < len(ci.steel_path_incarnons_en) and ci.steel_path_incarnons_en[idx]
+                            else (self._clean_reward_wiki_name(inc) or inc)
+                        )
+                        wl_hit = (
+                            _wl_sp is not None
+                            and _wl_sp.match_circuit_reward(is_steel_path=True, name_en=inc_en, name_zh=inc) is not None
+                        )
+                        inc_cat = infer_item_category_key(en_name=inc_en, zh_name=inc)
+                        if inc_cat == "default":
+                            inc_cat = "rifle"
+                        inc_ic = IconManager.instance().create_clickable_icon(
+                            inc_cat,
+                            inc,
+                            wiki_name=inc_en,
+                            en_name=inc_en,
+                            zh_name=inc,
+                            size=20,
+                            lang=lang,
+                            theme_colors=self._theme_colors,
+                        )
+                        inc_lbl_txt = f"★ {inc} · {_t(lang, '本周可刷', 'This Week')}" if wl_hit else inc
                         sg.addWidget(
-                            self._make_reward_box(inc, object_name="WsCardTitle", centered=True, tier_border=inc_tier),
+                            self._make_reward_box(
+                                inc_lbl_txt,
+                                object_name="WsCardTitle",
+                                centered=True,
+                                tier_border="gold" if wl_hit else inc_tier,
+                                clickable_icon=inc_ic,
+                            ),
                             idx // 3,
                             idx % 3,
                         )
@@ -4798,13 +5079,30 @@ class WorldstateTabWidget(QWidget):
                     lay.addLayout(hdr)
                     if al.reward:
                         rew_disp = localize_item_name(al.reward, lang)
-                        lay.addWidget(
+                        al_rew_row = QHBoxLayout()
+                        al_rew_row.setContentsMargins(0, 0, 0, 0)
+                        al_rew_row.setSpacing(6)
+                        al_clean_en = self._clean_reward_wiki_name(al.reward)
+                        al_ic = IconManager.instance().create_clickable_icon(
+                            self._infer_reward_icon_category(al.reward, rew_disp),
+                            rew_disp,
+                            wiki_name=al_clean_en or al.reward,
+                            en_name=al_clean_en or al.reward,
+                            zh_name=rew_disp,
+                            size=20,
+                            lang=lang,
+                            theme_colors=self._theme_colors,
+                        )
+                        al_rew_row.addWidget(al_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+                        al_rew_row.addWidget(
                             self._make_item_icon_widget(
-                                _t(lang, f"🎁 奖励：{rew_disp}", f"🎁 Reward: {rew_disp}"),
+                                _t(lang, f"奖励：{rew_disp}", f"Reward: {rew_disp}"),
                                 object_name="WsCardMeta",
                                 centered=False,
-                            )
+                            ),
+                            stretch=1,
                         )
+                        lay.addLayout(al_rew_row)
                     self._body_lay.addWidget(card)
             else:
                 c, l = self._make_card()
@@ -4896,19 +5194,50 @@ class WorldstateTabWidget(QWidget):
                         if iv.defender_reward
                         else ""
                     )
+                    inv_sides: List[Tuple[str, str]] = []
                     if iv.vs_infested:
-                        rew_txt = def_r or att_r or "-"
-                    elif att_r and def_r:
-                        rew_txt = f"{att_r}  vs  {def_r}"
+                        if def_r:
+                            inv_sides.append((iv.defender_reward, def_r))
+                        elif att_r:
+                            inv_sides.append((iv.attacker_reward, att_r))
                     else:
-                        rew_txt = att_r or def_r or "-"
-                    lay.addWidget(
-                        self._make_item_icon_widget(
-                            rew_txt,
-                            object_name="WsCardMeta",
-                            centered=False,
-                        )
-                    )
+                        if att_r:
+                            inv_sides.append((iv.attacker_reward, att_r))
+                        if def_r:
+                            inv_sides.append((iv.defender_reward, def_r))
+
+                    if inv_sides:
+                        inv_rew_row = QHBoxLayout()
+                        inv_rew_row.setContentsMargins(0, 0, 0, 0)
+                        inv_rew_row.setSpacing(6)
+                        for s_idx, (raw_rew, disp_rew) in enumerate(inv_sides):
+                            if s_idx > 0:
+                                vs_lbl = QLabel("vs")
+                                vs_lbl.setObjectName("WsCardMeta")
+                                inv_rew_row.addWidget(vs_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
+                            clean_en = self._clean_reward_wiki_name(raw_rew)
+                            rew_ic = IconManager.instance().create_clickable_icon(
+                                self._infer_reward_icon_category(raw_rew, disp_rew),
+                                disp_rew,
+                                wiki_name=clean_en or raw_rew,
+                                en_name=clean_en or raw_rew,
+                                zh_name=disp_rew,
+                                size=20,
+                                lang=lang,
+                                theme_colors=self._theme_colors,
+                            )
+                            inv_rew_row.addWidget(rew_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+                            inv_rew_row.addWidget(
+                                self._make_item_icon_widget(
+                                    disp_rew,
+                                    object_name="WsCardMeta",
+                                    centered=False,
+                                )
+                            )
+                        inv_rew_row.addStretch(1)
+                        lay.addLayout(inv_rew_row)
+                    else:
+                        lay.addWidget(self._make_item_icon_widget("-", object_name="WsCardMeta", centered=False))
 
                     bar = QProgressBar()
                     bar.setRange(0, 100)
@@ -5705,19 +6034,55 @@ class WorldstateTabWidget(QWidget):
             note.setObjectName("WsCardMeta")
             lay.addWidget(note)
 
-        for w in rot.weapons:
+        try:
+            from src.wishlist_store import WishlistStore as _WLStore
+            _wl_val = _WLStore.instance()
+        except Exception:
+            _wl_val = None
+
+        # Sort wishlisted weapons to the top while preserving relative order
+        def _val_sort_key(w_obj: Any) -> int:
+            if _wl_val is None:
+                return 1
+            m_it, m_ok = _wl_val.match_valence_weapon(
+                rot.shop_key,
+                weapon_en=w_obj.weapon_en,
+                weapon_zh=w_obj.weapon_zh,
+                element_en=w_obj.element_en,
+                bonus_pct=w_obj.bonus_pct,
+            )
+            if m_it is not None and m_ok:
+                return 0
+            if m_it is not None:
+                return 1
+            return 2
+
+        sorted_weapons = sorted(rot.weapons, key=_val_sort_key)
+
+        for w in sorted_weapons:
             pct_val: Optional[float] = float(w.bonus_pct) if w.bonus_pct is not None else None
+            wl_item, wl_meets = (
+                _wl_val.match_valence_weapon(
+                    rot.shop_key,
+                    weapon_en=w.weapon_en,
+                    weapon_zh=w.weapon_zh,
+                    element_en=w.element_en,
+                    bonus_pct=pct_val,
+                )
+                if _wl_val is not None
+                else (None, False)
+            )
             if pct_val is not None and pct_val >= 60.0:
                 box: QFrame = RainbowBorderFrame(radius=7.0, border_width=2.4)
                 box.setObjectName("WsValenceMaxBox")
                 box.setProperty("valence_tier", "max")
-            elif pct_val is not None and pct_val >= 55.0:
+            elif wl_meets or (pct_val is not None and pct_val >= 55.0):
                 box = QFrame()
                 box.setObjectName("WsValenceGoldBox")
                 box.setProperty("valence_tier", "gold")
                 box.setStyleSheet(
                     "QFrame#WsValenceGoldBox { "
-                    "background-color: rgba(245, 197, 66, 0.12); "
+                    "background-color: rgba(245, 197, 66, 0.14); "
                     "border: 2px solid #F5C542; border-radius: 7px; }"
                 )
             else:
@@ -5730,10 +6095,30 @@ class WorldstateTabWidget(QWidget):
             row.setSpacing(8)
 
             w_name = w.weapon_zh if is_zh else w.weapon_en
+            w_cat = infer_item_category_key(en_name=w.weapon_en, zh_name=w.weapon_zh)
+            if w_cat == "default":
+                w_cat = "rifle"
+            w_ic = IconManager.instance().create_clickable_icon(
+                w_cat,
+                w_name,
+                wiki_name=w.weapon_en,
+                en_name=w.weapon_en,
+                zh_name=w.weapon_zh,
+                size=20,
+                lang=lang,
+                theme_colors=self._theme_colors,
+                parent=box,
+            )
+            row.addWidget(w_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+
             nm_lbl = QLabel(w_name)
             nm_lbl.setObjectName("WsCardTitle")
             nm_lbl.setWordWrap(True)
             row.addWidget(nm_lbl, stretch=1)
+
+            if wl_item is not None:
+                wl_b_txt = _t(lang, "★ 愿望单达标", "★ Wishlist Hit") if wl_meets else _t(lang, "♥ 愿望单", "♥ Wishlist")
+                row.addWidget(self._make_badge(wl_b_txt, "#D97706" if wl_meets else "#7C3AED", "#FFFFFF"))
 
             if w.element_en:
                 el_txt = w.element_zh if is_zh else w.element_en.capitalize()
@@ -5752,6 +6137,27 @@ class WorldstateTabWidget(QWidget):
                     row.addWidget(self._make_badge(pct_str, "#334155", "#F8FAFC"))
             else:
                 row.addWidget(self._make_badge("--%", "#334155", "#94A3B8"))
+
+            wl_btn = QPushButton("♥" if wl_item is not None else "♡", box)
+            wl_btn.setFixedSize(22, 22)
+            wl_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            wl_btn.setStyleSheet(
+                "QPushButton { background: transparent; border: none; color: #FB7185; font-size: 13px; font-weight: bold; }"
+                if wl_item is not None
+                else "QPushButton { background: transparent; border: none; color: #94A3B8; font-size: 13px; }"
+            )
+            wl_btn.setToolTip(_t(lang, "移出愿望单" if wl_item else "加入愿望单", "Remove from Wishlist" if wl_item else "Add to Wishlist"))
+            def _toggle_val_wl(_c=False, _sk=rot.shop_key, _wen=w.weapon_en, _wzh=w.weapon_zh) -> None:
+                from src.wishlist_store import WishlistStore as _WS
+                st = _WS.instance()
+                ex, _ok = st.match_valence_weapon(_sk, weapon_en=_wen, weapon_zh=_wzh)
+                if ex is not None:
+                    st.remove_item(ex.id)
+                else:
+                    st.add_rotation_item(_sk, _wen, _wzh, min_bonus_pct=50.0)
+                self._render_current_view()
+            wl_btn.clicked.connect(_toggle_val_wl)
+            row.addWidget(wl_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
             lay.addWidget(box)
 
@@ -5997,7 +6403,23 @@ class WorldstateTabWidget(QWidget):
             f"border-color: rgba(56, 189, 248, 150); color: #E2E8F0; }}"
         )
 
+        try:
+            from src.wishlist_store import WishlistStore as _BaroWL
+            _baro_wl = _BaroWL.instance()
+        except Exception:
+            _baro_wl = None
+
         def _append_baro_row(r: Dict[str, Any], *, cat_key: str, is_owned: bool, dimmed: bool) -> None:
+            wl_match = (
+                _baro_wl.match_baro_item(
+                    item_id=r["item_id"],
+                    raw_en=r["raw_en"],
+                    en_clean=r["en_clean"],
+                    display_name=r["display_name"],
+                )
+                if _baro_wl is not None
+                else None
+            )
             row_w = QWidget()
             row_w.setProperty("baro_item_en", r["raw_en"])
             row_w.setProperty("baro_item_id", r["item_id"])
@@ -6005,6 +6427,10 @@ class WorldstateTabWidget(QWidget):
             row_w.setProperty("baro_rec_tier", r["rec_tier"])
             row_w.setProperty("baro_owned", is_owned)
             row_w.setProperty("baro_dimmed", dimmed)
+            if wl_match is not None and not dimmed:
+                row_w.setStyleSheet(
+                    "QWidget { background-color: rgba(245, 197, 66, 0.12); border-radius: 5px; }"
+                )
             irow = QHBoxLayout(row_w)
             irow.setContentsMargins(6, 2, 4, 2)
             irow.setSpacing(6)
@@ -6017,12 +6443,39 @@ class WorldstateTabWidget(QWidget):
             left_lay.setContentsMargins(0, 0, 0, 0)
             left_lay.setSpacing(6)
 
+            baro_cat_key = infer_item_category_key(
+                en_name=r["en_clean"] or r["raw_en"],
+                zh_name=r["display_name"],
+                baro_category=cat_key,
+            )
+            baro_ic = IconManager.instance().create_clickable_icon(
+                baro_cat_key,
+                r["display_name"],
+                wiki_name=r["en_clean"] or r["raw_en"],
+                en_name=r["en_clean"] or r["raw_en"],
+                zh_name=r["display_name"],
+                size=20,
+                lang=lang,
+                theme_colors=self._theme_colors,
+                parent=left_box,
+            )
+            left_lay.addWidget(baro_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+
             nm = _AdaptiveWrapLabel(r["display_name"])
             nm.setObjectName("WsCardMeta")
             nm.setProperty("baro_item_name_lbl", True)
             if _is_zh_lang(lang) and r["display_name"] != r["raw_en"]:
                 nm.setToolTip(r["en_clean"] if r["en_clean"] != r["raw_en"] else r["raw_en"])
-            left_lay.addWidget(nm)
+            left_lay.addWidget(nm, 0, Qt.AlignmentFlag.AlignVCenter)
+
+            if wl_match is not None:
+                wl_badge = QLabel(_t(lang, "★ 愿望单", "★ Wishlist"))
+                wl_badge.setStyleSheet(
+                    f"QLabel {{ background-color: rgba(245, 158, 11, 65); color: #FDE68A; "
+                    f"border: 1px solid #F5C542; border-radius: 4px; "
+                    f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
+                )
+                left_lay.addWidget(wl_badge, 0, Qt.AlignmentFlag.AlignVCenter)
 
             if r["rec_tier"]:
                 badge = QLabel(r["rec_label"])
@@ -6080,7 +6533,40 @@ class WorldstateTabWidget(QWidget):
                 price_box.setGraphicsEffect(eff_p)
             irow.addWidget(price_box, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
-            # Far right: fixed-width compact "Mark as owned" checkbox button (never dimmed so easy to unmark)
+            # Far right: wishlist heart + fixed-width compact "Mark as owned" checkbox button
+            wl_btn = QPushButton("♥" if wl_match is not None else "♡")
+            wl_btn.setFixedSize(20, 18)
+            wl_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            wl_btn.setStyleSheet(
+                "QPushButton { background: transparent; border: none; color: #FB7185; font-size: 13px; font-weight: bold; padding: 0px; }"
+                if wl_match is not None
+                else "QPushButton { background: transparent; border: none; color: #94A3B8; font-size: 13px; padding: 0px; }"
+            )
+            wl_btn.setToolTip(
+                _t(lang, "移出愿望单" if wl_match else "加入愿望单", "Remove from Wishlist" if wl_match else "Add to Wishlist")
+            )
+            def _toggle_baro_wl(_c=False, _r=r) -> None:
+                from src.wishlist_store import WishlistStore as _WS
+                st = _WS.instance()
+                ex = st.match_baro_item(
+                    item_id=_r["item_id"], raw_en=_r["raw_en"], en_clean=_r["en_clean"], display_name=_r["display_name"]
+                )
+                if ex is not None:
+                    st.remove_item(ex.id)
+                else:
+                    st.add_rotation_item(
+                        "baro",
+                        _r["en_clean"] or _r["raw_en"],
+                        _r["display_name"],
+                        baro_key=_r["item_id"] or _r["norm_en"] or _r["raw_en"],
+                        ducats=int(_r.get("ducats") or 0),
+                        credits=int(_r.get("credits") or 0),
+                    )
+                if self._snapshot is not None and self._snapshot.void_trader is not None:
+                    self._populate_baro_inventory(self._snapshot.void_trader.inventory)
+            wl_btn.clicked.connect(_toggle_baro_wl)
+            irow.addWidget(wl_btn, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
             own_slot = QWidget()
             own_slot.setFixedWidth(own_col_w)
             own_slot.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -6116,6 +6602,18 @@ class WorldstateTabWidget(QWidget):
         for grp_idx, (cat_key, rows) in enumerate(groups):
             zh_lbl, en_lbl = BARO_CATEGORY_LABELS.get(cat_key, (cat_key, cat_key))
             unowned_rows = [r for r in rows if not self._is_baro_row_owned(r)]
+            if _baro_wl is not None:
+                unowned_rows.sort(
+                    key=lambda r: 0
+                    if _baro_wl.match_baro_item(
+                        item_id=r["item_id"],
+                        raw_en=r["raw_en"],
+                        en_clean=r["en_clean"],
+                        display_name=r["display_name"],
+                    )
+                    is not None
+                    else 1
+                )
             owned_rows = [r for r in rows if self._is_baro_row_owned(r)]
             total_cnt = len(rows)
             hidden_cnt = len(owned_rows) if self._baro_hide_owned else 0

@@ -19,6 +19,7 @@ import gzip
 import json
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -51,12 +52,148 @@ from src.weekly_vendors import (
 WORLDSTATE_API_BASE = "https://api.warframestat.us/pc"
 ORACLE_BOUNTY_CYCLE_URL = "https://oracle.browse.wf/bounty-cycle"
 OFFICIAL_WORLDSTATE_URL = "https://api.warframe.com/cdn/worldState.php"
+OFFICIAL_WORLDSTATE_SOURCES: Tuple[Tuple[str, str, str], ...] = (
+    # (label_zh, label_en, url)
+    ("DE 官方直连", "DE Official CDN", "https://api.warframe.com/cdn/worldState.php"),
+    ("DE 官方动态源", "DE Dynamic", "https://content.warframe.com/dynamic/worldState.php"),
+    ("browse.wf 镜像", "browse.wf", "https://oracle.browse.wf/worldState.php"),
+)
 DEFAULT_WORLDSTATE_CACHE_PATH = get_data_dir() / "worldstate_cache.json"
-WORLDSTATE_TIMEOUT_SEC = 12
+WORLDSTATE_TIMEOUT_SEC = 7
 ORACLE_BOUNTY_TIMEOUT_SEC = 6
 OFFICIAL_SYNC_TIMEOUT_SEC = 7
+SOURCE_COOLDOWN_SEC = 900.0  # 15 minutes circuit-breaker cooldown
 UPSTREAM_STALE_TRIGGER_SEC = 180.0
 CACHE_STALE_WARN_MINUTES = 15.0
+
+
+class WorldstateSourceHealth:
+    """Thread-safe circuit breaker & health memory for WorldState upstream sources."""
+
+    def __init__(self, cooldown_sec: float = SOURCE_COOLDOWN_SEC) -> None:
+        self._lock = threading.RLock()
+        self._cooldown_sec = float(cooldown_sec)
+        self._records: Dict[str, Dict[str, Any]] = {}
+
+    def reset(self) -> None:
+        with self._lock:
+            self._records.clear()
+
+    def record_success(self, url: str, *, now: Optional[float] = None) -> None:
+        key = str(url or "").strip()
+        if not key:
+            return
+        ts = time.time() if now is None else float(now)
+        with self._lock:
+            rec = self._records.setdefault(key, {})
+            rec["last_ok_ts"] = ts
+            rec["last_error"] = ""
+            rec["fail_count"] = 0
+
+    def record_failure(self, url: str, error: str = "", *, now: Optional[float] = None) -> None:
+        key = str(url or "").strip()
+        if not key:
+            return
+        ts = time.time() if now is None else float(now)
+        with self._lock:
+            rec = self._records.setdefault(key, {})
+            rec["last_fail_ts"] = ts
+            rec["last_error"] = str(error or "")[:160]
+            rec["fail_count"] = int(rec.get("fail_count") or 0) + 1
+
+    def cooldown_remaining_sec(self, url: str, *, now: Optional[float] = None) -> float:
+        key = str(url or "").strip()
+        if not key:
+            return 0.0
+        ts = time.time() if now is None else float(now)
+        with self._lock:
+            rec = self._records.get(key)
+            if not rec:
+                return 0.0
+            last_fail = float(rec.get("last_fail_ts") or 0.0)
+            last_ok = float(rec.get("last_ok_ts") or 0.0)
+            if last_fail <= 0.0 or last_ok >= last_fail:
+                return 0.0
+            rem = self._cooldown_sec - (ts - last_fail)
+            return max(0.0, rem)
+
+    def is_cooling_down(self, url: str, *, now: Optional[float] = None) -> bool:
+        return self.cooldown_remaining_sec(url, now=now) > 0.0
+
+    def order_candidates(
+        self,
+        candidates: Sequence[Tuple[str, str, str]],
+        *,
+        force_probe: bool = False,
+        now: Optional[float] = None,
+    ) -> List[Tuple[str, str, str]]:
+        """Put healthy sources first; cooled-down sources move to the tail unless `force_probe=True`."""
+        items = list(candidates)
+        if force_probe:
+            return items
+        healthy: List[Tuple[str, str, str]] = []
+        cooling: List[Tuple[str, str, str]] = []
+        for item in items:
+            url = item[2]
+            if self.is_cooling_down(url, now=now):
+                cooling.append(item)
+            else:
+                healthy.append(item)
+        return healthy + cooling
+
+    def get_report(
+        self,
+        *,
+        custom_mirror_url: str = "",
+        now: Optional[float] = None,
+    ) -> List[Dict[str, Any]]:
+        """Return display-ready health rows for the Backup Source panel."""
+        ts = time.time() if now is None else float(now)
+        entries: List[Tuple[str, str, str, str]] = []
+        mirror_clean = str(custom_mirror_url or "").strip()
+        if mirror_clean.startswith(("http://", "https://")):
+            entries.append(("自定义备用源", "Custom Mirror", mirror_clean, "aggregated"))
+        entries.append(("WarframeStatus 主源", "WarframeStatus Primary", WORLDSTATE_API_BASE, "aggregated"))
+        for l_zh, l_en, url in OFFICIAL_WORLDSTATE_SOURCES:
+            entries.append((l_zh, l_en, url, "official"))
+
+        out: List[Dict[str, Any]] = []
+        with self._lock:
+            for l_zh, l_en, url, pool in entries:
+                rem = self.cooldown_remaining_sec(url, now=ts)
+                rec = self._records.get(url) or {}
+                last_ok = float(rec.get("last_ok_ts") or 0.0)
+                if rem > 0.0:
+                    state = "cooling"
+                elif last_ok > 0.0:
+                    state = "healthy"
+                else:
+                    state = "idle"
+                out.append(
+                    {
+                        "label_zh": l_zh,
+                        "label_en": l_en,
+                        "url": url,
+                        "pool": pool,
+                        "state": state,
+                        "cooldown_sec": int(round(rem)),
+                        "last_error": str(rec.get("last_error") or ""),
+                    }
+                )
+        return out
+
+
+_SOURCE_HEALTH = WorldstateSourceHealth()
+
+
+def reset_source_health() -> None:
+    """Clear in-memory circuit-breaker state (used by tests & manual reset)."""
+    _SOURCE_HEALTH.reset()
+
+
+def get_source_health_report(custom_mirror_url: str = "") -> List[Dict[str, Any]]:
+    """Return current health status of all built-in and custom WorldState sources."""
+    return _SOURCE_HEALTH.get_report(custom_mirror_url=custom_mirror_url)
 
 CLASSIC_SIX_SYNDICATES = frozenset(
     {
@@ -640,9 +777,14 @@ RELAY_NODE_ZH: Dict[str, str] = {
 
 EVENT_DESC_ZH: Dict[str, str] = {
     "grineer offensive": "Grineer 攻势",
+    "grineer invasion generic": "Grineer 进攻",
     "corpus siege": "Corpus 围攻",
+    "corpus invasion generic": "Corpus 进攻",
     "infested outbreak": "Infested 爆发",
-    "phorid manifestation": "Phorid 现身",
+    "infested invasion generic": "Infested 爆发",
+    "phorid manifestation": "Infested 爆发（Phorid 刺杀）",
+    "infested invasion phorid": "Infested 爆发（Phorid 刺杀）",
+    "phorid": "Infested 爆发（Phorid 刺杀）",
     "gift from the lotus": "Lotus 的馈赠",
     "gift of the lotus": "Lotus 的馈赠",
     "tenno united alert": "Tenno 集结警报",
@@ -2116,6 +2258,17 @@ class VoidTraderInfo:
 
 
 @dataclass
+class PrimeVaultTraderInfo:
+    """Live Prime Resurgence (Varzia) state parsed from DE official `worldState.php`."""
+
+    node: str = "Maroo's Bazaar"
+    activation_utc: Optional[datetime] = None
+    expiry_utc: Optional[datetime] = None
+    relic_paths: List[str] = field(default_factory=list)
+    manifest_items: List[str] = field(default_factory=list)
+
+
+@dataclass
 class MissionStep:
     mission_type: str
     node: str
@@ -2631,6 +2784,7 @@ class WorldstateSnapshot:
     source_label: str = "WarframeStatus"
     cycles: List[CycleInfo] = field(default_factory=list)
     void_trader: Optional[VoidTraderInfo] = None
+    prime_vault_trader: Optional[PrimeVaultTraderInfo] = None
     sortie: Optional[SortieInfo] = None
     archon_hunt: Optional[ArchonHuntInfo] = None
     archimedeas: List[ArchimedeaInfo] = field(default_factory=list)
@@ -2656,6 +2810,9 @@ class WorldstateSnapshot:
     clock_offset_sec: float = 0.0
     upstream_timestamp_utc: Optional[datetime] = None
     official_synced: bool = False
+    used_fallback_source: bool = False
+    source_display_zh: str = ""
+    source_display_en: str = ""
     raw_payload: Optional[Dict[str, Any]] = field(default=None, repr=False)
 
     def aligned_now_utc(self, now: Optional[datetime] = None) -> datetime:
@@ -3128,7 +3285,7 @@ def parse_worldstate_payload(
                 defender_faction=str(dfn.get("faction") or inv.get("defendingFaction") or ""),
                 defender_reward=def_rew,
                 completion_pct=comp_pct,
-                vs_infested=bool(inv.get("vsInfested", False)),
+                vs_infested=bool(inv.get("vsInfested", inv.get("vsInfestation", False))),
             )
         )
 
@@ -3455,7 +3612,9 @@ def parse_worldstate_payload(
     duv_raw = raw.get("duviriCycle")
     if isinstance(duv_raw, dict) and isinstance(duv_raw.get("choices"), list):
         norm_frames: List[str] = []
+        norm_frames_en: List[str] = []
         sp_incarnons: List[str] = []
+        sp_incarnons_en: List[str] = []
         for ch_grp in duv_raw.get("choices") or []:
             if not isinstance(ch_grp, dict):
                 continue
@@ -3463,13 +3622,17 @@ def parse_worldstate_payload(
             items = [str(x).strip() for x in (ch_grp.get("choices") or []) if str(x).strip()]
             if "normal" in cat:
                 norm_frames = [localize_warframe_name(x, lang) for x in items]
+                norm_frames_en = [localize_warframe_name(x, "en") for x in items]
             elif "hard" in cat:
                 sp_incarnons = [localize_circuit_incarnon(x, lang) for x in items]
+                sp_incarnons_en = [localize_circuit_incarnon(x, "en") for x in items]
         if norm_frames or sp_incarnons:
             snap.circuit = CircuitInfo(
                 normal_frames=norm_frames,
                 steel_path_incarnons=sp_incarnons,
                 expiry_utc=compute_next_weekly_reset_utc(now_utc),
+                normal_frames_en=norm_frames_en,
+                steel_path_incarnons_en=sp_incarnons_en,
             )
 
     # 15. The Descendia (沉沦之地 — 21-floor weekly gauntlet + Normal & Steel Path rewards)
@@ -3574,6 +3737,20 @@ def parse_worldstate_payload(
     wiki_b3 = str(wiki_extras.get("bird3_shard") or "").strip() if isinstance(wiki_extras, dict) else ""
     snap.bird3_shard_key = compute_bird3_shard_key(now_utc, wiki_shard_key=wiki_b3)
 
+    # 18. Prime Resurgence (Varzia / PrimeVaultTraders) from official worldState.php sync
+    official_sync_raw = raw.get("_officialSync") if isinstance(raw.get("_officialSync"), dict) else {}
+    pvt_raw = official_sync_raw.get("prime_vault_trader")
+    if isinstance(pvt_raw, dict):
+        act_ms = float(pvt_raw.get("activation_ms") or 0.0)
+        exp_ms = float(pvt_raw.get("expiry_ms") or 0.0)
+        snap.prime_vault_trader = PrimeVaultTraderInfo(
+            node=str(pvt_raw.get("node") or "Maroo's Bazaar"),
+            activation_utc=datetime.fromtimestamp(act_ms / 1000.0, tz=timezone.utc) if act_ms > 0 else None,
+            expiry_utc=datetime.fromtimestamp(exp_ms / 1000.0, tz=timezone.utc) if exp_ms > 0 else None,
+            relic_paths=[str(p) for p in (pvt_raw.get("relic_paths") or []) if str(p).strip()],
+            manifest_items=[str(p) for p in (pvt_raw.get("manifest_items") or []) if str(p).strip()],
+        )
+
     return snap
 
 
@@ -3671,38 +3848,33 @@ def _needs_official_cycle_sync(raw: Dict[str, Any], *, aligned_now: datetime) ->
     return False
 
 
-def _fetch_official_worldstate_sync(timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC) -> Tuple[Dict[str, Any], Optional[float]]:
-    """Fetch DE's official `worldState.php` CDN for live server UTC & syndicate cycle anchors."""
-    req = urllib.request.Request(
-        OFFICIAL_WORLDSTATE_URL,
-        headers={
-            "Accept": "application/json",
-            "Accept-Encoding": "gzip",
-            "User-Agent": "RivenLens/3.0",
-        },
-    )
-    local_before = time.time()
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw_bytes = resp.read()
-        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
-            raw_bytes = gzip.decompress(raw_bytes)
-        date_utc = _parse_http_date_header(resp.headers.get("Date"))
-    local_after = time.time()
-    local_mid = (local_before + local_after) / 2.0
+def _ms_to_iso_utc(ms_val: Any) -> str:
+    try:
+        ms = float(ms_val or 0.0)
+        if ms <= 0.0:
+            return ""
+        return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except Exception:
+        return ""
 
-    data = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+
+def _extract_oid_date_ms(obj: Any) -> float:
+    if not isinstance(obj, dict):
+        return 0.0
+    try:
+        return float(((obj.get("$date") or {}).get("$numberLong")) or 0.0)
+    except Exception:
+        return 0.0
+
+
+def _extract_official_sync_from_payload(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Extract `_officialSync` (ActiveMissions, PrimeVaultTraders, Syndicate anchors) from raw `worldState.php`."""
     if not isinstance(data, dict):
-        return {}, None
+        return {}
     sync: Dict[str, Any] = {}
-    server_offset: Optional[float] = None
     raw_t = data.get("Time")
     if isinstance(raw_t, (int, float)) and raw_t > 1_500_000_000:
         sync["server_time"] = float(raw_t)
-    # Prefer live HTTP `Date` header over CDN-cached `Time` JSON field (which lags 0–60s on DE's CDN)
-    if date_utc is not None:
-        server_offset = date_utc.timestamp() - local_mid
-    elif "server_time" in sync:
-        server_offset = float(sync["server_time"]) - local_mid
 
     tag_map = {
         "CetusSyndicate": ("cetus_act", "cetus_exp"),
@@ -3718,15 +3890,13 @@ def _fetch_official_worldstate_sync(timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC) ->
         if tag not in tag_map:
             continue
         act_k, exp_k = tag_map[tag]
-        try:
-            act_ms = float(((sm.get("Activation") or {}).get("$date") or {}).get("$numberLong") or 0)
-            exp_ms = float(((sm.get("Expiry") or {}).get("$date") or {}).get("$numberLong") or 0)
-            if act_ms > 0:
-                sync[act_k] = act_ms / 1000.0
-            if exp_ms > 0:
-                sync[exp_k] = exp_ms / 1000.0
-        except Exception:
-            continue
+        act_ms = _extract_oid_date_ms(sm.get("Activation"))
+        exp_ms = _extract_oid_date_ms(sm.get("Expiry"))
+        if act_ms > 0:
+            sync[act_k] = act_ms / 1000.0
+        if exp_ms > 0:
+            sync[exp_k] = exp_ms / 1000.0
+
     active_missions: List[Dict[str, Any]] = []
     for am in data.get("ActiveMissions") or []:
         if not isinstance(am, dict):
@@ -3734,14 +3904,8 @@ def _fetch_official_worldstate_sync(timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC) ->
         node = str(am.get("Node") or "").strip()
         if not node:
             continue
-        try:
-            act_ms = float(((am.get("Activation") or {}).get("$date") or {}).get("$numberLong") or 0)
-        except Exception:
-            act_ms = 0.0
-        try:
-            exp_ms = float(((am.get("Expiry") or {}).get("$date") or {}).get("$numberLong") or 0)
-        except Exception:
-            exp_ms = 0.0
+        act_ms = _extract_oid_date_ms(am.get("Activation"))
+        exp_ms = _extract_oid_date_ms(am.get("Expiry"))
         if exp_ms <= 0:
             continue
         oid = str((am.get("_id") or {}).get("$oid") or "").strip() if isinstance(am.get("_id"), dict) else ""
@@ -3759,7 +3923,435 @@ def _fetch_official_worldstate_sync(timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC) ->
     if active_missions:
         sync["active_missions"] = active_missions
 
-    return sync, server_offset
+    pvt_list = data.get("PrimeVaultTraders") or []
+    if isinstance(pvt_list, list) and pvt_list:
+        t0 = pvt_list[0] if isinstance(pvt_list[0], dict) else {}
+        if t0:
+            p_act = _extract_oid_date_ms(t0.get("Activation"))
+            p_exp = _extract_oid_date_ms(t0.get("Expiry"))
+            relic_paths: List[str] = []
+            manifest_items: List[str] = []
+            seen_rel_paths: Set[str] = set()
+            for mf_key in ("Manifest", "EvergreenManifest"):
+                for entry in t0.get(mf_key) or []:
+                    if not isinstance(entry, dict):
+                        continue
+                    it_type = str(entry.get("ItemType") or "").strip()
+                    if not it_type:
+                        continue
+                    manifest_items.append(it_type)
+                    if "Projection" in it_type and it_type not in seen_rel_paths:
+                        seen_rel_paths.add(it_type)
+                        relic_paths.append(it_type)
+            sync["prime_vault_trader"] = {
+                "node": str(t0.get("Node") or "Maroo's Bazaar"),
+                "activation_ms": p_act,
+                "expiry_ms": p_exp,
+                "relic_paths": relic_paths,
+                "manifest_items": manifest_items,
+            }
+    return sync
+
+
+def _fetch_official_worldstate_raw(
+    *,
+    timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC,
+    force_probe: bool = False,
+    official_fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
+) -> Tuple[Dict[str, Any], Dict[str, Any], Optional[float], str, str]:
+    """Fetch raw `worldState.php` with automatic failover across `OFFICIAL_WORLDSTATE_SOURCES`.
+
+    Returns `(raw_data, official_sync, server_offset, hit_label_zh, hit_label_en)`.
+    """
+    ordered = _SOURCE_HEALTH.order_candidates(OFFICIAL_WORLDSTATE_SOURCES, force_probe=force_probe)
+    last_exc: Optional[Exception] = None
+    for label_zh, label_en, url in ordered:
+        try:
+            date_utc: Optional[datetime] = None
+            local_before = time.time()
+            if official_fetcher is not None:
+                data = official_fetcher(url, timeout)
+            else:
+                req = urllib.request.Request(
+                    url,
+                    headers={
+                        "Accept": "application/json",
+                        "Accept-Encoding": "gzip",
+                        "User-Agent": "RivenLens/3.0",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    raw_bytes = resp.read()
+                    if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+                        raw_bytes = gzip.decompress(raw_bytes)
+                    date_utc = _parse_http_date_header(resp.headers.get("Date"))
+                data = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+            local_after = time.time()
+            local_mid = (local_before + local_after) / 2.0
+
+            if not isinstance(data, dict) or not any(
+                k in data for k in ("ActiveMissions", "SyndicateMissions", "VoidTraders", "Sorties", "Time")
+            ):
+                raise RuntimeError("Invalid official worldState.php payload")
+
+            sync = _extract_official_sync_from_payload(data)
+            server_offset: Optional[float] = None
+            if date_utc is not None:
+                server_offset = date_utc.timestamp() - local_mid
+            elif "server_time" in sync:
+                server_offset = float(sync["server_time"]) - local_mid
+
+            _SOURCE_HEALTH.record_success(url)
+            return data, sync, server_offset, label_zh, label_en
+        except Exception as exc:
+            _SOURCE_HEALTH.record_failure(url, str(exc))
+            last_exc = exc
+
+    raise RuntimeError(f"All official worldState.php sources failed: {last_exc}") from last_exc
+
+
+def _fetch_official_worldstate_sync(
+    timeout: int = OFFICIAL_SYNC_TIMEOUT_SEC,
+    *,
+    force_probe: bool = False,
+) -> Tuple[Dict[str, Any], Optional[float]]:
+    """Fetch DE's official `worldState.php` (with multi-source failover) for live sync."""
+    _raw, sync, offset, _lzh, _len = _fetch_official_worldstate_raw(
+        timeout=timeout,
+        force_probe=force_probe,
+    )
+    return sync, offset
+
+
+OFFICIAL_LOTUS_ITEM_EN: Dict[str, str] = {
+    # Full ItemType paths (lowercased)
+    "/lotus/types/items/research/energycomponent": "Fieldron",
+    "/lotus/types/items/research/chemcomponent": "Detonite Injector",
+    "/lotus/types/items/research/biocomponent": "Mutagen Mass",
+    "/lotus/types/items/miscitems/infestedaladcoordinate": "Mutalist Alad V Nav Coordinate",
+    "/lotus/types/items/miscitems/infestedaladcoordinateb": "Mutalist Alad V Nav Coordinate",
+    "/lotus/types/items/miscitems/mutalistaladvcoordinate": "Mutalist Alad V Nav Coordinate",
+    # Tail class names (lowercased)
+    "energycomponent": "Fieldron",
+    "chemcomponent": "Detonite Injector",
+    "biocomponent": "Mutagen Mass",
+    "infestedaladcoordinate": "Mutalist Alad V Nav Coordinate",
+    "mutalistaladvcoordinate": "Mutalist Alad V Nav Coordinate",
+    "orokincatalystblueprint": "Orokin Catalyst Blueprint",
+    "orokinreactorblueprint": "Orokin Reactor Blueprint",
+    "formablueprint": "Forma Blueprint",
+    "utilityunlockerblueprint": "Exilus Warframe Adapter Blueprint",
+    "weaponutilityunlockerblueprint": "Exilus Weapon Adapter Blueprint",
+    "exilusadapterblueprint": "Exilus Warframe Adapter Blueprint",
+    "exilusweaponadapterblueprint": "Exilus Weapon Adapter Blueprint",
+    "alertium": "Nitain Extract",
+    "orokincell": "Orokin Cell",
+    "kavatgene": "Kavat Genetic Code",
+    "kavatgeneticcode": "Kavat Genetic Code",
+    "kubrowegg": "Kubrow Egg",
+    "voidtrace": "Void Traces",
+}
+
+
+def _resolve_official_lotus_item_en(raw_path: str) -> str:
+    """Resolve a raw DE `worldState.php` `ItemType` path to its official English item name.
+
+    Prevents internal class names like `EnergyComponent` / `ChemComponent` / `BioComponent`
+    from leaking as camelCase strings (`Energy Component`) and ensures Wiki image preview
+    receives the canonical English title (`Fieldron`, `Detonite Injector`, `Mutagen Mass`).
+    """
+    s = str(raw_path or "").strip()
+    if not s:
+        return ""
+    norm_full = s.replace("/StoreItems/", "/", 1).lower()
+    if norm_full in OFFICIAL_LOTUS_ITEM_EN:
+        return OFFICIAL_LOTUS_ITEM_EN[norm_full]
+    tail = s.rsplit("/", 1)[-1] if "/" in s else s
+    tail_low = tail.lower()
+    if tail_low in OFFICIAL_LOTUS_ITEM_EN:
+        return OFFICIAL_LOTUS_ITEM_EN[tail_low]
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tail).strip()
+
+
+def _normalize_invasion_loc_tag(raw_tag: str, lang: str = "zh_CN") -> str:
+    """Normalize DE `worldState.php` Invasion `LocTag` into clean Chinese (or friendly English)."""
+    s = str(raw_tag or "").strip()
+    if not s:
+        return ""
+    tail = s.rsplit("/", 1)[-1] if "/" in s else s
+    cleaned = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tail).strip()
+    low = cleaned.lower()
+    is_zh = lang in ("zh_CN", "zh_TW")
+
+    if "phorid" in low:
+        return "Infested 爆发（Phorid 刺杀）" if is_zh else "Phorid Manifestation"
+    if "corpus" in low and ("invasion" in low or "siege" in low or "generic" in low):
+        return "Corpus 进攻" if is_zh else "Corpus Siege"
+    if "grineer" in low and ("invasion" in low or "offensive" in low or "generic" in low):
+        return "Grineer 进攻" if is_zh else "Grineer Offensive"
+    if "infested" in low and ("invasion" in low or "outbreak" in low or "generic" in low):
+        return "Infested 爆发" if is_zh else "Infested Outbreak"
+    return localize_event_desc(cleaned, lang) if is_zh else cleaned
+
+
+def synthesize_warframestat_payload_from_official(
+    official_data: Dict[str, Any],
+    official_sync: Dict[str, Any],
+    *,
+    lang: str = "zh_CN",
+    now_utc: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Convert raw DE `worldState.php` into a WarframeStatus-compatible payload for seamless failover.
+
+    Ensures Fissures, Baro Ki'Teer, Varzia/Resurgence, Sortie, Archon Hunt, Alerts,
+    Invasions, Open-World Cycles, Events, Daily Deals, and News remain live even when
+    `api.warframestat.us` is completely unreachable.
+    """
+    now = now_utc or datetime.now(tz=timezone.utc)
+    now_ts = now.timestamp()
+    sol_nodes = _load_sol_nodes()
+
+    def _node_label(node_code: str) -> str:
+        code = str(node_code or "").strip()
+        if code in TAU_NODE_OVERRIDES:
+            _nzh, nen, pen, _fac = TAU_NODE_OVERRIDES[code]
+            return f"{nen} ({pen})"
+        if code in sol_nodes:
+            nen, _nzh, pen, _fac = sol_nodes[code]
+            return f"{nen} ({pen})" if pen else nen
+        return code
+
+    def _clean_lotus_name(raw_path: str) -> str:
+        return _resolve_official_lotus_item_en(raw_path)
+
+    payload: Dict[str, Any] = {
+        "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "_officialSync": official_sync,
+        "fissures": [],  # Populated directly from `_officialSync["active_missions"]` in parse_worldstate_payload
+    }
+
+    # 1. Open-world cycles (Cetus / Cambion / Zariman anchored by official_sync; Vallis deterministic)
+    cetus_exp = float(official_sync.get("cetus_exp") or 0.0)
+    if cetus_exp > now_ts:
+        night_start = cetus_exp - 3000.0
+        is_day = now_ts < night_start
+        payload["cetusCycle"] = {
+            "state": "day" if is_day else "night",
+            "isDay": is_day,
+            "activation": _ms_to_iso_utc((cetus_exp - 9000.0 if is_day else night_start) * 1000.0),
+            "expiry": _ms_to_iso_utc((night_start if is_day else cetus_exp) * 1000.0),
+        }
+    entrati_exp = float(official_sync.get("entrati_exp") or cetus_exp)
+    if entrati_exp > now_ts:
+        vome_start = entrati_exp - 3000.0
+        is_fass = now_ts < vome_start
+        payload["cambionCycle"] = {
+            "active": "fass" if is_fass else "vome",
+            "state": "fass" if is_fass else "vome",
+            "activation": _ms_to_iso_utc((entrati_exp - 9000.0 if is_fass else vome_start) * 1000.0),
+            "expiry": _ms_to_iso_utc((vome_start if is_fass else entrati_exp) * 1000.0),
+        }
+    zariman_exp = float(official_sync.get("zariman_exp") or 0.0)
+    if zariman_exp > now_ts:
+        payload["zarimanCycle"] = {
+            "state": "corpus",
+            "isCorpus": True,
+            "activation": _ms_to_iso_utc((zariman_exp - 9000.0) * 1000.0),
+            "expiry": _ms_to_iso_utc(zariman_exp * 1000.0),
+        }
+    # Orb Vallis deterministic cycle (26m40s = 1600s; warm = 400s, cold = 1200s; epoch 2018-11-10T08:13:48Z)
+    vallis_epoch = 1541837628.0
+    v_elapsed = (now_ts - vallis_epoch) % 1600.0
+    v_is_warm = v_elapsed < 400.0
+    v_start = now_ts - v_elapsed if v_is_warm else now_ts - (v_elapsed - 400.0)
+    v_end = v_start + (400.0 if v_is_warm else 1200.0)
+    payload["vallisCycle"] = {
+        "state": "warm" if v_is_warm else "cold",
+        "isWarm": v_is_warm,
+        "activation": _ms_to_iso_utc(v_start * 1000.0),
+        "expiry": _ms_to_iso_utc(v_end * 1000.0),
+    }
+
+    # 2. Void Trader (Baro Ki'Teer)
+    vts = official_data.get("VoidTraders") or []
+    if isinstance(vts, list) and vts and isinstance(vts[0], dict):
+        vt0 = vts[0]
+        act_ms = _extract_oid_date_ms(vt0.get("Activation"))
+        exp_ms = _extract_oid_date_ms(vt0.get("Expiry"))
+        inv_list: List[Dict[str, Any]] = []
+        for entry in vt0.get("Manifest") or []:
+            if not isinstance(entry, dict):
+                continue
+            uid = str(entry.get("ItemType") or "").strip()
+            inv_list.append(
+                {
+                    "item": _clean_lotus_name(uid),
+                    "uniqueName": uid,
+                    "ducats": int(entry.get("PrimePrice") or 0),
+                    "credits": int(entry.get("RegularPrice") or 0),
+                }
+            )
+        payload["voidTrader"] = {
+            "character": str(vt0.get("Character") or "Baro Ki'Teer"),
+            "location": _node_label(str(vt0.get("Node") or "")),
+            "active": (act_ms / 1000.0) <= now_ts < (exp_ms / 1000.0) if exp_ms > 0 else bool(inv_list),
+            "activation": _ms_to_iso_utc(act_ms),
+            "expiry": _ms_to_iso_utc(exp_ms),
+            "inventory": inv_list,
+        }
+
+    # 3. Sortie
+    sorties = official_data.get("Sorties") or []
+    if isinstance(sorties, list) and sorties and isinstance(sorties[0], dict):
+        s0 = sorties[0]
+        variants: List[Dict[str, Any]] = []
+        for v in s0.get("Variants") or []:
+            if not isinstance(v, dict):
+                continue
+            mt = _OFFICIAL_MISSION_TYPE_MAP.get(str(v.get("missionType") or ""), str(v.get("missionType") or ""))
+            mod = str(v.get("modifierType") or "").replace("SORTIE_MODIFIER_", "").replace("_", " ").title()
+            variants.append({"missionType": mt, "node": _node_label(str(v.get("node") or "")), "modifier": mod})
+        payload["sortie"] = {
+            "boss": str(s0.get("Boss") or "").replace("SORTIE_BOSS_", "").replace("_", " ").title(),
+            "faction": "",
+            "expiry": _ms_to_iso_utc(_extract_oid_date_ms(s0.get("Expiry"))),
+            "variants": variants,
+        }
+
+    # 4. Archon Hunt (LiteSorties)
+    lites = official_data.get("LiteSorties") or []
+    if isinstance(lites, list) and lites and isinstance(lites[0], dict):
+        l0 = lites[0]
+        missions: List[Dict[str, Any]] = []
+        for m in l0.get("Missions") or []:
+            if not isinstance(m, dict):
+                continue
+            mt = _OFFICIAL_MISSION_TYPE_MAP.get(str(m.get("missionType") or ""), str(m.get("missionType") or ""))
+            missions.append({"type": mt, "node": _node_label(str(m.get("node") or ""))})
+        payload["archonHunt"] = {
+            "boss": str(l0.get("Boss") or "").replace("SORTIE_BOSS_", "").replace("_", " ").title(),
+            "faction": "Narmer",
+            "expiry": _ms_to_iso_utc(_extract_oid_date_ms(l0.get("Expiry"))),
+            "missions": missions,
+        }
+
+    # 5. Alerts
+    alerts_out: List[Dict[str, Any]] = []
+    for al in official_data.get("Alerts") or []:
+        if not isinstance(al, dict):
+            continue
+        mi = al.get("MissionInfo") if isinstance(al.get("MissionInfo"), dict) else {}
+        mr = mi.get("missionReward") if isinstance(mi.get("missionReward"), dict) else {}
+        items_list = [_clean_lotus_name(x) for x in (mr.get("items") or []) if x]
+        for ci in mr.get("countedItems") or []:
+            if isinstance(ci, dict) and ci.get("ItemType"):
+                cnt = int(ci.get("ItemCount") or 1)
+                nm = _clean_lotus_name(str(ci.get("ItemType")))
+                items_list.append(f"{cnt}x {nm}" if cnt > 1 else nm)
+        mt = _OFFICIAL_MISSION_TYPE_MAP.get(str(mi.get("missionType") or ""), str(mi.get("missionType") or ""))
+        alerts_out.append(
+            {
+                "id": str((al.get("_id") or {}).get("$oid") or ""),
+                "activation": _ms_to_iso_utc(_extract_oid_date_ms(al.get("Activation"))),
+                "expiry": _ms_to_iso_utc(_extract_oid_date_ms(al.get("Expiry"))),
+                "mission": {
+                    "node": _node_label(str(mi.get("location") or "")),
+                    "type": mt,
+                    "faction": str(mi.get("faction") or "").replace("FC_", "").title(),
+                    "minEnemyLevel": int(mi.get("minEnemyLevel") or 0),
+                    "maxEnemyLevel": int(mi.get("maxEnemyLevel") or 0),
+                    "reward": {
+                        "credits": int(mr.get("credits") or 0),
+                        "asString": " + ".join(items_list) if items_list else (f"{int(mr.get('credits') or 0):,}cr" if mr.get("credits") else ""),
+                        "items": items_list,
+                    },
+                },
+            }
+        )
+    payload["alerts"] = alerts_out
+
+    # 6. Invasions
+    invs_out: List[Dict[str, Any]] = []
+    for inv in official_data.get("Invasions") or []:
+        if not isinstance(inv, dict) or inv.get("Completed"):
+            continue
+        def _fmt_inv_rew(rew_obj: Any) -> Dict[str, Any]:
+            if not isinstance(rew_obj, dict):
+                return {"asString": ""}
+            parts: List[str] = []
+            for ci in rew_obj.get("countedItems") or []:
+                if isinstance(ci, dict) and ci.get("ItemType"):
+                    cnt = int(ci.get("ItemCount") or 1)
+                    nm = _clean_lotus_name(str(ci.get("ItemType")))
+                    parts.append(f"{cnt}x {nm}" if cnt > 1 else nm)
+            return {"asString": " + ".join(parts)}
+        cnt = int(inv.get("Count") or 0)
+        goal = max(1, int(inv.get("Goal") or 1))
+        vs_inf = "INFESTATION" in str(inv.get("Faction") or "").upper() or "INFESTATION" in str(inv.get("DefenderFaction") or "").upper()
+        comp = ((cnt + goal) / (2.0 * goal) * 100.0) if not vs_inf else (100.0 - abs(cnt) / goal * 100.0)
+        invs_out.append(
+            {
+                "id": str((inv.get("_id") or {}).get("$oid") or ""),
+                "node": _node_label(str(inv.get("Node") or "")),
+                "desc": _normalize_invasion_loc_tag(str(inv.get("LocTag") or ""), lang),
+                "attackingFaction": str(inv.get("Faction") or "").replace("FC_", "").title(),
+                "defendingFaction": str(inv.get("DefenderFaction") or "").replace("FC_", "").title(),
+                "attackerReward": _fmt_inv_rew(inv.get("AttackerReward")),
+                "defenderReward": _fmt_inv_rew(inv.get("DefenderReward")),
+                "completion": max(0.0, min(100.0, round(comp, 1))),
+                "vsInfested": vs_inf,
+                "completed": False,
+            }
+        )
+    payload["invasions"] = invs_out
+
+    # 7. Daily Deals (Darvo)
+    deals_out: List[Dict[str, Any]] = []
+    for dd in official_data.get("DailyDeals") or []:
+        if not isinstance(dd, dict):
+            continue
+        orig_p = int(dd.get("OriginalPrice") or 0)
+        sale_p = int(dd.get("SalePrice") or 0)
+        disc = int(round((1.0 - sale_p / orig_p) * 100)) if orig_p > 0 else 0
+        deals_out.append(
+            {
+                "item": _clean_lotus_name(str(dd.get("StoreItem") or "")),
+                "originalPrice": orig_p,
+                "salePrice": sale_p,
+                "discount": disc,
+                "total": int(dd.get("AmountTotal") or 0),
+                "sold": int(dd.get("AmountSold") or 0),
+                "expiry": _ms_to_iso_utc(_extract_oid_date_ms(dd.get("Expiry"))),
+            }
+        )
+    payload["dailyDeals"] = deals_out
+
+    # 8. News (Events in DE worldState.php)
+    news_out: List[Dict[str, Any]] = []
+    for ev in official_data.get("Events") or []:
+        if not isinstance(ev, dict):
+            continue
+        msgs = ev.get("Messages") or []
+        msg_txt = ""
+        lang_prefs = ("zh", "en") if lang in ("zh_CN", "zh_TW") else ("en", "zh")
+        for pref in lang_prefs:
+            for m in msgs:
+                if isinstance(m, dict) and str(m.get("LanguageCode") or "").lower().startswith(pref):
+                    msg_txt = str(m.get("Message") or "").strip()
+                    break
+            if msg_txt:
+                break
+        if msg_txt:
+            news_out.append(
+                {
+                    "id": str((ev.get("_id") or {}).get("$oid") or ""),
+                    "message": msg_txt,
+                    "link": str(ev.get("Prop") or ""),
+                    "date": _ms_to_iso_utc(_extract_oid_date_ms(ev.get("Date"))),
+                }
+            )
+    payload["news"] = news_out
+    return payload
 
 
 def fetch_worldstate(
@@ -3769,10 +4361,22 @@ def fetch_worldstate(
     cache_path: Optional[str | Path] = None,
     mirror_url: str = "",
     fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
+    official_fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
+    force_probe: bool = False,
 ) -> WorldstateSnapshot:
-    """Fetch live PC Worldstate from WarframeStatus API (with official DE cycle sync & mirror fallback)."""
+    """Fetch live PC Worldstate with built-in multi-source failover & 15-minute circuit breaker.
+
+    Priority:
+      1. User custom Mirror URL (if configured)
+      2. WarframeStatus primary (`https://api.warframestat.us/pc`)
+      3. Direct live synthesis from DE Official `worldState.php` pool:
+         - `https://api.warframe.com/cdn/worldState.php`
+         - `https://content.warframe.com/dynamic/worldState.php`
+         - `https://oracle.browse.wf/worldState.php`
+    """
     api_lang = "zh" if lang in ("zh_CN", "zh_TW") else "en"
     primary_url = f"{WORLDSTATE_API_BASE}?language={api_lang}"
+    per_source_timeout = max(3, min(int(timeout or WORLDSTATE_TIMEOUT_SEC), 8))
 
     def _default_get_with_date(target_url: str, to_sec: int) -> Tuple[Dict[str, Any], Optional[datetime]]:
         req = urllib.request.Request(
@@ -3791,35 +4395,48 @@ def fetch_worldstate(
         payload, _dt = _default_get_with_date(target_url, to_sec)
         return payload
 
-    candidates: List[Tuple[str, str]] = [("WarframeStatus", primary_url)]
+    # Build aggregated source candidates: Custom Mirror first (highest priority), then WarframeStatus primary
+    agg_candidates: List[Tuple[str, str, str]] = []
     mirror_clean = str(mirror_url or "").strip()
     if mirror_clean.startswith(("http://", "https://")):
         sep = "&" if "?" in mirror_clean else "?"
         full_mirror = mirror_clean if "language=" in mirror_clean else f"{mirror_clean}{sep}language={api_lang}"
-        candidates.append(("Mirror", full_mirror))
+        agg_candidates.append(("Mirror", full_mirror, mirror_clean))
+    agg_candidates.append(("WarframeStatus", primary_url, WORLDSTATE_API_BASE))
+
+    # Apply circuit-breaker ordering (healthy sources first unless force_probe=True).
+    # When official fallback pool is available and not force_probe, skip cooled-down aggregated
+    # sources immediately instead of waiting 7s for a known-down WarframeStatus primary.
+    has_official_fallback = (fetcher is None) or (official_fetcher is not None)
+    ordered_agg = _SOURCE_HEALTH.order_candidates(agg_candidates, force_probe=force_probe)
+    if not force_probe and has_official_fallback:
+        ordered_agg = [c for c in ordered_agg if not _SOURCE_HEALTH.is_cooling_down(c[2])]
 
     last_exc: Optional[Exception] = None
-    for src_label, target_url in candidates:
+    for src_label, target_url, health_key in ordered_agg:
         try:
             clock_offset = 0.0
             if fetcher is not None:
-                raw = fetcher(target_url, timeout)
+                raw = fetcher(target_url, per_source_timeout)
             else:
                 local_before = time.time()
-                raw, server_dt = _default_get_with_date(target_url, timeout)
+                raw, server_dt = _default_get_with_date(target_url, per_source_timeout)
                 local_after = time.time()
                 if server_dt is not None:
                     clock_offset = server_dt.timestamp() - ((local_before + local_after) / 2.0)
             if not isinstance(raw, dict):
                 raise RuntimeError("Invalid Worldstate JSON response")
 
+            _SOURCE_HEALTH.record_success(health_key)
             aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=clock_offset)
 
-            # Always sync with DE official CDN for live ActiveMissions (eliminating WarframeStatus fissure lag)
-            # and accurate server clock / syndicate cycle anchors (fail-silent fallback to WarframeStatus).
+            # Always sync with DE official pool for live ActiveMissions, PrimeVaultTraders & accurate server clock
             if fetcher is None and "_officialSync" not in raw:
                 try:
-                    off_sync, off_clock = _fetch_official_worldstate_sync()
+                    off_sync, off_clock = _fetch_official_worldstate_sync(
+                        timeout=OFFICIAL_SYNC_TIMEOUT_SEC,
+                        force_probe=force_probe,
+                    )
                     if off_sync:
                         raw["_officialSync"] = off_sync
                     if off_clock is not None:
@@ -3828,7 +4445,6 @@ def fetch_worldstate(
                 except Exception:
                     pass
 
-            # Supplement Zariman / Sanctum Anatomica / 1999 Hex bounties when fetching live
             if fetcher is None and "_oracleBounties" not in raw:
                 try:
                     ob_data = _default_get(ORACLE_BOUNTY_CYCLE_URL, ORACLE_BOUNTY_TIMEOUT_SEC)
@@ -3836,8 +4452,6 @@ def fetch_worldstate(
                         raw["_oracleBounties"] = ob_data
                 except Exception:
                     pass
-            # Supplement live Coda %, Tenet %, and current-week Descendia reward rows from official Warframe Wiki
-            # (single batched request inside background QThread; fail-silent fallback to deterministic rosters)
             if fetcher is None and "_wikiExtras" not in raw:
                 try:
                     desc_act = None
@@ -3855,7 +4469,62 @@ def fetch_worldstate(
                 source_label=src_label,
                 clock_offset_sec=clock_offset,
             )
+            snap.used_fallback_source = (src_label != "WarframeStatus")
+            snap.source_display_zh = "自定义备用源" if src_label == "Mirror" else "PC 国际服实时同步"
+            snap.source_display_en = "Custom Mirror" if src_label == "Mirror" else "PC Live Sync"
             if fetcher is None:
+                try:
+                    inc_items, inc_reset = fetch_sp_incursions(now_utc=aligned_now)
+                    snap.sp_incursions = inc_items
+                    snap.sp_incursions_reset_utc = inc_reset
+                except Exception:
+                    pass
+            return snap
+        except Exception as exc:
+            _SOURCE_HEALTH.record_failure(health_key, str(exc))
+            last_exc = exc
+
+    # All aggregated sources failed -> automatically fail over to DE Official worldState.php pool!
+    # (Skip real network calls if caller passed a mock `fetcher` without `official_fetcher`.)
+    if fetcher is None or official_fetcher is not None:
+        try:
+            off_raw, off_sync, off_clock, hit_zh, hit_en = _fetch_official_worldstate_raw(
+                timeout=per_source_timeout,
+                force_probe=force_probe,
+                official_fetcher=official_fetcher,
+            )
+            clock_offset = float(off_clock or 0.0)
+            aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=clock_offset)
+            synth = synthesize_warframestat_payload_from_official(
+                off_raw,
+                off_sync,
+                lang=lang,
+                now_utc=aligned_now,
+            )
+            if fetcher is None and official_fetcher is None:
+                try:
+                    ob_data = _default_get(ORACLE_BOUNTY_CYCLE_URL, ORACLE_BOUNTY_TIMEOUT_SEC)
+                    if isinstance(ob_data, dict):
+                        synth["_oracleBounties"] = ob_data
+                except Exception:
+                    pass
+                try:
+                    synth["_wikiExtras"] = fetch_wiki_weekly_extras(expected_week_utc=aligned_now)
+                except Exception:
+                    pass
+            _save_worldstate_cache(synth, cache_path=cache_path, clock_offset_sec=clock_offset)
+            snap = parse_worldstate_payload(
+                synth,
+                lang=lang,
+                from_cache=False,
+                fetched_at_utc=datetime.now(tz=timezone.utc),
+                source_label=hit_en,
+                clock_offset_sec=clock_offset,
+            )
+            snap.used_fallback_source = True
+            snap.source_display_zh = hit_zh
+            snap.source_display_en = hit_en
+            if fetcher is None and official_fetcher is None:
                 try:
                     inc_items, inc_reset = fetch_sp_incursions(now_utc=aligned_now)
                     snap.sp_incursions = inc_items

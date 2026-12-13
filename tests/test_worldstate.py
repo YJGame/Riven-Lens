@@ -393,7 +393,8 @@ class TestWorldstateClient(unittest.TestCase):
                 mirror_url="https://mirror.example.com/pc",
                 fetcher=_fallback_fetcher,
             )
-            self.assertEqual(len(calls), 2)
+            self.assertEqual(len(calls), 1)
+            self.assertIn("mirror.example.com", calls[0])
             self.assertEqual(mirror_snap.source_label, "Mirror")
             self.assertTrue(cpath.is_file())
             cached = load_cached_worldstate(lang="en_US", cache_path=cpath)
@@ -1376,7 +1377,7 @@ class TestWorldstateTabUI(unittest.TestCase):
             )
             self.assertEqual(
                 s.main_tab_order,
-                ["arbitration", "worldstate", "settings", "my_orders", "market_price", "resource_wiki", "manual"],
+                ["arbitration", "worldstate", "settings", "my_orders", "market_price", "resource_wiki", "wishlist", "relic", "manual"],
             )
             self.assertEqual(
                 s.worldstate_subview_order,
@@ -1400,18 +1401,18 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertTrue(panel._main_tabs.isMovable())
         self.assertEqual(
             panel.main_tab_order(),
-            ["settings", "worldstate", "arbitration", "my_orders", "market_price", "resource_wiki", "manual"],
+            ["settings", "worldstate", "arbitration", "my_orders", "market_price", "resource_wiki", "wishlist", "relic", "manual"],
         )
 
         # Simulate mouse dragging Arbitration tab (index 2) to slot 0
         panel._main_tabs.tabBar().moveTab(2, 0)
         self.assertEqual(
             panel.main_tab_order(),
-            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "resource_wiki", "manual"],
+            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "resource_wiki", "wishlist", "relic", "manual"],
         )
         self.assertEqual(
             moved_orders[-1],
-            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "resource_wiki", "manual"],
+            ["arbitration", "settings", "worldstate", "my_orders", "market_price", "resource_wiki", "wishlist", "relic", "manual"],
         )
 
         # Switching to index 0 now activates Arbitration (not Settings!), and index 2 activates Worldstate
@@ -1428,8 +1429,11 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertIn("Worldstate", panel._main_tabs.tabText(2))
         self.assertIn("Orders", panel._main_tabs.tabText(3))
         self.assertIn("Market", panel._main_tabs.tabText(4))
-        self.assertIn("Resources", panel._main_tabs.tabText(5))
-        self.assertIn("Manual", panel._main_tabs.tabText(6))
+        self.assertIn("Codex", panel._main_tabs.tabText(5))
+        self.assertIn("Wishlist", panel._main_tabs.tabText(6))
+        self.assertIn("Relic", panel._main_tabs.tabText(7))
+        self.assertEqual(panel._main_tabs.count(), 8)
+        self.assertIn("Manual", panel._btn_header_manual.toolTip())
         self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in panel._main_tabs.tabToolTip(0)))
 
         # 3. Worldstate 3x2 sub-tabs reorder cleanly & emit persistence signal
@@ -1444,7 +1448,7 @@ class TestWorldstateTabUI(unittest.TestCase):
 
         # 4. Restoring a new ControlPanel from saved settings launches with user's exact dragged order
         saved_settings = UserSettings(
-            main_tab_order=["arbitration", "my_orders", "market_price", "resource_wiki", "settings", "worldstate", "manual"],
+            main_tab_order=["arbitration", "my_orders", "market_price", "resource_wiki", "wishlist", "relic", "settings", "worldstate", "manual"],
             worldstate_subview_order=["baro_news", "sortie", "overview", "fissures", "invasions", "nightwave"],
         )
         panel2 = RivenControlPanel(saved_settings, initial_ui_lang="zh_CN")
@@ -1453,7 +1457,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         panel2._my_orders_tab._auto_fetch = False
         self.assertEqual(
             panel2.main_tab_order(),
-            ["arbitration", "my_orders", "market_price", "resource_wiki", "settings", "worldstate", "manual"],
+            ["arbitration", "my_orders", "market_price", "resource_wiki", "wishlist", "relic", "settings", "worldstate", "manual"],
         )
         self.assertIn("仲裁", panel2._main_tabs.tabText(0))
         self.assertIn("挂单", panel2._main_tabs.tabText(1))
@@ -1764,10 +1768,8 @@ class TestWorldstateTabUI(unittest.TestCase):
         panel._worldstate_tab._auto_fetch = False
         panel._arbitration_tab._auto_fetch = False
         self.assertIn("QToolTip", panel.styleSheet())
-        self.assertIn("manual", panel.main_tab_order())
-        manual_idx = panel._main_tabs.indexOf(panel._manual_tab)
-        self.assertGreaterEqual(manual_idx, 0)
-        self.assertIn("用户手册", panel._main_tabs.tabText(manual_idx))
+        self.assertEqual(panel._main_tabs.indexOf(panel._manual_tab), -1)
+        self.assertEqual(panel._btn_header_manual.text(), "?")
         self.assertTrue(panel._btn_user_manual.isHidden())
         manual_html = panel._manual_tab._browser.toHtml()
         self.assertIn("Alt+X", manual_html)
@@ -1939,7 +1941,10 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertEqual(len(att_icons), 2)
         self.assertEqual(len(clash_icons), 2)
         self.assertEqual(len(def_icons), 2)
-        self.assertIn("3x 电磁力场装置  vs  3x 爆燃喷射器", joined_text)
+        # Invasion rewards are rendered as separate clickable-icon + label chips separated by 'vs'
+        self.assertIn("3x 电磁力场装置", joined_text)
+        self.assertIn("vs", joined_text)
+        self.assertIn("3x 爆燃喷射器", joined_text)
         self.assertNotIn("Corpus (科普斯)", joined_text)
         self.assertNotIn("Grineer (克隆尼)", joined_text)
 

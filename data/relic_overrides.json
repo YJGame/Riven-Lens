@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "mission_duration_minutes": {
+    "Capture": 1.2,
+    "Extermination": 2.2,
+    "Rescue": 2.3,
+    "Sabotage": 2.5,
+    "Excavation": 2.5,
+    "Void Cascade": 2.5,
+    "Disruption": 2.8,
+    "Spy": 3.0,
+    "Assassination": 3.0,
+    "Void Flood": 3.0,
+    "Alchemy": 3.0,
+    "Legacyte Harvest": 3.0,
+    "Hive": 3.0,
+    "Assault": 3.5,
+    "Hijack": 3.5,
+    "Bounty": 3.5,
+    "Tau War": 3.5,
+    "Harvest": 3.5,
+    "Convoy Defense": 4.0,
+    "Void Armageddon": 4.0,
+    "Railjack": 4.0,
+    "Volatile": 4.0,
+    "Skirmish": 4.5,
+    "Orphix": 4.5,
+    "Mobile Defense": 4.5,
+    "Defense": 4.5,
+    "Interception": 4.5,
+    "Infested Salvage": 4.5,
+    "Survival": 5.0,
+    "Mirror Defense": 5.0,
+    "Defection": 5.0
+  },
+  "controllable_bc_missions": [
+    "Disruption"
+  ],
+  "rotation_round_multipliers": {
+    "default": {
+      "": 1.0,
+      "A": 1.0,
+      "B": 3.0,
+      "C": 4.0
+    },
+    "Disruption": {
+      "": 1.0,
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0
+    }
+  },
+  "aya_farming_recommendations": [
+    {
+      "node_zh": "魔胎之境 · 5 级赏金（速刷任务）",
+      "node_en": "Cambion Drift · Tier 5 Bounty",
+      "mission_zh": "赏金",
+      "mission_en": "Bounty",
+      "avg_min": 4.5,
+      "drop_chance": 38.0,
+      "note_zh": "阿耶精华最高效渠道（第2-5阶段高概率掉落，推荐速刷队）",
+      "note_en": "Fastest Aya source (high stage 2-5 drop rates with speed squad)"
+    },
+    {
+      "node_zh": "奥布山谷 · 5 级赏金",
+      "node_en": "Orb Vallis · Tier 5 Bounty",
+      "mission_zh": "赏金",
+      "mission_en": "Bounty",
+      "avg_min": 5.0,
+      "drop_chance": 35.0,
+      "note_zh": "高效率阿耶赏金，兼顾声望与债权",
+      "note_en": "High-efficiency Aya bounty with standing & debt-bonds"
+    },
+    {
+      "node_zh": "虚空 · Hepit / Ukko（捕获）",
+      "node_en": "Void · Hepit / Ukko (Capture)",
+      "mission_zh": "捕获",
+      "mission_en": "Capture",
+      "avg_min": 1.2,
+      "drop_chance": 6.67,
+      "note_zh": "单人无脑速刷，1分钟一局兼顾常规遗物与阿耶",
+      "note_en": "Solo speedrun ~1.2m/run; farms active relics + Aya together"
+    },
+    {
+      "node_zh": "集团声望 · 遗物包（20,000 声望）",
+      "node_en": "Syndicate Relic Pack (20,000 Standing)",
+      "mission_zh": "集团兑换",
+      "mission_en": "Syndicate",
+      "avg_min": 0.5,
+      "drop_chance": 25.0,
+      "note_zh": "日常多余声望直接换遗物包，每包稳定概率开出阿耶精华",
+      "note_en": "Spend spare standing on Relic Packs for instant Aya rolls"
+    }
+  ],
+  "day1_patches": {
+    "status_overrides": {},
+    "extra_sources": {}
+  }
+}

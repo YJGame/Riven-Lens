@@ -1537,6 +1537,22 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                     elapsed_ms=elapsed_ms,
                     anchor_ratios=anchor_ratios,
                 )
+                try:
+                    from src.wishlist_store import WishlistStore
+                    _wl = WishlistStore.instance()
+                    if any(
+                        (not getattr(m, "is_forma", False))
+                        and _wl.match_missing_prime_part(
+                            slug=str(getattr(m, "slug", "") or ""),
+                            en_name=str(getattr(m, "matched_en", "") or ""),
+                            zh_name=str(getattr(m, "matched_zh", "") or ""),
+                        )
+                        is not None
+                        for m in matches[:4]
+                    ):
+                        AUDIO_CUE.play_wishlist_cue()
+                except Exception:
+                    pass
                 _start_f9_page_watcher(MODE_RELIC_REWARDS, m_worker.captured_anchor_signature)
             elif source == "EELogAuto" and not retry_used:
                 # Reward cards may still be animating in -> silently schedule ONE 600ms retry
@@ -1922,14 +1938,29 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         db_worker = DataSyncWorker()
 
         def on_sync_done(res: dict) -> None:
+            from src.data_updater import HotDataManager
+            from src.wishlist_store import clear_prime_sets_catalog_cache
+
             cur_lang = state["active_lang"]
             status = res.get("status")
+            prime_updated = res.get("prime_status") == "updated"
+            updated_mods: list[str] = []
+
             if status == "updated":
                 evaluator.reload_data()
-                LOCAL_ITEM_DICT.reload()
-                control_panel.refresh_my_orders_dictionary()
+                updated_mods.append("riven")
                 favorite_stats_dialog.reload_weapons()
                 control_panel.refresh_weapon_completer(evaluator.list_weapons_for_picker(include_variants=False))
+            if status == "updated" or prime_updated:
+                LOCAL_ITEM_DICT.reload()
+                clear_prime_sets_catalog_cache()
+                control_panel.refresh_my_orders_dictionary()
+            if prime_updated:
+                updated_mods.append("market")
+            if updated_mods:
+                HotDataManager.instance().notify_external_reload(updated_mods)
+
+            if status == "updated":
                 msg = I18N.t(
                     "panel.db_done_ok",
                     cur_lang,
@@ -2650,6 +2681,20 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _debug_log(f"Exit requested (source={source}) -> stopping all workers & unregistering hotkeys.")
         _flush_settings_save()
         stop_monitor(reason="Tray exit")
+        ee_log_watcher.stop()
+        control_panel.shutdown()
+        try:
+            from src.data_updater import HotDataManager
+
+            HotDataManager.instance().shutdown()
+        except Exception:
+            pass
+        try:
+            from src.icon_manager import IconManager
+
+            IconManager.instance().shutdown()
+        except Exception:
+            pass
         thread_retainer.wait_all(timeout_ms=2500)
         if ipc_server is not None:
             ipc_server.stop()
@@ -2954,6 +2999,18 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     finally:
         ee_log_watcher.stop()
         control_panel.shutdown()
+        try:
+            from src.data_updater import HotDataManager
+
+            HotDataManager.instance().shutdown()
+        except Exception:
+            pass
+        try:
+            from src.icon_manager import IconManager
+
+            IconManager.instance().shutdown()
+        except Exception:
+            pass
         _flush_settings_save()
         stop_monitor(reason="shutdown")
         thread_retainer.wait_all(timeout_ms=2500)

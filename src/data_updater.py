@@ -28,7 +28,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 
 def get_data_dir() -> Path:
@@ -103,14 +103,391 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = get_data_dir()
 WEAPONS_CACHE_PATH = DATA_DIR / "weapons_riven.json"
 ATTRIBUTES_CACHE_PATH = DATA_DIR / "riven_attributes.json"
+DATA_VERSIONS_FILENAME = "data_versions.json"
+
+
+def resolve_data_file(filename: str, *, runtime_dir: Optional[Path] = None) -> Optional[Path]:
+    """Resolve a data file with strict hot-override priority:
+    1. Writable runtime `data/` directory (`runtime_dir` or `get_data_dir()`)
+    2. Repository `PROJECT_ROOT / "data"` (dev mode)
+    3. PyInstaller bundled `_MEIPASS / "data"` (frozen fallback)
+    """
+    fname = str(filename or "").strip()
+    if not fname:
+        return None
+    candidates: List[Path] = []
+    rt = Path(runtime_dir) if runtime_dir is not None else get_data_dir()
+    candidates.append(rt / fname)
+    candidates.append(PROJECT_ROOT / "data" / fname)
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "data" / fname)
+    seen: set[str] = set()
+    for p in candidates:
+        key = str(p).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            if p.is_file():
+                return p
+        except OSError:
+            continue
+    return None
 
 DEFAULT_MAX_AGE_DAYS = 7
 HTTP_TIMEOUT_SEC = 18
 
 WFM_V2_WEAPONS_URL = "https://api.warframe.market/v2/riven/weapons"
 WFM_V2_ATTRIBUTES_URL = "https://api.warframe.market/v2/riven/attributes"
+WFM_V2_ITEMS_URL = "https://api.warframe.market/v2/items"
 WFCD_RAW_BASE = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json"
 WFCD_WEAPON_FILES = ("Primary.json", "Secondary.json", "Melee.json", "Arch-Gun.json", "SentinelWeapons.json")
+
+
+def extract_wm_item_thumb(item: Dict[str, Any]) -> str:
+    """Extract Warframe.market relative `thumb` (or `icon`) asset path from a v2/v1 item dict."""
+    if not isinstance(item, dict):
+        return ""
+    direct = str(item.get("thumb") or "").strip().lstrip("/")
+    if direct:
+        return direct
+    i18n = item.get("i18n")
+    if isinstance(i18n, dict):
+        for loc in ("en", "zh-hans", "zh-hant"):
+            sub = i18n.get(loc)
+            if isinstance(sub, dict):
+                th = str(sub.get("thumb") or sub.get("icon") or "").strip().lstrip("/")
+                if th:
+                    return th
+        for sub in i18n.values():
+            if isinstance(sub, dict):
+                th = str(sub.get("thumb") or sub.get("icon") or "").strip().lstrip("/")
+                if th:
+                    return th
+    return str(item.get("icon") or "").strip().lstrip("/")
+
+
+_WEAPON_SUBTYPE_CACHE: Optional[Dict[str, str]] = None
+
+
+def _get_weapon_subtype_map() -> Dict[str, str]:
+    """Lazy-load `{normalized_en_or_zh_weapon_name: subtype}` (`shotgun`/`bow`/`melee`/`pistol`/`rifle`) from `weapons_riven.json`."""
+    global _WEAPON_SUBTYPE_CACHE
+    if _WEAPON_SUBTYPE_CACHE is not None:
+        return _WEAPON_SUBTYPE_CACHE
+    mapping: Dict[str, str] = {}
+    candidates = [
+        get_data_dir() / "weapons_riven.json",
+        PROJECT_ROOT / "data" / "weapons_riven.json",
+    ]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "data" / "weapons_riven.json")
+    for p in candidates:
+        if not p.is_file():
+            continue
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            weapons = raw.get("weapons") or {}
+            if isinstance(weapons, dict):
+                for zh_name, rec in weapons.items():
+                    if not isinstance(rec, dict):
+                        continue
+                    wtype = str(rec.get("weapon_type") or "").strip().lower()
+                    rclass = str(rec.get("riven_class") or "").strip().lower()
+                    wgroup = str(rec.get("weapon_group") or "").strip().lower()
+                    if "bow" in wtype or "crossbow" in wtype:
+                        sub = "bow"
+                    elif rclass == "shotgun" or "shotgun" in wtype:
+                        sub = "shotgun"
+                    elif rclass == "melee" or wgroup == "melee" or "melee" in wtype:
+                        sub = "melee"
+                    elif rclass == "pistol" or wgroup == "secondary" or "pistol" in wtype or "throwing" in wtype:
+                        sub = "pistol"
+                    else:
+                        sub = "rifle"
+                    en_n = str(rec.get("en_name") or "").strip().lower()
+                    slug = str(rec.get("slug") or "").strip().lower()
+                    if en_n:
+                        mapping[en_n] = sub
+                    if slug:
+                        mapping[slug] = sub
+                    if zh_name:
+                        mapping[str(zh_name).strip().lower()] = sub
+            break
+        except Exception:
+            continue
+    _WEAPON_SUBTYPE_CACHE = mapping
+    return mapping
+
+
+_COMPONENT_NAME_EN_KEYWORDS = (
+    "blueprint",
+    "handle",
+    "blade",
+    "barrel",
+    "receiver",
+    "stock",
+    "chassis",
+    "systems",
+    "neuroptics",
+    "gauntlet",
+    "upper limb",
+    "lower limb",
+    "limb",
+    "string",
+    "link",
+    "ornament",
+    "carapace",
+    "cerebrum",
+    "harness",
+    "wings",
+    "guard",
+    "rivet",
+    "grip",
+    "hilt",
+    "pouch",
+    "stars",
+    "disc",
+    "head",
+    "boot",
+    "chain",
+    "motor",
+    "casing",
+    "engine",
+    "pod",
+    "subcortex",
+    "avionics",
+    "fuselage",
+)
+
+_COMPONENT_NAME_ZH_KEYWORDS = (
+    "蓝图",
+    "握柄",
+    "刀刃",
+    "枪管",
+    "枪机",
+    "枪托",
+    "机体",
+    "系统",
+    "头部神经光元",
+    "拳套",
+    "弓臂",
+    "弓弦",
+    "连接器",
+    "饰物",
+    "外壳",
+    "脑部",
+    "外甲",
+    "机翼",
+    "护手",
+    "铆钉",
+    "飞镖",
+    "镖袋",
+    "圆盘",
+    "引擎",
+    "机身",
+    "航空电子",
+)
+
+
+def _lookup_weapon_subtype_by_name(name_low: str) -> str:
+    if not name_low:
+        return ""
+    wmap = _get_weapon_subtype_map()
+    if not wmap:
+        return ""
+    base = re.sub(r"\s+(set|一套)$", "", name_low).strip()
+    for cand in (base, base.replace(" ", "_"), name_low):
+        if cand in wmap:
+            return wmap[cand]
+    return ""
+
+
+def resolve_icon_category(
+    tags: Optional[Sequence[str]],
+    item_name: str = "",
+    mod_rank: Optional[int] = None,
+) -> str:
+    """Resolve canonical Wiki Text_Icons category key strictly from WM official `tags`.
+
+    Priority (Phase 1.7):
+      1. Relic (`relic` in tags or Relic/遗物 in name) -> `relic_lith` / `relic_meso` /
+         `relic_neo` / `relic_axi` / `relic_requiem` (Vanguard/Omnia -> `relic_axi`)
+      2. Arcane (`arcane_enhancement` / `arcane` in tags) -> `arcane` (`<ENHANCER>`)
+      3. Mod (`mod` / `parazon` in tags, or `mod_rank is not None` and not arcane) -> `mod`
+      4. Parts / Components / Blueprints (`component`/`blueprint` in tags without `set`,
+         or part/blueprint keywords in name without `set`) -> `modular` (`<CATEGORY_MODULAR>`)
+      5. Warframe set (`warframe` in tags) -> `warframe` (`<CATEGORY_WARFRAME>`)
+      6. Sentinel / Companion (`sentinel` / `companion` / `kubrow` / `kavat` / ...) -> `sentinel`
+      7. Archwing (`archwing` / `necramech` in tags) -> `archwing`
+      8. Weapon set subdivision -> `shotgun` / `bow` / `melee` / `pistol` / `amp` / `rifle`
+      9. Cosmetics / Resources -> `cosmetic` / `resource`
+     10. Fallback -> neutral `default` (NEVER falls back to weapon).
+    """
+    tag_set = {str(t).strip().lower() for t in (tags or ()) if str(t).strip()}
+    name_raw = str(item_name or "").strip()
+    name_low = name_raw.lower()
+
+    # 1. Relics (unified Fissure <PROJECTION_*> icon family)
+    if "relic" in tag_set or "relic" in name_low or "遗物" in name_raw:
+        if "lith" in name_low or "古纪" in name_raw:
+            return "relic_lith"
+        if "meso" in name_low or "前纪" in name_raw:
+            return "relic_meso"
+        if "neo" in name_low or "中纪" in name_raw:
+            return "relic_neo"
+        if "axi" in name_low or "后纪" in name_raw:
+            return "relic_axi"
+        if "requiem" in name_low or "安魂" in name_raw:
+            return "relic_requiem"
+        # Vanguard / Omnia / other relics -> bright Axi Fissure icon for consistent dark-theme legibility
+        return "relic_axi"
+
+    # 2. Arcanes (<ENHANCER>)
+    if "arcane_enhancement" in tag_set or "arcane" in tag_set:
+        return "arcane"
+
+    # 3. Mods (covers all standard Mods + Primed/Galvanized/Archon/Riven)
+    if "mod" in tag_set or "parazon" in tag_set:
+        return "mod"
+    if mod_rank is not None and "arcane" not in name_low and "赋能" not in name_raw:
+        return "mod"
+
+    # 4. Parts / Components / Blueprints (higher priority than full sets!)
+    is_set = ("set" in tag_set) or name_low.endswith(" set") or name_raw.endswith("一套")
+    if not is_set:
+        if "component" in tag_set or "blueprint" in tag_set:
+            return "modular"
+        if any(re.search(rf"\b{re.escape(kw)}\b", name_low) for kw in _COMPONENT_NAME_EN_KEYWORDS):
+            return "modular"
+        if any(kw in name_raw for kw in _COMPONENT_NAME_ZH_KEYWORDS):
+            return "modular"
+
+    # 5. Warframe set (<CATEGORY_WARFRAME>)
+    if "warframe" in tag_set:
+        return "warframe"
+
+    # 6. Sentinel / Companion (<SENTINEL>)
+    if tag_set & {
+        "sentinel",
+        "kubrow",
+        "kavat",
+        "companion",
+        "moa",
+        "hound",
+        "predasite",
+        "vulpaphyla",
+        "imprint",
+    }:
+        return "sentinel"
+
+    # 7. Archwing / Necramech (<ARCHWING>) — archgun/archmelee handled in weapons below
+    if tag_set & {"archgun", "archmelee"}:
+        return "melee" if "archmelee" in tag_set else "rifle"
+    if tag_set & {"archwing", "necramech"}:
+        return "archwing"
+    if "operator" in tag_set:
+        return "operator"
+    if "amp" in tag_set:
+        return "amp"
+    if "landing_craft" in tag_set or (
+        not (tag_set - {"set", "blueprint", "component", "prime"})
+        and any(k in name_low for k in ("parallax", "scimitar", "mantis", "xiphos"))
+    ):
+        return "cosmetic"
+
+    # 8. Weapon sets (subdivided into shotgun / bow / melee / pistol / rifle)
+    if "shotgun" in tag_set:
+        return "shotgun"
+    if "bow" in tag_set:
+        return "bow"
+    if tag_set & {"melee", "zaw"}:
+        return "melee"
+    if tag_set & {"secondary", "pistol"}:
+        return "pistol"
+    if tag_set & {"primary", "rifle", "sniper", "weapon", "kitgun"}:
+        sub = _lookup_weapon_subtype_by_name(name_low)
+        return sub or "rifle"
+
+    # Also refine known weapons when WM tags only say ["set"] (e.g. Vesper 77 Set)
+    if is_set and name_low:
+        sub = _lookup_weapon_subtype_by_name(name_low)
+        if sub:
+            return sub
+
+    # 9. Cosmetics & Decorations
+    if tag_set & {
+        "skin",
+        "syandana",
+        "helmet",
+        "scene",
+        "decoration",
+        "glyph",
+        "armor",
+        "ephemera",
+        "emote",
+        "palette",
+        "noggle",
+        "captura",
+        "animation",
+    }:
+        return "cosmetic"
+
+    # 10. Resources & Consumables
+    if tag_set & {
+        "resource",
+        "fish",
+        "gem",
+        "ayatan_sculpture",
+        "ayatan_star",
+        "lens",
+        "focus",
+        "key",
+        "beacon",
+        "misc",
+    }:
+        return "resource"
+
+    # 11. Lightweight name fallback ONLY when official tags are absent (NEVER defaults to weapon)
+    if not tag_set and name_raw:
+        if "arcane " in name_low or name_low.startswith("arcane_") or "赋能" in name_raw:
+            return "arcane"
+        if any(k in name_low for k in ("primed ", "primed_", "galvanized ", "archon ", "umbral ", "riven")) or "mod" in name_low:
+            return "mod"
+        if any(
+            k in name_low
+            for k in (
+                "skin",
+                "syandana",
+                "armor",
+                "helmet",
+                "scene",
+                "glyph",
+                "emblem",
+                "ephemera",
+                "palette",
+                "noggle",
+                "pedestal",
+                "floof",
+                "decoration",
+            )
+        ) or any(k in name_raw for k in ("外观", "披饰", "护甲", "场景", "浮印", "纹章", "幻纹", "调色板", "摇头娃娃", "装饰", "基座")):
+            return "cosmetic"
+        if "forma" in name_low:
+            return "forma"
+        if "catalyst" in name_low or "催化剂" in name_raw:
+            return "orokin_catalyst"
+        if "reactor" in name_low or "反应堆" in name_raw:
+            return "orokin_reactor"
+        if name_low == "aya" or "阿耶" in name_raw:
+            return "aya"
+        sub = _lookup_weapon_subtype_by_name(name_low)
+        if sub:
+            return sub
+
+    return "default"
 
 # Official Warframe Riven combination multipliers (Rank 8 = 9x Rank 0)
 COMBO_MULTIPLIERS: Dict[str, Dict[str, float]] = {
@@ -720,6 +1097,430 @@ def start_background_sync_if_needed(
     t = threading.Thread(target=_worker, name="RivenDataUpdater", daemon=True)
     t.start()
     return t
+
+
+# ---------------------------------------------------------------------------
+# Hot-Plug Data Versioning, WM Dict Updater & Global Hot-Reload Manager
+# ---------------------------------------------------------------------------
+
+HOT_UPDATE_ALL_MODULES: Tuple[str, ...] = ("mods", "gear", "relics", "market")
+_VERSIONS_LOCK = threading.Lock()
+
+
+def get_data_versions_path(path: Optional[Path] = None) -> Path:
+    return Path(path) if path is not None else (get_data_dir() / DATA_VERSIONS_FILENAME)
+
+
+def load_data_versions(path: Optional[Path] = None) -> Dict[str, Any]:
+    """Load persisted per-module last-updated timestamps from `data/data_versions.json`."""
+    target = get_data_versions_path(path)
+    with _VERSIONS_LOCK:
+        if not target.is_file():
+            return {"schema_version": 1, "modules": {}}
+        try:
+            raw = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and isinstance(raw.get("modules"), dict):
+                return raw
+        except Exception:
+            pass
+        return {"schema_version": 1, "modules": {}}
+
+
+def record_data_version(
+    module: str,
+    *,
+    timestamp: Optional[float] = None,
+    meta: Optional[Dict[str, Any]] = None,
+    path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Atomically record a module's last hot-update timestamp into `data/data_versions.json`."""
+    mod_key = str(module or "").strip().lower()
+    if not mod_key:
+        return load_data_versions(path)
+    ts = float(timestamp if timestamp is not None else time.time())
+    iso = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+    target = get_data_versions_path(path)
+    with _VERSIONS_LOCK:
+        data: Dict[str, Any] = {"schema_version": 1, "modules": {}}
+        if target.is_file():
+            try:
+                raw = json.loads(target.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and isinstance(raw.get("modules"), dict):
+                    data = raw
+            except Exception:
+                pass
+        entry: Dict[str, Any] = {
+            "updated_at": round(ts, 1),
+            "updated_at_iso": iso,
+        }
+        if isinstance(meta, dict):
+            entry.update(meta)
+        data.setdefault("modules", {})[mod_key] = entry
+        data["updated_at"] = round(ts, 1)
+        _write_json_atomic(target, data)
+        return data
+
+
+def format_last_updated_tooltip(
+    modules: Sequence[str],
+    *,
+    lang: str = "zh_CN",
+    path: Optional[Path] = None,
+) -> str:
+    """Return a concise localized tooltip like `上次更新：2026-12-13 18:30` for the given modules."""
+    is_zh = lang in ("zh_CN", "zh_TW")
+    versions = load_data_versions(path).get("modules") or {}
+    latest_ts = 0.0
+    for m in modules:
+        rec = versions.get(str(m or "").strip().lower())
+        if isinstance(rec, dict):
+            try:
+                ts = float(rec.get("updated_at") or 0.0)
+                if ts > latest_ts:
+                    latest_ts = ts
+            except (TypeError, ValueError):
+                pass
+    if latest_ts <= 0:
+        return (
+            "点击在线热更新最新数据（无需重启）\n上次更新：尚未手动更新"
+            if is_zh
+            else "Hot-update latest game data without restarting\nLast updated: Never"
+        )
+    local_str = datetime.fromtimestamp(latest_ts).strftime("%Y-%m-%d %H:%M")
+    return (
+        f"点击在线热更新最新数据（无需重启）\n上次更新：{local_str}"
+        if is_zh
+        else f"Hot-update latest game data without restarting\nLast updated: {local_str}"
+    )
+
+
+def sync_wm_items_dict(
+    *,
+    output_path: Optional[Path] = None,
+    timeout: int = HTTP_TIMEOUT_SEC,
+    fetcher: Optional[Callable[[str, Optional[Dict[str, str]], int], Any]] = None,
+) -> Dict[str, Any]:
+    """Fetch Warframe.market v2 items catalog (EN + zh-hans) and write `wm_items_dict.json` atomically."""
+    get_fn = fetcher or _fetch_json
+    en_payload = get_fn(WFM_V2_ITEMS_URL, {"Language": "en", "Platform": "pc"}, timeout)
+    en_items = en_payload.get("data", []) if isinstance(en_payload, dict) else []
+    if not isinstance(en_items, list) or not en_items:
+        raise RuntimeError("Warframe.market v2/items returned empty data")
+
+    zh_by_slug: Dict[str, str] = {}
+    try:
+        zh_payload = get_fn(WFM_V2_ITEMS_URL, {"Language": "zh-hans", "Platform": "pc"}, timeout)
+        for it in (zh_payload.get("data", []) if isinstance(zh_payload, dict) else []):
+            if not isinstance(it, dict):
+                continue
+            slug = str(it.get("slug") or "").strip().lower()
+            i18n = it.get("i18n") or {}
+            zh_n = str(((i18n.get("zh-hans") or {}).get("name") or "")).strip()
+            if slug and zh_n:
+                zh_by_slug[slug] = zh_n
+    except Exception:
+        pass
+
+    rows: List[List[Any]] = []
+    for it in en_items:
+        if not isinstance(it, dict):
+            continue
+        item_id = str(it.get("id") or "").strip()
+        slug = str(it.get("slug") or "").strip().lower()
+        i18n = it.get("i18n") or {}
+        en_name = str(((i18n.get("en") or {}).get("name") or "")).strip()
+        zh_name = str(((i18n.get("zh-hans") or {}).get("name") or "")).strip() or zh_by_slug.get(slug, "")
+        if not slug or not en_name:
+            continue
+        mr_raw = it.get("maxRank")
+        max_rank = int(mr_raw) if isinstance(mr_raw, (int, float)) and not isinstance(mr_raw, bool) and int(mr_raw) > 0 else None
+        thumb = extract_wm_item_thumb(it)
+        tags = it.get("tags") if isinstance(it.get("tags"), list) else []
+        icon_cat = resolve_icon_category(tags, item_name=en_name, mod_rank=max_rank)
+        rows.append([item_id, slug, en_name, zh_name, max_rank, thumb, icon_cat])
+
+    if not rows:
+        raise RuntimeError("No valid items parsed from Warframe.market v2/items")
+
+    now_ts = time.time()
+    target = Path(output_path) if output_path is not None else (get_data_dir() / "wm_items_dict.json")
+    payload = {
+        "schema_version": 2,
+        "updated_at": round(now_ts, 1),
+        "updated_at_iso": datetime.fromtimestamp(now_ts, tz=timezone.utc).isoformat(),
+        "item_count": len(rows),
+        "items": rows,
+    }
+    _write_json_atomic(target, payload)
+    return {"status": "updated", "item_count": len(rows), "path": str(target)}
+
+
+try:
+    from PyQt6.QtCore import QObject as _QtObject, QThread as _QtThread, pyqtSignal as _pyqtSignal
+    _HAS_PYQT_HOT = True
+except Exception:  # pragma: no cover
+    _QtObject = object  # type: ignore[assignment,misc]
+    _QtThread = None  # type: ignore[assignment]
+    _pyqtSignal = None  # type: ignore[assignment]
+    _HAS_PYQT_HOT = False
+
+
+class _HotUpdateWorker(_QtThread if _HAS_PYQT_HOT else object):  # type: ignore[misc]
+    """Background QThread running `HotDataManager.hot_update_databases` safely."""
+
+    if _HAS_PYQT_HOT:
+        done_signal = _pyqtSignal(dict)
+
+    def __init__(
+        self,
+        manager: "HotDataManager",
+        modules: Sequence[str],
+        *,
+        force: bool = True,
+        parent: Optional[Any] = None,
+    ) -> None:
+        if _HAS_PYQT_HOT:
+            super().__init__(parent)
+        self._manager = manager
+        self._modules = list(modules)
+        self._force = bool(force)
+
+    def run(self) -> None:  # noqa: N802
+        res = self._manager.hot_update_databases(self._modules, force=self._force)
+        if _HAS_PYQT_HOT:
+            self.done_signal.emit(res)
+
+
+class HotDataManager(_QtObject):  # type: ignore[misc]
+    """Global singleton coordinating hot-plug database updates, concurrency locks, and zero-restart reload signals."""
+
+    if _HAS_PYQT_HOT:
+        data_hot_reloaded = _pyqtSignal(list)       # updated_modules: list[str]
+        hot_update_finished = _pyqtSignal(dict)     # full result dict
+        hot_update_state_changed = _pyqtSignal(bool, list)  # (is_running, target_modules)
+
+    _instance: Optional["HotDataManager"] = None
+    _instance_lock = threading.Lock()
+
+    def __init__(self, *, versions_path: Optional[Path] = None) -> None:
+        if _HAS_PYQT_HOT:
+            super().__init__()
+        self._versions_path = Path(versions_path) if versions_path is not None else None
+        self._update_lock = threading.Lock()
+        self._is_updating: bool = False
+        self._active_worker: Optional[Any] = None
+        self._retainer: Optional[Any] = None
+        if _HAS_PYQT_HOT:
+            try:
+                from src.ocr_worker import QThreadRetainer
+
+                self._retainer = QThreadRetainer()
+            except Exception:
+                self._retainer = None
+
+    @classmethod
+    def instance(cls) -> "HotDataManager":
+        with cls._instance_lock:
+            if cls._instance is None:
+                cls._instance = cls()
+            return cls._instance
+
+    def is_updating(self) -> bool:
+        return bool(self._is_updating) or self._update_lock.locked()
+
+    def _emit_reloaded(self, updated_modules: List[str]) -> None:
+        if _HAS_PYQT_HOT and updated_modules:
+            try:
+                self.data_hot_reloaded.emit(list(updated_modules))
+            except RuntimeError:
+                pass
+
+    def _emit_state(self, running: bool, modules: List[str]) -> None:
+        if _HAS_PYQT_HOT:
+            try:
+                self.hot_update_state_changed.emit(bool(running), list(modules))
+            except RuntimeError:
+                pass
+
+    def notify_external_reload(self, modules: Sequence[str]) -> None:
+        """Broadcast a hot-reload signal after an external updater (e.g. Settings DataSyncWorker) writes files."""
+        mods = [str(m or "").strip().lower() for m in modules if str(m or "").strip()]
+        if not mods:
+            return
+        now = time.time()
+        for m in mods:
+            try:
+                record_data_version(m, timestamp=now, path=self._versions_path)
+            except Exception:
+                pass
+        self._emit_reloaded(mods)
+
+    def hot_update_databases(
+        self,
+        modules: Optional[Sequence[str]] = None,
+        *,
+        force: bool = True,
+        versions_path: Optional[Path] = None,
+        module_handlers: Optional[Dict[str, Callable[[], Dict[str, Any]]]] = None,
+    ) -> Dict[str, Any]:
+        """Run hot-plug updates for requested modules (`mods` / `relics` / `market` / `riven`) with concurrency guard."""
+        target_mods = [
+            str(m or "").strip().lower()
+            for m in (modules if modules is not None else HOT_UPDATE_ALL_MODULES)
+            if str(m or "").strip()
+        ]
+        if not target_mods:
+            target_mods = list(HOT_UPDATE_ALL_MODULES)
+
+        if not self._update_lock.acquire(blocking=False):
+            return {
+                "status": "busy",
+                "updated_modules": [],
+                "errors": {"_lock": "update_in_progress"},
+                "details": {},
+            }
+
+        self._is_updating = True
+        self._emit_state(True, target_mods)
+        v_path = versions_path if versions_path is not None else self._versions_path
+        updated: List[str] = []
+        errors: Dict[str, str] = {}
+        details: Dict[str, Any] = {}
+        prime_synced = False
+        try:
+            for mod in target_mods:
+                try:
+                    if module_handlers and mod in module_handlers:
+                        res = module_handlers[mod]()
+                    elif mod == "market":
+                        wm_res = sync_wm_items_dict()
+                        from src.trade_helper import LOCAL_ITEM_DICT
+                        from src.relic_prices import PRIME_PRICE_STORE
+                        from src.wishlist_store import clear_prime_sets_catalog_cache
+
+                        p_res = PRIME_PRICE_STORE.sync_from_network()
+                        prime_synced = True
+                        LOCAL_ITEM_DICT.reload()
+                        clear_prime_sets_catalog_cache()
+                        res = {
+                            "wm_count": wm_res.get("item_count", 0),
+                            "prime_status": p_res.get("status"),
+                            "prime_count": p_res.get("item_count", 0),
+                        }
+                    elif mod == "mods":
+                        from src.mod_drop_data import ModDropRepository
+
+                        recs = ModDropRepository.instance().refresh_from_network()
+                        res = {"mod_count": len(recs)}
+                    elif mod == "gear":
+                        from src.gear_drop_data import GearDropRepository
+
+                        recs = GearDropRepository.instance().refresh_from_network()
+                        res = {"gear_count": len(recs)}
+                    elif mod == "relics":
+                        from src.relic_data import RelicRepository
+                        from src.relic_prices import PRIME_PRICE_STORE
+                        from src.wishlist_store import clear_prime_sets_catalog_cache
+
+                        if not prime_synced:
+                            PRIME_PRICE_STORE.sync_from_network()
+                            clear_prime_sets_catalog_cache()
+                            prime_synced = True
+                        recs = RelicRepository.instance().refresh_from_network()
+                        res = {"relic_count": len(recs)}
+                    elif mod == "riven":
+                        res = safe_sync(force=force)
+                        if res.get("status") == "failed":
+                            raise RuntimeError(str(res.get("error") or "riven sync failed"))
+                    else:
+                        continue
+
+                    details[mod] = res if isinstance(res, dict) else {"result": res}
+                    record_data_version(mod, meta=details[mod], path=v_path)
+                    updated.append(mod)
+                except Exception as exc:
+                    errors[mod] = str(exc)
+
+            status = "ok" if (updated and not errors) else ("partial" if updated else "failed")
+            result = {
+                "status": status,
+                "updated_modules": updated,
+                "errors": errors,
+                "details": details,
+            }
+            if updated:
+                self._emit_reloaded(updated)
+            return result
+        finally:
+            self._is_updating = False
+            self._update_lock.release()
+            self._emit_state(False, target_mods)
+
+    def start_hot_update(
+        self,
+        modules: Optional[Sequence[str]] = None,
+        *,
+        force: bool = True,
+        on_done: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> bool:
+        """Launch `hot_update_databases` in a background `QThread` (returns False if already running)."""
+        if not _HAS_PYQT_HOT:
+            res = self.hot_update_databases(modules, force=force)
+            if on_done is not None:
+                on_done(res)
+            return res.get("status") != "busy"
+
+        if self.is_updating():
+            return False
+        if self._retainer is not None and self._retainer.is_running(self._active_worker):
+            return False
+
+        target_mods = list(modules) if modules is not None else list(HOT_UPDATE_ALL_MODULES)
+        worker = _HotUpdateWorker(self, target_mods, force=force, parent=None)
+        self._active_worker = worker
+        self._pending_on_done = on_done
+
+        worker.done_signal.connect(self._handle_worker_done)
+        if self._retainer is not None:
+            self._retainer.track(worker, on_finished=lambda: setattr(self, "_active_worker", None))
+        worker.start()
+        return True
+
+    def _handle_worker_done(self, res: Dict[str, Any]) -> None:
+        on_done = getattr(self, "_pending_on_done", None)
+        self._pending_on_done = None
+        try:
+            self.hot_update_finished.emit(res)
+        except RuntimeError:
+            pass
+        if on_done is not None:
+            try:
+                on_done(res)
+            except Exception:
+                pass
+
+    def shutdown(self, timeout_ms: int = 1500) -> None:
+        if self._retainer is not None:
+            try:
+                self._retainer.wait_all(timeout_ms=timeout_ms)
+            except Exception:
+                pass
+
+
+def hot_update_databases(
+    modules: Optional[Sequence[str]] = None,
+    *,
+    force: bool = True,
+    versions_path: Optional[Path] = None,
+    module_handlers: Optional[Dict[str, Callable[[], Dict[str, Any]]]] = None,
+) -> Dict[str, Any]:
+    """Module-level convenience wrapper for `HotDataManager.instance().hot_update_databases(...)`."""
+    return HotDataManager.instance().hot_update_databases(
+        modules,
+        force=force,
+        versions_path=versions_path,
+        module_handlers=module_handlers,
+    )
 
 
 def main() -> None:

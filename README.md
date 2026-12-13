@@ -16,21 +16,27 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
 - **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
 - **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
 
-> **What's New (2026-12-11 — Windows first, macOS / Linux to follow):**
-> - **💎 Void Trader (Baro Ki'Teer) Inventory Overhaul**:
->   - **Categorized & Collapsible Groups**: Groups inventory into **MODs / Weapons / Relics & Utility / Cosmetics & Decor** with clickable group headers to fold/unfold, hiding empty groups during search.
->   - **Complete Simplified Chinese Localization**: Expanded local ZH catalog mapping while preserving bilingual (ZH + EN) instant search.
->   - **Aligned Ducat & Credit Icons + Adaptive Single-Line Names**: Replaced plain text prices with fixed-width right-aligned Ducat & Credit icon columns while item names expand cleanly without premature wrapping.
->   - **Community Buy Recommendations**: Added **`Must Buy` / `Rec` / `Skip`** (`必买` / `推荐` / `避坑`) badges with hover tooltips explaining each pick.
->   - **Owned Marking & Auto-Hide**: Mark owned items via the far-right toggle (persisted by stable `uniqueName`/English ID across future Baro visits), with a top **Hide owned** switch, dimmed display when shown, inline `+ Show N hidden items` group expanders for instant undo, and pixel-accurate scroll position preservation.
-> - **✨ Favorite Fissures Bypass Filters & Relic Single-Char Wrap OCR Fix**:
->   - Fissure maps marked **★ Favorite** are now pinned and never filtered out by tier, mission type, or search within the active mode.
->   - Fixed Void Relic 4-card OCR misreading wrapped single-character Chinese part suffixes (e.g. `Kompressa Prime Receiver` / `卡帕压力枪 Prime 枪机`).
+> **What's New (2026-12-13 — Windows first, macOS / Linux to follow):**
+> - **🧭 Streamlined 8-Tab Navigation & Zero-Disk Wiki Text Icons**:
+>   - Streamlined top-level navigation to **8 draggable tabs** (`Settings & Controls / Live Worldstate / Arbitration / My Orders / Market Price / Codex / Wishlist / Relics`), moving the **User Manual** to a compact top-bar **`?`** button dialog.
+>   - Adopted official lightweight **Wiki Text Icons** globally with **zero disk image cache** and pure in-memory LRU **click-to-preview HD popups** (no hover clutter).
+> - **❤️ "Wishlist" Hub & Cross-Module Sync**:
+>   - Unified **Omnibox** search-and-add bar covering **Prime Sets & Parts / Mods / Relics / Rotations (Baro, Circuit, Coda/Tenet) / Resources**.
+>   - Two-way real-time sync with **Void Relic 4-card overlay missing-part highlights**, **Market Price watchlist & target price alerts**, and **Baro Ki'Teer arrival alerts**.
+> - **🏺 Dedicated "Relics" Tab (6-State Live Engine)**:
+>   - Syncs live `browse.wf` official public exports + DE `worldState.php` to auto-classify **Active / Prime Resurgence / Baro Ki'Teer / Railjack / Tau Permanent / Vaulted** without hardcoded vault tables.
+>   - Displays right-aligned **Ducat icons** & **7-day sold Platinum averages**, accurate **Requiem Eterna** vs **Requiem I–IV (Iron Wake)** farming sources, expected farm-time ranking, and 1-click bilingual **Radshare** chat copy.
+> - **📖 "Codex" Upgrade & Hot-Reload Data Engine**:
+>   - Expanded Resources into a 4-subview **Codex**: **Resources (74)**, **Mod Drops** (including Nightwave / Syndicate / Bounty / Tau), **Standard Warframes**, and **Standard Weapons** (full per-part drop breakdown & localized enemy/node names).
+>   - Added 1-click **`🔄 Update Data`** hot-swapping (atomic runtime JSON overrides + zero-restart `reload()`).
+> - **📈 Market & Worldstate Polish**:
+>   - **Market Price** watchlist panel now uses a draggable vertical **`QSplitter`** (with remembered split ratio) synced with Wishlist; removed redundant trailing `p` units across Platinum price displays.
+>   - **Live Worldstate** gained **built-in multi-source automatic failover** with 15-minute circuit-breaker cooldowns and complete Simplified Chinese localization on direct DE `worldState.php` fallback.
 >
-> **Previous Highlights (2026-12-10):**
-> - Dedicated offline **📖 Resources** tab (74 core resources with Top 3 farming methods), **⚔️ Steel Path Daily Incursions** with persistent mission-type filtering, direct DE official **Tau Fissures** sync (12 Perita/Fornax nodes + Catulast 3-tier Aya checklist), and centralized data credits in the **User Manual**.
+> **Previous Highlights (2026-12-11):**
+> - Categorized & collapsible **Baro Ki'Teer** inventory with community recommendation tags (`Must Buy` / `Rec` / `Skip`) and persistent owned-item auto-hide; pinned ★ Favorite fissures; Relic single-char wrap OCR fix.
 
-> On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and switching to the top **User Manual** tab.  
+> On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and clicking the top-bar **`?`** button.  
 > If Warframe runs with Administrator privileges, launch via `启动悬浮窗_管理员.bat` (or click **Restart as Administrator** inside **Settings & Controls**).  
 > **Antivirus False-Positive Notice**: Because of the unsigned PyInstaller bootloader and global hotkey hooks, Windows Defender or other security tools may occasionally trigger heuristic warnings. If blocked, add the app folder to your antivirus exclusions.
 
@@ -60,16 +66,16 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
   - **Full Column Header Sorting & One-Click Reprice Copy**: Sort ascending/descending by Item Name (EN / Chinese Pinyin), My Price, Quantity, Price Deviation, or **48h Volume** via clickable column headers or dropdown (bidirectionally synced). Click any market min/max price chip or adjacent `-1` / `+1` chip to copy the target integer straight to your clipboard for instant `Ctrl+V` repricing on `warframe.market`.
   - **Unified Global Rate Limiter & Lifecycle Protection**: All Warframe.market HTTP modules share a single process-wide serial limiter (`≥ 400ms` spacing, `≤ 2.5 req/s`, automatic HTTP 429 cooldown) and polite `User-Agent`; switching tabs or minimizing the Control Panel immediately pauses the background queue and resumes seamlessly on return.
 - **🔍 Dedicated "Market Price" Main Tab (Manual Lookup + Watchlist + Smart `/w`)**:
-  - **Bilingual Fuzzy Search & History**: Autocomplete across 3,990+ items (`wm_items_dict.json`, incl. all 183 Arcanes) with recent 10 search chips, **48h closed average price & volume**, **Mod/Arcane rank filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips.
-  - **Watchlist / Favorites & Target Price Alerts**: Pin favorite items for batch rate-limited refresh, price delta indicators (`-5p` / `+10p`), and configurable target price alerts (`≤ Buy` / `≥ Sell`) with green row highlights and deduplicated popup notifications.
+  - **Bilingual Fuzzy Search & History**: Autocomplete across 3,990+ items (`wm_items_dict.json`, incl. all 183 Arcanes) with recent 10 search chips, **48h closed average price & volume**, **Mod/Arcane rank filter (`All / R0 / Max`)**, and **Prime Set ↔ Parts** quick-switch chips, with clean unitless Platinum numbers (redundant `p` removed).
+  - **Resizable Watchlist (`QSplitter`) & Wishlist Sync**: Pin favorite items into a collapsible, vertically resizable **`QSplitter`** panel synced directly with **Wishlist**, supporting batch rate-limited refresh, price delta indicators (`-5` / `+10`), and target price alerts (`≤ Buy` / `≥ Sell`) with green row highlights and deduplicated popup notifications.
   - **Leading Locale Pill Badges & Smart Bilingual `/w` Whisper**: Customizable order display limit (`10 / 20 / 30 / 50 / All`), fixed-width leading player language badges (`简中` / `繁中` / `EN` highlighted when matching your app language), and 1-click `/w` whisper copy that matches both local UI language and seller `user.locale` to avoid in-game `***` mojibake.
 - **💬 Low-Latency `EE.log` Whisper Alerts & Stacking Queue**:
   - Uses a persistent read-only shared handle (`100ms` poll, bypassing Windows NTFS `st_size` metadata lag) for instant non-focus-stealing bottom-right whisper popups with 1-click `/w <player>` reply and `/invite <player>` copy buttons. Multiple simultaneous popups stack vertically upward with `8px` spacing and automatic reflow (never overlapping).
 - **👥 Squad Invite & Squad/Dojo Join Toasts**: Detects incoming squad invites, squad joins (clean info-only toast without copy buttons), and dojo visitors from `EE.log` in the non-focus-stealing bottom-right stack.
 - **🛡 Zero-UI Background State Machine**: Automatically resets internal debounce/cooldown locks on Warframe restart (`EE.log` rewrite/header) and auto-hibernates background OCR polling during Loading screens to reduce CPU/GPU usage.
 
-### 3. Live Worldstate · Arbitration · Daily/Weekly · Vendors & Weekly Claims
-Integrated directly in the Control Panel (all network calls run in background threads with zero idle CPU usage, timers pause when hidden), backed by official DE CDN time synchronization, offline local cache fallback, optional custom mirror URL, and **54 official Warframe item & currency icons** (all collapsible sections default to collapsed on startup):
+### 3. Live Worldstate · Arbitration · Wishlist · Relics · Codex
+Integrated directly in the Control Panel (all network calls run in background threads with zero idle CPU usage, timers pause when hidden), backed by **multi-source automatic failover** (15-minute cooldown circuit breaker across DE `worldState.php` & WarframeStatus mirrors with full ZH localization), offline local cache fallback, and zero-disk-cache **Wiki Text Icons** with click-to-preview HD popups:
 - **Overview & Planetary Cycles**: Live icons, animated progress bars, and local 1-second countdowns for Earth, Plains of Eidolon (Cetus, highlighted at night), Orb Vallis, Cambion Drift (Fass / Vome), Zariman, and Duviri; Overview automatically hides completed/claimed items.
 - **Granular Void Fissure Filters & Favorite/Disliked Maps**: Local Void Traces icon on navigation/headers; filter by Normal / Steel Path / Railjack Void Storms, Era dropdown, live keyword search, and multi-select checkboxes for **Planets** and **Mission Types** with faction icons (including Crossfire dual-swords). Right-click any fissure card to mark **★ Favorite** (pinned to top) or **🚫 Disliked** (hidden with an inline `👁 Show Hidden (N)` toggle).
 - **⚖ Arbitration Tracker (Dedicated Tab)**: Fetches live & upcoming Arbitration schedules from `browse.wf/arbys.txt`, featuring a built-in **88-node S / A / B / C / D efficiency tier dictionary**, HTTP server time alignment, live countdowns, **right-click ★ Favorite node marking**, and an optional **Settings toggle for deduplicated desktop popup alerts** when a favorite Arbitration starts or is imminent.
@@ -83,6 +89,9 @@ Integrated directly in the Control Panel (all network calls run in background th
   - **Coda & Tenet Weapon Live Valence `%` Highlights**: **60% Max** gets an animated **Rainbow border**, and **55%+** gets a **Gold border**;
   - Baro Ki'Teer arrival countdown & bilingual search, Darvo Deal stock bar, and official news links.
 - **Collapsible Sections & Deduplicated Alerts**: Per-section fold memory and persistent single-fire tray notifications.
+- **❤️ Wishlist Hub (Dedicated Tab)**: Omnibox unified search-and-add across Prime sets/parts, Mods, Relics, Baro/Circuit/Coda/Tenet rotations, and Resources; top **Actionable Now** strip aggregates live Baro stock, active Circuit picks, and met market target prices, synced with Void Relic overlay missing-part highlights.
+- **🏺 Relics 6-State Engine (Dedicated Tab)**: Powered by live `browse.wf` + DE `worldState.php` with automatic **Active / Prime Resurgence / Baro / Railjack / Tau Permanent / Vaulted** classification, Ducat icon & 7-day sold Platinum average columns, accurate Requiem Eterna & Requiem I–IV sources, and 1-click Radshare chat copy.
+- **📖 Codex (Dedicated Tab + Hot Reload)**: 4 subviews — **Resources (74)**, **Mod Drops**, **Standard Warframes**, and **Standard Weapons** — featuring full per-part drop sources, localized enemy/node names, and 1-click **`🔄 Update Data`** zero-restart hot reload.
 
 ### 4. Interactive Local Build Optimizer (with WFSim Export)
 - **Instant Anti-Dilution Modding**: Recommends 7 Mods + Weapon Arcane around your scanned Riven in milliseconds, with live slot swapping, Exilus / TennoKai 9th-slot editing, and real-time stat recalculation.
@@ -92,8 +101,8 @@ Integrated directly in the Control Panel (all network calls run in background th
 
 ### 5. Clean Control Panel UI & Global Customization
 - **De-Boxed, Responsive Control Panel**: Compact single-row status header with instant mode switching & overlay preview; **Common Toolbox** and **Core Toggles** sit upfront while **Custom Hotkeys** (with a live summary line) and **Advanced Settings & Appearance** collapse cleanly by default. Pure PyQt6 responsive wrapping layouts, concentric radii, 3-tier dynamic text contrast, and 3-state hover/pressed/disabled feedback ensure zero text or button overlap even at minimum window width (`600px`).
-- **Unified Global Font Scaling (`10px – 24px`)**: Scales **the entire application** — all overlays, all 6 Control Panel tabs, dialogs, and menus — while blocking accidental mouse-wheel changes on sliders, spinboxes, and dropdowns.
-- **7 Draggable Top-Level Tabs & Compact Pill Sub-Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / Market Price / Resources / User Manual** and all 6 Worldstate capsule sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
+- **Unified Global Font Scaling (`10px – 24px`)**: Scales **the entire application** — all overlays, all 8 Control Panel tabs, dialogs, and menus — while blocking accidental mouse-wheel changes on sliders, spinboxes, and dropdowns.
+- **8 Draggable Top-Level Tabs & Compact Pill Sub-Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / Market Price / Codex / Wishlist / Relics** (with **User Manual** accessible via the top-bar **`?`** button) and all 6 Worldstate capsule sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
 - **Independent Overlay Drag, Resize & Preview**: Freely position and resize each overlay window with 16px magnetic edge & sibling snapping.
 - **6 Curated Themes + 4 Custom Color Slots**, **Auto-Standby on Alt-Tab**, **15 Official UI & OCR Languages**, **`Ctrl+Alt+S` Showcase PNG Export**, and **One-Click Reset to Defaults**.
 

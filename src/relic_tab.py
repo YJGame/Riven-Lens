@@ -1,0 +1,1261 @@
+"""Relic ("💎 遗物") Tab for `RivenControlPanel`.
+
+Features:
+  - Bi-directional real-time fuzzy search (CN/EN): search by Relic name OR by Prime
+    Warframe/Weapon/Part name (active/obtainable on top, vaulted collapsible at bottom).
+  - Dynamic 6-state status badges (`Active`, `Resurgence`, `Tau Prime Legends`,
+    `Railjack`, `Baro Exclusive`, `Vaulted`) powered by `src/relic_data.py`.
+  - Clickable Fissure Wiki Text Icons (`ItemImagePreviewPopup`), 6-drop breakdown with
+    Intact/Radiant/4-player odds, Ducats, Plat avg (no redundant `p`), Ducat/Plat ratio,
+    EV comparison, and 1-click CN/EN Radshare recruitment copy.
+  - Fastest-farm node ranking with Disruption B/C control badge, Varzia Aya farming tips,
+    and live Void Fissure highlight (`🔥 当前有裂缝（可边刷边开）`).
+  - Wishlist intersection filter highlighting multi-hit relics (`≥ 2` missing parts)
+    and `focus_relic(relic_name)` API for direct cross-tab jumps from Wishlist.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from src.data_updater import HotDataManager, format_last_updated_tooltip
+from src.icon_manager import IconManager
+from src.ocr_worker import QThreadRetainer
+from src.relic_data import (
+    RARITY_COLORS,
+    RARITY_ZH,
+    RELIC_TIER_ZH,
+    RelicDrop,
+    RelicFarmSource,
+    RelicRecord,
+    RelicRepository,
+    format_radshare_chat,
+)
+from src.settings_manager import (
+    DEFAULT_OVERLAY_FONT_PX,
+    DEFAULT_THEME_PRESET,
+    clamp_overlay_font_size,
+    resolve_theme_colors,
+    scale_ui_font_px,
+)
+from src.wishlist_store import WishlistStore, normalize_match_key
+
+_PAGE_BATCH_SIZE = 50
+
+
+def _is_zh(lang: str) -> bool:
+    return lang in ("zh_CN", "zh_TW")
+
+
+def _t(lang: str, zh: str, en: str) -> str:
+    return zh if _is_zh(lang) else en
+
+
+def _blend_hex(c1_hex: str, c2_hex: str, ratio: float) -> str:
+    a = QColor(c1_hex)
+    b = QColor(c2_hex)
+    r = max(0, min(255, int(round(a.red() * (1.0 - ratio) + b.red() * ratio))))
+    g = max(0, min(255, int(round(a.green() * (1.0 - ratio) + b.green() * ratio))))
+    bl = max(0, min(255, int(round(a.blue() * (1.0 - ratio) + b.blue() * ratio))))
+    return f"#{r:02X}{g:02X}{bl:02X}"
+
+
+def _rgba_str(c_hex: str, alpha: float) -> str:
+    c = QColor(c_hex)
+    a = max(0, min(255, int(round(alpha * 255))))
+    return f"rgba({c.red()}, {c.green()}, {c.blue()}, {a})"
+
+
+def _contrast_text_hex(bg_hex: str) -> str:
+    c = QColor(bg_hex)
+    lum = (0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()) / 255.0
+    return "#10141C" if lum >= 0.56 else "#F6F8FC"
+
+
+def _clear_layout(layout: Any) -> None:
+    while layout.count():
+        item = layout.takeAt(0)
+        w = item.widget()
+        if w is not None:
+            w.hide()
+            w.setParent(None)
+            w.deleteLater()
+        elif item.layout() is not None:
+            _clear_layout(item.layout())
+
+
+def _format_expiry_remaining(iso_str: str, lang: str) -> str:
+    if not iso_str:
+        return ""
+    try:
+        dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        secs = int((dt - datetime.now(tz=timezone.utc)).total_seconds())
+        if secs <= 0:
+            return ""
+        days, rem = divmod(secs, 86400)
+        hours, rem = divmod(rem, 3600)
+        mins = rem // 60
+        if days > 0:
+            return f"{days}天 {hours}时" if _is_zh(lang) else f"{days}d {hours}h"
+        return f"{hours}时 {mins}分" if _is_zh(lang) else f"{hours}h {mins}m"
+    except Exception:
+        return ""
+
+
+class _RelicFetchWorker(QThread):
+    """Background worker refreshing the Relic catalog without blocking the UI thread."""
+
+    finished_ok = pyqtSignal(int)
+    failed = pyqtSignal(str)
+    progress = pyqtSignal(str)
+
+    def __init__(self, repo: RelicRepository, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._repo = repo
+
+    def run(self) -> None:
+        try:
+            recs = self._repo.refresh_from_network(progress_cb=lambda msg: self.progress.emit(msg))
+            self.finished_ok.emit(len(recs))
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
+class RelicTabWidget(QWidget):
+    """Top-level Relic Explorer & Farm Ranker tab (`💎 遗物`)."""
+
+    catalog_updated = pyqtSignal()
+
+    def __init__(
+        self,
+        *,
+        repo: Optional[RelicRepository] = None,
+        store: Optional[WishlistStore] = None,
+        initial_lang: str = "zh_CN",
+        theme_colors: Optional[Dict[str, str]] = None,
+        font_px: int = DEFAULT_OVERLAY_FONT_PX,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._repo = repo or RelicRepository.instance()
+        self._store = store or WishlistStore.instance()
+        self._lang = str(initial_lang or "zh_CN")
+        self._theme_colors = dict(theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+        self._font_px = clamp_overlay_font_size(font_px)
+
+        self._status_filter: str = "all"
+        self._tier_filter: str = "all"
+        self._wishlist_only: bool = False
+        self._expanded_slugs: Set[str] = set()
+        self._vaulted_expanded: bool = False
+        self._display_limit: int = _PAGE_BATCH_SIZE
+        self._rendered_cards: List[Dict[str, Any]] = []
+
+        self._retainer = QThreadRetainer()
+        self._fetch_worker: Optional[_RelicFetchWorker] = None
+        self._auto_loaded_once: bool = False
+
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(120)
+        self._search_timer.timeout.connect(self._reset_and_render)
+
+        self._build_ui()
+        self._apply_styles()
+
+        self._store.wishlist_changed.connect(self._on_wishlist_changed_lazy)
+        # Load local cache immediately if available (zero network); render lazily on first activation/show
+        self._repo.load_cache()
+        self._rendered_once: bool = False
+
+    def _fpx(self, base: int) -> int:
+        return scale_ui_font_px(base, self._font_px)
+
+    def _build_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(6, 6, 6, 6)
+        root.setSpacing(6)
+
+        # 1. Top Control Card (Fixed / Maximum vertical policy)
+        self._top_card = QFrame(self)
+        self._top_card.setObjectName("RelicTopCard")
+        self._top_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        top_lay = QVBoxLayout(self._top_card)
+        top_lay.setContentsMargins(10, 8, 10, 8)
+        top_lay.setSpacing(6)
+
+        # Search + Wishlist Intersection + Refresh Row
+        r1 = QHBoxLayout()
+        r1.setSpacing(6)
+        self._inp_search = QLineEdit(self._top_card)
+        self._inp_search.setObjectName("RelicSearchInput")
+        self._inp_search.setClearButtonEnabled(True)
+        self._inp_search.textChanged.connect(lambda _t: self._search_timer.start())
+        r1.addWidget(self._inp_search, stretch=1)
+
+        self._btn_wl_only = QPushButton(self._top_card)
+        self._btn_wl_only.setObjectName("RelicToggleBtn")
+        self._btn_wl_only.setCheckable(True)
+        self._btn_wl_only.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_wl_only.toggled.connect(self._on_toggle_wishlist_only)
+        r1.addWidget(self._btn_wl_only)
+
+        self._btn_refresh = QPushButton(self._top_card)
+        self._btn_refresh.setObjectName("RelicSmallBtn")
+        self._btn_refresh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_refresh.clicked.connect(self._on_hot_update_clicked)
+        r1.addWidget(self._btn_refresh)
+        top_lay.addLayout(r1)
+
+        self._hot_mgr = HotDataManager.instance()
+        self._hot_reset_timer = QTimer(self)
+        self._hot_reset_timer.setSingleShot(True)
+        self._hot_reset_timer.timeout.connect(self._reset_hot_update_btn)
+        self._hot_mgr.hot_update_state_changed.connect(self._on_hot_update_state_changed)
+        self._hot_mgr.hot_update_finished.connect(self._on_hot_update_finished)
+        self._hot_mgr.data_hot_reloaded.connect(self._on_data_hot_reloaded)
+
+        # Status Filter Chips
+        r_status = QHBoxLayout()
+        r_status.setSpacing(4)
+        self._status_btns: Dict[str, QPushButton] = {}
+        for key in ("all", "active", "resurgence", "tau_legends", "railjack", "baro", "vaulted"):
+            btn = QPushButton(self._top_card)
+            btn.setObjectName("RelicChipBtn")
+            btn.setCheckable(True)
+            btn.setChecked(key == "all")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _c=False, k=key: self._set_status_filter(k))
+            r_status.addWidget(btn)
+            self._status_btns[key] = btn
+        r_status.addStretch(1)
+        top_lay.addLayout(r_status)
+
+        # Tier Filter Chips + Status Label
+        r_tier = QHBoxLayout()
+        r_tier.setSpacing(4)
+        self._tier_btns: Dict[str, QPushButton] = {}
+        for key in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Vanguard"):
+            btn = QPushButton(self._top_card)
+            btn.setObjectName("RelicChipBtn")
+            btn.setCheckable(True)
+            btn.setChecked(key == "all")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _c=False, k=key: self._set_tier_filter(k))
+            r_tier.addWidget(btn)
+            self._tier_btns[key] = btn
+        r_tier.addStretch(1)
+        self._lbl_status = QLabel("", self._top_card)
+        self._lbl_status.setObjectName("RelicMeta")
+        r_tier.addWidget(self._lbl_status)
+        top_lay.addLayout(r_tier)
+
+        root.addWidget(self._top_card)
+
+        # 2. Main Scrollable Relic List
+        self._scroll = QScrollArea(self)
+        self._scroll.setObjectName("RelicScroll")
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        self._list_container = QWidget(self._scroll)
+        self._list_container.setObjectName("RelicListContainer")
+        self._list_lay = QVBoxLayout(self._list_container)
+        self._list_lay.setContentsMargins(0, 0, 4, 8)
+        self._list_lay.setSpacing(6)
+        self._list_lay.addStretch(1)
+        self._scroll.setWidget(self._list_container)
+        root.addWidget(self._scroll, stretch=1)
+
+        self._retranslate_static()
+
+    def _retranslate_static(self) -> None:
+        lang = self._lang
+        self._inp_search.setPlaceholderText(
+            _t(
+                lang,
+                "双向模糊搜索：遗物名（如 后纪 K1 / Axi K1）或 Prime 战甲/武器/部件...",
+                "Search Relic (e.g. Axi K1) or Prime Warframe / Weapon / Part...",
+            )
+        )
+        self._btn_wl_only.setText(_t(lang, "★ 愿望单交集", "★ Wishlist Hits"))
+        self._reset_hot_update_btn()
+
+        status_labels = {
+            "all": _t(lang, "全部", "All"),
+            "active": _t(lang, "常规在池", "Active"),
+            "resurgence": _t(lang, "Prime 重生", "Resurgence"),
+            "tau_legends": _t(lang, "Tau 永久", "Tau Legends"),
+            "railjack": _t(lang, "九重天", "Railjack"),
+            "baro": _t(lang, "奸商", "Baro"),
+            "vaulted": _t(lang, "已入库", "Vaulted"),
+        }
+        for k, txt in status_labels.items():
+            if k in self._status_btns:
+                self._status_btns[k].setText(txt)
+
+        tier_labels = {
+            "all": _t(lang, "全纪元", "All Tiers"),
+            "Lith": _t(lang, "古纪", "Lith"),
+            "Meso": _t(lang, "前纪", "Meso"),
+            "Neo": _t(lang, "中纪", "Neo"),
+            "Axi": _t(lang, "后纪", "Axi"),
+            "Requiem": _t(lang, "安魂", "Requiem"),
+            "Vanguard": _t(lang, "先锋", "Vanguard"),
+        }
+        for k, txt in tier_labels.items():
+            if k in self._tier_btns:
+                self._tier_btns[k].setText(txt)
+
+    def _apply_styles(self) -> None:
+        bg = self._theme_colors["bg"]
+        border = self._theme_colors["border"]
+        accent = self._theme_colors["accent"]
+        text = self._theme_colors["text"]
+        card_bg = _blend_hex(bg, "#FFFFFF", 0.05)
+        card_hover = _blend_hex(bg, "#FFFFFF", 0.09)
+        sub_text = _blend_hex(text, bg, 0.35)
+        f11 = self._fpx(11)
+        f12 = self._fpx(12)
+        f13 = self._fpx(13)
+
+        self.setStyleSheet(
+            f"""
+            QWidget#RelicListContainer {{ background: transparent; }}
+            QScrollArea#RelicScroll {{ background: transparent; border: none; }}
+            QFrame#RelicTopCard {{
+                background-color: {card_bg};
+                border: 1px solid {_rgba_str(border, 0.40)};
+                border-radius: 8px;
+            }}
+            QFrame#RelicCard {{
+                background-color: {card_bg};
+                border: 1px solid {_rgba_str(border, 0.35)};
+                border-radius: 8px;
+            }}
+            QFrame#RelicCard:hover {{
+                background-color: {card_hover};
+                border-color: {_rgba_str(accent, 0.65)};
+            }}
+            QFrame#RelicDetailPanel {{
+                background-color: {_blend_hex(bg, '#000000', 0.22)};
+                border-top: 1px solid {_rgba_str(border, 0.30)};
+                border-bottom-left-radius: 7px;
+                border-bottom-right-radius: 7px;
+            }}
+            QLineEdit#RelicSearchInput {{
+                background-color: {_blend_hex(bg, '#000000', 0.25)};
+                color: {text}; border: 1px solid {_rgba_str(border, 0.45)};
+                border-radius: 6px; padding: 5px 9px; font-size: {f12}px;
+            }}
+            QPushButton#RelicToggleBtn, QPushButton#RelicSmallBtn {{
+                background-color: {_rgba_str(border, 0.14)};
+                color: {text}; border: 1px solid {_rgba_str(border, 0.45)};
+                border-radius: 5px; padding: 4px 9px; font-size: {f11}px;
+            }}
+            QPushButton#RelicToggleBtn:checked {{
+                background-color: rgba(245, 197, 66, 0.22);
+                border-color: #F5C542; color: #F5C542; font-weight: bold;
+            }}
+            QPushButton#RelicSmallBtn:hover {{
+                border-color: {accent}; background-color: {_rgba_str(accent, 0.20)};
+            }}
+            QPushButton#RelicChipBtn {{
+                background-color: transparent; color: {sub_text};
+                border: 1px solid {_rgba_str(border, 0.35)};
+                border-radius: 12px; padding: 2px 8px; font-size: {f11}px;
+            }}
+            QPushButton#RelicChipBtn:checked {{
+                background-color: {_rgba_str(accent, 0.22)};
+                color: {accent}; border-color: {accent}; font-weight: bold;
+            }}
+            QLabel#RelicTitle {{
+                color: {text}; font-size: {f13}px; font-weight: bold; background: transparent;
+            }}
+            QLabel#RelicMeta {{
+                color: {sub_text}; font-size: {f11}px; background: transparent;
+            }}
+            QLabel#RelicSubHeader {{
+                color: {accent}; font-size: {f12}px; font-weight: bold; background: transparent;
+            }}
+            """
+        )
+
+    # ------------------------------------------------------------------
+    # Lifecycle, Theme, Language & External Integration APIs
+    # ------------------------------------------------------------------
+
+    def _on_wishlist_changed_lazy(self) -> None:
+        if not self._rendered_once:
+            return
+        if self._wishlist_only:
+            self.refresh_view(preserve_scroll=True)
+        else:
+            self._update_wishlist_states_in_place()
+
+    def _restore_scroll_value(self, saved_scroll: int) -> None:
+        def _apply(v: int = saved_scroll) -> None:
+            try:
+                sb = self._scroll.verticalScrollBar()
+                sb.setValue(min(max(0, v), sb.maximum()))
+            except RuntimeError:
+                pass
+
+        QTimer.singleShot(0, _apply)
+
+    @staticmethod
+    def _apply_heart_btn_style(btn: QPushButton, tracked: bool, *, bold: bool = False) -> None:
+        btn.setText("♥" if tracked else "♡")
+        if tracked:
+            weight = " font-weight: bold;" if bold else ""
+            btn.setStyleSheet(f"QPushButton {{ padding: 0px; color: #FB7185; border-color: #FB7185;{weight} }}")
+        else:
+            btn.setStyleSheet("QPushButton { padding: 0px; }")
+
+    def _apply_relic_wl_badge(
+        self,
+        card: QFrame,
+        wl_badge: QLabel,
+        wl_hits: List[RelicDrop],
+    ) -> None:
+        lang = self._lang
+        if len(wl_hits) >= 2:
+            card.setStyleSheet(
+                "QFrame#RelicCard { border: 1.5px solid #FFD700; background-color: rgba(255, 215, 0, 0.08); border-radius: 8px; }"
+            )
+            wl_badge.setText(_t(lang, f"★ 愿望单交集 ×{len(wl_hits)}", f"★ Wishlist ×{len(wl_hits)}"))
+            wl_badge.setStyleSheet(
+                f"QLabel {{ background-color: {_rgba_str('#FFD700', 0.18)}; "
+                f"color: #FFD700; border: 1px solid {_rgba_str('#FFD700', 0.55)}; "
+                f"border-radius: 4px; padding: 1px 6px; font-size: {self._fpx(10)}px; font-weight: bold; }}"
+            )
+            wl_badge.setVisible(True)
+        elif len(wl_hits) == 1:
+            card.setStyleSheet("")
+            wl_badge.setText(_t(lang, "★ 含缺件", "★ Needed"))
+            wl_badge.setStyleSheet(
+                f"QLabel {{ background-color: {_rgba_str('#F5C542', 0.18)}; "
+                f"color: #F5C542; border: 1px solid {_rgba_str('#F5C542', 0.55)}; "
+                f"border-radius: 4px; padding: 1px 6px; font-size: {self._fpx(10)}px; font-weight: bold; }}"
+            )
+            wl_badge.setVisible(True)
+        else:
+            card.setStyleSheet("")
+            wl_badge.setVisible(False)
+
+    @staticmethod
+    def _apply_drop_missing_style(row_frame: QFrame, missing_badge: QLabel, is_missing: bool) -> None:
+        if is_missing:
+            row_frame.setStyleSheet(
+                "QFrame { background-color: rgba(255, 215, 0, 0.12); border: 1px solid rgba(255, 215, 0, 0.55); border-radius: 5px; }"
+            )
+            missing_badge.setVisible(True)
+        else:
+            row_frame.setStyleSheet("QFrame { background: transparent; border: none; }")
+            missing_badge.setVisible(False)
+
+    def _update_wishlist_states_in_place(self) -> None:
+        """Update ♡/♥ buttons, missing-part highlights, and wishlist badges in-place without rebuilding."""
+        saved_scroll = self._scroll.verticalScrollBar().value()
+        missing_keys = self._collect_missing_wishlist_part_keys()
+        for meta in list(self._rendered_cards):
+            rec: RelicRecord = meta["rec"]
+            card: QFrame = meta["card"]
+            btn_wl: QPushButton = meta["btn_wl"]
+            wl_badge: QLabel = meta["wl_badge"]
+            try:
+                in_wl = self._store.find_item(item_type="relic", slug=rec.slug, name_en=rec.name_en) is not None
+                self._apply_heart_btn_style(btn_wl, in_wl, bold=True)
+
+                wl_hits = self._repo.count_wishlist_missing_hits(rec, missing_keys) if missing_keys else []
+                self._apply_relic_wl_badge(card, wl_badge, wl_hits)
+
+                for dm in meta.get("drop_rows") or []:
+                    d: RelicDrop = dm["drop"]
+                    is_wl_missing = bool(
+                        missing_keys
+                        and (
+                            (d.slug and d.slug.lower() in missing_keys)
+                            or (normalize_match_key(d.item_name_en) in missing_keys)
+                            or (d.item_name_zh and normalize_match_key(d.item_name_zh) in missing_keys)
+                        )
+                    )
+                    self._apply_drop_missing_style(dm["row_frame"], dm["missing_badge"], is_wl_missing)
+                    b_heart: Optional[QPushButton] = dm.get("btn_heart")
+                    if b_heart is not None:
+                        d_tracked = (
+                            self._store.find_item(
+                                item_type="market_item",
+                                slug=d.slug,
+                                name_en=d.item_name_en,
+                            )
+                            is not None
+                        )
+                        self._apply_heart_btn_style(b_heart, d_tracked, bold=False)
+            except RuntimeError:
+                continue
+        self._restore_scroll_value(saved_scroll)
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802
+        super().showEvent(event)
+        if not self._rendered_once:
+            self.refresh_view()
+
+    def hideEvent(self, event: Any) -> None:  # noqa: N802
+        IconManager.instance().hide_preview()
+        super().hideEvent(event)
+
+    def activate_tab(self) -> None:
+        if not self._rendered_once:
+            self.refresh_view()
+        if not self._auto_loaded_once:
+            self._auto_loaded_once = True
+            if self._repo.is_cache_stale():
+                self.start_background_refresh()
+
+    def shutdown(self) -> None:
+        if self._search_timer.isActive():
+            self._search_timer.stop()
+        if self._hot_reset_timer.isActive():
+            self._hot_reset_timer.stop()
+        for sig, slot in (
+            (self._store.wishlist_changed, self._on_wishlist_changed_lazy),
+            (self._hot_mgr.hot_update_state_changed, self._on_hot_update_state_changed),
+            (self._hot_mgr.hot_update_finished, self._on_hot_update_finished),
+            (self._hot_mgr.data_hot_reloaded, self._on_data_hot_reloaded),
+        ):
+            try:
+                sig.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+        self._retainer.wait_all(timeout_ms=1500)
+
+    def _on_hot_update_clicked(self) -> None:
+        self._hot_mgr.start_hot_update(["relics", "market"])
+
+    def _on_hot_update_state_changed(self, running: bool, _modules: list) -> None:
+        if running:
+            self._hot_reset_timer.stop()
+            self._btn_refresh.setEnabled(False)
+            self._btn_refresh.setText(_t(self._lang, "⏳ 更新中...", "⏳ Updating..."))
+        else:
+            self._btn_refresh.setEnabled(True)
+            self._refresh_hot_update_tooltip()
+
+    def _on_hot_update_finished(self, res: dict) -> None:
+        status = str(res.get("status") or "")
+        self._btn_refresh.setEnabled(True)
+        self._refresh_hot_update_tooltip()
+        if status in ("ok", "partial"):
+            self._btn_refresh.setText(_t(self._lang, "✓ 已更新", "✓ Updated"))
+            self._hot_reset_timer.start(2500)
+        elif status == "failed":
+            self._btn_refresh.setText(_t(self._lang, "⚠ 更新失败", "⚠ Failed"))
+            self._hot_reset_timer.start(3000)
+
+    def _on_data_hot_reloaded(self, updated_modules: list) -> None:
+        mods_set = {str(m).lower() for m in (updated_modules or [])}
+        if "relics" in mods_set or "market" in mods_set:
+            self._repo.reload()
+            self.refresh_view(preserve_scroll=True)
+            self.catalog_updated.emit()
+        self._refresh_hot_update_tooltip()
+
+    def _reset_hot_update_btn(self) -> None:
+        if not self._hot_mgr.is_updating():
+            self._btn_refresh.setText(_t(self._lang, "🔄 更新数据", "🔄 Update Data"))
+            self._refresh_hot_update_tooltip()
+
+    def _refresh_hot_update_tooltip(self) -> None:
+        self._btn_refresh.setToolTip(
+            format_last_updated_tooltip(("relics", "market"), lang=self._lang)
+        )
+
+    def set_language(self, lang: str) -> None:
+        self._lang = str(lang or "zh_CN")
+        self._retranslate_static()
+        self.refresh_view()
+
+    def set_theme_colors(self, colors: Dict[str, str]) -> None:
+        self._theme_colors = dict(colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+        self._apply_styles()
+        self.refresh_view()
+
+    def set_font_size(self, px: int) -> None:
+        self._font_px = clamp_overlay_font_size(px)
+        self._apply_styles()
+        self.refresh_view()
+
+    def set_worldstate_snapshot(self, snapshot: Any) -> None:
+        self._repo.apply_worldstate_overlay(snapshot)
+        self.refresh_view()
+        self.catalog_updated.emit()
+
+    def start_background_refresh(self) -> None:
+        if QThreadRetainer.is_running(self._fetch_worker):
+            return
+        self._btn_refresh.setEnabled(False)
+        self._lbl_status.setText(_t(self._lang, "正在同步遗物数据库...", "Syncing relic database..."))
+        w = _RelicFetchWorker(self._repo, parent=None)
+        self._fetch_worker = w
+        self._retainer.track(w, on_finished=lambda: setattr(self, "_fetch_worker", None))
+        w.progress.connect(self._on_fetch_progress)
+        w.finished_ok.connect(self._on_fetch_ok)
+        w.failed.connect(self._on_fetch_failed)
+        w.start()
+
+    def _on_fetch_progress(self, msg: str) -> None:
+        try:
+            self._lbl_status.setText(msg)
+        except RuntimeError:
+            pass
+
+    def _on_fetch_ok(self, count: int) -> None:
+        self._fetch_worker = None
+        self._btn_refresh.setEnabled(True)
+        self._lbl_status.setText(
+            _t(self._lang, f"已同步 {count} 颗遗物", f"Synced {count} relics")
+        )
+        self.refresh_view()
+        self.catalog_updated.emit()
+
+    def _on_fetch_failed(self, err: str) -> None:
+        self._fetch_worker = None
+        self._btn_refresh.setEnabled(True)
+        self._lbl_status.setText(
+            _t(self._lang, f"同步失败（使用本地缓存）: {err[:40]}", f"Sync failed (using cache): {err[:40]}")
+        )
+
+    def focus_relic(self, relic_name: str) -> bool:
+        """Locate, expand, and scroll to a specific relic (called by cross-tab jumps from Wishlist)."""
+        rec = self._repo.get_relic(relic_name)
+        target_query = rec.display_name(self._lang) if rec is not None else str(relic_name or "").strip()
+        if not target_query:
+            return False
+
+        # Clear restrictive filters so the target relic is guaranteed visible
+        self._status_filter = "all"
+        self._tier_filter = "all"
+        self._wishlist_only = False
+        self._vaulted_expanded = True
+        for k, btn in self._status_btns.items():
+            btn.setChecked(k == "all")
+        for k, btn in self._tier_btns.items():
+            btn.setChecked(k == "all")
+        self._btn_wl_only.blockSignals(True)
+        self._btn_wl_only.setChecked(False)
+        self._btn_wl_only.blockSignals(False)
+
+        if rec is not None:
+            self._expanded_slugs.add(rec.slug)
+
+        self._inp_search.blockSignals(True)
+        self._inp_search.setText(target_query)
+        self._inp_search.blockSignals(False)
+        self._display_limit = _PAGE_BATCH_SIZE
+        self.refresh_view(preserve_scroll=False)
+        self._scroll.verticalScrollBar().setValue(0)
+        return rec is not None
+
+    # ------------------------------------------------------------------
+    # Filter & Rendering Logic
+    # ------------------------------------------------------------------
+
+    def _set_status_filter(self, key: str) -> None:
+        self._status_filter = key
+        for k, btn in self._status_btns.items():
+            btn.setChecked(k == key)
+        self._reset_and_render()
+
+    def _set_tier_filter(self, key: str) -> None:
+        self._tier_filter = key
+        for k, btn in self._tier_btns.items():
+            btn.setChecked(k == key)
+        self._reset_and_render()
+
+    def _on_toggle_wishlist_only(self, checked: bool) -> None:
+        self._wishlist_only = bool(checked)
+        self._reset_and_render()
+
+    def _reset_and_render(self) -> None:
+        self._display_limit = _PAGE_BATCH_SIZE
+        self.refresh_view(preserve_scroll=False)
+        self._scroll.verticalScrollBar().setValue(0)
+
+    def _collect_missing_wishlist_part_keys(self) -> Set[str]:
+        keys: Set[str] = set()
+        for it in self._store.list_items(include_archived=False):
+            if it.item_type == "prime_set":
+                for p in it.parts:
+                    if not p.owned:
+                        if p.slug:
+                            keys.add(p.slug.lower())
+                        if p.name_en:
+                            keys.add(normalize_match_key(p.name_en))
+                        if p.name_zh:
+                            keys.add(normalize_match_key(p.name_zh))
+            elif it.item_type == "market_item" and "prime" in (it.name_en + " " + it.slug).lower():
+                if it.slug:
+                    keys.add(it.slug.lower())
+                if it.name_en:
+                    keys.add(normalize_match_key(it.name_en))
+                if it.name_zh:
+                    keys.add(normalize_match_key(it.name_zh))
+        return keys
+
+    def _make_badge(self, text: str, color_hex: str, parent: Optional[QWidget] = None) -> QLabel:
+        lbl = QLabel(text, parent)
+        lbl.setStyleSheet(
+            f"QLabel {{ background-color: {_rgba_str(color_hex, 0.18)}; "
+            f"color: {color_hex}; border: 1px solid {_rgba_str(color_hex, 0.55)}; "
+            f"border-radius: 4px; padding: 1px 6px; font-size: {self._fpx(10)}px; font-weight: bold; }}"
+        )
+        lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        return lbl
+
+    def refresh_view(self, *, preserve_scroll: bool = True) -> None:
+        self._rendered_once = True
+        saved_scroll = self._scroll.verticalScrollBar().value() if hasattr(self, "_scroll") else 0
+        lang = self._lang
+        q = self._inp_search.text().strip()
+        all_matches = self._repo.search_relics(
+            q,
+            status_filter=self._status_filter,
+            tier_filter=self._tier_filter,
+        )
+        missing_keys = self._collect_missing_wishlist_part_keys()
+
+        scored: List[Tuple[RelicRecord, List[RelicDrop]]] = []
+        for r in all_matches:
+            wl_hits = self._repo.count_wishlist_missing_hits(r, missing_keys) if missing_keys else []
+            if self._wishlist_only and not wl_hits:
+                continue
+            scored.append((r, wl_hits))
+
+        if self._wishlist_only:
+            scored.sort(key=lambda pair: (-len(pair[1]), pair[0].status_priority(), -pair[0].ev_radiant_plat))
+
+        total_count = len(self._repo.list_relics())
+        if total_count > 0:
+            src_name, fetched_ts = self._repo.get_sync_metadata()
+            ts_str = (
+                datetime.fromtimestamp(fetched_ts).strftime("%H:%M")
+                if fetched_ts > 0
+                else "--:--"
+            )
+            self._lbl_status.setText(
+                _t(
+                    lang,
+                    f"匹配 {len(scored)}/{total_count} · 源: {src_name} ({ts_str})",
+                    f"{len(scored)}/{total_count} · {src_name} ({ts_str})",
+                )
+            )
+
+        self._list_container.setUpdatesEnabled(False)
+        try:
+            self._rendered_cards.clear()
+            _clear_layout(self._list_lay)
+
+            if not scored:
+                msg = (
+                    _t(
+                        lang,
+                        "遗物库尚未加载，请点击右上角「🔄 刷新」同步官方数据。",
+                        "Relic catalog not loaded yet. Click '🔄 Refresh' above to sync.",
+                    )
+                    if total_count == 0
+                    else _t(lang, "没有匹配的遗物或 Prime 掉落物。", "No matching relics or Prime drops.")
+                )
+                empty = QLabel(msg, self._list_container)
+                empty.setObjectName("RelicMeta")
+                empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                empty.setWordWrap(True)
+                self._list_lay.addStretch(1)
+                self._list_lay.addWidget(empty)
+                self._list_lay.addStretch(1)
+                return
+
+            # When filtering "all" statuses with a search query (e.g. searching a Prime part),
+            # place obtainable relics on top and collapse vaulted relics at the bottom unless expanded.
+            separate_vaulted = (self._status_filter == "all") and bool(q)
+            if separate_vaulted:
+                obtainable = [(r, h) for r, h in scored if r.status != "vaulted"]
+                vaulted = [(r, h) for r, h in scored if r.status == "vaulted"]
+                for r, hits in obtainable[: self._display_limit]:
+                    self._list_lay.addWidget(self._build_relic_card(r, hits, missing_keys))
+                if vaulted:
+                    toggle_txt = (
+                        _t(lang, f"▼ 收起已入库遗物 ({len(vaulted)})", f"▼ Hide Vaulted Relics ({len(vaulted)})")
+                        if self._vaulted_expanded
+                        else _t(lang, f"▶ 展开已入库遗物 ({len(vaulted)})", f"▶ Show Vaulted Relics ({len(vaulted)})")
+                    )
+                    btn_v = QPushButton(toggle_txt, self._list_container)
+                    btn_v.setObjectName("RelicSmallBtn")
+                    btn_v.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_v.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_v.clicked.connect(self._toggle_vaulted_group)
+                    self._list_lay.addWidget(btn_v)
+                    if self._vaulted_expanded:
+                        for r, hits in vaulted[: self._display_limit]:
+                            self._list_lay.addWidget(self._build_relic_card(r, hits, missing_keys))
+                has_more_sep = (len(obtainable) > self._display_limit) or (
+                    self._vaulted_expanded and len(vaulted) > self._display_limit
+                )
+                if has_more_sep:
+                    btn_more = QPushButton(
+                        _t(lang, "加载更多遗物", "Load more relics"),
+                        self._list_container,
+                    )
+                    btn_more.setObjectName("RelicSmallBtn")
+                    btn_more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_more.clicked.connect(self._load_more)
+                    self._list_lay.addWidget(btn_more)
+            else:
+                shown = scored[: self._display_limit]
+                for r, hits in shown:
+                    self._list_lay.addWidget(self._build_relic_card(r, hits, missing_keys))
+                if len(scored) > self._display_limit:
+                    rem = len(scored) - self._display_limit
+                    btn_more = QPushButton(
+                        _t(lang, f"加载更多（还有 {rem} 颗遗物）", f"Load more ({rem} remaining)"),
+                        self._list_container,
+                    )
+                    btn_more.setObjectName("RelicSmallBtn")
+                    btn_more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_more.clicked.connect(self._load_more)
+                    self._list_lay.addWidget(btn_more)
+
+            self._list_lay.addStretch(1)
+        finally:
+            self._list_container.setUpdatesEnabled(True)
+        if preserve_scroll:
+            self._restore_scroll_value(saved_scroll)
+
+    def _toggle_vaulted_group(self) -> None:
+        self._vaulted_expanded = not self._vaulted_expanded
+        self.refresh_view()
+
+    def _load_more(self) -> None:
+        self._display_limit += _PAGE_BATCH_SIZE
+        self.refresh_view()
+
+    def _toggle_relic_expand(self, slug: str) -> None:
+        if slug in self._expanded_slugs:
+            self._expanded_slugs.remove(slug)
+        else:
+            self._expanded_slugs.add(slug)
+        self.refresh_view()
+
+    def _toggle_relic_wishlist(self, rec: RelicRecord) -> None:
+        existing = self._store.find_item(item_type="relic", slug=rec.slug, name_en=rec.name_en)
+        if existing is not None:
+            self._store.remove_item(existing.id)
+        else:
+            self._store.add_relic(
+                rec.name_en,
+                rec.name_zh,
+                slug=rec.slug,
+                relic_era=rec.tier.lower(),
+            )
+
+    def _toggle_drop_wishlist(self, drop: RelicDrop) -> None:
+        existing = self._store.find_item(item_type="market_item", slug=drop.slug, name_en=drop.item_name_en)
+        if existing is not None:
+            self._store.remove_item(existing.id)
+        else:
+            self._store.add_market_item(
+                drop.slug,
+                drop.item_name_en,
+                drop.item_name_zh,
+                last_sell_price=int(round(drop.plat_price)) if drop.plat_price else None,
+                thumb_url=drop.thumb,
+                icon_category=drop.icon_category,
+            )
+
+    def _copy_radshare(self, btn: QPushButton, text: str) -> None:
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(text)
+        orig = btn.property("_orig_text")
+        if not orig:
+            orig = btn.text()
+            btn.setProperty("_orig_text", orig)
+        btn.setText(_t(self._lang, "✓ 已复制", "✓ Copied"))
+
+        def _restore() -> None:
+            try:
+                btn.setText(str(orig))
+            except RuntimeError:
+                pass
+
+        QTimer.singleShot(1200, _restore)
+
+    def _build_relic_card(
+        self,
+        rec: RelicRecord,
+        wl_hits: List[RelicDrop],
+        missing_keys: Set[str],
+    ) -> QFrame:
+        lang = self._lang
+        is_exp = rec.slug in self._expanded_slugs
+        card = QFrame(self._list_container)
+        card.setObjectName("RelicCard")
+        outer = QVBoxLayout(card)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        # Header row (clickable to expand/collapse)
+        hdr = QFrame(card)
+        hdr.setCursor(Qt.CursorShape.PointingHandCursor)
+        hdr.setStyleSheet("QFrame { background: transparent; border: none; }")
+        h_lay = QHBoxLayout(hdr)
+        h_lay.setContentsMargins(10, 7, 10, 7)
+        h_lay.setSpacing(7)
+
+        arrow = QLabel("▼" if is_exp else "▶", hdr)
+        arrow.setObjectName("RelicMeta")
+        arrow.setFixedWidth(12)
+        h_lay.addWidget(arrow)
+
+        ic = IconManager.instance().create_clickable_icon(
+            rec.icon_category(),
+            rec.display_name(lang),
+            wiki_name=rec.name_en,
+            en_name=rec.name_en,
+            zh_name=rec.name_zh,
+            size=20,
+            lang=lang,
+            theme_colors=self._theme_colors,
+            parent=hdr,
+        )
+        h_lay.addWidget(ic, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        title_lbl = QLabel(rec.display_name(lang), hdr)
+        title_lbl.setObjectName("RelicTitle")
+        h_lay.addWidget(title_lbl)
+
+        if _is_zh(lang) and rec.name_en:
+            en_lbl = QLabel(rec.name_en, hdr)
+            en_lbl.setObjectName("RelicMeta")
+            h_lay.addWidget(en_lbl)
+
+        st_txt, st_col = rec.status_label(lang)
+        h_lay.addWidget(self._make_badge(st_txt, st_col, parent=hdr))
+
+        wl_badge = self._make_badge("", "#F5C542", parent=hdr)
+        h_lay.addWidget(wl_badge)
+        self._apply_relic_wl_badge(card, wl_badge, wl_hits)
+
+        # Live fissure indicator on collapsed row if any farm source has an active fissure
+        eff_sources = rec.effective_sources()
+        if any(s.fissure_active for s in eff_sources):
+            h_lay.addWidget(self._make_badge(_t(lang, "🔥 有裂缝", "🔥 Fissure"), "#FB923C", parent=hdr))
+
+        h_lay.addStretch(1)
+
+        # EV compact summary (no redundant `p` suffix)
+        if rec.ev_intact_plat > 0 or rec.ev_radiant_plat > 0:
+            gain_s = f"+{rec.ev_gain_per_100_traces:.1f}" if rec.ev_gain_per_100_traces >= 0 else f"{rec.ev_gain_per_100_traces:.1f}"
+            ev_txt = _t(
+                lang,
+                f"完 {rec.ev_intact_plat:.1f} | 光 {rec.ev_radiant_plat:.1f} ({gain_s})",
+                f"Int {rec.ev_intact_plat:.1f} | Rad {rec.ev_radiant_plat:.1f} ({gain_s})",
+            )
+            ev_lbl = QLabel(ev_txt, hdr)
+            ev_lbl.setObjectName("RelicMeta")
+            h_lay.addWidget(ev_lbl)
+
+        in_wl = self._store.find_item(item_type="relic", slug=rec.slug, name_en=rec.name_en) is not None
+        btn_wl = QPushButton(hdr)
+        btn_wl.setObjectName("RelicSmallBtn")
+        btn_wl.setFixedSize(28, 26)
+        btn_wl.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn_wl.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_wl.setToolTip(_t(lang, "加入/移出愿望单", "Toggle Wishlist"))
+        self._apply_heart_btn_style(btn_wl, in_wl, bold=True)
+        btn_wl.clicked.connect(lambda _c=False, r=rec: self._toggle_relic_wishlist(r))
+        h_lay.addWidget(btn_wl)
+
+        def _hdr_mouse_press(ev: Any, slug: str = rec.slug) -> None:
+            if ev.button() == Qt.MouseButton.LeftButton:
+                self._toggle_relic_expand(slug)
+
+        hdr.mousePressEvent = _hdr_mouse_press  # type: ignore[method-assign]
+        outer.addWidget(hdr)
+
+        drop_rows_meta: List[Dict[str, Any]] = []
+        if is_exp:
+            detail_panel, drop_rows_meta = self._build_detail_panel(rec, missing_keys, card)
+            outer.addWidget(detail_panel)
+
+        self._rendered_cards.append(
+            {
+                "rec": rec,
+                "card": card,
+                "btn_wl": btn_wl,
+                "wl_badge": wl_badge,
+                "drop_rows": drop_rows_meta,
+            }
+        )
+
+        return card
+
+    def _build_detail_panel(
+        self,
+        rec: RelicRecord,
+        missing_keys: Set[str],
+        parent: QWidget,
+    ) -> Tuple[QFrame, List[Dict[str, Any]]]:
+        lang = self._lang
+        panel = QFrame(parent)
+        panel.setObjectName("RelicDetailPanel")
+        lay = QVBoxLayout(panel)
+        lay.setContentsMargins(12, 8, 12, 10)
+        lay.setSpacing(8)
+        drop_rows_meta: List[Dict[str, Any]] = []
+
+        # 1. EV & Radshare Action Bar
+        ev_bar = QHBoxLayout()
+        ev_bar.setSpacing(8)
+        ev_summary = QLabel(
+            _t(
+                lang,
+                f"精炼期望：完整 {rec.ev_intact_plat:.1f} / 光辉 {rec.ev_radiant_plat:.1f}（每100光体增值 {rec.ev_gain_per_100_traces:+.1f}）· 杜卡德 {rec.ev_intact_ducats:.0f}→{rec.ev_radiant_ducats:.0f}",
+                f"EV: Intact {rec.ev_intact_plat:.1f} / Radiant {rec.ev_radiant_plat:.1f} ({rec.ev_gain_per_100_traces:+.1f} / 100 traces) · Ducats {rec.ev_intact_ducats:.0f}→{rec.ev_radiant_ducats:.0f}",
+            ),
+            panel,
+        )
+        ev_summary.setObjectName("RelicMeta")
+        ev_summary.setWordWrap(True)
+        ev_bar.addWidget(ev_summary, stretch=1)
+
+        btn_rad_zh = QPushButton(_t(lang, "📋 光辉招人(中)", "📋 Radshare (CN)"), panel)
+        btn_rad_zh.setObjectName("RelicSmallBtn")
+        btn_rad_zh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn_rad_zh.setCursor(Qt.CursorShape.PointingHandCursor)
+        rad_zh_txt = format_radshare_chat(rec, refinement="radiant", lang="zh_CN")
+        btn_rad_zh.setToolTip(rad_zh_txt)
+        btn_rad_zh.clicked.connect(lambda _c=False, b=btn_rad_zh, t=rad_zh_txt: self._copy_radshare(b, t))
+        ev_bar.addWidget(btn_rad_zh)
+
+        btn_rad_en = QPushButton(_t(lang, "📋 Radshare(英)", "📋 Radshare (EN)"), panel)
+        btn_rad_en.setObjectName("RelicSmallBtn")
+        btn_rad_en.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn_rad_en.setCursor(Qt.CursorShape.PointingHandCursor)
+        rad_en_txt = format_radshare_chat(rec, refinement="radiant", lang="en_US")
+        btn_rad_en.setToolTip(rad_en_txt)
+        btn_rad_en.clicked.connect(lambda _c=False, b=btn_rad_en, t=rad_en_txt: self._copy_radshare(b, t))
+        ev_bar.addWidget(btn_rad_en)
+        lay.addLayout(ev_bar)
+
+        # 2. Drop Table (6 rewards)
+        lbl_drops = QLabel(_t(lang, "📦 掉落物明细", "📦 Drop Table"), panel)
+        lbl_drops.setObjectName("RelicSubHeader")
+        lay.addWidget(lbl_drops)
+
+        ducat_pm = IconManager.instance().get_text_icon("ducats", size=16)
+        plat_pm = IconManager.instance().get_text_icon("platinum", size=16)
+
+        for d in rec.drops:
+            is_wl_missing = bool(
+                missing_keys
+                and (
+                    (d.slug and d.slug.lower() in missing_keys)
+                    or (normalize_match_key(d.item_name_en) in missing_keys)
+                    or (d.item_name_zh and normalize_match_key(d.item_name_zh) in missing_keys)
+                )
+            )
+            d_row_w = QFrame(panel)
+            dl = QHBoxLayout(d_row_w)
+            dl.setContentsMargins(4, 2, 4, 2)
+            dl.setSpacing(6)
+
+            d_ic = IconManager.instance().create_clickable_icon(
+                d.icon_category,
+                d.display_name(lang),
+                thumb_url=d.thumb,
+                wiki_name=d.item_name_en,
+                en_name=d.item_name_en,
+                zh_name=d.item_name_zh,
+                size=18,
+                lang=lang,
+                theme_colors=self._theme_colors,
+                parent=d_row_w,
+            )
+            dl.addWidget(d_ic)
+
+            r_col = RARITY_COLORS.get(d.rarity, "#CBD5E1")
+            r_lbl = RARITY_ZH.get(d.rarity, d.rarity) if _is_zh(lang) else (d.rarity[0] if d.rarity else "?")
+            dl.addWidget(self._make_badge(r_lbl, r_col, parent=d_row_w))
+
+            name_lbl = QLabel(d.display_name(lang), d_row_w)
+            name_lbl.setStyleSheet(f"color: {r_col if d.rarity == 'Rare' else self._theme_colors['text']}; font-size: {self._fpx(12)}px; background: transparent;")
+            dl.addWidget(name_lbl, stretch=1)
+
+            missing_badge = self._make_badge(_t(lang, "★ 愿望单缺件", "★ Needed"), "#FFD700", parent=d_row_w)
+            dl.addWidget(missing_badge)
+            self._apply_drop_missing_style(d_row_w, missing_badge, is_wl_missing)
+
+            # Ducats column: number first, static Ducats icon after (aligned across rows)
+            duc_box = QWidget(d_row_w)
+            duc_box.setFixedWidth(56)
+            duc_lay = QHBoxLayout(duc_box)
+            duc_lay.setContentsMargins(0, 0, 0, 0)
+            duc_lay.setSpacing(3)
+            duc_lay.addStretch(1)
+            if d.ducats > 0:
+                duc_num = QLabel(f"{d.ducats}", duc_box)
+                duc_num.setStyleSheet(f"color: #F5C542; font-size: {self._fpx(11)}px; font-weight: bold; background: transparent;")
+                duc_lay.addWidget(duc_num)
+                duc_ic = QLabel(duc_box)
+                duc_ic.setPixmap(ducat_pm)
+                duc_ic.setFixedSize(16, 16)
+                duc_ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                duc_ic.setStyleSheet("background: transparent;")
+                duc_lay.addWidget(duc_ic)
+            dl.addWidget(duc_box)
+
+            # 7-day average trade price column: number first, static Platinum icon after (no trailing 'p')
+            avg_p = d.effective_avg_price
+            price_box = QWidget(d_row_w)
+            price_box.setFixedWidth(116)
+            price_lay = QHBoxLayout(price_box)
+            price_lay.setContentsMargins(0, 0, 0, 0)
+            price_lay.setSpacing(3)
+            price_lay.addStretch(1)
+            if avg_p is not None and avg_p > 0:
+                price_txt = _t(lang, f"7天均价 {avg_p:.1f}", f"7d Avg {avg_p:.1f}")
+                plat_num = QLabel(price_txt, price_box)
+                plat_num.setStyleSheet(f"color: #38BDF8; font-size: {self._fpx(11)}px; font-weight: bold; background: transparent;")
+                plat_num.setToolTip(_t(lang, "Warframe.market 7天交易平均价", "Warframe.market 7-day average price"))
+                price_lay.addWidget(plat_num)
+                plat_ic = QLabel(price_box)
+                plat_ic.setPixmap(plat_pm)
+                plat_ic.setFixedSize(16, 16)
+                plat_ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                plat_ic.setStyleSheet("background: transparent;")
+                price_lay.addWidget(plat_ic)
+            else:
+                dash_lbl = QLabel("—", price_box)
+                dash_lbl.setObjectName("RelicMeta")
+                price_lay.addWidget(dash_lbl)
+            dl.addWidget(price_box)
+
+            b_heart: Optional[QPushButton] = None
+            if d.slug and d.slug != "forma_blueprint":
+                d_tracked = self._store.find_item(item_type="market_item", slug=d.slug, name_en=d.item_name_en) is not None
+                b_heart = QPushButton(d_row_w)
+                b_heart.setObjectName("RelicSmallBtn")
+                b_heart.setFixedSize(28, 26)
+                b_heart.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                b_heart.setCursor(Qt.CursorShape.PointingHandCursor)
+                b_heart.setToolTip(_t(lang, "加入/移出愿望单盯盘", "Toggle Wishlist"))
+                self._apply_heart_btn_style(b_heart, d_tracked, bold=False)
+                b_heart.clicked.connect(lambda _c=False, dr=d: self._toggle_drop_wishlist(dr))
+                dl.addWidget(b_heart)
+
+            drop_rows_meta.append(
+                {
+                    "drop": d,
+                    "row_frame": d_row_w,
+                    "missing_badge": missing_badge,
+                    "btn_heart": b_heart,
+                }
+            )
+            lay.addWidget(d_row_w)
+
+        # 3. Fastest Farm Sources
+        eff_sources = rec.effective_sources()
+        rem_txt = _format_expiry_remaining(rec.resurgence_expiry_iso, lang)
+        src_hdr_txt = _t(lang, "⚡ 最快获取途径（按期望耗时排序）", "⚡ Fastest Farming Sources (by Expected Time)")
+        if rec.status == "resurgence" and rem_txt:
+            src_hdr_txt += _t(lang, f" · 瓦奇娅剩余 {rem_txt}", f" · Varzia ends in {rem_txt}")
+        lbl_src = QLabel(src_hdr_txt, panel)
+        lbl_src.setObjectName("RelicSubHeader")
+        lay.addWidget(lbl_src)
+
+        if not eff_sources:
+            no_src = QLabel(
+                _t(
+                    lang,
+                    "当前已入库，暂无常规掉落节点（可等待 Prime 重生瓦奇娅返场或在市场交易获取）。",
+                    "Currently Vaulted — no active drop nodes (wait for Prime Resurgence or trade).",
+                ),
+                panel,
+            )
+            no_src.setObjectName("RelicMeta")
+            no_src.setWordWrap(True)
+            lay.addWidget(no_src)
+        else:
+            for idx, s in enumerate(eff_sources[:8], start=1):
+                s_row = QHBoxLayout()
+                s_row.setContentsMargins(4, 1, 4, 1)
+                s_row.setSpacing(6)
+
+                rank_lbl = QLabel(f"#{idx}", panel)
+                rank_lbl.setObjectName("RelicMeta")
+                rank_lbl.setFixedWidth(22)
+                s_row.addWidget(rank_lbl)
+
+                loc_lbl = QLabel(s.display_location(lang), panel)
+                loc_lbl.setStyleSheet(f"color: {self._theme_colors['text']}; font-size: {self._fpx(11)}px; font-weight: bold; background: transparent;")
+                s_row.addWidget(loc_lbl)
+
+                m_lbl = QLabel(s.display_mission(lang), panel)
+                m_lbl.setObjectName("RelicMeta")
+                s_row.addWidget(m_lbl)
+
+                if s.controllable_bc:
+                    s_row.addWidget(self._make_badge(_t(lang, "可定向控轮 B/C", "Target B/C"), "#38BDF8", parent=panel))
+
+                if s.fissure_active:
+                    s_row.addWidget(
+                        self._make_badge(
+                            s.fissure_label_zh if _is_zh(lang) else s.fissure_label_en,
+                            "#FB923C",
+                            parent=panel,
+                        )
+                    )
+
+                s_row.addStretch(1)
+
+                eta_txt = (
+                    _t(lang, f"{s.drop_chance:.1f}% · 约 {s.expected_min_per_relic:.1f} 分钟/个", f"{s.drop_chance:.1f}% · ~{s.expected_min_per_relic:.1f}m/relic")
+                    if s.expected_min_per_relic < 900
+                    else f"{s.drop_chance:.1f}%"
+                )
+                eta_lbl = QLabel(eta_txt, panel)
+                eta_lbl.setStyleSheet(f"color: #34D399; font-size: {self._fpx(11)}px; background: transparent;")
+                s_row.addWidget(eta_lbl)
+                lay.addLayout(s_row)
+
+                note = s.note_zh if _is_zh(lang) else s.note_en
+                if note:
+                    n_lbl = QLabel(f"    ↳ {note}", panel)
+                    n_lbl.setObjectName("RelicMeta")
+                    n_lbl.setWordWrap(True)
+                    lay.addWidget(n_lbl)
+
+        return panel, drop_rows_meta

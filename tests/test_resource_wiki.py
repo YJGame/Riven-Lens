@@ -188,7 +188,148 @@ class TestResourceWikiTabWidget(unittest.TestCase):
             self.assertGreaterEqual(len(widget.visible_resource_ids()), 40)
             self.assertTrue(widget._lbl_empty.isHidden())
         finally:
+            widget.shutdown()
             widget.deleteLater()
+
+    def test_codex_dual_subview_and_mod_wiki_filtering_wishlist_sync(self) -> None:
+        import tempfile
+        from src.mod_drop_data import ModDropRepository, ModDropSource, ModRecord
+        from src.mod_wiki_view import (
+            ModWikiViewWidget,
+            classify_mod_source_tags,
+            filter_mods_for_wiki,
+        )
+        from src.wishlist_store import WishlistStore
+
+        sample_mods = [
+            ModRecord(
+                name_en="Primed Fulmination",
+                name_zh="猛烈爆发 Prime",
+                slug="primed_fulmination",
+                wm_slug="primed_fulmination",
+                tradable=True,
+                baro_candidate=True,
+                wiki_url="https://wiki.warframe.com/w/Primed_Fulmination",
+                sources=[
+                    ModDropSource(group="shop", location_en="Baro Ki'Teer (Void Trader)", location_zh="虚空商人 Baro Ki'Teer"),
+                ],
+            ),
+            ModRecord(
+                name_en="Rolling Guard",
+                name_zh="翻滚防护",
+                slug="rolling_guard",
+                wm_slug="rolling_guard",
+                tradable=True,
+                wiki_url="https://wiki.warframe.com/w/Rolling_Guard",
+                sources=[
+                    ModDropSource(group="shop", location_en="Arbitration Honors (Arbiters of Hexis)", location_zh="仲裁商店（均衡仲裁者）"),
+                ],
+            ),
+            ModRecord(
+                name_en="Blind Rage",
+                name_zh="盲怒",
+                slug="blind_rage",
+                wm_slug="blind_rage",
+                tradable=True,
+                wiki_url="https://wiki.warframe.com/w/Blind_Rage",
+                sources=[
+                    ModDropSource(group="special", location_en="Deimos Orokin Vault (Dragon Keys)", location_zh="火卫二 奥罗金宝库（龙钥 4K）", chance=4.35),
+                ],
+            ),
+            ModRecord(
+                name_en="Blaze",
+                name_zh="烈焰",
+                slug="blaze",
+                wm_slug="blaze",
+                tradable=True,
+                wiki_url="https://wiki.warframe.com/w/Blaze",
+                sources=[
+                    ModDropSource(group="special", location_en="Nightmare Mode (Tier A)", location_zh="噩梦任务（A 级）", chance=1.01),
+                ],
+            ),
+            ModRecord(
+                name_en="Augur Secrets",
+                name_zh="预言 秘密",
+                slug="augur_secrets",
+                wm_slug="augur_secrets",
+                tradable=True,
+                sources=[
+                    ModDropSource(group="special", location_en="Cetus Bounty Stage 4", location_zh="希图斯赏金 第 4 阶段", chance=10.5),
+                ],
+            ),
+            ModRecord(
+                name_en="Condition Overload",
+                name_zh="异况超量",
+                slug="condition_overload",
+                wm_slug="condition_overload",
+                tradable=True,
+                sources=[
+                    ModDropSource(group="enemy", location_en="Deimos Carnis", location_zh="火卫二 肉食者", chance=0.02),
+                ],
+            ),
+        ]
+
+        # 1. Pure source classification & filtering
+        self.assertIn("baro", classify_mod_source_tags(sample_mods[0]))
+        self.assertIn("arbitration", classify_mod_source_tags(sample_mods[1]))
+        self.assertIn("vault", classify_mod_source_tags(sample_mods[2]))
+        self.assertIn("nightmare", classify_mod_source_tags(sample_mods[3]))
+        self.assertIn("bounty_syndicate", classify_mod_source_tags(sample_mods[4]))
+        self.assertIn("mission_enemy", classify_mod_source_tags(sample_mods[5]))
+
+        self.assertEqual([m.slug for m in filter_mods_for_wiki(sample_mods, source_filter="baro")], ["primed_fulmination"])
+        self.assertEqual([m.slug for m in filter_mods_for_wiki(sample_mods, source_filter="arbitration")], ["rolling_guard"])
+        self.assertEqual([m.slug for m in filter_mods_for_wiki(sample_mods, source_filter="vault")], ["blind_rage"])
+        self.assertEqual([m.slug for m in filter_mods_for_wiki(sample_mods, source_filter="nightmare")], ["blaze"])
+        self.assertEqual([m.slug for m in filter_mods_for_wiki(sample_mods, source_filter="bounty_syndicate")], ["augur_secrets"])
+        self.assertEqual([m.slug for m in filter_mods_for_wiki(sample_mods, source_filter="mission_enemy")], ["condition_overload"])
+
+        # 2. Dual-subview switching in ResourceWikiTabWidget
+        codex = ResourceWikiTabWidget(initial_lang="zh_CN", data_path=_WIKI_JSON)
+        try:
+            self.assertEqual(codex._sub_stack.currentIndex(), 0)
+            codex._select_subview("mods")
+            self.assertEqual(codex._sub_stack.currentIndex(), 1)
+            self.assertTrue(codex._btn_sub_mods.isChecked())
+            codex._select_subview("resources")
+            self.assertEqual(codex._sub_stack.currentIndex(), 0)
+        finally:
+            codex.shutdown()
+            codex.deleteLater()
+
+        # 3. ModWikiViewWidget UI filtering, accordion expand, wishlist in-place sync, market signal
+        with tempfile.TemporaryDirectory() as td:
+            repo = ModDropRepository(cache_path=Path(td) / "mods.json")
+            repo.set_records_for_testing(sample_mods)
+            store = WishlistStore(path=Path(td) / "wl.json")
+            view = ModWikiViewWidget(repo=repo, store=store, initial_lang="zh_CN")
+            try:
+                self.assertEqual(len(view.visible_mod_slugs()), 6)
+                view._select_source_filter("arbitration")
+                self.assertEqual(view.visible_mod_slugs(), ["rolling_guard"])
+
+                card = view.card_for_slug("rolling_guard")
+                self.assertIsNotNone(card)
+                assert card is not None
+                self.assertEqual(card._btn_wishlist.focusPolicy(), Qt.FocusPolicy.NoFocus)
+                self.assertEqual(card._btn_wishlist.text(), "♡")
+
+                # Wishlist toggle updates in-place (same card widget instance!)
+                card._btn_wishlist.click()
+                self.assertIs(view.card_for_slug("rolling_guard"), card)
+                self.assertEqual(card._btn_wishlist.text(), "♥")
+                self.assertIsNotNone(store.find_item(slug="rolling_guard"))
+
+                # Expand details and verify Market Jump button emits slug
+                card.set_expanded(True)
+                self.assertTrue(card.is_expanded())
+                jumped: list[str] = []
+                view.open_market_item_requested.connect(jumped.append)
+                card.open_market_requested.emit("rolling_guard")
+                self.assertEqual(jumped, ["rolling_guard"])
+            finally:
+                view.shutdown()
+                view.deleteLater()
 
 
 if __name__ == "__main__":

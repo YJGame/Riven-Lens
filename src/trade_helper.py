@@ -133,6 +133,8 @@ class WMItemEntry:
     en_name: str
     zh_name: str
     max_rank: Optional[int] = None
+    thumb: str = ""
+    icon_category: str = ""
 
 
 @dataclass
@@ -619,6 +621,8 @@ class LocalItemDictionary:
             en_name=entry.en_name,
             zh_name=entry.zh_name,
             max_rank=entry.max_rank,
+            thumb=entry.thumb,
+            icon_category=entry.icon_category,
         )
         if slug and (overwrite or slug not in self._by_slug):
             self._by_slug[slug] = norm_entry
@@ -642,9 +646,11 @@ class LocalItemDictionary:
             self._by_id.clear()
             self._loaded = True
 
+            from src.data_updater import resolve_data_file
+
             # 1. Primary: full Warframe.market v2 items dictionary (~3,893 tradable items)
-            wm_dict_path = self._data_dir / "wm_items_dict.json"
-            if wm_dict_path.is_file():
+            wm_dict_path = resolve_data_file("wm_items_dict.json", runtime_dir=self._data_dir)
+            if wm_dict_path is not None and wm_dict_path.is_file():
                 try:
                     raw = json.loads(wm_dict_path.read_text(encoding="utf-8"))
                     for row in raw.get("items") or []:
@@ -657,6 +663,8 @@ class LocalItemDictionary:
                                 and int(mr_raw) > 0
                                 else None
                             )
+                            thumb_val = str(row[5] or "").strip().lstrip("/") if len(row) >= 6 else ""
+                            cat_val = str(row[6] or "").strip().lower() if len(row) >= 7 else ""
                             self._register(
                                 WMItemEntry(
                                     item_id=str(row[0] or "").strip(),
@@ -664,6 +672,8 @@ class LocalItemDictionary:
                                     en_name=str(row[2] or "").strip(),
                                     zh_name=str(row[3] or "").strip(),
                                     max_rank=mr_val,
+                                    thumb=thumb_val,
+                                    icon_category=cat_val,
                                 ),
                                 overwrite=True,
                             )
@@ -676,6 +686,8 @@ class LocalItemDictionary:
                                 and int(mr_raw) > 0
                                 else None
                             )
+                            thumb_val = str(row.get("thumb") or "").strip().lstrip("/")
+                            cat_val = str(row.get("icon_category") or "").strip().lower()
                             self._register(
                                 WMItemEntry(
                                     item_id=str(row.get("id") or row.get("item_id") or "").strip(),
@@ -683,15 +695,17 @@ class LocalItemDictionary:
                                     en_name=str(row.get("en") or row.get("en_name") or "").strip(),
                                     zh_name=str(row.get("zh") or row.get("zh_name") or "").strip(),
                                     max_rank=mr_val,
+                                    thumb=thumb_val,
+                                    icon_category=cat_val,
                                 ),
                                 overwrite=True,
                             )
                 except Exception:
                     pass
 
-            # 2. Fallback/supplement: bundled `prime_prices.json`
-            prime_path = self._data_dir / "prime_prices.json"
-            if prime_path.is_file():
+            # 2. Fallback/supplement: `prime_prices.json` (runtime override first)
+            prime_path = resolve_data_file("prime_prices.json", runtime_dir=self._data_dir)
+            if prime_path is not None and prime_path.is_file():
                 try:
                     raw = json.loads(prime_path.read_text(encoding="utf-8"))
                     for it in raw.get("items") or []:
@@ -703,6 +717,7 @@ class LocalItemDictionary:
                                 slug=str(it.get("slug") or "").strip().lower(),
                                 en_name=str(it.get("en_name") or "").strip(),
                                 zh_name=str(it.get("zh_name") or "").strip(),
+                                thumb=str(it.get("thumb") or "").strip().lstrip("/"),
                             ),
                             overwrite=False,
                         )

@@ -1987,12 +1987,43 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                             r2 = max(rem, key=lambda i: (int(top_matches[i].ducats or 0), -i))
                         eff_ranks[r2] = 2
 
+            try:
+                from src.wishlist_store import WishlistStore
+                _wl_store: Optional[Any] = WishlistStore.instance()
+            except Exception:
+                _wl_store = None
+
             for idx, m in enumerate(top_matches):
                 rank = eff_ranks[idx]
+                wl_hit = False
+                if _wl_store is not None and not m.is_forma:
+                    try:
+                        wl_hit = (
+                            _wl_store.match_missing_prime_part(
+                                slug=str(getattr(m, "slug", "") or ""),
+                                en_name=str(m.matched_en or ""),
+                                zh_name=str(m.matched_zh or ""),
+                            )
+                            is not None
+                        )
+                    except Exception:
+                        wl_hit = False
+
                 card = QFrame()
                 card.setObjectName("RelicRewardCard")
+                card.setProperty("wishlist_hit", wl_hit)
                 bg_card = hex_to_rgba(self._theme_colors["bg"], 236)
-                if rank == 1:
+                if wl_hit:
+                    card.setStyleSheet(
+                        """
+                        QFrame#RelicRewardCard {
+                            background-color: rgba(48, 36, 10, 242);
+                            border: 2.5px solid #FFD700;
+                            border-radius: 9px;
+                        }
+                        """
+                    )
+                elif rank == 1:
                     card.setStyleSheet(
                         f"""
                         QFrame#RelicRewardCard {{
@@ -2023,18 +2054,22 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                         """
                     )
 
-                # Strict left-to-right 4-slot horizontal layout (NO item names, NO inner boxes, NO P/D letters):
-                #   [1. Rank Star ★ (rank 1 gold / rank 2 silver / omitted)]
-                #   [2. Platinum price number + Platinum icon]
-                #   [3. Divider | + Ducat price number + Ducat icon]
-                #   [4. Vaulted chest icon 18x18 (ONLY if is_vaulted)]
+                # Strict left-to-right horizontal layout (Wishlist badge takes top visual priority):
                 c_lay = QHBoxLayout(card)
                 c_lay.setContentsMargins(10, 6, 10, 6)
                 c_lay.setSpacing(5)
                 c_lay.addStretch(1)
 
-                # Slot 1: Recommendation Emblem Icon (ONLY rank 1 gold or rank 2 silver)
-                if rank in (1, 2):
+                if wl_hit:
+                    wl_badge = QLabel("★ 愿望单缺件" if lang in ("zh_CN", "zh_TW") else "★ WISHLIST")
+                    wl_badge.setObjectName("RelicWishlistBadge")
+                    wl_badge.setFont(_make_px_font(fam, max(9, base_px - 2), QFont.Weight.Bold))
+                    wl_badge.setStyleSheet(
+                        "QLabel#RelicWishlistBadge { background-color: #FFD700; color: #1A1200; "
+                        "border: none; border-radius: 4px; padding: 1px 5px; }"
+                    )
+                    c_lay.addWidget(wl_badge)
+                elif rank in (1, 2):
                     c_lay.addWidget(make_relic_rank_icon_label(rank, icon_sz))
 
                 # Slot 2: Platinum average price number + Platinum icon (no 'p'/'P' letter)

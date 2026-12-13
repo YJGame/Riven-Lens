@@ -1,0 +1,836 @@
+"""Warframe & Weapon Acquisition Subview (`战甲` / `武器`) for `📖 资料图鉴`.
+
+Design:
+  - Reuses `GearDropRepository` (`src/gear_drop_data.py`), `IconManager` (clickable 20x20
+    Wiki Text Icon -> `ItemImagePreviewPopup`), and `WishlistStore` (`♡` in-place sync).
+  - Debounced (150ms) CN/EN fuzzy search + category filter chips + paged rendering
+    (50 items per page with "Load More") for smooth performance.
+  - Strict PyQt6 anti-white-window hygiene: explicit parents, `w.hide(); w.setParent(None);
+    w.deleteLater()`, `setUpdatesEnabled(False)` around rebuilds, `NoFocus` on buttons,
+    and `IconManager.instance().hide_preview()` on `hideEvent`.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QMouseEvent
+from PyQt6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from src.data_updater import HotDataManager
+from src.gear_drop_data import GearDropRepository, GearRecord
+from src.icon_manager import IconManager
+from src.settings_manager import (
+    DEFAULT_OVERLAY_FONT_PX,
+    DEFAULT_THEME_PRESET,
+    clamp_overlay_font_size,
+    resolve_theme_colors,
+    scale_ui_font_px,
+)
+from src.wishlist_store import WishlistStore
+
+GEAR_PAGE_SIZE = 50
+
+# (filter_key, zh_label, en_label, accent_hex)
+WARFRAME_FILTERS: Tuple[Tuple[str, str, str, str], ...] = (
+    ("all", "全部", "All", "#94A3B8"),
+    ("shop_dojo", "商店/道场", "Market / Dojo", "#38BDF8"),
+    ("boss", "刺杀 Boss", "Boss Drop", "#FB7185"),
+    ("quest", "系列任务", "Quest", "#C084FC"),
+    ("bounty_syndicate", "赏金/声望", "Bounty / Syndicate", "#34D399"),
+    ("circuit_special", "回廊/特殊", "Circuit / Special", "#F5C542"),
+)
+
+WEAPON_FILTERS: Tuple[Tuple[str, str, str, str], ...] = (
+    ("all", "全部", "All", "#94A3B8"),
+    ("primary", "主武器", "Primary", "#60A5FA"),
+    ("secondary", "副武器", "Secondary", "#38BDF8"),
+    ("melee", "近战", "Melee", "#F97316"),
+    ("dojo", "道场实验室", "Dojo Lab", "#34D399"),
+    ("nemesis", "玄骸/姐妹/终幕", "Kuva / Tenet / Coda", "#C084FC"),
+    ("baro_invasion_syndicate", "奸商/入侵/集团", "Baro / Invasion / Syndicate", "#F5C542"),
+)
+
+
+def _is_zh(lang: str) -> bool:
+    return lang in ("zh_CN", "zh_TW")
+
+
+def _t(lang: str, zh: str, en: str) -> str:
+    return zh if _is_zh(lang) else en
+
+
+def _blend_hex(c1_hex: str, c2_hex: str, ratio: float) -> str:
+    a = QColor(c1_hex)
+    b = QColor(c2_hex)
+    r = max(0, min(255, int(round(a.red() * (1.0 - ratio) + b.red() * ratio))))
+    g = max(0, min(255, int(round(a.green() * (1.0 - ratio) + b.green() * ratio))))
+    bl = max(0, min(255, int(round(a.blue() * (1.0 - ratio) + b.blue() * ratio))))
+    return f"#{r:02X}{g:02X}{bl:02X}"
+
+
+def _rgba_str(c_hex: str, alpha: float) -> str:
+    c = QColor(c_hex)
+    a = max(0, min(255, int(round(alpha * 255))))
+    return f"rgba({c.red()}, {c.green()}, {c.blue()}, {a})"
+
+
+def _contrast_text_hex(bg_hex: str) -> str:
+    c = QColor(bg_hex)
+    lum = (0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()) / 255.0
+    return "#10141C" if lum >= 0.56 else "#F6F8FC"
+
+
+def _clear_layout(layout: Any) -> None:
+    while layout.count():
+        item = layout.takeAt(0)
+        w = item.widget() if item is not None else None
+        if w is not None:
+            w.hide()
+            w.setParent(None)
+            w.deleteLater()
+        elif item is not None and item.layout() is not None:
+            _clear_layout(item.layout())
+
+
+def filter_gear_for_wiki(
+    records: Sequence[GearRecord],
+    *,
+    query: str = "",
+    source_filter: str = "all",
+) -> List[GearRecord]:
+    """Filter and rank `GearRecord` list by category chip and CN/EN fuzzy query."""
+    sf = str(source_filter or "all").strip().lower()
+    q = str(query or "").strip().lower()
+    tokens = [tok for tok in q.split() if tok]
+
+    scored: List[Tuple[int, str, GearRecord]] = []
+    for rec in records:
+        if sf and sf != "all":
+            if sf not in rec.source_tags:
+                continue
+        en_l = rec.name_en.lower()
+        zh_l = rec.name_zh.lower()
+        if tokens:
+            blob = f"{zh_l} {en_l} {rec.slug} {rec.primary_source_zh.lower()} {rec.primary_source_en.lower()}"
+            if not all(tok in blob for tok in tokens):
+                continue
+            if en_l == q or zh_l == q:
+                q_score = 0
+            elif en_l.startswith(q) or zh_l.startswith(q):
+                q_score = 1
+            else:
+                q_score = 2
+        else:
+            q_score = 0
+        scored.append((q_score, en_l, rec))
+
+    scored.sort(key=lambda x: (x[0], x[1]))
+    return [x[2] for x in scored]
+
+
+class _ClickableGearHeader(QFrame):
+    """Header row that toggles accordion expansion on left-click."""
+
+    clicked = pyqtSignal()
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+
+class GearAccordionCard(QFrame):
+    """Collapsible Warframe/Weapon acquisition card matching `ModAccordionCard` aesthetics."""
+
+    open_market_requested = pyqtSignal(str)
+    open_url_requested = pyqtSignal(str)
+    expanded_changed = pyqtSignal(str, bool)
+
+    def __init__(
+        self,
+        record: GearRecord,
+        *,
+        store: WishlistStore,
+        lang: str = "zh_CN",
+        theme_colors: Optional[Dict[str, str]] = None,
+        font_px: int = DEFAULT_OVERLAY_FONT_PX,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.record = record
+        self._store = store
+        self._lang = str(lang or "zh_CN")
+        self._theme_colors = dict(theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+        self._font_px = clamp_overlay_font_size(font_px)
+        self._expanded = False
+        self._details_built = False
+
+        self.setObjectName("ResourceCard")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        # ---- Collapsed Header ----
+        self._header = _ClickableGearHeader(self)
+        self._header.setObjectName("ResourceCardHeader")
+        self._header.clicked.connect(self.toggle_expanded)
+
+        h_lay = QHBoxLayout(self._header)
+        h_lay.setContentsMargins(10, 7, 10, 7)
+        h_lay.setSpacing(8)
+
+        self._lbl_arrow = QLabel("▸", self._header)
+        self._lbl_arrow.setObjectName("ResourceArrow")
+        self._lbl_arrow.setFixedWidth(12)
+        h_lay.addWidget(self._lbl_arrow)
+
+        self._icon_widget = IconManager.instance().create_clickable_icon(
+            record.icon_category,
+            record.display_name(self._lang),
+            thumb_url=record.thumb or None,
+            wiki_name=record.wiki_title or record.name_en,
+            slug=record.wm_slug or record.slug,
+            en_name=record.name_en,
+            zh_name=record.name_zh,
+            size=20,
+            lang=self._lang,
+            theme_colors=self._theme_colors,
+            parent=self._header,
+        )
+        h_lay.addWidget(self._icon_widget)
+
+        # Name block
+        name_box = QVBoxLayout()
+        name_box.setContentsMargins(0, 0, 0, 0)
+        name_box.setSpacing(1)
+        self._lbl_name_primary = QLabel("", self._header)
+        self._lbl_name_primary.setObjectName("ResourceNameZh")
+        self._lbl_name_sub = QLabel("", self._header)
+        self._lbl_name_sub.setObjectName("ResourceNameEn")
+        name_box.addWidget(self._lbl_name_primary)
+        name_box.addWidget(self._lbl_name_sub)
+        h_lay.addLayout(name_box, stretch=1)
+
+        # MR Badge
+        self._lbl_mr = QLabel(f"MR {record.mastery_req}", self._header)
+        self._lbl_mr.setObjectName("ResourceCatBadge")
+        self._lbl_mr.setStyleSheet(
+            "background: rgba(148,163,184,0.16); color: #CBD5E1; "
+            "border: 1px solid rgba(148,163,184,0.38); border-radius: 8px; "
+            "padding: 1px 6px; font-weight: 600;"
+        )
+        h_lay.addWidget(self._lbl_mr)
+
+        # Primary source badge
+        self._lbl_badge = QLabel("", self._header)
+        self._lbl_badge.setObjectName("ResourceCatBadge")
+        h_lay.addWidget(self._lbl_badge)
+
+        # Wishlist `♡` toggle
+        self._btn_wishlist = QPushButton("♡", self._header)
+        self._btn_wishlist.setObjectName("ResourceWishlistBtn")
+        self._btn_wishlist.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_wishlist.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_wishlist.setFixedWidth(28)
+        self._btn_wishlist.clicked.connect(self._on_wishlist_clicked)
+        h_lay.addWidget(self._btn_wishlist)
+
+        outer.addWidget(self._header)
+
+        # ---- Expanded Detail Container (lazy built) ----
+        self._detail_frame = QFrame(self)
+        self._detail_frame.setObjectName("ResourceDetailBox")
+        self._detail_frame.setVisible(False)
+        self._detail_lay = QVBoxLayout(self._detail_frame)
+        self._detail_lay.setContentsMargins(12, 8, 12, 10)
+        self._detail_lay.setSpacing(6)
+        outer.addWidget(self._detail_frame)
+
+        self._refresh_header_texts()
+        self.sync_wishlist_state()
+
+    def _refresh_header_texts(self) -> None:
+        if _is_zh(self._lang):
+            self._lbl_name_primary.setText(self.record.name_zh or self.record.name_en)
+            show_en = bool(self.record.name_en) and (self.record.name_en.lower() not in (self.record.name_zh or "").lower())
+            self._lbl_name_sub.setText(self.record.name_en if show_en else "")
+            self._lbl_name_sub.setVisible(show_en)
+        else:
+            self._lbl_name_primary.setText(self.record.name_en or self.record.name_zh)
+            self._lbl_name_sub.setText("")
+            self._lbl_name_sub.setVisible(False)
+
+        b_txt = (
+            self.record.primary_source_zh if _is_zh(self._lang) else self.record.primary_source_en
+        ) or self.record.primary_source_zh or self.record.primary_source_en
+        b_hex = self.record.primary_source_color or "#94A3B8"
+        self._lbl_badge.setText(b_txt)
+        self._lbl_badge.setStyleSheet(
+            f"background: {_rgba_str(b_hex, 0.16)}; color: {b_hex}; "
+            f"border: 1px solid {_rgba_str(b_hex, 0.45)}; border-radius: 9px; "
+            f"padding: 1px 7px; font-weight: 600;"
+        )
+
+    def _find_in_wishlist(self) -> Any:
+        slug = self.record.wm_slug if (self.record.tradable and self.record.wm_slug) else ""
+        return self._store.find_item(
+            slug=slug,
+            name_en=self.record.name_en,
+            name_zh=self.record.name_zh,
+        )
+
+    def _on_wishlist_clicked(self) -> None:
+        existing = self._find_in_wishlist()
+        if existing is not None:
+            self._store.remove_item(existing.id)
+        else:
+            self._store.add_market_item(
+                self.record.wm_slug if (self.record.tradable and self.record.wm_slug) else "",
+                self.record.name_en,
+                self.record.name_zh,
+                thumb_url=self.record.thumb,
+                icon_category=self.record.icon_category,
+            )
+        self.sync_wishlist_state()
+
+    def sync_wishlist_state(self) -> None:
+        in_wl = self._find_in_wishlist() is not None
+        self._btn_wishlist.setText("♥" if in_wl else "♡")
+        self._btn_wishlist.setStyleSheet(
+            "QPushButton#ResourceWishlistBtn { color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 2px 4px; font-weight: bold; }"
+            if in_wl
+            else "QPushButton#ResourceWishlistBtn { color: #94A3B8; border: 1px solid rgba(148,163,184,0.4); border-radius: 5px; padding: 2px 4px; }"
+        )
+        self._btn_wishlist.setToolTip(
+            _t(self._lang, "已加入愿望单（点击移除）", "In Wishlist (click to remove)")
+            if in_wl
+            else _t(self._lang, "加入愿望单", "Add to Wishlist")
+        )
+
+    def toggle_expanded(self) -> None:
+        self.set_expanded(not self._expanded)
+
+    def set_expanded(self, expanded: bool) -> None:
+        self._expanded = bool(expanded)
+        self._lbl_arrow.setText("▾" if self._expanded else "▸")
+        if self._expanded and not self._details_built:
+            self._build_details()
+        self._detail_frame.setVisible(self._expanded)
+        self.expanded_changed.emit(self.record.slug, self._expanded)
+
+    def _build_details(self) -> None:
+        self._details_built = True
+        _clear_layout(self._detail_lay)
+
+        if not self.record.components:
+            lbl_none = QLabel(
+                _t(
+                    self._lang,
+                    "暂无详细掉落数据，可点击下方 Wiki 按钮查看最新获取攻略。",
+                    "No detailed drop table available yet. Click Wiki below for full acquisition details.",
+                ),
+                self._detail_frame,
+            )
+            lbl_none.setObjectName("ResourceMethodTips")
+            lbl_none.setWordWrap(True)
+            self._detail_lay.addWidget(lbl_none)
+        else:
+            for comp in self.record.components:
+                comp_card = QFrame(self._detail_frame)
+                comp_card.setObjectName("ResourceMethodCard")
+                c_lay = QVBoxLayout(comp_card)
+                c_lay.setContentsMargins(8, 6, 8, 6)
+                c_lay.setSpacing(4)
+
+                # Component header with `modular` static icon
+                c_head = QHBoxLayout()
+                c_head.setContentsMargins(0, 0, 0, 0)
+                c_head.setSpacing(6)
+                ic_lbl = IconManager.instance().create_static_icon_label("modular", size=16, parent=comp_card)
+                c_head.addWidget(ic_lbl)
+                lbl_cname = QLabel(comp.display_name(self._lang), comp_card)
+                lbl_cname.setObjectName("ResourceMethodTitle")
+                c_head.addWidget(lbl_cname)
+                c_head.addStretch(1)
+                c_lay.addLayout(c_head)
+
+                if not comp.sources:
+                    lbl_no_src = QLabel(
+                        _t(self._lang, "• 暂无明确掉落记录（详见 Wiki）", "• See Wiki for acquisition details"),
+                        comp_card,
+                    )
+                    lbl_no_src.setObjectName("ResourceMethodTips")
+                    c_lay.addWidget(lbl_no_src)
+                else:
+                    for src in comp.sources:
+                        row = QHBoxLayout()
+                        row.setContentsMargins(20, 0, 0, 0)
+                        row.setSpacing(6)
+                        loc_txt = src.display_location(self._lang)
+                        lbl_loc = QLabel(f"• {loc_txt}", comp_card)
+                        lbl_loc.setObjectName("ResourceMethodTips")
+                        lbl_loc.setWordWrap(True)
+                        row.addWidget(lbl_loc, stretch=1)
+
+                        if src.chance is not None and 0 < src.chance < 100.0:
+                            lbl_ch = QLabel(f"{src.chance:.2f}%", comp_card)
+                            lbl_ch.setObjectName("ResourceMethodLoc")
+                            row.addWidget(lbl_ch)
+                        c_lay.addLayout(row)
+
+                self._detail_lay.addWidget(comp_card)
+
+        # Action bar: Market Check (if tradable) + Wiki link
+        act_row = QHBoxLayout()
+        act_row.setContentsMargins(0, 2, 0, 0)
+        act_row.setSpacing(6)
+        act_row.addStretch(1)
+
+        if self.record.tradable and self.record.wm_slug:
+            btn_market = QPushButton(
+                _t(self._lang, "🔍 去市场查价", "🔍 Check Market"),
+                self._detail_frame,
+            )
+            btn_market.setObjectName("ResourceWikiBtn")
+            btn_market.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_market.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_market.clicked.connect(lambda: self.open_market_requested.emit(self.record.wm_slug))
+            act_row.addWidget(btn_market)
+
+        if self.record.wiki_url:
+            btn_wiki = QPushButton("Wiki ↗", self._detail_frame)
+            btn_wiki.setObjectName("ResourceWikiBtn")
+            btn_wiki.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_wiki.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_wiki.clicked.connect(lambda: self.open_url_requested.emit(self.record.wiki_url))
+            act_row.addWidget(btn_wiki)
+
+        self._detail_lay.addLayout(act_row)
+
+
+class GearWikiViewWidget(QWidget):
+    """Independent Warframe or Weapon acquisition view mounted inside `📖 资料图鉴`."""
+
+    open_url_requested = pyqtSignal(str)
+    open_market_item_requested = pyqtSignal(str)
+    gear_count_changed = pyqtSignal(int)
+
+    def __init__(
+        self,
+        *,
+        kind: str = "warframe",  # "warframe" | "weapon"
+        repo: Optional[GearDropRepository] = None,
+        store: Optional[WishlistStore] = None,
+        initial_lang: str = "zh_CN",
+        theme_colors: Optional[Dict[str, str]] = None,
+        font_px: int = DEFAULT_OVERLAY_FONT_PX,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._kind = "warframe" if kind == "warframe" else "weapon"
+        self._repo = repo if repo is not None else GearDropRepository.instance()
+        self._store = store if store is not None else WishlistStore.instance()
+        self._lang = str(initial_lang or "zh_CN")
+        self._theme_colors = dict(theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+        self._font_px = clamp_overlay_font_size(font_px)
+
+        self._selected_filter: str = "all"
+        self._page_limit: int = GEAR_PAGE_SIZE
+        self._filtered_records: List[GearRecord] = []
+        self._rendered_cards: List[GearAccordionCard] = []
+        self._expanded_slugs: set[str] = set()
+        self._filter_buttons: Dict[str, QPushButton] = {}
+        self._fetch_started: bool = False
+
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(150)
+        self._search_timer.timeout.connect(self._on_debounced_search)
+
+        self._pending_scroll_val: Optional[int] = None
+        self._scroll_restore_timer = QTimer(self)
+        self._scroll_restore_timer.setSingleShot(True)
+        self._scroll_restore_timer.setInterval(0)
+        self._scroll_restore_timer.timeout.connect(self._apply_pending_scroll)
+
+        self._build_ui()
+        self._retranslate()
+        self._apply_theme()
+
+        self._store.wishlist_changed.connect(self._sync_wishlist_in_place)
+        self._reload_from_repo(auto_fetch=False)
+
+    def _filters_spec(self) -> Tuple[Tuple[str, str, str, str], ...]:
+        return WARFRAME_FILTERS if self._kind == "warframe" else WEAPON_FILTERS
+
+    def _build_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(8)
+
+        # 1. Top Search & Category Filter Card
+        self._top_frame = QFrame(self)
+        self._top_frame.setObjectName("ResourceTopCard")
+        self._top_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        top_lay = QVBoxLayout(self._top_frame)
+        top_lay.setContentsMargins(10, 8, 10, 8)
+        top_lay.setSpacing(7)
+
+        search_row = QHBoxLayout()
+        search_row.setSpacing(6)
+
+        self._inp_search = QLineEdit(self._top_frame)
+        self._inp_search.setObjectName("ResourceSearchInput")
+        self._inp_search.setClearButtonEnabled(True)
+        self._inp_search.textChanged.connect(self._on_search_text_changed)
+        search_row.addWidget(self._inp_search, stretch=1)
+
+        self._btn_clear = QPushButton("", self._top_frame)
+        self._btn_clear.setObjectName("ResourceClearBtn")
+        self._btn_clear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_clear.clicked.connect(self._on_clear_clicked)
+        search_row.addWidget(self._btn_clear)
+
+        self._lbl_count = QLabel("", self._top_frame)
+        self._lbl_count.setObjectName("ResourceCountLabel")
+        self._lbl_count.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        search_row.addWidget(self._lbl_count)
+        top_lay.addLayout(search_row)
+
+        # Category Filter Chips
+        chip_grid = QGridLayout()
+        chip_grid.setContentsMargins(0, 0, 0, 0)
+        chip_grid.setHorizontalSpacing(5)
+        chip_grid.setVerticalSpacing(5)
+        filters = self._filters_spec()
+        cols = 3 if self._kind == "warframe" else 4
+        for idx, (fkey, _zh, _en, _hex) in enumerate(filters):
+            btn = QPushButton("", self._top_frame)
+            btn.setObjectName("ResourceCatChip")
+            btn.setCheckable(True)
+            btn.setChecked(fkey == "all")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _checked=False, k=fkey: self._select_filter(k))
+            self._filter_buttons[fkey] = btn
+            chip_grid.addWidget(btn, idx // cols, idx % cols)
+        top_lay.addLayout(chip_grid)
+        root.addWidget(self._top_frame)
+
+        # 2. Scrollable Accordion List
+        self._scroll = QScrollArea(self)
+        self._scroll.setObjectName("ResourceScrollArea")
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+        self._list_container = QWidget(self._scroll)
+        self._list_container.setObjectName("ResourceListContainer")
+        self._list_lay = QVBoxLayout(self._list_container)
+        self._list_lay.setContentsMargins(0, 0, 4, 0)
+        self._list_lay.setSpacing(6)
+        self._scroll.setWidget(self._list_container)
+        root.addWidget(self._scroll, stretch=1)
+
+    def _reload_from_repo(self, *, auto_fetch: bool = False) -> None:
+        all_recs = self._repo.list_gear(kind=self._kind)
+        self.gear_count_changed.emit(len(all_recs))
+        if auto_fetch and not all_recs and not self._fetch_started:
+            self._fetch_started = True
+            HotDataManager.instance().start_hot_update(["gear"])
+        self._apply_filter_and_render(reset_page=True)
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802
+        super().showEvent(event)
+        if not self._fetch_started and not self._repo.list_gear(kind=self._kind):
+            self._fetch_started = True
+            HotDataManager.instance().start_hot_update(["gear"])
+
+    def on_hot_reloaded(self) -> None:
+        """Zero-restart reload triggered by `HotDataManager.data_hot_reloaded`."""
+        self._repo.reload()
+        self._reload_from_repo(auto_fetch=False)
+
+    def total_gear_count(self) -> int:
+        return len(self._repo.list_gear(kind=self._kind))
+
+    def _on_search_text_changed(self, _text: str) -> None:
+        self._search_timer.start()
+
+    def _on_debounced_search(self) -> None:
+        self._apply_filter_and_render(reset_page=True)
+
+    def _on_clear_clicked(self) -> None:
+        self._search_timer.stop()
+        if self._inp_search.text():
+            self._inp_search.clear()
+        self._selected_filter = "all"
+        for k, btn in self._filter_buttons.items():
+            btn.setChecked(k == "all")
+        self._apply_filter_and_render(reset_page=True)
+
+    def _select_filter(self, key: str) -> None:
+        self._selected_filter = str(key or "all")
+        for k, btn in self._filter_buttons.items():
+            btn.setChecked(k == self._selected_filter)
+        self._apply_filter_and_render(reset_page=True)
+
+    def _on_load_more_clicked(self) -> None:
+        self._page_limit += GEAR_PAGE_SIZE
+        self._render_current_page(preserve_scroll=True)
+
+    def _on_card_expanded_changed(self, slug: str, expanded: bool) -> None:
+        if expanded:
+            self._expanded_slugs.add(slug)
+        else:
+            self._expanded_slugs.discard(slug)
+
+    def _update_count_label(self) -> None:
+        total = len(self._repo.list_gear(kind=self._kind))
+        shown = len(self._filtered_records)
+        if _is_zh(self._lang):
+            self._lbl_count.setText(f"{shown}/{total} 项" if shown != total else f"共 {total} 项")
+        else:
+            self._lbl_count.setText(f"{shown}/{total}" if shown != total else f"{total} items")
+
+    def _apply_filter_and_render(self, *, reset_page: bool = True) -> None:
+        if reset_page:
+            self._page_limit = GEAR_PAGE_SIZE
+        all_recs = self._repo.list_gear(kind=self._kind)
+        self._filtered_records = filter_gear_for_wiki(
+            all_recs,
+            query=self._inp_search.text(),
+            source_filter=self._selected_filter,
+        )
+        self._update_count_label()
+        self._render_current_page(preserve_scroll=False)
+
+    def _render_current_page(self, *, preserve_scroll: bool = False) -> None:
+        saved_scroll = self._scroll.verticalScrollBar().value() if preserve_scroll else 0
+        self._list_container.setUpdatesEnabled(False)
+        try:
+            _clear_layout(self._list_lay)
+            self._rendered_cards.clear()
+
+            if not self._filtered_records:
+                all_cnt = len(self._repo.list_gear(kind=self._kind))
+                msg = (
+                    _t(self._lang, "正在后台拉取最新装备图鉴数据，请稍候...", "Fetching Warframe & Weapon data...")
+                    if all_cnt == 0
+                    else _t(
+                        self._lang,
+                        "未找到匹配的装备\n请尝试更换关键词或切换至「全部」分类",
+                        "No matching gear found.\nTry a different keyword or switch to 'All'.",
+                    )
+                )
+                lbl_empty = QLabel(msg, self._list_container)
+                lbl_empty.setObjectName("ResourceEmptyLabel")
+                lbl_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                lbl_empty.setWordWrap(True)
+                lbl_empty.setMinimumHeight(140)
+                self._list_lay.addWidget(lbl_empty)
+                self._list_lay.addStretch(1)
+                return
+
+            page_recs = self._filtered_records[: self._page_limit]
+            for rec in page_recs:
+                card = GearAccordionCard(
+                    rec,
+                    store=self._store,
+                    lang=self._lang,
+                    theme_colors=self._theme_colors,
+                    font_px=self._font_px,
+                    parent=self._list_container,
+                )
+                card.open_market_requested.connect(self.open_market_item_requested.emit)
+                card.open_url_requested.connect(self.open_url_requested.emit)
+                card.expanded_changed.connect(self._on_card_expanded_changed)
+                if rec.slug in self._expanded_slugs:
+                    card.set_expanded(True)
+                self._list_lay.addWidget(card)
+                self._rendered_cards.append(card)
+
+            remaining = len(self._filtered_records) - len(page_recs)
+            if remaining > 0:
+                btn_more = QPushButton(
+                    _t(
+                        self._lang,
+                        f"加载更多（还有 {remaining} 项）",
+                        f"Load More ({remaining} remaining)",
+                    ),
+                    self._list_container,
+                )
+                btn_more.setObjectName("ResourceClearBtn")
+                btn_more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_more.clicked.connect(self._on_load_more_clicked)
+                self._list_lay.addWidget(btn_more)
+
+            self._list_lay.addStretch(1)
+        finally:
+            self._list_container.setUpdatesEnabled(True)
+
+        self._pending_scroll_val = saved_scroll if preserve_scroll else 0
+        self._scroll_restore_timer.start()
+
+    def _apply_pending_scroll(self) -> None:
+        val = self._pending_scroll_val
+        self._pending_scroll_val = None
+        if val is None:
+            return
+        try:
+            self._scroll.verticalScrollBar().setValue(val)
+        except RuntimeError:
+            pass
+
+    def _sync_wishlist_in_place(self) -> None:
+        for card in list(self._rendered_cards):
+            try:
+                card.sync_wishlist_state()
+            except RuntimeError:
+                pass
+
+    def hideEvent(self, event: Any) -> None:  # noqa: N802
+        IconManager.instance().hide_preview()
+        super().hideEvent(event)
+
+    def shutdown(self) -> None:
+        if self._search_timer.isActive():
+            self._search_timer.stop()
+        if self._scroll_restore_timer.isActive():
+            self._scroll_restore_timer.stop()
+        try:
+            self._store.wishlist_changed.disconnect(self._sync_wishlist_in_place)
+        except (TypeError, RuntimeError):
+            pass
+
+    def set_language(self, lang: str) -> None:
+        self._lang = str(lang or "zh_CN")
+        self._retranslate()
+        self._update_count_label()
+        self._render_current_page(preserve_scroll=True)
+
+    def set_font_size(self, font_px: int) -> None:
+        self._font_px = clamp_overlay_font_size(font_px)
+        self._apply_theme()
+
+    def set_theme_colors(self, colors: Dict[str, str]) -> None:
+        if isinstance(colors, dict) and colors:
+            self._theme_colors = dict(colors)
+            self._apply_theme()
+
+    def _retranslate(self) -> None:
+        if self._kind == "warframe":
+            self._inp_search.setPlaceholderText(
+                _t(
+                    self._lang,
+                    "搜索普通战甲中文/英文名（如：Wisp、犀牛、Kullervo、哪吒）...",
+                    "Search regular Warframe (e.g. Wisp, Rhino, Kullervo, Nezha)...",
+                )
+            )
+        else:
+            self._inp_search.setPlaceholderText(
+                _t(
+                    self._lang,
+                    "搜索普通武器中文/英文名（如：托里德、赤毒布拉玛、终幕、伊格尼斯）...",
+                    "Search regular Weapon (e.g. Torid, Kuva Bramma, Coda, Ignis)...",
+                )
+            )
+        self._btn_clear.setText(_t(self._lang, "重置", "Reset"))
+        for fkey, zh, en, _hex in self._filters_spec():
+            btn = self._filter_buttons.get(fkey)
+            if btn is not None:
+                btn.setText(_t(self._lang, zh, en))
+
+    def _apply_theme(self) -> None:
+        bg_hex = self._theme_colors.get("bg", "#141824")
+        border_hex = self._theme_colors.get("border", "#2D3954")
+        accent_hex = self._theme_colors.get("accent", "#FFD54F")
+        text_hex = self._theme_colors.get("text", "#F0F4FC")
+
+        card_bg = _blend_hex(bg_hex, "#FFFFFF", 0.05)
+        card_hover = _blend_hex(bg_hex, "#FFFFFF", 0.09)
+        detail_bg = _blend_hex(bg_hex, "#000000", 0.16)
+        method_bg = _blend_hex(bg_hex, "#FFFFFF", 0.035)
+        input_bg = _blend_hex(bg_hex, "#000000", 0.22)
+        muted_text = _blend_hex(text_hex, bg_hex, 0.36)
+        sub_text = _blend_hex(text_hex, bg_hex, 0.18)
+        accent_fg = _contrast_text_hex(accent_hex)
+
+        base_px = scale_ui_font_px(13, self._font_px)
+        sm_px = scale_ui_font_px(12, self._font_px)
+        xs_px = scale_ui_font_px(11, self._font_px)
+
+        self.setStyleSheet(
+            f"""
+            QWidget#ResourceListContainer {{ background: transparent; }}
+            QScrollArea#ResourceScrollArea {{ background: transparent; border: none; }}
+            QFrame#ResourceTopCard {{ background: {card_bg}; border: 1px solid {border_hex}; border-radius: 8px; }}
+            QLineEdit#ResourceSearchInput {{
+                background: {input_bg}; color: {text_hex}; border: 1px solid {border_hex};
+                border-radius: 6px; padding: 5px 8px; font-size: {base_px}px;
+            }}
+            QLineEdit#ResourceSearchInput:focus {{ border: 1px solid {accent_hex}; }}
+            QPushButton#ResourceClearBtn {{
+                background: {card_hover}; color: {text_hex}; border: 1px solid {border_hex};
+                border-radius: 6px; padding: 5px 10px; font-size: {sm_px}px;
+            }}
+            QPushButton#ResourceClearBtn:hover {{ border: 1px solid {accent_hex}; color: {accent_hex}; }}
+            QLabel#ResourceCountLabel {{ color: {muted_text}; font-size: {sm_px}px; min-width: 58px; }}
+            QPushButton#ResourceCatChip {{
+                background: {input_bg}; color: {sub_text}; border: 1px solid {border_hex};
+                border-radius: 6px; padding: 4px 6px; font-size: {xs_px}px; font-weight: 500;
+            }}
+            QPushButton#ResourceCatChip:hover {{ border: 1px solid {accent_hex}; color: {text_hex}; }}
+            QPushButton#ResourceCatChip:checked {{
+                background: {accent_hex}; color: {accent_fg}; border: 1px solid {accent_hex}; font-weight: 700;
+            }}
+            QFrame#ResourceCard {{ background: {card_bg}; border: 1px solid {border_hex}; border-radius: 7px; }}
+            QFrame#ResourceCardHeader {{ background: transparent; border-radius: 7px; }}
+            QFrame#ResourceCardHeader:hover {{ background: {card_hover}; }}
+            QLabel#ResourceArrow {{ color: {accent_hex}; font-size: {xs_px}px; font-weight: 700; }}
+            QLabel#ResourceNameZh {{ color: {text_hex}; font-size: {base_px}px; font-weight: 700; }}
+            QLabel#ResourceNameEn {{ color: {muted_text}; font-size: {sm_px}px; }}
+            QLabel#ResourceCatBadge {{ font-size: {xs_px}px; }}
+            QPushButton#ResourceWikiBtn {{
+                background: {_rgba_str(accent_hex, 0.14)}; color: {accent_hex};
+                border: 1px solid {_rgba_str(accent_hex, 0.42)}; border-radius: 5px;
+                padding: 2px 8px; font-size: {xs_px}px; font-weight: 600;
+            }}
+            QPushButton#ResourceWikiBtn:hover {{ background: {accent_hex}; color: {accent_fg}; }}
+            QFrame#ResourceDetailBox {{
+                background: {detail_bg}; border-top: 1px solid {border_hex};
+                border-bottom-left-radius: 7px; border-bottom-right-radius: 7px;
+            }}
+            QFrame#ResourceMethodCard {{
+                background: {method_bg}; border: 1px solid {_rgba_str(border_hex, 0.75)}; border-radius: 6px;
+            }}
+            QLabel#ResourceMethodTitle {{ color: {text_hex}; font-size: {sm_px}px; font-weight: 700; }}
+            QLabel#ResourceMethodLoc {{ color: {accent_hex}; font-size: {xs_px}px; font-weight: 500; }}
+            QLabel#ResourceMethodTips {{ color: {sub_text}; font-size: {xs_px}px; }}
+            QLabel#ResourceEmptyLabel {{ color: {muted_text}; font-size: {base_px}px; padding: 24px; }}
+            """
+        )

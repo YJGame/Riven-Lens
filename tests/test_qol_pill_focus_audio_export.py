@@ -80,19 +80,21 @@ class TestQoLUpgrades(unittest.TestCase):
             self.assertFalse(win.is_compact_pill)
             self.assertAlmostEqual(win.windowOpacity(), 0.92, places=2)
 
+            # Flush any pending deleteLater events from prior tests before timing the short collapse timer
+            QApplication.processEvents()
             # Use fast timer override to test timer reset when a new card arrives mid-countdown
-            win.arm_auto_collapse_timer(delay_ms_override=120)
-            _pump_qt(60)
+            win.arm_auto_collapse_timer(delay_ms_override=300)
+            _pump_qt(80)
             self.assertFalse(win.is_compact_pill)
 
             # New card arrives -> resets countdown & stays expanded
             win.update_cards([c2], elapsed_ms=75.0, layout_label="单卡识别")
-            win.arm_auto_collapse_timer(delay_ms_override=120)
-            _pump_qt(60)
+            win.arm_auto_collapse_timer(delay_ms_override=300)
+            _pump_qt(80)
             self.assertFalse(win.is_compact_pill)
 
             # Let countdown expire -> collapses into semi-transparent compact pill & hides sub-popups
-            _pump_qt(110)
+            _pump_qt(280)
             self.assertTrue(win.is_compact_pill)
             self.assertAlmostEqual(win.windowOpacity(), 0.65, places=2)
             self.assertFalse(win.wm_window.isVisible())

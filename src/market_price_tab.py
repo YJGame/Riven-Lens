@@ -32,12 +32,16 @@ from PyQt6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSpinBox,
+    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
+from src.data_updater import HotDataManager
+from src.icon_manager import IconManager, infer_item_category_key
+from src.wishlist_store import WishlistItem, WishlistStore
 from src.market_watchlist import (
     VALID_ORDER_DISPLAY_LIMITS,
     MarketWatchlistItem,
@@ -48,7 +52,9 @@ from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
     clamp_overlay_font_size,
+    load_user_settings,
     resolve_theme_colors,
+    save_user_settings,
     scale_ui_font_px,
 )
 from src.trade_helper import (
@@ -128,8 +134,8 @@ def _fmt_price(val: Optional[float | int]) -> str:
         return "--"
     fv = float(val)
     if abs(fv - round(fv)) < 0.05:
-        return f"{int(round(fv))}p"
-    return f"{fv:.1f}p"
+        return f"{int(round(fv))}"
+    return f"{fv:.1f}"
 
 
 class _MarketItemQueryWorker(QThread):
@@ -279,7 +285,7 @@ class _TargetPriceDialog(QDialog):
 
     def __init__(
         self,
-        item: MarketWatchlistItem,
+        item: WishlistItem | MarketWatchlistItem,
         *,
         lang: str,
         theme_colors: Dict[str, str],
@@ -289,10 +295,14 @@ class _TargetPriceDialog(QDialog):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self._lang = lang
-        self._result_direction = item.target_direction
-        self._result_price = item.target_price
+        has_target = bool(item.target_price and item.target_price > 0)
+        init_dir = (item.target_direction or "buy_below") if has_target else ""
+        self._result_direction = init_dir
+        self._result_price = item.target_price if has_target else None
 
-        disp = item.zh_name if (_is_zh(lang) and item.zh_name) else item.en_name
+        zh_n = getattr(item, "name_zh", None) or getattr(item, "zh_name", "") or ""
+        en_n = getattr(item, "name_en", None) or getattr(item, "en_name", "") or item.slug
+        disp = zh_n if (_is_zh(lang) and zh_n) else en_n
         self.setWindowTitle(_t(lang, f"设置目标价 · {disp}", f"Target Price · {disp}"))
         self.setMinimumWidth(340)
 
@@ -316,17 +326,16 @@ class _TargetPriceDialog(QDialog):
         self._cmb_dir.addItem(_t(lang, "关闭目标价", "Disabled"), "")
         self._cmb_dir.addItem(_t(lang, "≤ 目标价（买入提醒）", "≤ Target (Buy Alert)"), "buy_below")
         self._cmb_dir.addItem(_t(lang, "≥ 目标价（卖出提醒）", "≥ Target (Sell Alert)"), "sell_above")
-        idx = self._cmb_dir.findData(item.target_direction or "")
+        idx = self._cmb_dir.findData(init_dir)
         if idx >= 0:
             self._cmb_dir.setCurrentIndex(idx)
         row.addWidget(self._cmb_dir, stretch=1)
 
         self._spin_price = QSpinBox()
         self._spin_price.setRange(1, 999999)
-        self._spin_price.setSuffix(" p")
         default_p = item.target_price or item.last_sell_price or 50
         self._spin_price.setValue(max(1, int(default_p)))
-        self._spin_price.setEnabled(bool(item.target_direction))
+        self._spin_price.setEnabled(bool(init_dir))
         row.addWidget(self._spin_price)
         lay.addLayout(row)
 
@@ -404,6 +413,7 @@ class MarketPriceTabWidget(QWidget):
         market_cache: Optional[WMMarketPriceCache] = None,
         volume_cache: Optional[WMItemVolumeCache] = None,
         watchlist_store: Optional[MarketWatchlistStore] = None,
+        wishlist_store: Optional[WishlistStore] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -415,10 +425,25 @@ class MarketPriceTabWidget(QWidget):
         self._market_cache = market_cache if market_cache is not None else WM_MARKET_CACHE
         self._volume_cache = volume_cache if volume_cache is not None else WM_VOLUME_CACHE
         self._store = watchlist_store if watchlist_store is not None else MarketWatchlistStore()
+        self._wishlist = wishlist_store if wishlist_store is not None else WishlistStore.instance()
+        try:
+            legacy_favs = self._store.get_favorites()
+            if legacy_favs:
+                self._wishlist.migrate_legacy_market_favorites(legacy_favs)
+        except Exception:
+            pass
 
         self._is_active = False
         self._query_generation = 0
         self._watchlist_generation = 0
+        self._watchlist_expanded = False
+        self._saved_splitter_sizes: List[int] = [220, 420]
+        try:
+            _persisted_sizes = load_user_settings().market_watchlist_splitter_sizes
+            if isinstance(_persisted_sizes, list) and len(_persisted_sizes) == 2:
+                self._saved_splitter_sizes = [int(_persisted_sizes[0]), int(_persisted_sizes[1])]
+        except Exception:
+            pass
         self._query_worker: Optional[_MarketItemQueryWorker] = None
         self._watchlist_worker: Optional[_WatchlistRefreshWorker] = None
 
@@ -443,12 +468,19 @@ class MarketPriceTabWidget(QWidget):
         self._toast_timer.setSingleShot(True)
         self._toast_timer.timeout.connect(self._clear_toast)
 
+        self._splitter_save_timer = QTimer(self)
+        self._splitter_save_timer.setSingleShot(True)
+        self._splitter_save_timer.setInterval(300)
+        self._splitter_save_timer.timeout.connect(self._persist_splitter_sizes)
+
         self._build_ui()
         self._load_completer_items()
         self._rebuild_history_chips()
         self._rebuild_watchlist_cards()
         self._retranslate()
         self._apply_theme()
+        self._hot_mgr = HotDataManager.instance()
+        self._hot_mgr.data_hot_reloaded.connect(self._on_data_hot_reloaded)
 
     # ------------------------------------------------------------------
     # UI Construction
@@ -520,57 +552,72 @@ class MarketPriceTabWidget(QWidget):
         root.addWidget(self._search_frame)
 
         # ==============================================================
-        # 2. Favorites / Watchlist Section (Fixed/Maximum height, never stretches)
+        # 2 & 3. Vertical QSplitter: Watchlist (Top) + Price Lookup Result (Bottom)
         # ==============================================================
-        self._watchlist_frame = QFrame(self)
+        self._main_splitter = QSplitter(Qt.Orientation.Vertical, self)
+        self._main_splitter.setObjectName("MarketMainSplitter")
+        self._main_splitter.setChildrenCollapsible(False)
+        self._main_splitter.setHandleWidth(6)
+
+        self._watchlist_frame = QFrame(self._main_splitter)
         self._watchlist_frame.setObjectName("MarketTopCard")
-        self._watchlist_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._watchlist_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         w_lay = QVBoxLayout(self._watchlist_frame)
         w_lay.setContentsMargins(10, 8, 10, 8)
         w_lay.setSpacing(6)
 
-        w_hdr = QHBoxLayout()
+        self._watchlist_hdr_widget = QWidget(self._watchlist_frame)
+        w_hdr = QHBoxLayout(self._watchlist_hdr_widget)
+        w_hdr.setContentsMargins(0, 0, 0, 0)
         w_hdr.setSpacing(8)
-        self._lbl_watchlist_title = QLabel(self._watchlist_frame)
+        self._lbl_watchlist_title = QLabel(self._watchlist_hdr_widget)
         self._lbl_watchlist_title.setObjectName("MarketSectionTitle")
         w_hdr.addWidget(self._lbl_watchlist_title)
 
-        self._lbl_watchlist_status = QLabel(self._watchlist_frame)
+        self._lbl_watchlist_status = QLabel(self._watchlist_hdr_widget)
         self._lbl_watchlist_status.setObjectName("MarketSubtleLabel")
         w_hdr.addWidget(self._lbl_watchlist_status, stretch=1)
 
-        self._btn_refresh_watchlist = QPushButton(self._watchlist_frame)
+        self._btn_refresh_watchlist = QPushButton(self._watchlist_hdr_widget)
         self._btn_refresh_watchlist.setObjectName("MarketBtn")
         self._btn_refresh_watchlist.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh_watchlist.clicked.connect(self._on_refresh_all_watchlist)
         w_hdr.addWidget(self._btn_refresh_watchlist)
-        w_lay.addLayout(w_hdr)
+
+        self._btn_toggle_watchlist = QPushButton(self._watchlist_hdr_widget)
+        self._btn_toggle_watchlist.setObjectName("MarketBtn")
+        self._btn_toggle_watchlist.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_toggle_watchlist.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_watchlist.clicked.connect(self._on_toggle_watchlist_expanded)
+        w_hdr.addWidget(self._btn_toggle_watchlist)
+        w_lay.addWidget(self._watchlist_hdr_widget)
 
         self._watchlist_scroll = QScrollArea(self._watchlist_frame)
         self._watchlist_scroll.setObjectName("MarketWatchlistScroll")
         self._watchlist_scroll.setWidgetResizable(True)
         self._watchlist_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._watchlist_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._watchlist_scroll.setMaximumHeight(165)
+        self._watchlist_scroll.setMinimumHeight(56)
         self._watchlist_container = QWidget()
         self._watchlist_cards_lay = QVBoxLayout(self._watchlist_container)
         self._watchlist_cards_lay.setContentsMargins(0, 0, 2, 0)
         self._watchlist_cards_lay.setSpacing(4)
         self._watchlist_scroll.setWidget(self._watchlist_container)
-        w_lay.addWidget(self._watchlist_scroll)
+        w_lay.addWidget(self._watchlist_scroll, stretch=1)
 
         self._lbl_watchlist_empty = QLabel(self._watchlist_frame)
         self._lbl_watchlist_empty.setObjectName("MarketSubtleLabel")
         w_lay.addWidget(self._lbl_watchlist_empty)
 
-        root.addWidget(self._watchlist_frame)
+        self._main_splitter.addWidget(self._watchlist_frame)
 
         # ==============================================================
-        # 3. Current Price Lookup Result Section (stretch=1 owns vertical space)
+        # 3. Current Price Lookup Result Section (Bottom pane of QSplitter)
         # ==============================================================
-        self._result_frame = QFrame(self)
+        self._result_frame = QFrame(self._main_splitter)
         self._result_frame.setObjectName("MarketResultCard")
         self._result_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self._result_frame.setMinimumHeight(180)
         r_lay = QVBoxLayout(self._result_frame)
         r_lay.setContentsMargins(10, 10, 10, 10)
         r_lay.setSpacing(8)
@@ -597,6 +644,16 @@ class MarketPriceTabWidget(QWidget):
         # Item title + actions
         title_row = QHBoxLayout()
         title_row.setSpacing(6)
+        self._lbl_item_icon = IconManager.instance().create_clickable_icon(
+            "resource",
+            "",
+            size=20,
+            lang=self._lang,
+            theme_colors=self._theme_colors,
+            parent=self._active_result_widget,
+        )
+        title_row.addWidget(self._lbl_item_icon, 0, Qt.AlignmentFlag.AlignVCenter)
+
         self._lbl_item_title = QLabel(self._active_result_widget)
         self._lbl_item_title.setObjectName("MarketItemTitle")
         self._lbl_item_title.setWordWrap(False)
@@ -606,7 +663,14 @@ class MarketPriceTabWidget(QWidget):
         self._btn_toggle_fav.setObjectName("MarketBtn")
         self._btn_toggle_fav.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_toggle_fav.clicked.connect(self._on_toggle_current_favorite)
-        title_row.addWidget(self._btn_toggle_fav)
+        self._btn_toggle_fav.hide()
+
+        self._btn_wishlist = QPushButton("♡", self._active_result_widget)
+        self._btn_wishlist.setObjectName("MarketBtn")
+        self._btn_wishlist.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_wishlist.clicked.connect(self._on_toggle_current_wishlist)
+        title_row.addWidget(self._btn_wishlist)
+        self._wishlist.wishlist_changed.connect(self._on_wishlist_changed)
 
         self._btn_refresh_item = QPushButton(self._active_result_widget)
         self._btn_refresh_item.setObjectName("MarketBtn")
@@ -753,7 +817,15 @@ class MarketPriceTabWidget(QWidget):
         self._active_result_widget.setVisible(False)
         r_lay.addWidget(self._active_result_widget, stretch=1)
 
-        root.addWidget(self._result_frame, stretch=1)
+        self._main_splitter.addWidget(self._result_frame)
+        self._main_splitter.setStretchFactor(0, 0)
+        self._main_splitter.setStretchFactor(1, 1)
+        handle = self._main_splitter.handle(1)
+        if handle is not None:
+            handle.setCursor(Qt.CursorShape.SplitVCursor)
+        self._main_splitter.splitterMoved.connect(self._on_splitter_moved)
+
+        root.addWidget(self._main_splitter, stretch=1)
 
     # ------------------------------------------------------------------
     # Completer & Search
@@ -805,13 +877,24 @@ class MarketPriceTabWidget(QWidget):
 
     def deactivate_tab(self) -> None:
         self._is_active = False
+        IconManager.instance().hide_preview()
 
     def shutdown(self) -> None:
         self._is_active = False
         self._query_generation += 1
         self._watchlist_generation += 1
+        try:
+            self._wishlist.wishlist_changed.disconnect(self._on_wishlist_changed)
+        except (TypeError, RuntimeError):
+            pass
+        try:
+            self._hot_mgr.data_hot_reloaded.disconnect(self._on_data_hot_reloaded)
+        except (TypeError, RuntimeError):
+            pass
         if self._toast_timer.isActive():
             self._toast_timer.stop()
+        if self._splitter_save_timer.isActive():
+            self._splitter_save_timer.stop()
         for attr in ("_query_worker", "_watchlist_worker"):
             worker = getattr(self, attr, None)
             if worker is not None:
@@ -853,6 +936,17 @@ class MarketPriceTabWidget(QWidget):
     # ------------------------------------------------------------------
     # Query Execution
     # ------------------------------------------------------------------
+    def query_slug(self, slug: str, *, force_refresh: bool = False) -> bool:
+        """Look up `slug` in the local WM item index and trigger a market price query."""
+        target = str(slug or "").strip().lower()
+        if not target:
+            return False
+        entry = self._dict.lookup_by_slug(target)
+        if entry is not None:
+            self.query_item(entry, force_refresh=force_refresh)
+            return True
+        return False
+
     def query_item(
         self,
         entry: WMItemEntry,
@@ -910,7 +1004,7 @@ class MarketPriceTabWidget(QWidget):
             force_refresh=force_refresh,
             market_cache=self._market_cache,
             volume_cache=self._volume_cache,
-            parent=self,
+            parent=None,
         )
         worker.query_finished.connect(self._on_query_finished)
         self._query_worker = worker
@@ -955,21 +1049,21 @@ class MarketPriceTabWidget(QWidget):
                 else _t(self._lang, "已更新", "Updated")
             )
 
-            # If this item is in favorites, sync its latest price & check target hit
-            if self._store.is_favorite(slug):
-                rf = self._effective_rank_filter()
+            # If this item is tracked in WishlistStore, sync its latest price & check target hit
+            wl_item = self._wishlist.find_item(slug=slug)
+            if wl_item is not None:
+                rf = wl_item.rank_filter if wl_item.rank_filter is not None else self._effective_rank_filter()
                 s_sum = compute_market_top10_from_orders(
                     orders, item_slug=slug, order_type="sell", mod_rank=rf
                 )
                 b_sum = compute_market_top10_from_orders(
                     orders, item_slug=slug, order_type="buy", mod_rank=rf
                 )
-                updated_fav, hit = self._store.record_price_update(
+                updated_wl, hit = self._wishlist.record_market_price_update(
                     slug, s_sum.best_price, b_sum.best_price
                 )
-                self._rebuild_watchlist_cards()
-                if hit and updated_fav is not None:
-                    self._maybe_emit_target_alert(updated_fav)
+                if hit and updated_wl is not None:
+                    self._maybe_emit_target_alert(updated_wl)
         elif status == "rate_limited":
             self._current_status_msg = _t(
                 self._lang, "WM 接口限流中，请稍后再试", "WM rate-limited, try again shortly"
@@ -1040,11 +1134,29 @@ class MarketPriceTabWidget(QWidget):
             self.open_url_requested.emit(WM_ITEM_WEB_URL.format(slug=self._current_entry.slug))
 
     def _on_toggle_current_favorite(self) -> None:
+        self._on_toggle_current_wishlist()
+
+    # ------------------------------------------------------------------
+    # Rendering Current Result
+    # ------------------------------------------------------------------
+    def _on_wishlist_changed(self) -> None:
+        self._update_fav_button_label()
+        self._rebuild_watchlist_cards()
+
+    def _on_data_hot_reloaded(self, updated_modules: list) -> None:
+        mods_set = {str(m).lower() for m in (updated_modules or [])}
+        if "market" in mods_set:
+            self._dict.reload()
+            self._load_completer_items()
+
+    def _on_toggle_current_wishlist(self) -> None:
         if self._current_entry is None:
             return
         e = self._current_entry
-        if self._store.is_favorite(e.slug):
-            self._store.remove_favorite(e.slug)
+        wl = self._wishlist
+        existing = wl.find_item(slug=e.slug)
+        if existing is not None:
+            wl.remove_item(existing.id)
         else:
             rf = self._effective_rank_filter()
             s_sum = compute_market_top10_from_orders(
@@ -1053,26 +1165,29 @@ class MarketPriceTabWidget(QWidget):
             b_sum = compute_market_top10_from_orders(
                 self._current_orders, item_slug=e.slug, order_type="buy", mod_rank=rf
             )
-            self._store.add_favorite(
+            wl.add_market_item(
                 e.slug,
                 e.en_name,
                 e.zh_name,
-                max_rank=self._current_max_rank,
-                rank_filter=rf,
                 last_sell_price=s_sum.best_price,
                 last_buy_price=b_sum.best_price,
+                max_rank=self._current_max_rank,
+                rank_filter=rf,
+                thumb_url=getattr(e, "thumb", ""),
+                icon_category=getattr(e, "icon_category", ""),
             )
         self._update_fav_button_label()
         self._rebuild_watchlist_cards()
 
-    # ------------------------------------------------------------------
-    # Rendering Current Result
-    # ------------------------------------------------------------------
     def _update_fav_button_label(self) -> None:
-        if self._current_entry is not None and self._store.is_favorite(self._current_entry.slug):
-            self._btn_toggle_fav.setText(_t(self._lang, "★ 已收藏", "★ Saved"))
-        else:
-            self._btn_toggle_fav.setText(_t(self._lang, "⭐ 收藏", "⭐ Watch"))
+        in_wl = self._current_entry is not None and (
+            self._wishlist.find_item(slug=self._current_entry.slug) is not None
+        )
+        self._btn_toggle_fav.setText(_t(self._lang, "♥ 已追踪" if in_wl else "♡ 加入追踪", "♥ Tracking" if in_wl else "♡ Track"))
+        if hasattr(self, "_btn_wishlist"):
+            self._btn_wishlist.setText(
+                _t(self._lang, "♥ 已追踪" if in_wl else "♡ 加入追踪", "♥ Tracking" if in_wl else "♡ Track")
+            )
 
     def _render_current_result(self) -> None:
         e = self._current_entry
@@ -1083,8 +1198,27 @@ class MarketPriceTabWidget(QWidget):
 
         if _is_zh(self._lang) and e.zh_name and e.zh_name.lower() != e.en_name.lower():
             self._lbl_item_title.setText(f"{e.zh_name}  ({e.en_name})")
+            disp_item = e.zh_name
         else:
             self._lbl_item_title.setText(e.en_name or e.slug)
+            disp_item = e.en_name or e.slug
+        self._lbl_item_icon.update_item(
+            category_key=infer_item_category_key(
+                slug=e.slug,
+                en_name=e.en_name,
+                zh_name=e.zh_name,
+                max_rank=e.max_rank,
+                icon_category=getattr(e, "icon_category", ""),
+            ),
+            item_name=disp_item,
+            thumb_url=getattr(e, "thumb", ""),
+            wiki_name=e.en_name,
+            slug=e.slug,
+            en_name=e.en_name,
+            zh_name=e.zh_name,
+            lang=self._lang,
+            theme_colors=self._theme_colors,
+        )
         self._update_fav_button_label()
 
         rf = self._effective_rank_filter()
@@ -1175,7 +1309,7 @@ class MarketPriceTabWidget(QWidget):
             )
 
             # Col 1: Price
-            it_price = QTableWidgetItem(f"{order.platinum}p")
+            it_price = QTableWidgetItem(f"{order.platinum}")
             it_price.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self._table.setItem(row_idx, self._COL_PRICE, it_price)
 
@@ -1287,86 +1421,165 @@ class MarketPriceTabWidget(QWidget):
         )
         self.query_item(entry, force_refresh=False, rank_filter=rank_filter)
 
-    def _rebuild_watchlist_cards(self) -> None:
-        while self._watchlist_cards_lay.count() > 0:
-            item = self._watchlist_cards_lay.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.deleteLater()
-
-        favs = self._store.get_favorites()
-        self._lbl_watchlist_title.setText(
-            _t(self._lang, f"⭐ 我的喜爱 / 盯盘 ({len(favs)})", f"⭐ Watchlist ({len(favs)})")
+    def _sync_watchlist_visibility(self, *, has_favs: Optional[bool] = None) -> None:
+        if has_favs is None:
+            has_favs = bool(self._wishlist.list_market_tracked_items())
+        expanded = bool(self._watchlist_expanded)
+        self._watchlist_scroll.setVisible(expanded and has_favs)
+        self._lbl_watchlist_empty.setVisible(expanded and not has_favs)
+        self._lbl_watchlist_status.setVisible(expanded)
+        self._btn_refresh_watchlist.setVisible(expanded)
+        self._btn_toggle_watchlist.setText(
+            _t(self._lang, "▾ 收起", "▾ Hide") if expanded else _t(self._lang, "▸ 展开", "▸ Show")
         )
-        self._btn_refresh_watchlist.setEnabled(bool(favs))
-        self._watchlist_scroll.setVisible(bool(favs))
-        self._lbl_watchlist_empty.setVisible(not bool(favs))
+        handle = self._main_splitter.handle(1)
+        if not expanded:
+            hdr_h = max(36, self._watchlist_hdr_widget.sizeHint().height() + 16)
+            self._watchlist_frame.setMinimumHeight(hdr_h)
+            self._watchlist_frame.setMaximumHeight(hdr_h)
+            self._main_splitter.setHandleWidth(2)
+            if handle is not None:
+                handle.setEnabled(False)
+                handle.setCursor(Qt.CursorShape.ArrowCursor)
+        else:
+            min_h = 110 if has_favs else 76
+            self._watchlist_frame.setMinimumHeight(min_h)
+            self._watchlist_frame.setMaximumHeight(16777215)
+            self._main_splitter.setHandleWidth(6)
+            if handle is not None:
+                handle.setEnabled(True)
+                handle.setCursor(Qt.CursorShape.SplitVCursor)
+            self._main_splitter.setSizes(list(self._saved_splitter_sizes))
 
-        for fav in favs:
-            hit = evaluate_target_price_hit(fav, fav.last_sell_price, fav.last_buy_price)
-            card = QFrame(self._watchlist_container)
-            card.setObjectName("MarketFavCardHit" if hit else "MarketFavCard")
-            c_lay = QHBoxLayout(card)
-            c_lay.setContentsMargins(8, 4, 6, 4)
-            c_lay.setSpacing(6)
+    def _on_splitter_moved(self, _pos: int, _index: int) -> None:
+        if not self._watchlist_expanded:
+            return
+        sizes = self._main_splitter.sizes()
+        if len(sizes) == 2 and sizes[0] > 0 and sizes[1] > 0:
+            self._saved_splitter_sizes = [int(sizes[0]), int(sizes[1])]
+            self._splitter_save_timer.start()
 
-            disp = fav.zh_name if (_is_zh(self._lang) and fav.zh_name) else fav.en_name
-            if fav.rank_filter is not None:
-                disp = f"{disp} (R{fav.rank_filter})"
-            btn_open = QPushButton(disp)
-            btn_open.setObjectName("MarketFavNameBtn")
-            btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_open.clicked.connect(
-                lambda _checked=False, f=fav: self._query_by_slug(
-                    f.slug, f.en_name, f.zh_name, f.max_rank, rank_filter=f.rank_filter
+    def _persist_splitter_sizes(self) -> None:
+        try:
+            settings = load_user_settings()
+            settings.market_watchlist_splitter_sizes = list(self._saved_splitter_sizes)
+            save_user_settings(settings)
+        except Exception:
+            pass
+
+    def _on_toggle_watchlist_expanded(self) -> None:
+        self._watchlist_expanded = not self._watchlist_expanded
+        self._sync_watchlist_visibility()
+
+    def _rebuild_watchlist_cards(self) -> None:
+        self._watchlist_container.setUpdatesEnabled(False)
+        try:
+            while self._watchlist_cards_lay.count() > 0:
+                item = self._watchlist_cards_lay.takeAt(0)
+                w = item.widget()
+                if w is not None:
+                    w.hide()
+                    w.setParent(None)
+                    w.deleteLater()
+
+            tracked = self._wishlist.list_market_tracked_items()
+            self._lbl_watchlist_title.setText(
+                _t(self._lang, f"⭐ 我的盯盘 ({len(tracked)})", f"⭐ Watchlist ({len(tracked)})")
+            )
+            self._btn_refresh_watchlist.setEnabled(bool(tracked))
+            self._sync_watchlist_visibility(has_favs=bool(tracked))
+
+            for fav in tracked:
+                hit = fav.is_market_target_hit()
+                card = QFrame(self._watchlist_container)
+                card.setObjectName("MarketFavCardHit" if hit else "MarketFavCard")
+                c_lay = QHBoxLayout(card)
+                c_lay.setContentsMargins(8, 4, 6, 4)
+                c_lay.setSpacing(6)
+
+                disp = fav.name_zh if (_is_zh(self._lang) and fav.name_zh) else fav.name_en
+                fav_ic = IconManager.instance().create_clickable_icon(
+                    fav.effective_icon_category()
+                    or infer_item_category_key(
+                        slug=fav.slug,
+                        en_name=fav.name_en,
+                        zh_name=fav.name_zh,
+                        max_rank=fav.max_rank,
+                    ),
+                    disp,
+                    thumb_url=fav.thumb_url,
+                    wiki_name=fav.wiki_name or fav.name_en,
+                    slug=fav.slug,
+                    en_name=fav.name_en,
+                    zh_name=fav.name_zh,
+                    size=20,
+                    lang=self._lang,
+                    theme_colors=self._theme_colors,
+                    parent=card,
                 )
-            )
-            c_lay.addWidget(btn_open, stretch=1)
+                c_lay.addWidget(fav_ic, 0, Qt.AlignmentFlag.AlignVCenter)
 
-            # Price + Delta badge
-            price_str = _fmt_price(fav.last_sell_price)
-            delta = fav.price_delta
-            if delta is not None and delta != 0:
-                sign = "+" if delta > 0 else ""
-                delta_str = f" ({sign}{delta}p)"
-            else:
-                delta_str = ""
-            lbl_p = QLabel(f"{price_str}{delta_str}")
-            if delta is not None and delta < 0:
-                lbl_p.setObjectName("MarketDeltaDown")
-            elif delta is not None and delta > 0:
-                lbl_p.setObjectName("MarketDeltaUp")
-            else:
-                lbl_p.setObjectName("MarketPriceLabel")
-            c_lay.addWidget(lbl_p)
+                btn_disp = f"{disp} (R{fav.rank_filter})" if fav.rank_filter is not None else disp
+                btn_open = QPushButton(btn_disp, card)
+                btn_open.setObjectName("MarketFavNameBtn")
+                btn_open.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_open.clicked.connect(
+                    lambda _checked=False, f=fav: self._query_by_slug(
+                        f.slug, f.name_en, f.name_zh, f.max_rank, rank_filter=f.rank_filter
+                    )
+                )
+                c_lay.addWidget(btn_open, stretch=1)
 
-            # Optional target badge
-            if fav.target_direction and fav.target_price:
-                sym = "≤" if fav.target_direction == "buy_below" else "≥"
-                lbl_t = QLabel(f"🎯 {sym}{fav.target_price}p")
-                lbl_t.setObjectName("MarketTargetHitBadge" if hit else "MarketTargetBadge")
-                c_lay.addWidget(lbl_t)
+                # Price + Delta badge
+                price_str = _fmt_price(fav.last_sell_price)
+                delta = fav.price_delta
+                if delta is not None and delta != 0:
+                    sign = "+" if delta > 0 else ""
+                    delta_str = f" ({sign}{delta})"
+                else:
+                    delta_str = ""
+                lbl_p = QLabel(f"{price_str}{delta_str}", card)
+                if delta is not None and delta < 0:
+                    lbl_p.setObjectName("MarketDeltaDown")
+                elif delta is not None and delta > 0:
+                    lbl_p.setObjectName("MarketDeltaUp")
+                else:
+                    lbl_p.setObjectName("MarketPriceLabel")
+                c_lay.addWidget(lbl_p)
 
-            btn_target = QPushButton(_t(self._lang, "目标", "Target"))
-            btn_target.setObjectName("MarketMiniBtn")
-            btn_target.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_target.clicked.connect(
-                lambda _checked=False, f=fav: self._on_edit_target_price(f)
-            )
-            c_lay.addWidget(btn_target)
+                # Optional target badge
+                if fav.target_price and fav.target_price > 0:
+                    t_dir = fav.target_direction or "buy_below"
+                    sym = "≤" if t_dir == "buy_below" else "≥"
+                    lbl_t = QLabel(f"🎯 {sym}{fav.target_price}", card)
+                    lbl_t.setObjectName("MarketTargetHitBadge" if hit else "MarketTargetBadge")
+                    c_lay.addWidget(lbl_t)
 
-            btn_del = QPushButton("✕")
-            btn_del.setObjectName("MarketMiniBtn")
-            btn_del.setFixedWidth(26)
-            btn_del.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_del.clicked.connect(
-                lambda _checked=False, s=fav.slug: self._on_remove_favorite(s)
-            )
-            c_lay.addWidget(btn_del)
+                btn_target = QPushButton(_t(self._lang, "目标", "Target"), card)
+                btn_target.setObjectName("MarketMiniBtn")
+                btn_target.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_target.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_target.clicked.connect(
+                    lambda _checked=False, f=fav: self._on_edit_target_price(f)
+                )
+                c_lay.addWidget(btn_target)
 
-            self._watchlist_cards_lay.addWidget(card)
+                btn_del = QPushButton("✕", card)
+                btn_del.setObjectName("MarketMiniBtn")
+                btn_del.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_del.setFixedWidth(26)
+                btn_del.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_del.clicked.connect(
+                    lambda _checked=False, item_id=fav.id: self._on_remove_favorite(item_id)
+                )
+                c_lay.addWidget(btn_del)
 
-    def _on_edit_target_price(self, fav: MarketWatchlistItem) -> None:
+                self._watchlist_cards_lay.addWidget(card)
+        finally:
+            self._watchlist_container.setUpdatesEnabled(True)
+
+    def _on_edit_target_price(self, fav: WishlistItem) -> None:
         dlg = _TargetPriceDialog(
             fav,
             lang=self._lang,
@@ -1376,21 +1589,25 @@ class MarketPriceTabWidget(QWidget):
         )
         if dlg.exec() == QDialog.DialogCode.Accepted:
             t_dir, t_price = dlg.get_result()
-            self._store.set_target_price(fav.slug, t_dir, t_price)
+            self._wishlist.update_market_target(
+                fav.id,
+                t_price if t_dir else None,
+                t_dir or "buy_below",
+            )
             # Clear dedup key for this slug so a newly configured target can alert once
             self._alerted_target_keys = {k for k in self._alerted_target_keys if k[0] != fav.slug}
-            self._rebuild_watchlist_cards()
 
-    def _on_remove_favorite(self, slug: str) -> None:
-        self._store.remove_favorite(slug)
-        self._rebuild_watchlist_cards()
-        self._update_fav_button_label()
+    def _on_remove_favorite(self, item_id_or_slug: str) -> None:
+        if not self._wishlist.remove_item(item_id_or_slug):
+            existing = self._wishlist.find_item(slug=item_id_or_slug)
+            if existing is not None:
+                self._wishlist.remove_item(existing.id)
 
     # ------------------------------------------------------------------
     # Watchlist Batch Refresh
     # ------------------------------------------------------------------
     def _on_refresh_all_watchlist(self) -> None:
-        favs = self._store.get_favorites()
+        favs = self._wishlist.list_market_tracked_items()
         if not favs:
             return
         self._watchlist_generation += 1
@@ -1419,7 +1636,7 @@ class MarketPriceTabWidget(QWidget):
             gen,
             pairs,
             market_cache=self._market_cache,
-            parent=self,
+            parent=None,
         )
         worker.item_refreshed.connect(self._on_watchlist_item_refreshed)
         worker.all_finished.connect(self._on_watchlist_refresh_finished)
@@ -1441,8 +1658,7 @@ class MarketPriceTabWidget(QWidget):
         if status == "ok":
             sp = sell_best if isinstance(sell_best, int) else None
             bp = buy_best if isinstance(buy_best, int) else None
-            updated, hit = self._store.record_price_update(slug, sp, bp)
-            self._rebuild_watchlist_cards()
+            updated, hit = self._wishlist.record_market_price_update(slug, sp, bp)
             if hit and updated is not None:
                 self._maybe_emit_target_alert(updated)
         self._lbl_watchlist_status.setText(
@@ -1452,30 +1668,33 @@ class MarketPriceTabWidget(QWidget):
     def _on_watchlist_refresh_finished(self, generation: int, ok_count: int, total: int) -> None:
         if generation != self._watchlist_generation:
             return
-        self._btn_refresh_watchlist.setEnabled(bool(self._store.get_favorites()))
+        self._btn_refresh_watchlist.setEnabled(bool(self._wishlist.list_market_tracked_items()))
         self._lbl_watchlist_status.setText(
             _t(self._lang, f"已刷新 {ok_count}/{total}", f"Refreshed {ok_count}/{total}")
         )
 
-    def _maybe_emit_target_alert(self, fav: MarketWatchlistItem) -> None:
-        if not fav.target_direction or not fav.target_price:
+    def _maybe_emit_target_alert(self, fav: WishlistItem | MarketWatchlistItem) -> None:
+        if not fav.target_price or fav.target_price <= 0:
             return
-        dedup_key = (fav.slug, fav.target_direction, int(fav.target_price))
+        t_dir = fav.target_direction or "buy_below"
+        dedup_key = (fav.slug, t_dir, int(fav.target_price))
         if dedup_key in self._alerted_target_keys:
             return
         self._alerted_target_keys.add(dedup_key)
-        disp = fav.zh_name if (_is_zh(self._lang) and fav.zh_name) else fav.en_name
-        sym = "≤" if fav.target_direction == "buy_below" else "≥"
+        zh_n = getattr(fav, "name_zh", None) or getattr(fav, "zh_name", "") or ""
+        en_n = getattr(fav, "name_en", None) or getattr(fav, "en_name", "") or fav.slug
+        disp = zh_n if (_is_zh(self._lang) and zh_n) else en_n
+        sym = "≤" if t_dir == "buy_below" else "≥"
         action = (
             _t(self._lang, "买入目标价", "Buy Target")
-            if fav.target_direction == "buy_below"
+            if t_dir == "buy_below"
             else _t(self._lang, "卖出目标价", "Sell Target")
         )
         title = _t(self._lang, f"🎯 {disp} 已达目标价", f"🎯 {disp} Hit Target Price")
         detail = _t(
             self._lang,
-            f"当前最低卖价 {_fmt_price(fav.last_sell_price)}（目标 {sym}{fav.target_price}p · {action}）",
-            f"Current Low Sell {_fmt_price(fav.last_sell_price)} (Target {sym}{fav.target_price}p · {action})",
+            f"当前最低卖价 {_fmt_price(fav.last_sell_price)}（目标 {sym}{fav.target_price} · {action}）",
+            f"Current Low Sell {_fmt_price(fav.last_sell_price)} (Target {sym}{fav.target_price} · {action})",
         )
         badge = _t(self._lang, "市场盯盘提醒", "Market Watchlist")
         self.target_price_alert_triggered.emit(title, detail, badge)
@@ -1503,12 +1722,12 @@ class MarketPriceTabWidget(QWidget):
         )
         self._btn_search.setText(_t(self._lang, "🔍 查询", "🔍 Search"))
         self._lbl_history_title.setText(_t(self._lang, "最近:", "Recent:"))
-        self._btn_refresh_watchlist.setText(_t(self._lang, "🔄 刷新全部喜爱", "🔄 Refresh All"))
+        self._btn_refresh_watchlist.setText(_t(self._lang, "🔄 刷新全部追踪", "🔄 Refresh All"))
         self._lbl_watchlist_empty.setText(
             _t(
                 self._lang,
-                "暂无收藏物品 — 查询任意物品后点击「⭐ 收藏」即可加入盯盘并设置目标价。",
-                "No watched items yet — search an item and click '⭐ Watch' to track prices & alerts.",
+                "暂无追踪物品 — 查询任意物品后点击「♡ 加入追踪」即可同步至「我想要」并设置目标价。",
+                "No tracked items yet — search an item and click '♡ Track' to sync with Wishlist & set target prices.",
             )
         )
         self._lbl_empty_hint.setText(
@@ -1646,6 +1865,15 @@ class MarketPriceTabWidget(QWidget):
                 padding: 2px 9px;
                 font-size: {fs_sm}px;
                 font-weight: 700;
+            }}
+            QSplitter#MarketMainSplitter::handle:vertical {{
+                height: 6px;
+                margin: 1px 40px;
+                border-radius: 3px;
+                background-color: {_rgba_str(c_border, 0.35)};
+            }}
+            QSplitter#MarketMainSplitter::handle:vertical:hover {{
+                background-color: {_rgba_str(c_accent, 0.85)};
             }}
             QScrollArea#MarketChipScroll, QScrollArea#MarketWatchlistScroll {{
                 background: transparent;

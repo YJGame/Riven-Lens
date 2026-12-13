@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from src.data_updater import get_data_dir
+from src.data_updater import extract_wm_item_thumb, get_data_dir, resolve_icon_category
 
 WM_V2_ITEMS_URL = "https://api.warframe.market/v2/items"
 WM_V1_DUCATS_URL = "https://api.warframe.market/v1/tools/ducats"
@@ -133,9 +133,17 @@ def save_wm_items_dict_from_v2(
             continue
         seen.add(slug)
         raw_max_rank = item.get("maxRank")
-        row: List[Any] = [iid, slug, en_name or zh_name, zh_name or en_name]
-        if isinstance(raw_max_rank, (int, float)) and not isinstance(raw_max_rank, bool) and int(raw_max_rank) > 0:
-            row.append(int(raw_max_rank))
+        max_rank_val = (
+            int(raw_max_rank)
+            if isinstance(raw_max_rank, (int, float))
+            and not isinstance(raw_max_rank, bool)
+            and int(raw_max_rank) > 0
+            else None
+        )
+        thumb = extract_wm_item_thumb(item)
+        tags = item.get("tags") or []
+        icon_cat = resolve_icon_category(tags, item_name=en_name or zh_name, mod_rank=max_rank_val)
+        row: List[Any] = [iid, slug, en_name or zh_name, zh_name or en_name, max_rank_val, thumb, icon_cat]
         rows.append(row)
     if not rows:
         return 0
@@ -302,9 +310,13 @@ class PrimeItemPrice:
     ducats: int
     volume: int = 0
     vaulted: bool = False
+    thumb: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        if not d.get("thumb"):
+            d.pop("thumb", None)
+        return d
 
 
 @dataclass
@@ -676,6 +688,7 @@ def build_prime_price_records(
                 ducats=ducats_val,
                 volume=vol_int,
                 vaulted=is_vaulted,
+                thumb=extract_wm_item_thumb(item),
             )
         )
 
@@ -733,6 +746,7 @@ class PrimePriceStore:
                         ducats=int(entry.get("ducats") or 0),
                         volume=int(entry.get("volume") or 0),
                         vaulted=bool(entry.get("vaulted", False)),
+                        thumb=str(entry.get("thumb") or "").strip().lstrip("/"),
                     )
                 )
             with self._lock:

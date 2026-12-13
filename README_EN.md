@@ -16,21 +16,27 @@ Download the latest build from the **[Releases](../../releases/latest)** page (`
 - **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
 - **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
 
-> **What's New (2026-12-11 — Windows first, macOS / Linux to follow):**
-> - **💎 Void Trader (Baro Ki'Teer) Inventory Overhaul**:
->   - **Categorized & Collapsible Groups**: Groups inventory into **MODs / Weapons / Relics & Utility / Cosmetics & Decor** with clickable group headers to fold/unfold, hiding empty groups during search.
->   - **Complete Simplified Chinese Localization**: Expanded local ZH catalog mapping while preserving bilingual (ZH + EN) instant search.
->   - **Aligned Ducat & Credit Icons + Adaptive Single-Line Names**: Replaced plain text prices with fixed-width right-aligned Ducat & Credit icon columns while item names expand cleanly without premature wrapping.
->   - **Community Buy Recommendations**: Added **`Must Buy` / `Rec` / `Skip`** (`必买` / `推荐` / `避坑`) badges with hover tooltips explaining each pick.
->   - **Owned Marking & Auto-Hide**: Mark owned items via the far-right toggle (persisted by stable `uniqueName`/English ID across future Baro visits), with a top **Hide owned** switch, dimmed display when shown, inline `+ Show N hidden items` group expanders for instant undo, and pixel-accurate scroll position preservation.
-> - **✨ Favorite Fissures Bypass Filters & Relic Single-Char Wrap OCR Fix**:
->   - Fissure maps marked **★ Favorite** are now pinned and never filtered out by tier, mission type, or search within the active mode.
->   - Fixed Void Relic 4-card OCR misreading wrapped single-character Chinese part suffixes (e.g. `Kompressa Prime Receiver` / `卡帕压力枪 Prime 枪机`).
+> **What's New (2026-12-13 — Windows first, macOS / Linux to follow):**
+> - **🧭 Streamlined 8-Tab Navigation & Zero-Disk Wiki Text Icons**:
+>   - Streamlined top-level navigation to **8 draggable tabs** (`Settings & Controls / Live Worldstate / Arbitration / My Orders / Market Price / Codex / Wishlist / Relics`), moving the **User Manual** to a compact top-bar **`?`** button dialog.
+>   - Adopted official lightweight **Wiki Text Icons** globally with **zero disk image cache** and pure in-memory LRU **click-to-preview HD popups** (no hover clutter).
+> - **❤️ "Wishlist" Hub & Cross-Module Sync**:
+>   - Unified **Omnibox** search-and-add bar covering **Prime Sets & Parts / Mods / Relics / Rotations (Baro, Circuit, Coda/Tenet) / Resources**.
+>   - Two-way real-time sync with **Void Relic 4-card overlay missing-part highlights**, **Market Price watchlist & target price alerts**, and **Baro Ki'Teer arrival alerts**.
+> - **🏺 Dedicated "Relics" Tab (6-State Live Engine)**:
+>   - Syncs live `browse.wf` official public exports + DE `worldState.php` to auto-classify **Active / Prime Resurgence / Baro Ki'Teer / Railjack / Tau Permanent / Vaulted** without hardcoded vault tables.
+>   - Displays right-aligned **Ducat icons** & **7-day sold Platinum averages**, accurate **Requiem Eterna** vs **Requiem I–IV (Iron Wake)** farming sources, expected farm-time ranking, and 1-click bilingual **Radshare** chat copy.
+> - **📖 "Codex" Upgrade & Hot-Reload Data Engine**:
+>   - Expanded Resources into a 4-subview **Codex**: **Resources (74)**, **Mod Drops** (including Nightwave / Syndicate / Bounty / Tau), **Standard Warframes**, and **Standard Weapons** (full per-part drop breakdown & localized enemy/node names).
+>   - Added 1-click **`🔄 Update Data`** hot-swapping (atomic runtime JSON overrides + zero-restart `reload()`).
+> - **📈 Market & Worldstate Polish**:
+>   - **Market Price** watchlist panel now uses a draggable vertical **`QSplitter`** (with remembered split ratio) synced with Wishlist; removed redundant trailing `p` units across Platinum price displays.
+>   - **Live Worldstate** gained **built-in multi-source automatic failover** with 15-minute circuit-breaker cooldowns and complete Simplified Chinese localization on direct DE `worldState.php` fallback.
 >
-> **Previous Highlights (2026-12-10):**
-> - Dedicated offline **📖 Resources** tab (74 core resources with Top 3 farming methods), **⚔️ Steel Path Daily Incursions** with persistent mission-type filtering, direct DE official **Tau Fissures** sync (12 Perita/Fornax nodes + Catulast 3-tier Aya checklist), and centralized data credits in the **User Manual**.
+> **Previous Highlights (2026-12-11):**
+> - Categorized & collapsible **Baro Ki'Teer** inventory with community recommendation tags (`Must Buy` / `Rec` / `Skip`) and persistent owned-item auto-hide; pinned ★ Favorite fissures; Relic single-char wrap OCR fix.
 
-> On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and switching to the top **User Manual** tab.  
+> On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and clicking the top-bar **`?`** button.  
 > If Warframe runs with Administrator privileges, launch via `启动悬浮窗_管理员.bat` (or click **Restart as Administrator** inside **Settings & Controls**).  
 > **Antivirus False-Positive Notice**: Because of the unsigned PyInstaller bootloader and global hotkey hooks, Windows Defender or other security tools may occasionally trigger heuristic warnings. If blocked, add the app folder to your antivirus exclusions.
 

@@ -48,7 +48,13 @@ data/arbitration_notified_alerts.json
 data/weekly_vendor_claims.json
 data/worldstate_completed_tasks.json
 data/market_watchlist.json
+data/wishlist.json
+data/relic_catalog_cache.json
+data/mod_drops_cache.json
+data/gear_drops_cache.json
+data/data_versions.json
 data/ocr_models/
+data/icon_cache/
 
 # Python / IDE / OS cache
 __pycache__/
@@ -59,3 +65,4 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+RIVEN_LENS_SNAPSHOT.md

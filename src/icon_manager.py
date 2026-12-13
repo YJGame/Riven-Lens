@@ -1,0 +1,1548 @@
+"""Lightweight Wiki Text Icons + Click-to-Preview HD Popup manager (zero disk cache).
+
+Architecture (strictly read-only, no login required, ZERO disk cache writes):
+  1. Static Text Icons (`data/icons/*.png`, 32x32, rendered at 20x20 by default):
+     - Returned instantaneously from bundled files + tiny static in-memory map.
+     - Zero network requests, keeps list rows compact and crisp.
+  2. Click-to-Preview HD Popup (`ItemImagePreviewPopup`):
+     - Pure click-triggered (NO hover popup!) via `ClickableTextIcon`.
+     - Pure in-memory LRU cache (max 30 HD preview images, freed automatically on exit).
+     - On cache miss, fetches HD image asynchronously in a `QThread` managed by
+       `QThreadRetainer` with generation anti-staleness, strictly in priority order:
+         1) Warframe.market CDN (`https://warframe.market/static/assets/{thumb}`)
+         2) WFCD / Warframestat CDN (`https://cdn.warframestat.us/img/{imageName}`)
+         3) Direct pre-resolved URL (e.g. `image_url` in `resources_wiki.json`)
+         4) Official Warframe Wiki API (`prop=pageimages&piprop=thumbnail&pithumbsize=300`)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+import threading
+import urllib.parse
+import urllib.request
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence
+
+from PyQt6.QtCore import (
+    QCoreApplication,
+    QObject,
+    QPoint,
+    Qt,
+    QThread,
+    pyqtSignal,
+)
+from PyQt6.QtGui import QColor, QGuiApplication, QImage, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+
+from src.data_updater import get_data_dir, resolve_icon_category as _base_resolve_icon_category
+from src.ocr_worker import QThreadRetainer
+from src.settings_manager import DEFAULT_THEME_PRESET, resolve_theme_colors
+
+WM_ASSET_BASE_URL = "https://warframe.market/static/assets/"
+WFCD_CDN_BASE_URL = "https://cdn.warframestat.us/img/"
+WIKI_API_BASE_URL = "https://wiki.warframe.com/api.php"
+
+DEFAULT_TEXT_ICON_SIZE = 20
+DEFAULT_PREVIEW_IMAGE_SIZE = 200
+DEFAULT_MEMORY_LRU_CAPACITY = 30
+DEFAULT_HTTP_TIMEOUT_SEC = 10
+_USER_AGENT = "WarframeRivenOverlay/3.0 (https://github.com/YJGame/Riven-Lens)"
+_WIKI_API_SCHEME = "wiki_api://"
+
+# Canonical static Text Icon keys -> aliases
+_TEXT_ICON_ALIASES: Dict[str, str] = {
+    # Currencies & consumables
+    "plat": "platinum",
+    "platinum": "platinum",
+    "ducat": "ducats",
+    "ducats": "ducats",
+    "credit": "credits",
+    "credits": "credits",
+    "aya": "aya",
+    "steel": "steel_essence",
+    "steel_essence": "steel_essence",
+    "forma": "forma",
+    "catalyst": "orokin_catalyst",
+    "orokin_catalyst": "orokin_catalyst",
+    "reactor": "orokin_reactor",
+    "orokin_reactor": "orokin_reactor",
+    # Relic eras (unified Fissure <PROJECTION_*> icon family)
+    "lith": "relic_lith",
+    "lith_relic": "relic_lith",
+    "relic_lith": "relic_lith",
+    "meso": "relic_meso",
+    "meso_relic": "relic_meso",
+    "relic_meso": "relic_meso",
+    "neo": "relic_neo",
+    "neo_relic": "relic_neo",
+    "relic_neo": "relic_neo",
+    "axi": "relic_axi",
+    "axi_relic": "relic_axi",
+    "relic_axi": "relic_axi",
+    "requiem": "relic_requiem",
+    "requiem_relic": "relic_requiem",
+    "relic_requiem": "relic_requiem",
+    "omnia": "relic_axi",
+    "omnia_relic": "relic_axi",
+    "vanguard": "relic_axi",
+    "vanguard_relic": "relic_axi",
+    "relic": "relic_axi",
+    "relics": "relic_axi",
+    # Item categories (17 exact Wiki Text_Icons <TAG> entries + general)
+    "warframe": "warframe",
+    "rifle": "rifle",
+    "shotgun": "shotgun",
+    "bow": "bow",
+    "pistol": "pistol",
+    "melee": "melee",
+    "modular": "modular",
+    "amp": "amp",
+    "operator": "operator",
+    "weapon": "rifle",
+    "weapons": "rifle",
+    "primary": "rifle",
+    "secondary": "pistol",
+    "mod": "mod",
+    "mods": "mod",
+    "arcane": "arcane",
+    "arcanes": "arcane",
+    "sentinel": "sentinel",
+    "companion": "sentinel",
+    "archwing": "archwing",
+    "necramech": "archwing",
+    "cosmetic": "cosmetic",
+    "cosmetics": "cosmetic",
+    "appearance": "cosmetic",
+    "resource": "loot",
+    "resources": "loot",
+    "loot": "loot",
+    "default": "default",
+    "blueprint": "modular",
+}
+
+
+def _norm_lookup_key(text: str) -> str:
+    return re.sub(r"[\s·•\-_:：|（）()\[\]【】'\"]+", "", (text or "").strip().lower())
+
+
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+_BRACKET_TAG_RE = re.compile(r"(?:\[[^\]]*\]|【[^】]*】)")
+_LEADING_QTY_X_RE = re.compile(r"^\s*\d[\d,]*\s*[x×]\s*", re.IGNORECASE)
+_LEADING_COMMA_QTY_RE = re.compile(r"^\s*\d{1,3}(?:,\d{3})+\s+")
+_EN_BEFORE_CJK_PAREN_RE = re.compile(
+    r"^\s*([A-Za-z0-9][A-Za-z0-9\s'\-&.:]+?)\s*[（(][^()（）]*[\u4e00-\u9fff][^()（）]*[）)]\s*$"
+)
+_CJK_BEFORE_EN_PAREN_RE = re.compile(
+    r"[\u4e00-\u9fff].*?[（(]\s*([A-Za-z0-9][A-Za-z0-9\s'\-&.:]+?)\s*[）)]"
+)
+_TRAILING_META_PAREN_RE = re.compile(
+    r"\s*[（(]\s*(?:装饰|完整|满级|表情|R\d+|Max(?:\s*R\d+)?)\s*[）)]\s*$",
+    re.IGNORECASE,
+)
+_TRAILING_SET_ZH_RE = re.compile(r"\s*(?:一套|整套)\s*$")
+_TRAILING_SET_EN_RE = re.compile(r"\s+Set\s*$", re.IGNORECASE)
+_TRAILING_BP_EN_RE = re.compile(r"\s+Blueprint\s*$", re.IGNORECASE)
+_TRAILING_BP_ZH_RE = re.compile(r"\s*蓝图\s*$")
+_TRAILING_RANK_RE = re.compile(r"\s+R\d+\s*$", re.IGNORECASE)
+
+
+def _strip_display_noise(raw: str, *, strip_blueprint: bool = True) -> str:
+    """Clean display suffixes/prefixes and extract English from bilingual formats."""
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    # Strip bracketed rank / tags: [满级 R10], [R0], 【...】
+    s = _BRACKET_TAG_RE.sub("", s).strip()
+    # Strip leading quantity prefixes: '3x ', '3× ', '25,000 '
+    s = _LEADING_QTY_X_RE.sub("", s).strip()
+    s = _LEADING_COMMA_QTY_RE.sub("", s).strip()
+    # Take first item if combined reward string: 'Orokin Catalyst Blueprint + 25,000 Credits'
+    if " + " in s:
+        s = s.split(" + ", 1)[0].strip()
+    # Bilingual extraction:
+    # 1) 'Mag (磁力)' / 'Loki (洛基)' / 'Baro Treasure Box (虚空盈余)' -> 'Mag' / 'Loki' / 'Baro Treasure Box'
+    m_en_pre = _EN_BEFORE_CJK_PAREN_RE.match(s)
+    if m_en_pre:
+        s = m_en_pre.group(1).strip()
+    else:
+        # 2) '托里德 (Torid)' -> 'Torid'
+        m_en_par = _CJK_BEFORE_EN_PAREN_RE.search(s)
+        if m_en_par:
+            s = m_en_par.group(1).strip()
+    # Strip trailing metadata parens like '(装饰)', '（完整）', '(R0)'
+    s = _TRAILING_META_PAREN_RE.sub("", s).strip()
+    # Strip trailing rank/set/blueprint suffixes
+    s = _TRAILING_RANK_RE.sub("", s).strip()
+    s = _TRAILING_SET_ZH_RE.sub("", s).strip()
+    s = _TRAILING_SET_EN_RE.sub("", s).strip()
+    if strip_blueprint:
+        s = _TRAILING_BP_EN_RE.sub("", s).strip()
+        s = _TRAILING_BP_ZH_RE.sub("", s).strip()
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _smart_title_en(en_key: str) -> str:
+    """Title-case a lowercase English dictionary key while preserving apostrophes/acronyms."""
+    raw = str(en_key or "").strip()
+    if not raw:
+        return ""
+    if any(ch.isupper() for ch in raw):
+        return raw
+    small = {"of", "the", "and", "in", "on", "to", "for", "a", "an", "de"}
+    parts = raw.split()
+    out: List[str] = []
+    for i, w in enumerate(parts):
+        if i > 0 and w.lower() in small:
+            out.append(w.lower())
+        elif "'" in w:
+            sub = w.split("'")
+            out.append("'".join(p.capitalize() if idx == 0 or len(p) > 1 else p.lower() for idx, p in enumerate(sub)))
+        else:
+            out.append(w.capitalize())
+    return " ".join(out)
+
+
+def _blend_hex(c1_hex: str, c2_hex: str, ratio: float) -> str:
+    a = QColor(c1_hex)
+    b = QColor(c2_hex)
+    r = max(0, min(255, int(round(a.red() * (1.0 - ratio) + b.red() * ratio))))
+    g = max(0, min(255, int(round(a.green() * (1.0 - ratio) + b.green() * ratio))))
+    bl = max(0, min(255, int(round(a.blue() * (1.0 - ratio) + b.blue() * ratio))))
+    return f"#{r:02X}{g:02X}{bl:02X}"
+
+
+def _resolve_static_icons_dir() -> Path:
+    """Locate bundled `data/icons` directory in both source and PyInstaller frozen builds."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        cand = Path(meipass) / "data" / "icons"
+        if cand.is_dir():
+            return cand
+    repo_cand = Path(__file__).resolve().parent.parent / "data" / "icons"
+    if repo_cand.is_dir():
+        return repo_cand
+    return get_data_dir() / "icons"
+
+
+def _resolve_static_data_file(filename: str) -> Optional[Path]:
+    """Locate a static JSON dictionary in writable data dir, frozen bundle, or source tree."""
+    candidates: List[Path] = [get_data_dir() / filename]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "data" / filename)
+    candidates.append(Path(__file__).resolve().parent.parent / "data" / filename)
+    for p in candidates:
+        if p.is_file():
+            return p
+    return None
+
+
+def _default_http_fetch_bytes(url: str, timeout: int = DEFAULT_HTTP_TIMEOUT_SEC) -> Optional[bytes]:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": _USER_AGENT,
+            "Accept": "image/png,image/webp,image/jpeg,image/*,*/*;q=0.8",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _query_wiki_pageimage_url(
+    title: str,
+    *,
+    thumb_size: int = 300,
+    timeout: int = DEFAULT_HTTP_TIMEOUT_SEC,
+    fetch_fn: Callable[[str, int], Optional[bytes]],
+) -> str:
+    params = urllib.parse.urlencode(
+        {
+            "action": "query",
+            "prop": "pageimages",
+            "piprop": "thumbnail",
+            "pithumbsize": str(max(128, int(thumb_size))),
+            "redirects": "1",
+            "format": "json",
+            "titles": title,
+        }
+    )
+    api_url = f"{WIKI_API_BASE_URL}?{params}"
+    raw = fetch_fn(api_url, timeout)
+    if not raw:
+        return ""
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+        pages = (payload.get("query") or {}).get("pages") or {}
+        if isinstance(pages, dict):
+            for page in pages.values():
+                if not isinstance(page, dict):
+                    continue
+                thumb = page.get("thumbnail")
+                if isinstance(thumb, dict):
+                    src = str(thumb.get("source") or "").strip()
+                    if src.startswith("http"):
+                        return src
+    except Exception:
+        return ""
+    return ""
+
+
+def _resolve_wiki_api_image_url(
+    wiki_title: str,
+    *,
+    thumb_size: int = 300,
+    timeout: int = DEFAULT_HTTP_TIMEOUT_SEC,
+    fetcher: Optional[Callable[[str, int], Optional[bytes]]] = None,
+) -> str:
+    """Query `wiki.warframe.com/api.php` pageimages endpoint (with redirects=1 + search fallback)."""
+    title = str(wiki_title or "").strip().replace("_", " ")
+    if not title:
+        return ""
+    fetch_fn = fetcher or _default_http_fetch_bytes
+    src = _query_wiki_pageimage_url(title, thumb_size=thumb_size, timeout=timeout, fetch_fn=fetch_fn)
+    if src:
+        return src
+
+    # Fallback: search exact page title via list=search, then query pageimages once more
+    search_params = urllib.parse.urlencode(
+        {
+            "action": "query",
+            "list": "search",
+            "srsearch": title,
+            "srlimit": "1",
+            "format": "json",
+        }
+    )
+    search_url = f"{WIKI_API_BASE_URL}?{search_params}"
+    try:
+        raw_search = fetch_fn(search_url, timeout)
+        if not raw_search:
+            return ""
+        spayload = json.loads(raw_search.decode("utf-8"))
+        hits = (spayload.get("query") or {}).get("search") or []
+        if isinstance(hits, list) and hits and isinstance(hits[0], dict):
+            matched_title = str(hits[0].get("title") or "").strip()
+            if matched_title and matched_title.lower() != title.lower():
+                return _query_wiki_pageimage_url(
+                    matched_title,
+                    thumb_size=thumb_size,
+                    timeout=timeout,
+                    fetch_fn=fetch_fn,
+                )
+    except Exception:
+        return ""
+    return ""
+
+
+_REQUIEM_MOD_KEYS = frozenset({"lohk", "xata", "jahu", "vome", "ris", "fass", "netra", "khra", "oull"})
+_PURE_KUVA_RE = re.compile(r"^\s*(?:\d[\d,]*\s*[xX×]?\s*)?(?:kuva|赤毒)\s*$", re.IGNORECASE)
+
+
+def resolve_icon_category(
+    tags: Optional[Sequence[str]],
+    item_name: str = "",
+    mod_rank: Optional[int] = None,
+) -> str:
+    """Resolve canonical Wiki Text_Icons category key with Requiem/Loot/Modular overrides."""
+    name_raw = str(item_name or "").strip()
+    name_low = name_raw.lower()
+
+    if name_raw:
+        # Riven Sliver -> loot (must NEVER be misclassified as mod due to 'riven' keyword)
+        if "riven sliver" in name_low or "riven_sliver" in name_low or "裂罅碎银" in name_raw:
+            return "loot"
+        # Pure Kuva / Ayatan / Requiem Ultimatum -> loot
+        if (
+            _PURE_KUVA_RE.match(name_raw)
+            or "ayatan" in name_low
+            or "阿耶檀识" in name_raw
+            or "requiem ultimatum" in name_low
+            or "安魂通牒" in name_raw
+        ):
+            return "loot"
+        # Exilus Weapon Adapter Blueprint -> modular
+        if "exilus weapon adapter blueprint" in name_low or "武器特殊功能槽连接器" in name_raw:
+            return "modular"
+        # Requiem Mods (Lohk / Xata / Jahu / Vome / Ris / Fass / Netra / Khra / Oull) -> mod
+        base_tok = re.split(r"[\s（(]", name_low, maxsplit=1)[0].strip()
+        if base_tok in _REQUIEM_MOD_KEYS:
+            return "mod"
+
+    resolved = _base_resolve_icon_category(tags, item_name=item_name, mod_rank=mod_rank)
+    if resolved == "resource":
+        return "loot"
+    return resolved
+
+
+def infer_item_category_key(
+    *,
+    slug: str = "",
+    en_name: str = "",
+    zh_name: str = "",
+    baro_category: str = "",
+    max_rank: Optional[int] = None,
+    tags: Optional[Sequence[str]] = None,
+    icon_category: str = "",
+    mod_rank: Optional[int] = None,
+) -> str:
+    """Resolve Text Icon category key prioritizing official WM `tags` / `icon_category` over name fallback."""
+    # 1. Explicit pre-resolved category from WM official tags
+    if icon_category:
+        canon = _TEXT_ICON_ALIASES.get(icon_category.strip().lower(), icon_category.strip().lower())
+        if canon and canon != "default":
+            return canon
+
+    # 2. Explicit official tags passed by caller
+    if tags:
+        resolved = resolve_icon_category(tags, item_name=en_name or zh_name, mod_rank=mod_rank if mod_rank is not None else max_rank)
+        if resolved and resolved != "default":
+            return resolved
+
+    # 3. Lookup official tags-derived category from bundled `wm_items_dict.json`
+    if slug or en_name or zh_name:
+        wm_cat = IconManager.instance().lookup_wm_category(slug=slug, en_name=en_name, zh_name=zh_name)
+        if wm_cat and wm_cat != "default":
+            return _TEXT_ICON_ALIASES.get(wm_cat, wm_cat)
+
+    # 4. Baro catalog explicit group (`mods`, `weapons`, `relics`, `cosmetics`)
+    if baro_category:
+        if baro_category.strip().lower() == "relics":
+            return resolve_icon_category(["relic"], item_name=en_name or zh_name)
+        mapped = _TEXT_ICON_ALIASES.get(baro_category.strip().lower(), "")
+        if mapped:
+            return mapped
+
+    # 5. Safe fallback using `resolve_icon_category` (NEVER defaults unknown items to weapon)
+    eff_rank = mod_rank if mod_rank is not None else max_rank
+    return resolve_icon_category(None, item_name=en_name or zh_name, mod_rank=eff_rank)
+
+
+class _PreviewImageWorker(QThread):
+    """Single-flight background QThread that fetches one HD preview image purely in memory."""
+
+    loaded = pyqtSignal(int, str, QImage, bool)  # (generation, cache_key, qimage, success)
+
+    def __init__(
+        self,
+        generation: int,
+        cache_key: str,
+        candidate_urls: Sequence[str],
+        *,
+        timeout: int = DEFAULT_HTTP_TIMEOUT_SEC,
+        fetcher: Optional[Callable[[str, int], Optional[bytes]]] = None,
+        parent: Optional[QObject] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._generation = int(generation)
+        self._cache_key = cache_key
+        self._candidate_urls = list(candidate_urls)
+        self._timeout = max(2, int(timeout))
+        self._fetcher = fetcher or _default_http_fetch_bytes
+        self._cancel_event = threading.Event()
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
+
+    def run(self) -> None:  # noqa: N802
+        for raw_url in self._candidate_urls:
+            if self._cancel_event.is_set():
+                return
+            url = str(raw_url or "").strip()
+            if not url:
+                continue
+            try:
+                if url.startswith(_WIKI_API_SCHEME):
+                    title = url[len(_WIKI_API_SCHEME) :].strip()
+                    resolved = _resolve_wiki_api_image_url(
+                        title,
+                        thumb_size=300,
+                        timeout=self._timeout,
+                        fetcher=self._fetcher,
+                    )
+                    if not resolved or self._cancel_event.is_set():
+                        continue
+                    url = resolved
+
+                raw_bytes = self._fetcher(url, self._timeout)
+                if not raw_bytes or self._cancel_event.is_set():
+                    continue
+
+                img = QImage()
+                if img.loadFromData(raw_bytes) and not img.isNull():
+                    if not self._cancel_event.is_set():
+                        self.loaded.emit(self._generation, self._cache_key, img, True)
+                    return
+            except Exception:
+                continue
+
+        if not self._cancel_event.is_set():
+            self.loaded.emit(self._generation, self._cache_key, QImage(), False)
+
+
+class ItemImagePreviewPopup(QFrame):
+    """Frameless rounded Qt.Popup card displaying a 200x200 HD item preview on click."""
+
+    def __init__(
+        self,
+        *,
+        preview_size: int = DEFAULT_PREVIEW_IMAGE_SIZE,
+        theme_colors: Optional[Dict[str, str]] = None,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(
+            parent,
+            Qt.WindowType.Popup
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.NoDropShadowWindowHint,
+        )
+        self.setObjectName("ItemImagePreviewPopup")
+        self._preview_size = max(180, min(220, int(preview_size)))
+        self._theme_colors: Dict[str, str] = dict(theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 12, 12, 10)
+        lay.setSpacing(8)
+
+        self._lbl_img = QLabel(self)
+        self._lbl_img.setObjectName("ItemPreviewCanvas")
+        self._lbl_img.setFixedSize(self._preview_size, self._preview_size)
+        self._lbl_img.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl_img.setWordWrap(True)
+        lay.addWidget(self._lbl_img, 0, Qt.AlignmentFlag.AlignHCenter)
+
+        self._lbl_title = QLabel("", self)
+        self._lbl_title.setObjectName("ItemPreviewTitle")
+        self._lbl_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl_title.setWordWrap(True)
+        self._lbl_title.setMaximumWidth(self._preview_size + 16)
+        lay.addWidget(self._lbl_title)
+
+        self.apply_theme(self._theme_colors)
+
+    def apply_theme(self, theme_colors: Optional[Dict[str, str]] = None) -> None:
+        colors = dict(theme_colors or self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+        self._theme_colors = colors
+        bg = colors.get("bg", "#120C20")
+        border = colors.get("border", "#A876FF")
+        text = colors.get("text", "#F3ECFF")
+        card_bg = _blend_hex(bg, "#FFFFFF", 0.05)
+        canvas_bg = "rgba(255, 255, 255, 0.05)"
+        self.setStyleSheet(
+            f"QFrame#ItemImagePreviewPopup {{"
+            f" background-color: {card_bg};"
+            f" border: 1px solid {border};"
+            f" border-radius: 10px;"
+            f"}}"
+            f"QLabel#ItemPreviewCanvas {{"
+            f" background-color: {canvas_bg};"
+            f" border: 1px solid rgba(255, 255, 255, 0.08);"
+            f" border-radius: 8px;"
+            f" color: {text};"
+            f" font-size: 12px;"
+            f"}}"
+            f"QLabel#ItemPreviewTitle {{"
+            f" background: transparent;"
+            f" color: {text};"
+            f" font-size: 13px;"
+            f" font-weight: 600;"
+            f"}}"
+        )
+
+    def show_loading(self, item_name: str, *, lang: str = "zh_CN") -> None:
+        self._lbl_title.setText(item_name or "")
+        self._lbl_img.setPixmap(QPixmap())
+        self._lbl_img.setText("加载中..." if lang in ("zh_CN", "zh_TW") else "Loading...")
+        self.adjustSize()
+
+    def show_pixmap(self, item_name: str, pixmap: QPixmap) -> None:
+        self._lbl_title.setText(item_name or "")
+        self._lbl_img.setText("")
+        target = self._preview_size - 12
+        scaled = pixmap.scaled(
+            target,
+            target,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        self._lbl_img.setPixmap(scaled)
+        self.adjustSize()
+
+    def show_failed(self, item_name: str, *, lang: str = "zh_CN") -> None:
+        self._lbl_title.setText(item_name or "")
+        self._lbl_img.setPixmap(QPixmap())
+        self._lbl_img.setText("暂无高清图" if lang in ("zh_CN", "zh_TW") else "Image unavailable")
+        self.adjustSize()
+
+    def position_near(self, anchor: Optional[QWidget]) -> None:
+        self.adjustSize()
+        if anchor is None:
+            return
+        try:
+            top_right = anchor.mapToGlobal(QPoint(anchor.width() + 6, 0))
+        except RuntimeError:
+            return
+        screen = QGuiApplication.screenAt(top_right) or QGuiApplication.primaryScreen()
+        x, y = top_right.x(), top_right.y()
+        if screen is not None:
+            geo = screen.availableGeometry()
+            w, h = self.width(), self.height()
+            if x + w > geo.right() - 8:
+                # Flip to left side of anchor
+                try:
+                    top_left = anchor.mapToGlobal(QPoint(-w - 6, 0))
+                    x = max(geo.left() + 8, top_left.x())
+                except RuntimeError:
+                    x = max(geo.left() + 8, geo.right() - w - 8)
+            if y + h > geo.bottom() - 8:
+                y = max(geo.top() + 8, geo.bottom() - h - 8)
+            if y < geo.top() + 8:
+                y = geo.top() + 8
+        self.move(x, y)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # type: ignore[override]
+        if event.key() == Qt.Key.Key_Escape:
+            self.hide()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+
+class ClickableTextIcon(QLabel):
+    """Compact 20x20 static Text Icon that opens HD preview strictly on left-click (never on hover)."""
+
+    clicked = pyqtSignal()
+
+    def __init__(
+        self,
+        *,
+        manager: "IconManager",
+        category_key: str,
+        item_name: str,
+        thumb_url: Optional[str] = None,
+        wiki_name: Optional[str] = None,
+        slug: str = "",
+        en_name: str = "",
+        zh_name: str = "",
+        image_name: str = "",
+        image_url: str = "",
+        size: int = DEFAULT_TEXT_ICON_SIZE,
+        lang: str = "zh_CN",
+        theme_colors: Optional[Dict[str, str]] = None,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("ClickableTextIcon")
+        self._manager = manager
+        self._size = max(14, int(size))
+        self._lang = lang
+        self._theme_colors = dict(theme_colors) if theme_colors else None
+
+        self._category_key = category_key
+        self._item_name = item_name
+        self._thumb_url = thumb_url or ""
+        self._wiki_name = wiki_name or ""
+        self._slug = slug or ""
+        self._en_name = en_name or ""
+        self._zh_name = zh_name or ""
+        self._image_name = image_name or ""
+        self._image_url = image_url or ""
+
+        self.setFixedSize(self._size, self._size)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet(
+            "QLabel#ClickableTextIcon {"
+            " background-color: rgba(255, 255, 255, 0.06);"
+            " border: 1px solid rgba(255, 255, 255, 0.08);"
+            " border-radius: 4px;"
+            " padding: 1px;"
+            "}"
+            "QLabel#ClickableTextIcon:hover {"
+            " background-color: rgba(255, 255, 255, 0.14);"
+            " border: 1px solid rgba(255, 255, 255, 0.24);"
+            "}"
+        )
+        self._refresh_visual()
+
+    def _refresh_visual(self) -> None:
+        pm = self._manager.get_text_icon(self._category_key, size=max(12, self._size - 2))
+        self.setPixmap(pm)
+        tip = "点击预览大图" if self._lang in ("zh_CN", "zh_TW") else "Click to preview image"
+        self.setToolTip(tip)
+
+    def update_item(
+        self,
+        *,
+        category_key: str,
+        item_name: str,
+        thumb_url: Optional[str] = None,
+        wiki_name: Optional[str] = None,
+        slug: str = "",
+        en_name: str = "",
+        zh_name: str = "",
+        image_name: str = "",
+        image_url: str = "",
+        lang: Optional[str] = None,
+        theme_colors: Optional[Dict[str, str]] = None,
+    ) -> None:
+        self._category_key = category_key
+        self._item_name = item_name
+        self._thumb_url = thumb_url or ""
+        self._wiki_name = wiki_name or ""
+        self._slug = slug or ""
+        self._en_name = en_name or ""
+        self._zh_name = zh_name or ""
+        self._image_name = image_name or ""
+        self._image_url = image_url or ""
+        if lang is not None:
+            self._lang = lang
+        if theme_colors is not None:
+            self._theme_colors = dict(theme_colors)
+        self._refresh_visual()
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton:
+            event.accept()
+            self.clicked.emit()
+            self._manager.show_preview(
+                anchor=self,
+                item_name=self._item_name,
+                thumb_url=self._thumb_url,
+                wiki_name=self._wiki_name,
+                slug=self._slug,
+                en_name=self._en_name,
+                zh_name=self._zh_name,
+                image_name=self._image_name,
+                image_url=self._image_url,
+                lang=self._lang,
+                theme_colors=self._theme_colors,
+            )
+            return
+        super().mousePressEvent(event)
+
+
+class IconManager(QObject):
+    """Global singleton providing static 20x20 Text Icons + click-to-preview HD popup (zero disk cache)."""
+
+    preview_loaded = pyqtSignal(str, QPixmap)  # (cache_key, hd_pixmap)
+
+    _singleton_lock = threading.Lock()
+    _instance: Optional["IconManager"] = None
+
+    def __init__(
+        self,
+        *,
+        static_icons_dir: Optional[str | Path] = None,
+        max_memory_items: int = DEFAULT_MEMORY_LRU_CAPACITY,
+        http_timeout_sec: int = DEFAULT_HTTP_TIMEOUT_SEC,
+        fetcher: Optional[Callable[[str, int], Optional[bytes]]] = None,
+        parent: Optional[QObject] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._static_icons_dir = (
+            Path(static_icons_dir) if static_icons_dir is not None else _resolve_static_icons_dir()
+        )
+        self._max_memory_items = max(1, int(max_memory_items))
+        self._http_timeout_sec = max(2, int(http_timeout_sec))
+        self._fetcher = fetcher
+
+        self._lock = threading.RLock()
+        self._text_icon_cache: Dict[str, QPixmap] = {}
+        self._placeholders: Dict[int, QPixmap] = {}
+        self._preview_lru: "OrderedDict[str, QPixmap]" = OrderedDict()
+
+        # Lazy-loaded Warframe.market thumb & official-tag category lookup tables
+        self._wm_index_loaded = False
+        self._wm_thumb_by_slug: Dict[str, str] = {}
+        self._wm_thumb_by_en: Dict[str, str] = {}
+        self._wm_thumb_by_zh: Dict[str, str] = {}
+        self._wm_cat_by_slug: Dict[str, str] = {}
+        self._wm_cat_by_en: Dict[str, str] = {}
+        self._wm_cat_by_zh: Dict[str, str] = {}
+
+        # Lazy-loaded Chinese -> canonical English reverse lookup tables (for Wiki/WFCD HD preview)
+        self._zh_en_index_loaded = False
+        self._zh_to_en: Dict[str, str] = {}
+        self._resource_img_by_en: Dict[str, str] = {}
+        self._resource_img_by_zh: Dict[str, str] = {}
+
+        # Click-to-preview popup & QThreadRetainer lifecycle
+        self._theme_colors: Dict[str, str] = resolve_theme_colors(DEFAULT_THEME_PRESET)
+        self._retainer = QThreadRetainer()
+        self._active_worker: Optional[_PreviewImageWorker] = None
+        self._preview_generation: int = 0
+        self._active_preview_name: str = ""
+        self._active_preview_lang: str = "zh_CN"
+        self._popup: Optional[ItemImagePreviewPopup] = None
+        self._is_shut_down = False
+
+    @classmethod
+    def instance(cls) -> "IconManager":
+        if cls._instance is None:
+            with cls._singleton_lock:
+                if cls._instance is None:
+                    mgr = cls()
+                    app = QCoreApplication.instance()
+                    if app is not None:
+                        try:
+                            app.aboutToQuit.connect(mgr.shutdown)
+                        except Exception:
+                            pass
+                    cls._instance = mgr
+        return cls._instance
+
+    @classmethod
+    def reset_instance_for_tests(cls) -> None:
+        with cls._singleton_lock:
+            if cls._instance is not None:
+                cls._instance.shutdown()
+                cls._instance = None
+
+    @property
+    def memory_cache_size(self) -> int:
+        with self._lock:
+            return len(self._preview_lru)
+
+    @property
+    def max_memory_items(self) -> int:
+        return self._max_memory_items
+
+    @property
+    def is_shut_down(self) -> bool:
+        return self._is_shut_down
+
+    def set_theme_colors(self, theme_colors: Optional[Dict[str, str]]) -> None:
+        if theme_colors:
+            self._theme_colors = dict(theme_colors)
+            if self._popup is not None:
+                try:
+                    self._popup.apply_theme(self._theme_colors)
+                except RuntimeError:
+                    self._popup = None
+
+    # ---- Static Text Icons (zero network, instant) ----
+
+    def get_static_icon_path(self, category_key: str) -> Optional[Path]:
+        raw = str(category_key or "").strip().lower()
+        if raw.endswith(".png"):
+            raw = raw[:-4]
+        canon = _TEXT_ICON_ALIASES.get(raw, raw)
+        if not canon:
+            return None
+        cand = self._static_icons_dir / f"{canon}.png"
+        return cand if cand.is_file() else None
+
+    def get_placeholder(self, size: int = DEFAULT_TEXT_ICON_SIZE) -> QPixmap:
+        sz = max(12, int(size))
+        with self._lock:
+            hit = self._placeholders.get(sz)
+            if hit is not None and not hit.isNull():
+                return hit
+        pm = QPixmap(sz, sz)
+        pm.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pm)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            cx = sz / 2.0
+            cy = sz / 2.0
+            r = sz * 0.30
+            path = QPainterPath()
+            path.moveTo(cx, cy - r)
+            path.lineTo(cx + r, cy)
+            path.lineTo(cx, cy + r)
+            path.lineTo(cx - r, cy)
+            path.closeSubpath()
+            painter.setBrush(QColor(255, 255, 255, 32))
+            painter.setPen(QPen(QColor(255, 255, 255, 80), 1.1))
+            painter.drawPath(path)
+        finally:
+            painter.end()
+        with self._lock:
+            self._placeholders[sz] = pm
+        return pm
+
+    def get_text_icon(self, category_key: str, size: int = DEFAULT_TEXT_ICON_SIZE) -> QPixmap:
+        """Return a static 20x20 (or custom size) Wiki Text Icon instantaneously with zero network I/O."""
+        sz = max(12, int(size))
+        raw = str(category_key or "").strip().lower()
+        if raw.endswith(".png"):
+            raw = raw[:-4]
+        canon = _TEXT_ICON_ALIASES.get(raw, raw)
+        if not canon:
+            return self.get_placeholder(sz)
+
+        with self._lock:
+            base = self._text_icon_cache.get(canon)
+        if base is None or base.isNull():
+            path = self.get_static_icon_path(canon)
+            if path is None:
+                return self.get_placeholder(sz)
+            base = QPixmap(str(path))
+            if base.isNull():
+                return self.get_placeholder(sz)
+            with self._lock:
+                self._text_icon_cache[canon] = base
+
+        if base.width() == sz and base.height() == sz:
+            return base
+        return base.scaled(
+            sz,
+            sz,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+    def create_static_icon_label(
+        self,
+        category_key: str,
+        *,
+        size: int = DEFAULT_TEXT_ICON_SIZE,
+        tooltip: str = "",
+        parent: Optional[QWidget] = None,
+    ) -> QLabel:
+        """Create a lightweight non-clickable static Text Icon label (for currencies, eras, rewards)."""
+        sz = max(12, int(size))
+        lbl = QLabel(parent)
+        lbl.setFixedSize(sz, sz)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl.setPixmap(self.get_text_icon(category_key, size=sz))
+        if tooltip:
+            lbl.setToolTip(tooltip)
+        return lbl
+
+    def create_clickable_icon(
+        self,
+        category_key: str,
+        item_name: str,
+        *,
+        thumb_url: Optional[str] = None,
+        wiki_name: Optional[str] = None,
+        slug: str = "",
+        en_name: str = "",
+        zh_name: str = "",
+        image_name: str = "",
+        image_url: str = "",
+        size: int = DEFAULT_TEXT_ICON_SIZE,
+        lang: str = "zh_CN",
+        theme_colors: Optional[Dict[str, str]] = None,
+        parent: Optional[QWidget] = None,
+    ) -> ClickableTextIcon:
+        """Create a compact 20x20 clickable Text Icon that opens the HD preview popup strictly on click."""
+        return ClickableTextIcon(
+            manager=self,
+            category_key=category_key,
+            item_name=item_name,
+            thumb_url=thumb_url,
+            wiki_name=wiki_name,
+            slug=slug,
+            en_name=en_name,
+            zh_name=zh_name,
+            image_name=image_name,
+            image_url=image_url,
+            size=size,
+            lang=lang,
+            theme_colors=theme_colors or self._theme_colors,
+            parent=parent,
+        )
+
+    # ---- Warframe.market thumb index ----
+
+    def _ensure_wm_index_loaded(self) -> None:
+        if self._wm_index_loaded:
+            return
+        with self._lock:
+            if self._wm_index_loaded:
+                return
+            self._wm_index_loaded = True
+            self._load_wm_thumbs_from_files()
+
+    def _load_wm_thumbs_from_files(self) -> None:
+        wm_dict_path = _resolve_static_data_file("wm_items_dict.json")
+        if wm_dict_path is not None:
+            try:
+                raw = json.loads(wm_dict_path.read_text(encoding="utf-8"))
+                for row in raw.get("items") or []:
+                    if isinstance(row, list) and len(row) >= 6:
+                        slug = str(row[1] or "").strip().lower()
+                        en_n = str(row[2] or "").strip()
+                        zh_n = str(row[3] or "").strip()
+                        thumb = str(row[5] or "").strip().lstrip("/")
+                        cat = str(row[6] or "").strip().lower() if len(row) >= 7 else ""
+                        if thumb:
+                            if slug:
+                                self._wm_thumb_by_slug[slug] = thumb
+                            if en_n:
+                                self._wm_thumb_by_en[_norm_lookup_key(en_n)] = thumb
+                            if zh_n:
+                                self._wm_thumb_by_zh[_norm_lookup_key(zh_n)] = thumb
+                        if cat:
+                            if slug:
+                                self._wm_cat_by_slug[slug] = cat
+                            if en_n:
+                                self._wm_cat_by_en[_norm_lookup_key(en_n)] = cat
+                            if zh_n:
+                                self._wm_cat_by_zh[_norm_lookup_key(zh_n)] = cat
+                    elif isinstance(row, dict):
+                        slug = str(row.get("slug") or "").strip().lower()
+                        en_n = str(row.get("en_name") or row.get("en") or "").strip()
+                        zh_n = str(row.get("zh_name") or row.get("zh") or "").strip()
+                        thumb = str(row.get("thumb") or "").strip().lstrip("/")
+                        cat = str(row.get("icon_category") or "").strip().lower()
+                        if thumb:
+                            if slug:
+                                self._wm_thumb_by_slug[slug] = thumb
+                            if en_n:
+                                self._wm_thumb_by_en[_norm_lookup_key(en_n)] = thumb
+                            if zh_n:
+                                self._wm_thumb_by_zh[_norm_lookup_key(zh_n)] = thumb
+                        if cat:
+                            if slug:
+                                self._wm_cat_by_slug[slug] = cat
+                            if en_n:
+                                self._wm_cat_by_en[_norm_lookup_key(en_n)] = cat
+                            if zh_n:
+                                self._wm_cat_by_zh[_norm_lookup_key(zh_n)] = cat
+            except Exception:
+                pass
+
+        prime_path = _resolve_static_data_file("prime_prices.json")
+        if prime_path is not None:
+            try:
+                raw = json.loads(prime_path.read_text(encoding="utf-8"))
+                for it in raw.get("items") or []:
+                    if not isinstance(it, dict):
+                        continue
+                    thumb = str(it.get("thumb") or "").strip().lstrip("/")
+                    if not thumb:
+                        continue
+                    slug = str(it.get("slug") or "").strip().lower()
+                    en_n = str(it.get("en_name") or "").strip()
+                    zh_n = str(it.get("zh_name") or "").strip()
+                    if slug and slug not in self._wm_thumb_by_slug:
+                        self._wm_thumb_by_slug[slug] = thumb
+                    if en_n:
+                        k_en = _norm_lookup_key(en_n)
+                        if k_en and k_en not in self._wm_thumb_by_en:
+                            self._wm_thumb_by_en[k_en] = thumb
+                    if zh_n:
+                        k_zh = _norm_lookup_key(zh_n)
+                        if k_zh and k_zh not in self._wm_thumb_by_zh:
+                            self._wm_thumb_by_zh[k_zh] = thumb
+            except Exception:
+                pass
+
+    def register_wm_thumb(self, *, slug: str = "", en_name: str = "", zh_name: str = "", thumb: str = "") -> None:
+        th = str(thumb or "").strip().lstrip("/")
+        if not th:
+            return
+        self._ensure_wm_index_loaded()
+        with self._lock:
+            if slug:
+                self._wm_thumb_by_slug[slug.strip().lower()] = th
+            if en_name:
+                self._wm_thumb_by_en[_norm_lookup_key(en_name)] = th
+            if zh_name:
+                self._wm_thumb_by_zh[_norm_lookup_key(zh_name)] = th
+
+    def lookup_wm_thumb(self, *, slug: str = "", en_name: str = "", zh_name: str = "") -> str:
+        self._ensure_wm_index_loaded()
+        with self._lock:
+            if slug:
+                th = self._wm_thumb_by_slug.get(slug.strip().lower(), "")
+                if th:
+                    return th
+            if en_name:
+                th = self._wm_thumb_by_en.get(_norm_lookup_key(en_name), "")
+                if th:
+                    return th
+            if zh_name:
+                th = self._wm_thumb_by_zh.get(_norm_lookup_key(zh_name), "")
+                if th:
+                    return th
+        return ""
+
+    def lookup_wm_category(self, *, slug: str = "", en_name: str = "", zh_name: str = "") -> str:
+        """Lookup the WM official-tags-derived icon category from `wm_items_dict.json`."""
+        self._ensure_wm_index_loaded()
+        with self._lock:
+            if slug:
+                cat = self._wm_cat_by_slug.get(slug.strip().lower(), "")
+                if cat:
+                    return cat
+            if en_name:
+                cat = self._wm_cat_by_en.get(_norm_lookup_key(en_name), "")
+                if cat:
+                    return cat
+            if zh_name:
+                cat = self._wm_cat_by_zh.get(_norm_lookup_key(zh_name), "")
+                if cat:
+                    return cat
+        return ""
+
+    # ---- Chinese -> English canonical name normalization (for Wiki / WFCD) ----
+
+    def _ensure_zh_en_index_loaded(self) -> None:
+        if self._zh_en_index_loaded:
+            return
+        with self._lock:
+            if self._zh_en_index_loaded:
+                return
+            self._zh_en_index_loaded = True
+            self._load_zh_en_index_from_files()
+
+    def _put_zh_en(self, zh_text: str, en_text: str, *, overwrite: bool = False) -> None:
+        zh = str(zh_text or "").strip()
+        en = str(en_text or "").strip()
+        if not zh or not en or _CJK_RE.search(en):
+            return
+        k = _norm_lookup_key(zh)
+        if not k:
+            return
+        if overwrite or k not in self._zh_to_en:
+            self._zh_to_en[k] = en
+
+    def _load_zh_en_index_from_files(self) -> None:
+        # 1. `data/weapons_riven.json` (highest priority for weapons, e.g. 月神 -> Soma, 认知&冲击 -> Ack & Brunt)
+        weapons_path = _resolve_static_data_file("weapons_riven.json")
+        if weapons_path is not None:
+            try:
+                raw = json.loads(weapons_path.read_text(encoding="utf-8"))
+                weapons_map = raw.get("weapons") or {}
+                if isinstance(weapons_map, dict):
+                    for zh_name, info in weapons_map.items():
+                        if not isinstance(info, dict):
+                            continue
+                        en_n = str(info.get("en_name") or "").strip()
+                        if en_n:
+                            self._put_zh_en(zh_name, en_n, overwrite=True)
+                    aliases = raw.get("aliases") or {}
+                    if isinstance(aliases, dict):
+                        for alias_zh, target_zh in aliases.items():
+                            target_info = weapons_map.get(target_zh)
+                            if isinstance(target_info, dict):
+                                en_n = str(target_info.get("en_name") or "").strip()
+                                if en_n:
+                                    self._put_zh_en(alias_zh, en_n)
+            except Exception:
+                pass
+
+        # 2. `data/resources_wiki.json` (74 materials + aliases + pre-resolved Wiki image_url)
+        res_path = _resolve_static_data_file("resources_wiki.json")
+        if res_path is not None:
+            try:
+                rows = json.loads(res_path.read_text(encoding="utf-8"))
+                if isinstance(rows, list):
+                    for row in rows:
+                        if not isinstance(row, dict):
+                            continue
+                        zh_n = str(row.get("name_zh") or "").strip()
+                        en_n = str(row.get("name_en") or "").strip()
+                        img_u = str(row.get("image_url") or "").strip()
+                        if en_n:
+                            if zh_n:
+                                self._put_zh_en(zh_n, en_n)
+                            for al in row.get("aliases") or []:
+                                al_s = str(al or "").strip()
+                                if al_s and _CJK_RE.search(al_s):
+                                    self._put_zh_en(al_s, en_n)
+                            if img_u.startswith("http"):
+                                k_en = _norm_lookup_key(en_n)
+                                if k_en and k_en not in self._resource_img_by_en:
+                                    self._resource_img_by_en[k_en] = img_u
+                                if zh_n:
+                                    k_zh = _norm_lookup_key(zh_n)
+                                    if k_zh and k_zh not in self._resource_img_by_zh:
+                                        self._resource_img_by_zh[k_zh] = img_u
+            except Exception:
+                pass
+
+        # 3. `data/baro_catalog.json` (Baro Ki'Teer zh_overrides + en_overrides)
+        baro_path = _resolve_static_data_file("baro_catalog.json")
+        if baro_path is not None:
+            try:
+                raw = json.loads(baro_path.read_text(encoding="utf-8"))
+                zh_ov = raw.get("zh_overrides") or {}
+                en_ov = raw.get("en_overrides") or {}
+                if isinstance(zh_ov, dict):
+                    for en_k, zh_v in zh_ov.items():
+                        canon_en = str(en_ov.get(en_k) or "").strip() or _smart_title_en(en_k)
+                        self._put_zh_en(zh_v, canon_en)
+                        # Also index stripped variant without trailing `(装饰)` / `蓝图`
+                        stripped_zh = _strip_display_noise(str(zh_v), strip_blueprint=True)
+                        if stripped_zh and stripped_zh != str(zh_v).strip():
+                            self._put_zh_en(stripped_zh, _strip_display_noise(canon_en, strip_blueprint=True) or canon_en)
+            except Exception:
+                pass
+
+        # 4. `data/wm_items_dict.json` (all 3,900+ WM items)
+        wm_dict_path = _resolve_static_data_file("wm_items_dict.json")
+        if wm_dict_path is not None:
+            try:
+                raw = json.loads(wm_dict_path.read_text(encoding="utf-8"))
+                for row in raw.get("items") or []:
+                    if isinstance(row, list) and len(row) >= 4:
+                        en_n = str(row[2] or "").strip()
+                        zh_n = str(row[3] or "").strip()
+                    elif isinstance(row, dict):
+                        en_n = str(row.get("en_name") or row.get("en") or "").strip()
+                        zh_n = str(row.get("zh_name") or row.get("zh") or "").strip()
+                    else:
+                        continue
+                    if en_n and zh_n:
+                        self._put_zh_en(zh_n, en_n)
+                        # Also map base name without 一套 / Set when base isn't already mapped
+                        if zh_n.endswith("一套") and en_n.lower().endswith(" set"):
+                            self._put_zh_en(zh_n[:-2].strip(), en_n[:-4].strip())
+            except Exception:
+                pass
+
+        # 5. Built-in Warframe/Circuit/Valence/Worldstate item dictionaries (e.g. Fieldron, Circuit Incarnons)
+        try:
+            from src.weekly_vendors import (
+                CALENDAR_REWARD_ZH,
+                CIRCUIT_INCARNON_ZH,
+                VALENCE_WEAPON_ZH,
+                WARFRAME_ZH,
+            )
+
+            for _k, (zh_nm, en_nm) in CIRCUIT_INCARNON_ZH.items():
+                self._put_zh_en(zh_nm, en_nm)
+            for en_k, zh_disp in WARFRAME_ZH.items():
+                en_cap = _smart_title_en(en_k)
+                self._put_zh_en(zh_disp, en_cap)
+                # Also index the Chinese nickname inside parens if present, e.g. '磁力' -> 'Mag'
+                m_nick = re.search(r"[（(]([^()（）]+)[）)]", zh_disp)
+                if m_nick:
+                    self._put_zh_en(m_nick.group(1).strip(), en_cap)
+            for en_k, zh_nm in VALENCE_WEAPON_ZH.items():
+                self._put_zh_en(zh_nm, _smart_title_en(en_k))
+            for en_k, zh_nm in CALENDAR_REWARD_ZH.items():
+                self._put_zh_en(zh_nm, _smart_title_en(en_k))
+        except Exception:
+            pass
+
+        try:
+            from src.worldstate_client import ITEM_EXACT_ZH
+
+            for en_k, zh_nm in ITEM_EXACT_ZH.items():
+                self._put_zh_en(zh_nm, _smart_title_en(en_k))
+        except Exception:
+            pass
+
+    def resolve_english_wiki_title(
+        self,
+        *,
+        wiki_name: str = "",
+        en_name: str = "",
+        zh_name: str = "",
+        item_name: str = "",
+    ) -> str:
+        """Normalize any display/bilingual/Chinese item name into a clean canonical English Wiki title."""
+        candidates = [wiki_name, en_name, zh_name, item_name]
+        # Pass 1: try cleaning each candidate; if we obtain a pure-English title, return it immediately
+        cleaned_cjk_candidates: List[str] = []
+        raw_cjk_candidates: List[str] = []
+        for raw in candidates:
+            s_raw = str(raw or "").strip()
+            if not s_raw:
+                continue
+            cleaned = _strip_display_noise(s_raw, strip_blueprint=True)
+            if cleaned and not _CJK_RE.search(cleaned):
+                return cleaned
+            if cleaned:
+                cleaned_cjk_candidates.append(cleaned)
+            pre_bp = _strip_display_noise(s_raw, strip_blueprint=False)
+            if pre_bp and pre_bp != cleaned:
+                raw_cjk_candidates.append(pre_bp)
+            raw_cjk_candidates.append(s_raw)
+
+        # Pass 2: reverse-lookup Chinese candidates in bundled local dictionaries
+        if cleaned_cjk_candidates or raw_cjk_candidates:
+            self._ensure_zh_en_index_loaded()
+            with self._lock:
+                for cand in cleaned_cjk_candidates + raw_cjk_candidates:
+                    k = _norm_lookup_key(cand)
+                    if not k:
+                        continue
+                    en_hit = self._zh_to_en.get(k, "")
+                    if en_hit:
+                        return _strip_display_noise(en_hit, strip_blueprint=True) or en_hit
+
+        # Fallback: return the first cleaned string even if unresolved
+        return cleaned_cjk_candidates[0] if cleaned_cjk_candidates else ""
+
+    # ---- Multi-source HD URL resolution & Pure Memory LRU ----
+
+    def resolve_candidate_urls(
+        self,
+        *,
+        thumb_url: str = "",
+        slug: str = "",
+        en_name: str = "",
+        zh_name: str = "",
+        image_name: str = "",
+        image_url: str = "",
+        wiki_name: str = "",
+        item_name: str = "",
+    ) -> List[str]:
+        """Resolve HD preview URLs in strict priority:
+        1. Warframe.market CDN (`https://warframe.market/static/assets/{thumb}`)
+        2. WFCD / Warframestat CDN (`https://cdn.warframestat.us/img/{imageName}`)
+        3. Direct `image_url` (upscaled to 300px if Wiki thumb URL, plus original fallback)
+        4. Official Wiki API (`wiki_api://{canonical_en_title}` -> `pithumbsize=300` with redirects & search fallback)
+        """
+        urls: List[str] = []
+        canon_en = self.resolve_english_wiki_title(
+            wiki_name=wiki_name,
+            en_name=en_name,
+            zh_name=zh_name,
+            item_name=item_name,
+        )
+
+        # 1. Warframe.market CDN
+        th = str(thumb_url or "").strip().lstrip("/")
+        if not th and (slug or en_name or zh_name or canon_en):
+            th = self.lookup_wm_thumb(slug=slug, en_name=en_name or canon_en, zh_name=zh_name or item_name)
+            if not th and canon_en and canon_en != en_name:
+                th = self.lookup_wm_thumb(en_name=canon_en)
+        if th:
+            if th.startswith("http://") or th.startswith("https://"):
+                urls.append(th)
+            else:
+                urls.append(f"{WM_ASSET_BASE_URL}{th}")
+
+        # 2. WFCD / Warframestat CDN
+        img_name = str(image_name or "").strip().lstrip("/")
+        if img_name:
+            if img_name.startswith("http://") or img_name.startswith("https://"):
+                urls.append(img_name)
+            else:
+                urls.append(f"{WFCD_CDN_BASE_URL}{img_name}")
+
+        # 3. Direct pre-resolved URL (upgrade Wiki 128px thumb -> 300px for crisp popup, keep original fallback)
+        direct_url = str(image_url or "").strip()
+        if not direct_url and (canon_en or zh_name or item_name):
+            self._ensure_zh_en_index_loaded()
+            with self._lock:
+                if canon_en:
+                    direct_url = self._resource_img_by_en.get(_norm_lookup_key(canon_en), "")
+                if not direct_url and (zh_name or item_name):
+                    direct_url = self._resource_img_by_zh.get(_norm_lookup_key(zh_name or item_name), "")
+        if direct_url.startswith("http://") or direct_url.startswith("https://"):
+            if "wiki.warframe.com" in direct_url and "/128px-" in direct_url:
+                urls.append(direct_url.replace("/128px-", "/300px-"))
+            urls.append(direct_url)
+
+        # 4. Official Wiki API fallback (normalized canonical English title)
+        title = canon_en or str(wiki_name or "").strip() or str(en_name or "").strip()
+        if title:
+            urls.append(f"{_WIKI_API_SCHEME}{title}")
+
+        deduped: List[str] = []
+        seen: set[str] = set()
+        for u in urls:
+            if u not in seen:
+                seen.add(u)
+                deduped.append(u)
+        return deduped
+
+    @staticmethod
+    def build_cache_key(
+        *,
+        thumb_url: str = "",
+        slug: str = "",
+        en_name: str = "",
+        image_name: str = "",
+        image_url: str = "",
+        wiki_name: str = "",
+        item_name: str = "",
+    ) -> str:
+        seed = (
+            slug.strip().lower()
+            or thumb_url.strip().lower()
+            or image_name.strip().lower()
+            or image_url.strip()
+            or wiki_name.strip().lower()
+            or en_name.strip().lower()
+            or item_name.strip().lower()
+        )
+        if not seed:
+            return ""
+        return hashlib.sha1(seed.encode("utf-8")).hexdigest()[:16]
+
+    def _lru_get(self, cache_key: str) -> Optional[QPixmap]:
+        with self._lock:
+            pm = self._preview_lru.get(cache_key)
+            if pm is not None and not pm.isNull():
+                self._preview_lru.move_to_end(cache_key)
+                return pm
+            return None
+
+    def _lru_put(self, cache_key: str, pixmap: QPixmap) -> None:
+        if pixmap.isNull():
+            return
+        with self._lock:
+            self._preview_lru[cache_key] = pixmap
+            self._preview_lru.move_to_end(cache_key)
+            while len(self._preview_lru) > self._max_memory_items:
+                self._preview_lru.popitem(last=False)
+
+    # ---- Click-to-Preview Popup Controller ----
+
+    def _ensure_popup(self, theme_colors: Optional[Dict[str, str]] = None) -> ItemImagePreviewPopup:
+        if self._popup is None:
+            self._popup = ItemImagePreviewPopup(theme_colors=theme_colors or self._theme_colors)
+        else:
+            try:
+                self._popup.apply_theme(theme_colors or self._theme_colors)
+            except RuntimeError:
+                self._popup = ItemImagePreviewPopup(theme_colors=theme_colors or self._theme_colors)
+        return self._popup
+
+    def show_preview(
+        self,
+        *,
+        anchor: Optional[QWidget],
+        item_name: str,
+        thumb_url: str = "",
+        wiki_name: str = "",
+        slug: str = "",
+        en_name: str = "",
+        zh_name: str = "",
+        image_name: str = "",
+        image_url: str = "",
+        lang: str = "zh_CN",
+        theme_colors: Optional[Dict[str, str]] = None,
+    ) -> Optional[ItemImagePreviewPopup]:
+        """Open the click-triggered HD preview popup, checking pure memory LRU before async fetch."""
+        if self._is_shut_down:
+            return None
+
+        popup = self._ensure_popup(theme_colors=theme_colors)
+        self._active_preview_name = item_name
+        self._active_preview_lang = lang
+        self._preview_generation += 1
+        gen = self._preview_generation
+
+        # Cancel any prior in-flight preview worker safely via QThreadRetainer
+        if self._active_worker is not None:
+            prev = self._active_worker
+            self._active_worker = None
+            self._retainer.retire(prev, stop_fn=prev.cancel)
+
+        cache_key = self.build_cache_key(
+            thumb_url=thumb_url,
+            slug=slug,
+            en_name=en_name,
+            image_name=image_name,
+            image_url=image_url,
+            wiki_name=wiki_name,
+            item_name=item_name,
+        )
+
+        # 1. Pure memory LRU hit -> instant HD display
+        if cache_key:
+            hit = self._lru_get(cache_key)
+            if hit is not None:
+                popup.show_pixmap(item_name, hit)
+                popup.position_near(anchor)
+                popup.show()
+                return popup
+
+        candidates = self.resolve_candidate_urls(
+            thumb_url=thumb_url,
+            slug=slug,
+            en_name=en_name,
+            zh_name=zh_name,
+            image_name=image_name,
+            image_url=image_url,
+            wiki_name=wiki_name,
+            item_name=item_name,
+        )
+        if not candidates or not cache_key:
+            popup.show_failed(item_name, lang=lang)
+            popup.position_near(anchor)
+            popup.show()
+            return popup
+
+        popup.show_loading(item_name, lang=lang)
+        popup.position_near(anchor)
+        popup.show()
+
+        worker = _PreviewImageWorker(
+            generation=gen,
+            cache_key=cache_key,
+            candidate_urls=candidates,
+            timeout=self._http_timeout_sec,
+            fetcher=self._fetcher,
+        )
+        worker.loaded.connect(self._on_preview_worker_loaded)
+        self._active_worker = worker
+        self._retainer.track(worker)
+        worker.start()
+        return popup
+
+    def _on_preview_worker_loaded(self, generation: int, cache_key: str, img: QImage, success: bool) -> None:
+        if self._is_shut_down:
+            return
+
+        if success and not img.isNull():
+            pm = QPixmap.fromImage(img)
+            if not pm.isNull():
+                self._lru_put(cache_key, pm)
+                self.preview_loaded.emit(cache_key, pm)
+                if generation == self._preview_generation and self._popup is not None:
+                    try:
+                        if self._popup.isVisible():
+                            self._popup.show_pixmap(self._active_preview_name, pm)
+                    except RuntimeError:
+                        self._popup = None
+                return
+
+        if generation == self._preview_generation and self._popup is not None:
+            try:
+                if self._popup.isVisible():
+                    self._popup.show_failed(self._active_preview_name, lang=self._active_preview_lang)
+            except RuntimeError:
+                self._popup = None
+
+    def hide_preview(self) -> None:
+        """Hide any currently visible preview popup (e.g. on tab switch)."""
+        if self._popup is not None:
+            try:
+                if self._popup.isVisible():
+                    self._popup.hide()
+            except RuntimeError:
+                self._popup = None
+
+    def shutdown(self, timeout_ms: int = 2000) -> None:
+        """Close preview popup, retire active worker, and drain QThreadRetainer before app exit."""
+        self._is_shut_down = True
+        self._preview_generation += 1
+        if self._popup is not None:
+            try:
+                self._popup.hide()
+                self._popup.deleteLater()
+            except RuntimeError:
+                pass
+            self._popup = None
+        if self._active_worker is not None:
+            prev = self._active_worker
+            self._active_worker = None
+            self._retainer.retire(prev, stop_fn=prev.cancel)
+        self._retainer.wait_all(timeout_ms=timeout_ms)
+        with self._lock:
+            self._preview_lru.clear()
+
+
+def normalize_wiki_title(raw_name: str, *, manager: Optional[IconManager] = None) -> str:
+    """Normalize a display/bilingual/Chinese item name into a canonical English Warframe Wiki title."""
+    mgr = manager or IconManager.instance()
+    return mgr.resolve_english_wiki_title(wiki_name=raw_name, item_name=raw_name)

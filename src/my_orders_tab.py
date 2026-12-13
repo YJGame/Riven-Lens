@@ -48,6 +48,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.companion_overlays import WorkingSpinnerWidget
+from src.icon_manager import IconManager, infer_item_category_key
 from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
@@ -139,8 +140,8 @@ def _fmt_price(val: Optional[float]) -> str:
     if val is None:
         return "-"
     if abs(val - round(val)) < 0.05:
-        return f"{int(round(val))}p"
-    return f"{val:.1f}p"
+        return f"{int(round(val))}"
+    return f"{val:.1f}"
 
 
 class _CheckMarkCheckBox(QCheckBox):
@@ -938,6 +939,14 @@ class MyOrdersTabWidget(QWidget):
         sum_lay = QHBoxLayout(self._summary_bar)
         sum_lay.setContentsMargins(12, 6, 12, 6)
         sum_lay.setSpacing(8)
+
+        self._lbl_summary_plat_icon = IconManager.instance().create_static_icon_label(
+            "platinum",
+            size=16,
+            tooltip=_t(self._lang, "所有价格单位均为白金", "All prices are in Platinum"),
+            parent=self._summary_bar,
+        )
+        sum_lay.addWidget(self._lbl_summary_plat_icon, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._lbl_summary = QLabel("")
         self._lbl_summary.setObjectName("MyOrdersSummary")
@@ -1849,8 +1858,8 @@ class MyOrdersTabWidget(QWidget):
         self._lbl_summary.setText(
             _t(
                 lang,
-                f"{cat_lbl} {len(views)} 项  ·  标价合计 {total_plat:,}p",
-                f"{cat_lbl}: {len(views)}  ·  Total {total_plat:,}p",
+                f"{cat_lbl} {len(views)} 项  ·  标价合计 {total_plat:,}",
+                f"{cat_lbl}: {len(views)}  ·  Total {total_plat:,}",
             )
         )
         self._btn_filter_high.hide()
@@ -1890,12 +1899,38 @@ class MyOrdersTabWidget(QWidget):
 
         box = QWidget()
         box.setStyleSheet("background: transparent;")
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(4, 2, 4, 2)
-        lay.setSpacing(1)
+        outer = QHBoxLayout(box)
+        outer.setContentsMargins(4, 2, 4, 2)
+        outer.setSpacing(6)
 
         primary = view.zh_name if use_zh else view.en_name
         secondary = view.en_name if use_zh else (view.zh_name if view.zh_name != view.en_name else "")
+
+        auc_slug = str(getattr(a, "weapon_url_name", "") or "").strip().lower()
+        if a.item_type == "riven":
+            auc_cat = "mod"
+        else:
+            auc_cat = infer_item_category_key(slug=auc_slug, en_name=view.en_name, zh_name=view.zh_name)
+            if auc_cat == "default":
+                auc_cat = "rifle"
+        auc_ic = IconManager.instance().create_clickable_icon(
+            auc_cat,
+            primary,
+            wiki_name=view.en_name,
+            slug=auc_slug,
+            en_name=view.en_name,
+            zh_name=view.zh_name,
+            size=20,
+            lang=self._lang,
+            theme_colors=self._theme_colors,
+            parent=box,
+        )
+        outer.addWidget(auc_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        lay = QVBoxLayout()
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(1)
+        outer.addLayout(lay, stretch=1)
         badges: List[str] = []
         if a.item_type == "riven" and a.riven_name:
             badges.append(
@@ -2009,7 +2044,7 @@ class MyOrdersTabWidget(QWidget):
 
         if a.is_direct_sell or (a.buyout_price is not None and a.buyout_price == a.starting_price):
             p = a.buyout_price or a.starting_price
-            lbl1 = QLabel(f"{p}p" if p > 0 else "-")
+            lbl1 = QLabel(f"{p}" if p > 0 else "-")
             lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl1.setStyleSheet(f"color: {accent_hex}; font-size: {f12}px; font-weight: bold; background: transparent;")
             lay.addWidget(lbl1)
@@ -2018,13 +2053,13 @@ class MyOrdersTabWidget(QWidget):
             lbl2.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
             lay.addWidget(lbl2)
         else:
-            start_txt = _t(lang, f"起拍 {a.starting_price}p", f"Start {a.starting_price}p") if a.starting_price > 0 else "-"
+            start_txt = _t(lang, f"起拍 {a.starting_price}", f"Start {a.starting_price}") if a.starting_price > 0 else "-"
             lbl1 = QLabel(start_txt)
             lbl1.setAlignment(Qt.AlignmentFlag.AlignCenter)
             lbl1.setStyleSheet(f"color: {accent_hex}; font-size: {f12}px; font-weight: bold; background: transparent;")
             lay.addWidget(lbl1)
             bo_txt = (
-                _t(lang, f"一口 {a.buyout_price}p", f"BO {a.buyout_price}p")
+                _t(lang, f"一口 {a.buyout_price}", f"BO {a.buyout_price}")
                 if a.buyout_price is not None
                 else _t(lang, "仅竞价", "Bid only")
             )
@@ -2153,8 +2188,8 @@ class MyOrdersTabWidget(QWidget):
         self._lbl_summary.setText(
             _t(
                 lang,
-                f"{side_txt} {len(displayed_views)} 项  ·  合计 {total_plat:,}p",
-                f"{side_txt}: {len(displayed_views)}  ·  Total {total_plat:,}p",
+                f"{side_txt} {len(displayed_views)} 项  ·  合计 {total_plat:,}",
+                f"{side_txt}: {len(displayed_views)}  ·  Total {total_plat:,}",
             )
         )
 
@@ -2263,9 +2298,33 @@ class MyOrdersTabWidget(QWidget):
 
         box = QWidget()
         box.setStyleSheet("background: transparent;")
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(4, 2, 4, 2)
+        outer = QHBoxLayout(box)
+        outer.setContentsMargins(4, 2, 4, 2)
+        outer.setSpacing(6)
+
+        ic_lbl = IconManager.instance().create_clickable_icon(
+            infer_item_category_key(
+                slug=view.slug,
+                en_name=view.en_name,
+                zh_name=view.zh_name,
+                mod_rank=view.order.mod_rank,
+            ),
+            primary,
+            wiki_name=view.en_name,
+            slug=view.slug,
+            en_name=view.en_name,
+            zh_name=view.zh_name,
+            size=20,
+            lang=self._lang,
+            theme_colors=self._theme_colors,
+            parent=box,
+        )
+        outer.addWidget(ic_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        lay = QVBoxLayout()
+        lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(1)
+        outer.addLayout(lay, stretch=1)
 
         badges = []
         if rank_badge:
@@ -2377,7 +2436,7 @@ class MyOrdersTabWidget(QWidget):
 
         if m is not None and m.status == "ok" and m.best_price is not None and m.best_price > 0:
             best_p = int(m.best_price)
-            btn_best = QPushButton(f"{best_label} {best_p}p")
+            btn_best = QPushButton(f"{best_label} {best_p}")
             btn_best.setObjectName("MarketPriceChip")
             btn_best.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_best.setToolTip(
@@ -2515,7 +2574,7 @@ class MyOrdersTabWidget(QWidget):
         self._table.setItem(row_idx, self._COL_QTY, qty_item)
 
         self._table.removeCellWidget(row_idx, self._COL_MY_PRICE)
-        price_item = QTableWidgetItem(f"{view.order.platinum}p")
+        price_item = QTableWidgetItem(f"{view.order.platinum}")
         price_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
         price_item.setForeground(QColor(accent_hex))
         f = price_item.font()

@@ -28,7 +28,7 @@ DEFAULT_WORLDSTATE_ALERTS: Dict[str, bool] = {
     "forma_alert": True,
     "baro_arrived": True,
 }
-DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "my_orders", "market_price", "resource_wiki", "manual")
+DEFAULT_MAIN_TAB_ORDER: Tuple[str, ...] = ("settings", "worldstate", "arbitration", "my_orders", "market_price", "resource_wiki", "wishlist", "relic", "manual")
 DEFAULT_WORLDSTATE_SUBVIEW_ORDER: Tuple[str, ...] = (
     "overview",
     "fissures",
@@ -447,6 +447,7 @@ class UserSettings:
     sp_incursion_mission_types: Optional[List[str]] = None
     baro_owned_items: List[str] = field(default_factory=list)
     baro_hide_owned: bool = True
+    market_watchlist_splitter_sizes: Optional[List[int]] = None
 
     def __post_init__(self) -> None:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
@@ -491,6 +492,14 @@ class UserSettings:
                 self.sp_incursion_mission_types = None
         self.baro_owned_items = _parse_baro_owned_items(self.baro_owned_items)
         self.baro_hide_owned = bool(self.baro_hide_owned)
+        if isinstance(self.market_watchlist_splitter_sizes, (list, tuple)) and len(self.market_watchlist_splitter_sizes) == 2:
+            try:
+                s0, s1 = int(self.market_watchlist_splitter_sizes[0]), int(self.market_watchlist_splitter_sizes[1])
+                self.market_watchlist_splitter_sizes = [max(80, s0), max(120, s1)] if (s0 > 0 and s1 > 0) else None
+            except Exception:
+                self.market_watchlist_splitter_sizes = None
+        else:
+            self.market_watchlist_splitter_sizes = None
         # Keep legacy `overlay_pos_x_ratio`/`overlay_pos_y_ratio` synchronized with `riven_pos`
         if self.riven_pos is None and self.overlay_pos_x_ratio is not None and self.overlay_pos_y_ratio is not None:
             self.riven_pos = [round(float(self.overlay_pos_x_ratio), 5), round(float(self.overlay_pos_y_ratio), 5)]
@@ -690,6 +699,7 @@ class UserSettings:
             ),
             baro_owned_items=_parse_baro_owned_items(raw.get("baro_owned_items")),
             baro_hide_owned=bool(raw.get("baro_hide_owned", True)),
+            market_watchlist_splitter_sizes=raw.get("market_watchlist_splitter_sizes"),
         )
 
 

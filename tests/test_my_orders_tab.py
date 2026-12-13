@@ -594,7 +594,7 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
             self.assertIsNone(tab._table.cellWidget(0, 1))
             self.assertIsNone(tab._table.cellWidget(0, 2))
             self.assertEqual(tab._table.item(0, 1).text(), "×6")
-            self.assertEqual(tab._table.item(0, 2).text(), "65p")
+            self.assertEqual(tab._table.item(0, 2).text(), "65")
         finally:
             tab.shutdown()
             tab.deleteLater()

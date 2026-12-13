@@ -26,6 +26,7 @@ _RUNTIME_DATA_EXCLUDES = {
     "roi_profiles.json",
     "weekly_vendor_claims.json",
     "market_watchlist.json",
+    "wishlist.json",
     "arbitration_notified_alerts.json",
     "worldstate_notified_alerts.json",
     "worldstate_completed_tasks.json",
@@ -35,6 +36,7 @@ _RUNTIME_DATA_EXCLUDES = {
     "wm_volume_cache.json",
     "wm_orders_cache.json",
     "wm_recommendations_cache.json",
+    "data_versions.json",
 }
 
 
@@ -46,7 +48,7 @@ def _collect_clean_data_files(data_dir: Path):
         if not p.is_file():
             continue
         rel = p.relative_to(data_dir)
-        if "ocr_models" in rel.parts:
+        if "ocr_models" in rel.parts or "icon_cache" in rel.parts:
             continue
         low = p.name.lower()
         if low in _RUNTIME_DATA_EXCLUDES or low.endswith(("_cache.json", ".bak", ".tmp", ".log")):

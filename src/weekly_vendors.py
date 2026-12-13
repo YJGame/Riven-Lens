@@ -547,6 +547,8 @@ class CircuitInfo:
     normal_frames: List[str] = field(default_factory=list)
     steel_path_incarnons: List[str] = field(default_factory=list)
     expiry_utc: Optional[datetime] = None
+    normal_frames_en: List[str] = field(default_factory=list)
+    steel_path_incarnons_en: List[str] = field(default_factory=list)
 
 
 @dataclass

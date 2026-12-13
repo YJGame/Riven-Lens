@@ -525,6 +525,60 @@ class TestMarketPriceTabWidgetSmoke(unittest.TestCase):
                 tab.shutdown()
                 tab.deleteLater()
 
+    def test_market_watchlist_syncs_with_wishlist_store(self) -> None:
+        _ensure_qapp()
+        from src.wishlist_store import WishlistStore
+
+        with tempfile.TemporaryDirectory() as td:
+            d = LocalItemDictionary()
+            d.hydrate_for_tests(
+                [
+                    WMItemEntry("1", "caustic_reach", "Caustic Span", "腐蚀剑风", max_rank=3),
+                    WMItemEntry("2", "arcane_energize", "Arcane Energize", "赋能·充沛", max_rank=5),
+                ]
+            )
+            legacy_store = MarketWatchlistStore(path=Path(td) / "legacy_watchlist.json")
+            wl_store = WishlistStore(path=Path(td) / "wishlist.json")
+            m_cache = WMMarketPriceCache(http_getter=lambda _u, _t: (200, {"data": []}))
+            v_cache = WMItemVolumeCache(
+                cache_path=Path(td) / "vol.json",
+                http_getter=lambda _u, _t: (200, {"payload": {"statistics_closed": {"48hours": []}}}),
+            )
+            tab = MarketPriceTabWidget(
+                initial_lang="zh_CN",
+                dictionary=d,
+                market_cache=m_cache,
+                volume_cache=v_cache,
+                watchlist_store=legacy_store,
+                wishlist_store=wl_store,
+            )
+            try:
+                # Initially 0 tracked items
+                self.assertIn("(0)", tab._lbl_watchlist_title.text())
+                self.assertEqual(tab._watchlist_cards_lay.count(), 0)
+
+                # Load item and click track button
+                tab._current_entry = d.lookup_by_slug("caustic_reach")
+                tab._render_current_result()
+                self.assertEqual(tab._btn_wishlist.text(), "♡ 加入追踪")
+
+                tab._on_toggle_current_wishlist()
+                self.assertEqual(tab._btn_wishlist.text(), "♥ 已追踪")
+                self.assertEqual(len(wl_store.list_market_tracked_items()), 1)
+                self.assertIn("(1)", tab._lbl_watchlist_title.text())
+                self.assertEqual(tab._watchlist_cards_lay.count(), 1)
+
+                # Removing from WishlistStore updates MarketPriceTab immediately
+                tracked = wl_store.list_market_tracked_items()[0]
+                wl_store.remove_item(tracked.id)
+                self.assertEqual(len(wl_store.list_market_tracked_items()), 0)
+                self.assertIn("(0)", tab._lbl_watchlist_title.text())
+                self.assertEqual(tab._watchlist_cards_lay.count(), 0)
+                self.assertEqual(tab._btn_wishlist.text(), "♡ 加入追踪")
+            finally:
+                tab.shutdown()
+                tab.deleteLater()
+
 
 if __name__ == "__main__":
     unittest.main()

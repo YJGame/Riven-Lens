@@ -15,9 +15,9 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QMouseEvent
 from PyQt6.QtWidgets import (
     QFrame,
@@ -28,11 +28,16 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from src.data_updater import get_data_dir
+from src.data_updater import HotDataManager, format_last_updated_tooltip, get_data_dir
+from src.gear_wiki_view import GearWikiViewWidget
+from src.icon_manager import IconManager
+from src.mod_wiki_view import ModWikiViewWidget
+from src.wishlist_store import WishlistStore
 from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
@@ -118,6 +123,7 @@ class ResourceEntry:
     category: str
     wiki_url: str
     top_methods: Tuple[ResourceMethod, ...]
+    image_url: str = ""
 
 
 def resolve_resources_wiki_path(custom_path: Optional[Path] = None) -> Optional[Path]:
@@ -162,6 +168,7 @@ def load_resources_wiki(path: Optional[Path] = None) -> List[ResourceEntry]:
         name_en = str(item.get("name_en") or "").strip()
         category = str(item.get("category") or "").strip()
         wiki_url = str(item.get("wiki_url") or "").strip()
+        image_url = str(item.get("image_url") or "").strip()
         if not rid or rid in seen_ids or not name_zh or not name_en or not category:
             continue
 
@@ -198,6 +205,7 @@ def load_resources_wiki(path: Optional[Path] = None) -> List[ResourceEntry]:
                 category=category,
                 wiki_url=wiki_url,
                 top_methods=tuple(methods),
+                image_url=image_url,
             )
         )
     return entries
@@ -332,6 +340,19 @@ class ResourceAccordionCard(QFrame):
         self._lbl_arrow.setAlignment(Qt.AlignmentFlag.AlignCenter)
         h_lay.addWidget(self._lbl_arrow)
 
+        self._lbl_icon = IconManager.instance().create_clickable_icon(
+            "loot",
+            entry.name_zh if _is_zh(lang) else entry.name_en,
+            image_url=entry.image_url,
+            wiki_name=entry.name_en,
+            en_name=entry.name_en,
+            zh_name=entry.name_zh,
+            size=20,
+            lang=lang,
+            parent=self._header,
+        )
+        h_lay.addWidget(self._lbl_icon, 0, Qt.AlignmentFlag.AlignVCenter)
+
         self._lbl_name_zh = QLabel(entry.name_zh, self._header)
         self._lbl_name_zh.setObjectName("ResourceNameZh")
         h_lay.addWidget(self._lbl_name_zh)
@@ -347,13 +368,24 @@ class ResourceAccordionCard(QFrame):
         self._lbl_category.setAlignment(Qt.AlignmentFlag.AlignCenter)
         h_lay.addWidget(self._lbl_category)
 
+        self._btn_wishlist = QPushButton("♡", self._header)
+        self._btn_wishlist.setObjectName("ResourceWishlistBtn")
+        self._btn_wishlist.setFixedWidth(28)
+        self._btn_wishlist.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_wishlist.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_wishlist.clicked.connect(self._on_wishlist_clicked)
+        h_lay.addWidget(self._btn_wishlist)
+
         self._btn_wiki = QPushButton("🌐 Wiki", self._header)
         self._btn_wiki.setObjectName("ResourceWikiBtn")
+        self._btn_wiki.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_wiki.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_wiki.setToolTip(entry.wiki_url)
         self._btn_wiki.setEnabled(bool(entry.wiki_url))
         self._btn_wiki.clicked.connect(self._on_wiki_clicked)
         h_lay.addWidget(self._btn_wiki)
+
+        self.sync_wishlist_state()
 
         outer.addWidget(self._header)
 
@@ -392,6 +424,41 @@ class ResourceAccordionCard(QFrame):
     def _on_wiki_clicked(self) -> None:
         if self.entry.wiki_url:
             self.wiki_clicked.emit(self.entry.wiki_url)
+
+    def _on_wishlist_clicked(self) -> None:
+        store = WishlistStore.instance()
+        existing = store.find_item(item_type="resource", resource_id=self.entry.id, name_en=self.entry.name_en)
+        if existing is not None:
+            store.remove_item(existing.id)
+        else:
+            m1 = self.entry.top_methods[0] if self.entry.top_methods else None
+            store.add_resource(
+                self.entry.id,
+                self.entry.name_en,
+                self.entry.name_zh,
+                wiki_url=self.entry.wiki_url,
+                image_url=self.entry.image_url,
+                top1_title=m1.title if m1 else "",
+                top1_location=m1.location if m1 else "",
+                top1_tips=m1.tips if m1 else "",
+            )
+        self.sync_wishlist_state()
+
+    def sync_wishlist_state(self) -> None:
+        in_wl = WishlistStore.instance().is_wishlisted(
+            item_type="resource", resource_id=self.entry.id, name_en=self.entry.name_en
+        )
+        self._btn_wishlist.setText("♥" if in_wl else "♡")
+        self._btn_wishlist.setStyleSheet(
+            "QPushButton#ResourceWishlistBtn { color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 2px 4px; font-weight: bold; }"
+            if in_wl
+            else "QPushButton#ResourceWishlistBtn { color: #94A3B8; border: 1px solid rgba(148,163,184,0.4); border-radius: 5px; padding: 2px 4px; }"
+        )
+        self._btn_wishlist.setToolTip(
+            _t(self._lang, "已加入愿望单（点击移除）", "In Wishlist (click to remove)")
+            if in_wl
+            else _t(self._lang, "加入愿望单", "Add to Wishlist")
+        )
 
     def set_language(self, lang: str) -> None:
         self._lang = str(lang or "zh_CN")
@@ -467,9 +534,10 @@ class ResourceAccordionCard(QFrame):
 
 
 class ResourceWikiTabWidget(QWidget):
-    """Top-level `📖 材料图鉴` tab with fuzzy search, category chips, and click-to-expand Top-3 cards."""
+    """Top-level `📖 资料图鉴` tab with dual subviews: Resources (`材料`) + Mod Drops (`Mod 获取`)."""
 
     open_url_requested = pyqtSignal(str)
+    open_market_item_requested = pyqtSignal(str)
 
     def __init__(
         self,
@@ -493,12 +561,29 @@ class ResourceWikiTabWidget(QWidget):
         self._category_buttons: Dict[str, QPushButton] = {}
         self._cards_by_id: Dict[str, ResourceAccordionCard] = {}
         self._card_order: List[ResourceAccordionCard] = []
+        self._active_subview: str = "resources"
+
+        self._hot_update_reset_timer = QTimer(self)
+        self._hot_update_reset_timer.setSingleShot(True)
+        self._hot_update_reset_timer.timeout.connect(self._reset_hot_update_btn)
+        self._hot_mgr = HotDataManager.instance()
 
         self._build_ui()
         self._populate_cards()
         self._retranslate()
         self._apply_theme()
         self._apply_filter()
+        WishlistStore.instance().wishlist_changed.connect(self._sync_all_wishlist_buttons)
+        self._hot_mgr.hot_update_state_changed.connect(self._on_hot_update_state_changed)
+        self._hot_mgr.hot_update_finished.connect(self._on_hot_update_finished)
+        self._hot_mgr.data_hot_reloaded.connect(self._on_data_hot_reloaded)
+
+    def _sync_all_wishlist_buttons(self) -> None:
+        for card in list(self._card_order):
+            try:
+                card.sync_wishlist_state()
+            except RuntimeError:
+                pass
 
     # ------------------------------------------------------------------
     # UI Construction
@@ -508,8 +593,70 @@ class ResourceWikiTabWidget(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
+        # 0. Subview Switcher Bar (材料 / Mod 获取)
+        sub_row = QHBoxLayout()
+        sub_row.setContentsMargins(0, 0, 0, 0)
+        sub_row.setSpacing(6)
+
+        self._btn_sub_resources = QPushButton("", self)
+        self._btn_sub_resources.setObjectName("CodexSubviewBtn")
+        self._btn_sub_resources.setCheckable(True)
+        self._btn_sub_resources.setChecked(True)
+        self._btn_sub_resources.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_sub_resources.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_resources.clicked.connect(lambda: self._select_subview("resources"))
+        sub_row.addWidget(self._btn_sub_resources)
+
+        self._btn_sub_mods = QPushButton("", self)
+        self._btn_sub_mods.setObjectName("CodexSubviewBtn")
+        self._btn_sub_mods.setCheckable(True)
+        self._btn_sub_mods.setChecked(False)
+        self._btn_sub_mods.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_sub_mods.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_mods.clicked.connect(lambda: self._select_subview("mods"))
+        sub_row.addWidget(self._btn_sub_mods)
+
+        self._btn_sub_warframes = QPushButton("", self)
+        self._btn_sub_warframes.setObjectName("CodexSubviewBtn")
+        self._btn_sub_warframes.setCheckable(True)
+        self._btn_sub_warframes.setChecked(False)
+        self._btn_sub_warframes.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_sub_warframes.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_warframes.clicked.connect(lambda: self._select_subview("warframes"))
+        sub_row.addWidget(self._btn_sub_warframes)
+
+        self._btn_sub_weapons = QPushButton("", self)
+        self._btn_sub_weapons.setObjectName("CodexSubviewBtn")
+        self._btn_sub_weapons.setCheckable(True)
+        self._btn_sub_weapons.setChecked(False)
+        self._btn_sub_weapons.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_sub_weapons.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_weapons.clicked.connect(lambda: self._select_subview("weapons"))
+        sub_row.addWidget(self._btn_sub_weapons)
+
+        sub_row.addStretch(1)
+
+        self._btn_hot_update = QPushButton("", self)
+        self._btn_hot_update.setObjectName("ResourceClearBtn")
+        self._btn_hot_update.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_hot_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_hot_update.clicked.connect(self._on_hot_update_clicked)
+        sub_row.addWidget(self._btn_hot_update)
+
+        root.addLayout(sub_row)
+
+        # Stacked subviews
+        self._sub_stack = QStackedWidget(self)
+        self._sub_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+        # Subview 0: Resources (original Material Wiki preserved intact)
+        self._resource_page = QWidget(self._sub_stack)
+        res_lay = QVBoxLayout(self._resource_page)
+        res_lay.setContentsMargins(0, 0, 0, 0)
+        res_lay.setSpacing(8)
+
         # 1. Top Search & Category Filter Card (strict Fixed vertical policy)
-        self._top_frame = QFrame(self)
+        self._top_frame = QFrame(self._resource_page)
         self._top_frame.setObjectName("ResourceTopCard")
         self._top_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         top_lay = QVBoxLayout(self._top_frame)
@@ -527,6 +674,7 @@ class ResourceWikiTabWidget(QWidget):
 
         self._btn_clear = QPushButton("", self._top_frame)
         self._btn_clear.setObjectName("ResourceClearBtn")
+        self._btn_clear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_clear.clicked.connect(self._on_clear_clicked)
         search_row.addWidget(self._btn_clear)
@@ -550,16 +698,17 @@ class ResourceWikiTabWidget(QWidget):
             btn.setObjectName("ResourceCatChip")
             btn.setCheckable(True)
             btn.setChecked(cat_key == "")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _checked=False, k=cat_key: self._select_category(k))
             self._category_buttons[cat_key] = btn
             cat_grid.addWidget(btn, idx // 4, idx % 4)
         top_lay.addLayout(cat_grid)
 
-        root.addWidget(self._top_frame)
+        res_lay.addWidget(self._top_frame)
 
         # 2. Main Scrollable Accordion List (stretch=1 so top card never stretches)
-        self._scroll = QScrollArea(self)
+        self._scroll = QScrollArea(self._resource_page)
         self._scroll.setObjectName("ResourceScrollArea")
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -582,12 +731,89 @@ class ResourceWikiTabWidget(QWidget):
 
         self._list_lay.addStretch(1)
         self._scroll.setWidget(self._list_container)
-        root.addWidget(self._scroll, stretch=1)
+        res_lay.addWidget(self._scroll, stretch=1)
+        self._sub_stack.addWidget(self._resource_page)
+
+        # Subview 1: Mod Acquisition (`Mod 获取`)
+        self._mod_view = ModWikiViewWidget(
+            initial_lang=self._lang,
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self._sub_stack,
+        )
+        self._mod_view.open_url_requested.connect(self.open_url_requested.emit)
+        self._mod_view.open_market_item_requested.connect(self.open_market_item_requested.emit)
+        self._mod_view.mod_count_changed.connect(lambda _c: self._update_subview_labels())
+        self._sub_stack.addWidget(self._mod_view)
+
+        # Subview 2: Regular Warframes (`战甲`)
+        self._warframe_view = GearWikiViewWidget(
+            kind="warframe",
+            initial_lang=self._lang,
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self._sub_stack,
+        )
+        self._warframe_view.open_url_requested.connect(self.open_url_requested.emit)
+        self._warframe_view.open_market_item_requested.connect(self.open_market_item_requested.emit)
+        self._warframe_view.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+        self._sub_stack.addWidget(self._warframe_view)
+
+        # Subview 3: Regular Weapons (`武器`)
+        self._weapon_view = GearWikiViewWidget(
+            kind="weapon",
+            initial_lang=self._lang,
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self._sub_stack,
+        )
+        self._weapon_view.open_url_requested.connect(self.open_url_requested.emit)
+        self._weapon_view.open_market_item_requested.connect(self.open_market_item_requested.emit)
+        self._weapon_view.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+        self._sub_stack.addWidget(self._weapon_view)
+
+        root.addWidget(self._sub_stack, stretch=1)
+
+    def _select_subview(self, key: str) -> None:
+        IconManager.instance().hide_preview()
+        valid = {"resources": 0, "mods": 1, "warframes": 2, "weapons": 3}
+        target = key if key in valid else "resources"
+        self._active_subview = target
+        self._btn_sub_resources.setChecked(target == "resources")
+        self._btn_sub_mods.setChecked(target == "mods")
+        self._btn_sub_warframes.setChecked(target == "warframes")
+        self._btn_sub_weapons.setChecked(target == "weapons")
+        self._sub_stack.setCurrentIndex(valid[target])
+
+    def _update_subview_labels(self) -> None:
+        res_cnt = len(self._entries)
+        mod_cnt = self._mod_view.total_mod_count() if hasattr(self, "_mod_view") else 0
+        wf_cnt = self._warframe_view.total_gear_count() if hasattr(self, "_warframe_view") else 0
+        wp_cnt = self._weapon_view.total_gear_count() if hasattr(self, "_weapon_view") else 0
+        self._btn_sub_resources.setText(
+            _t(self._lang, f"材料 ({res_cnt})", f"Resources ({res_cnt})")
+        )
+        self._btn_sub_mods.setText(
+            _t(self._lang, f"Mod 获取 ({mod_cnt})", f"Mod Drops ({mod_cnt})")
+            if mod_cnt > 0
+            else _t(self._lang, "Mod 获取", "Mod Drops")
+        )
+        self._btn_sub_warframes.setText(
+            _t(self._lang, f"战甲 ({wf_cnt})", f"Warframes ({wf_cnt})")
+            if wf_cnt > 0
+            else _t(self._lang, "战甲", "Warframes")
+        )
+        self._btn_sub_weapons.setText(
+            _t(self._lang, f"武器 ({wp_cnt})", f"Weapons ({wp_cnt})")
+            if wp_cnt > 0
+            else _t(self._lang, "武器", "Weapons")
+        )
 
     def _populate_cards(self) -> None:
         # Cleanly clear any existing cards before populating
         for card in self._card_order:
             self._list_lay.removeWidget(card)
+            card.hide()
             card.setParent(None)
             card.deleteLater()
         self._card_order.clear()
@@ -670,28 +896,135 @@ class ResourceWikiTabWidget(QWidget):
         pass
 
     def deactivate_tab(self) -> None:
-        pass
+        IconManager.instance().hide_preview()
+
+    def hideEvent(self, event: Any) -> None:  # noqa: N802
+        IconManager.instance().hide_preview()
+        super().hideEvent(event)
 
     def shutdown(self) -> None:
-        pass
+        if self._hot_update_reset_timer.isActive():
+            self._hot_update_reset_timer.stop()
+        for sig, slot in (
+            (WishlistStore.instance().wishlist_changed, self._sync_all_wishlist_buttons),
+            (self._hot_mgr.hot_update_state_changed, self._on_hot_update_state_changed),
+            (self._hot_mgr.hot_update_finished, self._on_hot_update_finished),
+            (self._hot_mgr.data_hot_reloaded, self._on_data_hot_reloaded),
+        ):
+            try:
+                sig.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+        if hasattr(self, "_mod_view"):
+            self._mod_view.shutdown()
+        if hasattr(self, "_warframe_view"):
+            self._warframe_view.shutdown()
+        if hasattr(self, "_weapon_view"):
+            self._weapon_view.shutdown()
+
+    def _on_hot_update_clicked(self) -> None:
+        self._hot_mgr.start_hot_update(["market", "mods", "gear"])
+
+    def _on_hot_update_state_changed(self, running: bool, _modules: list) -> None:
+        if not hasattr(self, "_btn_hot_update"):
+            return
+        if running:
+            self._hot_update_reset_timer.stop()
+            self._btn_hot_update.setEnabled(False)
+            self._btn_hot_update.setText(_t(self._lang, "⏳ 更新中...", "⏳ Updating..."))
+        else:
+            self._btn_hot_update.setEnabled(True)
+            if not self._hot_update_reset_timer.isActive():
+                self._btn_hot_update.setText(_t(self._lang, "🔄 更新数据", "🔄 Update Data"))
+            self._refresh_hot_update_tooltip()
+
+    def _on_hot_update_finished(self, res: dict) -> None:
+        if not hasattr(self, "_btn_hot_update"):
+            return
+        status = str(res.get("status") or "")
+        self._btn_hot_update.setEnabled(True)
+        self._refresh_hot_update_tooltip()
+        if status in ("ok", "partial"):
+            self._btn_hot_update.setText(_t(self._lang, "✓ 已更新", "✓ Updated"))
+            self._hot_update_reset_timer.start(2500)
+        elif status == "failed":
+            self._btn_hot_update.setText(_t(self._lang, "⚠ 更新失败", "⚠ Failed"))
+            self._hot_update_reset_timer.start(3000)
+        else:
+            self._btn_hot_update.setText(_t(self._lang, "🔄 更新数据", "🔄 Update Data"))
+
+    def _on_data_hot_reloaded(self, updated_modules: list) -> None:
+        mods_set = {str(m).lower() for m in (updated_modules or [])}
+        if "mods" in mods_set or "market" in mods_set:
+            if hasattr(self, "_mod_view"):
+                self._mod_view.on_hot_reloaded()
+        if "gear" in mods_set or "market" in mods_set:
+            if hasattr(self, "_warframe_view"):
+                self._warframe_view.on_hot_reloaded()
+            if hasattr(self, "_weapon_view"):
+                self._weapon_view.on_hot_reloaded()
+        if mods_set & {"mods", "gear", "market"}:
+            self._update_subview_labels()
+        self._refresh_hot_update_tooltip()
+
+    def _reset_hot_update_btn(self) -> None:
+        if not hasattr(self, "_btn_hot_update"):
+            return
+        if self._hot_mgr.is_updating():
+            self._btn_hot_update.setEnabled(False)
+            self._btn_hot_update.setText(_t(self._lang, "⏳ 更新中...", "⏳ Updating..."))
+        else:
+            self._btn_hot_update.setEnabled(True)
+            self._btn_hot_update.setText(_t(self._lang, "🔄 更新数据", "🔄 Update Data"))
+            self._refresh_hot_update_tooltip()
+
+    def _refresh_hot_update_tooltip(self) -> None:
+        if hasattr(self, "_btn_hot_update"):
+            self._btn_hot_update.setToolTip(
+                format_last_updated_tooltip(("mods", "gear", "market"), lang=self._lang)
+            )
+
+    def set_worldstate_snapshot(self, snapshot: Any) -> None:
+        if hasattr(self, "_mod_view"):
+            self._mod_view.set_worldstate_snapshot(snapshot)
 
     def set_language(self, lang: str) -> None:
         self._lang = str(lang or "zh_CN")
         self._retranslate()
         for card in self._card_order:
             card.set_language(self._lang)
+        if hasattr(self, "_mod_view"):
+            self._mod_view.set_language(self._lang)
+        if hasattr(self, "_warframe_view"):
+            self._warframe_view.set_language(self._lang)
+        if hasattr(self, "_weapon_view"):
+            self._weapon_view.set_language(self._lang)
         self._apply_filter()
 
     def set_font_size(self, font_px: int) -> None:
         self._font_px = clamp_overlay_font_size(font_px)
+        if hasattr(self, "_mod_view"):
+            self._mod_view.set_font_size(self._font_px)
+        if hasattr(self, "_warframe_view"):
+            self._warframe_view.set_font_size(self._font_px)
+        if hasattr(self, "_weapon_view"):
+            self._weapon_view.set_font_size(self._font_px)
         self._apply_theme()
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         if isinstance(colors, dict) and colors:
             self._theme_colors = dict(colors)
+            if hasattr(self, "_mod_view"):
+                self._mod_view.set_theme_colors(self._theme_colors)
+            if hasattr(self, "_warframe_view"):
+                self._warframe_view.set_theme_colors(self._theme_colors)
+            if hasattr(self, "_weapon_view"):
+                self._weapon_view.set_theme_colors(self._theme_colors)
             self._apply_theme()
 
     def _retranslate(self) -> None:
+        self._update_subview_labels()
+        self._reset_hot_update_btn()
         self._inp_search.setPlaceholderText(
             _t(
                 self._lang,
@@ -728,12 +1061,31 @@ class ResourceWikiTabWidget(QWidget):
         sub_text = _blend_hex(text_hex, bg_hex, 0.18)
         accent_fg = _contrast_text_hex(accent_hex)
 
-        base_px = scale_ui_font_px(self._font_px, 0)
-        sm_px = scale_ui_font_px(self._font_px, -1)
-        xs_px = scale_ui_font_px(self._font_px, -2)
+        base_px = scale_ui_font_px(13, self._font_px)
+        sm_px = scale_ui_font_px(12, self._font_px)
+        xs_px = scale_ui_font_px(11, self._font_px)
 
         self.setStyleSheet(
             f"""
+            QPushButton#CodexSubviewBtn {{
+                background: {card_bg};
+                color: {sub_text};
+                border: 1px solid {border_hex};
+                border-radius: 13px;
+                padding: 4px 13px;
+                font-size: {sm_px}px;
+                font-weight: 600;
+            }}
+            QPushButton#CodexSubviewBtn:hover {{
+                border: 1px solid {accent_hex};
+                color: {text_hex};
+            }}
+            QPushButton#CodexSubviewBtn:checked {{
+                background: {_rgba_str(accent_hex, 0.22)};
+                color: {accent_hex};
+                border: 1.5px solid {accent_hex};
+                font-weight: 700;
+            }}
             QWidget#ResourceListContainer {{
                 background: transparent;
             }}

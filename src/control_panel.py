@@ -104,7 +104,10 @@ from src.arbitration_tab import ArbitrationTabWidget
 from src.market_price_tab import MarketPriceTabWidget
 from src.my_orders_tab import MyOrdersTabWidget
 from src.resource_wiki_tab import ResourceWikiTabWidget
-from src.user_manual_dialog import UserManualTabWidget
+from src.relic_tab import RelicTabWidget
+from src.wishlist_store import WishlistStore
+from src.wishlist_tab import WishlistTabWidget
+from src.user_manual_dialog import UserManualDialog, UserManualTabWidget
 from src.wm_client import WMMarketReport
 from src.worldstate_tab import WorldstateTabWidget
 
@@ -564,6 +567,10 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.set_font_size(self._font_px)
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.set_font_size(self._font_px)
+        if hasattr(self, "_wishlist_tab"):
+            self._wishlist_tab.set_font_size(self._font_px)
+        if hasattr(self, "_relic_tab"):
+            self._relic_tab.set_font_size(self._font_px)
         if hasattr(self, "_resource_wiki_tab"):
             self._resource_wiki_tab.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
@@ -1027,6 +1034,10 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.set_theme_colors(colors)
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.set_theme_colors(colors)
+        if hasattr(self, "_wishlist_tab"):
+            self._wishlist_tab.set_theme_colors(colors)
+        if hasattr(self, "_relic_tab"):
+            self._relic_tab.set_theme_colors(colors)
         if hasattr(self, "_resource_wiki_tab"):
             self._resource_wiki_tab.set_theme_colors(colors)
         if hasattr(self, "_manual_tab"):
@@ -1044,6 +1055,13 @@ class RivenControlPanel(QWidget):
             self._header_title.setFont(hdr_font)
             self._header_title.setStyleSheet(
                 f"color: {accent}; font-size: {title_px}px; font-weight: bold; background: transparent; border: none;"
+            )
+        if hasattr(self, "_btn_header_manual"):
+            self._btn_header_manual.setStyleSheet(
+                f"QPushButton {{ padding: 0px; font-weight: bold; font-size: 14px; "
+                f"color: {text}; background-color: {sec_bg}; border: 1px solid {border}; "
+                f"border-radius: 6px; text-align: center; }} "
+                f"QPushButton:hover {{ background-color: {sec_hover}; color: {accent}; border-color: {accent}; }}"
             )
         if hasattr(self, "_btn_weapon_dropdown"):
             dd_w = max(38, f13 * 2 + 12)
@@ -1146,6 +1164,15 @@ class RivenControlPanel(QWidget):
         self._btn_preview_overlay.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
         hdr_lay.addWidget(self._btn_preview_overlay)
+
+        self._btn_header_manual = QPushButton("?")
+        self._btn_header_manual.setObjectName("SecondaryBtn")
+        self._btn_header_manual.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_header_manual.setText("?")
+        self._btn_header_manual.setFixedSize(30, 28)
+        self._btn_header_manual.clicked.connect(self.open_user_manual_dialog)
+        hdr_lay.addWidget(self._btn_header_manual)
+        self._manual_dialog: Optional[UserManualDialog] = None
         root.addWidget(self._header_box)
 
         # Dynamic Update Notification Strip (hidden by default; shown ONLY when a newer version is available)
@@ -1300,6 +1327,30 @@ class RivenControlPanel(QWidget):
         self._market_price_tab.open_url_requested.connect(self.open_release_page_requested.emit)
         self._market_price_tab.target_price_alert_triggered.connect(self.market_target_alert_triggered.emit)
 
+        self._wishlist_tab = WishlistTabWidget(
+            initial_lang=self._ui_lang,
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self,
+        )
+        self._wishlist_tab.open_url_requested.connect(self.open_release_page_requested.emit)
+        self._wishlist_tab.open_market_item_requested.connect(self._jump_to_market_item)
+        if hasattr(self._wishlist_tab, "open_relic_requested"):
+            self._wishlist_tab.open_relic_requested.connect(self._jump_to_relic)
+        if hasattr(self._worldstate_tab, "snapshot_updated"):
+            self._worldstate_tab.snapshot_updated.connect(self._wishlist_tab.set_worldstate_snapshot)
+        WishlistStore.instance().baro_owned_sync_requested.connect(self._on_wishlist_baro_owned_sync)
+
+        self._relic_tab = RelicTabWidget(
+            initial_lang=self._ui_lang,
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self,
+        )
+        if hasattr(self._worldstate_tab, "snapshot_updated"):
+            self._worldstate_tab.snapshot_updated.connect(self._relic_tab.set_worldstate_snapshot)
+        self._relic_tab.catalog_updated.connect(self._wishlist_tab.refresh_view)
+
         self._resource_wiki_tab = ResourceWikiTabWidget(
             initial_lang=self._ui_lang,
             theme_colors=self._theme_colors,
@@ -1307,12 +1358,16 @@ class RivenControlPanel(QWidget):
             parent=self,
         )
         self._resource_wiki_tab.open_url_requested.connect(self.open_release_page_requested.emit)
+        self._resource_wiki_tab.open_market_item_requested.connect(self._jump_to_market_item)
+        if hasattr(self._worldstate_tab, "snapshot_updated"):
+            self._worldstate_tab.snapshot_updated.connect(self._resource_wiki_tab.set_worldstate_snapshot)
 
         self._manual_tab = UserManualTabWidget(
             settings=self._settings,
             lang=self._ui_lang,
             parent=self,
         )
+        self._manual_tab.hide()
 
         self._main_tab_widgets: dict[str, QWidget] = {
             "settings": self._scroll_area,
@@ -1320,8 +1375,9 @@ class RivenControlPanel(QWidget):
             "arbitration": self._arbitration_tab,
             "my_orders": self._my_orders_tab,
             "market_price": self._market_price_tab,
+            "wishlist": self._wishlist_tab,
+            "relic": self._relic_tab,
             "resource_wiki": self._resource_wiki_tab,
-            "manual": self._manual_tab,
         }
         self._main_tab_i18n_keys: dict[str, str] = {
             "settings": "panel.tab_settings",
@@ -1329,11 +1385,14 @@ class RivenControlPanel(QWidget):
             "arbitration": "panel.tab_arbitration",
             "my_orders": "panel.tab_my_orders",
             "market_price": "panel.tab_market_price",
+            "wishlist": "panel.tab_wishlist",
+            "relic": "panel.tab_relic",
             "resource_wiki": "panel.tab_resource_wiki",
-            "manual": "panel.tab_manual",
         }
         for tab_key in normalize_tab_order(self._settings.main_tab_order, DEFAULT_MAIN_TAB_ORDER):
-            self._main_tabs.addTab(self._main_tab_widgets[tab_key], "")
+            w = self._main_tab_widgets.get(tab_key)
+            if w is not None:
+                self._main_tabs.addTab(w, "")
         self._main_tabs.tabBar().tabMoved.connect(self._on_main_tab_moved)
         self._main_tabs.currentChanged.connect(self._on_main_tab_changed)
         root.addWidget(self._main_tabs, stretch=1)
@@ -2035,6 +2094,10 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.set_ign(settings.wm_ign)
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.set_font_size(self._font_px)
+        if hasattr(self, "_wishlist_tab"):
+            self._wishlist_tab.set_font_size(self._font_px)
+        if hasattr(self, "_relic_tab"):
+            self._relic_tab.set_font_size(self._font_px)
         if hasattr(self, "_resource_wiki_tab"):
             self._resource_wiki_tab.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
@@ -2079,15 +2142,39 @@ class RivenControlPanel(QWidget):
                 snip_price_hotkey,
             )
 
+    def open_user_manual_dialog(self) -> None:
+        if self.receivers(self.user_manual_requested) > 0:
+            self.user_manual_requested.emit()
+            return
+        if self._manual_dialog is not None:
+            try:
+                if self._manual_dialog.isVisible():
+                    self._manual_dialog.raise_()
+                    self._manual_dialog.activateWindow()
+                    return
+            except RuntimeError:
+                self._manual_dialog = None
+        dlg = UserManualDialog(settings=self._settings, lang=self._ui_lang, parent=self)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        if hasattr(dlg, "set_theme_colors") and self._theme_colors:
+            dlg.set_theme_colors(self._theme_colors)
+        if hasattr(dlg, "set_font_size"):
+            dlg.set_font_size(self._font_px)
+        self._manual_dialog = dlg
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
     def show_manual_tab(self) -> None:
         if hasattr(self, "_main_tabs") and hasattr(self, "_manual_tab"):
             idx = self._main_tabs.indexOf(self._manual_tab)
             if idx >= 0:
                 self._main_tabs.setCurrentIndex(idx)
+                return
+        self.open_user_manual_dialog()
 
     def _on_legacy_user_manual_clicked(self) -> None:
-        self.show_manual_tab()
-        self.user_manual_requested.emit()
+        self.open_user_manual_dialog()
 
     def refresh_favorite_stats_count(self, count: Optional[int] = None) -> None:
         n = len(self._settings.favorite_weapon_stats) if count is None else max(0, int(count))
@@ -2381,6 +2468,10 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.set_language(lang)
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.set_language(lang)
+        if hasattr(self, "_wishlist_tab"):
+            self._wishlist_tab.set_language(lang)
+        if hasattr(self, "_relic_tab"):
+            self._relic_tab.set_language(lang)
         if hasattr(self, "_resource_wiki_tab"):
             self._resource_wiki_tab.set_language(lang)
         if hasattr(self, "_manual_tab"):
@@ -2402,6 +2493,8 @@ class RivenControlPanel(QWidget):
         self._lbl_env_status.setText(f"{adm_txt}  ·  {I18N.t('panel.env_status_borderless', lang)}")
         self._btn_preview_overlay.setText(I18N.t("panel.preview_overlay_btn", lang))
         self._btn_preview_overlay.setToolTip(I18N.t("panel.preview_overlay_tip", lang))
+        if hasattr(self, "_btn_header_manual"):
+            self._btn_header_manual.setToolTip(I18N.t("panel.user_manual_btn", lang))
         self._btn_factory_reset.setText(I18N.t("panel.factory_reset_btn", lang))
         if hasattr(self, "_lbl_no_detect_hint") and self._lbl_no_detect_hint.isVisible():
             self._lbl_no_detect_hint.setText(I18N.t("panel.no_detect_hint", lang))
@@ -2756,7 +2849,8 @@ class RivenControlPanel(QWidget):
         self._reordering_main_tabs = True
         try:
             tab_bar = self._main_tabs.tabBar()
-            for target_idx, key in enumerate(target_order):
+            visible_order = [k for k in target_order if k in self._main_tab_widgets]
+            for target_idx, key in enumerate(visible_order):
                 w = self._main_tab_widgets.get(key)
                 if w is None:
                     continue
@@ -2811,7 +2905,47 @@ class RivenControlPanel(QWidget):
         self._settings.baro_hide_owned = bool(hide_owned)
         self.worldstate_baro_owned_prefs_changed.emit(list(cleaned), bool(hide_owned))
 
+    def _on_wishlist_baro_owned_sync(self, baro_key: str, owned: bool) -> None:
+        key = str(baro_key or "").strip()
+        if not key:
+            return
+        cur = {str(x).strip() for x in (self._settings.baro_owned_items or []) if str(x).strip()}
+        if owned:
+            cur.add(key)
+        else:
+            cur.discard(key)
+        updated = sorted(cur)
+        self._settings.baro_owned_items = updated
+        if hasattr(self, "_worldstate_tab"):
+            self._worldstate_tab.set_baro_owned_prefs(
+                updated,
+                self._settings.baro_hide_owned,
+                emit_change=False,
+            )
+        self.worldstate_baro_owned_prefs_changed.emit(updated, bool(self._settings.baro_hide_owned))
+
+    def _jump_to_market_item(self, slug: str) -> None:
+        if hasattr(self, "_market_price_tab") and hasattr(self, "_main_tabs"):
+            idx = self._main_tabs.indexOf(self._market_price_tab)
+            if idx >= 0:
+                self._main_tabs.setCurrentIndex(idx)
+            if hasattr(self._market_price_tab, "query_slug"):
+                self._market_price_tab.query_slug(slug)
+
+    def _jump_to_relic(self, relic_name: str) -> None:
+        if hasattr(self, "_relic_tab") and hasattr(self, "_main_tabs"):
+            idx = self._main_tabs.indexOf(self._relic_tab)
+            if idx >= 0:
+                self._main_tabs.setCurrentIndex(idx)
+            if hasattr(self._relic_tab, "focus_relic"):
+                self._relic_tab.focus_relic(relic_name)
+
     def _on_main_tab_changed(self, index: int) -> None:
+        try:
+            from src.icon_manager import IconManager
+            IconManager.instance().hide_preview()
+        except Exception:
+            pass
         cur_w = self._main_tabs.widget(int(index)) if hasattr(self, "_main_tabs") else None
         if hasattr(self, "_worldstate_tab"):
             if cur_w is self._worldstate_tab:
@@ -2823,6 +2957,8 @@ class RivenControlPanel(QWidget):
                 self._arbitration_tab.activate_tab()
             else:
                 self._arbitration_tab.deactivate_tab()
+        if hasattr(self, "_relic_tab") and cur_w is self._relic_tab:
+            self._relic_tab.activate_tab()
         if hasattr(self, "_my_orders_tab"):
             if cur_w is self._my_orders_tab:
                 self._my_orders_tab.activate_tab()
@@ -2922,6 +3058,18 @@ class RivenControlPanel(QWidget):
             self._my_orders_tab.shutdown()
         if hasattr(self, "_market_price_tab"):
             self._market_price_tab.shutdown()
+        if hasattr(self, "_relic_tab"):
+            self._relic_tab.shutdown()
+        if hasattr(self, "_wishlist_tab") and hasattr(self._wishlist_tab, "shutdown"):
+            self._wishlist_tab.shutdown()
+        if hasattr(self, "_resource_wiki_tab") and hasattr(self._resource_wiki_tab, "shutdown"):
+            self._resource_wiki_tab.shutdown()
+        if self._manual_dialog is not None:
+            try:
+                self._manual_dialog.close()
+            except RuntimeError:
+                pass
+            self._manual_dialog = None
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Hide to system tray, save current window size/position, and re-lock overlay click-through."""

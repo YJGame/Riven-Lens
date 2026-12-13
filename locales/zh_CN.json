@@ -365,7 +365,9 @@
     "tab_arbitration": "⚖ 仲裁",
     "tab_my_orders": "📦 我的挂单",
     "tab_market_price": "🔍 市场查价",
-    "tab_resource_wiki": "📖 材料图鉴",
+    "tab_wishlist": "💝 我想要",
+    "tab_relic": "💎 遗物",
+    "tab_resource_wiki": "📖 资料图鉴",
     "tab_manual": "📖 用户手册"
   },
   "weapon_classes": {
