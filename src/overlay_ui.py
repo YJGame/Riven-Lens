@@ -1063,7 +1063,7 @@ class RivenOverlayWindow(QWidget):
         self._lang = lang
         self._hk_toggle = toggle_hotkey
         self._hk_wm = wm_hotkey
-        self._hk_hide = hide_hotkey
+        self._hk_hide = (hide_hotkey or "ESC").strip().upper() or "ESC"
         self._font_size_px = clamp_overlay_font_size(font_size_px)
         self._pos_x_ratio = pos_x_ratio
         self._pos_y_ratio = pos_y_ratio
@@ -1432,7 +1432,7 @@ class RivenOverlayWindow(QWidget):
     def set_hotkey_labels(self, toggle_hotkey: str, wm_hotkey: str, hide_hotkey: str) -> None:
         self._hk_toggle = toggle_hotkey or "F8"
         self._hk_wm = wm_hotkey or "F9"
-        self._hk_hide = hide_hotkey or "ESC"
+        self._hk_hide = (hide_hotkey or "ESC").strip().upper() or "ESC"
         self._drag_banner.setText(self._fmt_hk("drag_banner", self._lang))
         self._refresh_mode_badge()
 

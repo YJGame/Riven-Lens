@@ -785,6 +785,82 @@ class TestEELogWatcher(unittest.TestCase):
                 watcher.stop()
                 app.processEvents()
 
+    def test_snip_popup_dynamic_hide_hotkey_banner(self) -> None:
+        from types import SimpleNamespace
+        from PyQt6.QtCore import QRect
+        from PyQt6.QtWidgets import QApplication, QLabel
+
+        from src.companion_overlays import SnipPricePopupWindow
+        from src.user_manual_dialog import render_user_manual_html
+
+        app = QApplication.instance() or QApplication([])
+        _ = app
+
+        def _banner_text(win: SnipPricePopupWindow) -> str:
+            self.assertGreaterEqual(len(win.badge_widgets), 1)
+            return " ".join(lbl.text() for lbl in win.badge_widgets[0].findChildren(QLabel))
+
+        sample = SimpleNamespace(
+            plat_price=50.0,
+            ducats=100,
+            is_forma=False,
+            is_vaulted=False,
+            recommend_rank=1,
+            display_name="Wisp Prime 蓝图",
+            box_norm_rect=(0.1, 0.1, 0.4, 0.3),
+        )
+        anchor = QRect(100, 100, 500, 260)
+
+        popup = SnipPricePopupWindow(lang="zh_CN")
+        try:
+            # 1. Default hide hotkey -> ESC
+            popup.show_results([sample], anchor_rect=anchor, elapsed_ms=12.0)
+            txt_default = _banner_text(popup)
+            self.assertIn("按 ESC 关闭", txt_default)
+
+            # 2. Live update to F10 -> banner re-renders dynamically without residual ESC
+            popup.set_hide_hotkey("F10")
+            txt_f10 = _banner_text(popup)
+            self.assertIn("按 F10 关闭", txt_f10)
+            self.assertNotIn("ESC", txt_f10)
+
+            # 3. Live update to combo key (lowercase input normalized to uppercase)
+            popup.set_hide_hotkey("ctrl+q")
+            txt_combo = _banner_text(popup)
+            self.assertIn("按 CTRL+Q 关闭", txt_combo)
+            self.assertNotIn("ESC", txt_combo)
+
+            # 4. Empty match & error banners also use dynamic hide hotkey
+            popup.show_results([], anchor_rect=anchor)
+            txt_empty = _banner_text(popup)
+            self.assertIn("按 CTRL+Q 关闭", txt_empty)
+            self.assertNotIn("ESC", txt_empty)
+
+            popup.show_error("OCR 失败", anchor_rect=anchor)
+            txt_err = _banner_text(popup)
+            self.assertIn("CTRL+Q", txt_err)
+            self.assertNotIn("ESC", txt_err)
+
+            # 5. English UI mode
+            popup.set_language("en_US")
+            popup.show_results([sample], anchor_rect=anchor)
+            txt_en = _banner_text(popup)
+            self.assertIn("Press CTRL+Q to close", txt_en)
+            self.assertNotIn("ESC", txt_en)
+
+            # 6. Empty hotkey falls back to ESC
+            popup.set_hide_hotkey("")
+            self.assertEqual(popup.hide_hotkey, "ESC")
+            self.assertIn("Press ESC to close", _banner_text(popup))
+
+            # 7. User manual HTML reflects custom hide hotkey rather than hardcoded ESC
+            html_zh = render_user_manual_html(lang="zh_CN", theme_colors={}, hotkey_hide="F10")
+            self.assertIn('<span class="kbd">F10</span> 关闭', html_zh)
+            self.assertNotIn('<span class="kbd">ESC</span> 关闭', html_zh)
+        finally:
+            popup.dismiss()
+            popup.close()
+
 
 if __name__ == "__main__":
     unittest.main()

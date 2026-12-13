@@ -17,7 +17,7 @@ from src.hotkey_manager import DynamicHotkeyManager, parse_hotkey_string
 from src.overlay_ui import RivenOverlayWindow
 from src.settings_manager import UserSettings, load_user_settings, save_user_settings
 from src.tray_manager import TrayManager, get_assets_dir, load_app_icon
-from src.wm_fetcher import WMMarketReport, WMStatFreq
+from src.wm_client import WMMarketReport, WMStatFreq
 
 
 class TestSettingsAndHotkeys(unittest.TestCase):

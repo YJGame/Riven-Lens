@@ -150,7 +150,7 @@ a = Analysis(
     optimize=0,
 )
 
-# Trim unused bulky binaries (pure 2D QWidget + image OCR app never uses video FFmpeg, software OpenGL, or AVIF)
+# Trim unused bulky binaries (pure 2D QWidget + image OCR app never uses video FFmpeg, software OpenGL, SVG/TIFF, or AVIF; keep qwebp.dll for remote CDN previews)
 _DROP_BINARY_SUBSTRINGS = (
     "opencv_videoio_ffmpeg",
     "opengl32sw.dll",
@@ -165,14 +165,33 @@ _DROP_BINARY_SUBSTRINGS = (
     "qt6pdf",
     "qt6printsupport",
     "qt6dbus",
+    "qt6svg.dll",
+    "qsvg.dll",
+    "qsvgicon.dll",
+    "qtiff.dll",
     "_avif.",
 )
 
-a.binaries = [
-    entry
-    for entry in a.binaries
-    if not any(s in entry[0].lower() or s in entry[1].lower() for s in _DROP_BINARY_SUBSTRINGS)
-]
+
+_HAS_ROOT_MSVCP140 = any(
+    entry[0].replace("\\", "/").lower() == "msvcp140.dll" for entry in a.binaries
+)
+
+
+def _keep_binary(entry) -> bool:
+    dest_l = entry[0].replace("\\", "/").lower()
+    src_l = entry[1].replace("\\", "/").lower()
+    if any(s in dest_l or s in src_l for s in _DROP_BINARY_SUBSTRINGS):
+        return False
+    # Drop duplicate MSVCP140.dll inside PyQt6/Qt6/bin/ only if root _internal/msvcp140.dll exists
+    if _HAS_ROOT_MSVCP140 and (
+        dest_l == "pyqt6/qt6/bin/msvcp140.dll" or dest_l.endswith("/pyqt6/qt6/bin/msvcp140.dll")
+    ):
+        return False
+    return True
+
+
+a.binaries = [entry for entry in a.binaries if _keep_binary(entry)]
 
 # Trim unused Qt6 translation catalogs (keep only zh_CN and en)
 def _keep_data(entry) -> bool:

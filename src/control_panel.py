@@ -100,16 +100,9 @@ from src.settings_manager import (
 )
 from src.tray_manager import load_app_icon
 from src.version_info import APP_BUILD_DATE, DEFAULT_RELEASE_URL, is_newer_build_date
-from src.arbitration_tab import ArbitrationTabWidget
-from src.market_price_tab import MarketPriceTabWidget
-from src.my_orders_tab import MyOrdersTabWidget
-from src.resource_wiki_tab import ResourceWikiTabWidget
-from src.relic_tab import RelicTabWidget
 from src.wishlist_store import WishlistStore
-from src.wishlist_tab import WishlistTabWidget
 from src.user_manual_dialog import UserManualDialog, UserManualTabWidget
 from src.wm_client import WMMarketReport
-from src.worldstate_tab import WorldstateTabWidget
 
 # Map Qt.Key values to canonical hotkey names accepted by `parse_hotkey_string`
 _QT_KEY_NAMES = {
@@ -552,23 +545,12 @@ class RivenControlPanel(QWidget):
         return scale_ui_font_px(base_px, getattr(self, "_font_px", 13))
 
     def set_font_size(self, px: int) -> None:
-        """Apply global UI font size across Control Panel and its embedded Live Worldstate tab."""
+        """Apply global UI font size across Control Panel and any loaded top-level tabs."""
         self._font_px = clamp_overlay_font_size(px)
         self._apply_stylesheet()
-        if hasattr(self, "_worldstate_tab"):
-            self._worldstate_tab.set_font_size(self._font_px)
-        if hasattr(self, "_arbitration_tab"):
-            self._arbitration_tab.set_font_size(self._font_px)
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.set_font_size(self._font_px)
-        if hasattr(self, "_market_price_tab"):
-            self._market_price_tab.set_font_size(self._font_px)
-        if hasattr(self, "_wishlist_tab"):
-            self._wishlist_tab.set_font_size(self._font_px)
-        if hasattr(self, "_relic_tab"):
-            self._relic_tab.set_font_size(self._font_px)
-        if hasattr(self, "_resource_wiki_tab"):
-            self._resource_wiki_tab.set_font_size(self._font_px)
+        for tab_w in self._iter_loaded_tabs():
+            if hasattr(tab_w, "set_font_size"):
+                tab_w.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_font_size(self._font_px)
 
@@ -1022,20 +1004,9 @@ class RivenControlPanel(QWidget):
             """
         )
 
-        if hasattr(self, "_worldstate_tab"):
-            self._worldstate_tab.set_theme_colors(colors)
-        if hasattr(self, "_arbitration_tab"):
-            self._arbitration_tab.set_theme_colors(colors)
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.set_theme_colors(colors)
-        if hasattr(self, "_market_price_tab"):
-            self._market_price_tab.set_theme_colors(colors)
-        if hasattr(self, "_wishlist_tab"):
-            self._wishlist_tab.set_theme_colors(colors)
-        if hasattr(self, "_relic_tab"):
-            self._relic_tab.set_theme_colors(colors)
-        if hasattr(self, "_resource_wiki_tab"):
-            self._resource_wiki_tab.set_theme_colors(colors)
+        for tab_w in self._iter_loaded_tabs():
+            if hasattr(tab_w, "set_theme_colors"):
+                tab_w.set_theme_colors(colors)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_theme_colors(colors)
 
@@ -1249,114 +1220,20 @@ class RivenControlPanel(QWidget):
         self._main_tabs.setMovable(True)
         self._main_tabs.tabBar().setCursor(Qt.CursorShape.PointingHandCursor)
 
-        self._worldstate_tab = WorldstateTabWidget(
-            initial_lang=self._ui_lang,
-            theme_colors=self._theme_colors,
-            mirror_url=self._settings.worldstate_mirror_url,
-            initial_fissure_filters=self._settings.worldstate_fissure_filters,
-            initial_collapsed_sections=self._settings.worldstate_collapsed_sections,
-            initial_alerts=self._settings.worldstate_alerts,
-            initial_subview_order=self._settings.worldstate_subview_order,
-            initial_invasions_section_order=self._settings.worldstate_invasions_section_order,
-            initial_nightwave_section_order=self._settings.worldstate_nightwave_section_order,
-            initial_bounty_syndicate_order=self._settings.worldstate_bounty_syndicate_order,
-            initial_fissure_favorite_nodes=self._settings.fissure_favorite_nodes,
-            initial_fissure_disliked_nodes=self._settings.fissure_disliked_nodes,
-            initial_sp_incursion_types=self._settings.sp_incursion_mission_types,
-            initial_baro_owned_items=self._settings.baro_owned_items,
-            initial_baro_hide_owned=self._settings.baro_hide_owned,
-            font_px=self._font_px,
-            parent=self,
+        # Lazy top-level tab registry: only `settings` (inline) + the user's first visible tab
+        # are instantiated during startup; all other tabs use lightweight placeholders until visited.
+        self._lazy_tab_keys: tuple[str, ...] = (
+            "worldstate",
+            "arbitration",
+            "my_orders",
+            "market_price",
+            "wishlist",
+            "relic",
+            "resource_wiki",
         )
-        self._worldstate_tab.open_url_requested.connect(self.open_release_page_requested.emit)
-        self._worldstate_tab.preferences_changed.connect(self._on_worldstate_prefs_changed)
-        self._worldstate_tab.state_changed.connect(self._on_worldstate_state_changed)
-        self._worldstate_tab.subview_order_changed.connect(self._on_worldstate_subview_order_changed)
-        self._worldstate_tab.invasions_section_order_changed.connect(
-            self._on_worldstate_invasions_section_order_changed
-        )
-        self._worldstate_tab.nightwave_section_order_changed.connect(
-            self._on_worldstate_nightwave_section_order_changed
-        )
-        self._worldstate_tab.bounty_syndicate_order_changed.connect(
-            self._on_worldstate_bounty_syndicate_order_changed
-        )
-        self._worldstate_tab.fissure_node_prefs_changed.connect(
-            self._on_worldstate_fissure_node_prefs_changed
-        )
-        self._worldstate_tab.sp_incursion_types_changed.connect(
-            self._on_worldstate_sp_incursion_types_changed
-        )
-        self._worldstate_tab.baro_owned_prefs_changed.connect(
-            self._on_worldstate_baro_owned_prefs_changed
-        )
-        self._worldstate_tab.tray_alert_requested.connect(self.worldstate_tray_alert_requested.emit)
-
-        self._arbitration_tab = ArbitrationTabWidget(
-            initial_lang=self._ui_lang,
-            theme_colors=self._theme_colors,
-            font_px=self._font_px,
-            initial_favorite_nodes=self._settings.arbitration_favorite_nodes,
-            fav_popup_enabled=self._settings.arbitration_fav_popup_enabled,
-            parent=self,
-        )
-        self._arbitration_tab.favorite_nodes_changed.connect(self._on_arbitration_favorite_nodes_changed)
-        self._arbitration_tab.favorite_arbitration_alert.connect(self.arbitration_fav_alert_triggered.emit)
-
-        self._my_orders_tab = MyOrdersTabWidget(
-            initial_lang=self._ui_lang,
-            theme_colors=self._theme_colors,
-            initial_ign=self._settings.wm_ign,
-            font_px=self._font_px,
-            parent=self,
-        )
-        self._my_orders_tab.open_url_requested.connect(self.open_release_page_requested.emit)
-        self._my_orders_tab.wm_ign_changed.connect(self._on_my_orders_ign_changed)
-        self._my_orders_tab.jump_to_settings_requested.connect(self._focus_wm_ign_in_settings)
-
-        self._market_price_tab = MarketPriceTabWidget(
-            initial_lang=self._ui_lang,
-            theme_colors=self._theme_colors,
-            font_px=self._font_px,
-            parent=self,
-        )
-        self._market_price_tab.open_url_requested.connect(self.open_release_page_requested.emit)
-        self._market_price_tab.target_price_alert_triggered.connect(self.market_target_alert_triggered.emit)
-
-        self._wishlist_tab = WishlistTabWidget(
-            initial_lang=self._ui_lang,
-            theme_colors=self._theme_colors,
-            font_px=self._font_px,
-            parent=self,
-        )
-        self._wishlist_tab.open_url_requested.connect(self.open_release_page_requested.emit)
-        self._wishlist_tab.open_market_item_requested.connect(self._jump_to_market_item)
-        if hasattr(self._wishlist_tab, "open_relic_requested"):
-            self._wishlist_tab.open_relic_requested.connect(self._jump_to_relic)
-        if hasattr(self._worldstate_tab, "snapshot_updated"):
-            self._worldstate_tab.snapshot_updated.connect(self._wishlist_tab.set_worldstate_snapshot)
+        self._tab_instances: dict[str, QWidget] = {}
+        self._latest_worldstate_snapshot: object = None
         WishlistStore.instance().baro_owned_sync_requested.connect(self._on_wishlist_baro_owned_sync)
-
-        self._relic_tab = RelicTabWidget(
-            initial_lang=self._ui_lang,
-            theme_colors=self._theme_colors,
-            font_px=self._font_px,
-            parent=self,
-        )
-        if hasattr(self._worldstate_tab, "snapshot_updated"):
-            self._worldstate_tab.snapshot_updated.connect(self._relic_tab.set_worldstate_snapshot)
-        self._relic_tab.catalog_updated.connect(self._wishlist_tab.refresh_view)
-
-        self._resource_wiki_tab = ResourceWikiTabWidget(
-            initial_lang=self._ui_lang,
-            theme_colors=self._theme_colors,
-            font_px=self._font_px,
-            parent=self,
-        )
-        self._resource_wiki_tab.open_url_requested.connect(self.open_release_page_requested.emit)
-        self._resource_wiki_tab.open_market_item_requested.connect(self._jump_to_market_item)
-        if hasattr(self._worldstate_tab, "snapshot_updated"):
-            self._worldstate_tab.snapshot_updated.connect(self._resource_wiki_tab.set_worldstate_snapshot)
 
         self._manual_tab = UserManualTabWidget(
             settings=self._settings,
@@ -1365,16 +1242,12 @@ class RivenControlPanel(QWidget):
         )
         self._manual_tab.hide()
 
-        self._main_tab_widgets: dict[str, QWidget] = {
-            "settings": self._scroll_area,
-            "worldstate": self._worldstate_tab,
-            "arbitration": self._arbitration_tab,
-            "my_orders": self._my_orders_tab,
-            "market_price": self._market_price_tab,
-            "wishlist": self._wishlist_tab,
-            "relic": self._relic_tab,
-            "resource_wiki": self._resource_wiki_tab,
-        }
+        self._main_tab_widgets: dict[str, QWidget] = {"settings": self._scroll_area}
+        for _tk in self._lazy_tab_keys:
+            _ph = QWidget(self._main_tabs)
+            _ph.setObjectName(f"LazyTabPlaceholder_{_tk}")
+            self._main_tab_widgets[_tk] = _ph
+
         self._main_tab_i18n_keys: dict[str, str] = {
             "settings": "panel.tab_settings",
             "worldstate": "panel.tab_worldstate",
@@ -1385,13 +1258,25 @@ class RivenControlPanel(QWidget):
             "relic": "panel.tab_relic",
             "resource_wiki": "panel.tab_resource_wiki",
         }
-        for tab_key in normalize_tab_order(self._settings.main_tab_order, DEFAULT_MAIN_TAB_ORDER):
+        ordered_keys = normalize_tab_order(self._settings.main_tab_order, DEFAULT_MAIN_TAB_ORDER)
+        for tab_key in ordered_keys:
             w = self._main_tab_widgets.get(tab_key)
             if w is not None:
                 self._main_tabs.addTab(w, "")
+        # Eagerly load only the user's first visible tab if it is not `settings`
+        if ordered_keys and ordered_keys[0] != "settings":
+            self._ensure_tab_loaded(ordered_keys[0])
+
         self._main_tabs.tabBar().tabMoved.connect(self._on_main_tab_moved)
         self._main_tabs.currentChanged.connect(self._on_main_tab_changed)
         root.addWidget(self._main_tabs, stretch=1)
+
+        # Low-priority background warmup for enabled alert monitors when their tabs are not first
+        self._bg_alert_warmup_timer = QTimer(self)
+        self._bg_alert_warmup_timer.setSingleShot(True)
+        self._bg_alert_warmup_timer.timeout.connect(self._warmup_background_alert_tabs)
+        if self._needs_background_alert_warmup():
+            self._bg_alert_warmup_timer.start(3000)
 
         # =====================================================================
         # Section 1 (Promoted to Top): Quick Toolbox (WM Lookup, Fav Stats, Optimizer, DB)
@@ -2058,9 +1943,10 @@ class RivenControlPanel(QWidget):
         self.set_custom_sound_display(settings.custom_rare_sound_path)
         self.set_position_status(settings.overlay_pos_x_ratio, settings.overlay_pos_y_ratio)
         self.refresh_favorite_stats_count()
-        if hasattr(self, "_worldstate_tab"):
-            self._worldstate_tab.set_font_size(self._font_px)
-            self._worldstate_tab.apply_saved_preferences(
+        ws_tab = self._get_loaded_tab("worldstate")
+        if ws_tab is not None:
+            ws_tab.set_font_size(self._font_px)
+            ws_tab.apply_saved_preferences(
                 mirror_url=settings.worldstate_mirror_url,
                 fissure_filters=settings.worldstate_fissure_filters,
                 collapsed_sections=settings.worldstate_collapsed_sections,
@@ -2072,30 +1958,28 @@ class RivenControlPanel(QWidget):
                 fissure_favorite_nodes=settings.fissure_favorite_nodes,
                 fissure_disliked_nodes=settings.fissure_disliked_nodes,
             )
-            self._worldstate_tab.set_sp_incursion_types(
+            ws_tab.set_sp_incursion_types(
                 settings.sp_incursion_mission_types,
                 emit_change=False,
             )
-            self._worldstate_tab.set_baro_owned_prefs(
+            ws_tab.set_baro_owned_prefs(
                 settings.baro_owned_items,
                 settings.baro_hide_owned,
                 emit_change=False,
             )
-        if hasattr(self, "_arbitration_tab"):
-            self._arbitration_tab.set_font_size(self._font_px)
-            self._arbitration_tab.set_favorite_nodes(settings.arbitration_favorite_nodes, emit_change=False)
-            self._arbitration_tab.set_fav_popup_enabled(bool(settings.arbitration_fav_popup_enabled))
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.set_font_size(self._font_px)
-            self._my_orders_tab.set_ign(settings.wm_ign)
-        if hasattr(self, "_market_price_tab"):
-            self._market_price_tab.set_font_size(self._font_px)
-        if hasattr(self, "_wishlist_tab"):
-            self._wishlist_tab.set_font_size(self._font_px)
-        if hasattr(self, "_relic_tab"):
-            self._relic_tab.set_font_size(self._font_px)
-        if hasattr(self, "_resource_wiki_tab"):
-            self._resource_wiki_tab.set_font_size(self._font_px)
+        arb_tab = self._get_loaded_tab("arbitration")
+        if arb_tab is not None:
+            arb_tab.set_font_size(self._font_px)
+            arb_tab.set_favorite_nodes(settings.arbitration_favorite_nodes, emit_change=False)
+            arb_tab.set_fav_popup_enabled(bool(settings.arbitration_fav_popup_enabled))
+        orders_tab = self._get_loaded_tab("my_orders")
+        if orders_tab is not None:
+            orders_tab.set_font_size(self._font_px)
+            orders_tab.set_ign(settings.wm_ign)
+        for _tk in ("market_price", "wishlist", "relic", "resource_wiki"):
+            _tw = self._get_loaded_tab(_tk)
+            if _tw is not None and hasattr(_tw, "set_font_size"):
+                _tw.set_font_size(self._font_px)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_font_size(self._font_px)
             self._manual_tab.refresh_hotkeys(
@@ -2456,20 +2340,9 @@ class RivenControlPanel(QWidget):
                 if idx >= 0:
                     self._main_tabs.setTabText(idx, I18N.t(self._main_tab_i18n_keys[tab_key], lang))
                     self._main_tabs.setTabToolTip(idx, drag_tip)
-        if hasattr(self, "_worldstate_tab"):
-            self._worldstate_tab.set_language(lang)
-        if hasattr(self, "_arbitration_tab"):
-            self._arbitration_tab.set_language(lang)
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.set_language(lang)
-        if hasattr(self, "_market_price_tab"):
-            self._market_price_tab.set_language(lang)
-        if hasattr(self, "_wishlist_tab"):
-            self._wishlist_tab.set_language(lang)
-        if hasattr(self, "_relic_tab"):
-            self._relic_tab.set_language(lang)
-        if hasattr(self, "_resource_wiki_tab"):
-            self._resource_wiki_tab.set_language(lang)
+        for tab_w in self._iter_loaded_tabs():
+            if hasattr(tab_w, "set_language"):
+                tab_w.set_language(lang)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_language(lang)
 
@@ -2901,6 +2774,247 @@ class RivenControlPanel(QWidget):
         self._settings.baro_hide_owned = bool(hide_owned)
         self.worldstate_baro_owned_prefs_changed.emit(list(cleaned), bool(hide_owned))
 
+    # ------------------------------------------------------------------
+    # Lazy Top-Level Tab Management
+    # ------------------------------------------------------------------
+    def is_tab_loaded(self, tab_key: str) -> bool:
+        if tab_key == "settings":
+            return True
+        return tab_key in getattr(self, "_tab_instances", {})
+
+    def _get_loaded_tab(self, tab_key: str) -> Optional[QWidget]:
+        if tab_key == "settings":
+            return getattr(self, "_scroll_area", None)
+        return getattr(self, "_tab_instances", {}).get(tab_key)
+
+    def _iter_loaded_tabs(self) -> list[QWidget]:
+        return list(getattr(self, "_tab_instances", {}).values())
+
+    def _tab_key_for_widget(self, widget: Optional[QWidget]) -> Optional[str]:
+        if widget is None or not hasattr(self, "_main_tab_widgets"):
+            return None
+        for k, w in self._main_tab_widgets.items():
+            if w is widget:
+                return k
+        return None
+
+    def _needs_background_alert_warmup(self) -> bool:
+        ws_alerts = self._settings.worldstate_alerts or {}
+        need_ws = any(bool(v) for v in ws_alerts.values()) and not self.is_tab_loaded("worldstate")
+        need_arb = (
+            bool(self._settings.arbitration_fav_popup_enabled)
+            and bool(self._settings.arbitration_favorite_nodes)
+            and not self.is_tab_loaded("arbitration")
+        )
+        return need_ws or need_arb
+
+    def _warmup_background_alert_tabs(self) -> None:
+        ws_alerts = self._settings.worldstate_alerts or {}
+        if any(bool(v) for v in ws_alerts.values()) and not self.is_tab_loaded("worldstate"):
+            self._ensure_tab_loaded("worldstate")
+        if (
+            bool(self._settings.arbitration_fav_popup_enabled)
+            and bool(self._settings.arbitration_favorite_nodes)
+            and not self.is_tab_loaded("arbitration")
+        ):
+            self._ensure_tab_loaded("arbitration")
+
+    def _on_worldstate_snapshot_updated(self, snapshot: object) -> None:
+        self._latest_worldstate_snapshot = snapshot
+        for tk in ("wishlist", "relic", "resource_wiki"):
+            tab = self._get_loaded_tab(tk)
+            if tab is not None and hasattr(tab, "set_worldstate_snapshot"):
+                tab.set_worldstate_snapshot(snapshot)
+
+    def _on_relic_catalog_updated(self) -> None:
+        wl = self._get_loaded_tab("wishlist")
+        if wl is not None and hasattr(wl, "refresh_view"):
+            wl.refresh_view()
+
+    def _ensure_tab_loaded(self, tab_key: str) -> Optional[QWidget]:
+        if tab_key == "settings":
+            return getattr(self, "_scroll_area", None)
+        existing = self._tab_instances.get(tab_key)
+        if existing is not None:
+            return existing
+
+        real_w: Optional[QWidget] = None
+        if tab_key == "worldstate":
+            from src.worldstate_tab import WorldstateTabWidget
+
+            ws = WorldstateTabWidget(
+                initial_lang=self._ui_lang,
+                theme_colors=self._theme_colors,
+                mirror_url=self._settings.worldstate_mirror_url,
+                initial_fissure_filters=self._settings.worldstate_fissure_filters,
+                initial_collapsed_sections=self._settings.worldstate_collapsed_sections,
+                initial_alerts=self._settings.worldstate_alerts,
+                initial_subview_order=self._settings.worldstate_subview_order,
+                initial_invasions_section_order=self._settings.worldstate_invasions_section_order,
+                initial_nightwave_section_order=self._settings.worldstate_nightwave_section_order,
+                initial_bounty_syndicate_order=self._settings.worldstate_bounty_syndicate_order,
+                initial_fissure_favorite_nodes=self._settings.fissure_favorite_nodes,
+                initial_fissure_disliked_nodes=self._settings.fissure_disliked_nodes,
+                initial_sp_incursion_types=self._settings.sp_incursion_mission_types,
+                initial_baro_owned_items=self._settings.baro_owned_items,
+                initial_baro_hide_owned=self._settings.baro_hide_owned,
+                font_px=self._font_px,
+                parent=self,
+            )
+            ws.open_url_requested.connect(self.open_release_page_requested.emit)
+            ws.preferences_changed.connect(self._on_worldstate_prefs_changed)
+            ws.state_changed.connect(self._on_worldstate_state_changed)
+            ws.subview_order_changed.connect(self._on_worldstate_subview_order_changed)
+            ws.invasions_section_order_changed.connect(self._on_worldstate_invasions_section_order_changed)
+            ws.nightwave_section_order_changed.connect(self._on_worldstate_nightwave_section_order_changed)
+            ws.bounty_syndicate_order_changed.connect(self._on_worldstate_bounty_syndicate_order_changed)
+            ws.fissure_node_prefs_changed.connect(self._on_worldstate_fissure_node_prefs_changed)
+            ws.sp_incursion_types_changed.connect(self._on_worldstate_sp_incursion_types_changed)
+            ws.baro_owned_prefs_changed.connect(self._on_worldstate_baro_owned_prefs_changed)
+            ws.tray_alert_requested.connect(self.worldstate_tray_alert_requested.emit)
+            if hasattr(ws, "snapshot_updated"):
+                ws.snapshot_updated.connect(self._on_worldstate_snapshot_updated)
+            real_w = ws
+        elif tab_key == "arbitration":
+            from src.arbitration_tab import ArbitrationTabWidget
+
+            arb = ArbitrationTabWidget(
+                initial_lang=self._ui_lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                initial_favorite_nodes=self._settings.arbitration_favorite_nodes,
+                fav_popup_enabled=self._settings.arbitration_fav_popup_enabled,
+                parent=self,
+            )
+            arb.favorite_nodes_changed.connect(self._on_arbitration_favorite_nodes_changed)
+            arb.favorite_arbitration_alert.connect(self.arbitration_fav_alert_triggered.emit)
+            real_w = arb
+        elif tab_key == "my_orders":
+            from src.my_orders_tab import MyOrdersTabWidget
+
+            orders = MyOrdersTabWidget(
+                initial_lang=self._ui_lang,
+                theme_colors=self._theme_colors,
+                initial_ign=self._settings.wm_ign,
+                font_px=self._font_px,
+                parent=self,
+            )
+            orders.open_url_requested.connect(self.open_release_page_requested.emit)
+            orders.wm_ign_changed.connect(self._on_my_orders_ign_changed)
+            orders.jump_to_settings_requested.connect(self._focus_wm_ign_in_settings)
+            real_w = orders
+        elif tab_key == "market_price":
+            from src.market_price_tab import MarketPriceTabWidget
+
+            mp = MarketPriceTabWidget(
+                initial_lang=self._ui_lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self,
+            )
+            mp.open_url_requested.connect(self.open_release_page_requested.emit)
+            mp.target_price_alert_triggered.connect(self.market_target_alert_triggered.emit)
+            real_w = mp
+        elif tab_key == "wishlist":
+            from src.wishlist_tab import WishlistTabWidget
+
+            wl = WishlistTabWidget(
+                initial_lang=self._ui_lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self,
+            )
+            wl.open_url_requested.connect(self.open_release_page_requested.emit)
+            wl.open_market_item_requested.connect(self._jump_to_market_item)
+            if hasattr(wl, "open_relic_requested"):
+                wl.open_relic_requested.connect(self._jump_to_relic)
+            if self._latest_worldstate_snapshot is not None and hasattr(wl, "set_worldstate_snapshot"):
+                wl.set_worldstate_snapshot(self._latest_worldstate_snapshot)
+            real_w = wl
+        elif tab_key == "relic":
+            from src.relic_tab import RelicTabWidget
+
+            rel = RelicTabWidget(
+                initial_lang=self._ui_lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self,
+            )
+            rel.catalog_updated.connect(self._on_relic_catalog_updated)
+            if self._latest_worldstate_snapshot is not None and hasattr(rel, "set_worldstate_snapshot"):
+                rel.set_worldstate_snapshot(self._latest_worldstate_snapshot)
+            real_w = rel
+        elif tab_key == "resource_wiki":
+            from src.resource_wiki_tab import ResourceWikiTabWidget
+
+            rw = ResourceWikiTabWidget(
+                initial_lang=self._ui_lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self,
+            )
+            rw.open_url_requested.connect(self.open_release_page_requested.emit)
+            rw.open_market_item_requested.connect(self._jump_to_market_item)
+            if self._latest_worldstate_snapshot is not None and hasattr(rw, "set_worldstate_snapshot"):
+                rw.set_worldstate_snapshot(self._latest_worldstate_snapshot)
+            real_w = rw
+        else:
+            return None
+
+        self._tab_instances[tab_key] = real_w
+        old_w = self._main_tab_widgets.get(tab_key)
+        self._main_tab_widgets[tab_key] = real_w
+
+        if hasattr(self, "_main_tabs") and old_w is not None and old_w is not real_w:
+            idx = self._main_tabs.indexOf(old_w)
+            if idx >= 0:
+                was_current = self._main_tabs.currentIndex() == idx
+                tab_text = self._main_tabs.tabText(idx)
+                tab_tip = self._main_tabs.tabToolTip(idx)
+                self._reordering_main_tabs = True
+                prev_block = self._main_tabs.blockSignals(True)
+                try:
+                    self._main_tabs.removeTab(idx)
+                    old_w.hide()
+                    old_w.deleteLater()
+                    self._main_tabs.insertTab(idx, real_w, tab_text)
+                    if tab_tip:
+                        self._main_tabs.setTabToolTip(idx, tab_tip)
+                    if was_current:
+                        self._main_tabs.setCurrentIndex(idx)
+                finally:
+                    self._main_tabs.blockSignals(prev_block)
+                    self._reordering_main_tabs = False
+        return real_w
+
+    @property
+    def _worldstate_tab(self):
+        return self._ensure_tab_loaded("worldstate")
+
+    @property
+    def _arbitration_tab(self):
+        return self._ensure_tab_loaded("arbitration")
+
+    @property
+    def _my_orders_tab(self):
+        return self._ensure_tab_loaded("my_orders")
+
+    @property
+    def _market_price_tab(self):
+        return self._ensure_tab_loaded("market_price")
+
+    @property
+    def _wishlist_tab(self):
+        return self._ensure_tab_loaded("wishlist")
+
+    @property
+    def _relic_tab(self):
+        return self._ensure_tab_loaded("relic")
+
+    @property
+    def _resource_wiki_tab(self):
+        return self._ensure_tab_loaded("resource_wiki")
+
     def _on_wishlist_baro_owned_sync(self, baro_key: str, owned: bool) -> None:
         key = str(baro_key or "").strip()
         if not key:
@@ -2912,8 +3026,9 @@ class RivenControlPanel(QWidget):
             cur.discard(key)
         updated = sorted(cur)
         self._settings.baro_owned_items = updated
-        if hasattr(self, "_worldstate_tab"):
-            self._worldstate_tab.set_baro_owned_prefs(
+        ws_tab = self._get_loaded_tab("worldstate")
+        if ws_tab is not None:
+            ws_tab.set_baro_owned_prefs(
                 updated,
                 self._settings.baro_hide_owned,
                 emit_change=False,
@@ -2921,20 +3036,24 @@ class RivenControlPanel(QWidget):
         self.worldstate_baro_owned_prefs_changed.emit(updated, bool(self._settings.baro_hide_owned))
 
     def _jump_to_market_item(self, slug: str) -> None:
-        if hasattr(self, "_market_price_tab") and hasattr(self, "_main_tabs"):
-            idx = self._main_tabs.indexOf(self._market_price_tab)
-            if idx >= 0:
-                self._main_tabs.setCurrentIndex(idx)
-            if hasattr(self._market_price_tab, "query_slug"):
-                self._market_price_tab.query_slug(slug)
+        if hasattr(self, "_main_tabs"):
+            mp = self._ensure_tab_loaded("market_price")
+            if mp is not None:
+                idx = self._main_tabs.indexOf(mp)
+                if idx >= 0:
+                    self._main_tabs.setCurrentIndex(idx)
+                if hasattr(mp, "query_slug"):
+                    mp.query_slug(slug)
 
     def _jump_to_relic(self, relic_name: str) -> None:
-        if hasattr(self, "_relic_tab") and hasattr(self, "_main_tabs"):
-            idx = self._main_tabs.indexOf(self._relic_tab)
-            if idx >= 0:
-                self._main_tabs.setCurrentIndex(idx)
-            if hasattr(self._relic_tab, "focus_relic"):
-                self._relic_tab.focus_relic(relic_name)
+        if hasattr(self, "_main_tabs"):
+            rel = self._ensure_tab_loaded("relic")
+            if rel is not None:
+                idx = self._main_tabs.indexOf(rel)
+                if idx >= 0:
+                    self._main_tabs.setCurrentIndex(idx)
+                if hasattr(rel, "focus_relic"):
+                    rel.focus_relic(relic_name)
 
     def _on_main_tab_changed(self, index: int) -> None:
         try:
@@ -2943,28 +3062,16 @@ class RivenControlPanel(QWidget):
         except Exception:
             pass
         cur_w = self._main_tabs.widget(int(index)) if hasattr(self, "_main_tabs") else None
-        if hasattr(self, "_worldstate_tab"):
-            if cur_w is self._worldstate_tab:
-                self._worldstate_tab.activate_tab()
+        cur_key = self._tab_key_for_widget(cur_w)
+        if cur_key and cur_key != "settings" and not self.is_tab_loaded(cur_key):
+            cur_w = self._ensure_tab_loaded(cur_key)
+        for tk, tab_w in list(self._tab_instances.items()):
+            if tab_w is cur_w:
+                if hasattr(tab_w, "activate_tab"):
+                    tab_w.activate_tab()
             else:
-                self._worldstate_tab.deactivate_tab()
-        if hasattr(self, "_arbitration_tab"):
-            if cur_w is self._arbitration_tab:
-                self._arbitration_tab.activate_tab()
-            else:
-                self._arbitration_tab.deactivate_tab()
-        if hasattr(self, "_relic_tab") and cur_w is self._relic_tab:
-            self._relic_tab.activate_tab()
-        if hasattr(self, "_my_orders_tab"):
-            if cur_w is self._my_orders_tab:
-                self._my_orders_tab.activate_tab()
-            else:
-                self._my_orders_tab.deactivate_tab()
-        if hasattr(self, "_market_price_tab"):
-            if cur_w is self._market_price_tab:
-                self._market_price_tab.activate_tab()
-            else:
-                self._market_price_tab.deactivate_tab()
+                if hasattr(tab_w, "deactivate_tab"):
+                    tab_w.deactivate_tab()
 
     def _on_worldstate_prefs_changed(self, mirror_url: str, fissure_filters: dict) -> None:
         self._settings.worldstate_mirror_url = str(mirror_url or "").strip()
@@ -2998,68 +3105,40 @@ class RivenControlPanel(QWidget):
         self.activateWindow()
         if hasattr(self, "_main_tabs"):
             cur_w = self._main_tabs.currentWidget()
-            if hasattr(self, "_worldstate_tab") and cur_w is self._worldstate_tab:
-                self._worldstate_tab.activate_tab()
-            elif hasattr(self, "_arbitration_tab") and cur_w is self._arbitration_tab:
-                self._arbitration_tab.activate_tab()
-            elif hasattr(self, "_my_orders_tab") and cur_w is self._my_orders_tab:
-                self._my_orders_tab.activate_tab()
-            elif hasattr(self, "_market_price_tab") and cur_w is self._market_price_tab:
-                self._market_price_tab.activate_tab()
+            cur_key = self._tab_key_for_widget(cur_w)
+            if cur_key and cur_key != "settings":
+                cur_w = self._ensure_tab_loaded(cur_key)
+            if cur_w is not None and hasattr(cur_w, "activate_tab"):
+                cur_w.activate_tab()
 
     def changeEvent(self, event: QEvent) -> None:  # noqa: N802
         """Pause background tab polling/queues when the panel is minimized; resume on restore."""
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
             if self.isMinimized():
-                if hasattr(self, "_worldstate_tab"):
-                    self._worldstate_tab.deactivate_tab()
-                if hasattr(self, "_arbitration_tab"):
-                    self._arbitration_tab.deactivate_tab()
-                if hasattr(self, "_my_orders_tab"):
-                    self._my_orders_tab.deactivate_tab()
-                if hasattr(self, "_market_price_tab"):
-                    self._market_price_tab.deactivate_tab()
+                for tab_w in self._iter_loaded_tabs():
+                    if hasattr(tab_w, "deactivate_tab"):
+                        tab_w.deactivate_tab()
             elif self.isVisible() and hasattr(self, "_main_tabs"):
                 cur_w = self._main_tabs.currentWidget()
-                if hasattr(self, "_worldstate_tab") and cur_w is self._worldstate_tab:
-                    self._worldstate_tab.activate_tab()
-                elif hasattr(self, "_arbitration_tab") and cur_w is self._arbitration_tab:
-                    self._arbitration_tab.activate_tab()
-                elif hasattr(self, "_my_orders_tab") and cur_w is self._my_orders_tab:
-                    self._my_orders_tab.activate_tab()
-                elif hasattr(self, "_market_price_tab") and cur_w is self._market_price_tab:
-                    self._market_price_tab.activate_tab()
+                if cur_w is not None and cur_w in self._tab_instances.values() and hasattr(cur_w, "activate_tab"):
+                    cur_w.activate_tab()
 
     def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
         super().hideEvent(event)
-        if hasattr(self, "_worldstate_tab"):
-            self._worldstate_tab.deactivate_tab()
-        if hasattr(self, "_arbitration_tab"):
-            self._arbitration_tab.deactivate_tab()
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.deactivate_tab()
-        if hasattr(self, "_market_price_tab"):
-            self._market_price_tab.deactivate_tab()
+        for tab_w in self._iter_loaded_tabs():
+            if hasattr(tab_w, "deactivate_tab"):
+                tab_w.deactivate_tab()
 
     def shutdown(self) -> None:
         """Stop all background timers and detach/wait child workers cleanly before app exit."""
+        if hasattr(self, "_bg_alert_warmup_timer") and self._bg_alert_warmup_timer.isActive():
+            self._bg_alert_warmup_timer.stop()
         if self._geo_save_timer.isActive():
             self._geo_save_timer.stop()
-        if hasattr(self, "_worldstate_tab"):
-            self._worldstate_tab.shutdown()
-        if hasattr(self, "_arbitration_tab"):
-            self._arbitration_tab.shutdown()
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.shutdown()
-        if hasattr(self, "_market_price_tab"):
-            self._market_price_tab.shutdown()
-        if hasattr(self, "_relic_tab"):
-            self._relic_tab.shutdown()
-        if hasattr(self, "_wishlist_tab") and hasattr(self._wishlist_tab, "shutdown"):
-            self._wishlist_tab.shutdown()
-        if hasattr(self, "_resource_wiki_tab") and hasattr(self._resource_wiki_tab, "shutdown"):
-            self._resource_wiki_tab.shutdown()
+        for tab_w in self._iter_loaded_tabs():
+            if hasattr(tab_w, "shutdown"):
+                tab_w.shutdown()
         if self._manual_dialog is not None:
             try:
                 self._manual_dialog.close()
@@ -3069,14 +3148,9 @@ class RivenControlPanel(QWidget):
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Hide to system tray, save current window size/position, and re-lock overlay click-through."""
-        if hasattr(self, "_worldstate_tab"):
-            self._worldstate_tab.deactivate_tab()
-        if hasattr(self, "_arbitration_tab"):
-            self._arbitration_tab.deactivate_tab()
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.deactivate_tab()
-        if hasattr(self, "_market_price_tab"):
-            self._market_price_tab.deactivate_tab()
+        for tab_w in self._iter_loaded_tabs():
+            if hasattr(tab_w, "deactivate_tab"):
+                tab_w.deactivate_tab()
         if self._geo_save_timer.isActive():
             self._geo_save_timer.stop()
         if self._geometry_tracking_ready:
@@ -3385,8 +3459,12 @@ class RivenControlPanel(QWidget):
     def _on_arb_fav_popup_toggled(self, checked: bool) -> None:
         enabled = bool(checked)
         self._settings.arbitration_fav_popup_enabled = enabled
-        if hasattr(self, "_arbitration_tab"):
-            self._arbitration_tab.set_fav_popup_enabled(enabled)
+        arb_tab = self._get_loaded_tab("arbitration")
+        if arb_tab is not None:
+            arb_tab.set_fav_popup_enabled(enabled)
+        elif enabled and self._settings.arbitration_favorite_nodes and hasattr(self, "_bg_alert_warmup_timer"):
+            if not self._bg_alert_warmup_timer.isActive():
+                self._bg_alert_warmup_timer.start(3000)
         self.arbitration_fav_popup_changed.emit(enabled)
 
     def _on_arbitration_favorite_nodes_changed(self, nodes: list) -> None:
@@ -3400,8 +3478,9 @@ class RivenControlPanel(QWidget):
             return
         self._settings.wm_ign = cleaned
         self._refresh_wm_ign_display()
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.set_ign(cleaned, auto_refresh_if_active=True)
+        orders_tab = self._get_loaded_tab("my_orders")
+        if orders_tab is not None:
+            orders_tab.set_ign(cleaned, auto_refresh_if_active=True)
         self.wm_ign_changed.emit(cleaned)
 
     def _on_my_orders_ign_changed(self, ign: str) -> None:
@@ -3416,13 +3495,14 @@ class RivenControlPanel(QWidget):
         self.wm_ign_changed.emit(cleaned)
 
     def _focus_wm_ign_in_my_orders(self) -> None:
-        if hasattr(self, "_main_tabs") and hasattr(self, "_my_orders_tab"):
-            idx = self._main_tabs.indexOf(self._my_orders_tab)
+        orders_tab = self._ensure_tab_loaded("my_orders")
+        if hasattr(self, "_main_tabs") and orders_tab is not None:
+            idx = self._main_tabs.indexOf(orders_tab)
             if idx >= 0:
                 self._main_tabs.setCurrentIndex(idx)
-        if hasattr(self, "_my_orders_tab") and hasattr(self._my_orders_tab, "_inp_ign"):
-            self._my_orders_tab._inp_ign.setFocus()
-            self._my_orders_tab._inp_ign.selectAll()
+        if orders_tab is not None and hasattr(orders_tab, "_inp_ign"):
+            orders_tab._inp_ign.setFocus()
+            orders_tab._inp_ign.selectAll()
 
     def _focus_wm_ign_in_settings(self) -> None:
         self._focus_wm_ign_in_my_orders()
@@ -3435,13 +3515,15 @@ class RivenControlPanel(QWidget):
         self._inp_wm_ign.setText(cleaned)
         self._inp_wm_ign.blockSignals(False)
         self._refresh_wm_ign_display()
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.set_ign(cleaned, auto_refresh_if_active=True)
+        orders_tab = self._get_loaded_tab("my_orders")
+        if orders_tab is not None:
+            orders_tab.set_ign(cleaned, auto_refresh_if_active=True)
 
     def refresh_my_orders_dictionary(self) -> None:
         """Re-render My Orders tab after local ZH/EN dictionary updates."""
-        if hasattr(self, "_my_orders_tab"):
-            self._my_orders_tab.refresh_local_dictionary()
+        orders_tab = self._get_loaded_tab("my_orders")
+        if orders_tab is not None:
+            orders_tab.refresh_local_dictionary()
 
     def _show_ee_log_status_dialog(self) -> None:
         """Popup a clean dialog checking EE.log availability when user enables Auto Relic Scan."""

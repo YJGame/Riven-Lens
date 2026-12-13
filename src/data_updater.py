@@ -31,6 +31,10 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 
+from src.io_utils import atomic_write_json, http_get_json
+from src.public_export_client import clear_public_export_session_cache
+
+
 def get_data_dir() -> Path:
     """Resolve writable `data/` directory cleanly on Windows, macOS, and Linux (source & frozen)."""
     if sys.platform != "win32":
@@ -194,13 +198,8 @@ def _get_weapon_subtype_map() -> Dict[str, str]:
     if _WEAPON_SUBTYPE_CACHE is not None:
         return _WEAPON_SUBTYPE_CACHE
     mapping: Dict[str, str] = {}
-    candidates = [
-        get_data_dir() / "weapons_riven.json",
-        PROJECT_ROOT / "data" / "weapons_riven.json",
-    ]
-    meipass = getattr(sys, "_MEIPASS", None)
-    if meipass:
-        candidates.append(Path(meipass) / "data" / "weapons_riven.json")
+    resolved = resolve_data_file("weapons_riven.json")
+    candidates = [resolved] if resolved is not None else []
     for p in candidates:
         if not p.is_file():
             continue
@@ -684,10 +683,8 @@ def _fetch_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: int
         hdrs["Platform"] = "pc"
     if headers:
         hdrs.update(headers)
-    req = urllib.request.Request(url, headers=hdrs)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        return http_get_json(url, timeout=timeout, headers=hdrs, retries=1)
     except urllib.error.HTTPError as exc:
         if is_wm and exc.code == 429:
             WM_GLOBAL_RATE_LIMITER.mark_rate_limited()
@@ -695,40 +692,7 @@ def _fetch_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: int
 
 
 def _write_json_atomic(path: Path, payload: Dict[str, Any]) -> None:
-    import tempfile
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
-    tmp_name = ""
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=str(path.parent), suffix=".tmp", delete=False
-        ) as fh:
-            tmp_name = fh.name
-            fh.write(text)
-            fh.flush()
-            try:
-                os.fsync(fh.fileno())
-            except OSError:
-                pass
-        last_err: Optional[OSError] = None
-        for attempt in range(4):
-            try:
-                os.replace(tmp_name, str(path))
-                tmp_name = ""
-                last_err = None
-                break
-            except PermissionError as exc:
-                last_err = exc
-                time.sleep(0.03 * (attempt + 1))
-        if last_err is not None:
-            raise last_err
-    finally:
-        if tmp_name:
-            try:
-                os.unlink(tmp_name)
-            except OSError:
-                pass
+    atomic_write_json(path, payload, compact=False, trailing_newline=True)
 
 
 def _is_companion_unique_name(unique_name: str) -> bool:
@@ -1469,6 +1433,7 @@ class HotDataManager(_QtObject):  # type: ignore[misc]
                 self._emit_reloaded(updated)
             return result
         finally:
+            clear_public_export_session_cache()
             self._is_updating = False
             self._update_lock.release()
             self._emit_state(False, target_mods)

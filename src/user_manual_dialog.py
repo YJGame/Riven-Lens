@@ -160,7 +160,7 @@ def render_user_manual_html(
           <ul>
             <li><b>模式 1 · 紫卡辨識（單卡 / 洗卡雙卡 / 聊天紫卡合一）</b>：切入後零佔用待命，按 <span class="kbd">{hk_w}</span> 啟動自動偵測；洗卡出現 ≥90% 可熔接詞條自動列出複合配方，無鎖定 S 級核心詞條觸發提示音，≥98% 顯示流光邊框；辨識後再按 <span class="kbd">{hk_w}</span> 查詢 Warframe.market 實時價格與 Top10 高價詞條。</li>
             <li><b>模式 2 · 遺物開箱比價（支援 EE.log 自動觸發）</b>：虛空遺物 4 選 1 介面按 <span class="kbd">{hk_w}</span>（或開啟 EE.log 自動觸發），卡片上方顯示極簡橫向比價條（金色首選 / 銀色次選 · 白金均價 · 杜卡德 · 已入庫圖示）。</li>
-            <li><b>倉庫 / 任意框選查價（按 <span class="kbd">{hk_x}</span>）</b>：任意介面按下 <span class="kbd">{hk_x}</span> 拖曳框選 Prime 部件或杜卡德亭列表，系統會在每個識別到的文字下方直接貼出透明白金 / 杜卡德價籤並持續顯示，按 <span class="kbd">ESC</span> 即可關閉。</li>
+            <li><b>倉庫 / 任意框選查價（按 <span class="kbd">{hk_x}</span>）</b>：任意介面按下 <span class="kbd">{hk_x}</span> 拖曳框選 Prime 部件或杜卡德亭列表，系統會在每個識別到的文字下方直接貼出透明白金 / 杜卡德價籤並持續顯示，按 <span class="kbd">{hk_h}</span> 即可關閉。</li>
             <li><b>遊戲內私聊跳窗提醒</b>：透過本地 EE.log 監測遊戲內私聊（Whisper），切出視窗時在螢幕右下角彈出氣泡提醒，不錯過交易買家。</li>
           </ul>
         </div>
@@ -180,7 +180,7 @@ def render_user_manual_html(
           <table>
             <tr><td class="keycol"><span class="kbd">{hk_t}</span></td><td>輪詢切換工作模式（紫卡辨識 → 開核桃比價 → 暫停）</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_w}</span></td><td>紫卡模式啟動偵測 / 查 WM 價格；開核桃模式觸發比價</td></tr>
-            <tr><td class="keycol"><span class="kbd">{hk_x}</span></td><td>手動框選查價（倉庫 / 杜卡德亭），文字下方常駐顯示白金與杜卡德，按 <span class="kbd">ESC</span> 關閉</td></tr>
+            <tr><td class="keycol"><span class="kbd">{hk_x}</span></td><td>手動框選查價（倉庫 / 杜卡德亭），文字下方常駐顯示白金與杜卡德，按 <span class="kbd">{hk_h}</span> 關閉</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_h}</span></td><td>收起懸浮窗為待命膠囊（同時關閉框選查價懸浮框）</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_p}</span></td><td>呼出 / 隱藏設定與控制面板（可自訂）</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_s}</span></td><td>匯出紫卡展示圖 PNG 並複製到剪貼簿</td></tr>
@@ -225,7 +225,7 @@ def render_user_manual_html(
           <ul>
             <li><b>模式 1 · 紫卡识别（单卡 / 洗卡双卡 / 聊天紫卡合一）</b>：切入后零占用待命，按下 <span class="kbd">{hk_w}</span> 启动实时自动侦测；洗卡 2正1负 / 3正1负中出现 ≥90% 可熔接词条自动弹出复合配方，新卡无锁定 S 级核心词条触发提示音，≥98% 触发流光边框。识别后再按 <span class="kbd">{hk_w}</span> 查 Warframe.market 实时价格与 Top10 高价词条；按 <span class="kbd">{hk_h}</span> 回到待命。</li>
             <li><b>模式 2 · 开核桃比价（支持 EE.log 自动触发）</b>：虚空遗物 4 选 1 界面按 <span class="kbd">{hk_w}</span>（或开启 EE.log 结算自动识别，进图与图内选遗物不会误触发），在卡片上方弹出横向 4 列比价条（金色首选 / 银色次选 · 白金均价 · 杜卡德 · 已入库图标）。</li>
-            <li><b>仓库 / 任意框选查价（按 <span class="kbd">{hk_x}</span>）</b>：在仓库、虚空商人亭或交易界面按 <span class="kbd">{hk_x}</span> 拖选任意范围，识别完成后会直接在每个物品文字正下方浮出白金价格与杜卡德币悬浮签并一直保持显示，按 <span class="kbd">ESC</span> 关闭。</li>
+            <li><b>仓库 / 任意框选查价（按 <span class="kbd">{hk_x}</span>）</b>：在仓库、虚空商人亭或交易界面按 <span class="kbd">{hk_x}</span> 拖选任意范围，识别完成后会直接在每个物品文字正下方浮出白金价格与杜卡德币悬浮签并一直保持显示，按 <span class="kbd">{hk_h}</span> 关闭。</li>
             <li><b>游戏内私聊跳窗提醒</b>：通过本地 EE.log 实时监测游戏内私聊（Whisper），切屏查攻略或看剧时在屏幕右下角弹出消息卡片，不错过任何交易买家。</li>
           </ul>
         </div>
@@ -245,7 +245,7 @@ def render_user_manual_html(
           <table>
             <tr><td class="keycol"><span class="kbd">{hk_t}</span></td><td>轮询切换工作模式（紫卡识别 → 开核桃比价 → 暂停）</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_w}</span></td><td>紫卡模式下：首次按下启动自动侦测，识别后再按查 WM 价格；开核桃模式下触发比价</td></tr>
-            <tr><td class="keycol"><span class="kbd">{hk_x}</span></td><td>仓库 / 任意区域手动框选查价，文字下方常驻显示白金与杜卡德，按 <span class="kbd">ESC</span> 关闭</td></tr>
+            <tr><td class="keycol"><span class="kbd">{hk_x}</span></td><td>仓库 / 任意区域手动框选查价，文字下方常驻显示白金与杜卡德，按 <span class="kbd">{hk_h}</span> 关闭</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_h}</span></td><td>收起悬浮窗为待命胶囊（保留当前模式），同时关闭框选查价悬浮框</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_p}</span></td><td>呼出 / 隐藏设置与控制面板（可在设置中自定义）</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_s}</span></td><td>导出紫卡精美展示图 PNG 并复制到剪贴板</td></tr>
@@ -290,7 +290,7 @@ def render_user_manual_html(
           <ul>
             <li><b>Mode 1 · Unified Riven Scanner (Single / Reroll / Chat)</b>: Idles at 0% CPU until you press <span class="kbd">{hk_w}</span>; auto-detects Single, Reroll Compare, and Chat-linked Rivens, shows Riven Splicing recipes for ≥90% stats, chimes on unlocked S-grade rolls, and highlights ≥98% rolls with a rainbow border. Press <span class="kbd">{hk_w}</span> again to query live Warframe.market prices &amp; Top 10 listings.</li>
             <li><b>Mode 2 · Void Relic Pricer (with EE.log Auto-Trigger)</b>: Press <span class="kbd">{hk_w}</span> on the 4-choice reward screen (or enable EE.log auto-trigger; mission loading and mid-mission relic picks are filtered out) for a compact horizontal price strip (Gold 1st / Silver 2nd · Platinum · Ducats · Vaulted status).</li>
-            <li><b>Inventory / Region Snip Pricer (<span class="kbd">{hk_x}</span>)</b>: Press <span class="kbd">{hk_x}</span> and drag over any Prime parts or Ducat kiosk list. Platinum &amp; Ducat badges float directly beneath each item's text and stay visible until you press <span class="kbd">ESC</span>.</li>
+            <li><b>Inventory / Region Snip Pricer (<span class="kbd">{hk_x}</span>)</b>: Press <span class="kbd">{hk_x}</span> and drag over any Prime parts or Ducat kiosk list. Platinum &amp; Ducat badges float directly beneath each item's text and stay visible until you press <span class="kbd">{hk_h}</span>.</li>
             <li><b>In-Game Whisper Popup</b>: Monitors local EE.log for incoming whispers and pops a crisp toast at the bottom-right corner so you never miss a trade buyer while alt-tabbed.</li>
           </ul>
         </div>
@@ -310,7 +310,7 @@ def render_user_manual_html(
           <table>
             <tr><td class="keycol"><span class="kbd">{hk_t}</span></td><td>Cycle work modes (Riven Scanner → Relic Pricer → Paused)</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_w}</span></td><td>Start Riven scan / query Warframe.market; trigger Relic pricing</td></tr>
-            <tr><td class="keycol"><span class="kbd">{hk_x}</span></td><td>Manual region-snip price check (persistent badges below text; press <span class="kbd">ESC</span> to dismiss)</td></tr>
+            <tr><td class="keycol"><span class="kbd">{hk_x}</span></td><td>Manual region-snip price check (persistent badges below text; press <span class="kbd">{hk_h}</span> to dismiss)</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_h}</span></td><td>Collapse overlay to standby pill &amp; dismiss snip price HUD</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_p}</span></td><td>Show / hide Settings &amp; Control Panel (customizable)</td></tr>
             <tr><td class="keycol"><span class="kbd">{hk_s}</span></td><td>Export showcase Riven PNG &amp; copy to clipboard</td></tr>

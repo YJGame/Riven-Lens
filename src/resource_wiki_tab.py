@@ -34,9 +34,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.data_updater import HotDataManager, format_last_updated_tooltip, get_data_dir
-from src.gear_wiki_view import GearWikiViewWidget
 from src.icon_manager import IconManager
-from src.mod_wiki_view import ModWikiViewWidget
 from src.wishlist_store import WishlistStore
 from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
@@ -603,6 +601,11 @@ class ResourceWikiTabWidget(QWidget):
         self._cards_by_id: Dict[str, ResourceAccordionCard] = {}
         self._card_order: List[ResourceAccordionCard] = []
         self._active_subview: str = "resources"
+        self._mod_view: Optional[Any] = None
+        self._warframe_view: Optional[Any] = None
+        self._weapon_view: Optional[Any] = None
+        self._subview_placeholders: Dict[str, QWidget] = {}
+        self._latest_worldstate_snapshot: Any = None
 
         self._hot_update_reset_timer = QTimer(self)
         self._hot_update_reset_timer.setSingleShot(True)
@@ -775,45 +778,100 @@ class ResourceWikiTabWidget(QWidget):
         res_lay.addWidget(self._scroll, stretch=1)
         self._sub_stack.addWidget(self._resource_page)
 
-        # Subview 1: Mod Acquisition (`Mod 获取`)
-        self._mod_view = ModWikiViewWidget(
-            initial_lang=self._lang,
-            theme_colors=self._theme_colors,
-            font_px=self._font_px,
-            parent=self._sub_stack,
-        )
-        self._mod_view.open_url_requested.connect(self.open_url_requested.emit)
-        self._mod_view.open_market_item_requested.connect(self.open_market_item_requested.emit)
-        self._mod_view.mod_count_changed.connect(lambda _c: self._update_subview_labels())
-        self._sub_stack.addWidget(self._mod_view)
-
-        # Subview 2: Regular Warframes (`战甲`)
-        self._warframe_view = GearWikiViewWidget(
-            kind="warframe",
-            initial_lang=self._lang,
-            theme_colors=self._theme_colors,
-            font_px=self._font_px,
-            parent=self._sub_stack,
-        )
-        self._warframe_view.open_url_requested.connect(self.open_url_requested.emit)
-        self._warframe_view.open_market_item_requested.connect(self.open_market_item_requested.emit)
-        self._warframe_view.gear_count_changed.connect(lambda _c: self._update_subview_labels())
-        self._sub_stack.addWidget(self._warframe_view)
-
-        # Subview 3: Regular Weapons (`武器`)
-        self._weapon_view = GearWikiViewWidget(
-            kind="weapon",
-            initial_lang=self._lang,
-            theme_colors=self._theme_colors,
-            font_px=self._font_px,
-            parent=self._sub_stack,
-        )
-        self._weapon_view.open_url_requested.connect(self.open_url_requested.emit)
-        self._weapon_view.open_market_item_requested.connect(self.open_market_item_requested.emit)
-        self._weapon_view.gear_count_changed.connect(lambda _c: self._update_subview_labels())
-        self._sub_stack.addWidget(self._weapon_view)
+        # Subviews 1..3 (Mods / Warframes / Weapons) use lightweight placeholders until first visit
+        for _sk in ("mods", "warframes", "weapons"):
+            _ph = QWidget(self._sub_stack)
+            _ph.setObjectName(f"CodexLazyPlaceholder_{_sk}")
+            self._subview_placeholders[_sk] = _ph
+            self._sub_stack.addWidget(_ph)
 
         root.addWidget(self._sub_stack, stretch=1)
+
+    def is_subview_loaded(self, key: str) -> bool:
+        if key == "resources":
+            return True
+        if key == "mods":
+            return self._mod_view is not None
+        if key == "warframes":
+            return self._warframe_view is not None
+        if key == "weapons":
+            return self._weapon_view is not None
+        return False
+
+    def _ensure_subview_loaded(self, key: str) -> Optional[QWidget]:
+        if key == "resources":
+            return self._resource_page
+        if key == "mods" and self._mod_view is not None:
+            return self._mod_view
+        if key == "warframes" and self._warframe_view is not None:
+            return self._warframe_view
+        if key == "weapons" and self._weapon_view is not None:
+            return self._weapon_view
+
+        view: Optional[QWidget] = None
+        if key == "mods":
+            from src.mod_wiki_view import ModWikiViewWidget
+
+            mv = ModWikiViewWidget(
+                initial_lang=self._lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self._sub_stack,
+            )
+            mv.open_url_requested.connect(self.open_url_requested.emit)
+            mv.open_market_item_requested.connect(self.open_market_item_requested.emit)
+            mv.mod_count_changed.connect(lambda _c: self._update_subview_labels())
+            if self._latest_worldstate_snapshot is not None:
+                mv.set_worldstate_snapshot(self._latest_worldstate_snapshot)
+            self._mod_view = mv
+            view = mv
+        elif key == "warframes":
+            from src.gear_wiki_view import GearWikiViewWidget
+
+            wfv = GearWikiViewWidget(
+                kind="warframe",
+                initial_lang=self._lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self._sub_stack,
+            )
+            wfv.open_url_requested.connect(self.open_url_requested.emit)
+            wfv.open_market_item_requested.connect(self.open_market_item_requested.emit)
+            wfv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+            self._warframe_view = wfv
+            view = wfv
+        elif key == "weapons":
+            from src.gear_wiki_view import GearWikiViewWidget
+
+            wpv = GearWikiViewWidget(
+                kind="weapon",
+                initial_lang=self._lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self._sub_stack,
+            )
+            wpv.open_url_requested.connect(self.open_url_requested.emit)
+            wpv.open_market_item_requested.connect(self.open_market_item_requested.emit)
+            wpv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+            self._weapon_view = wpv
+            view = wpv
+        else:
+            return None
+
+        old_ph = self._subview_placeholders.pop(key, None)
+        if old_ph is not None:
+            idx = self._sub_stack.indexOf(old_ph)
+            if idx >= 0:
+                self._sub_stack.removeWidget(old_ph)
+                old_ph.hide()
+                old_ph.deleteLater()
+                self._sub_stack.insertWidget(idx, view)
+            else:
+                self._sub_stack.addWidget(view)
+        else:
+            self._sub_stack.addWidget(view)
+        self._update_subview_labels()
+        return view
 
     def _select_subview(self, key: str) -> None:
         IconManager.instance().hide_preview()
@@ -824,13 +882,15 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_mods.setChecked(target == "mods")
         self._btn_sub_warframes.setChecked(target == "warframes")
         self._btn_sub_weapons.setChecked(target == "weapons")
+        if target != "resources":
+            self._ensure_subview_loaded(target)
         self._sub_stack.setCurrentIndex(valid[target])
 
     def _update_subview_labels(self) -> None:
         res_cnt = len(self._entries)
-        mod_cnt = self._mod_view.total_mod_count() if hasattr(self, "_mod_view") else 0
-        wf_cnt = self._warframe_view.total_gear_count() if hasattr(self, "_warframe_view") else 0
-        wp_cnt = self._weapon_view.total_gear_count() if hasattr(self, "_weapon_view") else 0
+        mod_cnt = self._mod_view.total_mod_count() if self._mod_view is not None else 0
+        wf_cnt = self._warframe_view.total_gear_count() if self._warframe_view is not None else 0
+        wp_cnt = self._weapon_view.total_gear_count() if self._weapon_view is not None else 0
         self._btn_sub_resources.setText(
             _t(self._lang, f"材料 ({res_cnt})", f"Resources ({res_cnt})")
         )
@@ -956,11 +1016,11 @@ class ResourceWikiTabWidget(QWidget):
                 sig.disconnect(slot)
             except (TypeError, RuntimeError):
                 pass
-        if hasattr(self, "_mod_view"):
+        if self._mod_view is not None:
             self._mod_view.shutdown()
-        if hasattr(self, "_warframe_view"):
+        if self._warframe_view is not None:
             self._warframe_view.shutdown()
-        if hasattr(self, "_weapon_view"):
+        if self._weapon_view is not None:
             self._weapon_view.shutdown()
 
     def _on_hot_update_clicked(self) -> None:
@@ -997,12 +1057,12 @@ class ResourceWikiTabWidget(QWidget):
     def _on_data_hot_reloaded(self, updated_modules: list) -> None:
         mods_set = {str(m).lower() for m in (updated_modules or [])}
         if "mods" in mods_set or "market" in mods_set:
-            if hasattr(self, "_mod_view"):
+            if self._mod_view is not None:
                 self._mod_view.on_hot_reloaded()
         if "gear" in mods_set or "market" in mods_set:
-            if hasattr(self, "_warframe_view"):
+            if self._warframe_view is not None:
                 self._warframe_view.on_hot_reloaded()
-            if hasattr(self, "_weapon_view"):
+            if self._weapon_view is not None:
                 self._weapon_view.on_hot_reloaded()
         if mods_set & {"mods", "gear", "market"}:
             self._update_subview_labels()
@@ -1026,7 +1086,8 @@ class ResourceWikiTabWidget(QWidget):
             )
 
     def set_worldstate_snapshot(self, snapshot: Any) -> None:
-        if hasattr(self, "_mod_view"):
+        self._latest_worldstate_snapshot = snapshot
+        if self._mod_view is not None:
             self._mod_view.set_worldstate_snapshot(snapshot)
 
     def set_language(self, lang: str) -> None:
@@ -1034,32 +1095,32 @@ class ResourceWikiTabWidget(QWidget):
         self._retranslate()
         for card in self._card_order:
             card.set_language(self._lang)
-        if hasattr(self, "_mod_view"):
+        if self._mod_view is not None:
             self._mod_view.set_language(self._lang)
-        if hasattr(self, "_warframe_view"):
+        if self._warframe_view is not None:
             self._warframe_view.set_language(self._lang)
-        if hasattr(self, "_weapon_view"):
+        if self._weapon_view is not None:
             self._weapon_view.set_language(self._lang)
         self._apply_filter()
 
     def set_font_size(self, font_px: int) -> None:
         self._font_px = clamp_overlay_font_size(font_px)
-        if hasattr(self, "_mod_view"):
+        if self._mod_view is not None:
             self._mod_view.set_font_size(self._font_px)
-        if hasattr(self, "_warframe_view"):
+        if self._warframe_view is not None:
             self._warframe_view.set_font_size(self._font_px)
-        if hasattr(self, "_weapon_view"):
+        if self._weapon_view is not None:
             self._weapon_view.set_font_size(self._font_px)
         self._apply_theme()
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         if isinstance(colors, dict) and colors:
             self._theme_colors = dict(colors)
-            if hasattr(self, "_mod_view"):
+            if self._mod_view is not None:
                 self._mod_view.set_theme_colors(self._theme_colors)
-            if hasattr(self, "_warframe_view"):
+            if self._warframe_view is not None:
                 self._warframe_view.set_theme_colors(self._theme_colors)
-            if hasattr(self, "_weapon_view"):
+            if self._weapon_view is not None:
                 self._weapon_view.set_theme_colors(self._theme_colors)
             self._apply_theme()
 

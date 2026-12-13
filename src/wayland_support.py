@@ -24,10 +24,11 @@ import tempfile
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
-import cv2
-import numpy as np
+if TYPE_CHECKING:
+    import cv2
+    import numpy as np
 
 IPC_VALID_ACTIONS = frozenset({"toggle", "wm", "hide", "open_panel", "lock", "export", "quit"})
 
@@ -456,6 +457,9 @@ class WaylandScreenCapturer:
     def _decode_png_bytes(raw: bytes) -> np.ndarray:
         if not raw:
             raise RuntimeError("Wayland screenshot backend returned empty bytes.")
+        import cv2
+        import numpy as np
+
         arr = np.frombuffer(raw, dtype=np.uint8)
         img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if img is None or img.size == 0:

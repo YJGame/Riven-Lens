@@ -12,10 +12,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtWidgets import QApplication, QLabel, QSizePolicy
 
 from src.market_price_tab import MarketPriceTabWidget
-from src.market_watchlist import (
-    MAX_SEARCH_HISTORY,
-    MarketWatchlistItem,
-    MarketWatchlistStore,
+from src.wishlist_store import (
+    MAX_MARKET_SEARCH_HISTORY,
+    WishlistItem,
+    WishlistStore,
     evaluate_target_price_hit,
 )
 from src.trade_helper import (
@@ -320,30 +320,30 @@ class TestMarketWatchlistPersistenceAndTargets(unittest.TestCase):
 
     def test_persistence_history_cap_delta_and_target_hit(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            path = Path(td) / "market_watchlist.json"
-            store = MarketWatchlistStore(path=path)
+            path = Path(td) / "wishlist.json"
+            store = WishlistStore(path=path)
 
             # History caps at 10 and moves re-queried item to front
             for i in range(12):
                 store.add_history(f"item_{i}", f"Item {i}", f"物品 {i}")
             hist = store.get_history()
-            self.assertEqual(len(hist), MAX_SEARCH_HISTORY)
+            self.assertEqual(len(hist), MAX_MARKET_SEARCH_HISTORY)
             self.assertEqual(hist[0].slug, "item_11")
 
-            # Add favorite + set buy_below target
-            store.add_favorite("wisp_prime_set", "Wisp Prime Set", "Wisp Prime 一套", last_sell_price=50)
-            store.set_target_price("wisp_prime_set", "buy_below", 45)
+            # Add market item + set buy_below target
+            wisp = store.add_market_item("wisp_prime_set", "Wisp Prime Set", "Wisp Prime 一套", last_sell_price=50)
+            store.update_market_target(wisp.id, 45, "buy_below")
 
             # Price drops from 50 -> 45: delta = -5, target hit = True
-            updated, hit = store.record_price_update("wisp_prime_set", 45, 38)
+            updated, hit = store.record_market_price_update("wisp_prime_set", 45, 38)
             self.assertIsNotNone(updated)
             assert updated is not None
             self.assertEqual(updated.price_delta, -5)
             self.assertTrue(hit)
 
             # Reload from disk to verify atomic persistence
-            reloaded = MarketWatchlistStore(path=path)
-            fav = reloaded.get_favorite("wisp_prime_set")
+            reloaded = WishlistStore(path=path)
+            fav = reloaded.find_item(slug="wisp_prime_set")
             self.assertIsNotNone(fav)
             assert fav is not None
             self.assertEqual(fav.last_sell_price, 45)
@@ -352,9 +352,11 @@ class TestMarketWatchlistPersistenceAndTargets(unittest.TestCase):
             self.assertEqual(fav.target_price, 45)
 
             # Test sell_above target evaluation
-            sell_item = MarketWatchlistItem(
+            sell_item = WishlistItem(
+                id="test_sell_1",
+                item_type="market_item",
                 slug="arcane_energize",
-                en_name="Arcane Energize",
+                name_en="Arcane Energize",
                 target_direction="sell_above",
                 target_price=500,
             )
@@ -363,20 +365,20 @@ class TestMarketWatchlistPersistenceAndTargets(unittest.TestCase):
 
     def test_order_display_limit_persistence_and_slicing(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            path = Path(td) / "market_watchlist.json"
-            store = MarketWatchlistStore(path=path)
+            path = Path(td) / "wishlist.json"
+            store = WishlistStore(path=path)
             self.assertEqual(store.get_order_display_limit(), 10)
 
             # Invalid value falls back to 10
             self.assertEqual(store.set_order_display_limit(99), 10)
             # Valid values persist across reload
             self.assertEqual(store.set_order_display_limit(30), 30)
-            reloaded = MarketWatchlistStore(path=path)
+            reloaded = WishlistStore(path=path)
             self.assertEqual(reloaded.get_order_display_limit(), 30)
 
             # 0 means All
             self.assertEqual(reloaded.set_order_display_limit(0), 0)
-            reloaded2 = MarketWatchlistStore(path=path)
+            reloaded2 = WishlistStore(path=path)
             self.assertEqual(reloaded2.get_order_display_limit(), 0)
 
         # Slicing test with 35 ingame orders
@@ -411,7 +413,7 @@ class TestMarketPriceTabWidgetSmoke(unittest.TestCase):
                     WMItemEntry("3", "arcane_energize", "Arcane Energize", "赋能·充沛", max_rank=5),
                 ]
             )
-            store = MarketWatchlistStore(path=Path(td) / "watchlist.json")
+            wl_store = WishlistStore(path=Path(td) / "wishlist.json")
             m_cache = WMMarketPriceCache(http_getter=lambda _u, _t: (200, {"data": []}))
             v_cache = WMItemVolumeCache(
                 cache_path=Path(td) / "vol.json",
@@ -422,7 +424,7 @@ class TestMarketPriceTabWidgetSmoke(unittest.TestCase):
                 dictionary=d,
                 market_cache=m_cache,
                 volume_cache=v_cache,
-                watchlist_store=store,
+                wishlist_store=wl_store,
             )
             try:
                 # Top search bar must not stretch vertically in empty state
@@ -514,7 +516,7 @@ class TestMarketPriceTabWidgetSmoke(unittest.TestCase):
                 self.assertGreaterEqual(idx20, 0)
                 tab._cmb_limit.setCurrentIndex(idx20)
                 self.assertEqual(tab._table.rowCount(), 17)
-                self.assertEqual(store.get_order_display_limit(), 20)
+                self.assertEqual(wl_store.get_order_display_limit(), 20)
 
                 # Locale matching helper check
                 self.assertTrue(is_wm_locale_matching_app_lang("zh_CN", "zh-hans"))
@@ -537,7 +539,6 @@ class TestMarketPriceTabWidgetSmoke(unittest.TestCase):
                     WMItemEntry("2", "arcane_energize", "Arcane Energize", "赋能·充沛", max_rank=5),
                 ]
             )
-            legacy_store = MarketWatchlistStore(path=Path(td) / "legacy_watchlist.json")
             wl_store = WishlistStore(path=Path(td) / "wishlist.json")
             m_cache = WMMarketPriceCache(http_getter=lambda _u, _t: (200, {"data": []}))
             v_cache = WMItemVolumeCache(
@@ -549,7 +550,6 @@ class TestMarketPriceTabWidgetSmoke(unittest.TestCase):
                 dictionary=d,
                 market_cache=m_cache,
                 volume_cache=v_cache,
-                watchlist_store=legacy_store,
                 wishlist_store=wl_store,
             )
             try:

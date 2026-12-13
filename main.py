@@ -28,7 +28,7 @@ import traceback
 import webbrowser
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 
 def _enable_high_dpi_awareness() -> None:
@@ -50,18 +50,11 @@ def _enable_high_dpi_awareness() -> None:
 
 _enable_high_dpi_awareness()
 
-import numpy as np
+if TYPE_CHECKING:
+    import numpy as np
+    from src.capture import ScreenRegion
+    from src.ocr_engine import OCRResult, RivenOCREngine
 
-from src.capture import (
-    RIVEN_ROI_PRESETS_1080P,
-    ScreenCapturer,
-    ScreenRegion,
-    compute_frame_mse,
-    detect_layout_crops,
-    extract_change_signature,
-    extract_crops_change_signature,
-    extract_dual_crops,
-)
 from src.data_updater import safe_sync, start_background_sync_if_needed
 from src.evaluator import (
     DualComparisonResult,
@@ -78,7 +71,6 @@ from src.evaluator import (
     reroll_stat_numbers_equivalent,
 )
 from src.i18n import I18N, LANG_MODES, LANGUAGE_DISPLAY_NAMES, SUPPORTED_LANGS
-from src.ocr_engine import OCRResult, RivenImagePreprocessor, RivenOCREngine
 from src.riven_parser import RivenData, RivenParser
 from src.wm_client import (
     DEFAULT_WM_TOP10_CACHE_PATH,
@@ -124,6 +116,9 @@ def get_windows_desktop_name() -> Optional[str]:
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
+    from src.capture import RIVEN_ROI_PRESETS_1080P
+    from src.ocr_engine import RivenImagePreprocessor
+
     preset_choices = sorted(list(RIVEN_ROI_PRESETS_1080P.keys()) + ["auto", "reroll_dual"])
     parser = argparse.ArgumentParser(
         description="《星际战甲》简体中文紫卡屏幕识别、评级与悬浮窗工具 (纯视觉 OCR，无内存读取)",
@@ -259,6 +254,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def _resolve_custom_region(region_str: Optional[str]) -> Optional[ScreenRegion]:
     if not region_str:
         return None
+    from src.capture import ScreenRegion
+
     return ScreenRegion.from_string(region_str)
 
 
@@ -280,6 +277,13 @@ def _evaluate_crops_pipeline(
         (layout_label, [(card_label, ocr_res, riven_data, evaluation), ...], total_elapsed_ms)
     """
     t0 = time.perf_counter()
+    from src.capture import (
+        RIVEN_ROI_PRESETS_1080P,
+        ScreenCapturer,
+        detect_layout_crops,
+        extract_dual_crops,
+    )
+
     results: List[Tuple[str, OCRResult, RivenData, RivenEvaluation]] = []
 
     def _run_one(label: str, img: np.ndarray, tag: str) -> Tuple[str, OCRResult, RivenData, RivenEvaluation]:
@@ -362,6 +366,9 @@ def _evaluate_crops_pipeline(
 
 
 def run_once(args: argparse.Namespace) -> Tuple[str, List[Tuple[str, OCRResult, RivenData, RivenEvaluation]], float]:
+    from src.capture import ScreenCapturer
+    from src.ocr_engine import RivenOCREngine
+
     capturer = ScreenCapturer(monitor_index=args.monitor)
     custom_region = _resolve_custom_region(args.region)
     auto_scale = not args.no_scale
@@ -481,7 +488,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     )
     from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
     from src.ee_log_watcher import EELogRelicWatcher
-    from src.region_calibrator import RegionCalibratorOverlay, ScreenSnipOverlay
     from src.relic_prices import PRIME_PRICE_STORE
     from src.trade_helper import (
         LOCAL_ITEM_DICT,
@@ -726,10 +732,45 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         is_admin=admin,
     )
     user_manual_dialog = UserManualDialog(settings=settings, lang=initial_ui_lang)
-    capturer = ScreenCapturer(monitor_index=args.monitor)
     custom_region = _resolve_custom_region(args.region)
     auto_scale = not args.no_scale
-    ocr = RivenOCREngine(preprocess_mode=args.preprocess)
+    _lazy_ocr_state: dict[str, object] = {
+        "capturer": None,
+        "ocr": None,
+        "pending_ocr_lang": None,
+    }
+
+    def _get_capturer():
+        if _lazy_ocr_state["capturer"] is None:
+            from src.capture import ScreenCapturer
+
+            _lazy_ocr_state["capturer"] = ScreenCapturer(monitor_index=args.monitor)
+        return _lazy_ocr_state["capturer"]
+
+    def _get_ocr():
+        if _lazy_ocr_state["ocr"] is None:
+            from src.ocr_engine import RivenOCREngine
+
+            eng = RivenOCREngine(preprocess_mode=args.preprocess)
+            pending = _lazy_ocr_state.get("pending_ocr_lang")
+            if isinstance(pending, tuple) and len(pending) == 3:
+                l_code, r_path, k_path = pending
+                eng.reload_for_language(l_code, rec_model_path=r_path, rec_keys_path=k_path)
+            _lazy_ocr_state["ocr"] = eng
+        return _lazy_ocr_state["ocr"]
+
+    def _apply_ocr_language_if_loaded(
+        lang_code: str,
+        *,
+        rec_model_path: Optional[str],
+        rec_keys_path: Optional[str],
+    ) -> bool:
+        _lazy_ocr_state["pending_ocr_lang"] = (lang_code, rec_model_path, rec_keys_path)
+        eng = _lazy_ocr_state["ocr"]
+        if eng is None:
+            return True
+        return bool(eng.reload_for_language(lang_code, rec_model_path=rec_model_path, rec_keys_path=rec_keys_path))
+
     parser = RivenParser()
     evaluator = RivenEvaluator(weapons_db_path=args.weapons_db)
     evaluator.set_user_favorite_stats(settings.favorite_weapon_stats)
@@ -748,6 +789,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         lang=initial_ui_lang,
         font_size_px=settings.overlay_font_size,
         theme_colors=settings.theme_colors,
+        hide_hotkey=settings.hotkey_hide_overlay,
     )
 
     # Silent 7-day auto-sync in background (never blocks startup; falls back to local cache on error)
@@ -960,11 +1002,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             rec_path = str(status.rec_model_path) if status.rec_model_path else None
             keys_path = str(status.rec_keys_path) if status.rec_keys_path else None
             if status.is_builtin:
-                ocr.reload_for_language(lang_code, rec_model_path=None, rec_keys_path=None)
+                _apply_ocr_language_if_loaded(lang_code, rec_model_path=None, rec_keys_path=None)
                 control_panel.set_ocr_model_status("")
                 _debug_log(f"RapidOCR model hot-reloaded for {lang_code}: <builtin ch_PP-OCRv4>")
             else:
-                ok = ocr.reload_for_language(lang_code, rec_model_path=rec_path, rec_keys_path=keys_path)
+                ok = _apply_ocr_language_if_loaded(lang_code, rec_model_path=rec_path, rec_keys_path=keys_path)
                 if ok:
                     control_panel.set_ocr_model_status(
                         I18N.t("panel.ocr_model_ready", state["active_lang"], lang_name=lang_disp)
@@ -995,7 +1037,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             l_name = LANGUAGE_DISPLAY_NAMES.get(target_lang, target_lang)
             rec_s = str(rec_p) if rec_p else None
             keys_s = str(keys_p) if keys_p else None
-            ocr.reload_for_language(
+            _apply_ocr_language_if_loaded(
                 target_lang,
                 rec_model_path=rec_s,
                 rec_keys_path=keys_s,
@@ -1079,7 +1121,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             watch_id=wid,
             work_mode=work_mode,
             anchor_signature=anchor_sig,
-            capturer=capturer,
+            capturer=_get_capturer(),
             roi_manager=roi_manager,
             logger=_debug_log,
         )
@@ -1152,8 +1194,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             session_id=sid,
             work_mode=target_mode,
             roi_manager=roi_manager,
-            capturer=capturer,
-            ocr=ocr,
+            capturer=_get_capturer(),
+            ocr=_get_ocr(),
             parser=parser,
             evaluator=evaluator,
             fallback_to_raw=not args.no_fallback,
@@ -1420,6 +1462,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             settings.hotkey_snip_price = report.snip_price_hotkey
             save_user_settings(settings)
             window.set_hotkey_labels(report.toggle_hotkey, report.wm_hotkey, report.hide_hotkey)
+            snip_popup.set_hide_hotkey(report.hide_hotkey)
             user_manual_dialog.refresh_hotkeys(
                 report.toggle_hotkey,
                 report.wm_hotkey,
@@ -1486,9 +1529,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         m_worker = ManualCaptureWorker(
             req_id=req_id,
             work_mode=work_mode,
-            capturer=capturer,
+            capturer=_get_capturer(),
             roi_manager=roi_manager,
-            ocr=ocr,
+            ocr=_get_ocr(),
             parser=parser,
             evaluator=evaluator,
             prime_prices=PRIME_PRICE_STORE,
@@ -1645,11 +1688,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         control_panel.hide()
         hotkey_manager.unregister_all()
 
+        from src.region_calibrator import RegionCalibratorOverlay
+
         init_cal_mode = prev_mode if prev_mode not in (MODE_PAUSED, MODE_RIVEN_UNIFIED) else MODE_SINGLE_RIVEN
         cal = RegionCalibratorOverlay(
             roi_manager=roi_manager,
-            capturer=capturer,
-            ocr=ocr,
+            capturer=_get_capturer(),
+            ocr=_get_ocr(),
             initial_mode=init_cal_mode,
             lang=state["active_lang"],
         )
@@ -2270,7 +2315,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             snip_popup.dismiss()
             app.processEvents()
         try:
-            full_bgr, _meta = capturer.capture_screen(preset="full")
+            full_bgr, _meta = _get_capturer().capture_screen(preset="full")
         except Exception as exc:
             _debug_log(f"Snip fullscreen capture failed: {exc!r}")
             snip_popup.show_error(str(exc))
@@ -2278,9 +2323,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             return
 
         try:
-            snip_mon_info = capturer.get_monitor_info()
+            snip_mon_info = _get_capturer().get_monitor_info()
         except Exception:
             snip_mon_info = None
+        from src.region_calibrator import ScreenSnipOverlay
+
         snipper = ScreenSnipOverlay(full_bgr, lang=state["active_lang"], monitor_info=snip_mon_info)
 
         def _on_snip_captured(crop_bgr: object, global_rect: object) -> None:
@@ -2294,7 +2341,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 req_id=rid,
                 crop_bgr=crop_bgr,  # type: ignore[arg-type]
                 logical_rect=global_rect,
-                ocr=ocr,
+                ocr=_get_ocr(),
                 prime_prices=PRIME_PRICE_STORE,
                 fallback_to_raw=not args.no_fallback,
             )
@@ -2738,6 +2785,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             settings.hotkey_fetch_wm,
             settings.hotkey_hide_overlay,
         )
+        snip_popup.set_hide_hotkey(settings.hotkey_hide_overlay)
     else:
         _debug_log(f"Initial hotkey registration had errors: {init_report.errors}")
 

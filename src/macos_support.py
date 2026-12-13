@@ -33,10 +33,11 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
-import cv2
-import numpy as np
+if TYPE_CHECKING:
+    import cv2
+    import numpy as np
 
 
 # AppKit / CoreGraphics constants (macOS 10.15 - 15+)
@@ -400,6 +401,9 @@ class MacOSScreenCapturer:
     def _decode_png_bytes(raw: bytes) -> np.ndarray:
         if not raw:
             raise RuntimeError("macOS screencapture returned empty PNG bytes.")
+        import cv2
+        import numpy as np
+
         arr = np.frombuffer(raw, dtype=np.uint8)
         img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if img is None:

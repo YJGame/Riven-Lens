@@ -10,7 +10,7 @@ from unittest import mock
 
 from src.evaluator import RivenEvaluator
 from src.riven_parser import RivenParser
-from src.wm_fetcher import (
+from src.wm_client import (
     WMFetchError,
     analyze_auctions_payload,
     save_wm_recommendation_to_local,

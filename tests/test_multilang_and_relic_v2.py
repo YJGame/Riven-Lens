@@ -103,113 +103,126 @@ class TestMultilangAndRelicV2(unittest.TestCase):
         }
         self.assertEqual(set(LANGUAGE_DISPLAY_NAMES.values()), expected_display)
 
-        panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
-        overlay = RivenOverlayWindow(click_through=True, lang="zh_CN", auto_collapse_seconds=0)
-        tray = TrayManager(
-            on_toggle_monitor=lambda: None,
-            on_open_panel=lambda: None,
-            on_fetch_wm=lambda: None,
-            on_update_db=lambda: None,
-            on_quit=lambda: None,
-            initial_ui_lang="zh_CN",
-            initial_mode=MODE_SINGLE_RIVEN,
-        )
-        try:
-            # Dropdown has "auto" + all 15 official languages = 16 items
-            self.assertEqual(panel._cmb_lang.count(), 16)
-            combo_codes = [panel._cmb_lang.itemData(i) for i in range(1, panel._cmb_lang.count())]
-            self.assertEqual(combo_codes, list(SUPPORTED_LANGS))
+        from src.wishlist_store import WishlistStore
 
-            # Verify minimalist Chinese labels & build date in Settings title
-            from src.version_info import APP_BUILD_DATE
-
-            self.assertEqual(panel.windowTitle(), f"裂罅透镜 ({APP_BUILD_DATE})")
-            self.assertEqual(panel._lbl_hk_toggle.text(), "切换模式")
-            self.assertEqual(panel._lbl_hk_wm.text(), "触发识别 / 查价")
-            self.assertEqual(panel._lbl_hk_hide.text(), "隐藏悬浮窗")
-            self.assertEqual(panel._btn_calibrate_roi.text(), "校准识别框")
-            self.assertEqual(panel._btn_drag_unlock.text(), "解锁拖拽位置")
-            self.assertEqual(panel._btn_lock_hotkeys.text(), "锁定快捷键 (Ctrl+Alt+L)")
-            self.assertEqual(panel._btn_export_card.text(), "紫卡截图导出 (Ctrl+Alt+S)")
-            self.assertEqual(panel._inp_hk_export.text(), "Ctrl+Alt+S")
-            self.assertEqual(panel._inp_hk_lock.text(), "Ctrl+Alt+L")
-            self.assertEqual(panel._chk_audio_cue.text(), "稀有属性提示音")
-            self.assertEqual(panel._chk_auto_hide_focus.text(), "切出游戏自动隐藏")
-            self.assertEqual(panel._chk_start_monitor.text(), "启动时自动监控")
-            self.assertTrue(panel._hk_hint.isHidden())
-            self.assertTrue(panel._lbl_pos_info.isHidden())
-            self.assertTrue(panel._lbl_tray_tip.isHidden())
-            self.assertTrue(panel._lbl_wm_status.isHidden())
-
-            # Regression guard: formatting OCR download/ready/failed strings for ALL 15 langs (incl. zh_TW)
-            # must never raise `TypeError: LocaleManager.t() got multiple values for argument 'lang'`!
-            for code in SUPPORTED_LANGS:
-                disp = LANGUAGE_DISPLAY_NAMES[code]
-                s_dl = I18N.t("panel.ocr_model_downloading", code, lang_name=disp, pct=50)
-                s_ok = I18N.t("panel.ocr_model_ready", code, lang_name=disp)
-                s_err = I18N.t("panel.ocr_model_failed", code, lang_name=disp, err="timeout")
-                self.assertIn(disp, s_dl)
-                self.assertIn("50", s_dl)
-                self.assertIn(disp, s_ok)
-                self.assertIn("timeout", s_err)
-
-            emitted_global: list[str] = []
-            panel.language_changed.connect(emitted_global.append)
-
-            overlay.set_work_mode(MODE_SINGLE_RIVEN)
-            overlay.show_monitoring_waiting()
-
-            # Switch to English, Japanese, Russian and verify 100% live translation with zero Chinese residue
-            for target_lang in ("en_US", "ja_JP", "ru_RU"):
-                idx = panel._cmb_lang.findData(target_lang)
-                self.assertGreaterEqual(idx, 0)
-                panel._cmb_lang.setCurrentIndex(idx)
-                I18N.set_current_language(target_lang)
-                overlay.set_language(target_lang)
-                tray.refresh_state(ui_lang=target_lang, monitoring=True, current_mode=MODE_SINGLE_RIVEN)
-
-                self.assertEqual(emitted_global[-1], target_lang)
-
-                all_texts = _collect_visible_panel_texts(panel)
-                all_texts.extend(
-                    [
-                        overlay._mode_badge.text(),
-                        overlay._pill_label.text(),
-                        overlay._footer.text(),
-                        overlay._drag_banner.text(),
-                        tray._act_toggle.text(),
-                        tray._act_panel.text(),
-                        tray._act_quit.text(),
-                        tray._mode_menu.title(),
-                    ]
+        orig_wl_singleton = WishlistStore._instance
+        with tempfile.TemporaryDirectory() as tmp_wl_dir:
+            tmp_wl_path = Path(tmp_wl_dir) / "wishlist.json"
+            WishlistStore._instance = WishlistStore(path=tmp_wl_path)
+            if True:
+                panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
+                overlay = RivenOverlayWindow(click_through=True, lang="zh_CN", auto_collapse_seconds=0)
+                tray = TrayManager(
+                    on_toggle_monitor=lambda: None,
+                    on_open_panel=lambda: None,
+                    on_fetch_wm=lambda: None,
+                    on_update_db=lambda: None,
+                    on_quit=lambda: None,
+                    initial_ui_lang="zh_CN",
+                    initial_mode=MODE_SINGLE_RIVEN,
                 )
-                joined = "\n".join(all_texts)
+                try:
+                    # Also exercise lazy-loaded tabs during live language switching
+                    for _tk in ("market_price", "wishlist", "relic", "resource_wiki"):
+                        panel._ensure_tab_loaded(_tk)
 
-                if target_lang in ("en_US", "ru_RU"):
-                    cjk_hits = _CJK_RE.findall(joined)
-                    self.assertEqual(
-                        cjk_hits,
-                        [],
-                        f"Found unexpected Chinese characters in {target_lang}: {cjk_hits}\n{joined}",
-                    )
-                if target_lang == "ja_JP":
-                    self.assertIn("モード切替", joined)
-                    self.assertIn("設定", joined)
-                    for leak in _SIMPLIFIED_CHINESE_LEAK_TOKENS:
-                        self.assertNotIn(leak, joined, f"Simplified Chinese leaked in ja_JP: {leak}")
-                if target_lang == "ru_RU":
-                    self.assertIn("Сменить режим", joined)
-                    self.assertIn("Настройки", joined)
-                if target_lang == "en_US":
+                    # Dropdown has "auto" + all 15 official languages = 16 items
+                    self.assertEqual(panel._cmb_lang.count(), 16)
+                    combo_codes = [panel._cmb_lang.itemData(i) for i in range(1, panel._cmb_lang.count())]
+                    self.assertEqual(combo_codes, list(SUPPORTED_LANGS))
+
+                    # Verify minimalist Chinese labels & build date in Settings title
                     from src.version_info import APP_BUILD_DATE
 
-                    self.assertEqual(panel.windowTitle(), f"Riven Lens ({APP_BUILD_DATE})")
-                    self.assertIn("Switch Mode", joined)
-                    self.assertEqual(tr("panel.hk_toggle_label", "en_US"), "Switch Mode")
-        finally:
-            panel.close()
-            overlay.close()
-            tray.hide()
+                    self.assertEqual(panel.windowTitle(), f"裂罅透镜 ({APP_BUILD_DATE})")
+                    self.assertEqual(panel._lbl_hk_toggle.text(), "切换模式")
+                    self.assertEqual(panel._lbl_hk_wm.text(), "触发识别 / 查价")
+                    self.assertEqual(panel._lbl_hk_hide.text(), "隐藏悬浮窗")
+                    self.assertEqual(panel._btn_calibrate_roi.text(), "校准识别框")
+                    self.assertEqual(panel._btn_drag_unlock.text(), "解锁拖拽位置")
+                    self.assertEqual(panel._btn_lock_hotkeys.text(), "锁定快捷键 (Ctrl+Alt+L)")
+                    self.assertEqual(panel._btn_export_card.text(), "紫卡截图导出 (Ctrl+Alt+S)")
+                    self.assertEqual(panel._inp_hk_export.text(), "Ctrl+Alt+S")
+                    self.assertEqual(panel._inp_hk_lock.text(), "Ctrl+Alt+L")
+                    self.assertEqual(panel._chk_audio_cue.text(), "稀有属性提示音")
+                    self.assertEqual(panel._chk_auto_hide_focus.text(), "切出游戏自动隐藏")
+                    self.assertEqual(panel._chk_start_monitor.text(), "启动时自动监控")
+                    self.assertTrue(panel._hk_hint.isHidden())
+                    self.assertTrue(panel._lbl_pos_info.isHidden())
+                    self.assertTrue(panel._lbl_tray_tip.isHidden())
+                    self.assertTrue(panel._lbl_wm_status.isHidden())
+
+                    # Regression guard: formatting OCR download/ready/failed strings for ALL 15 langs (incl. zh_TW)
+                    # must never raise `TypeError: LocaleManager.t() got multiple values for argument 'lang'`!
+                    for code in SUPPORTED_LANGS:
+                        disp = LANGUAGE_DISPLAY_NAMES[code]
+                        s_dl = I18N.t("panel.ocr_model_downloading", code, lang_name=disp, pct=50)
+                        s_ok = I18N.t("panel.ocr_model_ready", code, lang_name=disp)
+                        s_err = I18N.t("panel.ocr_model_failed", code, lang_name=disp, err="timeout")
+                        self.assertIn(disp, s_dl)
+                        self.assertIn("50", s_dl)
+                        self.assertIn(disp, s_ok)
+                        self.assertIn("timeout", s_err)
+
+                    emitted_global: list[str] = []
+                    panel.language_changed.connect(emitted_global.append)
+
+                    overlay.set_work_mode(MODE_SINGLE_RIVEN)
+                    overlay.show_monitoring_waiting()
+
+                    # Switch to English, Japanese, Russian and verify 100% live translation with zero Chinese residue
+                    for target_lang in ("en_US", "ja_JP", "ru_RU"):
+                        idx = panel._cmb_lang.findData(target_lang)
+                        self.assertGreaterEqual(idx, 0)
+                        panel._cmb_lang.setCurrentIndex(idx)
+                        I18N.set_current_language(target_lang)
+                        overlay.set_language(target_lang)
+                        tray.refresh_state(ui_lang=target_lang, monitoring=True, current_mode=MODE_SINGLE_RIVEN)
+
+                        self.assertEqual(emitted_global[-1], target_lang)
+
+                        all_texts = _collect_visible_panel_texts(panel)
+                        all_texts.extend(
+                            [
+                                overlay._mode_badge.text(),
+                                overlay._pill_label.text(),
+                                overlay._footer.text(),
+                                overlay._drag_banner.text(),
+                                tray._act_toggle.text(),
+                                tray._act_panel.text(),
+                                tray._act_quit.text(),
+                                tray._mode_menu.title(),
+                            ]
+                        )
+                        joined = "\n".join(all_texts)
+
+                        if target_lang in ("en_US", "ru_RU"):
+                            cjk_hits = _CJK_RE.findall(joined)
+                            self.assertEqual(
+                                cjk_hits,
+                                [],
+                                f"Found unexpected Chinese characters in {target_lang}: {cjk_hits}\n{joined}",
+                            )
+                        if target_lang == "ja_JP":
+                            self.assertIn("モード切替", joined)
+                            self.assertIn("設定", joined)
+                            for leak in _SIMPLIFIED_CHINESE_LEAK_TOKENS:
+                                self.assertNotIn(leak, joined, f"Simplified Chinese leaked in ja_JP: {leak}")
+                        if target_lang == "ru_RU":
+                            self.assertIn("Сменить режим", joined)
+                            self.assertIn("Настройки", joined)
+                        if target_lang == "en_US":
+                            from src.version_info import APP_BUILD_DATE
+
+                            self.assertEqual(panel.windowTitle(), f"Riven Lens ({APP_BUILD_DATE})")
+                            self.assertIn("Switch Mode", joined)
+                            self.assertEqual(tr("panel.hk_toggle_label", "en_US"), "Switch Mode")
+                finally:
+                    panel.shutdown()
+                    panel.close()
+                    overlay.close()
+                    tray.hide()
+                    WishlistStore._instance = orig_wl_singleton
 
     def test_ocr_model_manager_on_demand_pull_and_hot_reload(self) -> None:
         """Builtin ch_PP-OCRv4 for zh/en; on-demand download + hot-reload for ja_JP & ru_RU."""

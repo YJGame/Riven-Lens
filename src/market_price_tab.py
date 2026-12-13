@@ -41,11 +41,10 @@ from PyQt6.QtWidgets import (
 
 from src.data_updater import HotDataManager
 from src.icon_manager import IconManager, infer_item_category_key
-from src.wishlist_store import WishlistItem, WishlistStore
-from src.market_watchlist import (
+from src.wishlist_store import (
     VALID_ORDER_DISPLAY_LIMITS,
-    MarketWatchlistItem,
-    MarketWatchlistStore,
+    WishlistItem,
+    WishlistStore,
     evaluate_target_price_hit,
 )
 from src.settings_manager import (
@@ -285,7 +284,7 @@ class _TargetPriceDialog(QDialog):
 
     def __init__(
         self,
-        item: WishlistItem | MarketWatchlistItem,
+        item: WishlistItem,
         *,
         lang: str,
         theme_colors: Dict[str, str],
@@ -412,7 +411,6 @@ class MarketPriceTabWidget(QWidget):
         dictionary: Optional[LocalItemDictionary] = None,
         market_cache: Optional[WMMarketPriceCache] = None,
         volume_cache: Optional[WMItemVolumeCache] = None,
-        watchlist_store: Optional[MarketWatchlistStore] = None,
         wishlist_store: Optional[WishlistStore] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
@@ -424,14 +422,7 @@ class MarketPriceTabWidget(QWidget):
         self._dict = dictionary if dictionary is not None else LOCAL_ITEM_DICT
         self._market_cache = market_cache if market_cache is not None else WM_MARKET_CACHE
         self._volume_cache = volume_cache if volume_cache is not None else WM_VOLUME_CACHE
-        self._store = watchlist_store if watchlist_store is not None else MarketWatchlistStore()
         self._wishlist = wishlist_store if wishlist_store is not None else WishlistStore.instance()
-        try:
-            legacy_favs = self._store.get_favorites()
-            if legacy_favs:
-                self._wishlist.migrate_legacy_market_favorites(legacy_favs)
-        except Exception:
-            pass
 
         self._is_active = False
         self._query_generation = 0
@@ -452,7 +443,7 @@ class MarketPriceTabWidget(QWidget):
         self._current_orders: List[WMPublicItemOrder] = []
         self._current_side: str = "sell"        # "sell" (WTS) | "buy" (WTB)
         self._current_rank_mode: str = "all"    # "all" | "zero" | "max"
-        self._order_display_limit: int = self._store.get_order_display_limit()
+        self._order_display_limit: int = self._wishlist.get_order_display_limit()
         self._current_max_rank: Optional[int] = None
         self._current_vol_48h: Optional[int] = None
         self._current_avg_48h: Optional[float] = None
@@ -967,7 +958,7 @@ class MarketPriceTabWidget(QWidget):
         else:
             self._current_rank_mode = "all"
 
-        self._store.add_history(entry.slug, entry.en_name, entry.zh_name, entry.max_rank)
+        self._wishlist.add_history(entry.slug, entry.en_name, entry.zh_name, entry.max_rank)
         self._rebuild_history_chips()
 
         self._empty_container.setVisible(False)
@@ -1255,7 +1246,7 @@ class MarketPriceTabWidget(QWidget):
         data = self._cmb_limit.currentData()
         if data is None:
             return
-        self._order_display_limit = self._store.set_order_display_limit(int(data))
+        self._order_display_limit = self._wishlist.set_order_display_limit(int(data))
         if self._current_entry is not None:
             self._render_orders_table()
 
@@ -1387,7 +1378,7 @@ class MarketPriceTabWidget(QWidget):
             if w is not None:
                 w.deleteLater()
 
-        history = self._store.get_history()
+        history = self._wishlist.get_history()
         self._history_row_widget.setVisible(bool(history))
         for h in history:
             label = h.zh_name if (_is_zh(self._lang) and h.zh_name) else h.en_name
@@ -1673,7 +1664,7 @@ class MarketPriceTabWidget(QWidget):
             _t(self._lang, f"已刷新 {ok_count}/{total}", f"Refreshed {ok_count}/{total}")
         )
 
-    def _maybe_emit_target_alert(self, fav: WishlistItem | MarketWatchlistItem) -> None:
+    def _maybe_emit_target_alert(self, fav: WishlistItem) -> None:
         if not fav.target_price or fav.target_price <= 0:
             return
         t_dir = fav.target_direction or "buy_below"

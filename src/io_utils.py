@@ -1,0 +1,151 @@
+"""Shared low-level HTTP fetching and atomic JSON persistence utilities.
+
+Centralizes:
+  - `http_get_bytes` / `http_get_json`: urllib GET with gzip decompression,
+    configurable User-Agent/headers, and retry with exponential backoff.
+  - `atomic_write_json`: crash-safe `NamedTemporaryFile -> fsync -> os.replace`
+    with Windows transient `PermissionError` retry and cleanup.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import os
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+DEFAULT_HTTP_USER_AGENT = "RivenLens/3.0"
+DEFAULT_HTTP_TIMEOUT_SEC = 20
+
+
+def http_get_bytes(
+    url: str,
+    *,
+    timeout: int | float = DEFAULT_HTTP_TIMEOUT_SEC,
+    headers: Optional[Dict[str, str]] = None,
+    retries: int = 1,
+    retry_delay: float = 0.5,
+    accept_gzip: bool = True,
+) -> bytes:
+    """Fetch raw bytes from *url* via urllib with optional gzip & retry on transient errors.
+
+    Does NOT retry HTTP 4xx client errors (except 429 when retries > 1).
+    """
+    hdrs: Dict[str, str] = {"User-Agent": DEFAULT_HTTP_USER_AGENT}
+    if accept_gzip:
+        hdrs["Accept-Encoding"] = "gzip"
+    if headers:
+        hdrs.update(headers)
+
+    attempts = max(1, int(retries))
+    last_exc: Optional[BaseException] = None
+    for attempt in range(attempts):
+        req = urllib.request.Request(url, headers=hdrs)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read()
+                encoding = (resp.headers.get("Content-Encoding") or "").strip().lower()
+                if encoding == "gzip":
+                    raw = gzip.decompress(raw)
+                return raw
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code < 500 and exc.code != 429:
+                raise
+            if attempt + 1 < attempts:
+                time.sleep(retry_delay * (attempt + 1))
+        except Exception as exc:
+            last_exc = exc
+            if attempt + 1 < attempts:
+                time.sleep(retry_delay * (attempt + 1))
+    assert last_exc is not None
+    raise last_exc
+
+
+def http_get_json(
+    url: str,
+    *,
+    timeout: int | float = DEFAULT_HTTP_TIMEOUT_SEC,
+    headers: Optional[Dict[str, str]] = None,
+    retries: int = 1,
+    retry_delay: float = 0.5,
+    strict: bool = True,
+) -> Any:
+    """Fetch and parse JSON from *url* with gzip support and optional retries."""
+    hdrs: Dict[str, str] = {"Accept": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    raw = http_get_bytes(
+        url,
+        timeout=timeout,
+        headers=hdrs,
+        retries=retries,
+        retry_delay=retry_delay,
+        accept_gzip=True,
+    )
+    return json.loads(raw.decode("utf-8", errors="replace"), strict=strict)
+
+
+def atomic_write_json(
+    path: str | Path,
+    data: Any,
+    *,
+    compact: bool = False,
+    ensure_ascii: bool = False,
+    trailing_newline: bool = False,
+) -> None:
+    """Atomically write *data* as UTF-8 JSON to *path* via temp file + `os.replace`.
+
+    Retries `os.replace` briefly on Windows transient `PermissionError` (e.g. AV scanner lock).
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if compact:
+        text = json.dumps(data, ensure_ascii=ensure_ascii, separators=(",", ":"))
+    else:
+        text = json.dumps(data, ensure_ascii=ensure_ascii, indent=2)
+    if trailing_newline:
+        text += "\n"
+
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=str(target.parent),
+            prefix=f".{target.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as fp:
+            tmp_path = Path(fp.name)
+            fp.write(text)
+            fp.flush()
+            try:
+                os.fsync(fp.fileno())
+            except OSError:
+                pass
+
+        last_err: Optional[OSError] = None
+        for attempt in range(4):
+            try:
+                os.replace(str(tmp_path), str(target))
+                tmp_path = None
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.03 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
+    finally:
+        if tmp_path is not None:
+            try:
+                if tmp_path.exists():
+                    tmp_path.unlink()
+            except OSError:
+                pass

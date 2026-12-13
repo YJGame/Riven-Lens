@@ -33,6 +33,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from src.data_updater import get_data_dir, resolve_data_file
+from src.io_utils import atomic_write_json, http_get_json
+from src.public_export_client import build_en_to_zh_map, get_public_export_client
 
 BROWSE_WF_EXPORT_BASE = "https://browse.wf/warframe-public-export-plus"
 EXPORT_UPGRADES_URL = f"{BROWSE_WF_EXPORT_BASE}/ExportUpgrades.json"
@@ -422,48 +424,11 @@ def _resolve_static_file(filename: str) -> Optional[Path]:
 
 
 def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path: Optional[Path] = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=str(path.parent),
-            prefix=f".{path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as fp:
-            tmp_path = Path(fp.name)
-            json.dump(payload, fp, ensure_ascii=False, separators=(",", ":"))
-            fp.flush()
-            try:
-                os.fsync(fp.fileno())
-            except OSError:
-                pass
-        os.replace(str(tmp_path), str(path))
-        tmp_path = None
-    finally:
-        if tmp_path is not None and tmp_path.exists():
-            try:
-                tmp_path.unlink()
-            except OSError:
-                pass
+    atomic_write_json(path, payload, compact=True)
 
 
 def _http_get_json(url: str, timeout: int = MOD_HTTP_TIMEOUT_SEC) -> Any:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/json",
-            "Accept-Encoding": "gzip",
-            "User-Agent": "RivenLens/3.0",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read()
-        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
-            raw = gzip.decompress(raw)
-        return json.loads(raw.decode("utf-8", errors="replace"))
+    return http_get_json(url, timeout=timeout)
 
 
 # ---------------------------------------------------------------------------
@@ -647,35 +612,6 @@ class ModRecord:
 _TAG_STRIP_RE = re.compile(r"<[^>]+>")
 
 
-def _dict_key_priority(lang_key: str, zh_val: str) -> int:
-    """Rank `/Lotus/Language/...` keys when multiple keys share the same English string."""
-    has_cjk = bool(_CJK_RE.search(zh_val))
-    low_k = str(lang_key or "").strip().lower()
-    if not has_cjk:
-        return 1
-    if any(
-        pref in low_k
-        for pref in (
-            "/lotus/language/enemies/",
-            "/lotus/language/units/",
-            "/lotus/language/bosses/",
-            "/lotus/language/agents/",
-        )
-    ):
-        return 4
-    if any(
-        pref in low_k
-        for pref in (
-            "/lotus/language/items/",
-            "/lotus/language/locations/",
-            "/lotus/language/syndicates/",
-            "/lotus/language/game/",
-        )
-    ):
-        return 3
-    return 2
-
-
 def build_en_to_zh_reverse_dict(
     dict_en: Optional[Dict[str, str]] = None,
     dict_zh: Optional[Dict[str, str]] = None,
@@ -684,73 +620,14 @@ def build_en_to_zh_reverse_dict(
     export_regions: Optional[Dict[str, Any]] = None,
     export_syndicates: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, str]:
-    """Build a case-insensitive English -> Simplified Chinese lookup map from `browse.wf` exports.
-
-    Aligns `dict.en.json` and `dict.zh.json` by identical `/Lotus/Language/...` key, prioritizing
-    entity keys (`/Lotus/Language/Enemies/`, `/Lotus/Language/Items/`, etc.) on collisions, then
-    overlays domain-accurate mappings from `ExportEnemies`, `ExportRegions`, and `ExportSyndicates`.
-    """
-    en_map = dict_en or {}
-    zh_map = dict_zh or {}
-    rev: Dict[str, str] = {}
-    rev_prio: Dict[str, int] = {}
-
-    # 1. Generic dict.en -> dict.zh reverse index with entity-key priority
-    if en_map and zh_map:
-        for k, en_val in en_map.items():
-            zh_val = zh_map.get(k)
-            if not en_val or not zh_val:
-                continue
-            ek = re.sub(r"\s+", " ", _TAG_STRIP_RE.sub("", str(en_val))).strip().lower()
-            zv = re.sub(r"\s+", " ", _TAG_STRIP_RE.sub("", str(zh_val))).strip()
-            if not ek or not zv:
-                continue
-            prio = _dict_key_priority(k, zv)
-            if prio > rev_prio.get(ek, 0):
-                rev[ek] = zv
-                rev_prio[ek] = prio
-
-    # 2. Domain-accurate overlays (Enemies, Regions, Syndicates)
-    def _bind_key(lang_key: Any) -> None:
-        lk = str(lang_key or "").strip()
-        if not lk:
-            return
-        zv = re.sub(r"\s+", " ", _TAG_STRIP_RE.sub("", str(zh_map.get(lk) or ""))).strip()
-        if not zv:
-            return
-        if lk.startswith("/"):
-            rev[lk.lower()] = zv
-        ev = re.sub(r"\s+", " ", _TAG_STRIP_RE.sub("", str(en_map.get(lk) or ""))).strip().lower()
-        if ev:
-            rev[ev] = zv
-
-    if isinstance(export_enemies, dict):
-        for bucket_name in ("avatars", "agents"):
-            bucket = export_enemies.get(bucket_name)
-            if isinstance(bucket, dict):
-                for av in bucket.values():
-                    if isinstance(av, dict):
-                        _bind_key(av.get("name"))
-            elif isinstance(bucket, list):
-                for av in bucket:
-                    if isinstance(av, dict):
-                        _bind_key(av.get("name"))
-
-    if isinstance(export_regions, dict):
-        for reg in export_regions.values():
-            if isinstance(reg, dict):
-                _bind_key(reg.get("name"))
-                _bind_key(reg.get("systemName"))
-
-    if isinstance(export_syndicates, dict):
-        for syn in export_syndicates.values():
-            if isinstance(syn, dict):
-                _bind_key(syn.get("name"))
-                for title in syn.get("titles") or []:
-                    if isinstance(title, dict):
-                        _bind_key(title.get("name"))
-
-    return rev
+    """Delegate English -> Simplified Chinese alignment to `src.public_export_client.build_en_to_zh_map`."""
+    return build_en_to_zh_map(
+        dict_en,
+        dict_zh,
+        export_enemies=export_enemies,
+        export_regions=export_regions,
+        export_syndicates=export_syndicates,
+    )
 
 
 def dedup_rotation_label(text: str) -> str:
@@ -2094,7 +1971,8 @@ class ModDropRepository:
         get_fn = fetcher or _http_get_json
         last_exc: Optional[Exception] = None
 
-        # 1. Primary official export (`browse.wf/warframe-public-export-plus/`)
+        # 1. Primary official export (`browse.wf/warframe-public-export-plus/`) via shared session client
+        export_client = get_public_export_client()
         browse_upgrades: Optional[Dict[str, Any]] = None
         browse_rewards: Optional[Dict[str, Any]] = None
         browse_regions: Optional[Dict[str, Any]] = None
@@ -2103,7 +1981,7 @@ class ModDropRepository:
         browse_dict_en: Optional[Dict[str, str]] = None
         browse_dict_zh: Optional[Dict[str, str]] = None
         try:
-            upg = get_fn(EXPORT_UPGRADES_URL, timeout)
+            upg = export_client.get_table(EXPORT_UPGRADES_URL, timeout=timeout, fetcher=fetcher)
             if isinstance(upg, dict) and upg:
                 browse_upgrades = upg
         except Exception as exc:
@@ -2119,23 +1997,20 @@ class ModDropRepository:
         ):
             if target_name in ("syndicates", "regions", "rewards") and not browse_upgrades:
                 continue
-            try:
-                payload = get_fn(attr_url, timeout)
-                if isinstance(payload, dict):
-                    if target_name == "dict_en":
-                        browse_dict_en = payload
-                    elif target_name == "dict_zh":
-                        browse_dict_zh = payload
-                    elif target_name == "enemies":
-                        browse_enemies = payload
-                    elif target_name == "syndicates":
-                        browse_syndicates = payload
-                    elif target_name == "regions":
-                        browse_regions = payload
-                    elif target_name == "rewards":
-                        browse_rewards = payload
-            except Exception:
-                pass
+            payload = export_client.get_table_safe(attr_url, timeout=timeout, fetcher=fetcher)
+            if isinstance(payload, dict):
+                if target_name == "dict_en":
+                    browse_dict_en = payload
+                elif target_name == "dict_zh":
+                    browse_dict_zh = payload
+                elif target_name == "enemies":
+                    browse_enemies = payload
+                elif target_name == "syndicates":
+                    browse_syndicates = payload
+                elif target_name == "regions":
+                    browse_regions = payload
+                elif target_name == "rewards":
+                    browse_rewards = payload
 
         # 2. Supplementary WFCD `Mods.json` + `modLocations.json` (Vaults / Nightmare / Enemies)
         mods_raw: List[Dict[str, Any]] = []

@@ -11,10 +11,26 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
-import cv2
-import numpy as np
+if TYPE_CHECKING:
+    import cv2
+    import numpy as np
+else:
+    class _LazyModule:
+        def __init__(self, mod_name: str) -> None:
+            self._mod_name = mod_name
+            self._mod: Any = None
+
+        def __getattr__(self, item: str) -> Any:
+            if self._mod is None:
+                import importlib
+
+                self._mod = importlib.import_module(self._mod_name)
+            return getattr(self._mod, item)
+
+    cv2 = _LazyModule("cv2")
+    np = _LazyModule("numpy")
 
 
 @dataclass

@@ -25,10 +25,79 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from src.data_updater import get_data_dir, resolve_data_file
 from src.icon_manager import infer_item_category_key, normalize_wiki_title
+from src.io_utils import atomic_write_json
 from src.settings_manager import load_user_settings, save_user_settings
 
 DEFAULT_WISHLIST_FILENAME = "wishlist.json"
+LEGACY_MARKET_WATCHLIST_FILENAME = "market_watchlist.json"
 WISHLIST_SCHEMA_VERSION = 1
+MAX_MARKET_SEARCH_HISTORY = 10
+VALID_ORDER_DISPLAY_LIMITS: Tuple[int, ...] = (10, 20, 30, 50, 0)  # 0 means "All"
+DEFAULT_ORDER_DISPLAY_LIMIT = 10
+
+
+def normalize_order_display_limit(value: Any) -> int:
+    """Normalize persisted order display limit to one of `VALID_ORDER_DISPLAY_LIMITS`."""
+    try:
+        iv = int(value)
+    except (TypeError, ValueError):
+        return DEFAULT_ORDER_DISPLAY_LIMIT
+    return iv if iv in VALID_ORDER_DISPLAY_LIMITS else DEFAULT_ORDER_DISPLAY_LIMIT
+
+
+@dataclass
+class MarketHistoryEntry:
+    """One recent manual market price lookup history entry."""
+
+    slug: str
+    en_name: str
+    zh_name: str = ""
+    max_rank: Optional[int] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        out: Dict[str, Any] = {
+            "slug": self.slug,
+            "en_name": self.en_name,
+            "zh_name": self.zh_name,
+        }
+        if self.max_rank is not None:
+            out["max_rank"] = int(self.max_rank)
+        return out
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> Optional["MarketHistoryEntry"]:
+        if not isinstance(raw, dict):
+            return None
+        slug = str(raw.get("slug") or "").strip().lower()
+        en_name = str(raw.get("en_name") or "").strip()
+        zh_name = str(raw.get("zh_name") or "").strip()
+        if not slug:
+            return None
+        mr = raw.get("max_rank")
+        mr_val = (
+            int(mr)
+            if isinstance(mr, (int, float)) and not isinstance(mr, bool) and int(mr) > 0
+            else None
+        )
+        return cls(slug=slug, en_name=en_name or slug, zh_name=zh_name, max_rank=mr_val)
+
+
+def evaluate_target_price_hit(
+    item: Any,
+    current_sell_price: Optional[int],
+    current_buy_price: Optional[int] = None,
+) -> bool:
+    """Return True if *item*'s current price meets its configured target alert condition."""
+    t_dir = str(getattr(item, "target_direction", "") or "").strip().lower()
+    t_price = getattr(item, "target_price", None)
+    if not t_dir or t_price is None or int(t_price) <= 0:
+        return False
+    if t_dir == "buy_below":
+        return current_sell_price is not None and int(current_sell_price) <= int(t_price)
+    if t_dir == "sell_above":
+        ref = current_sell_price if current_sell_price is not None else current_buy_price
+        return ref is not None and int(ref) >= int(t_price)
+    return False
 
 WISHLIST_TYPES: Tuple[str, ...] = (
     "prime_set",
@@ -146,32 +215,7 @@ def normalize_element_key(element: str) -> str:
 
 def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
     """Atomically write JSON via sibling temp file + `os.replace`."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path: Optional[Path] = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=str(path.parent),
-            prefix=f".{path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as fp:
-            tmp_path = Path(fp.name)
-            json.dump(payload, fp, ensure_ascii=False, indent=2)
-            fp.flush()
-            try:
-                os.fsync(fp.fileno())
-            except OSError:
-                pass
-        os.replace(str(tmp_path), str(path))
-        tmp_path = None
-    finally:
-        if tmp_path is not None and tmp_path.exists():
-            try:
-                tmp_path.unlink()
-            except OSError:
-                pass
+    atomic_write_json(path, payload, compact=False)
 
 
 def _resolve_static_data_file(filename: str) -> Optional[Path]:
@@ -838,15 +882,23 @@ class WishlistStore(QObject):
         *,
         settings_path: Optional[str | Path] = None,
         prime_prices_path: Optional[Path] = None,
+        legacy_watchlist_path: Optional[str | Path] = None,
         parent: Optional[QObject] = None,
     ) -> None:
         super().__init__(parent)
         self._path = Path(path) if path is not None else (get_data_dir() / DEFAULT_WISHLIST_FILENAME)
+        self._legacy_watchlist_path = (
+            Path(legacy_watchlist_path)
+            if legacy_watchlist_path is not None
+            else (self._path.parent / LEGACY_MARKET_WATCHLIST_FILENAME)
+        )
         self._settings_path = Path(settings_path) if settings_path is not None else None
         self._prime_prices_path = prime_prices_path
         self._lock = threading.RLock()
         self._loaded = False
         self._items: List[WishlistItem] = []
+        self._market_history: List[MarketHistoryEntry] = []
+        self._order_display_limit: int = DEFAULT_ORDER_DISPLAY_LIMIT
         self._legacy_market_migrated = False
 
     @classmethod
@@ -870,31 +922,182 @@ class WishlistStore(QObject):
             return
         self._loaded = True
         self._items = []
+        self._market_history = []
+        self._order_display_limit = DEFAULT_ORDER_DISPLAY_LIMIT
         self._legacy_market_migrated = False
-        if not self._path.is_file():
-            return
+        has_explicit_limit = False
+        if self._path.is_file():
+            try:
+                raw = json.loads(self._path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    self._legacy_market_migrated = bool(raw.get("legacy_market_migrated", False))
+                    if "order_display_limit" in raw:
+                        self._order_display_limit = normalize_order_display_limit(raw.get("order_display_limit"))
+                        has_explicit_limit = True
+                    seen_hist: set[str] = set()
+                    for hrow in raw.get("market_history") or []:
+                        entry = MarketHistoryEntry.from_dict(hrow)
+                        if entry is not None and entry.slug not in seen_hist:
+                            seen_hist.add(entry.slug)
+                            self._market_history.append(entry)
+                    self._market_history = self._market_history[:MAX_MARKET_SEARCH_HISTORY]
+                    seen: set[str] = set()
+                    for row in raw.get("items") or []:
+                        item = WishlistItem.from_dict(row)
+                        if item is not None and item.id not in seen:
+                            seen.add(item.id)
+                            self._items.append(item)
+            except Exception:
+                pass
+        if not self._legacy_market_migrated:
+            self._migrate_legacy_watchlist_file_locked(has_explicit_limit=has_explicit_limit)
+
+    def _migrate_legacy_watchlist_file_locked(self, *, has_explicit_limit: bool = False) -> int:
+        """One-time idempotent migration from legacy `data/market_watchlist.json` into `wishlist.json`."""
+        legacy_path = self._legacy_watchlist_path
+        if not legacy_path or not legacy_path.is_file():
+            return 0
         try:
-            raw = json.loads(self._path.read_text(encoding="utf-8"))
-            if not isinstance(raw, dict):
-                return
-            self._legacy_market_migrated = bool(raw.get("legacy_market_migrated", False))
-            seen: set[str] = set()
-            for row in raw.get("items") or []:
-                item = WishlistItem.from_dict(row)
-                if item is not None and item.id not in seen:
-                    seen.add(item.id)
-                    self._items.append(item)
+            raw = json.loads(legacy_path.read_text(encoding="utf-8"))
         except Exception:
-            pass
+            return 0
+        if not isinstance(raw, dict):
+            return 0
+
+        def _opt_int(val: Any, *, allow_zero: bool = True) -> Optional[int]:
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                iv = int(round(float(val)))
+                if iv > 0 or (allow_zero and iv == 0):
+                    return iv
+            return None
+
+        migrated = 0
+        existing_slugs = {
+            (it.slug or "").strip().lower()
+            for it in self._items
+            if (it.slug or "").strip()
+        }
+        now = time.time()
+        for fav in raw.get("favorites") or []:
+            if not isinstance(fav, dict):
+                continue
+            slug = str(fav.get("slug") or "").strip().lower()
+            if not slug or slug in existing_slugs:
+                # Never overwrite an item that already exists in wishlist.json
+                continue
+            en_name = str(fav.get("en_name") or slug).strip()
+            zh_name = str(fav.get("zh_name") or "").strip()
+            t_dir = str(fav.get("target_direction") or "").strip().lower()
+            t_price = _opt_int(fav.get("target_price"), allow_zero=False)
+            if t_dir not in ("buy_below", "sell_above") or t_price is None:
+                t_dir = "buy_below"
+                t_price = None
+            is_baro_trk, baro_canon = detect_baro_trackable(
+                name_en=en_name,
+                name_zh=zh_name,
+                slug=slug,
+            )
+            item = WishlistItem(
+                id=uuid.uuid4().hex[:12],
+                item_type="market_item",
+                name_en=en_name,
+                name_zh=zh_name,
+                slug=slug,
+                icon_category=infer_item_category_key(en_name=en_name, zh_name=zh_name, slug=slug),
+                wiki_name=normalize_wiki_title(en_name or zh_name),
+                target_price=t_price,
+                target_direction=t_dir,
+                last_sell_price=_opt_int(fav.get("last_sell_price"), allow_zero=False),
+                prev_sell_price=_opt_int(fav.get("prev_sell_price"), allow_zero=False),
+                last_buy_price=_opt_int(fav.get("last_buy_price"), allow_zero=False),
+                max_rank=_opt_int(fav.get("max_rank"), allow_zero=False),
+                rank_filter=_opt_int(fav.get("rank_filter"), allow_zero=True),
+                baro_key=baro_canon if is_baro_trk else "",
+                baro_trackable=is_baro_trk,
+                baro_notify_enabled=True,
+                created_at=now,
+                updated_at=now,
+            )
+            self._items.append(item)
+            existing_slugs.add(slug)
+            migrated += 1
+
+        seen_hist = {h.slug for h in self._market_history}
+        hist_added = 0
+        for hrow in raw.get("history") or []:
+            entry = MarketHistoryEntry.from_dict(hrow)
+            if entry is not None and entry.slug not in seen_hist:
+                seen_hist.add(entry.slug)
+                self._market_history.append(entry)
+                hist_added += 1
+        self._market_history = self._market_history[:MAX_MARKET_SEARCH_HISTORY]
+
+        limit_migrated = False
+        if not has_explicit_limit and "order_display_limit" in raw:
+            self._order_display_limit = normalize_order_display_limit(raw.get("order_display_limit"))
+            limit_migrated = True
+
+        self._legacy_market_migrated = True
+        if migrated > 0 or hist_added > 0 or limit_migrated or self._path.is_file():
+            try:
+                self._save_locked()
+            except Exception:
+                pass
+        return migrated
 
     def _save_locked(self) -> None:
         payload = {
             "schema_version": WISHLIST_SCHEMA_VERSION,
             "updated_at": round(time.time(), 1),
             "legacy_market_migrated": self._legacy_market_migrated,
+            "order_display_limit": self._order_display_limit,
+            "market_history": [h.to_dict() for h in self._market_history],
             "items": [it.to_dict() for it in self._items],
         }
         _atomic_write_json(self._path, payload)
+
+    def get_order_display_limit(self) -> int:
+        with self._lock:
+            self._ensure_loaded_locked()
+            return self._order_display_limit
+
+    def set_order_display_limit(self, limit: int) -> int:
+        norm = normalize_order_display_limit(limit)
+        with self._lock:
+            self._ensure_loaded_locked()
+            if self._order_display_limit != norm:
+                self._order_display_limit = norm
+                self._save_locked()
+            return self._order_display_limit
+
+    def get_history(self) -> List[MarketHistoryEntry]:
+        with self._lock:
+            self._ensure_loaded_locked()
+            return [MarketHistoryEntry(**h.__dict__) for h in self._market_history]
+
+    def add_history(
+        self,
+        slug: str,
+        en_name: str,
+        zh_name: str = "",
+        max_rank: Optional[int] = None,
+    ) -> List[MarketHistoryEntry]:
+        s = str(slug or "").strip().lower()
+        if not s:
+            return self.get_history()
+        entry = MarketHistoryEntry(
+            slug=s,
+            en_name=str(en_name or s).strip(),
+            zh_name=str(zh_name or "").strip(),
+            max_rank=max_rank,
+        )
+        with self._lock:
+            self._ensure_loaded_locked()
+            self._market_history = [h for h in self._market_history if h.slug != s]
+            self._market_history.insert(0, entry)
+            self._market_history = self._market_history[:MAX_MARKET_SEARCH_HISTORY]
+            self._save_locked()
+            return [MarketHistoryEntry(**h.__dict__) for h in self._market_history]
 
     def reload(self) -> None:
         with self._lock:
@@ -1340,66 +1543,6 @@ class WishlistStore(QObject):
             self._ensure_loaded_locked()
             return [it for it in self._items if not it.archived and bool((it.slug or "").strip())]
 
-    def migrate_legacy_market_favorites(self, favorites: Sequence[Any]) -> int:
-        """One-time smooth migration of legacy `market_watchlist.json` favorites into `WishlistStore`."""
-        migrated = 0
-        with self._lock:
-            self._ensure_loaded_locked()
-            if self._legacy_market_migrated:
-                return 0
-            existing_slugs = {
-                (it.slug or "").strip().lower()
-                for it in self._items
-                if (it.slug or "").strip()
-            }
-            now = time.time()
-            for fav in favorites or ():
-                slug = str(getattr(fav, "slug", "") or "").strip().lower()
-                if not slug or slug in existing_slugs:
-                    continue
-                en_name = str(getattr(fav, "en_name", "") or slug).strip()
-                zh_name = str(getattr(fav, "zh_name", "") or "").strip()
-                t_dir = str(getattr(fav, "target_direction", "") or "buy_below").strip().lower()
-                if t_dir not in ("buy_below", "sell_above"):
-                    t_dir = "buy_below"
-                t_price_raw = getattr(fav, "target_price", None)
-                t_price = int(t_price_raw) if isinstance(t_price_raw, int) and t_price_raw > 0 else None
-                is_baro_trk, baro_canon = detect_baro_trackable(
-                    name_en=en_name,
-                    name_zh=zh_name,
-                    slug=slug,
-                )
-                item = WishlistItem(
-                    id=uuid.uuid4().hex[:12],
-                    item_type="market_item",
-                    name_en=en_name,
-                    name_zh=zh_name,
-                    slug=slug,
-                    icon_category=infer_item_category_key(en_name=en_name, zh_name=zh_name, slug=slug),
-                    wiki_name=normalize_wiki_title(en_name or zh_name),
-                    target_price=t_price,
-                    target_direction=t_dir,
-                    last_sell_price=getattr(fav, "last_sell_price", None),
-                    prev_sell_price=getattr(fav, "prev_sell_price", None),
-                    last_buy_price=getattr(fav, "last_buy_price", None),
-                    max_rank=getattr(fav, "max_rank", None),
-                    rank_filter=getattr(fav, "rank_filter", None),
-                    baro_key=baro_canon if is_baro_trk else "",
-                    baro_trackable=is_baro_trk,
-                    baro_notify_enabled=True,
-                    created_at=now,
-                    updated_at=now,
-                )
-                self._items.append(item)
-                existing_slugs.add(slug)
-                migrated += 1
-            self._legacy_market_migrated = True
-            if migrated > 0 or self._path.is_file():
-                self._save_locked()
-        if migrated > 0:
-            self.wishlist_changed.emit()
-        return migrated
-
     def update_market_price(
         self,
         slug: str,
@@ -1508,46 +1651,6 @@ class WishlistStore(QObject):
         if updated is not None:
             self.wishlist_changed.emit()
         return updated
-
-    def sync_from_market_watchlist(self, watchlist_items: Iterable[Any]) -> int:
-        """Import or refresh prices from `MarketWatchlistStore` favorites without duplicating."""
-        changed_count = 0
-        with self._lock:
-            self._ensure_loaded_locked()
-            by_slug = {
-                it.slug.lower(): it
-                for it in self._items
-                if it.item_type == "market_item" and not it.archived and it.slug
-            }
-            for fav in watchlist_items:
-                slug = str(getattr(fav, "slug", "") or "").strip().lower()
-                if not slug:
-                    continue
-                existing = by_slug.get(slug)
-                if existing is not None:
-                    sell_p = getattr(fav, "last_sell_price", None)
-                    buy_p = getattr(fav, "last_buy_price", None)
-                    t_price = getattr(fav, "target_price", None)
-                    t_dir = str(getattr(fav, "target_direction", "") or "buy_below")
-                    dirty = False
-                    if sell_p is not None and existing.last_sell_price != sell_p:
-                        existing.last_sell_price = sell_p
-                        dirty = True
-                    if buy_p is not None and existing.last_buy_price != buy_p:
-                        existing.last_buy_price = buy_p
-                        dirty = True
-                    if t_price is not None and existing.target_price != t_price:
-                        existing.target_price = t_price
-                        existing.target_direction = t_dir if t_dir in ("buy_below", "sell_above") else "buy_below"
-                        dirty = True
-                    if dirty:
-                        existing.updated_at = time.time()
-                        changed_count += 1
-            if changed_count > 0:
-                self._save_locked()
-        if changed_count > 0:
-            self.wishlist_changed.emit()
-        return changed_count
 
     # ------------------------------------------------------------------
     # Cross-Module Matching Helpers (Relic OCR, Baro, Coda/Tenet, Circuit)

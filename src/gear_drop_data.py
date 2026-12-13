@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from src.data_updater import get_data_dir, resolve_data_file
+from src.io_utils import atomic_write_json, http_get_json
+from src.public_export_client import build_en_to_zh_map, get_public_export_client
 from src.mod_drop_data import (
     _MISSION_ZH_LOWER,
     _PLANET_ZH,
@@ -432,48 +434,11 @@ def _norm_key(text: str) -> str:
 
 
 def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path: Optional[Path] = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=str(path.parent),
-            prefix=f".{path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as fp:
-            tmp_path = Path(fp.name)
-            json.dump(payload, fp, ensure_ascii=False, separators=(",", ":"))
-            fp.flush()
-            try:
-                os.fsync(fp.fileno())
-            except OSError:
-                pass
-        os.replace(str(tmp_path), str(path))
-        tmp_path = None
-    finally:
-        if tmp_path is not None and tmp_path.exists():
-            try:
-                tmp_path.unlink()
-            except OSError:
-                pass
+    atomic_write_json(path, payload, compact=True)
 
 
 def _http_get_json(url: str, timeout: int = GEAR_HTTP_TIMEOUT_SEC) -> Any:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/json",
-            "Accept-Encoding": "gzip",
-            "User-Agent": "RivenLens/3.0",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = resp.read()
-        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
-            data = gzip.decompress(data)
-        return json.loads(data.decode("utf-8", errors="replace"))
+    return http_get_json(url, timeout=timeout)
 
 
 # ---------------------------------------------------------------------------
@@ -2137,6 +2102,7 @@ class GearDropRepository:
                     pass
             return None
 
+        export_client = get_public_export_client()
         browse_payloads: Dict[str, Any] = {}
         for url, key in (
             (EXPORT_DICT_EN_URL, "dict_en"),
@@ -2151,12 +2117,9 @@ class GearDropRepository:
             (EXPORT_DOJO_RECIPES_URL, "dojo"),
             (EXPORT_ENEMIES_URL, "enemies"),
         ):
-            try:
-                payload = get_fn(url, timeout)
-                if isinstance(payload, dict):
-                    browse_payloads[key] = payload
-            except Exception:
-                pass
+            payload = export_client.get_table_safe(url, timeout=timeout, fetcher=fetcher)
+            if isinstance(payload, dict):
+                browse_payloads[key] = payload
 
         bp_locations = _fetch_drop_data("blueprintLocations.json")
         mission_rewards = _fetch_drop_data("missionRewards.json")

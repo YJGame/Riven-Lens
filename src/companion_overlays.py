@@ -3077,15 +3077,18 @@ class SnipPricePopupWindow(QWidget):
         lang: str = "zh_CN",
         font_size_px: int = DEFAULT_OVERLAY_FONT_PX,
         theme_colors: Optional[Dict[str, str]] = None,
+        hide_hotkey: str = "ESC",
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self._lang = lang if lang in SUPPORTED_LANGS else "zh_CN"
         self._font_size_px = clamp_overlay_font_size(font_size_px)
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._hide_hotkey: str = self._format_hide_hotkey(hide_hotkey)
         self._last_matches: List[object] = []
         self._last_anchor_rect: Optional[QRect] = None
         self._last_elapsed_ms: float = 0.0
+        self._last_error: Optional[str] = None
         self._is_loading: bool = False
         self._badge_widgets: List[QWidget] = []
         self._loading_spinner: Optional[WorkingSpinnerWidget] = None
@@ -3267,11 +3270,29 @@ class SnipPricePopupWindow(QWidget):
         self.setGeometry(canvas)
         return ar, ar.left() - canvas.left(), ar.top() - canvas.top()
 
+    @staticmethod
+    def _format_hide_hotkey(hide_hotkey: Optional[str]) -> str:
+        raw = str(hide_hotkey or "").strip()
+        return raw.upper() if raw else "ESC"
+
+    @property
+    def hide_hotkey(self) -> str:
+        return self._hide_hotkey
+
+    def set_hide_hotkey(self, hide_hotkey: Optional[str]) -> None:
+        formatted = self._format_hide_hotkey(hide_hotkey)
+        if formatted == self._hide_hotkey:
+            return
+        self._hide_hotkey = formatted
+        self._rerender_visible()
+
     def _rerender_visible(self) -> None:
         if not self.isVisible():
             return
         if self._is_loading:
             self.show_loading(self._last_anchor_rect)
+        elif self._last_error is not None:
+            self.show_error(self._last_error, anchor_rect=self._last_anchor_rect)
         else:
             self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
 
@@ -3291,6 +3312,7 @@ class SnipPricePopupWindow(QWidget):
     def show_loading(self, anchor_rect: Optional[QRect] = None) -> None:
         self._last_anchor_rect = QRect(anchor_rect) if isinstance(anchor_rect, QRect) else None
         self._last_matches = []
+        self._last_error = None
         self._is_loading = True
         self._clear_children()
         is_zh = self._lang in ("zh_CN", "zh_TW")
@@ -3331,6 +3353,7 @@ class SnipPricePopupWindow(QWidget):
         elapsed_ms: float = 0.0,
     ) -> None:
         self._is_loading = False
+        self._last_error = None
         self._last_matches = list(matches)
         if isinstance(anchor_rect, QRect):
             self._last_anchor_rect = QRect(anchor_rect)
@@ -3360,9 +3383,10 @@ class SnipPricePopupWindow(QWidget):
         else:
             self._footer_lbl.setText("")
 
+        hk = self._hide_hotkey
         if not self._last_matches:
             pill = self._make_hint_pill(
-                "🔍 未匹配到 Prime 物品 · 按 ESC 关闭" if is_zh else "🔍 No Prime item matched · Press ESC to close",
+                f"🔍 未匹配到 Prime 物品 · 按 {hk} 关闭" if is_zh else f"🔍 No Prime item matched · Press {hk} to close",
                 is_error=False,
             )
             px = max(4, min(self.width() - pill.width() - 4, ox + (ar.width() - pill.width()) // 2))
@@ -3373,12 +3397,12 @@ class SnipPricePopupWindow(QWidget):
             self._present_topmost()
             return
 
-        # Compact top hint pill reminding user ESC closes this persistent HUD
+        # Compact top hint pill reminding user the configured hide hotkey closes this persistent HUD
         sum_part = f" · {self._footer_lbl.text()}" if self._footer_lbl.text() else ""
         hdr_txt = (
-            f"🔍 仓库查价 ({len(self._last_matches)} 项{sum_part}) · 按 ESC 关闭"
+            f"🔍 仓库查价 ({len(self._last_matches)} 项{sum_part}) · 按 {hk} 关闭"
             if is_zh
-            else f"🔍 Inventory Prices ({len(self._last_matches)}{sum_part}) · ESC to close"
+            else f"🔍 Inventory Prices ({len(self._last_matches)}{sum_part}) · Press {hk} to close"
         )
         hdr_pill = self._make_hint_pill(hdr_txt)
         hx = max(4, min(self.width() - hdr_pill.width() - 4, ox + (ar.width() - hdr_pill.width()) // 2))
@@ -3433,11 +3457,12 @@ class SnipPricePopupWindow(QWidget):
     def show_error(self, message: str, *, anchor_rect: Optional[QRect] = None) -> None:
         self._is_loading = False
         self._last_matches = []
+        self._last_error = str(message)
         if isinstance(anchor_rect, QRect):
             self._last_anchor_rect = QRect(anchor_rect)
         self._clear_children()
         ar, ox, oy = self._setup_canvas_for_anchor(self._last_anchor_rect)
-        pill = self._make_hint_pill(f"⚠ {message} · ESC", is_error=True)
+        pill = self._make_hint_pill(f"⚠ {message} · {self._hide_hotkey}", is_error=True)
         px = max(4, min(self.width() - pill.width() - 4, ox + (ar.width() - pill.width()) // 2))
         py = max(4, min(self.height() - pill.height() - 4, oy + ar.height() + 4))
         pill.move(px, py)

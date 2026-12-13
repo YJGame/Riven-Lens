@@ -35,6 +35,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from src.data_updater import get_data_dir, resolve_data_file
+from src.io_utils import atomic_write_json, http_get_bytes, http_get_json
+from src.public_export_client import get_public_export_client
 from src.icon_manager import infer_item_category_key
 
 # ---------------------------------------------------------------------------
@@ -469,32 +471,7 @@ def _resolve_static_file(filename: str) -> Optional[Path]:
 
 
 def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path: Optional[Path] = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=str(path.parent),
-            prefix=f".{path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as fp:
-            tmp_path = Path(fp.name)
-            json.dump(payload, fp, ensure_ascii=False, separators=(",", ":"))
-            fp.flush()
-            try:
-                os.fsync(fp.fileno())
-            except OSError:
-                pass
-        os.replace(str(tmp_path), str(path))
-        tmp_path = None
-    finally:
-        if tmp_path is not None and tmp_path.exists():
-            try:
-                tmp_path.unlink()
-            except OSError:
-                pass
+    atomic_write_json(path, payload, compact=True)
 
 
 def load_relic_overrides(overrides_path: Optional[Path] = None) -> Dict[str, Any]:
@@ -1076,19 +1053,7 @@ def _load_sol_nodes_index() -> Tuple[Dict[str, Tuple[str, str, str, str, str]], 
 
 
 def _http_get_json(url: str, timeout: int = RELIC_HTTP_TIMEOUT_SEC) -> Any:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/json",
-            "Accept-Encoding": "gzip",
-            "User-Agent": "RivenLens/3.0",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = resp.read()
-        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
-            data = gzip.decompress(data)
-        return json.loads(data.decode("utf-8", errors="replace"))
+    return http_get_json(url, timeout=timeout)
 
 
 def _fetch_de_public_export_relics(timeout: int = RELIC_HTTP_TIMEOUT_SEC) -> Dict[str, Dict[str, Any]]:
@@ -1098,12 +1063,7 @@ def _fetch_de_public_export_relics(timeout: int = RELIC_HTTP_TIMEOUT_SEC) -> Dic
     for all Bronze (Intact) relics, ensuring newly launched Primes & Resurgence relics
     are available on Day 0 even if community mirrors lag.
     """
-    req = urllib.request.Request(
-        DE_PUBLIC_EXPORT_INDEX_URL,
-        headers={"User-Agent": "RivenLens/3.0"},
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw_idx = resp.read()
+    raw_idx = http_get_bytes(DE_PUBLIC_EXPORT_INDEX_URL, timeout=timeout, accept_gzip=False)
     if len(raw_idx) <= 13:
         return {}
     filt = lzma._decode_filter_properties(lzma.FILTER_LZMA1, raw_idx[:5])
@@ -1113,12 +1073,9 @@ def _fetch_de_public_export_relics(timeout: int = RELIC_HTTP_TIMEOUT_SEC) -> Dic
     rel_file = next((ln.strip() for ln in idx_txt.splitlines() if "ExportRelicArcane" in ln), "")
     if not rel_file:
         return {}
-    req2 = urllib.request.Request(
-        DE_PUBLIC_EXPORT_MANIFEST_BASE + rel_file,
-        headers={"User-Agent": "RivenLens/3.0"},
+    txt = http_get_bytes(DE_PUBLIC_EXPORT_MANIFEST_BASE + rel_file, timeout=timeout, accept_gzip=False).decode(
+        "utf-8", errors="replace"
     )
-    with urllib.request.urlopen(req2, timeout=timeout) as resp2:
-        txt = resp2.read().decode("utf-8", errors="replace")
     parsed = json.loads(txt, strict=False)
     items = parsed.get("ExportRelicArcane") if isinstance(parsed, dict) else []
     out: Dict[str, Dict[str, Any]] = {}
@@ -1870,35 +1827,17 @@ class RelicRepository:
 
         if progress_cb:
             progress_cb("Fetching browse.wf ExportRelics & Rewards...")
-        export_relics: Dict[str, Any] = {}
-        export_rewards: Dict[str, Any] = {}
-        export_regions: Dict[str, Any] = {}
-        export_syndicates: Dict[str, Any] = {}
-        try:
-            er_raw = get_fn(EXPORT_RELICS_URL, timeout)
-            if isinstance(er_raw, dict) and er_raw:
-                export_relics = er_raw
-                hit_sources.append("browse.wf")
-        except Exception:
-            pass
-        try:
-            ew_raw = get_fn(EXPORT_REWARDS_URL, timeout)
-            if isinstance(ew_raw, dict):
-                export_rewards = ew_raw
-        except Exception:
-            pass
-        try:
-            erg_raw = get_fn(EXPORT_REGIONS_URL, timeout)
-            if isinstance(erg_raw, dict):
-                export_regions = erg_raw
-        except Exception:
-            pass
-        try:
-            es_raw = get_fn(EXPORT_SYNDICATES_URL, timeout)
-            if isinstance(es_raw, dict):
-                export_syndicates = es_raw
-        except Exception:
-            pass
+        export_client = get_public_export_client()
+        er_raw = export_client.get_table_safe(EXPORT_RELICS_URL, timeout=timeout, fetcher=fetcher)
+        export_relics: Dict[str, Any] = er_raw if isinstance(er_raw, dict) else {}
+        if export_relics:
+            hit_sources.append("browse.wf")
+        ew_raw = export_client.get_table_safe(EXPORT_REWARDS_URL, timeout=timeout, fetcher=fetcher)
+        export_rewards: Dict[str, Any] = ew_raw if isinstance(ew_raw, dict) else {}
+        erg_raw = export_client.get_table_safe(EXPORT_REGIONS_URL, timeout=timeout, fetcher=fetcher)
+        export_regions: Dict[str, Any] = erg_raw if isinstance(erg_raw, dict) else {}
+        es_raw = export_client.get_table_safe(EXPORT_SYNDICATES_URL, timeout=timeout, fetcher=fetcher)
+        export_syndicates: Dict[str, Any] = es_raw if isinstance(es_raw, dict) else {}
 
         if progress_cb:
             progress_cb("Fetching WFCD drop tables...")
