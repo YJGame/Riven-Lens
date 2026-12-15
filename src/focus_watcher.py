@@ -10,6 +10,7 @@ from __future__ import annotations
 import ctypes
 import subprocess
 import sys
+import time
 from typing import Callable, Optional
 
 
@@ -187,6 +188,20 @@ def is_focus_query_supported() -> bool:
     return True
 
 
+def is_warframe_window_present() -> bool:
+    """Read-only check whether a Warframe game window currently exists (zero memory/process inspection)."""
+    if sys.platform == "win32":
+        try:
+            user32 = ctypes.windll.user32
+            user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+            user32.FindWindowW.restype = ctypes.c_void_p
+            if user32.FindWindowW(None, "Warframe"):
+                return True
+        except Exception:
+            pass
+    return is_warframe_game_title(get_foreground_window_title())
+
+
 class SmartFocusWatcher:
     """Stateful controller deciding when overlays should auto-hide / auto-restore by focus."""
 
@@ -196,13 +211,29 @@ class SmartFocusWatcher:
         enabled: bool = True,
         title_provider: Optional[Callable[[], str]] = None,
         support_checker: Optional[Callable[[], bool]] = None,
+        focus_loss_confirm_ticks: int = 1,
     ) -> None:
         self._enabled = bool(enabled)
         self._title_provider = title_provider or get_foreground_window_title
         self._support_checker = support_checker
+        self._focus_loss_confirm_ticks = max(1, int(focus_loss_confirm_ticks))
         self._focus_supported: Optional[bool] = None
         self._hidden_by_focus = False
         self._last_title = ""
+        self._consecutive_focus_losses: int = 0
+        self._consecutive_standby_losses: int = 0
+        self._protected_until_ts: float = 0.0
+
+    def protect_for(self, seconds: float) -> None:
+        """Temporarily guard overlays against transient focus-loss hide/pause (e.g. during Relic popup)."""
+        dur = max(0.0, float(seconds))
+        self._protected_until_ts = max(self._protected_until_ts, time.monotonic() + dur)
+        self._consecutive_focus_losses = 0
+        self._consecutive_standby_losses = 0
+
+    @property
+    def is_protected(self) -> bool:
+        return time.monotonic() < self._protected_until_ts
 
     def _is_supported(self) -> bool:
         if self._title_provider is not get_foreground_window_title:
@@ -252,12 +283,21 @@ class SmartFocusWatcher:
         self._last_title = title
         allowed = is_overlay_allowed_for_title(title)
 
-        if not allowed and not self._hidden_by_focus:
+        if allowed:
+            self._consecutive_focus_losses = 0
+            if self._hidden_by_focus:
+                self._hidden_by_focus = False
+                return "restore"
+            return "noop"
+
+        if self.is_protected:
+            self._consecutive_focus_losses = 0
+            return "noop"
+
+        self._consecutive_focus_losses += 1
+        if not self._hidden_by_focus and self._consecutive_focus_losses >= self._focus_loss_confirm_ticks:
             self._hidden_by_focus = True
             return "hide"
-        if allowed and self._hidden_by_focus:
-            self._hidden_by_focus = False
-            return "restore"
         return "noop"
 
     def evaluate_game_focus_for_standby(
@@ -273,6 +313,7 @@ class SmartFocusWatcher:
         Never triggers false pauses on locked-down compositors where focus cannot be queried.
         """
         if not is_active_mode or drag_unlocked or not self._is_supported():
+            self._consecutive_standby_losses = 0
             return "noop", awaiting_game_focus
 
         title = self._title_provider() or ""
@@ -280,8 +321,17 @@ class SmartFocusWatcher:
         in_game = is_warframe_game_title(title)
 
         if in_game:
+            self._consecutive_standby_losses = 0
             return "noop", False
         if awaiting_game_focus:
             # User just picked a mode from the Control Panel and hasn't returned to Warframe yet
+            self._consecutive_standby_losses = 0
             return "noop", True
+        if self.is_protected:
+            self._consecutive_standby_losses = 0
+            return "noop", False
+        self._consecutive_standby_losses += 1
+        if self._consecutive_standby_losses < self._focus_loss_confirm_ticks:
+            return "noop", False
+        self._consecutive_standby_losses = 0
         return "pause", False

@@ -690,14 +690,14 @@ _ENEMY_UNIT_ZH: Dict[str, str] = {
     "sister": "姐妹",
     "expired": "腐朽者",
     "brachiolyst": "臂使",
-    "clotholyst": "织命使",
-    "raknolyst": "蛛使",
+    "clotholyst": "线轴使",
+    "raknolyst": "蛛行使",
     "alkonost": "神鸟使",
     "soldato": "士兵",
-    "aerofolis": "翼叶使",
-    "aeroglabe": "翼刃使",
-    "aerospira": "翼旋使",
-    "stevidact": "指节艇",
+    "aerofolis": "搬投使（翼叶）",
+    "aeroglabe": "搬投使（翼刃）",
+    "aerospira": "搬投使（翼旋）",
+    "stevidact": "搬投使",
 }
 
 
@@ -1541,8 +1541,35 @@ def fetch_mod_wiki_summary(
 # Builder & Repository Singleton
 # ---------------------------------------------------------------------------
 
+# Curated Tau node + enemy drop guidance (name_en.lower() -> [(location_zh, location_en, chance), ...])
+_TAU_CURATED_MOD_DROPS: Dict[str, List[Tuple[str, str, Optional[float]]]] = {
+    # 蛛行使 -> 长者绣园
+    "sensate barrel": [("Tau · 长者绣园（蛛行使 · 银 / 空战曲翼 Tau）", "Tau - Elder's Garden (Raknolyst)", 0.13)],
+    "sensate shot": [("Tau · 长者绣园（蛛行使 · 银 / 手枪 Tau）", "Tau - Elder's Garden (Raknolyst)", 0.13)],
+    "death sender": [("Tau · 长者绣园（蛛行使 · 金 / 霰弹枪 怜悯之击弱点）", "Tau - Elder's Garden (Raknolyst)", 0.02)],
+    "crack shot": [("Tau · 长者绣园（蛛行使 · 金 / 手枪 冰+弱点）", "Tau - Elder's Garden (Raknolyst)", 0.02)],
+    # 线轴使 -> 休息室
+    "sensate strike": [("Tau · 休息室（线轴使 · 银 / 近战 Tau）", "Tau - Parlor (Clotholyst)", 0.13)],
+    "sensate rounds": [("Tau · 休息室（线轴使 · 银 / 步枪 Tau）", "Tau - Parlor (Clotholyst)", 0.13)],
+    "exploitation": [("Tau · 休息室（线轴使 · 金 / 步枪 怜悯之击弱点）", "Tau - Parlor (Clotholyst)", 0.02)],
+    "final mercy": [("Tau · 休息室（线轴使 · 金 / 手枪 怜悯之击弱点）", "Tau - Parlor (Clotholyst)", 0.02)],
+    "focus fire": [("Tau · 休息室（线轴使 · 金 / 步枪 电+弱点）", "Tau - Parlor (Clotholyst)", 0.02)],
+    # 搬投使 -> 万生巢
+    "sensate edge": [("Tau · 万生巢（搬投使 · 银 / 空战近战 Tau）", "Tau - Brood Nest (Stevidact)", 0.13)],
+    "sensate shell": [("Tau · 万生巢（搬投使 · 银 / 霰弹 Tau）", "Tau - Brood Nest (Stevidact)", 0.13)],
+    "point attraction": [("Tau · 万生巢（搬投使 · 金 / 霰弹枪）", "Tau - Brood Nest (Stevidact)", 0.02)],
+    "overkill": [("Tau · 万生巢（搬投使 · 金 / 霰弹枪 毒+弱点）", "Tau - Brood Nest (Stevidact)", 0.02)],
+    # 三节点通用金卡：感知之爪（同伴爪子 Tau）
+    "sensate claws": [
+        ("Tau · 长者绣园（蛛行使 · 金 / 同伴爪子 Tau）", "Tau - Elder's Garden (Raknolyst)", 0.02),
+        ("Tau · 休息室（线轴使 · 金 / 同伴爪子 Tau）", "Tau - Parlor (Clotholyst)", 0.02),
+        ("Tau · 万生巢（搬投使 · 金 / 同伴爪子 Tau）", "Tau - Brood Nest (Stevidact)", 0.02),
+    ],
+}
+
+
 def _inject_known_fixed_shops(name_en: str, nk: str, baro_keys: Set[str], sources: List[ModDropSource], seen_locs: Set[str]) -> bool:
-    """Attach known fixed vendor sources (Baro, Arbitration Honors, Nightwave Cred Offerings)."""
+    """Attach known fixed vendor sources (Baro, Arbitration Honors, Nightwave Cred Offerings) & curated Tau nodes."""
     low_en = name_en.lower()
     is_baro = (nk in baro_keys) or low_en.startswith("primed ")
     if is_baro and "baro" not in seen_locs:
@@ -1578,6 +1605,21 @@ def _inject_known_fixed_shops(name_en: str, nk: str, baro_keys: Set[str], source
             )
         )
         seen_locs.add("nightwave_cred_shop")
+
+    tau_entries = _TAU_CURATED_MOD_DROPS.get(low_en)
+    if tau_entries:
+        for loc_zh, loc_en, ch_val in tau_entries:
+            loc_key = _norm_key(loc_en)
+            if loc_key not in seen_locs:
+                sources.append(
+                    ModDropSource(
+                        group="special",
+                        location_en=loc_en,
+                        location_zh=loc_zh,
+                        chance=ch_val,
+                    )
+                )
+                seen_locs.add(loc_key)
 
     return is_baro
 
@@ -1843,6 +1885,9 @@ class ModDropRepository:
                             s.location_zh = dedup_rotation_label(re_loc)
                         elif s.location_zh:
                             s.location_zh = dedup_rotation_label(s.location_zh)
+                elif s.group == "enemy" and s.location_en:
+                    if not s.location_zh or s.location_zh == s.location_en:
+                        s.location_zh = _translate_enemy_name(s.location_en, self._en_to_zh)
                 elif s.location_zh:
                     s.location_zh = dedup_rotation_label(s.location_zh)
             seen_locs = {_norm_key(s.location_en or s.location_zh) for s in r.sources}
@@ -1942,6 +1987,26 @@ class ModDropRepository:
                                 s.location_zh = dedup_rotation_label(
                                     _localize_node_string(s.location_en, sol_by_en, self._en_to_zh)
                                 )
+                    tau_entries = _TAU_CURATED_MOD_DROPS.get(r.name_en.lower())
+                    if tau_entries:
+                        seen_tau = {_norm_key(s.location_en or s.location_zh) for s in r.sources}
+                        added_tau = False
+                        for loc_zh, loc_en, ch_val in tau_entries:
+                            lk = _norm_key(loc_en)
+                            if lk not in seen_tau:
+                                r.sources.append(
+                                    ModDropSource(
+                                        group="special",
+                                        location_en=loc_en,
+                                        location_zh=loc_zh,
+                                        chance=ch_val,
+                                    )
+                                )
+                                seen_tau.add(lk)
+                                added_tau = True
+                        if added_tau:
+                            grouped = r.grouped_sources(baro_live=False)
+                            r.sources = [s for g in MOD_GROUP_ORDER for s in grouped[g]]
                     r.sources = _dedup_mod_sources(r.sources)
                 if schema_ver < MOD_DROPS_CACHE_SCHEMA_VERSION:
                     recs = self._enrich_records_with_local_fixed_shops_and_wm(recs)

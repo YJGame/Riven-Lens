@@ -28,12 +28,13 @@ from typing import BinaryIO, Dict, List, Optional, Tuple, Union
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 DEFAULT_POLL_INTERVAL_MS = 100
-IDLE_ROTATION_CHECK_INTERVAL_SEC = 1.5   # Low-frequency path identity / recreation check when idle
+IDLE_ROTATION_CHECK_INTERVAL_SEC = 0.5   # Fast path identity / recreation check when idle
 DEFAULT_CAPTURE_DELAY_MS = 1000   # Wait 1.0s (within 0.8~1.2s) for 4 reward cards to animate in
 DEFAULT_TRIGGER_COOLDOWN_SEC = 12.0
 DEFAULT_POST_SUCCESS_SILENCE_SEC = 20.0  # Stay silent 20s after auto-capture succeeds unless manually triggered
 DEFAULT_WHISPER_DEBOUNCE_SEC = 3.0
 DEFAULT_SQUAD_DEBOUNCE_SEC = 3.0
+DEFAULT_MISSION_PREWARM_DEBOUNCE_SEC = 10.0
 DEFAULT_LOADING_FAILSAFE_MS = 45_000     # Auto-wake if loading end line is ever missed
 MAX_READ_CHUNK_BYTES = 262_144           # 256 KB cap per poll tick
 MAX_IGN_HEAD_PROBE_BYTES = 524_288       # 512 KB head scan for login IGN
@@ -356,6 +357,7 @@ def inspect_ee_log_status(custom_path: Optional[Union[str, Path]] = "") -> EELog
 def is_relic_reward_trigger_line(line: str) -> bool:
     """Return True ONLY when a Warframe `EE.log` line signals the actual Void Relic reward screen.
 
+    Covers solo/squad standard fissures, multi-round endless fissures, and Railjack Void Storms.
     Strictly rejects mission-entry asset preloads (`Resloader ... ProjectionRewardChoice.swf starting`),
     generic SWF creation (`Created /Lotus/Interface/ProjectionRewardChoice.swf` which also fires during
     in-mission endless next-relic selection), countdown finish (`Selection countdown done`), and screen
@@ -383,7 +385,153 @@ def is_relic_reward_trigger_line(line: str) -> bool:
         return True
     if "pause countdown done" in low:
         return True
+    if "projectionrewardchoice" in low and any(
+        kw in low
+        for kw in (
+            "showing rewards",
+            "displaying rewards",
+            "onrewardsreceived",
+        )
+    ):
+        return True
     return False
+
+
+def is_relic_screen_closed_line(line: str) -> bool:
+    """Return True when `EE.log` signals that a Void Relic reward selection round has finished/closed.
+
+    NOTE: `ProjectionsCountdown.lua: Relic timer closed` is intentionally EXCLUDED because Warframe
+    also emits it RIGHT BEFORE `Got rewards` (when closing the squad-sync pre-countdown).
+    """
+    if not line:
+        return False
+    low = line.lower()
+    return any(
+        marker in low
+        for marker in (
+            "relic reward screen shut down",
+            "selection countdown done",
+            "unloading /lotus/interface/projectionrewardchoice.swf",
+            "destroy /lotus/interface/projectionrewardchoice.swf",
+            "destroyed /lotus/interface/projectionrewardchoice.swf",
+        )
+    )
+
+
+_SAFE_ZONE_LEVEL_MARKERS = (
+    "/playership/",
+    "/liset/",
+    "/orbiter/",
+    "/driftercamp/",
+    "/backroom/",
+    "/mallhub/",
+    "/1999hub/",
+    "/hub/",
+    "/relay/",
+    "/clandojo/",
+    "/dojo/",
+    "/ironwake/",
+    "/maroo",
+    "/cetus/",
+    "/solarisunitedhub/",
+    "/necralisk/",
+    "/chrysalith/",
+    "/sanctumanatomica/",
+    "solarmap",
+)
+
+_SAFE_ZONE_UI_MARKERS = (
+    "entered dojo",
+    "solarmaptau.level",
+    "solarmap.level",
+    "created /lotus/interface/radialsolarmaplite.swf",
+    "created /lotus/interface/taustarchartbutton.swf",
+    "mapredux.lua: starchartprogress",
+)
+
+_LEVEL_TRANSITION_RE = re.compile(
+    r"(?:sys\s+\[info\]:\s+(?:client\s+finished\s+)?loading|level\s+loader:\s+loading|"
+    r"starting\s+new\s+background\s+region:|regionmgrimpl::setlevel)\s+"
+    r"(?P<level>/lotus/levels/[^\s,;]+)",
+    re.IGNORECASE,
+)
+
+MAX_ZONE_TAIL_PROBE_BYTES = 262_144  # 256 KB tail scan on startup to restore in_mission accurately
+
+
+def parse_mission_zone_line(line: str) -> Optional[bool]:
+    """Return True when entering a combat mission level, False when in a safe hub/orbiter/starchart, or None.
+
+    Ignores sub-tile `Spot-loading` lines so endless missions stay continuously in `in_mission=True`.
+    """
+    if not line:
+        return None
+    low = line.lower()
+    if "spot-loading" in low or "resloader" in low or "unloading" in low:
+        return None
+    if any(marker in low for marker in _SAFE_ZONE_UI_MARKERS):
+        return False
+    m = _LEVEL_TRANSITION_RE.search(line)
+    if not m:
+        return None
+    level_path = m.group("level").lower()
+    if any(marker in level_path for marker in _SAFE_ZONE_LEVEL_MARKERS):
+        return False
+    return True
+
+
+def probe_initial_mission_zone_from_ee_log(
+    custom_path: Optional[Union[str, Path]] = "",
+    *,
+    max_tail_bytes: int = MAX_ZONE_TAIL_PROBE_BYTES,
+) -> bool:
+    """Scan the tail of `EE.log` (read-only shared) to restore accurate `in_mission` state at startup.
+
+    - Last level/zone transition is Orbiter / Hub / Dojo / Backroom / Star Chart -> `False` (hibernated).
+    - Last level/zone transition is a combat mission -> `True` (mid-mission seamless attach).
+    - Missing `EE.log` or no zone marker in tail -> `False` (never poll blindly in menus/Orbiter).
+    """
+    raw = str(custom_path).strip() if custom_path is not None else ""
+    target = Path(raw) if raw else resolve_default_ee_log_path()
+    try:
+        if not target.is_file():
+            return False
+        with _open_readonly_shared(target) as fh:
+            fh.seek(0, os.SEEK_END)
+            size = int(fh.tell())
+            read_len = min(size, max(4096, int(max_tail_bytes)))
+            if read_len <= 0:
+                return False
+            fh.seek(size - read_len, os.SEEK_SET)
+            chunk = fh.read(read_len)
+    except OSError:
+        return False
+
+    if not chunk:
+        return False
+    last_zone: Optional[bool] = None
+    for ln in chunk.decode("utf-8", errors="replace").splitlines():
+        z = parse_mission_zone_line(ln)
+        if z is not None:
+            last_zone = z
+    return bool(last_zone) if last_zone is not None else False
+
+
+def is_mission_or_fissure_entry_line(line: str) -> bool:
+    """Return True when `EE.log` indicates entering a mission/fissure so OCR can pre-warm silently."""
+    if not line:
+        return False
+    if parse_mission_zone_line(line) is True:
+        return True
+    low = line.lower()
+    return any(
+        marker in low
+        for marker in (
+            "projectionrewardchoice.swf",
+            "voidfissure",
+            "voidstorm",
+        )
+    )
 
 
 def parse_whisper_event(line: str) -> Optional[WhisperEvent]:
@@ -659,42 +807,51 @@ class EELogTailReader:
                 # First time file appears after startup -> start tailing from current EOF
                 return []
 
-        # Fast path: read directly from OS kernel page cache at self._offset (zero os.stat() lag!)
+        # Fast path: verify handle-level EOF first so in-place truncation is caught immediately
+        # even if Warframe already wrote fresh bytes smaller than the old offset, then read directly
+        # from the OS kernel page cache at self._offset (zero Windows NTFS path stat lag!).
         chunk = b""
         read_failed = False
-        try:
-            self._fh.seek(self._offset, os.SEEK_SET)
-            chunk = self._fh.read(MAX_READ_CHUNK_BYTES)
-        except OSError:
-            read_failed = True
-
-        if chunk:
-            return self._decode_chunk_to_lines(chunk)
-
-        if read_failed:
-            self.close()
-            self._initialized = False
-            self._offset = 0
-            self._carry = ""
-            self._decoder.reset()
-            return []
-
-        # Idle path (read returned empty):
-        # 1. Instant handle-level SEEK_END check detects genuine in-place truncation
-        #    directly from the kernel file object without Windows NTFS path stat lag.
         truncated = False
         try:
             end_pos = int(self._fh.seek(0, os.SEEK_END))
             if end_pos < self._offset:
                 truncated = True
+            elif end_pos > self._offset:
+                self._fh.seek(self._offset, os.SEEK_SET)
+                chunk = self._fh.read(MAX_READ_CHUNK_BYTES)
         except OSError:
-            truncated = True
+            read_failed = True
 
-        # 2. Low-frequency path stat check (every ~1.5s) detects log deletion / replacement / new inode.
-        #    CRITICAL: NEVER compare `st.st_size < self._offset` here! On Windows NTFS, directory-entry
-        #    `Path.stat().st_size` lags behind kernel page-cache reads while Warframe holds `EE.log` open;
-        #    comparing stale `st.st_size` against `self._offset` causes false truncation resets that rewind
-        #    to byte 0 and cancel pending relic auto-capture delay timers.
+        if chunk and not truncated:
+            return self._decode_chunk_to_lines(chunk)
+
+        if read_failed:
+            self.close()
+            self._offset = 0
+            self._carry = ""
+            self._decoder.reset()
+            self._last_poll_was_reset = True
+            if not self._open_handle(seek_end=False):
+                self._initialized = False
+                return []
+            try:
+                chunk = self._fh.read(MAX_READ_CHUNK_BYTES)
+            except OSError:
+                self.close()
+                self._initialized = False
+                return []
+            if chunk:
+                return self._decode_chunk_to_lines(chunk)
+            return []
+
+        # Idle path (read returned empty or handle truncated):
+        # Low-frequency path stat check (every ~0.5s) detects log deletion / replacement / new inode
+        # or creation timestamp change (handles Windows NTFS inode reuse after quick delete+create).
+        # CRITICAL: NEVER compare `st.st_size < self._offset` here! On Windows NTFS, directory-entry
+        # `Path.stat().st_size` lags behind kernel page-cache reads while Warframe holds `EE.log` open;
+        # comparing stale `st.st_size` against `self._offset` causes false truncation resets that rewind
+        # to byte 0 and cancel pending relic auto-capture delay timers.
         recreated = False
         now = time.monotonic()
         if not truncated and (now - self._last_rotation_check_ts) >= self._rotation_check_interval_sec:
@@ -738,6 +895,10 @@ class EELogRelicWatcher(QObject):
     squad/dojo notifications, IGN discovery, and background game-state machine."""
 
     relic_screen_triggered = pyqtSignal(str)
+    relic_screen_triggered_detail = pyqtSignal(str, float)  # (reason, hit_perf_counter_ts)
+    relic_screen_closed = pyqtSignal(str)                   # (reason) true reward screen exit
+    mission_activity_detected = pyqtSignal(str)             # (reason) for silent OCR pre-warming
+    mission_zone_changed = pyqtSignal(bool, str)            # (in_mission, reason) True=mission, False=orbiter/hub/dojo
     whisper_received = pyqtSignal(str, str)                # (player_name, raw_line) [backwards compatible]
     whisper_message_received = pyqtSignal(str, str, str)   # (player_name, message_text, raw_line)
     squad_event_received = pyqtSignal(str, str, str)       # (kind, player_name, raw_line)
@@ -769,11 +930,15 @@ class EELogRelicWatcher(QObject):
         self._last_trigger_ts: float = 0.0
         self._silence_until_ts: float = 0.0
         self._pending_reason: str = ""
+        self._pending_hit_ts: float = 0.0
+        self._last_trigger_hit_ts: float = 0.0
+        self._last_mission_prewarm_ts: float = 0.0
         self._recent_whispers: Dict[Tuple[str, str], float] = {}
         self._recent_squad_events: Dict[Tuple[str, str], float] = {}
         self._local_ign: str = ""
         self._detected_ign: str = ""
         self._is_loading: bool = False
+        self._in_mission: bool = False  # Restored from EE.log tail on start; never blindly poll in Orbiter/StarChart
         self._last_restart_emit_ts: float = 0.0
 
         self._poll_timer = QTimer(self)
@@ -811,6 +976,20 @@ class EELogRelicWatcher(QObject):
         return self._is_loading
 
     @property
+    def in_mission(self) -> bool:
+        """True when in a combat mission (or unknown fail-open); False in Orbiter/Hub/Dojo/Backroom."""
+        return self._in_mission
+
+    def release_round_silence(self, *, grace_sec: float = 0.5) -> None:
+        """Shorten residual post-success silence & cooldown when a Relic reward round finishes."""
+        now = time.monotonic()
+        g = max(0.0, float(grace_sec))
+        if self._silence_until_ts > now + g:
+            self._silence_until_ts = now + g
+        if self._last_trigger_ts > 0.0 and (now - self._last_trigger_ts) < self._cooldown_sec:
+            self._last_trigger_ts = max(0.0, now - self._cooldown_sec + g)
+
+    @property
     def detected_ign(self) -> str:
         return self._detected_ign
 
@@ -838,6 +1017,16 @@ class EELogRelicWatcher(QObject):
     @property
     def silence_remaining_sec(self) -> float:
         return max(0.0, self._silence_until_ts - time.monotonic())
+
+    @property
+    def last_trigger_hit_ts(self) -> float:
+        """High-resolution `time.perf_counter()` timestamp when `EE.log` matched the latest relic trigger."""
+        return self._last_trigger_hit_ts
+
+    def clear_trigger_cooldown(self) -> None:
+        """Clear cooldown & silence after a failed/empty capture so subsequent triggers are never locked out."""
+        self._last_trigger_ts = 0.0
+        self._silence_until_ts = 0.0
 
     def set_local_ign(self, ign: str) -> None:
         self._local_ign = _PLATFORM_GLYPH_RE.sub("", str(ign or "")).strip()
@@ -868,6 +1057,7 @@ class EELogRelicWatcher(QObject):
         self._last_trigger_ts = 0.0
         self._recent_whispers.clear()
         self._recent_squad_events.clear()
+        self._in_mission = False
         self._set_loading_state(False, reason=f"{reason}:reset")
 
     def _set_loading_state(self, loading: bool, *, reason: str = "") -> None:
@@ -903,6 +1093,7 @@ class EELogRelicWatcher(QObject):
     def _sync_poll_timer(self, *, was_active: bool) -> None:
         now_active = self.is_polling_active
         if now_active and not was_active:
+            self._in_mission = probe_initial_mission_zone_from_ee_log(self._reader.path)
             self._reader.reset_to_end()
             self._poll_timer.start()
         elif not now_active:
@@ -1006,7 +1197,7 @@ class EELogRelicWatcher(QObject):
         if not lines:
             return
 
-        # 0b. Background state machine: IGN discovery & Loading screen auto-hibernation
+        # 0b. Background state machine: IGN discovery, Loading screen auto-hibernation, & OCR pre-warm
         for ln in lines:
             ign = parse_ign_line(ln)
             if ign and ign != self._detected_ign:
@@ -1018,6 +1209,22 @@ class EELogRelicWatcher(QObject):
             load_state = parse_loading_state_line(ln)
             if load_state is not None:
                 self._set_loading_state(load_state, reason=ln.strip()[:140])
+
+            zone_state = parse_mission_zone_line(ln)
+            if zone_state is not None and zone_state != self._in_mission:
+                self._in_mission = zone_state
+                self.mission_zone_changed.emit(zone_state, ln.strip()[:140])
+
+            if (
+                self._enabled
+                and is_mission_or_fissure_entry_line(ln)
+                and (
+                    self._last_mission_prewarm_ts == 0.0
+                    or (now - self._last_mission_prewarm_ts) >= DEFAULT_MISSION_PREWARM_DEBOUNCE_SEC
+                )
+            ):
+                self._last_mission_prewarm_ts = now
+                self.mission_activity_detected.emit(ln.strip()[:140])
 
         # 1. Whisper notifications (never blocked by Relic auto-capture silence!)
         if self._whisper_enabled:
@@ -1057,15 +1264,33 @@ class EELogRelicWatcher(QObject):
         # 2. Void Relic reward choice auto-trigger
         if not self._enabled:
             return
+        # Scan the batch in chronological order to handle buffered/delayed flushes safely:
+        #   - If a round's reward screen closed AFTER `Got rewards` in the SAME batch, that
+        #     trigger is already expired/stale and MUST be discarded.
+        #   - If a previous round closed before a new `Got rewards` (or alone), release residual
+        #     silence/cooldown and emit `relic_screen_closed` so endless rounds never lock out.
+        last_trigger_idx = -1
+        last_trigger_line = ""
+        last_close_idx = -1
+        last_close_line = ""
+        for idx, ln in enumerate(lines):
+            if is_relic_reward_trigger_line(ln):
+                last_trigger_idx = idx
+                last_trigger_line = ln.strip()
+            if is_relic_screen_closed_line(ln):
+                last_close_idx = idx
+                last_close_line = ln.strip()
+
+        if last_close_idx >= 0:
+            self.release_round_silence(grace_sec=1.0)
+            self.relic_screen_closed.emit(last_close_line[:160])
+
+        # Stale flush guard: trigger line followed by screen-closed line in the same flush batch
+        if last_trigger_idx < 0 or (last_close_idx > last_trigger_idx):
+            return
+
         # Drain & discard log lines during post-success silence so stale lines never fire retroactively
         if now < self._silence_until_ts:
-            return
-        matched_line = ""
-        for ln in lines:
-            if is_relic_reward_trigger_line(ln):
-                matched_line = ln.strip()
-                break
-        if not matched_line:
             return
 
         if self._delay_timer.isActive():
@@ -1074,13 +1299,21 @@ class EELogRelicWatcher(QObject):
             return
 
         self._last_trigger_ts = now
-        self._pending_reason = matched_line[:160]
-        self._delay_timer.start()
+        self._pending_reason = last_trigger_line[:160]
+        self._pending_hit_ts = time.perf_counter()
+        self._last_trigger_hit_ts = self._pending_hit_ts
+        if self._delay_timer.interval() <= 0:
+            self._on_delay_elapsed()
+        else:
+            self._delay_timer.start()
 
     def _on_delay_elapsed(self) -> None:
         if not self._enabled or time.monotonic() < self._silence_until_ts:
             self._pending_reason = ""
             return
         reason = self._pending_reason or "EE.log"
+        hit_ts = self._pending_hit_ts or time.perf_counter()
         self._pending_reason = ""
+        self._pending_hit_ts = 0.0
         self.relic_screen_triggered.emit(reason)
+        self.relic_screen_triggered_detail.emit(reason, hit_ts)

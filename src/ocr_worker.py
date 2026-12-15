@@ -567,6 +567,577 @@ class ManualCaptureWorker(QThread):
             self.failed.emit(self.req_id, str(exc))
 
 
+DEFAULT_RELIC_BURST_SCHEDULE_SEC: Tuple[float, ...] = (0.3, 0.7, 1.2, 1.8, 2.5)
+
+
+class OCRWarmupWorker(QThread):
+    """Lightweight background thread that silently pre-warms cv2/numpy/RapidOCR on mission entry."""
+
+    warmup_finished = pyqtSignal(bool, float, str)  # (ok, elapsed_ms, reason_or_error)
+
+    def __init__(
+        self,
+        capturer_factory: Callable[[], ScreenCapturer],
+        ocr_factory: Callable[[], RivenOCREngine],
+        *,
+        reason: str = "",
+        logger: Optional[Callable[[str], None]] = None,
+    ) -> None:
+        super().__init__()
+        self._capturer_factory = capturer_factory
+        self._ocr_factory = ocr_factory
+        self._reason = reason
+        self._log = logger or (lambda _msg: None)
+
+    def run(self) -> None:
+        t0 = time.perf_counter()
+        try:
+            self._capturer_factory()
+            ocr = self._ocr_factory()
+            if hasattr(ocr, "warmup"):
+                ocr.warmup()
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            self._log(
+                f"OCR silent warmup ready in {elapsed_ms:.0f}ms (reason={self._reason or 'mission'})"
+            )
+            self.warmup_finished.emit(True, elapsed_ms, self._reason)
+        except Exception as exc:
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            self._log(f"OCR silent warmup failed ({elapsed_ms:.0f}ms): {exc!r}")
+            self.warmup_finished.emit(False, elapsed_ms, str(exc))
+
+
+class RelicAdaptiveCaptureWorker(QThread):
+    """Adaptive short-window multi-frame capture & OCR worker for `EE.log` auto Relic recognition.
+
+    Handles Warframe's ~0.5–1.0s Void Fissure reward fade-in animation without missing triggers:
+      - Captures along `retry_schedule_sec` (default `0.3s -> 0.7s -> 1.2s -> 1.8s -> 2.5s` from EE.log hit).
+      - Emits immediately as soon as any valid Prime part is recognized so the overlay pops up fast.
+      - If initial recognition only caught 1–2 parts mid-fade, continues within the short window and
+        emits an in-place refresh when more parts (e.g. 3–4) appear; stops immediately at 4 parts.
+      - Logs precise timing breakdown: EE.log hit -> capture start -> OCR done -> match count.
+    """
+
+    ocr_started = pyqtSignal(int, str)                       # req_id, work_mode
+    relic_ready = pyqtSignal(int, object, float, bool)       # req_id, matches, elapsed_ms, is_final
+    failed = pyqtSignal(int, str)
+
+    def __init__(
+        self,
+        req_id: int,
+        capturer: Optional[ScreenCapturer],
+        roi_manager: ROIManager,
+        ocr: Optional[RivenOCREngine],
+        prime_prices: Optional[PrimePriceStore] = None,
+        *,
+        capturer_factory: Optional[Callable[[], ScreenCapturer]] = None,
+        ocr_factory: Optional[Callable[[], RivenOCREngine]] = None,
+        fallback_to_raw: bool = True,
+        trigger_hit_ts: Optional[float] = None,
+        retry_schedule_sec: Sequence[float] = DEFAULT_RELIC_BURST_SCHEDULE_SEC,
+        source_tag: str = "ee_log",
+        initial_best_count: int = 0,
+        logger: Optional[Callable[[str], None]] = None,
+    ) -> None:
+        super().__init__()
+        self.req_id = int(req_id)
+        self._capturer = capturer
+        self._capturer_factory = capturer_factory
+        self.roi_manager = roi_manager
+        self._ocr = ocr
+        self._ocr_factory = ocr_factory
+        self.prime_prices = prime_prices
+        self.fallback_to_raw = bool(fallback_to_raw)
+        self.trigger_hit_ts = float(trigger_hit_ts) if trigger_hit_ts else time.perf_counter()
+        self.retry_schedule_sec: Tuple[float, ...] = tuple(
+            sorted(max(0.0, float(x)) for x in (retry_schedule_sec or DEFAULT_RELIC_BURST_SCHEDULE_SEC))
+        ) or DEFAULT_RELIC_BURST_SCHEDULE_SEC
+        self.source_tag = str(source_tag or "ee_log")
+        self._initial_best_count = max(0, int(initial_best_count))
+        self._log = logger or (lambda _msg: None)
+        self._stop_event = threading.Event()
+        self.captured_anchor_signature: Optional[np.ndarray] = None
+        self.captured_anchor_ratios: Optional[Tuple[float, float, float, float]] = None
+        self.attempt_count: int = 0
+        self.last_match_count: int = 0
+
+    def stop_capturing(self) -> None:
+        self._stop_event.set()
+
+    def _resolve_capturer(self) -> ScreenCapturer:
+        if self._capturer is None and self._capturer_factory is not None:
+            self._capturer = self._capturer_factory()
+        if self._capturer is None:
+            raise RuntimeError("ScreenCapturer 未初始化")
+        return self._capturer
+
+    def _resolve_ocr(self) -> RivenOCREngine:
+        if self._ocr is None and self._ocr_factory is not None:
+            self._ocr = self._ocr_factory()
+        if self._ocr is None:
+            raise RuntimeError("RivenOCREngine 未初始化")
+        return self._ocr
+
+    def _match_relic_frame(self, img: np.ndarray, ocr: RivenOCREngine) -> List[object]:
+        ocr_res = ocr.recognize(img, fallback_to_raw=self.fallback_to_raw)
+        if self.prime_prices is not None:
+            if ocr_res.boxes:
+                raw = list(
+                    self.prime_prices.match_ocr_boxes(
+                        ocr_res.boxes,
+                        image_width=ocr_res.image_width or int(img.shape[1]),
+                    )
+                )
+            else:
+                raw = list(self.prime_prices.match_ocr_lines(ocr_res.lines))
+            return [m for m in raw if is_valid_visual_relic_match(m)]
+        return [ln.strip() for ln in ocr_res.lines if ln and len(ln.strip()) >= 2]
+
+    def run(self) -> None:
+        t0 = time.perf_counter()
+        hit_ts = self.trigger_hit_ts
+        best_matches: List[object] = []
+        best_count = self._initial_best_count
+        stable_non_improving = 0
+        emitted_ocr_started = self._initial_best_count > 0
+        last_error: Optional[Exception] = None
+        total_attempts = len(self.retry_schedule_sec)
+
+        try:
+            capturer = self._resolve_capturer()
+            ocr = self._resolve_ocr()
+
+            for idx, target_offset_sec in enumerate(self.retry_schedule_sec, start=1):
+                if self._stop_event.is_set():
+                    return
+                wait_sec = (hit_ts + target_offset_sec) - time.perf_counter()
+                if wait_sec > 0.0:
+                    if self._stop_event.wait(timeout=wait_sec):
+                        return
+
+                self.attempt_count = idx
+                capture_ts = time.perf_counter()
+                try:
+                    crops, meta = capturer.capture_mode_regions(
+                        MODE_RELIC_REWARDS, roi_manager=self.roi_manager
+                    )
+                    img = crops.get("relic_rewards")
+                    if img is None:
+                        raise RuntimeError("开核桃奖励区域截图为空")
+                    sig = extract_crops_change_signature(crops)
+                    ratios_map = meta.get("region_ratios") if isinstance(meta, dict) else None
+                    ratios = (
+                        ratios_map.get(MODE_RELIC_REWARDS)
+                        if isinstance(ratios_map, dict)
+                        else None
+                    )
+                except Exception as exc:
+                    last_error = exc
+                    self._log(
+                        f"[RelicTiming] source={self.source_tag} | attempt={idx}/{total_attempts} | "
+                        f"hit->cap={(capture_ts - hit_ts) * 1000.0:.0f}ms | capture_err={exc!r}"
+                    )
+                    continue
+
+                if not emitted_ocr_started:
+                    if ratios is not None:
+                        self.captured_anchor_ratios = ratios
+                    emitted_ocr_started = True
+                    self.ocr_started.emit(self.req_id, MODE_RELIC_REWARDS)
+
+                try:
+                    matches = self._match_relic_frame(img, ocr)
+                except Exception as exc:
+                    last_error = exc
+                    self._log(
+                        f"[RelicTiming] source={self.source_tag} | attempt={idx}/{total_attempts} | "
+                        f"hit->cap={(capture_ts - hit_ts) * 1000.0:.0f}ms | ocr_err={exc!r}"
+                    )
+                    continue
+
+                ocr_done_ts = time.perf_counter()
+                match_count = len(matches)
+                self.last_match_count = match_count
+                self._log(
+                    f"[RelicTiming] source={self.source_tag} | attempt={idx}/{total_attempts} | "
+                    f"hit->cap={(capture_ts - hit_ts) * 1000.0:.0f}ms | "
+                    f"cap->ocr={(ocr_done_ts - capture_ts) * 1000.0:.0f}ms | "
+                    f"total={(ocr_done_ts - hit_ts) * 1000.0:.0f}ms | matches={match_count}"
+                )
+
+                if self._stop_event.is_set():
+                    return
+
+                elapsed_ms = (ocr_done_ts - t0) * 1000.0
+                if match_count > best_count:
+                    best_matches = matches
+                    best_count = match_count
+                    stable_non_improving = 0
+                    self.captured_anchor_signature = sig
+                    if ratios is not None:
+                        self.captured_anchor_ratios = ratios
+                    is_final = (best_count >= 4) or (idx == total_attempts)
+                    self.relic_ready.emit(self.req_id, list(best_matches), elapsed_ms, is_final)
+                    if is_final:
+                        return
+                elif best_count > 0:
+                    stable_non_improving += 1
+                    # Solo / 2-player / 3-player squads may legitimately have < 4 rewards;
+                    # once count stabilizes across 2 consecutive frames past 1.0s, stop early.
+                    if stable_non_improving >= 2 and (ocr_done_ts - hit_ts) >= 1.0:
+                        self.relic_ready.emit(self.req_id, list(best_matches), elapsed_ms, True)
+                        return
+
+            if self._stop_event.is_set():
+                return
+
+            total_ms = (time.perf_counter() - t0) * 1000.0
+            if best_count > 0:
+                self.relic_ready.emit(self.req_id, list(best_matches), total_ms, True)
+            elif last_error is not None:
+                self.failed.emit(self.req_id, str(last_error))
+            else:
+                self.relic_ready.emit(self.req_id, [], total_ms, True)
+        except Exception as exc:
+            self.failed.emit(self.req_id, str(exc))
+
+
+_NON_RELIC_SCREEN_KEYWORDS: Tuple[str, ...] = (
+    "虚空裂缝",
+    "钢铁精华",
+    "遗物内含",
+    "午夜电波",
+    "全能 裂缝",
+    "全能裂缝",
+    "星图",
+    "导航",
+    "军械库",
+    "铸造厂",
+    "佩里塔",
+    "娜塔喀萨",
+    "退出",
+    "void fissure",
+    "steel essence",
+    "nightwave",
+    "navigation",
+    "star chart",
+    "starchart",
+    "omnia fissure",
+    "arsenal",
+    "foundry",
+    "perita",
+)
+
+_RELIC_REWARD_NAME_MARKERS: Tuple[str, ...] = (
+    "prime",
+    "蓝图",
+    "blueprint",
+    "forma",
+)
+
+
+def has_non_relic_screen_keywords(lines: Sequence[str]) -> bool:
+    """Return True if OCR text contains obvious Star Chart / Orbiter / menu keywords."""
+    if not lines:
+        return False
+    joined = " ".join(str(x or "") for x in lines).lower()
+    if not joined.strip():
+        return False
+    return any(kw in joined for kw in _NON_RELIC_SCREEN_KEYWORDS)
+
+
+def is_valid_visual_relic_match(match: object) -> bool:
+    """Strict validity gate for visual Relic probes: rejects `- | -` empty shells & low-confidence UI noise."""
+    if match is None:
+        return False
+    if bool(getattr(match, "is_forma", False)):
+        return True
+    if not bool(getattr(match, "is_matched", False)):
+        return False
+    plat = getattr(match, "plat_price", None)
+    ducats = int(getattr(match, "ducats", 0) or 0)
+    has_value = (plat is not None and float(plat) > 0.0) or (ducats > 0)
+    if not has_value:
+        return False
+    score = float(getattr(match, "match_score", 1.0) or 0.0)
+    if score < 0.72:
+        return False
+    name_zh = str(getattr(match, "matched_zh", "") or "").strip()
+    name_en = str(getattr(match, "matched_en", "") or "").strip()
+    combined_name = f"{name_zh} {name_en}".strip().lower()
+    if not combined_name:
+        return False
+    return any(tok in combined_name for tok in _RELIC_REWARD_NAME_MARKERS)
+
+
+class RelicVisualGate:
+    """Three-stage zero-OCR pixel funnel deciding when to run a single visual Relic OCR probe.
+
+    Stage 1 (Motion skip): computes MAD between consecutive `160x40` grayscale ROI thumbnails;
+      fast combat movement skips immediately (0 OCR). Requires `stable_confirm_frames` (default 2)
+      consecutive stable frames (with generous tolerance for reward-screen particle glow).
+    Stage 2 (Contrast & edge density): skips pure black loading screens or flat bright flashes.
+    Stage 3 (Static fingerprint suppression): remembers the thumbnail of the last non-relic static
+      screen (e.g. pause menu) so it is probed AT MOST ONCE until the screen visibly changes.
+    """
+
+    THUMB_W = 160
+    THUMB_H = 40
+
+    def __init__(
+        self,
+        *,
+        motion_mad_threshold: float = 5.5,
+        min_frame_corr: float = 0.94,
+        stable_confirm_frames: int = 2,
+        min_std: float = 12.0,
+        min_edge: float = 3.2,
+        suppressed_mad_threshold: float = 4.5,
+    ) -> None:
+        self.motion_mad_threshold = float(motion_mad_threshold)
+        self.min_frame_corr = float(min_frame_corr)
+        self.stable_confirm_frames = max(1, int(stable_confirm_frames))
+        self.min_std = float(min_std)
+        self.min_edge = float(min_edge)
+        self.suppressed_mad_threshold = float(suppressed_mad_threshold)
+        self._prev_thumb: Optional[np.ndarray] = None
+        self._stable_count: int = 0
+        self._suppressed_thumb: Optional[np.ndarray] = None
+        self.last_mad: float = 0.0
+        self.last_corr: float = 0.0
+        self.last_std: float = 0.0
+        self.last_edge: float = 0.0
+
+    @classmethod
+    def make_thumb(cls, bgr_img: np.ndarray) -> np.ndarray:
+        """Downsample any BGR/gray ROI crop to a tiny `(40, 160)` float32 grayscale thumbnail."""
+        import numpy as _np
+
+        arr = _np.asarray(bgr_img)
+        if arr.ndim == 3 and arr.shape[2] >= 3:
+            # Fast integer-weighted luma approximation (BGR -> gray) without requiring cv2
+            gray = (
+                0.114 * arr[:, :, 0].astype(_np.float32)
+                + 0.587 * arr[:, :, 1].astype(_np.float32)
+                + 0.299 * arr[:, :, 2].astype(_np.float32)
+            )
+        else:
+            gray = arr.astype(_np.float32)
+        h, w = gray.shape[:2]
+        if h <= 0 or w <= 0:
+            return _np.zeros((cls.THUMB_H, cls.THUMB_W), dtype=_np.float32)
+        y_idx = _np.linspace(0, h - 1, cls.THUMB_H).astype(_np.intp)
+        x_idx = _np.linspace(0, w - 1, cls.THUMB_W).astype(_np.intp)
+        return gray[_np.ix_(y_idx, x_idx)]
+
+    def reset(self) -> None:
+        self._prev_thumb = None
+        self._stable_count = 0
+        self._suppressed_thumb = None
+
+    def reset_motion_only(self) -> None:
+        self._prev_thumb = None
+        self._stable_count = 0
+
+    def mark_suppressed(self, thumb: np.ndarray) -> None:
+        """Remember a static non-relic screen thumbnail so we never re-OCR it until it changes."""
+        self._suppressed_thumb = thumb.copy()
+
+    def evaluate(self, thumb: np.ndarray) -> str:
+        """Return `'probe'` when OCR should run, or skip reason (`'init'`/`'motion'`/`'low_contrast'`/`'suppressed'`)."""
+        import numpy as _np
+
+        if self._prev_thumb is None or self._prev_thumb.shape != thumb.shape:
+            self._prev_thumb = thumb.copy()
+            self._stable_count = 1
+            self.last_mad = 255.0
+            if self.stable_confirm_frames > 1:
+                return "init"
+        else:
+            prev = self._prev_thumb
+            mad = float(_np.mean(_np.abs(thumb - prev)))
+            self.last_mad = mad
+            # Normalized Pearson correlation between consecutive frames
+            a0 = thumb - float(_np.mean(thumb))
+            b0 = prev - float(_np.mean(prev))
+            denom = float(_np.sqrt(_np.sum(a0 * a0) * _np.sum(b0 * b0)))
+            corr = float(_np.sum(a0 * b0) / denom) if denom > 1e-6 else (1.0 if mad < 1e-3 else 0.0)
+            self.last_corr = corr
+            self._prev_thumb = thumb.copy()
+            if mad > self.motion_mad_threshold or corr < self.min_frame_corr:
+                # Current frame is frame #1 of the new visual state; if the next frame matches it,
+                # we have 2 consecutive stable frames without waiting an extra 0.8s tick.
+                self._stable_count = 1
+                return "motion"
+            self._stable_count += 1
+            if self._stable_count < self.stable_confirm_frames:
+                return "motion"
+
+        std_val = float(_np.std(thumb))
+        edge_val = float(_np.mean(_np.abs(thumb[:, 1:] - thumb[:, :-1])))
+        self.last_std = std_val
+        self.last_edge = edge_val
+        if std_val < self.min_std or edge_val < self.min_edge:
+            return "low_contrast"
+
+        if self._suppressed_thumb is not None and self._suppressed_thumb.shape == thumb.shape:
+            sup_mad = float(_np.mean(_np.abs(thumb - self._suppressed_thumb)))
+            if sup_mad < self.suppressed_mad_threshold:
+                return "suppressed"
+            # Screen visibly changed since last suppressed frame -> clear fingerprint
+            self._suppressed_thumb = None
+
+        return "probe"
+
+
+class RelicVisualWatcher(QThread):
+    """Ultra-lightweight 0.8s visual trigger thread bypassing Warframe's `EE.log` stdio flush lag.
+
+    Captures only the Relic ROI crop every 0.8s while in-mission & Warframe-focused, gates via
+    `RelicVisualGate` (0 OCR during combat, max 1 probe on static pause menus), and immediately
+    emits `relic_detected` as soon as >= 1 valid Prime/Forma reward is recognized.
+    """
+
+    relic_detected = pyqtSignal(object, object, object, float)  # (matches, anchor_sig, anchor_ratios, elapsed_ms)
+
+    def __init__(
+        self,
+        *,
+        capturer_factory: Callable[[], ScreenCapturer],
+        roi_manager: ROIManager,
+        ocr_factory: Callable[[], RivenOCREngine],
+        prime_prices: Optional[PrimePriceStore] = None,
+        can_poll_fn: Optional[Callable[[], bool]] = None,
+        interval_sec: float = 0.8,
+        fallback_to_raw: bool = True,
+        gate: Optional[RelicVisualGate] = None,
+        logger: Optional[Callable[[str], None]] = None,
+    ) -> None:
+        super().__init__()
+        self._capturer_factory = capturer_factory
+        self._roi_manager = roi_manager
+        self._ocr_factory = ocr_factory
+        self._prime_prices = prime_prices
+        self._can_poll_fn = can_poll_fn or (lambda: True)
+        self._interval_sec = max(0.1, float(interval_sec))
+        self._fallback_to_raw = bool(fallback_to_raw)
+        self._gate = gate or RelicVisualGate()
+        self._log = logger or (lambda _msg: None)
+        self._stop_event = threading.Event()
+        self._pause_until_ts: float = 0.0
+        self.probe_count: int = 0
+
+    def stop_watching(self) -> None:
+        self._stop_event.set()
+
+    def pause_for(self, seconds: float) -> None:
+        self._pause_until_ts = max(self._pause_until_ts, time.monotonic() + max(0.0, float(seconds)))
+        self._gate.reset()
+
+    def reset_gate(self) -> None:
+        self._gate.reset()
+
+    def _match_frame(self, img: np.ndarray, ocr: RivenOCREngine) -> List[object]:
+        ocr_res = ocr.recognize(img, fallback_to_raw=self._fallback_to_raw)
+        all_texts: List[str] = list(ocr_res.lines or [])
+        if ocr_res.boxes:
+            all_texts.extend(str(getattr(b, "text", "") or "") for b in ocr_res.boxes)
+        if has_non_relic_screen_keywords(all_texts):
+            return []
+        if self._prime_prices is not None:
+            if ocr_res.boxes:
+                raw = list(
+                    self._prime_prices.match_ocr_boxes(
+                        ocr_res.boxes,
+                        image_width=ocr_res.image_width or int(img.shape[1]),
+                    )
+                )
+            else:
+                raw = list(self._prime_prices.match_ocr_lines(ocr_res.lines))
+            return [m for m in raw if is_valid_visual_relic_match(m)]
+        return [
+            ln.strip()
+            for ln in ocr_res.lines
+            if ln
+            and len(ln.strip()) >= 4
+            and any(tok in ln.lower() for tok in _RELIC_REWARD_NAME_MARKERS)
+        ]
+
+    def step_once(self) -> Optional[List[object]]:
+        """Execute one lightweight poll cycle (exposed for deterministic unit tests)."""
+        if self._stop_event.is_set():
+            return None
+        if time.monotonic() < self._pause_until_ts:
+            self._gate.reset_motion_only()
+            return None
+        if not self._can_poll_fn():
+            self._gate.reset_motion_only()
+            return None
+
+        t0 = time.perf_counter()
+        try:
+            capturer = self._capturer_factory()
+            crops, meta = capturer.capture_mode_regions(
+                MODE_RELIC_REWARDS, roi_manager=self._roi_manager
+            )
+            img = crops.get("relic_rewards")
+            if img is None:
+                return None
+        except Exception as exc:
+            self._log(f"RelicVisualWatcher capture error (ignored): {exc}")
+            return None
+
+        thumb = self._gate.make_thumb(img)
+        decision = self._gate.evaluate(thumb)
+        if decision != "probe":
+            return None
+
+        self.probe_count += 1
+        cap_done_ts = time.perf_counter()
+        try:
+            ocr = self._ocr_factory()
+            matches = self._match_frame(img, ocr)
+        except Exception as exc:
+            self._log(f"RelicVisualWatcher OCR probe error (ignored): {exc}")
+            return None
+
+        ocr_done_ts = time.perf_counter()
+        elapsed_ms = (ocr_done_ts - t0) * 1000.0
+        if not matches:
+            self._gate.mark_suppressed(thumb)
+            self._log(
+                f"[RelicTiming] source=visual | probe_miss | "
+                f"ocr={(ocr_done_ts - cap_done_ts) * 1000.0:.0f}ms | matches=0 (suppressed)"
+            )
+            return []
+
+        anchor_sig = extract_crops_change_signature(crops)
+        ratios_map = meta.get("region_ratios") if isinstance(meta, dict) else None
+        anchor_ratios = (
+            ratios_map.get(MODE_RELIC_REWARDS)
+            if isinstance(ratios_map, dict)
+            else None
+        )
+        self._gate.reset()
+        self._pause_until_ts = time.monotonic() + 4.0
+        self._log(
+            f"[RelicTiming] source=visual | detected | "
+            f"cap={(cap_done_ts - t0) * 1000.0:.0f}ms | "
+            f"ocr={(ocr_done_ts - cap_done_ts) * 1000.0:.0f}ms | "
+            f"total={elapsed_ms:.0f}ms | matches={len(matches)}"
+        )
+        self.relic_detected.emit(list(matches), anchor_sig, anchor_ratios, elapsed_ms)
+        return matches
+
+    def run(self) -> None:
+        self._log(f"RelicVisualWatcher started (interval={self._interval_sec:.2f}s)")
+        try:
+            while not self._stop_event.wait(timeout=self._interval_sec):
+                self.step_once()
+        finally:
+            self._log("RelicVisualWatcher stopped")
+
+
 class SnipPriceWorker(QThread):
     """One-shot background OCR + Platinum/Ducat lookup worker for a manually snipped region."""
 
@@ -626,12 +1197,16 @@ class PageExitDetector:
         corr_threshold: float = 0.52,
         mse_threshold: float = 320.0,
         extreme_mse_threshold: float = 1350.0,
+        require_low_corr_for_exit: bool = False,
+        high_corr_guard: float = 0.70,
     ) -> None:
         self.anchor_signature = anchor_signature.copy()
         self.exit_confirm_frames = max(1, int(exit_confirm_frames))
         self.corr_threshold = float(corr_threshold)
         self.mse_threshold = float(mse_threshold)
         self.extreme_mse_threshold = float(extreme_mse_threshold)
+        self.require_low_corr_for_exit = bool(require_low_corr_for_exit)
+        self.high_corr_guard = float(high_corr_guard)
         self._consecutive_exits: int = 0
         self.last_mse: float = 0.0
         self.last_corr: float = 1.0
@@ -651,6 +1226,13 @@ class PageExitDetector:
         )
         self.last_mse = mse
         self.last_corr = corr
+        if self.require_low_corr_for_exit:
+            # Translucent in-game screens (e.g. Void Relic rewards) can have huge MSE from 3D
+            # background lighting/effects while UI structure remains intact (corr >= 0.70).
+            if corr >= self.high_corr_guard:
+                exited = False
+            else:
+                exited = bool(exited and corr < self.corr_threshold)
         if exited:
             self._consecutive_exits += 1
             return self._consecutive_exits >= self.exit_confirm_frames
@@ -681,6 +1263,7 @@ class F9PagePresenceWatcher(QThread):
         *,
         interval_sec: float = 0.55,
         exit_confirm_frames: int = 2,
+        min_hold_sec: Optional[float] = None,
         logger: Optional[Callable[[str], None]] = None,
     ) -> None:
         super().__init__()
@@ -689,9 +1272,18 @@ class F9PagePresenceWatcher(QThread):
         self.capturer = capturer
         self.roi_manager = roi_manager
         self.interval_sec = max(0.25, float(interval_sec))
+        is_relic = work_mode == MODE_RELIC_REWARDS
+        self.min_hold_sec = (
+            max(0.0, float(min_hold_sec))
+            if min_hold_sec is not None
+            else (2.5 if is_relic else 0.0)
+        )
         self._detector = PageExitDetector(
             anchor_signature,
             exit_confirm_frames=exit_confirm_frames,
+            corr_threshold=0.60 if is_relic else 0.52,
+            require_low_corr_for_exit=is_relic,
+            high_corr_guard=0.70,
         )
         self._log = logger or (lambda _msg: None)
         self._stop_event = threading.Event()
@@ -708,13 +1300,16 @@ class F9PagePresenceWatcher(QThread):
             self._hibernated.clear()
 
     def run(self) -> None:
+        started_ts = time.monotonic()
         self._log(
             f"F9PagePresenceWatcher started (watch_id={self.watch_id}, mode={self.work_mode}, "
-            f"interval={self.interval_sec:.2f}s)"
+            f"interval={self.interval_sec:.2f}s, min_hold={self.min_hold_sec:.1f}s)"
         )
         try:
             while not self._stop_event.wait(timeout=self.interval_sec):
                 if self._hibernated.is_set():
+                    continue
+                if self.min_hold_sec > 0.0 and (time.monotonic() - started_ts) < self.min_hold_sec:
                     continue
                 try:
                     crops, _meta = self.capturer.capture_mode_regions(

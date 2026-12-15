@@ -473,17 +473,21 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     from src.companion_overlays import SnipPricePopupWindow, WhisperPopupManager
     from src.control_panel import RivenControlPanel
     from src.evaluator import analyze_reroll_synergy_alert, should_play_reroll_rare_sound
-    from src.focus_watcher import SmartFocusWatcher
+    from src.focus_watcher import SmartFocusWatcher, is_warframe_window_present
     from src.hotkey_manager import DynamicHotkeyManager, VK_ESCAPE
     from src.ocr_worker import (
         DEFAULT_AUTO_OCR_DEBOUNCE_MS,
+        DEFAULT_RELIC_BURST_SCHEDULE_SEC,
         OCR_MODEL_MANAGER,
         AutoOCRModeDebouncer,
         F9PagePresenceWatcher,
         ManualCaptureWorker,
         MonitorWorker,
         OCRModelDownloadWorker,
+        OCRWarmupWorker,
         QThreadRetainer,
+        RelicAdaptiveCaptureWorker,
+        RelicVisualWatcher,
         SnipPriceWorker,
     )
     from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
@@ -703,7 +707,10 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         if not ok_snd:
             _debug_log(f"Saved custom rare sound invalid ({err_snd}); falling back to default rare_drop.wav.")
             settings.custom_rare_sound_path = ""
-    focus_watcher = SmartFocusWatcher(enabled=settings.auto_hide_on_focus_loss)
+    focus_watcher = SmartFocusWatcher(
+        enabled=settings.auto_hide_on_focus_loss,
+        focus_loss_confirm_ticks=3,
+    )
 
     riven_rx, riven_ry = settings.get_window_pos("riven")
     window = RivenOverlayWindow(
@@ -734,6 +741,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     user_manual_dialog = UserManualDialog(settings=settings, lang=initial_ui_lang)
     custom_region = _resolve_custom_region(args.region)
     auto_scale = not args.no_scale
+    _lazy_ocr_lock = threading.RLock()
     _lazy_ocr_state: dict[str, object] = {
         "capturer": None,
         "ocr": None,
@@ -741,23 +749,25 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     }
 
     def _get_capturer():
-        if _lazy_ocr_state["capturer"] is None:
-            from src.capture import ScreenCapturer
+        with _lazy_ocr_lock:
+            if _lazy_ocr_state["capturer"] is None:
+                from src.capture import ScreenCapturer
 
-            _lazy_ocr_state["capturer"] = ScreenCapturer(monitor_index=args.monitor)
-        return _lazy_ocr_state["capturer"]
+                _lazy_ocr_state["capturer"] = ScreenCapturer(monitor_index=args.monitor)
+            return _lazy_ocr_state["capturer"]
 
     def _get_ocr():
-        if _lazy_ocr_state["ocr"] is None:
-            from src.ocr_engine import RivenOCREngine
+        with _lazy_ocr_lock:
+            if _lazy_ocr_state["ocr"] is None:
+                from src.ocr_engine import RivenOCREngine
 
-            eng = RivenOCREngine(preprocess_mode=args.preprocess)
-            pending = _lazy_ocr_state.get("pending_ocr_lang")
-            if isinstance(pending, tuple) and len(pending) == 3:
-                l_code, r_path, k_path = pending
-                eng.reload_for_language(l_code, rec_model_path=r_path, rec_keys_path=k_path)
-            _lazy_ocr_state["ocr"] = eng
-        return _lazy_ocr_state["ocr"]
+                eng = RivenOCREngine(preprocess_mode=args.preprocess)
+                pending = _lazy_ocr_state.get("pending_ocr_lang")
+                if isinstance(pending, tuple) and len(pending) == 3:
+                    l_code, r_path, k_path = pending
+                    eng.reload_for_language(l_code, rec_model_path=r_path, rec_keys_path=k_path)
+                _lazy_ocr_state["ocr"] = eng
+            return _lazy_ocr_state["ocr"]
 
     def _apply_ocr_language_if_loaded(
         lang_code: str,
@@ -765,11 +775,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         rec_model_path: Optional[str],
         rec_keys_path: Optional[str],
     ) -> bool:
-        _lazy_ocr_state["pending_ocr_lang"] = (lang_code, rec_model_path, rec_keys_path)
-        eng = _lazy_ocr_state["ocr"]
-        if eng is None:
-            return True
-        return bool(eng.reload_for_language(lang_code, rec_model_path=rec_model_path, rec_keys_path=rec_keys_path))
+        with _lazy_ocr_lock:
+            _lazy_ocr_state["pending_ocr_lang"] = (lang_code, rec_model_path, rec_keys_path)
+            eng = _lazy_ocr_state["ocr"]
+            if eng is None:
+                return True
+            return bool(eng.reload_for_language(lang_code, rec_model_path=rec_model_path, rec_keys_path=rec_keys_path))
 
     parser = RivenParser()
     evaluator = RivenEvaluator(weapons_db_path=args.weapons_db)
@@ -924,6 +935,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         "wm_req_id": 0,
         "wm_worker": None,
         "db_worker": None,
+        "ocr_warmup_worker": None,
+        "relic_visual_watcher": None,
         "ocr_model_worker": None,
         "ocr_model_req_id": 0,
         "ocr_model_pending_lang": None,
@@ -949,6 +962,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         "awaiting_game_focus": False,
         "ee_auto_restore_mode": None,
         "ee_auto_retry_token": 0,
+        "relic_overlay_active": False,
+        "relic_round_wishlist_played": False,
+        "in_mission": False,
         "game_loading": False,
         "tray": None,
     }
@@ -956,8 +972,116 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     hotkey_manager = DynamicHotkeyManager(logger=_debug_log)
     ee_log_watcher = EELogRelicWatcher(
         log_path=settings.ee_log_custom_path or None,
-        capture_delay_ms=settings.ee_log_capture_delay_ms,
+        capture_delay_ms=0,
     )
+
+    def _compute_relic_burst_schedule() -> Tuple[float, ...]:
+        """Build adaptive short-window capture schedule (default 0.3 -> 0.7 -> 1.2 -> 1.8 -> 2.5s)."""
+        delay_ms = normalize_ee_log_delay_ms(settings.ee_log_capture_delay_ms)
+        if delay_ms <= 1000:
+            if delay_ms < 700:
+                return (0.2, 0.5, 0.9, 1.4, 2.0)
+            return DEFAULT_RELIC_BURST_SCHEDULE_SEC
+        extra_sec = (delay_ms - 1000) / 1000.0
+        return tuple(round(t + extra_sec, 2) for t in DEFAULT_RELIC_BURST_SCHEDULE_SEC)
+
+    def _schedule_ocr_warmup(reason: str) -> None:
+        """Silently pre-warm cv2/numpy/RapidOCR in background when entering a mission or Warframe is active."""
+        with _lazy_ocr_lock:
+            existing_ocr = _lazy_ocr_state.get("ocr")
+            if existing_ocr is not None and getattr(existing_ocr, "is_warmed_up", False):
+                return
+        if QThreadRetainer.is_running(state.get("ocr_warmup_worker")):
+            return
+        _debug_log(f"Scheduling silent background OCR warmup (reason={reason})")
+        w = OCRWarmupWorker(
+            capturer_factory=_get_capturer,
+            ocr_factory=_get_ocr,
+            reason=reason,
+            logger=_debug_log,
+        )
+        state["ocr_warmup_worker"] = w
+        thread_retainer.track(w, on_finished=lambda th=w: _clear_worker_slot("ocr_warmup_worker", th))
+        w.start()
+
+    def _stop_manual_capture_worker() -> None:
+        mw = state.get("manual_worker")
+        state["manual_worker"] = None
+        if mw is not None:
+            stop_fn = getattr(mw, "stop_capturing", None)
+            thread_retainer.retire(mw, stop_fn=stop_fn if callable(stop_fn) else None)
+
+    def _stop_relic_visual_watcher() -> None:
+        vw = state.get("relic_visual_watcher")
+        state["relic_visual_watcher"] = None
+        if vw is not None:
+            thread_retainer.retire(vw, stop_fn=vw.stop_watching)
+
+    def _can_poll_relic_visual() -> bool:
+        if not settings.ee_log_relic_auto_enabled:
+            return False
+        if not state["in_mission"] or state["game_loading"]:
+            return False
+        if state["relic_overlay_active"] or window.relic_window.isVisible():
+            return False
+        if ee_log_watcher.is_silenced:
+            return False
+        if window.is_drag_unlocked or state["calibrator"] is not None or state["snipper"] is not None:
+            return False
+        if QThreadRetainer.is_running(state.get("manual_worker")):
+            return False
+        return focus_watcher.is_warframe_focused()
+
+    def _maybe_play_relic_wishlist_cue(matches: list) -> None:
+        if state["relic_round_wishlist_played"] or not matches:
+            return
+        try:
+            from src.wishlist_store import WishlistStore
+
+            _wl = WishlistStore.instance()
+            if any(
+                (not getattr(m, "is_forma", False))
+                and _wl.match_missing_prime_part(
+                    slug=str(getattr(m, "slug", "") or ""),
+                    en_name=str(getattr(m, "matched_en", "") or ""),
+                    zh_name=str(getattr(m, "matched_zh", "") or ""),
+                )
+                is not None
+                for m in matches[:4]
+            ):
+                state["relic_round_wishlist_played"] = True
+                AUDIO_CUE.play_wishlist_cue()
+        except Exception:
+            pass
+
+    def _sync_relic_visual_watcher(*, force_if_warframe_active: bool = False) -> None:
+        """Start 0.8s visual Relic watcher ONLY when enabled, in-mission, and Warframe is active;
+        automatically hibernate (stop thread, 0% CPU) in Orbiter/Hub/Dojo/Backroom or when disabled."""
+        want = bool(settings.ee_log_relic_auto_enabled and state["in_mission"])
+        if want and not force_if_warframe_active and not QThreadRetainer.is_running(state.get("relic_visual_watcher")):
+            if not is_warframe_window_present():
+                want = False
+        existing = state.get("relic_visual_watcher")
+        if not want:
+            if existing is not None:
+                _stop_relic_visual_watcher()
+            return
+        if QThreadRetainer.is_running(existing):
+            return
+        vw = RelicVisualWatcher(
+            capturer_factory=_get_capturer,
+            roi_manager=roi_manager,
+            ocr_factory=_get_ocr,
+            prime_prices=PRIME_PRICE_STORE,
+            can_poll_fn=_can_poll_relic_visual,
+            interval_sec=0.8,
+            fallback_to_raw=not args.no_fallback,
+            logger=_debug_log,
+        )
+        vw.relic_detected.connect(handle_visual_relic_detected)
+        state["relic_visual_watcher"] = vw
+        thread_retainer.track(vw, on_finished=lambda w=vw: _clear_worker_slot("relic_visual_watcher", w))
+        vw.start()
 
     def _effective_lang(detected: Optional[str] = None) -> str:
         mode = state["lang_mode"]
@@ -1136,6 +1260,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             )
             window.release_f9_page_hold(collapse_now=True)
             if exited_mode == MODE_RELIC_REWARDS:
+                state["relic_overlay_active"] = False
+                state["relic_round_wishlist_played"] = False
+                ee_log_watcher.release_round_silence(grace_sec=0.6)
+                vw = state.get("relic_visual_watcher")
+                if vw is not None:
+                    vw.reset_gate()
                 _restore_mode_after_ee_auto("PageExited")
 
         watcher.page_exited.connect(on_page_exited)
@@ -1166,7 +1296,10 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         mode_machine.set_mode(MODE_PAUSED)
         state["monitoring"] = False
         state["awaiting_game_focus"] = False
+        state["relic_overlay_active"] = False
+        state["relic_round_wishlist_played"] = False
         state["manual_req_id"] += 1  # Discard any in-flight F9 capture result
+        _stop_manual_capture_worker()
         state["last_rendered_signature"] = None
         _stop_f9_page_watcher(release_hold=True)
         _stop_auto_worker_only()
@@ -1363,6 +1496,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _stop_f9_page_watcher(release_hold=True)
         _stop_auto_worker_only()
         state["manual_req_id"] += 1  # Discard any in-flight F9 capture from previous mode
+        _stop_manual_capture_worker()
         state["last_rendered_signature"] = None
         mode_machine.set_mode(new_mode)
         state["monitoring"] = True
@@ -1574,6 +1708,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                         "-> silencing auto-trigger for 20s unless manually triggered."
                     )
                 # Hold Void Relic overlay open until the player leaves the 4-choice reward screen
+                focus_watcher.protect_for(3.0)
                 window.set_f9_page_hold(True)
                 window.show_relic_rewards(
                     matches,
@@ -2134,14 +2269,19 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _sync_tray_and_panel()
         _debug_log(
             f"EE.log auto relic recognition updated & saved: {settings.ee_log_relic_auto_enabled} "
-            f"(path={ee_log_watcher.log_path}, delay={ee_log_watcher.capture_delay_ms}ms)"
+            f"(path={ee_log_watcher.log_path}, burst_schedule={_compute_relic_burst_schedule()})"
         )
+        if settings.ee_log_relic_auto_enabled and is_warframe_window_present():
+            _schedule_ocr_warmup("RelicAutoEnabledWithWarframe")
+        _sync_relic_visual_watcher()
 
     def handle_relic_auto_delay_changed(delay_ms: int) -> None:
         settings.ee_log_capture_delay_ms = normalize_ee_log_delay_ms(delay_ms)
         save_user_settings(settings)
-        ee_log_watcher.set_capture_delay_ms(settings.ee_log_capture_delay_ms)
-        _debug_log(f"EE.log auto capture delay updated & saved: {settings.ee_log_capture_delay_ms}ms")
+        _debug_log(
+            f"EE.log auto capture delay updated & saved: {settings.ee_log_capture_delay_ms}ms "
+            f"(burst_schedule={_compute_relic_burst_schedule()})"
+        )
 
     def handle_ee_log_path_changed(custom_path: str) -> None:
         settings.ee_log_custom_path = str(custom_path or "").strip()
@@ -2149,28 +2289,239 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         ee_log_watcher.set_log_path(settings.ee_log_custom_path)
         _debug_log(f"EE.log custom path updated & saved: {settings.ee_log_custom_path or '<default>'}")
 
-    def handle_ee_log_relic_triggered(reason: str) -> None:
+    def handle_mission_activity_detected(reason: str) -> None:
+        if settings.ee_log_relic_auto_enabled or state["monitoring"]:
+            _schedule_ocr_warmup(f"EELogMission:{reason[:80]}")
+        if settings.ee_log_relic_auto_enabled and state["in_mission"]:
+            _sync_relic_visual_watcher(force_if_warframe_active=True)
+
+    def handle_mission_zone_changed(in_mission: bool, reason: str) -> None:
+        want = bool(in_mission)
+        state["in_mission"] = want
+        _debug_log(
+            f"EE.log mission zone -> {'IN_MISSION (visual relic guard active)' if want else 'SAFE_ZONE (hibernating visual relic guard)'} ({reason})"
+        )
+        _sync_relic_visual_watcher(force_if_warframe_active=want)
+
+    def handle_ee_log_relic_closed(reason: str) -> None:
+        if not (state["relic_overlay_active"] or window.relic_window.isVisible()):
+            return
+        _debug_log(f"EE.log relic screen closed ({reason}) -> collapsing relic overlay & releasing round lock.")
+        state["relic_overlay_active"] = False
+        state["relic_round_wishlist_played"] = False
+        _stop_manual_capture_worker()
+        _stop_f9_page_watcher(release_hold=False)
+        window.release_f9_page_hold(collapse_now=True)
+        vw = state.get("relic_visual_watcher")
+        if vw is not None:
+            vw.reset_gate()
+        _restore_mode_after_ee_auto("EELogScreenClosed")
+
+    def handle_visual_relic_detected(
+        matches_obj: object,
+        anchor_sig: object,
+        anchor_ratios: object,
+        elapsed_ms: float,
+    ) -> None:
         if not settings.ee_log_relic_auto_enabled:
             return
-        if ee_log_watcher.is_silenced:
+        if state["relic_overlay_active"] or ee_log_watcher.is_silenced:
+            return
+        if window.is_drag_unlocked or state["calibrator"] is not None or state["snipper"] is not None:
+            return
+        matches = list(matches_obj)  # type: ignore[arg-type]
+        if not matches:
+            return
+
+        # Lock out delayed EE.log `Got rewards` flush (which may arrive 10-14s later) so it NEVER double-triggers!
+        ee_log_watcher.silence_after_success(25.0)
+        focus_watcher.protect_for(3.5)
+        if mode_machine.current_mode != MODE_RELIC_REWARDS:
+            state["ee_auto_restore_mode"] = mode_machine.current_mode
+            set_work_mode(MODE_RELIC_REWARDS, source="EELogAuto")
+
+        state["relic_overlay_active"] = True
+        state["relic_round_wishlist_played"] = False
+        window.set_f9_page_hold(True)
+        window.show_relic_rewards(
+            matches,
+            elapsed_ms=elapsed_ms,
+            anchor_ratios=anchor_ratios,  # type: ignore[arg-type]
+        )
+        _maybe_play_relic_wishlist_cue(matches)
+
+        if len(matches) >= 4:
             _debug_log(
-                f"EE.log auto relic trigger suppressed during post-success silence "
-                f"({ee_log_watcher.silence_remaining_sec:.1f}s remaining)."
+                f"[RelicTiming] source=visual | finalized immediately ({len(matches)} matches, {elapsed_ms:.0f}ms)"
+            )
+            _start_f9_page_watcher(MODE_RELIC_REWARDS, anchor_sig)  # type: ignore[arg-type]
+            return
+
+        # Caught 1-3 parts mid-fade -> seamlessly upgrade in-place to 3-4 parts without re-playing audio
+        _stop_manual_capture_worker()
+        state["manual_req_id"] += 1
+        req_id = state["manual_req_id"]
+        _debug_log(
+            f"[RelicTiming] source=visual | initial={len(matches)} matches -> starting short in-place upgrade burst (req={req_id})"
+        )
+        up_worker = RelicAdaptiveCaptureWorker(
+            req_id=req_id,
+            capturer=None,
+            roi_manager=roi_manager,
+            ocr=None,
+            prime_prices=PRIME_PRICE_STORE,
+            capturer_factory=_get_capturer,
+            ocr_factory=_get_ocr,
+            fallback_to_raw=not args.no_fallback,
+            trigger_hit_ts=time.perf_counter(),
+            retry_schedule_sec=(0.45, 0.95, 1.55),
+            source_tag="visual",
+            initial_best_count=len(matches),
+            logger=_debug_log,
+        )
+
+        def _on_upgrade_ready(rid: int, up_obj: object, up_ms: float, is_final: bool) -> None:
+            if rid != state["manual_req_id"] or mode_machine.current_mode != MODE_RELIC_REWARDS:
+                return
+            up_matches = list(up_obj)  # type: ignore[arg-type]
+            if up_matches and len(up_matches) > len(matches):
+                focus_watcher.protect_for(3.0)
+                window.set_f9_page_hold(True)
+                window.show_relic_rewards(
+                    up_matches,
+                    elapsed_ms=up_ms,
+                    anchor_ratios=up_worker.captured_anchor_ratios or anchor_ratios,  # type: ignore[arg-type]
+                )
+                _maybe_play_relic_wishlist_cue(up_matches)
+            if is_final:
+                final_sig = up_worker.captured_anchor_signature if up_worker.captured_anchor_signature is not None else anchor_sig
+                _start_f9_page_watcher(MODE_RELIC_REWARDS, final_sig)  # type: ignore[arg-type]
+
+        def _on_upgrade_fail(rid: int, _err: str) -> None:
+            if rid != state["manual_req_id"] or mode_machine.current_mode != MODE_RELIC_REWARDS:
+                return
+            _start_f9_page_watcher(MODE_RELIC_REWARDS, anchor_sig)  # type: ignore[arg-type]
+
+        up_worker.relic_ready.connect(_on_upgrade_ready)
+        up_worker.failed.connect(_on_upgrade_fail)
+        state["manual_worker"] = up_worker
+        thread_retainer.track(up_worker, on_finished=lambda w=up_worker: _clear_worker_slot("manual_worker", w))
+        up_worker.start()
+
+    def handle_ee_log_relic_triggered(reason: str, hit_ts: float = 0.0) -> None:
+        if not settings.ee_log_relic_auto_enabled:
+            return
+        if state["relic_overlay_active"] or ee_log_watcher.is_silenced:
+            _debug_log(
+                f"EE.log auto relic trigger deduplicated/suppressed "
+                f"(overlay_active={state['relic_overlay_active']}, silence={ee_log_watcher.silence_remaining_sec:.1f}s)."
             )
             return
         if window.is_drag_unlocked or state["calibrator"] is not None or state["snipper"] is not None:
             _debug_log("EE.log relic trigger skipped (drag mode, calibrator, or snipper active).")
             return
+        # Guard against transient fullscreen/borderless focus jitter while relic popup is opening
+        focus_watcher.protect_for(3.5)
         # Ensure mode machine is in MODE_RELIC_REWARDS so capture results are never dropped
         # even if the user started Warframe in Standby or Riven mode without pressing F8.
         if mode_machine.current_mode != MODE_RELIC_REWARDS:
             state["ee_auto_restore_mode"] = mode_machine.current_mode
             set_work_mode(MODE_RELIC_REWARDS, source="EELogAuto")
+
+        _stop_manual_capture_worker()
+        state["manual_req_id"] += 1
+        req_id = state["manual_req_id"]
+        state["relic_overlay_active"] = True
+        state["relic_round_wishlist_played"] = False
+        schedule = _compute_relic_burst_schedule()
+        effective_hit_ts = hit_ts if hit_ts > 0.0 else time.perf_counter()
         _debug_log(
-            f"EE.log auto relic trigger firing after {ee_log_watcher.capture_delay_ms}ms settle delay "
-            f"(restore_target={state.get('ee_auto_restore_mode')}): {reason}"
+            f"[RelicTiming] source=ee_log | firing adaptive burst {schedule} "
+            f"(req={req_id}, restore_target={state.get('ee_auto_restore_mode')}): {reason}"
         )
-        handle_manual_f9_capture(MODE_RELIC_REWARDS, "EELogAuto", retry_used=False)
+
+        a_worker = RelicAdaptiveCaptureWorker(
+            req_id=req_id,
+            capturer=None,
+            roi_manager=roi_manager,
+            ocr=None,
+            prime_prices=PRIME_PRICE_STORE,
+            capturer_factory=_get_capturer,
+            ocr_factory=_get_ocr,
+            fallback_to_raw=not args.no_fallback,
+            trigger_hit_ts=effective_hit_ts,
+            retry_schedule_sec=schedule,
+            source_tag="ee_log",
+            logger=_debug_log,
+        )
+
+        def on_adaptive_started(rid: int, started_mode: str) -> None:
+            if rid != state["manual_req_id"] or mode_machine.current_mode != MODE_RELIC_REWARDS:
+                return
+            window.show_f9_working(
+                started_mode,
+                anchor_ratios=a_worker.captured_anchor_ratios,
+                is_auto=True,
+            )
+
+        def on_adaptive_ready(rid: int, lines_obj: object, elapsed_ms: float, is_final: bool) -> None:
+            if rid != state["manual_req_id"] or mode_machine.current_mode != MODE_RELIC_REWARDS:
+                return
+            matches = list(lines_obj)  # type: ignore[arg-type]
+            anchor_ratios = a_worker.captured_anchor_ratios
+            if matches:
+                focus_watcher.protect_for(3.0)
+                window.set_f9_page_hold(True)
+                window.show_relic_rewards(
+                    matches,
+                    elapsed_ms=elapsed_ms,
+                    anchor_ratios=anchor_ratios,
+                )
+                _maybe_play_relic_wishlist_cue(matches)
+                if is_final:
+                    ee_log_watcher.silence_after_success(20.0)
+                    _debug_log(
+                        f"[RelicTiming] source=ee_log | finalized ({len(matches)} matches, "
+                        f"attempts={a_worker.attempt_count}, {elapsed_ms:.0f}ms)"
+                    )
+                    _start_f9_page_watcher(MODE_RELIC_REWARDS, a_worker.captured_anchor_signature)
+            elif is_final:
+                # Zero matches across the entire adaptive burst: NEVER lock out future triggers!
+                state["relic_overlay_active"] = False
+                state["relic_round_wishlist_played"] = False
+                ee_log_watcher.clear_trigger_cooldown()
+                _stop_f9_page_watcher(release_hold=True)
+                _debug_log(
+                    f"[RelicTiming] source=ee_log | 0 matches after {a_worker.attempt_count} attempts "
+                    "-> cleared cooldown & restoring previous mode."
+                )
+                if _restore_mode_after_ee_auto("ZeroMatchesAfterBurst"):
+                    return
+                window.show_relic_rewards(
+                    matches,
+                    elapsed_ms=elapsed_ms,
+                    anchor_ratios=anchor_ratios,
+                )
+
+        def on_adaptive_fail(rid: int, err: str) -> None:
+            if rid != state["manual_req_id"] or mode_machine.current_mode != MODE_RELIC_REWARDS:
+                return
+            state["relic_overlay_active"] = False
+            state["relic_round_wishlist_played"] = False
+            ee_log_watcher.clear_trigger_cooldown()
+            _stop_f9_page_watcher(release_hold=True)
+            window.relic_window.clear_relic()
+            if _restore_mode_after_ee_auto("CaptureFailed"):
+                _debug_log(f"EE.log auto relic capture failed ({err}) -> cleared cooldown & restored previous mode.")
+                return
+            window.show_error(err)
+
+        a_worker.ocr_started.connect(on_adaptive_started)
+        a_worker.relic_ready.connect(on_adaptive_ready)
+        a_worker.failed.connect(on_adaptive_fail)
+        state["manual_worker"] = a_worker
+        thread_retainer.track(a_worker, on_finished=lambda w=a_worker: _clear_worker_slot("manual_worker", w))
+        a_worker.start()
 
     def handle_whisper_popup_changed(enabled: bool) -> None:
         settings.whisper_popup_enabled = bool(enabled)
@@ -2227,9 +2578,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     def handle_game_restarted(reason: str) -> None:
         state["ee_auto_restore_mode"] = None
         state["ee_auto_retry_token"] += 1
+        state["relic_overlay_active"] = False
+        state["relic_round_wishlist_played"] = False
+        state["in_mission"] = False
         state["last_rendered_signature"] = None
         if state["game_loading"]:
             handle_loading_state_changed(False, "GameRestartReset")
+        _sync_relic_visual_watcher()
         _debug_log(f"EE.log detected Warframe restart -> session locks & state reset ({reason})")
 
     def handle_loading_state_changed(is_loading: bool, reason: str) -> None:
@@ -2728,6 +3083,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _debug_log(f"Exit requested (source={source}) -> stopping all workers & unregistering hotkeys.")
         _flush_settings_save()
         stop_monitor(reason="Tray exit")
+        _stop_relic_visual_watcher()
         ee_log_watcher.stop()
         control_panel.shutdown()
         try:
@@ -2824,7 +3180,10 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.market_target_alert_triggered.connect(handle_market_target_alert_triggered)
     control_panel.wm_ign_changed.connect(handle_wm_ign_changed)
     control_panel.whisper_test_requested.connect(handle_whisper_test)
-    ee_log_watcher.relic_screen_triggered.connect(handle_ee_log_relic_triggered)
+    ee_log_watcher.relic_screen_triggered_detail.connect(handle_ee_log_relic_triggered)
+    ee_log_watcher.relic_screen_closed.connect(handle_ee_log_relic_closed)
+    ee_log_watcher.mission_activity_detected.connect(handle_mission_activity_detected)
+    ee_log_watcher.mission_zone_changed.connect(handle_mission_zone_changed)
     ee_log_watcher.whisper_message_received.connect(handle_whisper_received)
     ee_log_watcher.squad_event_received.connect(handle_squad_event_received)
     ee_log_watcher.ign_detected.connect(handle_ign_detected)
@@ -2842,7 +3201,19 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     ee_log_watcher.set_whisper_enabled(settings.whisper_popup_enabled)
     ee_log_watcher.set_squad_enabled(settings.squad_popup_enabled)
     ee_log_watcher.set_state_machine_enabled(True)
+    state["in_mission"] = ee_log_watcher.in_mission
+    _debug_log(
+        f"Initial mission zone probed from EE.log tail: in_mission={state['in_mission']}"
+    )
     window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
+    if settings.ee_log_relic_auto_enabled:
+        def _startup_relic_warm_and_watch() -> None:
+            if settings.ee_log_relic_auto_enabled and is_warframe_window_present():
+                _schedule_ocr_warmup("StartupWithWarframe")
+                if state["in_mission"]:
+                    _sync_relic_visual_watcher(force_if_warframe_active=True)
+
+        QTimer.singleShot(1500, _startup_relic_warm_and_watch)
     control_panel.audio_cue_changed.connect(handle_audio_cue_changed)
     control_panel.audio_test_requested.connect(handle_audio_test)
     control_panel.custom_rare_sound_changed.connect(handle_custom_rare_sound_changed)
@@ -2895,7 +3266,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         )
         _apply_global_font_size(settings.overlay_font_size, show_overlay_preview=False)
         window.reset_position()
-        ee_log_watcher.set_capture_delay_ms(settings.ee_log_capture_delay_ms)
         ee_log_watcher.set_log_path(settings.ee_log_custom_path)
         ee_log_watcher.set_enabled(settings.ee_log_relic_auto_enabled)
         ee_log_watcher.set_whisper_enabled(settings.whisper_popup_enabled)
@@ -3045,6 +3415,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     try:
         sys.exit(app.exec())
     finally:
+        _stop_relic_visual_watcher()
         ee_log_watcher.stop()
         control_panel.shutdown()
         try:

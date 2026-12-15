@@ -325,6 +325,22 @@ class RivenOCREngine:
     def active_ocr_lang(self) -> str:
         return self._active_ocr_lang
 
+    @property
+    def is_warmed_up(self) -> bool:
+        return self._engine is not None
+
+    def warmup(self) -> float:
+        """Eagerly import cv2/numpy and initialize the RapidOCR ONNX session (idempotent, thread-safe).
+
+        Returns elapsed warmup duration in milliseconds.
+        """
+        t0 = time.perf_counter()
+        # Trigger lazy module imports (cv2, numpy) on the calling background thread
+        _ = cv2.__name__
+        _ = np.__name__
+        self._ensure_engine()
+        return (time.perf_counter() - t0) * 1000.0
+
     def reload_for_language(
         self,
         lang_code: str,
