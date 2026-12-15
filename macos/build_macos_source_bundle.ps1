@@ -37,7 +37,7 @@ foreach ($item in $copyItems) {
     }
 }
 
-# Copy clean baseline data JSONs only (never copy personal user_settings.json / ocr_models)
+# Copy clean baseline data JSONs & static icons only (never copy personal user_settings.json / roi_profiles.json / ocr_models)
 $dataDst = Join-Path $StageDir "data"
 New-Item -ItemType Directory -Force -Path $dataDst | Out-Null
 foreach ($jsonName in @(
@@ -48,9 +48,9 @@ foreach ($jsonName in @(
     "optimizer_catalog.json",
     "prime_prices.json",
     "recommended_tiers.json",
+    "relic_overrides.json",
     "resources_wiki.json",
     "riven_attributes.json",
-    "roi_profiles.json",
     "sol_nodes.json",
     "weapons.json",
     "weapons_riven.json",
@@ -60,6 +60,10 @@ foreach ($jsonName in @(
     if (Test-Path $jp) {
         Copy-Item -Path $jp -Destination (Join-Path $dataDst $jsonName) -Force
     }
+}
+$iconsSrc = Join-Path (Join-Path $Root "data") "icons"
+if (Test-Path $iconsSrc) {
+    Copy-Item -Path $iconsSrc -Destination (Join-Path $dataDst "icons") -Recurse -Force
 }
 
 # Strip any __pycache__ / *.pyc / *.log inside staging tree
