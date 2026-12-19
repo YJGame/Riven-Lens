@@ -2096,8 +2096,16 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                 c_lay.addWidget(sep)
 
                 if not m.is_forma and m.ducats > 0:
+                    from src.relic_prices import should_convert_to_ducats
+
                     duc_str = f"{m.ducats}"
-                    duc_color = "#FDE68A" if m.is_best_ducats else "#CBD5E1"
+                    is_high_duc_ratio = should_convert_to_ducats(
+                        m.ducats,
+                        m.plat_price,
+                        is_vaulted=bool(m.is_vaulted),
+                        is_evergreen=bool(getattr(m, "is_evergreen_junk", False)),
+                    )
+                    duc_color = "#F59E0B" if is_high_duc_ratio else ("#FDE68A" if m.is_best_ducats else "#CBD5E1")
                 else:
                     duc_str = "-"
                     duc_color = "#94A3B8"
@@ -2327,6 +2335,41 @@ class WhisperPopupWindow(QWidget):
         btn_row.addWidget(self._btn_copy_inv, stretch=1)
         lay.addWidget(self._action_row)
 
+        # Quick English trade reply buttons (clipboard-only, zero simulated input)
+        self._quick_reply_row = QWidget()
+        self._quick_reply_row.setStyleSheet("background: transparent; border: none;")
+        qr_row = QHBoxLayout(self._quick_reply_row)
+        qr_row.setContentsMargins(0, 0, 0, 0)
+        qr_row.setSpacing(5)
+
+        self._btn_qr_busy = QPushButton("")
+        self._btn_qr_busy.setObjectName("WhisperActionBtn")
+        self._btn_qr_busy.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_qr_busy.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_qr_busy.clicked.connect(
+            lambda: self._copy_quick_reply("in mission, 2 min pls", self._btn_qr_busy)
+        )
+        qr_row.addWidget(self._btn_qr_busy, stretch=1)
+
+        self._btn_qr_inv = QPushButton("")
+        self._btn_qr_inv.setObjectName("WhisperActionBtn")
+        self._btn_qr_inv.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_qr_inv.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_qr_inv.clicked.connect(
+            lambda: self._copy_quick_reply("invited, dojo", self._btn_qr_inv)
+        )
+        qr_row.addWidget(self._btn_qr_inv, stretch=1)
+
+        self._btn_qr_ty = QPushButton("")
+        self._btn_qr_ty.setObjectName("WhisperActionBtn")
+        self._btn_qr_ty.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_qr_ty.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_qr_ty.clicked.connect(
+            lambda: self._copy_quick_reply("ty, have a great day!", self._btn_qr_ty)
+        )
+        qr_row.addWidget(self._btn_qr_ty, stretch=1)
+        lay.addWidget(self._quick_reply_row)
+
         outer.addWidget(self._card)
 
     def _apply_theme(self) -> None:
@@ -2451,6 +2494,8 @@ class WhisperPopupWindow(QWidget):
         self._hint_lbl.setFont(_make_px_font(fam, meta_px))
         self._btn_copy_w.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
         self._btn_copy_inv.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
+        for qb in (self._btn_qr_busy, self._btn_qr_inv, self._btn_qr_ty):
+            qb.setFont(_make_px_font(fam, small_px, QFont.Weight.DemiBold))
         self._apply_price_check_style()
 
     def _apply_price_check_style(self) -> None:
@@ -2500,9 +2545,16 @@ class WhisperPopupWindow(QWidget):
         self._player_lbl.setText(self._current_player or "-")
         self._btn_copy_w.setText("📋 复制 /w 玩家" if is_zh else "📋 Copy /w")
         self._btn_copy_inv.setText("📨 复制邀请" if is_zh else "📨 Copy /invite")
+        self._btn_qr_busy.setText("⏳ 副本稍等" if is_zh else "⏳ In mission")
+        self._btn_qr_busy.setToolTip("/w <player> in mission, 2 min pls")
+        self._btn_qr_inv.setText("⛩ 已邀道场" if is_zh else "⛩ Invited")
+        self._btn_qr_inv.setToolTip("/w <player> invited, dojo")
+        self._btn_qr_ty.setText("🙏 谢谢交易" if is_zh else "🙏 Ty gl")
+        self._btn_qr_ty.setToolTip("/w <player> ty, have a great day!")
 
         # 1. Squad / Dojo notification mode
         if self._mode != "whisper":
+            self._quick_reply_row.hide()
             self._trade_box.hide()
             self._price_check_lbl.hide()
             self._rank_ref_lbl.hide()
@@ -2556,6 +2608,7 @@ class WhisperPopupWindow(QWidget):
         self._action_row.show()
         self._btn_copy_w.show()
         self._btn_copy_inv.show()
+        self._quick_reply_row.show()
         trade = self._parsed_trade
         if trade is not None:
             direction = str(getattr(trade, "direction", "buy"))
@@ -2683,6 +2736,8 @@ class WhisperPopupWindow(QWidget):
                 pass
         elif sys.platform == "darwin":
             try:
+                from src.macos_support import apply_macos_overlay_window_style
+
                 apply_macos_overlay_window_style(int(self.winId()), click_through=False)
             except Exception:
                 pass
@@ -2808,6 +2863,11 @@ class WhisperPopupWindow(QWidget):
             return
         if self._current_player:
             self._copy_to_clipboard(f"/invite {self._current_player}", self._btn_copy_inv)
+
+    def _copy_quick_reply(self, phrase: str, btn: QPushButton) -> None:
+        if self._mode != "whisper" or not self._current_player:
+            return
+        self._copy_to_clipboard(f"/w {self._current_player} {phrase}", btn)
 
     def _on_auto_hide_timeout(self) -> None:
         if not self._hovered:
@@ -3019,6 +3079,19 @@ class WhisperPopupManager:
         cleaned = (player_name or "").strip()
         if not cleaned:
             return None
+        target_low = cleaned.lower()
+        join_modes = ("player_joined", "dojo_joined")
+        for existing in reversed(self._active_popups):
+            if not existing.isVisible():
+                continue
+            ex_player = (getattr(existing, "_player_name", "") or "").strip().lower()
+            ex_mode = getattr(existing, "_mode", "")
+            if ex_player == target_low and (
+                ex_mode == kind or (ex_mode in join_modes and kind in join_modes)
+            ):
+                existing.show_squad_event(kind, cleaned, timestamp_str=timestamp_str)
+                self._relayout_stack()
+                return existing
         pop = self._spawn_popup()
         pop.show_squad_event(kind, cleaned, timestamp_str=timestamp_str)
         self._relayout_stack()
@@ -3144,6 +3217,13 @@ class SnipPricePopupWindow(QWidget):
         is_vaulted = bool(getattr(m, "is_vaulted", False))
         plat = getattr(m, "plat_price", None)
         duc = int(getattr(m, "ducats", 0) or 0)
+        item_cat = str(getattr(m, "item_category", "prime") or "prime").lower()
+        wm_status = str(getattr(m, "wm_price_status", "") or "").lower()
+        wm_live = getattr(m, "wm_live_price", None)
+        wm_rmax = getattr(m, "wm_max_rank_price", None)
+        max_rank = getattr(m, "max_rank", None)
+        relic_sub = str(getattr(m, "relic_subtype", "") or "").lower()
+        is_zh = self._lang in ("zh_CN", "zh_TW")
 
         bd_col = "#F5C542" if (multi and rank == 1) else ("#CBD5E1" if (multi and rank == 2) else border)
         bd_w = "1.8px" if (multi and rank in (1, 2)) else "1.2px"
@@ -3178,8 +3258,98 @@ class SnipPricePopupWindow(QWidget):
             nm_lbl.setFont(_make_px_font(fam, max(10, base_px - 1), QFont.Weight.DemiBold))
             rl.addWidget(nm_lbl)
 
-        if not is_forma and plat is not None:
-            p_str = f"{int(round(plat))}"
+        # Non-Prime categories: Relic / Mod / Arcane (live Warframe.market pricing, no Ducats column)
+        if item_cat in ("relic", "mod", "arcane"):
+            if item_cat == "relic":
+                sub_zh = {"radiant": "光辉", "flawless": "无暇", "exceptional": "优良"}.get(relic_sub, "遗物")
+                sub_en = {"radiant": "Rad", "flawless": "Flaw", "exceptional": "Exc"}.get(relic_sub, "Relic")
+                tag_txt, tag_col = (sub_zh if is_zh else sub_en), "#A78BFA"
+            elif item_cat == "arcane":
+                tag_txt, tag_col = ("赋能" if is_zh else "Arc"), "#34D399"
+            else:
+                tag_txt, tag_col = "MOD", "#FBBF24"
+
+            tag_lbl = QLabel(tag_txt)
+            tag_lbl.setObjectName("SnipCatTag")
+            tag_lbl.setFont(_make_px_font(fam, max(9, base_px - 2), QFont.Weight.Bold))
+            tag_lbl.setStyleSheet(f"color: {tag_col}; background: transparent; border: none;")
+            rl.addWidget(tag_lbl)
+
+            if wm_status == "loading":
+                st_lbl = QLabel("WM...")
+                st_lbl.setObjectName("SnipPlatLabel")
+                st_lbl.setFont(_make_px_font("Consolas", max(10, base_px - 1), QFont.Weight.DemiBold))
+                st_lbl.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
+                rl.addWidget(st_lbl)
+            elif wm_status == "rate_limited":
+                st_lbl = QLabel("限流" if is_zh else "429")
+                st_lbl.setObjectName("SnipPlatLabel")
+                st_lbl.setFont(_make_px_font(fam, max(10, base_px - 1)))
+                st_lbl.setStyleSheet("color: #FBBF24; background: transparent; border: none;")
+                rl.addWidget(st_lbl)
+            elif wm_status in ("no_orders", "error"):
+                st_lbl = QLabel("无挂单" if (is_zh and wm_status == "no_orders") else "-")
+                st_lbl.setObjectName("SnipPlatLabel")
+                st_lbl.setFont(_make_px_font(fam, max(10, base_px - 1)))
+                st_lbl.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
+                rl.addWidget(st_lbl)
+            else:
+                p_col = "#F5C542" if (multi and rank == 1) else "#38BDF8"
+                has_both_ranks = (
+                    item_cat in ("mod", "arcane")
+                    and isinstance(max_rank, int)
+                    and max_rank > 0
+                    and wm_live is not None
+                    and wm_rmax is not None
+                )
+                if has_both_ranks:
+                    rl.setContentsMargins(5, 2, 5, 2)
+                    rl.setSpacing(3)
+                    dual_px = max(9, base_px - 2) if multi else max(10, base_px - 1)
+                    dual_icon = max(12, icon_sz - 1) if multi else icon_sz
+                    r0_lbl = QLabel(f"{'0级' if is_zh else 'R0'}{'' if multi else ' '}{int(round(wm_live))}")
+                    r0_lbl.setObjectName("SnipPlatLabel")
+                    r0_lbl.setFont(_make_px_font("Consolas", dual_px, QFont.Weight.Bold))
+                    r0_lbl.setStyleSheet(f"color: {p_col}; background: transparent; border: none;")
+                    rl.addWidget(r0_lbl)
+                    rl.addWidget(make_currency_icon_label("platinum", dual_icon))
+
+                    sep = QLabel("|")
+                    sep.setFont(_make_px_font("Consolas", dual_px))
+                    sep.setStyleSheet("color: #475569; background: transparent; border: none;")
+                    rl.addWidget(sep)
+
+                    rm_lbl = QLabel(f"{'满' if is_zh else 'Max'}{'' if multi else ' '}{int(round(wm_rmax))}")
+                    rm_lbl.setObjectName("SnipMaxRankPlatLabel")
+                    rm_lbl.setFont(_make_px_font("Consolas", dual_px, QFont.Weight.Bold))
+                    rm_lbl.setStyleSheet("color: #FDE68A; background: transparent; border: none;")
+                    rl.addWidget(rm_lbl)
+                    rl.addWidget(make_currency_icon_label("platinum", dual_icon))
+                elif item_cat in ("mod", "arcane") and wm_live is None and wm_rmax is not None:
+                    rm_lbl = QLabel(f"{'满' if is_zh else 'Max'} {int(round(wm_rmax))}")
+                    rm_lbl.setObjectName("SnipPlatLabel")
+                    rm_lbl.setFont(_make_px_font("Consolas", base_px, QFont.Weight.Bold))
+                    rm_lbl.setStyleSheet("color: #FDE68A; background: transparent; border: none;")
+                    rl.addWidget(rm_lbl)
+                    rl.addWidget(make_currency_icon_label("platinum", icon_sz))
+                else:
+                    eff_p = wm_live if wm_live is not None else plat
+                    p_str = f"{int(round(eff_p))}" if eff_p is not None else "-"
+                    p_lbl = QLabel(p_str)
+                    p_lbl.setObjectName("SnipPlatLabel")
+                    p_lbl.setFont(_make_px_font("Consolas", base_px, QFont.Weight.Bold))
+                    p_lbl.setStyleSheet(
+                        f"color: {p_col if eff_p is not None else '#94A3B8'}; background: transparent; border: none;"
+                    )
+                    rl.addWidget(p_lbl)
+                    rl.addWidget(make_currency_icon_label("platinum", icon_sz))
+
+            badge.adjustSize()
+            return badge
+
+        eff_prime_plat = wm_live if (wm_status == "live" and wm_live is not None) else plat
+        if not is_forma and eff_prime_plat is not None:
+            p_str = f"{int(round(eff_prime_plat))}"
             p_col = "#F5C542" if (multi and rank == 1) else "#38BDF8"
         else:
             p_str = "-"
@@ -3211,6 +3381,31 @@ class SnipPricePopupWindow(QWidget):
 
         if not is_forma and is_vaulted:
             rl.addWidget(make_vaulted_chest_label(max(14, base_px + 2)))
+
+        from src.relic_prices import should_convert_to_ducats
+
+        is_evergreen = bool(getattr(m, "is_evergreen_junk", False))
+        is_high_dp = not is_forma and should_convert_to_ducats(
+            duc,
+            eff_prime_plat,
+            is_vaulted=is_vaulted,
+            is_evergreen=is_evergreen,
+        )
+        if not is_forma and is_high_dp:
+            if is_evergreen:
+                tag_txt = "垃圾" if is_zh else "Junk"
+                tag_fg, tag_bg, tag_bd = "#CBD5E1", "rgba(71, 85, 105, 195)", "#94A3B8"
+            else:
+                tag_txt = "换杜卡" if is_zh else "Ducats"
+                tag_fg, tag_bg, tag_bd = "#FDE68A", "rgba(180, 83, 9, 175)", "#F59E0B"
+            dp_lbl = QLabel(tag_txt)
+            dp_lbl.setObjectName("SnipDucanatorPill")
+            dp_lbl.setFont(_make_px_font(fam, max(8, base_px - 3), QFont.Weight.Bold))
+            dp_lbl.setStyleSheet(
+                f"color: {tag_fg}; background-color: {tag_bg};"
+                f"border: 1px solid {tag_bd}; border-radius: 4px; padding: 0px 3px;"
+            )
+            rl.addWidget(dp_lbl)
 
         badge.adjustSize()
         return badge
@@ -3332,7 +3527,9 @@ class SnipPricePopupWindow(QWidget):
         spinner = WorkingSpinnerWidget(size_px=max(16, self._font_size_px + 5))
         self._loading_spinner = spinner
         rl.addWidget(spinner)
-        lbl = QLabel("正在识别白金与杜卡价格..." if is_zh else "Recognizing Platinum & Ducat prices...")
+        lbl = QLabel(
+            "正在识别物品并连接 WM 实时价格..." if is_zh else "Recognizing items & querying WM live prices..."
+        )
         lbl.setFont(_make_px_font(fam, self._font_size_px, QFont.Weight.DemiBold))
         lbl.setStyleSheet("color: #F8FAFC; background: transparent; border: none;")
         rl.addWidget(lbl)
@@ -3365,9 +3562,18 @@ class SnipPricePopupWindow(QWidget):
 
         total_plat = 0.0
         total_ducats = 0
+        any_loading_wm = False
+        any_live_wm = False
         for m in self._last_matches:
+            st = str(getattr(m, "wm_price_status", "") or "").lower()
+            if st == "loading":
+                any_loading_wm = True
+            elif st == "live":
+                any_live_wm = True
             if not getattr(m, "is_forma", False):
-                p = getattr(m, "plat_price", None)
+                p = getattr(m, "wm_live_price", None)
+                if p is None:
+                    p = getattr(m, "plat_price", None)
                 if p is not None and p > 0:
                     total_plat += float(p)
                 d = int(getattr(m, "ducats", 0) or 0)
@@ -3375,18 +3581,27 @@ class SnipPricePopupWindow(QWidget):
                     total_ducats += d
 
         if len(self._last_matches) >= 2 and (total_plat > 0 or total_ducats > 0):
-            self._footer_lbl.setText(
-                f"合计：{int(round(total_plat))} 白金 · {total_ducats} 杜卡"
-                if is_zh
-                else f"Total: {int(round(total_plat))} Plat · {total_ducats} Ducats"
-            )
+            if total_ducats > 0:
+                self._footer_lbl.setText(
+                    f"合计：{int(round(total_plat))} 白金 · {total_ducats} 杜卡"
+                    if is_zh
+                    else f"Total: {int(round(total_plat))} Plat · {total_ducats} Ducats"
+                )
+            else:
+                self._footer_lbl.setText(
+                    f"合计：{int(round(total_plat))} 白金"
+                    if is_zh
+                    else f"Total: {int(round(total_plat))} Plat"
+                )
         else:
             self._footer_lbl.setText("")
 
         hk = self._hide_hotkey
         if not self._last_matches:
             pill = self._make_hint_pill(
-                f"🔍 未匹配到 Prime 物品 · 按 {hk} 关闭" if is_zh else f"🔍 No Prime item matched · Press {hk} to close",
+                f"🔍 未匹配到 Prime / 遗物 / MOD / 赋能 · 按 {hk} 关闭"
+                if is_zh
+                else f"🔍 No Prime / Relic / Mod / Arcane matched · Press {hk} to close",
                 is_error=False,
             )
             px = max(4, min(self.width() - pill.width() - 4, ox + (ar.width() - pill.width()) // 2))
@@ -3399,10 +3614,15 @@ class SnipPricePopupWindow(QWidget):
 
         # Compact top hint pill reminding user the configured hide hotkey closes this persistent HUD
         sum_part = f" · {self._footer_lbl.text()}" if self._footer_lbl.text() else ""
+        wm_part = (
+            (" · WM实时查询中..." if is_zh else " · WM live...")
+            if any_loading_wm
+            else ((" · WM前5均价" if is_zh else " · WM Top5 Avg") if any_live_wm else "")
+        )
         hdr_txt = (
-            f"🔍 仓库查价 ({len(self._last_matches)} 项{sum_part}) · 按 {hk} 关闭"
+            f"🔍 截图查价 ({len(self._last_matches)} 项{sum_part}{wm_part}) · 按 {hk} 关闭"
             if is_zh
-            else f"🔍 Inventory Prices ({len(self._last_matches)}{sum_part}) · Press {hk} to close"
+            else f"🔍 Snip Prices ({len(self._last_matches)}{sum_part}{wm_part}) · Press {hk} to close"
         )
         hdr_pill = self._make_hint_pill(hdr_txt)
         hx = max(4, min(self.width() - hdr_pill.width() - 4, ox + (ar.width() - hdr_pill.width()) // 2))
@@ -3490,6 +3710,8 @@ class SnipPricePopupWindow(QWidget):
                 pass
         elif sys.platform == "darwin":
             try:
+                from src.macos_support import apply_macos_overlay_window_style
+
                 apply_macos_overlay_window_style(int(self.winId()), click_through=True)
             except Exception:
                 pass

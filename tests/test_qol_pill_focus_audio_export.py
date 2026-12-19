@@ -159,9 +159,13 @@ class TestQoLUpgrades(unittest.TestCase):
         self.assertIn(b"WAVE", player.normal_wav_bytes[:16])
         self.assertTrue(player.god_roll_wav_bytes.startswith(b"RIFF"))
         self.assertGreater(len(player.god_roll_wav_bytes), len(player.normal_wav_bytes))
+        self.assertTrue(player.whisper_wav_bytes.startswith(b"RIFF"))
+        self.assertIn(b"WAVE", player.whisper_wav_bytes[:16])
         self.assertTrue(player.play_normal_cue())
+        self.assertTrue(player.play_whisper_cue())
         player.set_enabled(False)
         self.assertFalse(player.play_normal_cue())
+        self.assertFalse(player.play_whisper_cue())
 
         hm = DynamicHotkeyManager()
         fired: list[str] = []
@@ -754,6 +758,24 @@ class TestQoLUpgrades(unittest.TestCase):
                 self.assertEqual(restored_panel.height(), 740)
             finally:
                 restored_panel.hide()
+
+    def test_windows_zero_low_level_keyboard_hooks(self) -> None:
+        """Guard against re-introducing WH_KEYBOARD_LL (`keyboard` / `pynput`) on Windows."""
+        root = Path(__file__).resolve().parent.parent
+        main_src = (root / "main.py").read_text(encoding="utf-8")
+        hk_src = (root / "src" / "hotkey_manager.py").read_text(encoding="utf-8")
+        spec_src = (root / "RivenOverlay.spec").read_text(encoding="utf-8")
+        req_src = (root / "requirements.txt").read_text(encoding="utf-8")
+
+        self.assertNotIn("import pynput", main_src)
+        self.assertNotIn("from pynput", main_src)
+        self.assertNotIn("import keyboard", hk_src)
+        self.assertNotIn("on_press_key", hk_src)
+        self.assertNotIn("add_hotkey", hk_src)
+        self.assertIn('"keyboard"', spec_src)
+        self.assertIn('"pynput"', spec_src)
+        self.assertNotIn("keyboard>=", req_src)
+        self.assertNotIn("pynput>=", req_src)
 
 
 if __name__ == "__main__":

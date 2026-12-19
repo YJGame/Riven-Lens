@@ -1,163 +1,103 @@
-# Riven Lens (裂罅透镜)
+# Riven Lens (裂罅透镜) — Full Feature & Architecture Guide
 
-**[English](README_EN.md)** | **[简体中文](README_CN.md)**
+**English** | **[简体中文](README_CN.md)**
 
-**Riven Lens** is a **pure-vision OCR companion app for Warframe** featuring Riven Mod evaluation & pricing, Void Relic reward comparison, on-demand Inventory / Region-Snip pricing, a zero-auth **My Orders** Warframe.market dashboard & anti-tamper whisper guard, interactive local Build Optimization, live Worldstate tracking, Arbitration schedules, and Weekly Vendor checklists.  
-It operates strictly via screen capture OCR and optional read-only shared access (`FILE_SHARE_READ | FILE_SHARE_WRITE`) to local `EE.log` (**zero memory reading, zero game injection, zero file modification, zero WM login/tokens**), with support for **Windows**, **macOS (Apple Silicon & Intel — running Warframe via CrossOver)**, and **Linux Wayland** (untested).
-
-This application is 100% AI-generated using Antigravity!
+**Riven Lens** is a free, open-source, **pure-vision OCR + read-only log** desktop companion app for *Warframe*, covering Riven Mod evaluation & local Build Optimization, Void Relic reward pricing, live Region-Snip pricing (Prime / Relics / Mods / Arcanes), zero-auth Warframe.market My Orders & Market Price dashboards, low-latency whisper/squad popups, Live Worldstate tracking, Arbitration schedules, a cross-module Wishlist Hub, a 6-state Relic browser, and a hot-reloadable Codex.
 
 ---
 
-## Download & Installation (Windows)
+## 1. Security & Architecture Invariants
 
-Download the latest build from the **[Releases](../../releases/latest)** page (`v3.0.0` rolling release):
-
-- **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe` — double-click and choose an installation folder)
-- **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe` directly)
-
-> **What's New (2026-12-13 — Windows first, macOS / Linux to follow):**
-> - **🧭 Streamlined 8-Tab Navigation & Zero-Disk Wiki Text Icons**:
->   - Streamlined top-level navigation to **8 draggable tabs** (`Settings & Controls / Live Worldstate / Arbitration / My Orders / Market Price / Codex / Wishlist / Relics`), moving the **User Manual** to a compact top-bar **`?`** button dialog.
->   - Adopted official lightweight **Wiki Text Icons** globally with **zero disk image cache** and pure in-memory LRU **click-to-preview HD popups** (no hover clutter).
-> - **❤️ "Wishlist" Hub & Cross-Module Sync**:
->   - Unified **Omnibox** search-and-add bar covering **Prime Sets & Parts / Mods / Relics / Rotations (Baro, Circuit, Coda/Tenet) / Resources**.
->   - Two-way real-time sync with **Void Relic 4-card overlay missing-part highlights**, **Market Price watchlist & target price alerts**, and **Baro Ki'Teer arrival alerts**.
-> - **🏺 Dedicated "Relics" Tab (6-State Live Engine)**:
->   - Syncs live `browse.wf` official public exports + DE `worldState.php` to auto-classify **Active / Prime Resurgence / Baro Ki'Teer / Railjack / Tau Permanent / Vaulted** without hardcoded vault tables.
->   - Displays right-aligned **Ducat icons** & **7-day sold Platinum averages**, accurate **Requiem Eterna** vs **Requiem I–IV (Iron Wake)** farming sources, expected farm-time ranking, and 1-click bilingual **Radshare** chat copy.
-> - **📖 "Codex" Upgrade & Hot-Reload Data Engine**:
->   - Expanded Resources into a 4-subview **Codex**: **Resources (74)**, **Mod Drops** (including Nightwave / Syndicate / Bounty / Tau), **Standard Warframes**, and **Standard Weapons** (full per-part drop breakdown & localized enemy/node names).
->   - Added 1-click **`🔄 Update Data`** hot-swapping (atomic runtime JSON overrides + zero-restart `reload()`).
-> - **📈 Market & Worldstate Polish**:
->   - **Market Price** watchlist panel now uses a draggable vertical **`QSplitter`** (with remembered split ratio) synced with Wishlist; removed redundant trailing `p` units across Platinum price displays.
->   - **Live Worldstate** gained **built-in multi-source automatic failover** with 15-minute circuit-breaker cooldowns and complete Simplified Chinese localization on direct DE `worldState.php` fallback.
->
-> **Previous Highlights (2026-12-11):**
-> - Categorized & collapsible **Baro Ki'Teer** inventory with community recommendation tags (`Must Buy` / `Rec` / `Skip`) and persistent owned-item auto-hide; pinned ★ Favorite fissures; Relic single-char wrap OCR fix.
-
-> On first launch, the built-in **User Manual** opens automatically. You can view it anytime later by pressing `Ctrl+Alt+D` and clicking the top-bar **`?`** button.  
-> If Warframe runs with Administrator privileges, launch via `启动悬浮窗_管理员.bat` (or click **Restart as Administrator** inside **Settings & Controls**).  
-> **Antivirus False-Positive Notice**: Because of the unsigned PyInstaller bootloader and global hotkey hooks, Windows Defender or other security tools may occasionally trigger heuristic warnings. If blocked, add the app folder to your antivirus exclusions.
+1. **Pure Read-Only / Zero Injection / Anti-Cheat Safe**:
+   - Uses OS-native screen capture (`mss`) for local OCR and strict read-only shared tailing (`FILE_SHARE_READ | FILE_SHARE_WRITE`) of local `%LOCALAPPDATA%\Warframe\EE.log`.
+   - **Zero memory reading, zero DLL injection, zero game file modification, zero simulated keyboard/mouse input** (all chat/whisper/reprice actions are clipboard-only).
+   - **Zero low-level keyboard hooks**: Windows `WH_KEYBOARD_LL` has been completely removed (`requirements.txt` intentionally omits `keyboard` and `pynput`), replaced by native Win32 `RegisterHotKey` + on-demand `GetAsyncKeyState`.
+2. **Zero Login / Zero Tokens**: All Warframe.market queries use public read-only endpoints via your public In-Game Name (IGN) only.
+3. **Global Serial Rate Limiter**: All WM HTTP modules share a single process-wide limiter (`src/wm_rate_limit.py`, `≥ 400ms` spacing / `≤ 2.5 req/s`, automatic HTTP `429` cooldown).
+4. **Zero Disk Image Cache**: Uses 29 bundled lightweight **Wiki Text Icons** (`data/icons/*.png`) + pure in-memory LRU **click-to-preview HD popups** (`ItemImagePreviewPopup`).
+5. **Zero Heavy Cold-Start Preloads**: `cv2`, `numpy`, `onnxruntime`, and `rapidocr_onnxruntime` remain unloaded at startup; all 8 top-level tabs and 4 Codex subviews are lazy-loaded on demand.
+6. **Atomic Persistence & Clean Shutdown**: All configs/caches write atomically via `src/io_utils.py` (`atomic_write_json`); dynamic Qt widgets hide before `deleteLater()`; all background workers hook into `shutdown()`.
 
 ---
 
-## Core Features
+## 2. Download & Installation (Windows)
 
-### 1. Riven Scanner · Void Relic Pricer · Inventory Region-Snip
-- **Unified Riven Scanner (`F9` to wake & scan)**:
-  - Idles at `0%` background CPU while standing by; press `F9` on any Riven screen to automatically detect **Single Rivens**, **Kuva Reroll Dual-Card comparisons**, and **Chat-linked Rivens**. Press `F9` again after detection to query live `warframe.market` listings (with 24-hour local caching).
-  - **Riven Rank Detection & Dynamic Stat Bounds (`Rank 0/8 – 8/8`)**: Automatically detects upgrade rank from top-right drain (`10–18`), explicit rank text, bottom upgrade pips, or stat-ratio inference, scaling theoretical min/mid/max stat ranges and grade scoring by `(rank + 1) / 9` so unranked and partially upgraded Rivens are evaluated accurately.
-  - **Live Warframe.market Top-10 Priority**: When `warframe.market` Top-10 high-value roll data is available, built-in recommendations are automatically disabled to focus cleanly on real-time market demand; falls back to built-in recommendations when WM data is unavailable.
-- **Void Relic Pricer (Manual `F9` / Optional `EE.log` Auto-Trigger)**:
-  - On the 4-choice reward screen, displays `warframe.market` Platinum averages, Ducat values, and Vaulted status, highlighting Gold 1st / Silver 2nd picks; automatically compacts and centers when `≤ 3` valid rewards are present.
-  - **Optional Relic Auto-Trigger (off by default)**: Incrementally tails local `EE.log` in strict read-only shared mode, filtering out mission loading and mid-mission relic selection screens so it only triggers on the reward pick screen with configurable capture delay (`0.6s Fast / 1.0s Recommended / 1.4s Safe`) and one silent retry if the first frame misses. Enters a 20s anti-spam cooldown after a successful capture (`F9` manual trigger always overrides) and auto-resets when leaving the screen or pressing `ESC`.
-- **Inventory / Region-Snip Price Check (`Alt+X`)**:
-  - Press `Alt+X` in your Inventory, Ducat Kiosk, or Trade screen and drag over any grid of Prime parts. High-accuracy OCR + 2D spatial clustering places transparent **Platinum & Ducat** price badges directly beneath each item's text without covering labels, staying pinned until you press `ESC`.
-- **Favorite Weapon Stats & Live Market Autocomplete**:
-  - **Favorite Weapon Stats** lists canonical base weapons (removing redundant variants since Rivens are family-shared), adds trigger/type dropdowns (Sniper, Auto, Semi-Auto, Beam, Bow, etc.), and supports **Companion Weapons**;
-  - **Market Lookup** supports live bilingual autocomplete matching and a quick weapon dropdown;
-  - Covers all official Incarnon Genesis & Zariman Incarnon weapons, estimates Steel Path practical DPS deltas during reroll comparisons, and includes OCR correction for uncommon weapon names.
+Download the latest build from **[Releases](../../releases/latest)** (`v3.0.0` rolling release):
 
-### 2. 📦 My Orders Dashboard · Whisper EN→ZH & Anti-Tamper Guard · Squad Alerts
-- **📦 Dedicated "My Orders" Main Tab (Zero-Auth Public WM Dashboard)**:
-  - Auto-discovers your In-Game Name from `EE.log` or binds it directly in the **My Orders** top bar (zero login, zero tokens; mirrored as a lightweight status strip in Settings). Displays your active **Selling (Sell)** and **Buying (Buy)** orders with a **Visible Only** toggle and live bilingual keyword search.
-  - **Market Top-10 In-Game Average & 48h Closed Trade Volume**: Compares your price against the top 10 online (`ingame`) matching orders (strictly respecting `mod_rank`), showing average and min/max prices with color-coded price deviation (`±10%` Fair, `>+15%` High, `<-15%` Low / underpriced warning) and clickable **`▲ High X` / `▼ Low Y` filter pills** in the summary bar. Silently fetches **48-hour closed trade volume** in a non-blocking second phase with a **6-hour local disk+memory cache**.
-  - **Full Column Header Sorting & One-Click Reprice Copy**: Sort ascending/descending by Item Name (EN / Chinese Pinyin), My Price, Quantity, Price Deviation, or **48h Volume** via clickable column headers or dropdown (bidirectionally synced). Click any market min/max price chip or adjacent `-1` / `+1` chip to copy the target integer straight to your clipboard for instant `Ctrl+V` repricing on `warframe.market`.
-  - **Unified Global Rate Limiter & Lifecycle Protection**: All Warframe.market HTTP modules share a single process-wide serial limiter (`≥ 400ms` spacing, `≤ 2.5 req/s`, automatic HTTP 429 cooldown) and polite `User-Agent`; switching tabs or minimizing the Control Panel immediately pauses the background queue and resumes seamlessly on return.
-- **💬 Auto EN→ZH Trade Whisper Translation, Stacking Queue & Anti-Tamper Price Check**:
-  - Parses standard `warframe.market` buy/sell whisper templates from `EE.log`, resolves official Chinese item names in `<1ms` via the bundled 3,893-item local dictionary (`wm_items_dict.json`), and annotates common trade slang (`inv`, `omw`, `sec`, `1m`, `full`, `ty`, `wts`, `wtb`, etc.).
-  - Automatically verifies incoming offers against your public WM orders: green badge for exact matches, **high-contrast red alert with exact Platinum diff** when a buyer alters the price (with multi-rank reference), plus 1-click `/w` reply and `/invite <player>` copy buttons. Multiple simultaneous popups stack vertically upward with `8px` spacing and automatic reflow (never overlapping).
-- **👥 Squad Invite & Squad/Dojo Join Toasts**: Detects incoming squad invites, squad joins (clean info-only toast without copy buttons), and dojo visitors from `EE.log` in the non-focus-stealing bottom-right stack.
-- **🛡 Zero-UI Background State Machine**: Automatically resets internal debounce/cooldown locks on Warframe restart (`EE.log` rewrite/header) and auto-hibernates background OCR polling during Loading screens to reduce CPU/GPU usage.
+- **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe`)
+- **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe`)
 
-### 3. Live Worldstate · Arbitration · Daily/Weekly · Vendors & Weekly Claims
-Integrated directly in the Control Panel (all network calls run in background threads with zero idle CPU usage, timers pause when hidden), backed by official DE CDN time synchronization, offline local cache fallback, optional custom mirror URL, and **54 official Warframe item & currency icons** (all collapsible sections default to collapsed on startup):
-- **Overview & Planetary Cycles**: Live icons, animated progress bars, and local 1-second countdowns for Earth, Plains of Eidolon (Cetus, highlighted at night), Orb Vallis, Cambion Drift (Fass / Vome), Zariman, and Duviri; Overview automatically hides completed/claimed items.
-- **Granular Void Fissure Filters & Favorite/Disliked Maps**: Local Void Traces icon on navigation/headers; filter by Normal / Steel Path / Railjack Void Storms, Era dropdown, live keyword search, and multi-select checkboxes for **Planets** and **Mission Types** with faction icons (including Crossfire dual-swords). Right-click any fissure card to mark **★ Favorite** (pinned to top) or **🚫 Disliked** (hidden with an inline `👁 Show Hidden (N)` toggle).
-- **⚖ Arbitration Tracker (Dedicated Tab)**: Fetches live & upcoming Arbitration schedules from `browse.wf/arbys.txt`, featuring a built-in **88-node S / A / B / C / D efficiency tier dictionary**, HTTP server time alignment, live countdowns, **right-click ★ Favorite node marking**, and an optional **Settings toggle for deduplicated desktop popup alerts** when a favorite Arbitration starts or is imminent.
-- **⚔ Daily / Weekly & Task Completion**:
-  - **Daily Sortie & Weekly Archon Hunt** rendered in clean Archimedea-style stage cards; **Deep Archimedea & Temporal Archimedea** include localized Bosses, Deviations, Risk Variables, and Personal Modifiers with full multi-font word-wrapping.
-  - **Duviri Circuit Weekly Relative Borders**: Normal Circuit (3 Warframes) uses **Gold / Silver / Bronze** borders ranked by farm difficulty; Steel Path Circuit (5 Incarnon Genesis) uses **Rainbow / Gold / Silver / Bronze / Gray** borders ranked #1 to #5 by meta popularity.
-  - **1999 Calendar** (fully localized with inline reward icons) and one-click `✓ Done` completion tracking across Daily/Weekly, Nightwave, Alerts, Invasions, and Darvo Deals.
-- **Invasions · Alerts · Events · Nightwave · Bounties**: 2-row dual-faction Invasion cards highlighting Catalysts, Reactors, Forma, and Wraith/Vandal parts; fully localized Nightwave & Thermia Fractures rewards; persistent `↑` / `↓` reordering for top-level sections and individual Bounty hubs (Cetus, Fortuna, Necralisk, Chrysalith, Sanctum Anatomica, and 1999).
-- **💎 Traders · Weekly Vendors · News**:
-  - **Weekly-Limited Vendor Checklist**: Tracks Iron Wake (including Riven Cipher), Acrithis, Yonta, Bird 3 (3-week Archon Shard cycle), Cephalon Melica, Teshin, Flare, Nightcap (Fergolyte), Apprentice Zobba, and Hombask with Monday 00:00 UTC auto-reset;
-  - **Coda & Tenet Weapon Live Valence `%` Highlights**: **60% Max** gets an animated **Rainbow border**, and **55%+** gets a **Gold border**;
-  - Baro Ki'Teer arrival countdown & bilingual search, Darvo Deal stock bar, and official news links.
-- **Collapsible Sections & Deduplicated Alerts**: Per-section fold memory and persistent single-fire tray notifications.
-
-### 4. Interactive Local Build Optimizer (with WFSim Export)
-- **Instant Anti-Dilution Modding**: Recommends 7 Mods + Weapon Arcane around your scanned Riven in milliseconds, with live slot swapping, Exilus / TennoKai 9th-slot editing, and real-time stat recalculation.
-- **Category Hover & Combined-Element Search**: Browse mods by category or search combined elements (`Corrosive`, `Viral`, `Radiation`, `Magnetic`) to surface their constituent elemental mods.
-- **Variant Preference & Valence Bonus**: Prefers top family variants (`Prime` / `Coda` / `Tenet` / `Kuva`) and includes editable **Valence Bonus** (`25%–60%`) factored into DPS math.
-- **One-Click WFSim Export (`wfsim.app`)**: Open the complete build or import just the Riven into WFSim via v2 share codes (independent unofficial integration).
-
-### 5. Clean Control Panel UI & Global Customization
-- **De-Boxed, Responsive Control Panel**: Compact single-row status header with instant mode switching & overlay preview; **Common Toolbox** and **Core Toggles** sit upfront while **Custom Hotkeys** (with a live summary line) and **Advanced Settings & Appearance** collapse cleanly by default. Pure PyQt6 responsive wrapping layouts, concentric radii, 3-tier dynamic text contrast, and 3-state hover/pressed/disabled feedback ensure zero text or button overlap even at minimum window width (`600px`).
-- **Unified Global Font Scaling (`10px – 24px`)**: Scales **the entire application** — all overlays, all 5 Control Panel tabs, dialogs, and menus — while blocking accidental mouse-wheel changes on sliders, spinboxes, and dropdowns.
-- **5 Draggable Top-Level Tabs & Compact Pill Sub-Tabs**: **Settings & Controls / Live Worldstate / Arbitration / My Orders / User Manual** and all 6 Worldstate capsule sub-tabs can be freely reordered via drag-and-drop with persistent ordering.
-- **Independent Overlay Drag, Resize & Preview**: Freely position and resize each overlay window with 16px magnetic edge & sibling snapping.
-- **6 Curated Themes + 4 Custom Color Slots**, **Auto-Standby on Alt-Tab**, **15 Official UI & OCR Languages**, **`Ctrl+Alt+S` Showcase PNG Export**, and **One-Click Reset to Defaults**.
+> On first launch, the built-in **User Manual** opens automatically (accessible anytime via `Ctrl+Alt+D` → top-bar **`?`** button). If Warframe runs elevated, launch via `启动悬浮窗_管理员.bat` or click **Restart as Administrator** in Settings.
 
 ---
 
-## Default Hotkeys (Customizable in Settings)
+## 3. Core Features
+
+### A. In-Game Overlays & Vision OCR
+
+| Module | Trigger | Highlights |
+| --- | --- | --- |
+| **Riven Scanner & Evaluator** | `F9` | `0%` idle CPU; detects Single Rivens, Kuva Reroll dual cards, and chat-linked Rivens; auto-detects Rank `0/8–8/8` and scales theoretical stat bounds by `(rank+1)/9`; prioritizes live WM Top-10 roll demand; includes zero-auth **Listing Copy** assistant and `Ctrl+Alt+S` showcase PNG export. |
+| **Local Build Optimizer** | Overlay button | Millisecond anti-dilution recommendations (`7 Mods + Weapon Arcane`) with live slot editing, Exilus/TennoKai support, combined-element lookup, top-variant preference (`Prime/Coda/Tenet/Kuva`), editable Valence Bonus (`25%–60%`), and 1-click **WFSim (`wfsim.app`)** v2 share export. |
+| **Void Relic Rewards Overlay** | `F9` / Dual-Engine Auto-Trigger | **Dual-Engine Fusion Trigger**: `EE.log` mission/orbiter state machine (silently pre-warms OCR in mission, hibernates in Orbiter/Star Chart) + `0.8s` lightweight visual detector with top-left `"VOID FISSURE / REWARDS"` header verification (preventing Inventory/Star Chart false positives) + high-correlation exit guard.<br>**Strict 4-Slot Layout**: Shows Platinum avg, Ducats, Vaulted chest icon, Gold/Silver pick highlight, Wishlist missing-part highlight, and `#F59E0B` amber Ducat highlight aligned with real Prime-junk rates. |
+| **Live Region-Snip Pricer** | `Alt+X` | Drag over any grid in Inventory, Relic Console, Mod Bench, Arcane screen, or Trade UI to recognize **Prime Parts, Void Relics (with refinement & Requiem), Mods, and Arcanes** (up to 36 items/frame).<br>Streams live WM **Ingame Top-5 Sell Averages**; computes both **R0 & Max Rank** prices in a single HTTP call; normalizes WM v2 `perTrade` bundle orders to unit price; tags **Evergreen Junk** (8 never-vaulted Prime weapons) and **Ducat Fodder** (`15d ≤ 3`, unvaulted `45d ≤ 5`, `100d ≤ 10`, `D/P ≥ 10`); banner dynamically displays your customized hide hotkey. |
+| **Low-Latency Whisper & Squad Alerts** | `EE.log` (`100ms` shared tail) | Non-focus-stealing bottom-right dark stacked popups (no duplicate Windows native tray toasts) with an in-memory synthesized dual-tone beep.<br>Whisper popups include 1-click `/w`, `/invite`, and **3 clipboard-only English quick replies** (`In mission 2m`, `Invited dojo`, `Ty & gl`); squad/dojo joins are deduplicated. |
+
+### B. Control Panel — 8 Draggable Lazy-Loaded Tabs (`< 760px` Icon-Only Responsive Mode)
+
+The top bar houses status, mode selector, **`👁 Preview`**, and the **`?` User Manual** dialog. Below `760px` width, all 8 top-level tabs automatically switch to compact icon-only mode (full titles in tooltips).
+
+1. **⚙ Settings & Controls (`src/control_panel.py`)**: Work modes, core toggles, custom hotkeys, centralized **Game ID (IGN)** editor, 6 curated themes + 4 custom slots, global font scaling (`10px–24px`), 15 UI/OCR languages.
+2. **🌌 Live Worldstate (`src/worldstate_tab.py` & `src/worldstate_client.py`)**: Automatic multi-source failover (DE `worldState.php` & WarframeStatus with 15-min circuit breaker + full ZH localization); 6 draggable subviews (Overview & Cycles / Void Fissures with ★ favorites, 🚫 blacklist & narrow 3-column grid / Daily & Weekly incl. Deep & Temporal Archimedea, Circuit borders & 1999 Calendar / Invasions, Alerts & Events / Nightwave & Bounties incl. Tau Fornax / Traders & Weekly Vendors incl. Baro recommendations, Natahgasa Weekly Shop & Coda/Tenet `55%`/`60%` highlights).
+3. **⚖ Arbitration (`src/arbitration_tab.py` & `src/arbitration_client.py`)**: Live & upcoming `browse.wf/arbys.txt` schedule, 88-node S/A/B/C/D efficiency ratings, right-click ★ favorites & deduplicated alerts.
+4. **📦 My Orders (`src/my_orders_tab.py`)**: Read-only IGN (links to Settings); active Sell/Buy/Riven/Nemesis listings; 7-day closed sold averages & 48h volume; deviation filters, column sorting, 1-click `-1`/`+1` reprice copy, auto-clear search on refresh, `< 780px` icon-only toolbar.
+5. **🔍 Market Price (`src/market_price_tab.py`)**: 3,990+ bilingual autocomplete, 48h stats, rank filter, Prime Set ↔ Parts switcher, vertically resizable **`QSplitter`** Watchlist synced with Wishlist, seller locale badges & smart bilingual `/w` whisper copy.
+6. **📖 Codex (`src/resource_wiki_tab.py`, `src/mod_wiki_view.py`, `src/gear_wiki_view.py`)**: 4 lazy-loaded subviews (**Resources (74)**, **Mod Drops**, **Warframes**, **Weapons**), **cross-category global Omnibox autocomplete** with empty-state cross-tab jump buttons, and 1-click **`🔄 Update Data`** zero-restart hot reload (shared `public_export_client.py` + `dict.en.json`/`dict.zh.json` alignment).
+7. **💝 Wishlist (`src/wishlist_tab.py` & `src/wishlist_store.py`)**: Unified Omnibox for 5 target categories, top **Actionable Now** strip, real-time sync with Relic overlay highlights, Market Watchlist & Baro owned list, `< 680px` icon-only toolbar.
+8. **💎 Relics (`src/relic_tab.py` & `src/relic_data.py`)**: 6-state live engine (`Active / Prime Resurgence / Baro / Railjack / Tau Permanent / Vaulted`), **5 EV sort modes + `✨ Radiant Rec` / `Intact OK` badges**, **`🪙 Ducanator` (Top 40 local zero-API Ducat ranking + Evergreen Junk badges + 1-click Market lookup)**, Ducat icons + 7-day averages, Requiem Eterna rules, 1-click Radshare copy, `< 680px` icon-only toolbar.
+
+---
+
+## 4. Default Hotkeys (Customizable in Settings)
 
 | Hotkey | Action |
 | --- | --- |
 | `F8` | Cycle work mode (Riven Scanner → Void Relic Pricer → Paused) |
-| `F9` | Riven mode: start scan / query Warframe.market; Relic mode: manually trigger price check (overrides 20s auto-cooldown) |
-| `Alt+X` | Inventory / Region-Snip price check (pins Platinum & Ducat badges beneath text; press `ESC` to close) |
-| `ESC` | Collapse overlay to standby pill (keeps current mode; restores prior mode after auto-relic trigger) & dismiss snip price HUD |
-| `Ctrl+Alt+D` | Show / hide Settings & Control Panel |
+| `F9` | Riven mode: scan / query WM; Relic mode: manual price check |
+| `Alt+X` | Region-Snip live price check (Prime / Relic / Mod / Arcane, WM Top-5 avg) |
+| `ESC` | Collapse overlay to standby pill & dismiss Snip HUD (shows custom hotkey) |
+| `Ctrl+Alt+D` | Show / hide Control Panel |
 | `Ctrl+Alt+S` | Export showcase Riven PNG & copy to clipboard |
 | `Ctrl+Alt+L` | Lock / unlock anti-mispress hotkeys |
 
 ---
 
-## Run from Source & Packaging
+## 5. Run from Source, Testing & Multi-Platform Packaging
 
 ### Windows
-
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python main.py
-```
 
-Build the Windows executable and distributable packages:
+# Run full test suite (307 tests)
+python -m unittest discover -s tests
 
-```powershell
-# 1. Build with PyInstaller to dist\裂罅透镜
-.\.venv_build\Scripts\pyinstaller.exe RivenOverlay.spec --clean -y
+# Local dist build (preserves personal settings in dist\裂罅透镜\data\)
+.\.venv_build\Scripts\python.exe build_local_dist.py
 
-# 2. Generate self-extracting installer (.exe) and portable archive (.zip) in release\
+# Clean public Release (installer .exe + portable .zip in release\)
 powershell -NoProfile -ExecutionPolicy Bypass -File installer\build_windows_release.ps1
 ```
 
-### macOS (Apple Silicon & Intel)
-
-See [macos/README_MACOS.md](macos/README_MACOS.md) to build `.app` and `.dmg` packages:
-
-```bash
-bash macos/build_macos.sh
-```
-
-### Linux (Wayland)
-
-See the [linux/](linux/) directory and build script for KDE Plasma / GNOME / Hyprland / Sway Wayland environments:
-
-```bash
-bash linux/build_linux.sh
-```
+### macOS & Linux (Wayland)
+- **macOS (Apple Silicon & Intel — CrossOver)**: See [macos/README_MACOS.md](macos/README_MACOS.md) (`bash macos/build_macos.sh`).
+- **Linux (Wayland)**: See [linux/](linux/) (`bash linux/build_linux.sh`).
 
 ---
 
-## License & Disclaimers
+## 6. License & Disclaimers
 
-- **License**: Released under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** (aligned with `PyQt6`). Anyone may freely use, modify, and redistribute this software under GPL-3.0 terms; redistributed derivative works must also remain open source under GPL-3.0. Provided "AS-IS" without warranty of any kind.
-- **Game & Trademark Notice**: *Warframe* and all related game names, icons, and data are the property of **Digital Extremes Ltd.** **Riven Lens** is an unofficial, free, open-source community tool not affiliated with or endorsed by Digital Extremes Ltd.
-- **Technical & Data Sources Notice**: This tool relies exclusively on OS screen-capture APIs for OCR and optional read-only shared tailing of local `EE.log` text lines — it never reads game process memory, modifies game files, injects automated input, or asks for `warframe.market` login credentials/tokens. Game data, live worldstate, arbitration schedules, weekly vendors, and market prices are sourced from `warframe.market`, `WFCD/warframe-items`, `warframestat.us`, `api.warframe.com/cdn/worldState.php`, `browse.wf` (including `oracle.browse.wf` and `arbys.txt`), and `wiki.warframe.com`.
-- **WFSim Compatibility Notice**: Compatible with [WFSim (wfsim.app)](https://wfsim.app) solely by opening your local browser when you click the export button; **Riven Lens** is an independent open-source project with no official affiliation with or endorsement from WFSim or its authors.
+- **License**: **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** (aligned with `PyQt6`), provided "AS-IS" without warranty.
+- **Trademarks**: *Warframe* and all related assets belong to **Digital Extremes Ltd.** Riven Lens is an unofficial open-source community tool not affiliated with Digital Extremes Ltd. or WFSim (`wfsim.app`).

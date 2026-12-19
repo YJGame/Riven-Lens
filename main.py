@@ -2168,6 +2168,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     def handle_hide(source: str) -> None:
         if snip_popup.isVisible():
             state["snip_req_id"] += 1
+            prev_sw = state.get("snip_worker")
+            if prev_sw is not None and hasattr(prev_sw, "cancel"):
+                prev_sw.cancel()
             snip_popup.dismiss()
         if whisper_popup.isVisible():
             whisper_popup.dismiss()
@@ -2561,7 +2564,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         settings.wm_ign = cleaned
         save_user_settings(settings)
         ee_log_watcher.set_local_ign(cleaned)
-        WM_ORDER_VERIFIER.clear_cache()
         _debug_log(f"WM IGN updated & saved: {cleaned!r}")
 
     def handle_ign_detected(ign: str) -> None:
@@ -2620,21 +2622,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             parsed_trade=parsed_trade,
             slang_notes=slang_notes,
         )
+        AUDIO_CUE.play_whisper_cue()
         _sync_esc_timer()
-        if state["tray"] is not None and not focus_watcher.is_warframe_focused():
-            is_zh = state["active_lang"] in ("zh_CN", "zh_TW")
-            title = "💬 收到 Warframe 私聊" if is_zh else "💬 Warframe Whisper"
-            if parsed_trade is not None:
-                item_disp = (parsed_trade.item_name_zh or parsed_trade.item_name_en) if is_zh else parsed_trade.item_name_en
-                act = ("求购" if parsed_trade.direction == "buy" else "出售") if is_zh else parsed_trade.direction.upper()
-                body = f"{player_name} {act} {item_disp} ({parsed_trade.offer_platinum}p)"
-            else:
-                body = (
-                    f"玩家 {player_name} 向你发起了私聊（已在右下角弹窗提供快捷复制）"
-                    if is_zh
-                    else f"{player_name} whispered you in Warframe."
-                )
-            state["tray"].show_message(title, body, duration_ms=5000)
 
     def handle_squad_event_received(kind: str, player_name: str, raw_line: str) -> None:
         if not settings.squad_popup_enabled:
@@ -2642,22 +2631,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _debug_log(f"EE.log squad/dojo event: kind={kind} | player={player_name!r} | line={raw_line}")
         whisper_popup.show_squad_event(kind, player_name)
         _sync_esc_timer()
-        if state["tray"] is not None and not focus_watcher.is_warframe_focused():
-            is_zh = state["active_lang"] in ("zh_CN", "zh_TW")
-            if kind == "invite_received":
-                title = "🤝 收到组队邀请" if is_zh else "🤝 Squad Invite"
-                body = f"{player_name} 向你发送了组队邀请" if is_zh else f"{player_name} invited you to a squad."
-            elif kind == "dojo_joined":
-                title = "⛩ 访客进入道场" if is_zh else "⛩ Visitor in Dojo"
-                body = f"{player_name} 已进入你的道场" if is_zh else f"{player_name} entered your Dojo."
-            else:
-                title = "👥 玩家加入小队" if is_zh else "👥 Joined Squad"
-                body = f"{player_name} 已加入你的当前小队" if is_zh else f"{player_name} joined your squad."
-            state["tray"].show_message(title, body, duration_ms=4500)
 
     def handle_whisper_test() -> None:
         sample_name = "TennoTrader"
         whisper_popup.show_whisper(sample_name)
+        AUDIO_CUE.play_whisper_cue()
         _sync_esc_timer()
         _debug_log("Whisper popup test preview triggered from Control Panel.")
 
@@ -2667,6 +2645,10 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             return
         _debug_log(f"Manual snip-price hotkey triggered ({settings.hotkey_snip_price}, source={source})")
         if snip_popup.isVisible():
+            state["snip_req_id"] += 1
+            prev_sw = state.get("snip_worker")
+            if prev_sw is not None and hasattr(prev_sw, "cancel"):
+                prev_sw.cancel()
             snip_popup.dismiss()
             app.processEvents()
         try:
@@ -2689,8 +2671,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             state["snipper"] = None
             state["snip_req_id"] += 1
             rid = state["snip_req_id"]
+            prev_sw = state.get("snip_worker")
+            if prev_sw is not None and hasattr(prev_sw, "cancel"):
+                prev_sw.cancel()
             snip_popup.show_loading(global_rect)  # type: ignore[arg-type]
             _sync_esc_timer()
+
+            from src.trade_helper import LOCAL_ITEM_DICT, WM_MARKET_CACHE
 
             s_worker = SnipPriceWorker(
                 req_id=rid,
@@ -2699,6 +2686,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 ocr=_get_ocr(),
                 prime_prices=PRIME_PRICE_STORE,
                 fallback_to_raw=not args.no_fallback,
+                item_dict=LOCAL_ITEM_DICT,
+                wm_cache=WM_MARKET_CACHE,
+                fetch_live_wm=True,
             )
 
             def _on_snip_ready(res_rid: int, matches_obj: object, rect_obj: object, elapsed_ms: float) -> None:
@@ -2709,6 +2699,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 snip_popup.show_results(matches, anchor_rect=rect_obj, elapsed_ms=elapsed_ms)  # type: ignore[arg-type]
                 _sync_esc_timer()
 
+            def _on_snip_live_updated(res_rid: int, matches_obj: object, rect_obj: object, elapsed_ms: float) -> None:
+                if res_rid != state["snip_req_id"] or not snip_popup.isVisible():
+                    return
+                matches = list(matches_obj)  # type: ignore[arg-type]
+                snip_popup.show_results(matches, anchor_rect=rect_obj, elapsed_ms=elapsed_ms)  # type: ignore[arg-type]
+
             def _on_snip_failed(res_rid: int, err: str) -> None:
                 if res_rid != state["snip_req_id"]:
                     return
@@ -2717,6 +2713,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 _sync_esc_timer()
 
             s_worker.snip_ready.connect(_on_snip_ready)
+            s_worker.live_prices_updated.connect(_on_snip_live_updated)
             s_worker.failed.connect(_on_snip_failed)
             state["snip_worker"] = s_worker
             thread_retainer.track(s_worker, on_finished=lambda w=s_worker: _clear_worker_slot("snip_worker", w))
@@ -3108,6 +3105,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         user_manual_dialog.hide()
         control_panel.hide()
         whisper_popup.dismiss()
+        prev_sw = state.get("snip_worker")
+        if prev_sw is not None and hasattr(prev_sw, "cancel"):
+            prev_sw.cancel()
         snip_popup.dismiss()
         window.hide_all_overlays()
         if state["tray"] is not None:
@@ -3379,6 +3379,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                     handle_hide("Win32 GetAsyncKeyState")
                 elif snip_popup.isVisible():
                     state["snip_req_id"] += 1
+                    prev_sw = state.get("snip_worker")
+                    if prev_sw is not None and hasattr(prev_sw, "cancel"):
+                        prev_sw.cancel()
                     snip_popup.dismiss()
                     _sync_esc_timer()
             elif not esc_down:
@@ -3523,16 +3526,13 @@ def main() -> None:
     layout_label, entries, total_ms = run_once(args)
 
     if args.show_overlay_preview:
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtGui import QKeySequence, QShortcut
         from PyQt6.QtWidgets import QApplication
-        from pynput import keyboard as pynput_keyboard
-        from PyQt6.QtCore import QObject, pyqtSignal
         from src.overlay_ui import EvaluatedRivenCard, RivenOverlayWindow
 
-        class PreviewCloser(QObject):
-            close_requested = pyqtSignal()
-
         app = QApplication(sys.argv)
-        window = RivenOverlayWindow(click_through=True)
+        window = RivenOverlayWindow(click_through=False)
         cards = [
             EvaluatedRivenCard(
                 label=lbl,
@@ -3544,21 +3544,10 @@ def main() -> None:
         ]
         window.update_cards(cards, elapsed_ms=total_ms, layout_label=layout_label)
 
-        closer = PreviewCloser()
-        closer.close_requested.connect(app.quit)
-
-        def on_press(key) -> None:
-            if key == pynput_keyboard.Key.esc:
-                closer.close_requested.emit()
-
-        listener = pynput_keyboard.Listener(on_press=on_press)
-        listener.daemon = True
-        listener.start()
-        print("悬浮窗预览已显示在屏幕左上角，按 ESC 关闭预览。")
-        try:
-            sys.exit(app.exec())
-        finally:
-            listener.stop()
+        esc_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), window)
+        esc_shortcut.activated.connect(app.quit)
+        print("悬浮窗预览已显示在屏幕左上角，按 ESC 或关闭窗口退出预览。")
+        sys.exit(app.exec())
 
 
 if __name__ == "__main__":

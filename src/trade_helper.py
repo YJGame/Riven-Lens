@@ -1909,6 +1909,7 @@ class WMPublicItemOrder:
     subtype: str = ""
     user_ingame_name: str = ""
     user_locale: str = ""
+    per_trade: int = 1              # WM v2 bulk-trade bundle size (e.g. 6 relics per trade)
 
 
 def format_wm_locale_badge(locale: str) -> str:
@@ -2064,10 +2065,17 @@ def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
             )
             qty_raw = row.get("quantity", 1)
             qty_int = int(qty_raw) if isinstance(qty_raw, (int, float)) else 1
+            pt_raw = row.get("perTrade") if "perTrade" in row else row.get("per_trade")
+            per_trade = (
+                max(1, int(pt_raw))
+                if isinstance(pt_raw, (int, float)) and not isinstance(pt_raw, bool) and int(pt_raw) > 0
+                else 1
+            )
+            unit_plat = float(raw_plat) / float(per_trade) if per_trade > 1 else float(raw_plat)
             out.append(
                 WMPublicItemOrder(
                     order_type=otype,
-                    platinum=int(round(raw_plat)),
+                    platinum=max(1, int(round(unit_plat))),
                     quantity=max(1, qty_int),
                     visible=True,
                     user_status=user_status,
@@ -2075,6 +2083,7 @@ def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
                     subtype=str(row.get("subtype") or "").strip().lower(),
                     user_ingame_name=user_ign,
                     user_locale=user_loc,
+                    per_trade=per_trade,
                 )
             )
         return out
@@ -2107,10 +2116,17 @@ def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
                 )
                 qty_raw = row.get("quantity", 1)
                 qty_int = int(qty_raw) if isinstance(qty_raw, (int, float)) else 1
+                pt_raw = row.get("per_trade") if "per_trade" in row else row.get("perTrade")
+                per_trade = (
+                    max(1, int(pt_raw))
+                    if isinstance(pt_raw, (int, float)) and not isinstance(pt_raw, bool) and int(pt_raw) > 0
+                    else 1
+                )
+                unit_plat = float(raw_plat) / float(per_trade) if per_trade > 1 else float(raw_plat)
                 out.append(
                     WMPublicItemOrder(
                         order_type=otype,
-                        platinum=int(round(raw_plat)),
+                        platinum=max(1, int(round(unit_plat))),
                         quantity=max(1, qty_int),
                         visible=True,
                         user_status=user_status,
@@ -2118,6 +2134,7 @@ def parse_wm_item_orders_payload(payload: Any) -> List[WMPublicItemOrder]:
                         subtype=str(row.get("subtype") or "").strip().lower(),
                         user_ingame_name=user_ign,
                         user_locale=user_loc,
+                        per_trade=per_trade,
                     )
                 )
     return out

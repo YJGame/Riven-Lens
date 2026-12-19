@@ -822,9 +822,9 @@ class ScreenSnipOverlay(QWidget):
         # Top compact instruction pill
         is_zh = self._lang in ("zh_CN", "zh_TW")
         tip = (
-            "🔍 拖动鼠标框选任意 Prime 物品查价（白金 & 杜卡）  ·  右键 / ESC 取消"
+            "🔍 拖动鼠标框选 Prime / 遗物 / MOD / 赋能 实时查价（WM 实时）  ·  右键 / ESC 取消"
             if is_zh
-            else "🔍 Drag to select any Prime item(s) for Plat & Ducat prices  ·  Right-Click / ESC to cancel"
+            else "🔍 Drag to select Prime / Relic / Mod / Arcane for live WM prices  ·  Right-Click / ESC to cancel"
         )
         font = QFont("Microsoft YaHei UI" if is_zh else "Segoe UI")
         font.setPixelSize(13)

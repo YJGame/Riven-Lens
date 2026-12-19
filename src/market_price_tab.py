@@ -7,7 +7,7 @@ Strict Design Guarantees:
     `shutdown()` lifecycle retention (never blocks UI thread).
   - Smart bilingual `/w` whisper matching both app UI language and seller `user.locale`.
   - Persistent favorites, target price alerts, price deltas, and search history stored
-    atomically in `get_data_dir() / "market_watchlist.json"`.
+    The unified watchlist is persisted via `WishlistStore` (`get_data_dir() / "wishlist.json"`).
 """
 
 from __future__ import annotations

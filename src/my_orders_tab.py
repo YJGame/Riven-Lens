@@ -464,6 +464,7 @@ class MyOrdersTabWidget(QWidget):
         self._search_text: str = ""
         self._sort_key: str = "name"            # "name" | "price" | "quantity" | "diff" | "volume_48h"
         self._sort_desc: bool = False
+        self._compact_toolbar: bool = False
 
         # Background workers & generation guards
         self._orders_gen: int = 0
@@ -741,9 +742,11 @@ class MyOrdersTabWidget(QWidget):
 
     def refresh_orders(self, *, force: bool = True) -> None:
         """Fetch the player's public WM order list off the GUI thread."""
-        cleaned = self._inp_ign.text().strip()
-        if cleaned != self._ign:
-            self._commit_ign_from_input(emit_only_if_changed=True)
+        if force and hasattr(self, "_inp_search") and self._inp_search.text():
+            self._inp_search.blockSignals(True)
+            self._inp_search.clear()
+            self._inp_search.blockSignals(False)
+            self._search_text = ""
         if not self._ign:
             self._orders_fetch_status = "no_ign"
             self._update_status_line()
@@ -795,7 +798,7 @@ class MyOrdersTabWidget(QWidget):
         # --- Compact Top Control Card ---
         self._ctrl_frame = QFrame()
         self._ctrl_frame.setObjectName("MyOrdersCtrlCard")
-        self._ctrl_frame.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        self._ctrl_frame.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         ctrl_lay = QVBoxLayout(self._ctrl_frame)
         ctrl_lay.setContentsMargins(12, 10, 12, 10)
         ctrl_lay.setSpacing(8)
@@ -809,24 +812,25 @@ class MyOrdersTabWidget(QWidget):
         row1.addWidget(self._lbl_ign)
 
         self._inp_ign = QLineEdit()
-        self._inp_ign.setClearButtonEnabled(True)
+        self._inp_ign.setReadOnly(True)
+        self._inp_ign.setClearButtonEnabled(False)
+        self._inp_ign.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._inp_ign.setMinimumWidth(160)
         self._inp_ign.setMaximumWidth(200)
         self._inp_ign.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self._inp_ign.returnPressed.connect(self._on_ign_apply_clicked)
         row1.addWidget(self._inp_ign)
 
         self._btn_apply_ign = QPushButton("")
         self._btn_apply_ign.setObjectName("SecondaryBtn")
         self._btn_apply_ign.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_apply_ign.clicked.connect(self._on_ign_apply_clicked)
-        row1.addWidget(self._btn_apply_ign)
+        self._btn_apply_ign.hide()
 
         self._btn_jump_settings = QPushButton("")
         self._btn_jump_settings.setObjectName("SecondaryBtn")
         self._btn_jump_settings.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_jump_settings.clicked.connect(self.jump_to_settings_requested.emit)
-        self._btn_jump_settings.hide()
+        row1.addWidget(self._btn_jump_settings)
 
         self._btn_refresh_orders = QPushButton("")
         self._btn_refresh_orders.setObjectName("AccentBtn")
@@ -905,7 +909,8 @@ class MyOrdersTabWidget(QWidget):
 
         self._inp_search = QLineEdit()
         self._inp_search.setClearButtonEnabled(True)
-        self._inp_search.setMinimumWidth(115)
+        self._inp_search.setMinimumWidth(64)
+        self._inp_search.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self._inp_search.textChanged.connect(self._on_search_text_changed)
         row2.addWidget(self._inp_search, stretch=1)
 
@@ -1327,19 +1332,30 @@ class MyOrdersTabWidget(QWidget):
             self._chk_visible_only.set_check_color(accent_fg)
         self._update_action_column_width()
 
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        w = self.width()
+        if w > 0:
+            want_compact = w < 780
+            if want_compact != self._compact_toolbar:
+                self._compact_toolbar = want_compact
+                self._retranslate_chrome()
+
     def _retranslate_chrome(self) -> None:
         lang = self._lang
-        self._lbl_ign.setText(_t(lang, "游戏 ID：", "IGN:"))
+        compact = self._compact_toolbar
+        self._lbl_ign.setText("ID:" if compact else _t(lang, "游戏 ID：", "IGN:"))
         self._inp_ign.setPlaceholderText(
             _t(lang, "输入游戏 ID (WM 用户名)", "Enter Warframe IGN")
         )
         self._btn_apply_ign.setText(_t(lang, "绑定", "Bind"))
-        self._btn_jump_settings.setText(_t(lang, "设置", "Settings"))
+        self._btn_jump_settings.setText("⚙" if compact else _t(lang, "设置", "Settings"))
         self._btn_jump_settings.setToolTip(
             _t(lang, "跳转到设置页配置游戏 ID 与 EE.log 监听", "Jump to Settings to configure IGN & EE.log")
         )
-        self._btn_refresh_orders.setText(_t(lang, "⟳ 刷新挂单", "⟳ Orders"))
-        self._chk_visible_only.setText(_t(lang, "仅可见", "Visible"))
+        self._btn_refresh_orders.setText("⟳" if compact else _t(lang, "⟳ 刷新挂单", "⟳ Orders"))
+        self._btn_refresh_orders.setToolTip(_t(lang, "刷新挂单（同时清空搜索词）", "Refresh Orders (clears search)"))
+        self._chk_visible_only.setText("👁" if compact else _t(lang, "仅可见", "Visible"))
         self._chk_visible_only.setToolTip(
             _t(lang, "仅显示对外可见 (Visible) 的挂单", "Show only publicly visible orders")
         )
@@ -1347,6 +1363,7 @@ class MyOrdersTabWidget(QWidget):
             _t(lang, "搜索物品（中 / 英文）...", "Search item (EN / ZH)...")
         )
         self._lbl_sort.setText(_t(lang, "排序：", "Sort:"))
+        self._lbl_sort.setVisible(not compact)
 
         self._sync_sort_combo_items()
         self._sync_filter_buttons()
@@ -1440,7 +1457,6 @@ class MyOrdersTabWidget(QWidget):
         self._inp_ign.blockSignals(True)
         self._inp_ign.setText(self._ign)
         self._inp_ign.blockSignals(False)
-        self._btn_jump_settings.hide()
 
     def _sync_filter_buttons(self) -> None:
         lang = self._lang
@@ -1459,26 +1475,37 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_buy.setChecked(self._order_type_filter == "buy")
         self._btn_side_riven.setChecked(self._order_type_filter == "riven")
         self._btn_side_lich.setChecked(self._order_type_filter == "lich")
-        self._btn_side_sell.setText(
-            _t(lang, f"出售 ({sell_cnt})", f"Sell ({sell_cnt})")
-            if self._orders_loaded_once
-            else _t(lang, "出售 (Sell)", "Sell")
-        )
-        self._btn_side_buy.setText(
-            _t(lang, f"求购 ({buy_cnt})", f"Buy ({buy_cnt})")
-            if self._orders_loaded_once
-            else _t(lang, "求购 (Buy)", "Buy")
-        )
-        self._btn_side_riven.setText(
-            _t(lang, f"紫卡拍卖 ({riven_cnt})", f"Rivens ({riven_cnt})")
-            if self._auctions_loaded_once
-            else _t(lang, "紫卡拍卖 (0)", "Rivens (0)")
-        )
-        self._btn_side_lich.setText(
-            _t(lang, f"玄骸拍卖 ({lich_cnt})", f"Liches ({lich_cnt})")
-            if self._auctions_loaded_once
-            else _t(lang, "玄骸拍卖 (0)", "Liches (0)")
-        )
+        compact = self._compact_toolbar
+        self._btn_side_sell.setToolTip(_t(lang, f"出售挂单 ({sell_cnt})", f"Sell Orders ({sell_cnt})"))
+        self._btn_side_buy.setToolTip(_t(lang, f"求购挂单 ({buy_cnt})", f"Buy Orders ({buy_cnt})"))
+        self._btn_side_riven.setToolTip(_t(lang, f"紫卡拍卖 ({riven_cnt})", f"Riven Auctions ({riven_cnt})"))
+        self._btn_side_lich.setToolTip(_t(lang, f"玄骸拍卖 ({lich_cnt})", f"Lich Auctions ({lich_cnt})"))
+        if compact:
+            self._btn_side_sell.setText(f"🏷{sell_cnt}" if self._orders_loaded_once else "🏷")
+            self._btn_side_buy.setText(f"🛒{buy_cnt}" if self._orders_loaded_once else "🛒")
+            self._btn_side_riven.setText(f"🔮{riven_cnt}" if self._auctions_loaded_once else "🔮")
+            self._btn_side_lich.setText(f"☠{lich_cnt}" if self._auctions_loaded_once else "☠")
+        else:
+            self._btn_side_sell.setText(
+                _t(lang, f"出售 ({sell_cnt})", f"Sell ({sell_cnt})")
+                if self._orders_loaded_once
+                else _t(lang, "出售 (Sell)", "Sell")
+            )
+            self._btn_side_buy.setText(
+                _t(lang, f"求购 ({buy_cnt})", f"Buy ({buy_cnt})")
+                if self._orders_loaded_once
+                else _t(lang, "求购 (Buy)", "Buy")
+            )
+            self._btn_side_riven.setText(
+                _t(lang, f"紫卡拍卖 ({riven_cnt})", f"Rivens ({riven_cnt})")
+                if self._auctions_loaded_once
+                else _t(lang, "紫卡拍卖 (0)", "Rivens (0)")
+            )
+            self._btn_side_lich.setText(
+                _t(lang, f"玄骸拍卖 ({lich_cnt})", f"Liches ({lich_cnt})")
+                if self._auctions_loaded_once
+                else _t(lang, "玄骸拍卖 (0)", "Liches (0)")
+            )
         for btn in (self._btn_side_sell, self._btn_side_buy, self._btn_side_riven, self._btn_side_lich):
             btn.blockSignals(False)
         self._btn_refresh_prices.setVisible(not self._is_auction_mode())
@@ -1510,10 +1537,13 @@ class MyOrdersTabWidget(QWidget):
         running_q = self.is_market_sync_running
         paused_q = self.is_market_sync_paused
 
+        compact = self._compact_toolbar
         if running_q:
-            self._btn_refresh_prices.setText(_t(lang, "⏹ 停止", "⏹ Stop"))
+            self._btn_refresh_prices.setText("⏹" if compact else _t(lang, "⏹ 停止", "⏹ Stop"))
+            self._btn_refresh_prices.setToolTip(_t(lang, "停止均价同步", "Stop market price sync"))
         else:
-            self._btn_refresh_prices.setText(_t(lang, "📊 刷新均价", "📊 Avg"))
+            self._btn_refresh_prices.setText("📊" if compact else _t(lang, "📊 刷新均价", "📊 Avg"))
+            self._btn_refresh_prices.setToolTip(_t(lang, "刷新全部挂单的市场均价", "Refresh market average prices"))
 
         if self._orders_fetching:
             self._lbl_status.setText(_t(lang, "拉取挂单中...", "Loading orders..."))
@@ -2833,7 +2863,6 @@ class MyOrdersTabWidget(QWidget):
             return
         changed = cleaned != self._ign
         self._ign = cleaned
-        self._btn_jump_settings.hide()
         if changed:
             self._orders_gen += 1
             self._orders_fetching = False

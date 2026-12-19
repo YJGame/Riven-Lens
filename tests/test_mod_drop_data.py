@@ -165,23 +165,52 @@ class TestModDropDataAndWishlistIntegration(unittest.TestCase):
 
     def test_global_wishlist_search_identifies_untradable_mod_and_ui_accordion_smoke(self) -> None:
         _ensure_qapp()
-        # Ensure global search finds Mods including untradable ones from live/cached ModDropRepository
-        ModDropRepository.instance().load_cache()
-        index = build_global_wishlist_index(force_rebuild=True)
-        c_untradable = search_global_wishlist_candidates("Umbral Intensify", index=index, limit=10)
-        self.assertTrue(any(c.is_mod and not c.tradable for c in c_untradable))
+        # Ensure global search finds Mods including untradable ones (seed in-memory if cache absent on clean clone)
+        repo = ModDropRepository.instance()
+        repo.load_cache()
+        orig_records = list(repo.list_mods())
+        seeded = False
+        if not any(m.name_en == "Umbral Intensify" for m in orig_records):
+            from src.mod_drop_data import ModRecord
 
-        c_tradable = search_global_wishlist_candidates("盲怒", index=index, limit=10)
-        self.assertTrue(any(c.is_mod and c.tradable and c.slug == "blind_rage" for c in c_tradable))
+            repo.set_records_for_testing(
+                orig_records
+                + [
+                    ModRecord(
+                        name_en="Umbral Intensify",
+                        name_zh="暗影 聚精会神",
+                        slug="umbral_intensify",
+                        tradable=False,
+                    ),
+                    ModRecord(
+                        name_en="Blind Rage",
+                        name_zh="盲怒",
+                        slug="blind_rage",
+                        tradable=True,
+                        wm_slug="blind_rage",
+                    ),
+                ]
+            )
+            seeded = True
+        try:
+            index = build_global_wishlist_index(force_rebuild=True)
+            c_untradable = search_global_wishlist_candidates("Umbral Intensify", index=index, limit=10)
+            self.assertTrue(any(c.is_mod and not c.tradable for c in c_untradable))
 
-        with tempfile.TemporaryDirectory() as td:
-            store = WishlistStore(path=Path(td) / "wl.json")
-            it = store.add_market_item("blind_rage", "Blind Rage", "盲怒", icon_category="mod")
-            wtab = WishlistTabWidget(store=store, initial_lang="zh_CN")
-            # Expand Mod accordion and re-render cleanly
-            wtab._toggle_part_relics(f"mod:{it.id}")
-            self.assertIn(f"mod:{it.id}", wtab._expanded_part_keys)
-            wtab.shutdown()
+            c_tradable = search_global_wishlist_candidates("盲怒", index=index, limit=10)
+            self.assertTrue(any(c.is_mod and c.tradable and c.slug == "blind_rage" for c in c_tradable))
+
+            with tempfile.TemporaryDirectory() as td:
+                store = WishlistStore(path=Path(td) / "wl.json")
+                it = store.add_market_item("blind_rage", "Blind Rage", "盲怒", icon_category="mod")
+                wtab = WishlistTabWidget(store=store, initial_lang="zh_CN")
+                # Expand Mod accordion and re-render cleanly
+                wtab._toggle_part_relics(f"mod:{it.id}")
+                self.assertIn(f"mod:{it.id}", wtab._expanded_part_keys)
+                wtab.shutdown()
+        finally:
+            if seeded:
+                repo.set_records_for_testing(orig_records)
 
     def test_corrosive_projection_nightwave_shop_first_and_tau_mod_searchable(self) -> None:
         # 1. Corrosive Projection must rank Nightwave Cred Offerings BEFORE Duviri 0.67% drop

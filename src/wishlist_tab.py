@@ -879,6 +879,7 @@ class WishlistTabWidget(QWidget):
         self._font_px = clamp_overlay_font_size(font_px)
         self._active_filter: str = "all"
         self._show_archived: bool = False
+        self._compact_toolbar: bool = False
         self._worldstate_snapshot: Any = None
         self._expanded_part_keys: Set[str] = set()
         self._editing_target_id: Optional[str] = None
@@ -910,7 +911,7 @@ class WishlistTabWidget(QWidget):
         # 1. Top Search & Controls Card
         self._top_card = QFrame(self)
         self._top_card.setObjectName("WishlistTopCard")
-        self._top_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._top_card.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Maximum)
         top_lay = QVBoxLayout(self._top_card)
         top_lay.setContentsMargins(10, 8, 10, 8)
         top_lay.setSpacing(7)
@@ -1002,7 +1003,8 @@ class WishlistTabWidget(QWidget):
                 "Search wishlist or type CN/EN to add (Prime / Mod / Relic / Rotation / Resource)...",
             )
         )
-        self._btn_archived.setText(_t(lang, "已归档", "Archived"))
+        self._btn_archived.setText("📦" if self._compact_toolbar else _t(lang, "已归档", "Archived"))
+        self._btn_archived.setToolTip(_t(lang, "切换查看已归档愿望", "Toggle archived wishlist items"))
 
     def set_language(self, lang: str) -> None:
         self._lang = str(lang or "zh_CN")
@@ -1033,6 +1035,13 @@ class WishlistTabWidget(QWidget):
 
     def resizeEvent(self, event: Any) -> None:  # noqa: N802
         super().resizeEvent(event)
+        w = self.width()
+        if w > 0:
+            want_compact = w < 680
+            if want_compact != self._compact_toolbar:
+                self._compact_toolbar = want_compact
+                self._retranslate_static()
+                self.refresh_view()
         if hasattr(self, "_omnibox_popup") and self._omnibox_popup.isVisible():
             self._position_omnibox_popup()
 
@@ -1382,10 +1391,23 @@ class WishlistTabWidget(QWidget):
             "relic": (_t(lang, "遗物", "Relics"), counts["relic"]),
             "resource": (_t(lang, "材料", "Resources"), counts["resource"]),
         }
+        compact_icons = {
+            "all": "✦",
+            "prime_set": "👑",
+            "market_item": "📈",
+            "rotation_item": "🔄",
+            "relic": "💎",
+            "resource": "🧪",
+        }
         for k, (lbl, cnt) in chip_labels.items():
             btn = self._filter_btns.get(k)
             if btn is not None:
-                btn.setText(f"{lbl} ({cnt})")
+                btn.setToolTip(f"{lbl} ({cnt})")
+                if self._compact_toolbar:
+                    ic = compact_icons.get(k, "●")
+                    btn.setText(f"{ic}{cnt}" if cnt > 0 else ic)
+                else:
+                    btn.setText(f"{lbl} ({cnt})")
 
         # 1. Actionable Now section
         actionable = self._store.evaluate_actionable_items(self._worldstate_snapshot)

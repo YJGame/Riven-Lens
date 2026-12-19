@@ -747,16 +747,16 @@ class GearWikiViewWidget(QWidget):
             self._inp_search.setPlaceholderText(
                 _t(
                     self._lang,
-                    "搜索普通战甲中文/英文名（如：Wisp、犀牛、Kullervo、哪吒）...",
-                    "Search regular Warframe (e.g. Wisp, Rhino, Kullervo, Nezha)...",
+                    "全图鉴搜索联想（战甲 / 武器 / Mod / 材料，如：Wisp、Kullervo、氩结晶、适应）...",
+                    "Search all Codex (Warframes / Weapons / Mods / Resources, e.g. Wisp, Argon)...",
                 )
             )
         else:
             self._inp_search.setPlaceholderText(
                 _t(
                     self._lang,
-                    "搜索普通武器中文/英文名（如：托里德、赤毒布拉玛、终幕、伊格尼斯）...",
-                    "Search regular Weapon (e.g. Torid, Kuva Bramma, Coda, Ignis)...",
+                    "全图鉴搜索联想（武器 / 战甲 / Mod / 材料，如：托里德、迅发电浆炮、氩结晶）...",
+                    "Search all Codex (Weapons / Warframes / Mods / Resources, e.g. Torid, Acceltra, Argon)...",
                 )
             )
         self._btn_clear.setText(_t(self._lang, "重置", "Reset"))

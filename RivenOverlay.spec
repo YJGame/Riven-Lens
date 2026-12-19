@@ -82,10 +82,6 @@ hidden_imports = (
         "cv2",
         "mss",
         "mss.windows",
-        "keyboard",
-        "pynput",
-        "pynput.keyboard._win32",
-        "pynput.mouse._win32",
         "PyQt6.sip",
         "shapely",
         "pyclipper",
@@ -124,7 +120,9 @@ excluded_modules = [
     "PyQt6.QtSerialPort",
     "PyQt6.QtWebChannel",
     "PyQt6.QtWebSockets",
-    # Unused stdlib / scientific / test packages
+    # Unused stdlib / scientific / test packages & low-level keyboard hook libs (not used on Windows)
+    "keyboard",
+    "pynput",
     "tkinter",
     "unittest",
     "pydoc",

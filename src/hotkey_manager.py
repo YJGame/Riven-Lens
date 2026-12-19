@@ -1,4 +1,7 @@
-"""Hot-reloadable global hotkey manager (Win32 RegisterHotKey + `keyboard` fallback).
+"""Hot-reloadable global hotkey manager (Win32 RegisterHotKey / Linux evdev / macOS CGEventTap).
+
+Windows uses pure Win32 `RegisterHotKey` + on-demand `GetAsyncKeyState(VK_ESCAPE)` with zero
+low-level `WH_KEYBOARD_LL` global hooks.
 
 Supports single keys (`F1`..`F12`, `ESC`, etc.) and modifier combinations
 (`Alt+R`, `Ctrl+Shift+R`, `Ctrl+F8`, etc.). Never registers `F10` as an exit
@@ -765,7 +768,6 @@ class DynamicHotkeyManager(QObject):
         self._win_thread: Optional[_Win32HotkeyLoop] = None
         self._evdev_thread: Optional[_EvdevHotkeyLoop] = None
         self._macos_thread: Optional[_MacOSHotkeyLoop] = None
-        self._kb_handles: List[object] = []
         self.active_toggle: Optional[ParsedHotkey] = None
         self.active_wm: Optional[ParsedHotkey] = None
         self.active_hide: Optional[ParsedHotkey] = None
@@ -787,7 +789,7 @@ class DynamicHotkeyManager(QObject):
         return self._hotkeys_locked
 
     def unregister_all(self) -> None:
-        """Unregister all Win32/Linux evdev hotkeys and remove all `keyboard` library hooks cleanly."""
+        """Unregister all Win32/Linux evdev/macOS hotkeys cleanly."""
         if self._win_thread is not None:
             self._win_thread.stop_loop()
             self._win_thread.wait(1200)
@@ -802,22 +804,6 @@ class DynamicHotkeyManager(QObject):
             self._macos_thread.stop_loop()
             self._macos_thread.wait(1000)
             self._macos_thread = None
-
-        if self._kb_handles:
-            try:
-                import keyboard as kb_lib
-
-                for handle in self._kb_handles:
-                    try:
-                        kb_lib.remove_hotkey(handle)
-                    except Exception:
-                        try:
-                            kb_lib.unhook(handle)
-                        except Exception:
-                            pass
-            except Exception:
-                pass
-            self._kb_handles.clear()
 
     def apply_hotkeys(
         self,
@@ -964,8 +950,9 @@ class DynamicHotkeyManager(QObject):
             report.ok = True
             return report
 
-        # ---- Windows: RegisterHotKey + `keyboard` fallback ----
-        # Register Win32 hotkeys (NEVER RegisterHotKey on plain ESC so Warframe's ESC menu still works!)
+        # ---- Windows: pure Win32 RegisterHotKey ONLY (zero WH_KEYBOARD_LL global hooks) ----
+        # Register Win32 hotkeys (NEVER RegisterHotKey on plain ESC so Warframe's ESC menu still works;
+        # plain ESC is handled purely via on-demand GetAsyncKeyState while an overlay is visible.)
         win_bindings: Dict[int, ParsedHotkey] = {
             HOTKEY_ID_TOGGLE: p_toggle,
             HOTKEY_ID_WM: p_wm,
@@ -983,7 +970,7 @@ class DynamicHotkeyManager(QObject):
         win_thread.start()
         win_thread.wait_until_registered(1.0)
 
-        # Check Win32 registration status & attach `keyboard` fallback where needed
+        # Report Win32 registration status (strictly no `keyboard` WH_KEYBOARD_LL fallback)
         id_meta = [
             (HOTKEY_ID_TOGGLE, p_toggle, "自动监控", False),
             (HOTKEY_ID_WM, p_wm, "拉取 WM", False),
@@ -995,46 +982,26 @@ class DynamicHotkeyManager(QObject):
         if not p_hide.is_plain_esc:
             id_meta.append((HOTKEY_ID_HIDE, p_hide, "隐藏悬浮窗", False))
 
-        try:
-            import keyboard as kb_lib
-        except Exception:
-            kb_lib = None  # type: ignore[assignment]
-
         for hk_id, parsed, label, is_auxiliary in id_meta:
             if win_thread.registered_ids.get(hk_id):
                 self._log(f"Win32 RegisterHotKey({label}={parsed.display}) registered OK.")
             else:
                 err_code = win_thread.error_codes.get(hk_id, 0)
                 if not is_auxiliary:
-                    conflict_msg = f"「{label}」热键 {parsed.display} 可能已被其他软件占用 (Win32 err={err_code})，已自动启用兼容监听回退。"
+                    conflict_msg = (
+                        f"「{label}」热键 {parsed.display} 可能已被其他软件占用 (Win32 err={err_code})，"
+                        f"请在设置面板更换快捷键（已禁用底层键盘钩子以保障游戏安全）。"
+                    )
                     report.conflicts.append(conflict_msg)
                     self._log(conflict_msg)
                 else:
-                    self._log(f"Auxiliary hotkey {label}={parsed.display} using keyboard fallback (Win32 err={err_code}).")
-                if kb_lib is not None:
-                    try:
-                        h = kb_lib.add_hotkey(
-                            parsed.kb_spec,
-                            lambda hid=hk_id: self._dispatch_hotkey(hid, "keyboard fallback"),
-                            suppress=False,
-                        )
-                        self._kb_handles.append(h)
-                    except Exception as exc:
-                        if not is_auxiliary:
-                            report.errors.append(f"注册回退热键 {parsed.display} 失败: {exc}")
+                    self._log(
+                        f"Auxiliary hotkey {label}={parsed.display} unavailable "
+                        f"(Win32 err={err_code}; low-level keyboard hook disabled)."
+                    )
 
-        # Always attach non-suppressing `keyboard` listener when hide key is plain ESC
-        if p_hide.is_plain_esc and kb_lib is not None:
-            try:
-                h_esc = kb_lib.on_press_key(
-                    "esc",
-                    lambda _e: self.hide_triggered.emit("keyboard"),
-                    suppress=False,
-                )
-                self._kb_handles.append(h_esc)
-                self._log("Registered non-suppressing `keyboard` listener for ESC.")
-            except Exception as exc:
-                self._log(f"ESC keyboard hook skipped: {exc!r}")
+        if p_hide.is_plain_esc:
+            self._log("Plain ESC hide handled via on-demand GetAsyncKeyState (no WH_KEYBOARD_LL hook).")
 
         report.ok = len(report.errors) == 0
         return report

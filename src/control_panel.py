@@ -1457,7 +1457,7 @@ class RivenControlPanel(QWidget):
         self._chk_arb_fav_popup.toggled.connect(self._on_arb_fav_popup_toggled)
         pref_lay.addWidget(self._chk_arb_fav_popup)
 
-        # Lightweight read-only WM IGN status strip (primary binding lives in My Orders tab)
+        # Editable WM IGN binding strip (single source of truth in Settings; My Orders is read-only)
         ign_strip = QFrame()
         ign_strip.setObjectName("IgnStatusStrip")
         ign_lay = QHBoxLayout(ign_strip)
@@ -1465,15 +1465,21 @@ class RivenControlPanel(QWidget):
         ign_lay.setSpacing(8)
         self._lbl_wm_ign = QLabel("")
         self._lbl_wm_ign.setObjectName("PanelMeta12")
-        self._lbl_wm_ign.setWordWrap(True)
-        self._lbl_wm_ign.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._lbl_wm_ign.setStyleSheet("background: transparent; border: none;")
-        ign_lay.addWidget(self._lbl_wm_ign, stretch=1)
+        ign_lay.addWidget(self._lbl_wm_ign)
+
+        self._inp_wm_ign = QLineEdit("")
+        self._inp_wm_ign.setClearButtonEnabled(True)
+        self._inp_wm_ign.setMinimumWidth(100)
+        self._inp_wm_ign.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self._inp_wm_ign.editingFinished.connect(self._on_wm_ign_editing_finished)
+        self._inp_wm_ign.returnPressed.connect(self._on_wm_ign_editing_finished)
+        ign_lay.addWidget(self._inp_wm_ign, stretch=1)
 
         self._btn_goto_my_orders_ign = QPushButton("")
         self._btn_goto_my_orders_ign.setObjectName("SecondaryBtn")
         self._btn_goto_my_orders_ign.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_goto_my_orders_ign.clicked.connect(self._focus_wm_ign_in_my_orders)
+        self._btn_goto_my_orders_ign.clicked.connect(self._on_wm_ign_editing_finished)
         ign_lay.addWidget(self._btn_goto_my_orders_ign)
         pref_lay.addWidget(ign_strip)
 
@@ -1525,11 +1531,7 @@ class RivenControlPanel(QWidget):
             self._macos_perms_strip.hide()
         pref_lay.addWidget(self._macos_perms_strip)
 
-        # Hidden synced IGN backing field + legacy duplicate buttons retained strictly for API/test compatibility
-        self._inp_wm_ign = QLineEdit("")
-        self._inp_wm_ign.editingFinished.connect(self._on_wm_ign_editing_finished)
-        self._inp_wm_ign.hide()
-
+        # Legacy duplicate buttons retained strictly for API/test compatibility
         self._btn_lock_hotkeys = QPushButton("")
         self._btn_lock_hotkeys.setObjectName("SecondaryBtn")
         self._btn_lock_hotkeys.setCheckable(True)
@@ -2329,17 +2331,7 @@ class RivenControlPanel(QWidget):
         self._header_title.setText(hdr_name)
         self._update_header_status()
         self._refresh_latest_update_ui()
-        if hasattr(self, "_main_tabs") and hasattr(self, "_main_tab_widgets"):
-            drag_tip = (
-                "按住鼠标左键拖动可调整标签位置"
-                if lang in ("zh_CN", "zh_TW")
-                else "Hold and drag to reorder tabs"
-            )
-            for tab_key, tab_widget in self._main_tab_widgets.items():
-                idx = self._main_tabs.indexOf(tab_widget)
-                if idx >= 0:
-                    self._main_tabs.setTabText(idx, I18N.t(self._main_tab_i18n_keys[tab_key], lang))
-                    self._main_tabs.setTabToolTip(idx, drag_tip)
+        self._refresh_main_tab_titles()
         for tab_w in self._iter_loaded_tabs():
             if hasattr(tab_w, "set_language"):
                 tab_w.set_language(lang)
@@ -2531,17 +2523,9 @@ class RivenControlPanel(QWidget):
         if not hasattr(self, "_lbl_wm_ign"):
             return
         lang = self._ui_lang
-        ign = str(self._settings.wm_ign or "").strip()
-        prefix = I18N.t("panel.wm_ign_label", lang)
-        if ign:
-            self._lbl_wm_ign.setText(f"{prefix} {ign}")
-            if hasattr(self, "_btn_goto_my_orders_ign"):
-                self._btn_goto_my_orders_ign.setText(I18N.t("panel.wm_ign_goto_edit_btn", lang))
-        else:
-            unbound = I18N.t("panel.wm_ign_unbound", lang)
-            self._lbl_wm_ign.setText(f"{prefix} {unbound}")
-            if hasattr(self, "_btn_goto_my_orders_ign"):
-                self._btn_goto_my_orders_ign.setText(I18N.t("panel.wm_ign_goto_bind_btn", lang))
+        self._lbl_wm_ign.setText("游戏 ID:" if lang in ("zh_CN", "zh_TW") else "WM IGN:")
+        if hasattr(self, "_btn_goto_my_orders_ign"):
+            self._btn_goto_my_orders_ign.setText("保存" if lang in ("zh_CN", "zh_TW") else "Save")
 
     def _refresh_latest_update_ui(self) -> None:
         if not hasattr(self, "_lbl_latest_update"):
@@ -2690,8 +2674,48 @@ class RivenControlPanel(QWidget):
         if self._geometry_tracking_ready and self.isVisible():
             self._geo_save_timer.start()
 
+    def _refresh_main_tab_titles(self) -> None:
+        if not hasattr(self, "_main_tabs") or not hasattr(self, "_main_tab_widgets"):
+            return
+        lang = self._ui_lang
+        compact = bool(getattr(self, "_compact_main_tabs", False))
+        drag_tip = (
+            "按住鼠标左键拖动可调整标签位置"
+            if lang in ("zh_CN", "zh_TW")
+            else "Hold and drag to reorder tabs"
+        )
+        icon_fallbacks = {
+            "settings": "⚙",
+            "worldstate": "🌌",
+            "arbitration": "⚖",
+            "my_orders": "📦",
+            "market_price": "🔍",
+            "resource_wiki": "📖",
+            "wishlist": "💝",
+            "relic": "💎",
+        }
+        for tab_key, tab_widget in self._main_tab_widgets.items():
+            idx = self._main_tabs.indexOf(tab_widget)
+            if idx < 0:
+                continue
+            full_title = I18N.t(self._main_tab_i18n_keys[tab_key], lang)
+            if compact:
+                parts = full_title.strip().split(" ", 1)
+                icon_only = parts[0] if (parts and len(parts[0]) <= 3) else icon_fallbacks.get(tab_key, full_title[:2])
+                self._main_tabs.setTabText(idx, icon_only)
+                self._main_tabs.setTabToolTip(idx, f"{full_title} · {drag_tip}")
+            else:
+                self._main_tabs.setTabText(idx, full_title)
+                self._main_tabs.setTabToolTip(idx, drag_tip)
+
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
+        w = self.width()
+        if w > 0:
+            want_compact = w < 760
+            if want_compact != bool(getattr(self, "_compact_main_tabs", False)):
+                self._compact_main_tabs = want_compact
+                self._refresh_main_tab_titles()
         if self._geometry_tracking_ready and self.isVisible():
             self._geo_save_timer.start()
 
@@ -2940,6 +2964,7 @@ class RivenControlPanel(QWidget):
                 font_px=self._font_px,
                 parent=self,
             )
+            rel.open_market_item_requested.connect(self._jump_to_market_item)
             rel.catalog_updated.connect(self._on_relic_catalog_updated)
             if self._latest_worldstate_snapshot is not None and hasattr(rel, "set_worldstate_snapshot"):
                 rel.set_worldstate_snapshot(self._latest_worldstate_snapshot)
@@ -3505,7 +3530,14 @@ class RivenControlPanel(QWidget):
             orders_tab._inp_ign.selectAll()
 
     def _focus_wm_ign_in_settings(self) -> None:
-        self._focus_wm_ign_in_my_orders()
+        settings_w = self._main_tab_widgets.get("settings") if hasattr(self, "_main_tab_widgets") else None
+        if hasattr(self, "_main_tabs") and settings_w is not None:
+            idx = self._main_tabs.indexOf(settings_w)
+            if idx >= 0:
+                self._main_tabs.setCurrentIndex(idx)
+        if hasattr(self, "_inp_wm_ign"):
+            self._inp_wm_ign.setFocus()
+            self._inp_wm_ign.selectAll()
 
     def set_wm_ign(self, ign: str) -> None:
         """Update the WM IGN field programmatically (e.g. auto-discovered from EE.log)."""

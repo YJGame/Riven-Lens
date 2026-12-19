@@ -442,16 +442,25 @@ _SAFE_ZONE_LEVEL_MARKERS = (
 
 _SAFE_ZONE_UI_MARKERS = (
     "entered dojo",
+    "lotushub hmsg_join",
     "solarmaptau.level",
     "solarmap.level",
     "created /lotus/interface/radialsolarmaplite.swf",
     "created /lotus/interface/taustarchartbutton.swf",
+    "created /lotus/interface/inventory.swf",
+    "created /lotus/interface/foundry.swf",
+    "created /lotus/interface/voidprojection.swf",
+    "created /lotus/interface/voidrelicrefinement.swf",
+    "created /lotus/interface/ducatkiosk.swf",
+    "created /lotus/interface/barokiteer.swf",
+    "created /lotus/interface/trading.swf",
     "mapredux.lua: starchartprogress",
 )
 
 _LEVEL_TRANSITION_RE = re.compile(
     r"(?:sys\s+\[info\]:\s+(?:client\s+finished\s+)?loading|level\s+loader:\s+loading|"
-    r"starting\s+new\s+background\s+region:|regionmgrimpl::setlevel)\s+"
+    r"starting\s+new\s+background\s+region:|regionmgrimpl::setlevel|"
+    r"game\s+successfully\s+connected\s+to:)\s+"
     r"(?P<level>/lotus/levels/[^\s,;]+)",
     re.IGNORECASE,
 )
@@ -1251,7 +1260,8 @@ class EELogRelicWatcher(QObject):
             for ln in lines:
                 sev = parse_squad_event(ln, local_ign=active_ign)
                 if sev is not None:
-                    skey = (sev.kind, sev.player.lower())
+                    dedup_kind = "join" if sev.kind in ("player_joined", "dojo_joined") else sev.kind
+                    skey = (dedup_kind, sev.player.lower())
                     prev_ts = self._recent_squad_events.get(skey, 0.0)
                     if (now - prev_ts) >= self._squad_debounce_sec:
                         self._recent_squad_events[skey] = now

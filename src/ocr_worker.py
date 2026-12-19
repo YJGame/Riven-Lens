@@ -835,6 +835,46 @@ _RELIC_REWARD_NAME_MARKERS: Tuple[str, ...] = (
     "forma",
 )
 
+_RELIC_HEADER_BLACKLIST: Tuple[str, ...] = (
+    "仓库",
+    "inventory",
+    "铸造厂",
+    "foundry",
+    "出售",
+    "遗物内含",
+    "任务进度",
+    "mission progress",
+    "星图",
+    "navigation",
+    "军械库",
+    "arsenal",
+    "虚空遗物管理",
+    "void relic",
+    "杜卡德",
+    "ducat",
+)
+
+
+def is_valid_relic_header_texts(lines: Sequence[str]) -> bool:
+    """Positive whitelist check for top-left Relic Reward screen header (visual trigger only).
+
+    Rejects Inventory / Foundry / Relic Management / Mission Progress / Star Chart screens even when
+    Prime parts sit inside the center Relic ROI box.
+    """
+    if not lines:
+        return False
+    joined = " ".join(str(x or "") for x in lines).lower().strip()
+    if not joined:
+        return False
+    compact = "".join(joined.split())
+    if any(bad in joined or bad in compact for bad in _RELIC_HEADER_BLACKLIST):
+        return False
+    if any(tok in compact for tok in ("报酬", "选择奖励", "选择一份奖励", "选择遗物")):
+        return True
+    if ("fissure" in joined and "reward" in joined) or "select a reward" in joined or "select reward" in joined:
+        return True
+    return False
+
 
 def has_non_relic_screen_keywords(lines: Sequence[str]) -> bool:
     """Return True if OCR text contains obvious Star Chart / Orbiter / menu keywords."""
@@ -1063,6 +1103,51 @@ class RelicVisualWatcher(QThread):
             and any(tok in ln.lower() for tok in _RELIC_REWARD_NAME_MARKERS)
         ]
 
+    def _verify_relic_header(
+        self,
+        capturer: ScreenCapturer,
+        meta: object,
+        ocr: RivenOCREngine,
+    ) -> Tuple[bool, str]:
+        """Verify top-left screen header (x: 0%-45%, y: 0%-18%) shows the Void Fissure Rewards title."""
+        if not hasattr(capturer, "capture_region_box"):
+            return True, "skip_no_box_api"
+        mon_w = int(meta.get("monitor_width", 0)) if isinstance(meta, dict) else 0
+        mon_h = int(meta.get("monitor_height", 0)) if isinstance(meta, dict) else 0
+        if (mon_w <= 0 or mon_h <= 0) and hasattr(capturer, "get_monitor_info"):
+            try:
+                info = capturer.get_monitor_info()
+                mon_w = int(info.get("width", 0) or 0)
+                mon_h = int(info.get("height", 0) or 0)
+            except Exception:
+                mon_w, mon_h = 0, 0
+        if mon_w <= 0 or mon_h <= 0:
+            mon_w, mon_h = 1920, 1080
+        from src.capture import ScreenRegion
+
+        header_region = ScreenRegion(
+            left=0,
+            top=0,
+            width=max(1, int(round(mon_w * 0.45))),
+            height=max(1, int(round(mon_h * 0.18))),
+        )
+        try:
+            header_img, _ = capturer.capture_region_box(header_region)
+        except Exception as exc:
+            return False, f"capture_error:{exc}"
+        if header_img is None or getattr(header_img, "size", 0) == 0:
+            return False, "empty_crop"
+        try:
+            hdr_res = ocr.recognize(header_img, fallback_to_raw=self._fallback_to_raw)
+        except Exception as exc:
+            return False, f"ocr_error:{exc}"
+        hdr_texts: List[str] = list(hdr_res.lines or [])
+        if hdr_res.boxes:
+            hdr_texts.extend(str(getattr(b, "text", "") or "") for b in hdr_res.boxes)
+        ok = is_valid_relic_header_texts(hdr_texts)
+        sample = " / ".join(t.strip() for t in hdr_texts if t and t.strip())[:80]
+        return ok, sample
+
     def step_once(self) -> Optional[List[object]]:
         """Execute one lightweight poll cycle (exposed for deterministic unit tests)."""
         if self._stop_event.is_set():
@@ -1111,6 +1196,15 @@ class RelicVisualWatcher(QThread):
             )
             return []
 
+        hdr_ok, hdr_sample = self._verify_relic_header(capturer, meta, ocr)
+        if not hdr_ok:
+            self._gate.mark_suppressed(thumb)
+            self._log(
+                f"[RelicTiming] source=visual | header_rejected | "
+                f"matches={len(matches)} | header={hdr_sample!r} (suppressed)"
+            )
+            return []
+
         anchor_sig = extract_crops_change_signature(crops)
         ratios_map = meta.get("region_ratios") if isinstance(meta, dict) else None
         anchor_ratios = (
@@ -1139,9 +1233,17 @@ class RelicVisualWatcher(QThread):
 
 
 class SnipPriceWorker(QThread):
-    """One-shot background OCR + Platinum/Ducat lookup worker for a manually snipped region."""
+    """Background OCR + local & live Warframe.market lookup worker for a snipped region.
+
+    Recognizes Prime parts, Forma, Void Relics, Mods, and Arcanes:
+      1. Emits `snip_ready` immediately after OCR + local catalog matching.
+      2. Streams live Warframe.market ingame sell prices for Relics / Mods / Arcanes
+         (and small Prime snips) via `live_prices_updated`, respecting the global WM
+         rate limiter and cancelling promptly when the overlay is dismissed.
+    """
 
     snip_ready = pyqtSignal(int, object, object, float)  # (req_id, matches_list, logical_rect, elapsed_ms)
+    live_prices_updated = pyqtSignal(int, object, object, float)  # progressive WM live updates
     failed = pyqtSignal(int, str)
 
     def __init__(
@@ -1152,6 +1254,10 @@ class SnipPriceWorker(QThread):
         ocr: RivenOCREngine,
         prime_prices: PrimePriceStore,
         fallback_to_raw: bool = True,
+        item_dict: Optional[object] = None,
+        wm_cache: Optional[object] = None,
+        fetch_live_wm: bool = True,
+        max_live_queries: int = 36,
     ) -> None:
         super().__init__()
         self.req_id = req_id
@@ -1160,6 +1266,14 @@ class SnipPriceWorker(QThread):
         self.ocr = ocr
         self.prime_prices = prime_prices
         self.fallback_to_raw = fallback_to_raw
+        self.item_dict = item_dict
+        self.wm_cache = wm_cache
+        self.fetch_live_wm = bool(fetch_live_wm)
+        self.max_live_queries = max(1, int(max_live_queries))
+        self._cancel_event = threading.Event()
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
 
     def run(self) -> None:
         try:
@@ -1169,15 +1283,79 @@ class SnipPriceWorker(QThread):
             ocr_res = self.ocr.recognize(self.crop_bgr, mode="raw", fallback_to_raw=False)
             if not ocr_res.boxes:
                 ocr_res = self.ocr.recognize(self.crop_bgr, fallback_to_raw=self.fallback_to_raw)
-            matches = self.prime_prices.match_snip_ocr(
+
+            from src.snip_price_matcher import (
+                SnipCatalogMatcher,
+                enrich_snip_match_with_wm_live,
+                recompute_snip_highlights,
+            )
+
+            item_dict = self.item_dict
+            if item_dict is None:
+                from src.trade_helper import LOCAL_ITEM_DICT
+
+                item_dict = LOCAL_ITEM_DICT
+
+            matcher = SnipCatalogMatcher(self.prime_prices, item_dict=item_dict)  # type: ignore[arg-type]
+            matches = matcher.match_snip_ocr(
                 ocr_res.boxes,
                 ocr_res.lines,
                 image_width=ocr_res.image_width or int(self.crop_bgr.shape[1]),
                 image_height=ocr_res.image_height or int(self.crop_bgr.shape[0]),
                 max_items=36,
             )
+
+            # Determine which matched items should be enriched with live WM orders
+            need_live: List[object] = []
+            if self.fetch_live_wm and matches:
+                prime_count = sum(1 for m in matches if getattr(m, "item_category", "prime") == "prime")
+                for m in matches:
+                    slug = str(getattr(m, "item_slug", "") or "").strip()
+                    cat = str(getattr(m, "item_category", "prime") or "prime").lower()
+                    if not slug or getattr(m, "is_forma", False):
+                        continue
+                    if cat in ("relic", "mod", "arcane"):
+                        m.wm_price_status = "loading"
+                        need_live.append(m)
+                    elif cat == "prime" and (getattr(m, "plat_price", None) is None or prime_count <= 6):
+                        need_live.append(m)
+
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
-            self.snip_ready.emit(self.req_id, matches, self.logical_rect, elapsed_ms)
+            self.snip_ready.emit(self.req_id, list(matches), self.logical_rect, elapsed_ms)
+
+            if not need_live or self._cancel_event.is_set():
+                return
+
+            wm_cache = self.wm_cache
+            if wm_cache is None:
+                from src.trade_helper import WM_MARKET_CACHE
+
+                wm_cache = WM_MARKET_CACHE
+
+            queried_slugs: set[str] = set()
+            for m in need_live:
+                if self._cancel_event.is_set():
+                    return
+                slug = str(getattr(m, "item_slug", "") or "").strip().lower()
+                if not slug:
+                    continue
+                if slug not in queried_slugs and len(queried_slugs) >= self.max_live_queries:
+                    if getattr(m, "wm_price_status", "") == "loading":
+                        m.wm_price_status = ""
+                    continue
+                queried_slugs.add(slug)
+
+                changed = enrich_snip_match_with_wm_live(
+                    m,  # type: ignore[arg-type]
+                    wm_cache,  # type: ignore[arg-type]
+                    cancel_event=self._cancel_event,
+                )
+                if self._cancel_event.is_set():
+                    return
+                if changed:
+                    recompute_snip_highlights(matches)
+                    total_ms = (time.perf_counter() - t0) * 1000.0
+                    self.live_prices_updated.emit(self.req_id, list(matches), self.logical_rect, total_ms)
         except Exception as exc:
             self.failed.emit(self.req_id, str(exc))
 

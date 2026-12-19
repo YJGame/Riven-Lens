@@ -389,14 +389,20 @@ class TestTrayAndControlPanel(unittest.TestCase):
             panel.set_latest_update_info("2099-01-01")
             self.assertFalse(panel._version_bar.isHidden())
 
-            # P0.3: Duplicate buttons & duplicate editable IGN input hidden in Settings; read-only IGN jumps to My Orders
+            # P0.3: Duplicate buttons hidden; IGN is edited exclusively in Settings while My Orders is read-only
             self.assertTrue(panel._btn_lock_hotkeys.isHidden())
             self.assertTrue(panel._btn_export_card.isHidden())
-            self.assertTrue(panel._inp_wm_ign.isHidden())
-            self.assertIn("TennoUI", panel._lbl_wm_ign.text())
-            panel._btn_goto_my_orders_ign.click()
-            self.assertIs(panel._main_tabs.currentWidget(), panel._my_orders_tab)
-            panel._main_tabs.setCurrentIndex(0)
+            self.assertFalse(panel._inp_wm_ign.isHidden())
+            self.assertEqual(panel._inp_wm_ign.text(), "TennoUI")
+            orders_tab = panel._ensure_tab_loaded("my_orders")
+            self.assertTrue(orders_tab._inp_ign.isReadOnly())
+            self.assertTrue(orders_tab._btn_apply_ign.isHidden())
+            orders_tab._inp_search.setText("旧搜索词")
+            orders_tab.refresh_orders(force=True)
+            self.assertEqual(orders_tab._inp_search.text(), "")
+            self.assertEqual(orders_tab._search_text, "")
+            orders_tab._btn_jump_settings.click()
+            self.assertIs(panel._main_tabs.currentWidget(), panel._scroll_area)
 
             # P0.4: Weapon dropdown button has proper width & centered styling
             self.assertEqual(panel._btn_weapon_dropdown.objectName(), "DropdownIconBtn")

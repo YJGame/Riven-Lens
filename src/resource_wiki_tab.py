@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QMouseEvent
 from PyQt6.QtWidgets import (
     QFrame,
@@ -25,6 +25,8 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -294,6 +296,136 @@ def filter_resources(
     return [entry for _, _, entry in scored]
 
 
+def search_codex_all(
+    query: str,
+    resources: Sequence[ResourceEntry],
+    *,
+    lang: str = "zh_CN",
+    limit: int = 12,
+) -> List[Dict[str, str]]:
+    """Cross-category Codex autocomplete across Resources, Mods, Warframes, and Weapons."""
+    q = str(query or "").strip().lower()
+    if not q:
+        return []
+    is_zh = lang in ("zh_CN", "zh_TW")
+    cap = max(1, int(limit))
+    scored: List[Tuple[int, int, str, Dict[str, str]]] = []
+
+    def _score_names(zh: str, en: str, aliases: Sequence[str] = ()) -> Optional[int]:
+        zh_l = (zh or "").lower()
+        en_l = (en or "").lower()
+        if q == zh_l or q == en_l:
+            return 0
+        if zh_l.startswith(q) or en_l.startswith(q):
+            return 1
+        if q in zh_l or q in en_l:
+            return 2
+        for a in aliases:
+            al = (a or "").lower()
+            if al == q:
+                return 0
+            if al.startswith(q):
+                return 1
+            if q in al:
+                return 2
+        return None
+
+    # 1. Resources (材料)
+    for r in resources:
+        sc = _score_names(r.name_zh, r.name_en, r.aliases)
+        if sc is None:
+            continue
+        disp = r.name_zh if is_zh else r.name_en
+        sub = r.name_en if is_zh else r.name_zh
+        scored.append(
+            (
+                sc,
+                0,
+                disp.lower(),
+                {
+                    "subview": "resources",
+                    "badge": "材料" if is_zh else "Res",
+                    "title": disp,
+                    "subtitle": sub if sub != disp else "",
+                    "query_text": disp,
+                    "item_id": r.id,
+                },
+            )
+        )
+
+    # 2. Mods (Mod 获取)
+    try:
+        from src.mod_drop_data import ModDropRepository
+
+        mod_repo = ModDropRepository.instance()
+        if not mod_repo.list_mods():
+            mod_repo.load_cache()
+        for m in mod_repo.list_mods():
+            zh = getattr(m, "name_zh", "") or ""
+            en = getattr(m, "name_en", "") or ""
+            sc = _score_names(zh, en)
+            if sc is None:
+                continue
+            disp = (zh or en) if is_zh else (en or zh)
+            sub = en if (is_zh and en and en != disp) else (zh if (not is_zh and zh and zh != disp) else "")
+            scored.append(
+                (
+                    sc,
+                    1,
+                    disp.lower(),
+                    {
+                        "subview": "mods",
+                        "badge": "Mod",
+                        "title": disp,
+                        "subtitle": sub,
+                        "query_text": disp,
+                        "item_id": getattr(m, "slug", "") or en,
+                    },
+                )
+            )
+    except Exception:
+        pass
+
+    # 3. Warframes & Weapons (战甲 / 武器)
+    try:
+        from src.gear_drop_data import GearDropRepository
+
+        gear_repo = GearDropRepository.instance()
+        if not gear_repo.list_gear():
+            gear_repo.load_cache()
+        for g in gear_repo.list_gear():
+            zh = getattr(g, "name_zh", "") or ""
+            en = getattr(g, "name_en", "") or ""
+            sc = _score_names(zh, en)
+            if sc is None:
+                continue
+            kind = str(getattr(g, "kind", "") or "").lower()
+            subview = "warframes" if kind == "warframe" else "weapons"
+            badge = ("战甲" if is_zh else "Frame") if subview == "warframes" else ("武器" if is_zh else "Weapon")
+            disp = (zh or en) if is_zh else (en or zh)
+            sub = en if (is_zh and en and en != disp) else (zh if (not is_zh and zh and zh != disp) else "")
+            scored.append(
+                (
+                    sc,
+                    2 if subview == "warframes" else 3,
+                    disp.lower(),
+                    {
+                        "subview": subview,
+                        "badge": badge,
+                        "title": disp,
+                        "subtitle": sub,
+                        "query_text": disp,
+                        "item_id": getattr(g, "slug", "") or en,
+                    },
+                )
+            )
+    except Exception:
+        pass
+
+    scored.sort(key=lambda item: (item[0], item[1], len(item[2]), item[2]))
+    return [item[3] for item in scored[:cap]]
+
+
 class _ClickableHeaderFrame(QFrame):
     """Header row that toggles expansion on left-click (excluding child button clicks)."""
 
@@ -332,7 +464,7 @@ class ResourceAccordionCard(QFrame):
         self._method_label_refs: List[Tuple[ResourceMethod, QLabel, Optional[QLabel], Optional[QLabel]]] = []
 
         self.setObjectName("ResourceCard")
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -372,13 +504,13 @@ class ResourceAccordionCard(QFrame):
 
         self._lbl_name_en = QLabel(entry.name_en, self._header)
         self._lbl_name_en.setObjectName("ResourceNameEn")
-        h_lay.addWidget(self._lbl_name_en)
-
-        h_lay.addStretch(1)
+        self._lbl_name_en.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        h_lay.addWidget(self._lbl_name_en, stretch=1)
 
         self._lbl_category = QLabel("", self._header)
         self._lbl_category.setObjectName("ResourceCatBadge")
         self._lbl_category.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl_category.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         h_lay.addWidget(self._lbl_category)
 
         self._btn_wishlist = QPushButton("♡", self._header)
@@ -389,11 +521,12 @@ class ResourceAccordionCard(QFrame):
         self._btn_wishlist.clicked.connect(self._on_wishlist_clicked)
         h_lay.addWidget(self._btn_wishlist)
 
-        self._btn_wiki = QPushButton("🌐 Wiki", self._header)
+        self._btn_wiki = QPushButton("🌐", self._header)
         self._btn_wiki.setObjectName("ResourceWikiBtn")
+        self._btn_wiki.setFixedWidth(28)
         self._btn_wiki.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_wiki.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_wiki.setToolTip(entry.wiki_url)
+        self._btn_wiki.setToolTip(f"Wiki: {entry.wiki_url}" if entry.wiki_url else "Wiki")
         self._btn_wiki.setEnabled(bool(entry.wiki_url))
         self._btn_wiki.clicked.connect(self._on_wiki_clicked)
         h_lay.addWidget(self._btn_wiki)
@@ -477,13 +610,15 @@ class ResourceAccordionCard(QFrame):
         self._lang = str(lang or "zh_CN")
         if _is_zh(self._lang):
             self._lbl_name_zh.setText(self.entry.name_zh)
-            self._lbl_name_en.setText(self.entry.name_en)
-            self._lbl_name_en.setVisible(self.entry.name_en.lower() != self.entry.name_zh.lower())
+            self._lbl_name_en.setText(
+                self.entry.name_en if self.entry.name_en.lower() != self.entry.name_zh.lower() else ""
+            )
+            self._lbl_name_en.setVisible(True)
             self._lbl_category.setText(self.entry.category)
         else:
             self._lbl_name_zh.setText(self.entry.name_en)
             self._lbl_name_en.setText("")
-            self._lbl_name_en.setVisible(False)
+            self._lbl_name_en.setVisible(True)
             self._lbl_category.setText(CATEGORY_EN_MAP.get(self.entry.category, self.entry.category))
         cat_hex = CATEGORY_ACCENT_HEX.get(self.entry.category, "#8FA4C8")
         self._lbl_category.setStyleSheet(
@@ -612,7 +747,22 @@ class ResourceWikiTabWidget(QWidget):
         self._hot_update_reset_timer.timeout.connect(self._reset_hot_update_btn)
         self._hot_mgr = HotDataManager.instance()
 
+        # Shared cross-category Codex Omnibox suggestion popup (in-window child, never steals focus)
+        self._omni_anchor: Optional[QLineEdit] = None
+        self._omni_timer = QTimer(self)
+        self._omni_timer.setSingleShot(True)
+        self._omni_timer.setInterval(80)
+        self._omni_timer.timeout.connect(self._update_codex_omnibox)
+        self._omni_list = QListWidget(self)
+        self._omni_list.setObjectName("CodexOmniPopup")
+        self._omni_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._omni_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._omni_list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self._omni_list.itemClicked.connect(self._on_codex_omni_item_activated)
+        self._omni_list.hide()
+
         self._build_ui()
+        self._attach_codex_omnibox(self._inp_search)
         self._populate_cards()
         self._retranslate()
         self._apply_theme()
@@ -702,7 +852,7 @@ class ResourceWikiTabWidget(QWidget):
         # 1. Top Search & Category Filter Card (strict Fixed vertical policy)
         self._top_frame = QFrame(self._resource_page)
         self._top_frame.setObjectName("ResourceTopCard")
-        self._top_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._top_frame.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         top_lay = QVBoxLayout(self._top_frame)
         top_lay.setContentsMargins(10, 8, 10, 8)
         top_lay.setSpacing(7)
@@ -769,9 +919,16 @@ class ResourceWikiTabWidget(QWidget):
         self._lbl_empty.setObjectName("ResourceEmptyLabel")
         self._lbl_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._lbl_empty.setWordWrap(True)
-        self._lbl_empty.setMinimumHeight(140)
+        self._lbl_empty.setMinimumHeight(80)
         self._lbl_empty.setVisible(False)
         self._list_lay.addWidget(self._lbl_empty)
+
+        self._cross_match_box = QWidget(self._list_container)
+        self._cross_match_lay = QVBoxLayout(self._cross_match_box)
+        self._cross_match_lay.setContentsMargins(16, 4, 16, 12)
+        self._cross_match_lay.setSpacing(6)
+        self._cross_match_box.setVisible(False)
+        self._list_lay.addWidget(self._cross_match_box)
 
         self._list_lay.addStretch(1)
         self._scroll.setWidget(self._list_container)
@@ -824,6 +981,7 @@ class ResourceWikiTabWidget(QWidget):
             if self._latest_worldstate_snapshot is not None:
                 mv.set_worldstate_snapshot(self._latest_worldstate_snapshot)
             self._mod_view = mv
+            self._attach_codex_omnibox(mv._inp_search)
             view = mv
         elif key == "warframes":
             from src.gear_wiki_view import GearWikiViewWidget
@@ -839,6 +997,7 @@ class ResourceWikiTabWidget(QWidget):
             wfv.open_market_item_requested.connect(self.open_market_item_requested.emit)
             wfv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
             self._warframe_view = wfv
+            self._attach_codex_omnibox(wfv._inp_search)
             view = wfv
         elif key == "weapons":
             from src.gear_wiki_view import GearWikiViewWidget
@@ -854,6 +1013,7 @@ class ResourceWikiTabWidget(QWidget):
             wpv.open_market_item_requested.connect(self.open_market_item_requested.emit)
             wpv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
             self._weapon_view = wpv
+            self._attach_codex_omnibox(wpv._inp_search)
             view = wpv
         else:
             return None
@@ -873,7 +1033,146 @@ class ResourceWikiTabWidget(QWidget):
         self._update_subview_labels()
         return view
 
+    def _attach_codex_omnibox(self, line_edit: Optional[QLineEdit]) -> None:
+        if line_edit is None:
+            return
+        line_edit.textChanged.connect(lambda _txt, le=line_edit: self._schedule_codex_omnibox(le))
+        line_edit.installEventFilter(self)
+
+    def _schedule_codex_omnibox(self, anchor: QLineEdit) -> None:
+        self._omni_anchor = anchor
+        if not anchor.text().strip():
+            self._omni_timer.stop()
+            self._omni_list.hide()
+            return
+        self._omni_timer.start()
+
+    def _update_codex_omnibox(self) -> None:
+        anchor = self._omni_anchor
+        if anchor is None or not self.isVisible() or not anchor.isVisible():
+            self._omni_list.hide()
+            return
+        q = anchor.text().strip()
+        if not q:
+            self._omni_list.hide()
+            return
+        results = search_codex_all(q, self._entries, lang=self._lang, limit=12)
+        self._omni_list.clear()
+        if not results:
+            self._omni_list.hide()
+            return
+        for row in results:
+            sub_txt = f"  ({row['subtitle']})" if row.get("subtitle") else ""
+            item = QListWidgetItem(f"[{row['badge']}]  {row['title']}{sub_txt}")
+            item.setData(Qt.ItemDataRole.UserRole, row)
+            self._omni_list.addItem(item)
+        self._omni_list.setCurrentRow(0)
+        row_h = max(26, scale_ui_font_px(28, self._font_px))
+        pos = anchor.mapTo(self, QPoint(0, anchor.height() + 2))
+        avail_h = max(120, self.height() - pos.y() - 10)
+        h = min(row_h * len(results) + 10, min(300, avail_h))
+        w = min(max(260, anchor.width()), max(260, self.width() - pos.x() - 10))
+        self._omni_list.setGeometry(pos.x(), pos.y(), w, h)
+        self._omni_list.show()
+        self._omni_list.raise_()
+
+    def _hide_omni_if_unfocused(self) -> None:
+        if self._omni_list.underMouse():
+            return
+        if self._omni_anchor is not None and self._omni_anchor.hasFocus():
+            return
+        self._omni_list.hide()
+
+    def _activate_codex_row(self, row: Dict[str, str]) -> None:
+        self._omni_timer.stop()
+        self._omni_list.hide()
+        subview = str(row.get("subview") or "resources")
+        q_text = str(row.get("query_text") or row.get("title") or "").strip()
+        item_id = str(row.get("item_id") or "").strip()
+        self._select_subview(subview)
+
+        if subview == "resources":
+            if self._selected_category:
+                self._select_category("")
+            self._inp_search.blockSignals(True)
+            self._inp_search.setText(q_text)
+            self._inp_search.blockSignals(False)
+            self._apply_filter()
+            card = self._cards_by_id.get(item_id)
+            if card is not None and hasattr(card, "set_expanded"):
+                card.set_expanded(True)
+        elif subview == "mods" and self._mod_view is not None:
+            if hasattr(self._mod_view, "_select_source_filter"):
+                self._mod_view._select_source_filter("all")
+            self._mod_view._inp_search.blockSignals(True)
+            self._mod_view._inp_search.setText(q_text)
+            self._mod_view._inp_search.blockSignals(False)
+            if hasattr(self._mod_view, "refresh_view"):
+                self._mod_view.refresh_view(preserve_scroll=False)
+        elif subview == "warframes" and self._warframe_view is not None:
+            if hasattr(self._warframe_view, "_select_source_filter"):
+                self._warframe_view._select_source_filter("all")
+            self._warframe_view._inp_search.blockSignals(True)
+            self._warframe_view._inp_search.setText(q_text)
+            self._warframe_view._inp_search.blockSignals(False)
+            if hasattr(self._warframe_view, "refresh_view"):
+                self._warframe_view.refresh_view(preserve_scroll=False)
+        elif subview == "weapons" and self._weapon_view is not None:
+            if hasattr(self._weapon_view, "_select_source_filter"):
+                self._weapon_view._select_source_filter("all")
+            self._weapon_view._inp_search.blockSignals(True)
+            self._weapon_view._inp_search.setText(q_text)
+            self._weapon_view._inp_search.blockSignals(False)
+            if hasattr(self._weapon_view, "refresh_view"):
+                self._weapon_view.refresh_view(preserve_scroll=False)
+
+    def _on_codex_omni_item_activated(self, item: Optional[QListWidgetItem]) -> None:
+        if item is None:
+            return
+        row = item.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(row, dict):
+            self._omni_list.hide()
+            return
+        self._activate_codex_row(row)
+
+    def eventFilter(self, watched: Any, event: QEvent) -> bool:  # noqa: N802
+        if isinstance(watched, QLineEdit):
+            et = event.type()
+            if et == QEvent.Type.KeyPress:
+                key = event.key()  # type: ignore[attr-defined]
+                if self._omni_list.isVisible():
+                    if key == Qt.Key.Key_Down:
+                        cur = self._omni_list.currentRow()
+                        self._omni_list.setCurrentRow((cur + 1) % max(1, self._omni_list.count()))
+                        return True
+                    if key == Qt.Key.Key_Up:
+                        cur = self._omni_list.currentRow()
+                        cnt = max(1, self._omni_list.count())
+                        self._omni_list.setCurrentRow((cur - 1) % cnt)
+                        return True
+                    if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                        self._on_codex_omni_item_activated(self._omni_list.currentItem())
+                        return True
+                    if key == Qt.Key.Key_Escape:
+                        self._omni_list.hide()
+                        return True
+                elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    q = watched.text().strip()
+                    if q:
+                        hits = search_codex_all(q, self._entries, lang=self._lang, limit=4)
+                        if hits and hits[0].get("subview") != self._active_subview:
+                            self._activate_codex_row(hits[0])
+                            return True
+            elif et == QEvent.Type.FocusIn:
+                if watched.text().strip():
+                    self._schedule_codex_omnibox(watched)
+            elif et == QEvent.Type.FocusOut:
+                QTimer.singleShot(140, self._hide_omni_if_unfocused)
+        return super().eventFilter(watched, event)
+
     def _select_subview(self, key: str) -> None:
+        self._omni_timer.stop()
+        self._omni_list.hide()
         IconManager.instance().hide_preview()
         valid = {"resources": 0, "mods": 1, "warframes": 2, "weapons": 3}
         target = key if key in valid else "resources"
@@ -967,6 +1266,7 @@ class ResourceWikiTabWidget(QWidget):
                     card.setVisible(False)
             has_results = len(matched) > 0
             self._lbl_empty.setVisible(not has_results)
+            self._rebuild_cross_matches(query.strip() if not has_results else "")
         finally:
             self._list_container.setUpdatesEnabled(True)
 
@@ -999,11 +1299,53 @@ class ResourceWikiTabWidget(QWidget):
     def deactivate_tab(self) -> None:
         IconManager.instance().hide_preview()
 
+    def _rebuild_cross_matches(self, query: str) -> None:
+        while self._cross_match_lay.count():
+            it = self._cross_match_lay.takeAt(0)
+            w = it.widget() if it is not None else None
+            if w is not None:
+                w.hide()
+                w.deleteLater()
+        if not query:
+            self._cross_match_box.setVisible(False)
+            return
+        hits = [
+            r for r in search_codex_all(query, self._entries, lang=self._lang, limit=8)
+            if r.get("subview") != "resources"
+        ]
+        if not hits:
+            self._cross_match_box.setVisible(False)
+            return
+        hdr = QLabel(
+            _t(
+                self._lang,
+                f"在其他图鉴分类中找到 {len(hits)} 项匹配（点击跳转）：",
+                f"Found {len(hits)} match(es) in other Codex tabs (click to open):",
+            ),
+            self._cross_match_box,
+        )
+        hdr.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hdr.setObjectName("ResourceEmptyLabel")
+        self._cross_match_lay.addWidget(hdr)
+        for row in hits[:6]:
+            sub_txt = f"  ({row['subtitle']})" if row.get("subtitle") else ""
+            btn = QPushButton(f"[{row['badge']}]  {row['title']}{sub_txt}  →", self._cross_match_box)
+            btn.setObjectName("ResourceClearBtn")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _c=False, r=dict(row): self._activate_codex_row(r))
+            self._cross_match_lay.addWidget(btn)
+        self._cross_match_box.setVisible(True)
+
     def hideEvent(self, event: Any) -> None:  # noqa: N802
+        self._omni_timer.stop()
+        self._omni_list.hide()
         IconManager.instance().hide_preview()
         super().hideEvent(event)
 
     def shutdown(self) -> None:
+        self._omni_timer.stop()
+        self._omni_list.hide()
         if self._hot_update_reset_timer.isActive():
             self._hot_update_reset_timer.stop()
         for sig, slot in (
@@ -1130,8 +1472,8 @@ class ResourceWikiTabWidget(QWidget):
         self._inp_search.setPlaceholderText(
             _t(
                 self._lang,
-                "搜索材料中文名、英文名或别名（如：氩结晶、电池、泰卢姆、苦栓、主板）...",
-                "Search resource by name or alias (e.g. Argon, Orokin Cell, Tellurium, Stela)...",
+                "全图鉴搜索联想（材料 / Mod / 战甲 / 武器，中英文皆可，如：氩结晶、适应、Wisp）...",
+                "Search all Codex (Resources / Mods / Warframes / Weapons, e.g. Argon, Adaptation, Wisp)...",
             )
         )
         self._btn_clear.setText(_t(self._lang, "重置", "Reset"))
@@ -1321,6 +1663,27 @@ class ResourceWikiTabWidget(QWidget):
                 color: {muted_text};
                 font-size: {base_px}px;
                 padding: 24px;
+            }}
+            """
+        )
+        self._omni_list.setStyleSheet(
+            f"""
+            QListWidget#CodexOmniPopup {{
+                background: {bg_hex};
+                color: {text_hex};
+                border: 1.5px solid {accent_hex};
+                border-radius: 7px;
+                padding: 3px;
+                font-size: {sm_px}px;
+            }}
+            QListWidget#CodexOmniPopup::item {{
+                padding: 4px 8px;
+                border-radius: 4px;
+            }}
+            QListWidget#CodexOmniPopup::item:selected,
+            QListWidget#CodexOmniPopup::item:hover {{
+                background: {_rgba_str(accent_hex, 0.22)};
+                color: {text_hex};
             }}
             """
         )

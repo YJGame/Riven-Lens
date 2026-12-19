@@ -599,6 +599,99 @@ class TestRelicReliability(unittest.TestCase):
         self.assertEqual(ocr.calls, 2)
         self.assertEqual(detected, [2])
 
+    def test_visual_watcher_rejects_inventory_header_and_allows_fissure_reward_header(self) -> None:
+        from src.ocr_worker import is_valid_relic_header_texts
+
+        _ensure_qapp()
+        # Direct header validator checks
+        self.assertFalse(is_valid_relic_header_texts(["仓库"]))
+        self.assertFalse(is_valid_relic_header_texts(["Inventory"]))
+        self.assertFalse(is_valid_relic_header_texts([]))
+        self.assertFalse(is_valid_relic_header_texts(["虚空裂缝", "遗物内含"]))
+        self.assertTrue(is_valid_relic_header_texts(["虚空裂缝 / 报酬"]))
+        self.assertTrue(is_valid_relic_header_texts(["VOID FISSURE", "REWARDS"]))
+
+        # Safe-zone EE.log checks for Dojo connect / LotusHub / Inventory SWF
+        self.assertIs(
+            parse_mission_zone_line(
+                "9394.894 Sys [Info]: ===[ Game successfully connected to: /Lotus/Levels/ClanDojo/ClanDojoProcLevel/abc.lp ]==="
+            ),
+            False,
+        )
+        self.assertIs(
+            parse_mission_zone_line("9396.407 Sys [Info]: LotusHub HMSG_JOIN: channel=abc, hubIndex=0"),
+            False,
+        )
+        self.assertIs(
+            parse_mission_zone_line("9400.000 Sys [Info]: Created /Lotus/Interface/Inventory.swf"),
+            False,
+        )
+
+        static_roi = np.zeros((60, 240, 3), dtype=np.uint8)
+        static_roi[:, ::6, :] = 200
+        header_crop = np.zeros((40, 120, 3), dtype=np.uint8)
+        header_crop[:, ::4, :] = 180
+
+        class _HeaderCap:
+            def capture_mode_regions(self, work_mode: str, roi_manager=None):
+                return {work_mode: static_roi}, {
+                    "monitor_width": 1920,
+                    "monitor_height": 1080,
+                    "region_ratios": {work_mode: (0.2, 0.2, 0.6, 0.2)},
+                }
+
+            def capture_region_box(self, region, monitor_index=None):
+                return header_crop, {"capture_width": 120, "capture_height": 40}
+
+        # Case 1: Inventory screen (4 Prime parts in ROI, but top-left header is "仓库") -> MUST reject & suppress!
+        inv_logs: list[str] = []
+        inv_detected: list[int] = []
+        inv_ocr = _FakeSequencedOCR(
+            [
+                [
+                    "Wisp Prime Blueprint",
+                    "Glaive Prime Blade",
+                    "Gauss Prime Systems",
+                    "Forma Blueprint",
+                ],
+                ["仓库"],
+            ]
+        )
+        vw_inv = RelicVisualWatcher(
+            capturer_factory=lambda: _HeaderCap(),  # type: ignore[arg-type]
+            roi_manager=None,  # type: ignore[arg-type]
+            ocr_factory=lambda: inv_ocr,  # type: ignore[arg-type]
+            prime_prices=_FakePrimePrices(),  # type: ignore[arg-type]
+            gate=RelicVisualGate(stable_confirm_frames=2),
+            logger=inv_logs.append,
+        )
+        vw_inv.relic_detected.connect(lambda m, _s, _r, _ms: inv_detected.append(len(list(m))))
+        for _ in range(5):
+            vw_inv.step_once()
+        self.assertEqual(inv_detected, [])
+        self.assertEqual(inv_ocr.calls, 2)  # 1 ROI OCR + 1 header OCR, then suppressed
+        self.assertTrue(any("header_rejected" in ln for ln in inv_logs))
+
+        # Case 2: Authentic Relic Reward screen (Prime parts + "虚空裂缝 / 报酬") -> MUST pass & emit!
+        ok_detected: list[int] = []
+        ok_ocr = _FakeSequencedOCR(
+            [
+                ["Wisp Prime Blueprint", "Glaive Prime Blade", "Forma Blueprint"],
+                ["虚空裂缝 / 报酬"],
+            ]
+        )
+        vw_ok = RelicVisualWatcher(
+            capturer_factory=lambda: _HeaderCap(),  # type: ignore[arg-type]
+            roi_manager=None,  # type: ignore[arg-type]
+            ocr_factory=lambda: ok_ocr,  # type: ignore[arg-type]
+            prime_prices=_FakePrimePrices(),  # type: ignore[arg-type]
+            gate=RelicVisualGate(stable_confirm_frames=2),
+        )
+        vw_ok.relic_detected.connect(lambda m, _s, _r, _ms: ok_detected.append(len(list(m))))
+        vw_ok.step_once()
+        vw_ok.step_once()
+        self.assertEqual(ok_detected, [3])
+
 
 if __name__ == "__main__":
     unittest.main()

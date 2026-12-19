@@ -1979,8 +1979,116 @@ def build_gear_catalog_from_sources(
                 if rec is not None:
                     records.append(rec)
 
+    for r in records:
+        _apply_curated_gear_fallbacks(r)
     records.sort(key=lambda r: (0 if r.kind == "warframe" else 1, r.name_en.lower()))
     return records
+
+
+# Curated Wiki-verified fallback acquisition sources for non-Prime Warframes & Weapons whose
+# upstream WFCD/browse.wf drop tables are empty (direct credit market items, Nightwave weapons,
+# Baro Ki'Teer rotations, Invasion weapons, Anniversary Dex, quest-only gear, Duviri/Tau gear).
+# Format: name_en.lower() -> List[(comp_en, comp_zh, group, loc_en, loc_zh)]
+_CURATED_GEAR_FALLBACKS: Dict[str, List[Tuple[str, str, str, str, str]]] = {
+    # --- Warframes (3) ---
+    "brysko": [
+        ("Blueprint", "总图", "quest", "Tau Main Quest / Takkatamma (Lastbloom Lounge)", "主线任务《桃源 (Tau)》奖励 / 焚市休息室 · Takkatamma 声望补购"),
+        ("Neuroptics", "头部神经光元", "bounty", "Tau · Fornax Alliance Bounties", "Tau · 焚市联盟赏金轮换掉落"),
+        ("Chassis", "机体", "bounty", "Tau · Fornax Alliance Bounties", "Tau · 焚市联盟赏金轮换掉落"),
+        ("Systems", "系统", "bounty", "Tau · Fornax Alliance Bounties", "Tau · 焚市联盟赏金轮换掉落"),
+    ],
+    "excalibur umbra": [
+        ("Acquisition", "成品获取", "quest", "The Sacrifice Quest (Built Warframe)", "主线任务《牺牲》自动获得成品（无需铸造部件）"),
+    ],
+    "kullervo": [
+        ("Blueprint", "总图", "special", "Duviri · Acrithis (Kullervo's Bane from Kullervo's Hold)", "双衍王境 · 言录使兑换（击败库勒沃的牢房典狱长获得「库勒沃的灾厄」）"),
+        ("Neuroptics", "头部神经光元", "special", "Duviri · Acrithis (Kullervo's Bane)", "双衍王境 · 言录使（库勒沃的灾厄兑换）"),
+        ("Chassis", "机体", "special", "Duviri · Acrithis (Kullervo's Bane)", "双衍王境 · 言录使（库勒沃的灾厄兑换）"),
+        ("Systems", "系统", "special", "Duviri · Acrithis (Kullervo's Bane)", "双衍王境 · 言录使（库勒沃的灾厄兑换）"),
+    ],
+    # --- Quest / Special / Event / Duviri / 1999 / Tau Weapons (8) ---
+    "skiajati": [("Acquisition", "成品获取", "quest", "The Sacrifice Quest (Built Weapon)", "主线任务《牺牲》自动获得成品")],
+    "paracesis": [("Blueprint", "总图", "quest", "Chimera Prologue Quest", "主线任务《奇美拉序言》奖励蓝图")],
+    "grimoire": [("Acquisition", "成品获取", "quest", "Whispers in the Walls Quest (Built Weapon)", "主线任务《墙中低语》自动获得成品")],
+    "cinta": [
+        ("Blueprint", "总图", "special", "Duviri · Enigma Gyrum (Owl Puzzles)", "双衍王境 · 猫头鹰谜题（解谜箱掉落）"),
+        ("Grip", "握把", "special", "Duviri · Enigma Gyrum (Owl Puzzles)", "双衍王境 · 猫头鹰谜题（解谜箱掉落）"),
+        ("Lower Limb", "下弓臂", "special", "Duviri · Enigma Gyrum (Owl Puzzles)", "双衍王境 · 猫头鹰谜题（解谜箱掉落）"),
+        ("Upper Limb", "上弓臂", "special", "Duviri · Enigma Gyrum (Owl Puzzles)", "双衍王境 · 猫头鹰谜题（解谜箱掉落）"),
+        ("String", "弓弦", "special", "Duviri · Enigma Gyrum (Owl Puzzles)", "双衍王境 · 猫头鹰谜题（解谜箱掉落）"),
+    ],
+    "rauta": [("Blueprint", "总图", "special", "Duviri · Acrithis (Kullervo's Bane)", "双衍王境 · 言录使（库勒沃的灾厄兑换）")],
+    "opticor vandal": [("Acquisition", "成品获取", "special", "Orb Vallis · Thermia Fractures Event (100 Points)", "金星奥布山谷 · 热美亚裂缝活动（累计 100 分直接奖励成品）")],
+    "dual coda torxica": [("Acquisition", "成品获取", "nemesis", "1999 · Höllvania Central Mall · Eleanor (10 Live Heartcells)", "1999 · 霍瓦尼亚中央商场 · 埃莉诺（10 活体心细胞轮换兑换）")],
+    "haalvu": [("Acquisition", "获取途径", "special", "TennoCon Promotional Drop / Future Vendor Return", "TennoCon 限时活动/掉宝武器（后续随虚空商人或活动返场）")],
+}
+
+# Market direct credit-purchase built weapons (no blueprint crafting required)
+for _mk_wep in (
+    "braton", "lato", "sicarus",
+    "mk1-bo", "mk1-braton", "mk1-furax", "mk1-furis", "mk1-kunai", "mk1-paris", "mk1-strun",
+):
+    _CURATED_GEAR_FALLBACKS[_mk_wep] = [
+        ("Acquisition", "成品直购", "shop", "In-Game Market (Direct Credits Purchase)", "游戏内商店（星币直接购买成品，无需铸造）")
+    ]
+
+# Nightwave Cred Offerings rotating weapon blueprints
+for _nw_wep in (
+    "ceramic dagger", "dark dagger", "dark sword", "glaive",
+    "heat dagger", "heat sword", "jaw sword", "pangolin sword", "plasma sword",
+):
+    _CURATED_GEAR_FALLBACKS[_nw_wep] = [
+        ("Blueprint", "总图", "shop", "Nightwave Cred Offerings (50 Creds Rotation)", "午夜电波 · 贡品商店轮换兑换（50 午夜电波代币）")
+    ]
+
+# Baro Ki'Teer rotating weapons
+for _baro_wep in (
+    "glaxion vandal", "halikar wraith", "machete wraith", "mara detron",
+    "prova vandal", "quanta vandal", "supra vandal", "vastilok",
+    "vericres", "viper wraith", "vulkar wraith",
+):
+    _CURATED_GEAR_FALLBACKS[_baro_wep] = [
+        ("Acquisition", "成品获取", "shop", "Baro Ki'Teer (Void Trader Rotation)", "虚空商人 Baro Ki'Teer 周期轮换售卖")
+    ]
+
+# Star Chart Invasion rotating weapons (blueprint + parts)
+for _inv_wep in (
+    "dera vandal", "karak wraith", "latron wraith", "sheev",
+    "snipetron vandal", "strun wraith", "twin vipers wraith",
+):
+    _CURATED_GEAR_FALLBACKS[_inv_wep] = [
+        ("Acquisition", "蓝图与部件", "mission", "Star Chart Invasions (Rotating Reward)", "星图入侵任务轮换奖励（完成 3 次支持对应派系获取蓝图及部件）")
+    ]
+
+# Warframe Anniversary Dex weapons
+for _dex_wep in ("dex dakra", "dex furis", "dex nikana", "dex sybaris"):
+    _CURATED_GEAR_FALLBACKS[_dex_wep] = [
+        ("Acquisition", "成品获取", "special", "Warframe Anniversary Event Alerts (Annual)", "Warframe 周年庆典限时警报免费赠送（每年春季返场）")
+    ]
+
+
+def _apply_curated_gear_fallbacks(rec: GearRecord) -> bool:
+    """Idempotently populate Wiki-verified sources for gear records that currently have zero sources."""
+    if any(bool(c.sources) for c in (rec.components or [])):
+        return False
+    entries = _CURATED_GEAR_FALLBACKS.get((rec.name_en or "").strip().lower())
+    if not entries:
+        return False
+    rec.components = [
+        GearComponent(
+            name_en=c_en,
+            name_zh=c_zh,
+            item_count=1,
+            sources=[GearDropSource(group=grp, location_en=loc_en, location_zh=loc_zh, chance=None)],
+        )
+        for c_en, c_zh, grp, loc_en, loc_zh in entries
+    ]
+    tags, p_zh, p_en, p_col = _compute_tags_and_primary_badge(rec.kind, rec.weapon_slot, rec.components)
+    rec.source_tags = tags
+    rec.primary_source_zh = p_zh
+    rec.primary_source_en = p_en
+    rec.primary_source_color = p_col
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -2050,6 +2158,8 @@ class GearDropRepository:
                 recs = [GearRecord.from_dict(x) for x in (raw.get("gear") or []) if isinstance(x, dict)]
                 if not recs:
                     return False
+                for r in recs:
+                    _apply_curated_gear_fallbacks(r)
                 self._records = recs
                 self._fetched_at = float(raw.get("fetched_at") or 0.0)
                 self._rebuild_indices_locked()

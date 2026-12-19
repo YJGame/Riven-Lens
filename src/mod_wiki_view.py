@@ -772,8 +772,8 @@ class ModWikiViewWidget(QWidget):
         self._inp_search.setPlaceholderText(
             _t(
                 self._lang,
-                "搜索 Mod 中英文名（如：翻滚防护、适应、猛烈爆发、盲怒、Rolling Guard）...",
-                "Search Mods by CN/EN name (e.g. Rolling Guard, Adaptation, Blind Rage)...",
+                "全图鉴搜索联想（Mod / 材料 / 战甲 / 武器，如：翻滚防护、适应、氩结晶、Wisp）...",
+                "Search all Codex (Mods / Resources / Warframes / Weapons, e.g. Rolling Guard, Argon)...",
             )
         )
         self._btn_clear.setText(_t(self._lang, "重置", "Reset"))

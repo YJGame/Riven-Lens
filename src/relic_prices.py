@@ -99,6 +99,77 @@ _PART_SUFFIX_KEYWORDS = (
 )
 
 
+# Evergreen Prime weapons that NEVER enter the Prime Vault (classic "Prime Junk" for Ducats)
+EVERGREEN_PRIME_WEAPON_SLUGS: Tuple[str, ...] = (
+    "braton_prime",
+    "burston_prime",
+    "paris_prime",
+    "lex_prime",
+    "bronco_prime",
+    "akbronco_prime",
+    "fang_prime",
+    "orthos_prime",
+)
+_EVERGREEN_PRIME_NAME_TOKENS: Tuple[str, ...] = (
+    "braton prime",
+    "burston prime",
+    "paris prime",
+    "lex prime",
+    "bronco prime",
+    "akbronco prime",
+    "fang prime",
+    "orthos prime",
+    "布莱顿 prime",
+    "伯斯顿 prime",
+    "帕里斯 prime",
+    "雷克斯 prime",
+    "野马 prime",
+    "双持野马 prime",
+    "狼牙 prime",
+    "欧特鲁斯 prime",
+)
+
+
+def is_evergreen_prime_junk(name_en: str = "", name_zh: str = "", slug: str = "") -> bool:
+    """Return True if the item belongs to the 8 classic never-vaulted Evergreen Prime weapons."""
+    sl = str(slug or "").strip().lower()
+    if sl and any(sl == p or sl.startswith(f"{p}_") for p in EVERGREEN_PRIME_WEAPON_SLUGS):
+        return True
+    en_l = str(name_en or "").strip().lower()
+    zh_l = str(name_zh or "").strip().lower()
+    return any(tok in en_l or tok in zh_l for tok in _EVERGREEN_PRIME_NAME_TOKENS)
+
+
+def should_convert_to_ducats(
+    ducats: int,
+    plat_price: Optional[float],
+    *,
+    is_vaulted: bool = False,
+    is_evergreen: bool = False,
+) -> bool:
+    """Return True when a Prime part is better converted to Ducats than sold individually on WM.
+
+    Aligned with real Warframe Prime Junk economics (15d=1p, 45d=3p, 100d=10p):
+      - Evergreen never-vaulted weapons (Bronco/Braton/Paris/Lex/Fang/Orthos/Burston/Akbronco)
+      - Unvaulted 15-ducat parts <= 3p (rarely sell individually on WM)
+      - Unvaulted 45-ducat parts <= 5p (rarely sell individually on WM)
+      - Any part with Ducats/Plat >= 10 (e.g. 100-ducat part <= 10p)
+    """
+    if is_evergreen:
+        return True
+    if ducats <= 0 or plat_price is None or plat_price <= 0:
+        return False
+    p = float(plat_price)
+    if (float(ducats) / p) >= 10.0:
+        return True
+    if not is_vaulted:
+        if ducats <= 15 and p <= 3.0:
+            return True
+        if ducats <= 45 and p <= 5.0:
+            return True
+    return False
+
+
 def get_prime_prices_path() -> Path:
     return get_data_dir() / DEFAULT_PRIME_PRICES_FILENAME
 
@@ -333,10 +404,19 @@ class RelicRewardMatch:
     is_best_plat: bool = False
     is_best_ducats: bool = False
     is_vaulted: bool = False
+    is_evergreen_junk: bool = False
     recommend_rank: int = 0  # 1=1st recommendation (Gold), 2=2nd recommendation (Silver), 0=Normal
     match_score: float = 0.0
     column_center_x_ratio: Optional[float] = None
     box_norm_rect: Optional[Tuple[float, float, float, float]] = None  # (x0_r, y0_r, x1_r, y1_r) in snip crop
+    item_slug: str = ""
+    item_category: str = "prime"  # "prime" | "relic" | "mod" | "arcane" | "other"
+    max_rank: Optional[int] = None
+    relic_subtype: str = ""  # "" | "intact" | "exceptional" | "flawless" | "radiant"
+    wm_live_price: Optional[float] = None  # Live WM ingame sell best price (R0 / intact / subtype)
+    wm_max_rank_price: Optional[float] = None  # Live WM ingame sell best price (Max Rank for Mods/Arcanes)
+    wm_order_count: int = 0
+    wm_price_status: str = ""  # "" | "loading" | "live" | "no_orders" | "rate_limited" | "error"
 
     def display_name(self, lang: str = "zh_CN") -> str:
         if self.is_forma:
@@ -900,7 +980,10 @@ class PrimePriceStore:
                     ducats=hit.ducats,
                     is_matched=True,
                     is_vaulted=bool(hit.vaulted),
+                    is_evergreen_junk=is_evergreen_prime_junk(hit.en_name, hit.zh_name, hit.slug),
                     match_score=1.0,
+                    item_slug=hit.slug,
+                    item_category="prime",
                 )
 
             # 2. Fast fuzzy + token-overlap match against normalized keys (handles OCR typos & mixed ZH/EN)
@@ -920,7 +1003,10 @@ class PrimePriceStore:
                         ducats=hit.ducats,
                         is_matched=True,
                         is_vaulted=bool(hit.vaulted),
+                        is_evergreen_junk=is_evergreen_prime_junk(hit.en_name, hit.zh_name, hit.slug),
                         match_score=score,
+                        item_slug=hit.slug,
+                        item_category="prime",
                     )
 
                 # 3. Substring / token-based fallback for mixed ZH/EN or partial OCR drops
@@ -942,7 +1028,10 @@ class PrimePriceStore:
                         ducats=best_item.ducats,
                         is_matched=True,
                         is_vaulted=bool(best_item.vaulted),
+                        is_evergreen_junk=is_evergreen_prime_junk(best_item.en_name, best_item.zh_name, best_item.slug),
                         match_score=round(best_ratio, 3),
+                        item_slug=best_item.slug,
+                        item_category="prime",
                     )
 
         return RelicRewardMatch(

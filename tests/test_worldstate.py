@@ -1166,6 +1166,7 @@ class TestWorldstateTabUI(unittest.TestCase):
             "zorba",
             "hunhow",
             "catulast",
+            "natahgasa",
         ):
             self.assertIn(required, vkeys)
         self.assertNotIn("kaya", vkeys)
@@ -1215,6 +1216,18 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertNotIn("铁离石头", by_id["nightcap_kuva"].cost_zh)
         self.assertIn("墨痕", by_id["zorba_kuva"].cost_zh)
         self.assertNotIn("墨髓", by_id["zorba_kuva"].cost_zh)
+        for nid in (
+            "natahgasa_omni_forma",
+            "natahgasa_archon_shard",
+            "natahgasa_riven_splicer",
+            "natahgasa_riven_cipher",
+            "natahgasa_archgun_arcane",
+            "natahgasa_mod_booster",
+            "natahgasa_vosfor",
+            "natahgasa_kuva",
+        ):
+            self.assertIn(nid, by_id)
+            self.assertIn("娜塔喀萨", by_id[nid].vendor_zh)
 
         # Verify WorldstateTaskCompletionStore persistence & automatic UTC expiry pruning
         from src.weekly_vendors import WorldstateTaskCompletionStore

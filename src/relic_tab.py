@@ -23,6 +23,7 @@ from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QApplication,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -37,6 +38,7 @@ from PyQt6.QtWidgets import (
 from src.data_updater import HotDataManager, format_last_updated_tooltip
 from src.icon_manager import IconManager
 from src.ocr_worker import QThreadRetainer
+from src.relic_prices import PRIME_PRICE_STORE, is_evergreen_prime_junk
 from src.relic_data import (
     RARITY_COLORS,
     RARITY_ZH,
@@ -143,6 +145,7 @@ class RelicTabWidget(QWidget):
     """Top-level Relic Explorer & Farm Ranker tab (`💎 遗物`)."""
 
     catalog_updated = pyqtSignal()
+    open_market_item_requested = pyqtSignal(str)
 
     def __init__(
         self,
@@ -164,6 +167,9 @@ class RelicTabWidget(QWidget):
         self._status_filter: str = "all"
         self._tier_filter: str = "all"
         self._wishlist_only: bool = False
+        self._sort_mode: str = "default"
+        self._ducanator_mode: bool = False
+        self._compact_toolbar: bool = False
         self._expanded_slugs: Set[str] = set()
         self._vaulted_expanded: bool = False
         self._display_limit: int = _PAGE_BATCH_SIZE
@@ -194,10 +200,10 @@ class RelicTabWidget(QWidget):
         root.setContentsMargins(6, 6, 6, 6)
         root.setSpacing(6)
 
-        # 1. Top Control Card (Fixed / Maximum vertical policy)
+        # 1. Top Control Card (Ignored horizontally so narrow 600px mode never locks width)
         self._top_card = QFrame(self)
         self._top_card.setObjectName("RelicTopCard")
-        self._top_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._top_card.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Maximum)
         top_lay = QVBoxLayout(self._top_card)
         top_lay.setContentsMargins(10, 8, 10, 8)
         top_lay.setSpacing(6)
@@ -218,6 +224,13 @@ class RelicTabWidget(QWidget):
         self._btn_wl_only.toggled.connect(self._on_toggle_wishlist_only)
         r1.addWidget(self._btn_wl_only)
 
+        self._btn_ducanator = QPushButton(self._top_card)
+        self._btn_ducanator.setObjectName("RelicToggleBtn")
+        self._btn_ducanator.setCheckable(True)
+        self._btn_ducanator.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_ducanator.toggled.connect(self._on_toggle_ducanator)
+        r1.addWidget(self._btn_ducanator)
+
         self._btn_refresh = QPushButton(self._top_card)
         self._btn_refresh.setObjectName("RelicSmallBtn")
         self._btn_refresh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -234,40 +247,61 @@ class RelicTabWidget(QWidget):
         self._hot_mgr.hot_update_finished.connect(self._on_hot_update_finished)
         self._hot_mgr.data_hot_reloaded.connect(self._on_data_hot_reloaded)
 
+        # Relic-only filter rows (auto-hidden when viewing Ducanator ranking)
+        self._relic_filters_wrap = QWidget(self._top_card)
+        self._relic_filters_wrap.setStyleSheet("background: transparent; border: none;")
+        rf_lay = QVBoxLayout(self._relic_filters_wrap)
+        rf_lay.setContentsMargins(0, 0, 0, 0)
+        rf_lay.setSpacing(6)
+
         # Status Filter Chips
         r_status = QHBoxLayout()
         r_status.setSpacing(4)
         self._status_btns: Dict[str, QPushButton] = {}
         for key in ("all", "active", "resurgence", "tau_legends", "railjack", "baro", "vaulted"):
-            btn = QPushButton(self._top_card)
+            btn = QPushButton(self._relic_filters_wrap)
             btn.setObjectName("RelicChipBtn")
             btn.setCheckable(True)
             btn.setChecked(key == "all")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _c=False, k=key: self._set_status_filter(k))
             r_status.addWidget(btn)
             self._status_btns[key] = btn
         r_status.addStretch(1)
-        top_lay.addLayout(r_status)
+        rf_lay.addLayout(r_status)
 
-        # Tier Filter Chips + Status Label
+        # Tier Filter Chips + Sort + Status Label
         r_tier = QHBoxLayout()
         r_tier.setSpacing(4)
         self._tier_btns: Dict[str, QPushButton] = {}
         for key in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Vanguard"):
-            btn = QPushButton(self._top_card)
+            btn = QPushButton(self._relic_filters_wrap)
             btn.setObjectName("RelicChipBtn")
             btn.setCheckable(True)
             btn.setChecked(key == "all")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _c=False, k=key: self._set_tier_filter(k))
             r_tier.addWidget(btn)
             self._tier_btns[key] = btn
         r_tier.addStretch(1)
-        self._lbl_status = QLabel("", self._top_card)
+        self._cmb_sort = QComboBox(self._relic_filters_wrap)
+        self._cmb_sort.setObjectName("RelicSortCombo")
+        self._cmb_sort.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._cmb_sort.addItem("", "default")
+        self._cmb_sort.addItem("", "ev_rad")
+        self._cmb_sort.addItem("", "ev_intact")
+        self._cmb_sort.addItem("", "ev_gain")
+        self._cmb_sort.addItem("", "ev_ducats")
+        self._cmb_sort.currentIndexChanged.connect(self._on_sort_changed)
+        r_tier.addWidget(self._cmb_sort)
+
+        self._lbl_status = QLabel("", self._relic_filters_wrap)
         self._lbl_status.setObjectName("RelicMeta")
         r_tier.addWidget(self._lbl_status)
-        top_lay.addLayout(r_tier)
+        rf_lay.addLayout(r_tier)
+        top_lay.addWidget(self._relic_filters_wrap)
 
         root.addWidget(self._top_card)
 
@@ -289,8 +323,18 @@ class RelicTabWidget(QWidget):
 
         self._retranslate_static()
 
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        w = self.width()
+        if w > 0:
+            want_compact = w < 680
+            if want_compact != self._compact_toolbar:
+                self._compact_toolbar = want_compact
+                self._retranslate_static()
+
     def _retranslate_static(self) -> None:
         lang = self._lang
+        compact = self._compact_toolbar
         self._inp_search.setPlaceholderText(
             _t(
                 lang,
@@ -298,7 +342,28 @@ class RelicTabWidget(QWidget):
                 "Search Relic (e.g. Axi K1) or Prime Warframe / Weapon / Part...",
             )
         )
-        self._btn_wl_only.setText(_t(lang, "★ 愿望单交集", "★ Wishlist Hits"))
+        self._btn_wl_only.setText("★" if compact else _t(lang, "★ 愿望单交集", "★ Wishlist Hits"))
+        self._btn_wl_only.setToolTip(_t(lang, "仅显示包含愿望单缺件的遗物", "Show only relics matching missing wishlist parts"))
+        self._btn_ducanator.setText("🪙" if compact else _t(lang, "🪙 杜卡德榜", "🪙 Ducanator"))
+        self._btn_ducanator.setToolTip(
+            _t(
+                lang,
+                "查看今日「每白金可换杜卡德」性价比 Top 40（杜卡德/白金 越高越适合换杜卡）",
+                "View Top 40 Ducats-per-Plat Prime parts (higher ratio = better for Ducats)",
+            )
+        )
+        sort_labels = [
+            _t(lang, "默认排序", "Default Sort"),
+            _t(lang, "光辉期望 EV↓", "Radiant EV↓"),
+            _t(lang, "完整期望 EV↓", "Intact EV↓"),
+            _t(lang, "精炼增值↓", "Refine Gain↓"),
+            _t(lang, "杜卡德期望↓", "Ducat EV↓"),
+        ]
+        self._cmb_sort.blockSignals(True)
+        for idx, txt in enumerate(sort_labels):
+            if idx < self._cmb_sort.count():
+                self._cmb_sort.setItemText(idx, txt)
+        self._cmb_sort.blockSignals(False)
         self._reset_hot_update_btn()
 
         status_labels = {
@@ -379,6 +444,20 @@ class RelicTabWidget(QWidget):
             }}
             QPushButton#RelicSmallBtn:hover {{
                 border-color: {accent}; background-color: {_rgba_str(accent, 0.20)};
+            }}
+            QComboBox#RelicSortCombo {{
+                background-color: {_rgba_str(border, 0.14)};
+                color: {text}; border: 1px solid {_rgba_str(border, 0.45)};
+                border-radius: 5px; padding: 2px 8px; font-size: {f11}px;
+            }}
+            QComboBox#RelicSortCombo:hover {{
+                border-color: {accent};
+            }}
+            QComboBox#RelicSortCombo QAbstractItemView {{
+                background-color: {bg}; color: {text};
+                border: 1px solid {border};
+                selection-background-color: {_rgba_str(accent, 0.25)};
+                selection-color: {text};
             }}
             QPushButton#RelicChipBtn {{
                 background-color: transparent; color: {sub_text};
@@ -733,11 +812,145 @@ class RelicTabWidget(QWidget):
         lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         return lbl
 
+    def _on_toggle_ducanator(self, checked: bool) -> None:
+        self._ducanator_mode = bool(checked)
+        self._relic_filters_wrap.setVisible(not self._ducanator_mode)
+        if self._ducanator_mode:
+            self._inp_search.setPlaceholderText(
+                _t(
+                    self._lang,
+                    "筛选杜卡德性价比榜 Prime 部件（中 / 英文）...",
+                    "Filter Ducanator Prime parts (CN / EN)...",
+                )
+            )
+        else:
+            self._retranslate_static()
+        self._display_limit = _PAGE_BATCH_SIZE
+        self.refresh_view(preserve_scroll=False)
+
+    def _on_sort_changed(self, _index: int) -> None:
+        self._sort_mode = str(self._cmb_sort.currentData() or "default")
+        self._display_limit = _PAGE_BATCH_SIZE
+        self.refresh_view(preserve_scroll=False)
+
+    def _render_ducanator_view(self, query: str) -> None:
+        """Render instant Top 40 Ducats-per-Platinum ranking from local `PRIME_PRICE_STORE`."""
+        lang = self._lang
+        q_low = (query or "").strip().lower()
+        rows: List[Tuple[float, Any]] = []
+        for it in list(PRIME_PRICE_STORE.items):
+            if it.ducats <= 0 or it.plat_price is None or it.plat_price <= 0:
+                continue
+            if q_low and (q_low not in (it.zh_name or "").lower() and q_low not in (it.en_name or "").lower()):
+                continue
+            ratio = float(it.ducats) / float(it.plat_price)
+            rows.append((ratio, it))
+        rows.sort(key=lambda pair: (-pair[0], -pair[1].ducats, pair[1].plat_price))
+        top_rows = rows[:40]
+
+        self._lbl_status.setText(
+            _t(
+                lang,
+                f"杜卡德性价比 Top {len(top_rows)}（共 {len(rows)} 件）",
+                f"Ducanator Top {len(top_rows)} / {len(rows)}",
+            )
+        )
+
+        ducat_pm = IconManager.instance().get_text_icon("ducats", size=16)
+        plat_pm = IconManager.instance().get_text_icon("platinum", size=16)
+
+        self._list_container.setUpdatesEnabled(False)
+        try:
+            self._rendered_cards.clear()
+            _clear_layout(self._list_lay)
+            if not top_rows:
+                empty = QLabel(
+                    _t(lang, "暂无匹配的 Prime 部件价格数据。", "No matching Prime part price data."),
+                    self._list_container,
+                )
+                empty.setObjectName("RelicMeta")
+                empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                empty.setContentsMargins(12, 32, 12, 32)
+                self._list_lay.addWidget(empty)
+                self._list_lay.addStretch(1)
+                return
+
+            for idx, (ratio, it) in enumerate(top_rows, start=1):
+                card = QFrame(self._list_container)
+                card.setObjectName("RelicCard")
+                rl = QHBoxLayout(card)
+                rl.setContentsMargins(10, 6, 10, 6)
+                rl.setSpacing(8)
+
+                rk = QLabel(f"#{idx}", card)
+                rk.setObjectName("RelicMeta")
+                rk.setFixedWidth(28)
+                rl.addWidget(rk)
+
+                disp = it.zh_name if lang in ("zh_CN", "zh_TW") else (it.en_name or it.zh_name)
+                nm = QLabel(disp, card)
+                nm.setObjectName("RelicTitle")
+                rl.addWidget(nm, stretch=1)
+
+                if is_evergreen_prime_junk(it.en_name, it.zh_name, it.slug):
+                    jk = self._make_badge(_t(lang, "常驻垃圾", "Evergreen Junk"), "#94A3B8", card)
+                    jk.setToolTip(
+                        _t(
+                            lang,
+                            "永不入库常驻武器，放心直接换杜卡德",
+                            "Never-vaulted evergreen weapon — safe to convert to Ducats",
+                        )
+                    )
+                    rl.addWidget(jk)
+
+                ratio_col = "#F59E0B" if ratio >= 10.0 else "#38BDF8"
+                ratio_lbl = self._make_badge(
+                    _t(lang, f"{ratio:.1f} 杜/白", f"{ratio:.1f} D/P"),
+                    ratio_col,
+                    card,
+                )
+                rl.addWidget(ratio_lbl)
+
+                d_lbl = QLabel(f"{it.ducats}", card)
+                d_lbl.setObjectName("RelicMeta")
+                rl.addWidget(d_lbl)
+                if not ducat_pm.isNull():
+                    di = QLabel(card)
+                    di.setPixmap(ducat_pm)
+                    di.setFixedSize(16, 16)
+                    rl.addWidget(di)
+
+                p_lbl = QLabel(f"{int(round(it.plat_price))}", card)
+                p_lbl.setObjectName("RelicMeta")
+                rl.addWidget(p_lbl)
+                if not plat_pm.isNull():
+                    pi = QLabel(card)
+                    pi.setPixmap(plat_pm)
+                    pi.setFixedSize(16, 16)
+                    rl.addWidget(pi)
+
+                btn_mkt = QPushButton(_t(lang, "查价", "Market"), card)
+                btn_mkt.setObjectName("RelicSmallBtn")
+                btn_mkt.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_mkt.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_mkt.clicked.connect(
+                    lambda _c=False, sl=it.slug: self.open_market_item_requested.emit(sl)
+                )
+                rl.addWidget(btn_mkt)
+
+                self._list_lay.addWidget(card)
+            self._list_lay.addStretch(1)
+        finally:
+            self._list_container.setUpdatesEnabled(True)
+
     def refresh_view(self, *, preserve_scroll: bool = True) -> None:
         self._rendered_once = True
         saved_scroll = self._scroll.verticalScrollBar().value() if hasattr(self, "_scroll") else 0
         lang = self._lang
         q = self._inp_search.text().strip()
+        if self._ducanator_mode:
+            self._render_ducanator_view(q)
+            return
         all_matches = self._repo.search_relics(
             q,
             status_filter=self._status_filter,
@@ -752,7 +965,15 @@ class RelicTabWidget(QWidget):
                 continue
             scored.append((r, wl_hits))
 
-        if self._wishlist_only:
+        if self._sort_mode == "ev_rad":
+            scored.sort(key=lambda pair: (-pair[0].ev_radiant_plat, pair[0].status_priority()))
+        elif self._sort_mode == "ev_intact":
+            scored.sort(key=lambda pair: (-pair[0].ev_intact_plat, pair[0].status_priority()))
+        elif self._sort_mode == "ev_gain":
+            scored.sort(key=lambda pair: (-pair[0].ev_gain_per_100_traces, -pair[0].ev_radiant_plat))
+        elif self._sort_mode == "ev_ducats":
+            scored.sort(key=lambda pair: (-pair[0].ev_radiant_ducats, -pair[0].ev_intact_ducats))
+        elif self._wishlist_only:
             scored.sort(key=lambda pair: (-len(pair[1]), pair[0].status_priority(), -pair[0].ev_radiant_plat))
 
         total_count = len(self._repo.list_relics())
@@ -975,8 +1196,22 @@ class RelicTabWidget(QWidget):
 
         h_lay.addStretch(1)
 
-        # EV compact summary (no redundant `p` suffix)
+        # EV compact summary + refinement recommendation badge (no redundant `p` suffix)
         if rec.ev_intact_plat > 0 or rec.ev_radiant_plat > 0:
+            if rec.ev_gain_per_100_traces >= 10.0:
+                ref_pill = self._make_badge(_t(lang, "✨ 建议光辉", "✨ Radiant"), "#F59E0B", hdr)
+                ref_pill.setToolTip(
+                    _t(
+                        lang,
+                        f"精炼至光辉每 100 虚空光体期望增值 +{rec.ev_gain_per_100_traces:.1f} 白金",
+                        f"Refining to Radiant adds +{rec.ev_gain_per_100_traces:.1f} Plat EV per 100 traces",
+                    )
+                )
+                h_lay.addWidget(ref_pill)
+            elif rec.ev_radiant_plat > 0 and rec.ev_gain_per_100_traces < 4.0:
+                ref_pill = self._make_badge(_t(lang, "完整即可", "Intact OK"), "#64748B", hdr)
+                h_lay.addWidget(ref_pill)
+
             gain_s = f"+{rec.ev_gain_per_100_traces:.1f}" if rec.ev_gain_per_100_traces >= 0 else f"{rec.ev_gain_per_100_traces:.1f}"
             ev_txt = _t(
                 lang,

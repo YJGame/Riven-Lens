@@ -116,6 +116,10 @@ class AudioCuePlayer:
             [(783.99, 75, 0.28), (987.77, 75, 0.30), (1318.51, 140, 0.34)],
             gap_ms=16,
         )
+        self._whisper_wav: bytes = _synthesize_wav_bytes(
+            [(880.0, 75, 0.28), (1175.0, 95, 0.30)],
+            gap_ms=55,
+        )
         self._default_rare_wav: bytes = _load_default_rare_wav()
         self._custom_rare_path: str = ""
         self._custom_rare_wav: Optional[bytes] = None
@@ -138,6 +142,10 @@ class AudioCuePlayer:
     @property
     def normal_wav_bytes(self) -> bytes:
         return self._normal_wav
+
+    @property
+    def whisper_wav_bytes(self) -> bytes:
+        return self._whisper_wav
 
     @property
     def active_rare_wav_bytes(self) -> bytes:
@@ -179,6 +187,13 @@ class AudioCuePlayer:
         if not self._enabled and not force:
             return False
         self._dispatch_play("wishlist", self._wishlist_wav)
+        return True
+
+    def play_whisper_cue(self, force: bool = False) -> bool:
+        """Play crisp double-beep cue (`880Hz 75ms -> 55ms -> 1175Hz 95ms`) for incoming whispers."""
+        if not self._enabled and not force:
+            return False
+        self._dispatch_play("whisper", self._whisper_wav)
         return True
 
     def play_rare_drop_cue(self, force: bool = False) -> bool:

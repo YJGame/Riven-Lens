@@ -2826,7 +2826,7 @@ class WorldstateTabWidget(QWidget):
                 row.addWidget(
                     _make_text_lbl(
                         label_text,
-                        allow_wrap=(not centered or len(label_text) > 20),
+                        allow_wrap=(len(label_text) > 22),
                         force_color=force_color,
                     )
                 )
@@ -2861,6 +2861,8 @@ class WorldstateTabWidget(QWidget):
                             "Tauforged Shard" if is_tau else "Shard",
                         )
                         return _make_icon_row(skey, raw, short_txt, force_color=scol, icon_px=max(22, self._fpx(22)))
+                # Generic / random-color Archon Shard (e.g. Natahgasa weekly shop)
+                return _make_icon_row("shard_crimson", raw, raw, icon_px=max(22, self._fpx(22)))
 
             # 3. 5 Arcane Adapters + 2 Exilus Adapters -> `[adapter_*.png]` + short clear slot name
             adapter_rules = (
@@ -2868,7 +2870,7 @@ class WorldstateTabWidget(QWidget):
                 (("次要武器赋能槽", "secondary arcane"), "adapter_secondary_arcane", _t(self._lang, "次要武器", "Secondary")),
                 (("近战武器赋能槽", "melee arcane"), "adapter_melee_arcane", _t(self._lang, "近战武器", "Melee")),
                 (("增幅器赋能槽", "amp arcane"), "adapter_amp_arcane", _t(self._lang, "增幅器", "Amp")),
-                (("空战武器赋能槽", "archgun arcane"), "adapter_archgun_arcane", _t(self._lang, "空战武器", "Archgun")),
+                (("空战武器赋能槽", "曲翼枪械赋能槽", "archgun arcane"), "adapter_archgun_arcane", _t(self._lang, "空战武器赋能槽连接器", "Archgun Arcane Adapter")),
                 (("武器特殊功能槽", "exilus weapon"), "adapter_exilus_weapon", _t(self._lang, "武器功能槽", "Weapon Exilus")),
                 (
                     ("战甲特殊功能器", "exilus adapter"),
@@ -3035,14 +3037,16 @@ class WorldstateTabWidget(QWidget):
                 prefix_icon_key, prefix_icon_tip = "catalyst", _t(self._lang, "奥罗金催化剂", "Orokin Catalyst")
             elif "金土豆" in raw or "反应堆" in raw or "reactor" in low:
                 prefix_icon_key, prefix_icon_tip = "reactor", _t(self._lang, "奥罗金反应堆", "Orokin Reactor")
-            elif "全能福马" in raw or "omni forma" in low:
+            elif "全能福马" in raw or "全能 forma" in low or "全能forma" in low or "omni forma" in low:
                 prefix_icon_key, prefix_icon_tip = "forma_omni", _t(self._lang, "全能福马", "Omni Forma")
-            elif "暗影福马" in raw or "umbra forma" in low:
+            elif "暗影福马" in raw or "暗影 forma" in low or "暗影forma" in low or "umbra forma" in low:
                 prefix_icon_key, prefix_icon_tip = "forma_umbra", _t(self._lang, "暗影福马", "Umbra Forma")
-            elif "架式福马" in raw or "stance forma" in low:
+            elif "架式福马" in raw or "架式 forma" in low or "架式forma" in low or "stance forma" in low:
                 prefix_icon_key, prefix_icon_tip = "forma_stance", _t(self._lang, "架式福马", "Stance Forma")
             elif "福马" in raw or "forma" in low:
                 prefix_icon_key, prefix_icon_tip = "forma", _t(self._lang, "福马", "Forma")
+            elif "沃斯弗" in raw or "vosfor" in low:
+                prefix_icon_key, prefix_icon_tip = "arcane_icon", _t(self._lang, "沃斯弗", "Vosfor")
             elif "阿耶" in raw or re.search(r"\baya\b", low):
                 prefix_icon_key, prefix_icon_tip = "aya", _t(self._lang, "阿耶精华", "Aya")
 
@@ -3724,9 +3728,9 @@ class WorldstateTabWidget(QWidget):
         def _build_fissure_filters() -> None:
             filt_card, filt_lay = self._make_card()
 
-            # Row 1: Mode pills + Tier selector + Reset button
+            # Row 1: Mode pills + compact Reset icon button (fits cleanly at 600px narrow width)
             mode_row = QHBoxLayout()
-            mode_row.setSpacing(6)
+            mode_row.setSpacing(5)
             modes = (
                 ("all", _t(lang, "全部", "All")),
                 ("normal", _t(lang, "普通星图", "Normal")),
@@ -3739,12 +3743,37 @@ class WorldstateTabWidget(QWidget):
                 b.setObjectName("WsFilterPill")
                 b.setCheckable(True)
                 b.setChecked(self._fissure_mode == mkey)
+                b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 b.setCursor(Qt.CursorShape.PointingHandCursor)
                 b.clicked.connect(lambda _c=False, k=mkey: self._set_fissure_mode(k))
                 mode_row.addWidget(b)
 
+            mode_row.addStretch(1)
+            btn_reset = QPushButton("↺")
+            btn_reset.setObjectName("SecondaryBtn")
+            btn_reset.setFixedWidth(30)
+            btn_reset.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_reset.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_reset.setToolTip(_t(lang, "重置全部裂缝筛选条件", "Reset all fissure filters"))
+            btn_reset.clicked.connect(self._reset_fissure_filters)
+            mode_row.addWidget(btn_reset)
+            filt_lay.addLayout(mode_row)
+
+            # Row 2: Live keyword search + Tier selector side-by-side (zero overflow at 600px)
+            search_tier_row = QHBoxLayout()
+            search_tier_row.setSpacing(6)
+            inp_search = QLineEdit(self._fissure_search)
+            inp_search.setClearButtonEnabled(True)
+            inp_search.setMinimumWidth(80)
+            inp_search.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            inp_search.setPlaceholderText(
+                _t(lang, "🔍 搜索节点 / 星系 / 任务 / 派系（如 捕获、虚空）…", "🔍 Search node, planet, mission...")
+            )
+            inp_search.textEdited.connect(self._on_fissure_search_edited)
+            search_tier_row.addWidget(inp_search, stretch=1)
+
             cmb_tier = QComboBox()
-            cmb_tier.setMinimumWidth(105)
+            cmb_tier.setMinimumWidth(92)
             tier_opts = (
                 ("all", _t(lang, "全部纪元", "All Tiers")),
                 ("Lith", localize_tier("Lith", lang)),
@@ -3762,21 +3791,8 @@ class WorldstateTabWidget(QWidget):
             cmb_tier.currentIndexChanged.connect(
                 lambda _i=0, c=cmb_tier: self._set_fissure_tier(str(c.currentData() or "all"))
             )
-            mode_row.addWidget(cmb_tier)
-
-            btn_reset = QPushButton(_t(lang, "↺ 重置", "↺ Reset"))
-            btn_reset.setObjectName("SecondaryBtn")
-            btn_reset.clicked.connect(self._reset_fissure_filters)
-            mode_row.addWidget(btn_reset)
-            filt_lay.addLayout(mode_row)
-
-            # Row 2: Live keyword search (no fast-run checkbox!)
-            inp_search = QLineEdit(self._fissure_search)
-            inp_search.setPlaceholderText(
-                _t(lang, "🔍 搜索节点 / 星系 / 任务 / 派系（如 捕获、虚空、低语者）…", "🔍 Search node, planet, mission, faction...")
-            )
-            inp_search.textEdited.connect(self._on_fissure_search_edited)
-            filt_lay.addWidget(inp_search)
+            search_tier_row.addWidget(cmb_tier)
+            filt_lay.addLayout(search_tier_row)
 
             avail_missions: List[str] = list(self._COMMON_FISSURE_MISSIONS)
             seen_canon = {self._canonical_fissure_mission(m) for m in avail_missions}
@@ -3816,8 +3832,9 @@ class WorldstateTabWidget(QWidget):
 
             if not m_collapsed:
                 selected_canon = {self._canonical_fissure_mission(m) for m in self._fissure_missions}
+                m_cols = 3 if (0 < self.width() < 640) else 4
                 m_grid = QGridLayout()
-                m_grid.setHorizontalSpacing(8)
+                m_grid.setHorizontalSpacing(6)
                 m_grid.setVerticalSpacing(4)
                 for idx, ms in enumerate(avail_missions):
                     cb = QCheckBox(localize_mission_type(ms, lang))
@@ -3825,7 +3842,7 @@ class WorldstateTabWidget(QWidget):
                     cb.setChecked(self._canonical_fissure_mission(ms) in selected_canon)
                     cb.setCursor(Qt.CursorShape.PointingHandCursor)
                     cb.toggled.connect(lambda checked, m=ms: self._toggle_fissure_mission(m, checked))
-                    m_grid.addWidget(cb, idx // 4, idx % 4)
+                    m_grid.addWidget(cb, idx // m_cols, idx % m_cols)
                 filt_lay.addLayout(m_grid)
 
             self._body_lay.addWidget(filt_card)

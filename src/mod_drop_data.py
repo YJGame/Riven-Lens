@@ -1284,6 +1284,26 @@ _EXCLUDED_MOD_UID_TOKENS: Tuple[str, ...] = (
 )
 
 
+_EXCLUDED_MOD_NAMES_LOWER: Set[str] = {
+    "arbiters of hexis augment mod",
+    "cephalon suda augment mod",
+    "new loka augment mod",
+    "red veil augment mod",
+    "steel meridian augment mod",
+    "the perrin sequence augment mod",
+    "grendel chassis locator",
+    "grendel neuroptics locator",
+    "grendel systems locator",
+    "sampleantiqueupgrade",
+    "unfused artifact",
+    "equilibrium (steam pinnacle pack)",
+}
+
+
+def _is_excluded_mod_name(name_en: str) -> bool:
+    return (name_en or "").strip().lower() in _EXCLUDED_MOD_NAMES_LOWER
+
+
 def _is_excluded_mod_type(mod_type: str, category: str = "") -> bool:
     """Return True if `mod_type` or `category` denotes a non-Mod upgrade (Focus Way, Arcane, Intrinsic, etc.)."""
     for raw in (mod_type, category):
@@ -1567,6 +1587,104 @@ _TAU_CURATED_MOD_DROPS: Dict[str, List[Tuple[str, str, Optional[float]]]] = {
     ],
 }
 
+# Curated Wiki-verified fallback sources for Mods whose upstream drop tables are empty
+# (Lua Drift trials, Thermia Amalgam milestones, Companion precept/conservation mods,
+# Nightwave exclusive weapon augments, Railjack battle mods, Syndicate/Quest mods).
+# Format: name_en.lower() -> (group, loc_zh, loc_en, chance)
+_CURATED_MOD_FALLBACKS: Dict[str, Tuple[str, str, str, Optional[float]]] = {
+    "oull": ("special", "击败赤毒玄骸 / 帕尔沃斯的姐妹（25% 概率掉落）", "Kuva Lich / Sister of Parvos Vanquish (25%)", 25.0),
+    "split flights": ("shop", "虚空商人 Baro Ki'Teer 周期轮换售卖", "Baro Ki'Teer (Void Trader Rotation)", 100.0),
+    "amanata pressure": ("shop", "地球希图斯 · 祭坛防御 (Koumei) 商店兑换", "Earth · Cetus · Shrine Defense (Koumei Vendor)", 100.0),
+    "higasa serration": ("shop", "地球希图斯 · 祭坛防御 (Koumei) 商店兑换", "Earth · Cetus · Shrine Defense (Koumei Vendor)", 100.0),
+    "mountain's edge": ("special", "双衍王境 · 制作「日&月」自动附赠 / 言录使", "Duviri · Sun & Moon Craft / Acrithis", 100.0),
+    "repair kit": ("special", "木星 · 毒气城隐藏实验室 / 合体体掉落", "Jupiter · Gas City Secret Labs / Amalgams", None),
+    "necramech stamina": ("shop", "火卫二 · 殁世械灵声望商店（10,000 声望）", "Deimos · Necraloid Syndicate (10,000 Standing)", 100.0),
+    "magnetic might": ("special", "1999 · 霍瓦尼亚赏金 / 1999 敌方单位掉落", "1999 · Höllvania Bounties / Enemies", None),
+    "energizing shot": ("shop", "仲裁商店（中继站均衡仲裁者 · 生息精华兑换）", "Arbitrations Honors (Vitus Essence)", 100.0),
+}
+for _m in ("agility drift", "coaction drift", "cunning drift", "endurance drift", "power drift", "speed drift", "stealth drift"):
+    _CURATED_MOD_FALLBACKS[_m] = ("special", "月球 · 晋升大厅挑战密室（100% 必掉）", "Lua · Halls of Ascension Challenge Room (100%)", 100.0)
+for _m in ("amalgam barrel diffusion", "amalgam organ shatter", "amalgam serration", "amalgam shotgun barrage"):
+    _CURATED_MOD_FALLBACKS[_m] = ("special", "金星奥布山谷 · 热美亚裂缝活动（25/50/75/100 积分奖励）", "Orb Vallis · Thermia Fractures Event Milestone", 100.0)
+for _m in ("madurai transmute core", "naramon transmute core", "vazarin transmute core"):
+    _CURATED_MOD_FALLBACKS[_m] = ("shop", "中枢西玛里斯声望商店（5,000 声望）", "Cephalon Simaris Offerings (5,000 Standing)", 100.0)
+for _m in (
+    "assassin posture", "balanced posture", "elusive posture", "frenzied posture", "persistent posture", "protector posture",
+    "brute conditioning", "disabling conditioning", "precision conditioning",
+    "burning claws", "chilling claws", "sepsis claws", "shocking claws",
+    "loyal retriever", "prosperous retriever", "resourceful retriever",
+    "cull the weak", "magnetic strike", "immunity resistance",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("shop", "开放世界保育商人（希图斯驯兽师 / 福尔图纳商人 / 火卫二儿子）标签兑换", "Conservation Vendors (Master Teasonai / The Business / Son)", 100.0)
+for _m in (
+    "aerial prospectus", "focused prospectus", "synergized prospectus",
+    "diversified denial", "evasive denial", "reflex denial",
+    "equilibrium audit", "null audit", "repo audit",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("special", "击败帕尔沃斯的姐妹获得机械狗时随组件自动附赠", "Sister of Parvos Hound Acquisition (Included Precept)", 100.0)
+for _m in (
+    "anti-grav grenade", "blast shield", "hard engage", "security override",
+    "shockwave actuators", "stasis field", "tractor beam", "whiplash mine",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("shop", "金星福尔图纳 · Legs 组装对应型号恐鸟自动附赠", "Fortuna · Legs MOA Assembly (Included Precept)", 100.0)
+for _m in (
+    "acidic spittle", "anabolic pollination", "crescent charge", "crescent devolution",
+    "endoparasitic vector", "iatric mycelium", "infectious bite", "panzer devolution",
+    "paralytic spores", "sly devolution", "survival instinct", "viral quills",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("shop", "火卫二 · 儿子复活对应狐帕菲拉 / 扑猎达赛自动附赠", "Deimos · Son Vulpaphyla / Predasite Revivification", 100.0)
+for _m in (
+    "arc coil", "auto omni", "calculated shot", "cordon", "electro pulse", "investigator",
+    "molecular conversion", "scan aquatic lifeforms", "scan matter", "targeting receptor", "vacuum",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("special", "制造 / 领取对应守护时自动附赠", "Sentinel Blueprint Craft (Included Precept)", 100.0)
+for _m in (
+    "bell ringer", "bloodthirst", "draining bite", "helminth ferocity",
+    "neutralize", "proboscis", "retrieve", "trample", "transfusion",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("special", "孵化对应品种库狛 / 库娃 / 海尔敏斯冲锋者自动附赠", "Companion Incubation (Kubrow / Kavat / Helminth Charger)", 100.0)
+for _m in (
+    "biotic rounds", "burning hate", "bursting mass", "clip delegation", "combat reload",
+    "critical mutation", "critical precision", "deadly maneuvers", "dizzying rounds",
+    "dreadful killshot", "efficient beams", "eximus advantage", "exposing harpoon",
+    "leaded gas", "metamorphic magazine", "meticulous aim", "napalm grenades",
+    "necrophagic vigor", "overpressured rounds", "pain points", "photon overcharge",
+    "range advantage", "sentient barrage", "sentient surge", "spontaneous singularity",
+    "unseen dread", "vile discharge", "volatile variant", "wild frenzy", "dreamer's bond",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("shop", "午夜电波 · 等级奖励 / 贡品商店轮换兑换", "Nightwave Rewards / Cred Offerings Rotation", 100.0)
+for _m in (
+    "blackout pulse", "countermeasures", "munitions vortex", "particle ram",
+    "phoenix blaze", "seeker volley", "shatter burst", "tether", "void hole",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("mission", "九重天比邻星任务 / 敌方战机与精英舰艇掉落", "Railjack Proxima Missions / Enemy Fighters", None)
+for _m in (
+    "afterburner", "cold snap", "energy field", "blazing glory", "brood's oversurge",
+    "cold front", "gaseous quake", "gastroparesis", "infernum", "redline barrage",
+    "undying rampage", "augmented sonar",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("shop", "六大集团声望商店（25,000 声望兑换）", "Syndicate Offerings (25,000 Standing)", 100.0)
+for _m in (
+    "mark of the beast", "combo fury", "combo killer", "counterbalance",
+    "precision strike", "sentient incision", "truth's flame", "velox conclusion",
+    "prototype shock coils", "air martial", "fizzbang flourish", "harrowed hook",
+    "kinbound gunslinger", "kinbound hornet strike", "mentor's legacy",
+    "resilient focus", "soaring truth",
+):
+    _CURATED_MOD_FALLBACKS[_m] = ("special", "特殊活动 / 集团或任务奖励获取（可点击直达 Wiki 查看）", "Special Event / Syndicate / Mission Reward (see Wiki)", None)
+
+
+def _apply_curated_mod_fallback(rec: ModRecord) -> bool:
+    """Idempotently fill Wiki-verified fallback source for Mods with zero upstream drops."""
+    if rec.sources:
+        return False
+    entry = _CURATED_MOD_FALLBACKS.get((rec.name_en or "").strip().lower())
+    if not entry:
+        return False
+    grp, loc_zh, loc_en, ch_val = entry
+    rec.sources.append(ModDropSource(group=grp, location_en=loc_en, location_zh=loc_zh, chance=ch_val))
+    return True
+
 
 def _inject_known_fixed_shops(name_en: str, nk: str, baro_keys: Set[str], sources: List[ModDropSource], seen_locs: Set[str]) -> bool:
     """Attach known fixed vendor sources (Baro, Arbitration Honors, Nightwave Cred Offerings) & curated Tau nodes."""
@@ -1822,6 +1940,9 @@ def build_mod_catalog_from_sources(
             rec.sources = [s for g in MOD_GROUP_ORDER for s in grouped[g]]
             records.append(rec)
 
+    records = [r for r in records if not _is_excluded_mod_name(r.name_en)]
+    for r in records:
+        _apply_curated_mod_fallback(r)
     records.sort(key=lambda r: r.name_en.lower())
     return records
 
@@ -1970,7 +2091,7 @@ class ModDropRepository:
                     for x in (raw.get("mods") or [])
                     if isinstance(x, dict)
                     for r in (ModRecord.from_dict(x),)
-                    if not _is_excluded_mod_type(r.mod_type)
+                    if not _is_excluded_mod_type(r.mod_type) and not _is_excluded_mod_name(r.name_en)
                 ]
                 if not recs:
                     return False
@@ -2007,6 +2128,7 @@ class ModDropRepository:
                         if added_tau:
                             grouped = r.grouped_sources(baro_live=False)
                             r.sources = [s for g in MOD_GROUP_ORDER for s in grouped[g]]
+                    _apply_curated_mod_fallback(r)
                     r.sources = _dedup_mod_sources(r.sources)
                 if schema_ver < MOD_DROPS_CACHE_SCHEMA_VERSION:
                     recs = self._enrich_records_with_local_fixed_shops_and_wm(recs)
