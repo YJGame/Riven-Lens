@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 
-from src.io_utils import atomic_write_json, http_get_json
+from src.io_utils import atomic_write_json, build_github_cdn_urls, http_get_json, http_get_json_from_mirrors
 from src.public_export_client import clear_public_export_session_cache
 
 
@@ -809,7 +809,10 @@ def sync_all_data(force: bool = False, max_age_days: int = DEFAULT_MAX_AGE_DAYS)
     # 2. Fetch WFCD/warframe-items JSON for authoritative live `omegaAttenuation` & all variants
     wfcd_items: List[Dict[str, Any]] = []
     for fname in WFCD_WEAPON_FILES:
-        arr = _fetch_json(f"{WFCD_RAW_BASE}/{fname}")
+        arr = http_get_json_from_mirrors(
+            build_github_cdn_urls("WFCD/warframe-items", "master", f"data/json/{fname}"),
+            timeout=HTTP_TIMEOUT_SEC,
+        )
         if isinstance(arr, list):
             wfcd_items.extend(arr)
 
@@ -1084,7 +1087,7 @@ def start_background_sync_if_needed(
 # Hot-Plug Data Versioning, WM Dict Updater & Global Hot-Reload Manager
 # ---------------------------------------------------------------------------
 
-HOT_UPDATE_ALL_MODULES: Tuple[str, ...] = ("mods", "gear", "relics", "market")
+HOT_UPDATE_ALL_MODULES: Tuple[str, ...] = ("mods", "gear", "relics", "market", "builds")
 _VERSIONS_LOCK = threading.Lock()
 
 
@@ -1409,6 +1412,12 @@ class HotDataManager(_QtObject):  # type: ignore[misc]
                             prime_synced = True
                         recs = RelicRepository.instance().refresh_from_network()
                         res = {"relic_count": len(recs)}
+                    elif mod == "builds":
+                        from src.build_updater import BuildCatalogRepository
+
+                        res = BuildCatalogRepository.instance().refresh_from_network(
+                            versions_path=v_path,
+                        )
                     elif mod == "riven":
                         res = safe_sync(force=force)
                         if res.get("status") == "failed":

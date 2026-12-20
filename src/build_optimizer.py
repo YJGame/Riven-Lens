@@ -490,6 +490,17 @@ class BuildOptimizationResult:
     active_archetype_en: str = ""
     valence_element: Optional[str] = None
     valence_bonus: float = 0.0
+    build_tier: str = "sp_ready"  # "starter" | "sp_ready"
+    weapon_profile: str = ""      # "crit" | "status" | "rapid_fire" | "aoe" | "melee_light" | "melee_heavy"
+    use_riven: bool = True
+    forma_range: str = ""
+    riven_replace_mod_id: str = ""
+    riven_replace_hint_zh: str = ""
+    riven_replace_hint_en: str = ""
+    substitute_notes_zh: List[str] = field(default_factory=list)
+    substitute_notes_en: List[str] = field(default_factory=list)
+    wfsim_verified: bool = False
+    patch_outdated: bool = False
 
     @property
     def mod_ids(self) -> List[str]:

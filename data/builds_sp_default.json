@@ -1,0 +1,271 @@
+{
+  "schema_version": 1,
+  "game_patch": "38.5",
+  "updated_at": "2026-12-20T00:00:00+00:00",
+  "source": "builtin_default",
+  "substitutes": {
+    "galvanized_chamber": ["split_chamber", "vigilante_armaments"],
+    "galvanized_aptitude": ["serration", "rifle_aptitude"],
+    "galvanized_scope": ["point_strike"],
+    "critical_delay": ["point_strike"],
+    "primed_cryo_rounds": ["cryo_rounds", "rime_rounds"],
+    "primed_shred": ["shred", "speed_trigger"],
+    "amalgam_serration": ["serration"],
+    "galvanized_hell": ["hells_chamber", "vigilante_armaments"],
+    "galvanized_savvy": ["point_blank", "shotgun_savvy"],
+    "critical_deceleration": ["blunderbuss"],
+    "primed_point_blank": ["point_blank"],
+    "primed_ravage": ["ravage"],
+    "primed_chilling_grasp": ["chilling_grasp", "frigid_blast"],
+    "primed_charged_shell": ["charged_shell", "shell_shock"],
+    "galvanized_diffusion": ["barrel_diffusion", "lethal_torrent"],
+    "galvanized_shot": ["hornet_strike", "sure_shot"],
+    "creeping_bullseye": ["pistol_gambit"],
+    "primed_pistol_gambit": ["pistol_gambit"],
+    "primed_target_cracker": ["target_cracker"],
+    "primed_heated_charge": ["heated_charge", "scorch"],
+    "primed_convulsion": ["convulsion", "jolt"],
+    "condition_overload": ["pressure_point"],
+    "primed_pressure_point": ["pressure_point"],
+    "blood_rush": ["true_steel", "sacrificial_steel"],
+    "galvanized_steel": ["true_steel", "organ_shatter"],
+    "weeping_wounds": ["melee_prowess"],
+    "primed_fury": ["fury", "quickening"],
+    "berserker_fury": ["quickening", "fury"],
+    "primed_reach": ["reach"],
+    "primed_fever_strike": ["fever_strike", "virulent_scourge"],
+    "amalgam_organ_shatter": ["organ_shatter"]
+  },
+  "weapons": {
+    "Ignis Wraith": {
+      "zh_name": "伊格尼斯 亡魂",
+      "weapon_class": "rifle",
+      "profile": "aoe",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["serration", "split_chamber", "point_strike", "vital_sense", "malignant_force", "rime_rounds", "hellfire", "speed_trigger"],
+          "arcane": null,
+          "riven_replace_slot": "speed_trigger",
+          "notes_zh": "0-1 Forma 开荒清图配置，病毒+火焰覆盖常规星图与低阶钢铁。",
+          "notes_en": "0-1 Forma starter Viral+Heat AoE clear setup for Star Chart & early SP."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["galvanized_chamber", "galvanized_aptitude", "critical_delay", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "vile_acceleration"],
+          "arcane": "primary_merciless",
+          "riven_replace_slot": "vile_acceleration",
+          "notes_zh": "1-3 Forma 正常钢铁之路基准；主要·无情可用 0-3 级过渡，有紫卡时优先替换卑劣加速。",
+          "notes_en": "1-3 Forma normal Steel Path baseline; Primary Merciless optional R0-R3."
+        }
+      }
+    },
+    "Nataruk": {
+      "zh_name": "太始弓",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["serration", "split_chamber", "point_strike", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "speed_trigger"],
+          "arcane": null,
+          "riven_replace_slot": "serration",
+          "notes_zh": "主线赠送 0-1 Forma 暴击切割流，自带极性即可轻松通关常规星图。",
+          "notes_en": "Quest bow 0-1 Forma crit+slash starter build."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["galvanized_chamber", "galvanized_aptitude", "critical_delay", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "vile_acceleration"],
+          "arcane": "primary_merciless",
+          "riven_replace_slot": "vile_acceleration",
+          "notes_zh": "正常钢铁之路低成本 1-3 Forma 完美蓄力暴击切割配置。",
+          "notes_en": "1-3 Forma normal Steel Path crit+slash setup."
+        }
+      }
+    },
+    "Torid": {
+      "zh_name": "托里德",
+      "weapon_class": "rifle",
+      "profile": "aoe",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["serration", "split_chamber", "point_strike", "vital_sense", "malignant_force", "rime_rounds", "hellfire", "speed_trigger"],
+          "arcane": null,
+          "riven_replace_slot": "serration",
+          "notes_zh": "开荒过渡链式射线配置，0-1 Forma 即可成型。",
+          "notes_en": "0-1 Forma starter beam build."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["galvanized_chamber", "critical_delay", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "hellfire", "vile_acceleration"],
+          "arcane": "primary_merciless",
+          "riven_replace_slot": "hellfire",
+          "notes_zh": "正常钢铁之路 1-3 Forma 病毒火/切配置；有紫卡时优先替换地狱火或卑劣加速。",
+          "notes_en": "1-3 Forma normal SP Viral+Heat/Slash baseline."
+        }
+      }
+    },
+    "Soma Prime": {
+      "zh_name": "月神 Prime",
+      "weapon_class": "rifle",
+      "profile": "rapid_fire",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["serration", "split_chamber", "point_strike", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "hellfire"],
+          "arcane": null,
+          "riven_replace_slot": "hellfire",
+          "notes_zh": "高射速步枪开荒配置，无需叠多余射速卡。",
+          "notes_en": "Rapid-fire starter build focusing on crit & viral."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["galvanized_chamber", "galvanized_aptitude", "critical_delay", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "hellfire"],
+          "arcane": "primary_merciless",
+          "riven_replace_slot": "hellfire",
+          "notes_zh": "正常钢铁之路高射速暴击切割基准，避开射速稀释。",
+          "notes_en": "Normal SP rapid-fire crit+slash baseline avoiding fire-rate dilution."
+        }
+      }
+    },
+    "Cedo": {
+      "zh_name": "塞多",
+      "weapon_class": "shotgun",
+      "profile": "status",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["point_blank", "hells_chamber", "blunderbuss", "ravage", "toxic_barrage", "frigid_blast", "scattering_inferno", "shotgun_barrage"],
+          "arcane": null,
+          "riven_replace_slot": "shotgun_barrage",
+          "notes_zh": "次要飞盘挂异常 + 主射吃内置异常增伤，0-1 Forma 极高性价比。",
+          "notes_en": "0-1 Forma starter status primer + direct-damage shotgun."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["galvanized_hell", "galvanized_savvy", "critical_deceleration", "ravage", "toxic_barrage", "chilling_reload", "blaze", "shotgun_barrage"],
+          "arcane": "primary_merciless",
+          "riven_replace_slot": "blaze",
+          "notes_zh": "正常钢铁之路 1-3 Forma 异常暴击混伤配置。",
+          "notes_en": "1-3 Forma normal SP hybrid status/crit Cedo baseline."
+        }
+      }
+    },
+    "Hek": {
+      "zh_name": "海克",
+      "weapon_class": "shotgun",
+      "profile": "crit",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["point_blank", "hells_chamber", "blunderbuss", "ravage", "toxic_barrage", "chilling_reload", "incendiary_coat", "vigilante_armaments"],
+          "arcane": null,
+          "riven_replace_slot": "vigilante_armaments",
+          "notes_zh": "新手星图开荒经典霰弹，0-1 Forma 即可秒杀星图 Boss。",
+          "notes_en": "Classic 0-1 Forma starter shotgun."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["galvanized_hell", "galvanized_savvy", "critical_deceleration", "ravage", "toxic_barrage", "chilling_reload", "blaze", "shotgun_barrage"],
+          "arcane": "primary_merciless",
+          "riven_replace_slot": "blaze",
+          "notes_zh": "正常钢铁之路 1-3 Forma 过渡配置。",
+          "notes_en": "1-3 Forma normal SP transition build."
+        }
+      }
+    },
+    "Laetum": {
+      "zh_name": "奏凯",
+      "weapon_class": "pistol",
+      "profile": "rapid_fire",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["hornet_strike", "barrel_diffusion", "lethal_torrent", "pistol_pestilence", "frostbite", "heated_charge", "gunslinger", "augur_pact"],
+          "arcane": null,
+          "riven_replace_slot": "augur_pact",
+          "notes_zh": "扎里曼灵化非暴击路线，0-1 Forma 即可横扫星图与低阶钢铁。",
+          "notes_en": "0-1 Forma non-crit Incarnon starter setup."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["galvanized_diffusion", "galvanized_shot", "lethal_torrent", "pistol_pestilence", "frostbite", "heated_charge", "anemic_agility", "pistol_elementalist"],
+          "arcane": "cascadia_flare",
+          "riven_replace_slot": "anemic_agility",
+          "notes_zh": "正常钢铁之路 1-3 Forma 病毒火非暴击配置，卡斯卡迪亚·耀斑低成本高收益。",
+          "notes_en": "1-3 Forma normal SP non-crit Viral+Heat build with Cascadia Flare."
+        }
+      }
+    },
+    "Kuva Nukor": {
+      "zh_name": "赤毒 努寇微波枪",
+      "weapon_class": "pistol",
+      "profile": "status",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["hornet_strike", "barrel_diffusion", "lethal_torrent", "target_cracker", "pistol_pestilence", "frostbite", "scorch", "sure_shot"],
+          "arcane": null,
+          "riven_replace_slot": "sure_shot",
+          "notes_zh": "开荒链式上异常+直伤兼顾配置，0-1 Forma 起步。",
+          "notes_en": "0-1 Forma chaining status/primer starter build."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["galvanized_diffusion", "galvanized_shot", "lethal_torrent", "target_cracker", "pistol_pestilence", "frostbite", "scorch", "pistol_elementalist"],
+          "arcane": "cascadia_flare",
+          "riven_replace_slot": "pistol_elementalist",
+          "notes_zh": "正常钢铁之路 1-3 Forma 异常融甲与卡斯卡迪亚·耀斑基准。",
+          "notes_en": "1-3 Forma normal SP status melt build."
+        }
+      }
+    },
+    "Xoris": {
+      "zh_name": "驱魔之刃",
+      "weapon_class": "melee",
+      "profile": "melee_heavy",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["pressure_point", "true_steel", "organ_shatter", "killing_blow", "corrupt_charge", "shocking_touch", "voltaic_strike", "fury"],
+          "arcane": null,
+          "riven_replace_slot": "fury",
+          "notes_zh": "主线赠送战刃 0-1 Forma 投掷重击引爆流，零门槛清场。",
+          "notes_en": "Quest Glaive 0-1 Forma heavy throw detonation build."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["pressure_point", "sacrificial_steel", "amalgam_organ_shatter", "killing_blow", "corrupt_charge", "shocking_touch", "voltaic_strike", "galvanized_elementalist"],
+          "arcane": "melee_influence",
+          "riven_replace_slot": "voltaic_strike",
+          "notes_zh": "正常钢铁之路 1-3 Forma 重击电击清图基准（近战·侵染可用低阶过渡）。",
+          "notes_en": "1-3 Forma normal SP heavy electric detonation build."
+        }
+      }
+    },
+    "Broken War": {
+      "zh_name": "破碎战争之剑",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "starter": {
+          "forma_range": "0-1",
+          "mods": ["pressure_point", "true_steel", "organ_shatter", "fury", "reach", "virulent_scourge", "vicious_frost", "volcanic_edge"],
+          "arcane": null,
+          "riven_replace_slot": "volcanic_edge",
+          "notes_zh": "主线自带催化剂 0-1 Forma 平砍轻击过渡配置。",
+          "notes_en": "Quest sword 0-1 Forma light-attack starter build."
+        },
+        "sp_ready": {
+          "forma_range": "1-3",
+          "mods": ["condition_overload", "blood_rush", "weeping_wounds", "organ_shatter", "quickening", "reach", "virulent_scourge", "vicious_frost"],
+          "arcane": "melee_exposure",
+          "riven_replace_slot": "reach",
+          "notes_zh": "正常钢铁之路 1-3 Forma 经典连击平砍配置（近战·暴露低成本可选）。",
+          "notes_en": "1-3 Forma normal SP combo light-attack build."
+        }
+      }
+    }
+  }
+}

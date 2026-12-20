@@ -54,9 +54,12 @@ EXPORT_ENEMIES_URL = f"{BROWSE_WF_EXPORT_BASE}/ExportEnemies.json"
 EXPORT_DICT_EN_URL = f"{BROWSE_WF_EXPORT_BASE}/dict.en.json"
 EXPORT_DICT_ZH_URL = f"{BROWSE_WF_EXPORT_BASE}/dict.zh.json"
 
+WFCD_FASTLY_BASE = "https://fastly.jsdelivr.net/gh/WFCD/warframe-items@master/data/json"
 WFCD_CDN_BASE = "https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/json"
 WFCD_RAW_BASE = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json"
 
+DROP_DATA_FASTLY_BASE = "https://fastly.jsdelivr.net/gh/WFCD/warframe-drop-data@gh-pages/data"
+DROP_DATA_CDN_BASE = "https://cdn.jsdelivr.net/gh/WFCD/warframe-drop-data@gh-pages/data"
 DROP_DATA_PRIMARY_BASE = "https://drops.warframestat.us/data"
 DROP_DATA_FALLBACK_BASE = "https://raw.githubusercontent.com/WFCD/warframe-drop-data/gh-pages/data"
 
@@ -2185,7 +2188,7 @@ class GearDropRepository:
 
         def _fetch_wfcd_list(filename: str) -> List[Dict[str, Any]]:
             nonlocal last_exc
-            for base in (WFCD_CDN_BASE, WFCD_RAW_BASE):
+            for base in (WFCD_FASTLY_BASE, WFCD_CDN_BASE, WFCD_RAW_BASE):
                 try:
                     res = get_fn(f"{base}/{filename}", timeout)
                     if isinstance(res, list) and res:
@@ -2203,7 +2206,7 @@ class GearDropRepository:
             raise RuntimeError(f"Failed to fetch Gear catalog from WFCD: {last_exc}")
 
         def _fetch_drop_data(filename: str) -> Optional[Any]:
-            for base in (DROP_DATA_PRIMARY_BASE, DROP_DATA_FALLBACK_BASE):
+            for base in (DROP_DATA_FASTLY_BASE, DROP_DATA_CDN_BASE, DROP_DATA_PRIMARY_BASE, DROP_DATA_FALLBACK_BASE):
                 try:
                     res = get_fn(f"{base}/{filename}", timeout)
                     if isinstance(res, (dict, list)) and res:

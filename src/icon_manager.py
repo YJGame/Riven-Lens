@@ -837,7 +837,12 @@ class IconManager(QObject):
         if not canon:
             return None
         cand = self._static_icons_dir / f"{canon}.png"
-        return cand if cand.is_file() else None
+        if cand.is_file():
+            return cand
+        # Fallback to bundled `assets/icons/worldstate/<canon>.png` (e.g. endo, kuva, void_traces, riven_sliver, pathos_clamp)
+        ws_dir = self._static_icons_dir.parent.parent / "assets" / "icons" / "worldstate"
+        ws_cand = ws_dir / f"{canon}.png"
+        return ws_cand if ws_cand.is_file() else None
 
     def get_placeholder(self, size: int = DEFAULT_TEXT_ICON_SIZE) -> QPixmap:
         sz = max(12, int(size))

@@ -3405,9 +3405,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         start_monitor()
     else:
         _debug_log("Auto-monitor: OFF (initial standby state)")
-        if getattr(sys, "frozen", False):
-            window.show_toast(duration_ms=2500)
-            _debug_log("Frozen-mode startup ready toast shown for 2.5s.")
+
+    # Show main Control Panel UI on launch instead of starting minimized/hidden in system tray
+    control_panel.set_monitoring_state(state["monitoring"])
+    control_panel.show_and_activate()
+    _debug_log("Startup: Control Panel UI displayed.")
 
     if not settings.first_run_guide_shown:
         settings.first_run_guide_shown = True

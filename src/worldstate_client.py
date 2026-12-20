@@ -4415,12 +4415,18 @@ def fetch_worldstate(
     last_exc: Optional[Exception] = None
     for src_label, target_url, health_key in ordered_agg:
         try:
+            # Fast-fail WarframeStatus primary (4s) when DE Official CDN fallback is ready so CN users switch quickly
+            src_timeout = (
+                min(per_source_timeout, 4)
+                if (src_label == "WarframeStatus" and has_official_fallback and fetcher is None)
+                else per_source_timeout
+            )
             clock_offset = 0.0
             if fetcher is not None:
-                raw = fetcher(target_url, per_source_timeout)
+                raw = fetcher(target_url, src_timeout)
             else:
                 local_before = time.time()
-                raw, server_dt = _default_get_with_date(target_url, per_source_timeout)
+                raw, server_dt = _default_get_with_date(target_url, src_timeout)
                 local_after = time.time()
                 if server_dt is not None:
                     clock_offset = server_dt.timestamp() - ((local_before + local_after) / 2.0)

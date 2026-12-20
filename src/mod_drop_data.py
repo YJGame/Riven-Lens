@@ -45,9 +45,16 @@ EXPORT_ENEMIES_URL = f"{BROWSE_WF_EXPORT_BASE}/ExportEnemies.json"
 EXPORT_DICT_ZH_URL = f"{BROWSE_WF_EXPORT_BASE}/dict.zh.json"
 EXPORT_DICT_EN_URL = f"{BROWSE_WF_EXPORT_BASE}/dict.en.json"
 
+WFCD_MODS_FASTLY_URL = "https://fastly.jsdelivr.net/gh/WFCD/warframe-items@master/data/json/Mods.json"
 WFCD_MODS_CDN_URL = "https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/json/Mods.json"
 WFCD_MODS_RAW_URL = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Mods.json"
-WFCD_MOD_LOCATIONS_URL = "https://drops.warframestat.us/data/modLocations.json"
+WFCD_MOD_LOCATIONS_URLS = (
+    "https://fastly.jsdelivr.net/gh/WFCD/warframe-drop-data@gh-pages/data/modLocations.json",
+    "https://cdn.jsdelivr.net/gh/WFCD/warframe-drop-data@gh-pages/data/modLocations.json",
+    "https://drops.warframestat.us/data/modLocations.json",
+    "https://raw.githubusercontent.com/WFCD/warframe-drop-data/gh-pages/data/modLocations.json",
+)
+WFCD_MOD_LOCATIONS_URL = WFCD_MOD_LOCATIONS_URLS[0]
 WIKI_API_URL = "https://wiki.warframe.com/api.php"
 
 MOD_DROPS_CACHE_FILENAME = "mod_drops_cache.json"
@@ -2201,7 +2208,7 @@ class ModDropRepository:
 
         # 2. Supplementary WFCD `Mods.json` + `modLocations.json` (Vaults / Nightmare / Enemies)
         mods_raw: List[Dict[str, Any]] = []
-        for url in (WFCD_MODS_CDN_URL, WFCD_MODS_RAW_URL):
+        for url in (WFCD_MODS_FASTLY_URL, WFCD_MODS_CDN_URL, WFCD_MODS_RAW_URL):
             try:
                 res = get_fn(url, timeout)
                 if isinstance(res, list) and res:
@@ -2214,12 +2221,14 @@ class ModDropRepository:
             raise RuntimeError(f"Failed to fetch Mod catalog from browse.wf and WFCD: {last_exc}")
 
         mod_locs_list: List[Dict[str, Any]] = []
-        try:
-            ml = get_fn(WFCD_MOD_LOCATIONS_URL, timeout)
-            if isinstance(ml, dict) and isinstance(ml.get("modLocations"), list):
-                mod_locs_list = ml["modLocations"]
-        except Exception:
-            pass
+        for ml_url in WFCD_MOD_LOCATIONS_URLS:
+            try:
+                ml = get_fn(ml_url, timeout)
+                if isinstance(ml, dict) and isinstance(ml.get("modLocations"), list):
+                    mod_locs_list = ml["modLocations"]
+                    break
+            except Exception:
+                continue
 
         full_rev = build_en_to_zh_reverse_dict(
             browse_dict_en,

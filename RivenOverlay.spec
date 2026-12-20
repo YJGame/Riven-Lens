@@ -44,6 +44,7 @@ _RUNTIME_DATA_EXCLUDES = {
     "wm_volume_cache.json",
     "wm_orders_cache.json",
     "wm_recommendations_cache.json",
+    "builds_sp_cache.json",
     "data_versions.json",
 }
 

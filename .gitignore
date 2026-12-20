@@ -52,6 +52,7 @@ data/wishlist.json
 data/relic_catalog_cache.json
 data/mod_drops_cache.json
 data/gear_drops_cache.json
+data/builds_sp_cache.json
 data/data_versions.json
 data/ocr_models/
 data/icon_cache/
@@ -67,3 +68,4 @@ __pycache__/
 Thumbs.db
 RIVEN_LENS_SNAPSHOT.md
 RIVEN_LENS_SLIMMING_AUDIT.md
+.agent/

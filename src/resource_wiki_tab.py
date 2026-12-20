@@ -443,6 +443,33 @@ class _ClickableHeaderFrame(QFrame):
         super().mousePressEvent(event)
 
 
+_RESOURCE_SPECIFIC_ICON_KEYS: Dict[str, str] = {
+    "forma": "forma",
+    "endo": "endo",
+    "kuva": "kuva",
+    "steel_essence": "steel_essence",
+    "aya": "aya",
+    "void_traces": "void_traces",
+    "riven_sliver": "riven_sliver",
+    "orokin_ducats": "ducats",
+    "pathos_clamp": "pathos_clamp",
+    "voidplume": "voidplume_pinion",
+    "live_heartcell": "live_heartcell",
+    "distilled_lashali": "distilled_lashali",
+}
+
+
+def _resolve_resource_icon_key(entry: ResourceEntry) -> str:
+    """Use dedicated existing small icon (Forma, Endo, Kuva, Steel Essence, etc.) if available, else crystal `loot`."""
+    rid = str(entry.id or "").strip().lower()
+    mapped = _RESOURCE_SPECIFIC_ICON_KEYS.get(rid)
+    if mapped and IconManager.instance().get_static_icon_path(mapped) is not None:
+        return mapped
+    if rid and IconManager.instance().get_static_icon_path(rid) is not None:
+        return rid
+    return "loot"
+
+
 class ResourceAccordionCard(QFrame):
     """Single collapsible resource row displaying header + lazy Top-3 farming details."""
 
@@ -486,7 +513,7 @@ class ResourceAccordionCard(QFrame):
         h_lay.addWidget(self._lbl_arrow)
 
         self._lbl_icon = IconManager.instance().create_clickable_icon(
-            "loot",
+            _resolve_resource_icon_key(entry),
             entry.name_zh if _is_zh(lang) else entry.name_en,
             image_url=entry.image_url,
             wiki_name=entry.name_en,

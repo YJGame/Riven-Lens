@@ -28,6 +28,7 @@ from src.data_updater import extract_wm_item_thumb, get_data_dir, resolve_icon_c
 WM_V2_ITEMS_URL = "https://api.warframe.market/v2/items"
 WM_V1_DUCATS_URL = "https://api.warframe.market/v1/tools/ducats"
 WFCD_RELICS_URLS = (
+    "https://fastly.jsdelivr.net/gh/WFCD/warframe-items@master/data/json/Relics.json",
     "https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/json/Relics.json",
     "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Relics.json",
 )

@@ -17,7 +17,8 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from urllib.parse import urlparse
 
 DEFAULT_HTTP_USER_AGENT = "RivenLens/3.0"
 DEFAULT_HTTP_TIMEOUT_SEC = 20
@@ -89,6 +90,61 @@ def http_get_json(
         accept_gzip=True,
     )
     return json.loads(raw.decode("utf-8", errors="replace"), strict=strict)
+
+
+def build_github_cdn_urls(owner_repo: str, branch: str, rel_path: str) -> Tuple[str, ...]:
+    """Return ordered China-friendly multi-mirror URLs for a GitHub repository file.
+
+    Order: Fastly jsDelivr CDN -> Standard jsDelivr CDN -> GitHub Raw.
+    """
+    repo = str(owner_repo or "").strip().strip("/")
+    ref = str(branch or "main").strip().strip("/")
+    rel = str(rel_path or "").strip().lstrip("/")
+    return (
+        f"https://fastly.jsdelivr.net/gh/{repo}@{ref}/{rel}",
+        f"https://cdn.jsdelivr.net/gh/{repo}@{ref}/{rel}",
+        f"https://raw.githubusercontent.com/{repo}/{ref}/{rel}",
+    )
+
+
+def http_get_json_from_mirrors(
+    urls: Sequence[str],
+    *,
+    timeout: int | float = DEFAULT_HTTP_TIMEOUT_SEC,
+    headers: Optional[Dict[str, str]] = None,
+    retries: int = 1,
+    strict: bool = True,
+    fetcher: Optional[Callable[[str, int | float], Any]] = None,
+) -> Any:
+    """Fetch JSON from an ordered mirror list, failing over on timeout/network/HTTP errors."""
+    candidates = [str(u).strip() for u in urls if str(u or "").strip()]
+    if not candidates:
+        raise ValueError("mirrors list is empty")
+
+    failed_hosts: List[str] = []
+    last_exc: Optional[BaseException] = None
+    for url in candidates:
+        try:
+            if fetcher is not None:
+                return fetcher(url, timeout)
+            return http_get_json(
+                url,
+                timeout=timeout,
+                headers=headers,
+                retries=retries,
+                strict=strict,
+            )
+        except Exception as exc:
+            last_exc = exc
+            host = urlparse(url).netloc or url
+            if host not in failed_hosts:
+                failed_hosts.append(host)
+
+    hosts_str = ", ".join(failed_hosts)
+    raise RuntimeError(
+        f"All mirrors failed ({hosts_str}): {last_exc} "
+        "(如在大陆直连超时，请检查网络或开启代理/加速器后重试)"
+    ) from last_exc
 
 
 def atomic_write_json(

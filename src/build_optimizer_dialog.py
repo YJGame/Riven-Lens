@@ -67,6 +67,13 @@ from src.build_optimizer import (
     match_mod_search,
     optimize_build_for_riven,
 )
+from src.build_sp_engine import optimize_sp_baseline_build
+from src.build_updater import (
+    BUILD_TIER_SP_READY,
+    BUILD_TIER_STARTER,
+    BuildCatalogRepository,
+)
+from src.data_updater import HotDataManager, load_data_versions
 from src.evaluator import RivenEvaluation, StatEvaluation
 from src.i18n import I18N, SUPPORTED_LANGS
 from src.riven_parser import RivenData
@@ -579,6 +586,8 @@ class BuildOptimizerDialog(QDialog):
         self._theme_colors = resolve_theme_colors(settings.theme_preset, settings.theme_colors)
         self._font_px: int = self._derive_dialog_font_px(getattr(settings, "overlay_font_size", DEFAULT_OVERLAY_FONT_PX))
         self._scenario: str = SCENARIO_STEEL_PATH
+        self._build_tier: str = BUILD_TIER_SP_READY
+        self._no_riven_baseline: bool = True
         self._archetype: str = ARCHETYPE_AUTO
         self._no_bane: bool = False
         self._base_eval: Optional[RivenEvaluation] = None
@@ -600,6 +609,8 @@ class BuildOptimizerDialog(QDialog):
         self._updating_widgets: bool = False
 
         self._scenario_btns: Dict[str, QPushButton] = {}
+        self._tier_btns: Dict[str, QPushButton] = {}
+        self._hot_mgr = HotDataManager.instance()
         self._slot_frames: List[QFrame] = []
         self._slot_combos: List[CategorySearchSelector] = []
         self._stat_pills: List[QLabel] = []
@@ -611,6 +622,8 @@ class BuildOptimizerDialog(QDialog):
         self._build_ui()
         self._apply_stylesheet()
         self.retranslate_ui(self._lang)
+        self._hot_mgr.hot_update_state_changed.connect(self._on_builds_hot_state_changed)
+        self._hot_mgr.data_hot_reloaded.connect(self._on_builds_hot_reloaded)
 
     @staticmethod
     def _derive_dialog_font_px(overlay_px: int) -> int:
@@ -637,8 +650,8 @@ class BuildOptimizerDialog(QDialog):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 12, 14, 12)
-        root.setSpacing(9)
+        root.setContentsMargins(16, 14, 16, 16)
+        root.setSpacing(10)
 
         # Header (pinned at top)
         self._hdr_frame = QFrame()
@@ -646,11 +659,23 @@ class BuildOptimizerDialog(QDialog):
         hdr_lay = QVBoxLayout(self._hdr_frame)
         hdr_lay.setContentsMargins(14, 9, 14, 9)
         hdr_lay.setSpacing(3)
+        hdr_top_row = QHBoxLayout()
+        hdr_top_row.setContentsMargins(0, 0, 0, 0)
+        hdr_top_row.setSpacing(8)
         self._lbl_title = QLabel("")
         self._lbl_title.setWordWrap(True)
+        hdr_top_row.addWidget(self._lbl_title, stretch=1)
+
+        self._btn_update_builds = QPushButton("")
+        self._btn_update_builds.setObjectName("SecondaryBtn")
+        self._btn_update_builds.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_update_builds.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_update_builds.clicked.connect(self._on_update_builds_clicked)
+        hdr_top_row.addWidget(self._btn_update_builds, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        hdr_lay.addLayout(hdr_top_row)
+
         self._lbl_weapon_meta = QLabel("")
         self._lbl_weapon_meta.setWordWrap(True)
-        hdr_lay.addWidget(self._lbl_title)
         hdr_lay.addWidget(self._lbl_weapon_meta)
 
         # Practice Mode bar (visible ONLY when opened before scanning any Riven card!)
@@ -691,17 +716,37 @@ class BuildOptimizerDialog(QDialog):
         self._scroll_area.setWidget(self._scroll_body)
         root.addWidget(self._scroll_area, stretch=1)
 
-        # Control Bar Row 1: Scenario selector pills + Variant selector (shown only when variants exist)
+        # Control Bar Row 1: Tier chips (开荒过渡 / 正常钢路) + No-Riven baseline checkbox + Scenario pills + Variant
         ctrl_row_1 = QHBoxLayout()
-        ctrl_row_1.setSpacing(8)
+        ctrl_row_1.setSpacing(6)
+        for tkey in (BUILD_TIER_STARTER, BUILD_TIER_SP_READY):
+            tbtn = QPushButton("")
+            tbtn.setObjectName("ScenarioPillBtn")
+            tbtn.setCheckable(True)
+            tbtn.setChecked(tkey == self._build_tier)
+            tbtn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            tbtn.setCursor(Qt.CursorShape.PointingHandCursor)
+            tbtn.clicked.connect(lambda _chk=False, k=tkey: self._set_build_tier(k))
+            self._tier_btns[tkey] = tbtn
+            ctrl_row_1.addWidget(tbtn)
+
+        self._chk_no_riven = QCheckBox("")
+        self._chk_no_riven.setChecked(self._no_riven_baseline)
+        self._chk_no_riven.toggled.connect(self._on_no_riven_toggled)
+        ctrl_row_1.addWidget(self._chk_no_riven)
+
         for skey in SCENARIO_KEYS:
             btn = QPushButton("")
             btn.setObjectName("ScenarioPillBtn")
             btn.setCheckable(True)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _chk=False, k=skey: self._set_scenario(k))
             self._scenario_btns[skey] = btn
             ctrl_row_1.addWidget(btn)
+            # Keep at most 2 core scenario chips visible (steel_path / general) to reduce top-bar clutter
+            if skey not in (SCENARIO_STEEL_PATH, "general"):
+                btn.hide()
         ctrl_row_1.addStretch(1)
 
         self._lbl_variant = QLabel("")
@@ -748,6 +793,7 @@ class BuildOptimizerDialog(QDialog):
 
         self._btn_reset_rec = QPushButton("")
         self._btn_reset_rec.setObjectName("SecondaryBtn")
+        self._btn_reset_rec.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_reset_rec.setEnabled(False)
         self._btn_reset_rec.clicked.connect(self._on_reset_recommended_clicked)
         ctrl_row_2.addWidget(self._btn_reset_rec)
@@ -843,9 +889,12 @@ class BuildOptimizerDialog(QDialog):
 
         # Footer action row (pinned at bottom — unified WFSim build export + Riven-only export!)
         footer_outer = QVBoxLayout()
-        footer_outer.setSpacing(5)
+        footer_outer.setContentsMargins(0, 2, 0, 2)
+        footer_outer.setSpacing(6)
         self._lbl_disclaimer = QLabel("")
         self._lbl_disclaimer.setWordWrap(True)
+        self._lbl_disclaimer.setContentsMargins(0, 2, 0, 4)
+        self._lbl_disclaimer.setMinimumHeight(max(24, int(self._font_px * 2.0)))
         footer_outer.addWidget(self._lbl_disclaimer)
 
         footer_btns = QHBoxLayout()
@@ -854,17 +903,20 @@ class BuildOptimizerDialog(QDialog):
 
         self._btn_send_riven_only = QPushButton("")
         self._btn_send_riven_only.setObjectName("SecondaryBtn")
+        self._btn_send_riven_only.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_send_riven_only.setEnabled(False)
         self._btn_send_riven_only.clicked.connect(self._on_send_riven_only_clicked)
         footer_btns.addWidget(self._btn_send_riven_only)
 
         self._btn_send_wfsim = QPushButton("")
+        self._btn_send_wfsim.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_send_wfsim.setEnabled(False)
         self._btn_send_wfsim.clicked.connect(self._on_send_wfsim_clicked)
         footer_btns.addWidget(self._btn_send_wfsim)
 
         self._btn_close = QPushButton("")
         self._btn_close.setObjectName("SecondaryBtn")
+        self._btn_close.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_close.clicked.connect(self.hide)
         footer_btns.addWidget(self._btn_close)
         footer_outer.addLayout(footer_btns)
@@ -974,17 +1026,21 @@ class BuildOptimizerDialog(QDialog):
                 spacing: 7px;
                 color: {text};
                 font-size: {fpx}px;
+                font-weight: 600;
             }}
             QCheckBox::indicator {{
-                width: 15px;
-                height: 15px;
+                width: 16px;
+                height: 16px;
                 border-radius: 4px;
-                border: 1.5px solid {border};
-                background-color: {input_bg};
+                border: 2px solid #94A3B8;
+                background-color: {_blend_hex(bg, "#000000", 0.35)};
+            }}
+            QCheckBox::indicator:hover {{
+                border-color: {accent};
             }}
             QCheckBox::indicator:checked {{
                 background-color: {accent};
-                border-color: {accent};
+                border: 2px solid #FFFFFF;
             }}
             """
         )
@@ -1096,6 +1152,18 @@ class BuildOptimizerDialog(QDialog):
             btn.blockSignals(False)
             btn.setText(I18N.t(f"panel.opt_scenario_{skey}", self._lang))
 
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        for tkey, tbtn in self._tier_btns.items():
+            tbtn.blockSignals(True)
+            tbtn.setChecked(tkey == self._build_tier)
+            tbtn.blockSignals(False)
+            if tkey == BUILD_TIER_STARTER:
+                tbtn.setText("开荒过渡" if is_zh else "Starter (0-1F)")
+            else:
+                tbtn.setText("正常钢路" if is_zh else "Normal SP (1-3F)")
+        self._chk_no_riven.setText("不含紫卡（新手基准）" if is_zh else "No Riven (Beginner Baseline)")
+        self._refresh_build_catalog_btn()
+
         if self._current_eval is not None and self._last_result is not None:
             self._render_result(self._last_result)
         else:
@@ -1103,6 +1171,10 @@ class BuildOptimizerDialog(QDialog):
 
     def show_for_card(self, evaluation: RivenEvaluation, riven: RivenData) -> None:
         self._is_practice_mode = False
+        self._no_riven_baseline = False
+        self._chk_no_riven.blockSignals(True)
+        self._chk_no_riven.setChecked(False)
+        self._chk_no_riven.blockSignals(False)
         self._practice_bar.hide()
         self._base_eval = evaluation
         self._current_riven = riven
@@ -1381,20 +1453,118 @@ class BuildOptimizerDialog(QDialog):
     def _on_reset_recommended_clicked(self) -> None:
         self.reset_to_recommended()
 
+    def _set_build_tier(self, tier_key: str) -> None:
+        if tier_key not in (BUILD_TIER_STARTER, BUILD_TIER_SP_READY):
+            return
+        self._build_tier = tier_key
+        for tkey, btn in self._tier_btns.items():
+            btn.blockSignals(True)
+            btn.setChecked(tkey == self._build_tier)
+            btn.blockSignals(False)
+        if not self._no_riven_baseline and self._is_practice_mode:
+            self._no_riven_baseline = True
+            self._chk_no_riven.blockSignals(True)
+            self._chk_no_riven.setChecked(True)
+            self._chk_no_riven.blockSignals(False)
+        self._recompute_recommended()
+
+    def _on_no_riven_toggled(self, checked: bool) -> None:
+        self._no_riven_baseline = bool(checked)
+        self._recompute_recommended()
+
+    def _refresh_build_catalog_btn(self) -> None:
+        if not hasattr(self, "_btn_update_builds"):
+            return
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        info = BuildCatalogRepository.instance().get_status_info()
+        outdated = bool(info.get("patch_outdated", False))
+        v_mods = load_data_versions().get("modules") or {}
+        b_rec = v_mods.get("builds") if isinstance(v_mods, dict) else None
+        ts = float(b_rec.get("timestamp", 0.0)) if isinstance(b_rec, dict) else 0.0
+        updated_str = info.get("updated_at") or ""
+        if ts > 0:
+            from datetime import datetime
+            updated_str = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
+        elif updated_str:
+            updated_str = updated_str[:16].replace("T", " ")
+        else:
+            updated_str = "内置兜底" if is_zh else "Built-in"
+
+        patch = info.get("game_patch") or "-"
+        if outdated:
+            self._btn_update_builds.setText("⚠ 更新配装库" if is_zh else "⚠ Update Builds")
+            self._btn_update_builds.setStyleSheet(
+                f"QPushButton {{ background-color: #2E1D08; color: #FCD34D; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+                "QPushButton:hover { background-color: #422A0C; }"
+            )
+            tip = (
+                f"配装库版本 ({patch}) 落后于当前游戏版本，建议点击更新\n上次更新：{updated_str}"
+                if is_zh
+                else f"Build catalog patch ({patch}) is outdated; click to update\nLast updated: {updated_str}"
+            )
+        else:
+            self._btn_update_builds.setText("🔄 更新配装库" if is_zh else "🔄 Update Builds")
+            self._btn_update_builds.setStyleSheet("")
+            tip = (
+                f"联网更新正常钢铁之路配装库（当前适配版本：{patch}）\n上次更新：{updated_str}"
+                if is_zh
+                else f"Hot-update Normal SP build catalog (patch: {patch})\nLast updated: {updated_str}"
+            )
+        self._btn_update_builds.setToolTip(tip)
+        if hasattr(self, "_lbl_disclaimer"):
+            base_disc = I18N.t("panel.opt_disclaimer", self._lang)
+            ver_tag = (
+                f"配装库 v{patch}（更新：{updated_str}）"
+                if is_zh
+                else f"Builds v{patch} (Updated: {updated_str})"
+            )
+            self._lbl_disclaimer.setText(f"{base_disc}  ·  {ver_tag}")
+
+    def _on_update_builds_clicked(self) -> None:
+        self._hot_mgr.start_hot_update(["builds"])
+
+    def _on_builds_hot_state_changed(self, running: bool, modules: list) -> None:
+        if not hasattr(self, "_btn_update_builds"):
+            return
+        if running and ("builds" in modules or not modules):
+            is_zh = self._lang in ("zh_CN", "zh_TW")
+            self._btn_update_builds.setEnabled(False)
+            self._btn_update_builds.setText("⏳ 更新中..." if is_zh else "⏳ Updating...")
+        else:
+            self._btn_update_builds.setEnabled(True)
+            self._refresh_build_catalog_btn()
+
+    def _on_builds_hot_reloaded(self, modules: list) -> None:
+        if "builds" in (modules or []):
+            BuildCatalogRepository.instance().reload()
+            self._refresh_build_catalog_btn()
+            if self._current_eval is not None:
+                self._recompute_recommended()
+
     def _recompute_recommended(self) -> None:
         if self._current_eval is None:
             self._btn_send_wfsim.setEnabled(False)
             self._btn_send_riven_only.setEnabled(False)
             self._btn_reset_rec.setEnabled(False)
             return
-        rec = optimize_build_for_riven(
-            self._current_eval,
-            scenario=self._scenario,
-            allow_bane_mods=not self._no_bane,
-            archetype=self._archetype,
-            valence_element=self._valence_element,
-            valence_bonus=self._valence_bonus if self._valence_element else None,
-        )
+        if self._no_riven_baseline:
+            rec = optimize_sp_baseline_build(
+                self._current_eval,
+                tier=self._build_tier,
+                use_riven=False,
+                allow_bane_mods=not self._no_bane,
+                valence_element=self._valence_element,
+                valence_bonus=self._valence_bonus if self._valence_element else None,
+            )
+        else:
+            rec = optimize_build_for_riven(
+                self._current_eval,
+                scenario=self._scenario,
+                allow_bane_mods=not self._no_bane,
+                archetype=self._archetype,
+                valence_element=self._valence_element,
+                valence_bonus=self._valence_bonus if self._valence_element else None,
+            )
         self._recommended_result = rec
         self._slot_mod_ids = [s.mod.id for s in rec.mods[:7]]
         while len(self._slot_mod_ids) < 7:
@@ -1469,6 +1639,7 @@ class BuildOptimizerDialog(QDialog):
             item = self._mod_grid.takeAt(0)
             w = item.widget()
             if w is not None:
+                w.hide()
                 w.deleteLater()
         self._slot_frames.clear()
         self._slot_combos.clear()
@@ -1478,6 +1649,7 @@ class BuildOptimizerDialog(QDialog):
             item = self._stats_grid.takeAt(0)
             w = item.widget()
             if w is not None:
+                w.hide()
                 w.deleteLater()
         self._stat_pills.clear()
 
@@ -1604,10 +1776,27 @@ class BuildOptimizerDialog(QDialog):
                 meta_parts = [f"{w_name} [{cls_txt}]"]
                 if arch_txt:
                     meta_parts.append(arch_txt)
-                meta_parts.append(I18N.t("panel.opt_riven_gain_badge", lang, gain=res.riven_gain_pct))
+                if res.use_riven:
+                    meta_parts.append(I18N.t("panel.opt_riven_gain_badge", lang, gain=res.riven_gain_pct))
+                else:
+                    tier_lbl = (
+                        ("开荒过渡" if res.build_tier == BUILD_TIER_STARTER else "正常钢路")
+                        if is_zh
+                        else ("Starter" if res.build_tier == BUILD_TIER_STARTER else "Normal SP")
+                    )
+                    meta_parts.append(
+                        f"无紫卡基准 · {tier_lbl} ({res.forma_range or '1-3 Forma'})"
+                        if is_zh
+                        else f"No-Riven Baseline · {tier_lbl} ({res.forma_range or '1-3 Forma'})"
+                    )
                 if self._is_customized and res.delta_vs_recommended_pct is not None:
                     meta_parts.append(I18N.t("panel.opt_modified_badge", lang, delta=res.delta_vs_recommended_pct))
                 self._lbl_weapon_meta.setText("  ·  ".join(meta_parts))
+
+                # Declutter redundant archetype/practice hint when in no-Riven baseline mode
+                self._lbl_practice_hint.setVisible(self._is_practice_mode and res.use_riven)
+                self._lbl_archetype.setVisible(res.use_riven)
+                self._cmb_archetype.setVisible(res.use_riven)
 
                 # Sync Variant dropdown (visible ONLY when this weapon family has multiple variants)
                 if len(self._variants) > 1:
@@ -1750,12 +1939,6 @@ class BuildOptimizerDialog(QDialog):
                     gain_color = muted
                     gain_txt = ""
 
-                if secondary:
-                    sub_lbl = QLabel(secondary)
-                    sub_lbl.setStyleSheet(f"color: {muted}; font-size: {sub_px}px; background: transparent; border: none;")
-                    sub_lbl.setWordWrap(True)
-                    lay.addWidget(sub_lbl)
-
                 stat_lbl = QLabel(stat_txt)
                 stat_lbl.setStyleSheet(f"color: #BAE6FD; font-size: {stat_px}px; background: transparent; border: none;")
                 stat_lbl.setWordWrap(True)
@@ -1781,18 +1964,40 @@ class BuildOptimizerDialog(QDialog):
             rlay.setContentsMargins(9, 7, 9, 7)
             rlay.setSpacing(3)
 
-            r_tag = QLabel(I18N.t("panel.opt_riven_slot_tag", lang))
-            r_tag.setStyleSheet(f"color: #D8B4FE; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
-            r_title = QLabel(
-                (self._current_riven.riven_name if self._current_riven and self._current_riven.riven_name else res.weapon_name)
+            r_tag = QLabel(
+                ("8号槽位 · 无紫卡基准" if is_zh else "Slot #8 · No-Riven Baseline")
+                if not res.use_riven
+                else I18N.t("panel.opt_riven_slot_tag", lang)
             )
+            r_tag.setStyleSheet(f"color: #D8B4FE; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
+            if not res.use_riven and len(res.mods) >= 8:
+                slot8_mod = res.mods[7].mod
+                r_title_txt = slot8_mod.name_zh if is_zh else slot8_mod.name_en
+            else:
+                r_title_txt = (
+                    self._current_riven.riven_name
+                    if self._current_riven and self._current_riven.riven_name
+                    else res.weapon_name
+                )
+            r_title = QLabel(r_title_txt)
             r_title.setStyleSheet(f"color: #F5D0FE; font-size: {fpx + 1}px; font-weight: bold; background: transparent; border: none;")
             r_title.setWordWrap(True)
 
             rlay.addWidget(r_tag)
             rlay.addWidget(r_title)
 
-            if ev is not None:
+            if not res.use_riven:
+                if len(res.mods) >= 8:
+                    s8_desc = QLabel(format_mod_stats(res.mods[7].mod, res.weapon_class, lang))
+                    s8_desc.setStyleSheet(f"color: #E9D5FF; font-size: {stat_px}px; background: transparent; border: none;")
+                    s8_desc.setWordWrap(True)
+                    rlay.addWidget(s8_desc)
+                if res.riven_replace_hint_zh or res.riven_replace_hint_en:
+                    hint_lbl = QLabel(res.riven_replace_hint_zh if is_zh else res.riven_replace_hint_en)
+                    hint_lbl.setStyleSheet(f"color: #FDE68A; font-size: {stat_px}px; background: transparent; border: none;")
+                    hint_lbl.setWordWrap(True)
+                    rlay.addWidget(hint_lbl)
+            elif ev is not None:
                 for se in ev.stat_evaluations[:4]:
                     line_txt = _format_riven_stat_line(se, lang)
                     s_col = "#FCA5A5" if se.is_negative else "#E9D5FF"
@@ -1802,7 +2007,11 @@ class BuildOptimizerDialog(QDialog):
                     rlay.addWidget(sl)
 
             rlay.addStretch(1)
-            r_gain = QLabel(I18N.t("panel.opt_mod_gain", lang, gain=res.riven_gain_pct))
+            r_gain = QLabel(
+                (res.forma_range or "1-3 Forma")
+                if not res.use_riven
+                else I18N.t("panel.opt_mod_gain", lang, gain=res.riven_gain_pct)
+            )
             r_gain.setStyleSheet(f"color: #86EFAC; font-size: {stat_px}px; font-weight: bold; background: transparent; border: none;")
             rlay.addWidget(r_gain)
             self._slot_frames.append(rcard)
@@ -1874,6 +2083,17 @@ class BuildOptimizerDialog(QDialog):
     def _on_send_riven_only_clicked(self) -> None:
         if self._current_eval is not None and self._current_riven is not None:
             self.send_riven_only_to_wfsim.emit(self._current_eval, self._current_riven)
+
+    def closeEvent(self, event) -> None:  # noqa: N802
+        for sig, slot in (
+            (self._hot_mgr.hot_update_state_changed, self._on_builds_hot_state_changed),
+            (self._hot_mgr.data_hot_reloaded, self._on_builds_hot_reloaded),
+        ):
+            try:
+                sig.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+        super().closeEvent(event)
 
     def hideEvent(self, event) -> None:  # noqa: N802
         for sel in self._slot_combos:

@@ -8,11 +8,12 @@ import urllib.request
 from typing import Any, Callable, Optional, Sequence, Tuple
 
 # Update this date (and repo root `version.json`) whenever code changes are released.
-APP_BUILD_DATE = "2026-12-13"
+APP_BUILD_DATE = "2026-12-20"
 DEFAULT_RELEASE_URL = "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0"
 
 # Ordered China-friendly CDN -> GitHub raw -> GitHub Release API fallback chain
 VERSION_CHECK_URLS: Tuple[str, ...] = (
+    "https://fastly.jsdelivr.net/gh/YJGame/Riven-Lens@main/version.json",
     "https://cdn.jsdelivr.net/gh/YJGame/Riven-Lens@main/version.json",
     "https://raw.githubusercontent.com/YJGame/Riven-Lens/main/version.json",
     "https://api.github.com/repos/YJGame/Riven-Lens/releases/tags/v3.0.0",
@@ -83,18 +84,46 @@ def fetch_latest_update_date(
     timeout: int = 5,
     urls: Sequence[str] = VERSION_CHECK_URLS,
     fetcher: Optional[Callable[[str, int], Any]] = None,
+    local_date: str = APP_BUILD_DATE,
 ) -> Tuple[Optional[str], str]:
     """Query remote endpoints in order to obtain `(latest_YYYY_MM_DD, release_url)`.
+
+    Fast path: returns immediately once a `version.json` mirror reports a date
+    strictly newer than `local_date`.
+    Fallback safety: if `version.json` returns a date <= `local_date` (e.g.
+    Release assets were updated without bumping `version.json`), also probes
+    any GitHub Releases API endpoint in `urls` with a short timeout and returns
+    the newest date found.
 
     Never raises: returns `(None, DEFAULT_RELEASE_URL)` if offline or all endpoints time out.
     """
     get_fn = fetcher or _default_json_get
-    for url in urls:
+    best_date: Optional[str] = None
+    best_url: str = DEFAULT_RELEASE_URL
+
+    for idx, url in enumerate(urls):
         try:
             payload = get_fn(url, timeout)
             date_str, rel_url = _extract_date_from_payload(payload)
-            if date_str:
-                return date_str, rel_url
+            if not date_str:
+                continue
+            if best_date is None or date_str > best_date:
+                best_date, best_url = date_str, rel_url
+            if is_newer_build_date(best_date, local_date) or "api.github.com" in url:
+                return best_date, best_url
+            # `version.json` is not newer than local_date: check any GitHub Release API fallback
+            api_timeout = min(timeout, 3)
+            for rem_url in urls[idx + 1:]:
+                if "api.github.com" not in rem_url:
+                    continue
+                try:
+                    api_payload = get_fn(rem_url, api_timeout)
+                    api_date, api_rel = _extract_date_from_payload(api_payload)
+                    if api_date and (best_date is None or api_date > best_date):
+                        best_date, best_url = api_date, api_rel
+                except Exception:
+                    continue
+            return best_date, best_url
         except Exception:
             continue
-    return None, DEFAULT_RELEASE_URL
+    return best_date, best_url

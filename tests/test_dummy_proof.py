@@ -543,6 +543,24 @@ class TestDummyProofSafeguards(unittest.TestCase):
         )
         self.assertEqual(d2, "2026-12-03")
 
+        # 1b. When version.json is stale (<= local_date), probe GitHub Releases API fallback
+        d3, _ = fetch_latest_update_date(
+            urls=(
+                "https://fastly.jsdelivr.net/gh/YJGame/Riven-Lens@main/version.json",
+                "https://api.github.com/repos/YJGame/Riven-Lens/releases/tags/v3.0.0",
+            ),
+            local_date="2026-12-13",
+            fetcher=lambda u, _t: (
+                {"updated_date": "2026-12-13", "release_url": "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0"}
+                if "version.json" in u
+                else {
+                    "html_url": "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0",
+                    "assets": [{"updated_at": "2026-12-15T10:00:00Z"}],
+                }
+            ),
+        )
+        self.assertEqual(d3, "2026-12-15")
+
         # 2. Control Panel shows build date in title & updates latest-date strip cleanly
         panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
         try:
