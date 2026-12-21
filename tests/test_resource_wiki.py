@@ -106,9 +106,37 @@ class TestResourceWikiData(unittest.TestCase):
         self.assertTrue(rj_items)
         self.assertTrue(all(e.category == "航道星舰" for e in rj_items))
 
-        # Combined category + query
-        combined = filter_resources(entries, query="全息密钥", category="航道星舰")
+        # Combined category + query: Corrupted Holokey belongs to 特殊/活动 (not 航道星舰)
+        combined = filter_resources(entries, query="全息密钥", category="特殊/活动")
         self.assertEqual([e.id for e in combined], ["corrupted_holokey"])
+        self.assertEqual(filter_resources(entries, query="全息密钥", category="航道星舰"), [])
+
+        # Distilled Lashali & Live Heartcell remain in 特殊/活动
+        by_id = {e.id: e for e in entries}
+        self.assertEqual(by_id["corrupted_holokey"].category, "特殊/活动")
+        self.assertEqual(by_id["distilled_lashali"].category, "特殊/活动")
+        self.assertEqual(by_id["live_heartcell"].category, "特殊/活动")
+
+        # Perita & Fornax additions are present, searchable, and marked drop_rate_pending=True
+        for rid in (
+            "distilled_lashali",
+            "chips",
+            "chimeric_distillate",
+            "hive_drowned_core",
+            "hydraulystic_fluid",
+            "lastbloom_signet",
+            "sentient_vitalizer",
+            "universal_amniotika",
+            "agnovidisc",
+            "laudavi",
+            "servoris",
+            "ren_hypercore",
+            "lyroic_bridge",
+            "ascaris_prime",
+            "marks_of_valiance",
+        ):
+            self.assertIn(rid, by_id, f"Missing Perita/Fornax resource: {rid}")
+            self.assertTrue(by_id[rid].drop_rate_pending, f"{rid} should mark drop_rate_pending=True")
 
         # Mismatched category returns empty
         self.assertEqual(filter_resources(entries, query="全息密钥", category="稀有掉落"), [])
@@ -168,6 +196,18 @@ class TestResourceWikiTabWidget(unittest.TestCase):
             self.assertFalse(card.is_expanded())
             self.assertTrue(card._detail_box.isHidden())
             self.assertEqual(card._lbl_arrow.text(), "▶")
+
+            # Perita/Fornax resource displays explicit "掉率待上游补全" note when expanded
+            chips_card = widget.card_for_id("chips")
+            self.assertIsNotNone(chips_card)
+            assert chips_card is not None
+            chips_card.set_expanded(True)
+            self.assertIsNotNone(getattr(chips_card, "_lbl_pending_note", None))
+            self.assertIn("掉率待上游补全", chips_card._lbl_pending_note.text())
+            chips_card.set_language("en_US")
+            self.assertIn("Drop rate pending upstream data", chips_card._lbl_pending_note.text())
+            chips_card.set_language("zh_CN")
+            chips_card.set_expanded(False)
 
             # Search filter & relevance ordering (exact match bubbles to position 0)
             widget._inp_search.setText("钛")

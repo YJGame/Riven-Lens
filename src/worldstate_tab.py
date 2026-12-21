@@ -258,6 +258,20 @@ def load_worldstate_icon_pixmap(
 
 def _normalize_faction_key(faction_raw: str) -> str:
     low = (faction_raw or "").strip().lower()
+    if "techrot" in low or "科腐" in low:
+        return "techrot"
+    if "scaldra" in low or "斯卡德拉" in low:
+        return "scaldra"
+    if "dazannah" in low or "sump" in low or "达赞" in low:
+        return "sump_dazannah"
+    if "drowner" in low or "fornax" in low or "熔城" in low or "沉溺" in low:
+        return "fornax_drowners"
+    if "anarch" in low or "叛军" in low or "无政府" in low:
+        return "anarchs"
+    if "narmer" in low or "纳尔默" in low or "合一众" in low:
+        return "narmer"
+    if "stalker" in low or "追猎" in low:
+        return "stalker"
     if "grineer" in low:
         return "grineer"
     if "corpus" in low:
@@ -266,9 +280,9 @@ def _normalize_faction_key(faction_raw: str) -> str:
         return "infested"
     if "orokin" in low or "corrupt" in low:
         return "orokin"
-    if "murmur" in low:
+    if "murmur" in low or "低语" in low:
         return "murmur"
-    if any(tok in low for tok in ("sentient", "tau", "fornax", "dazannah", "cleaving glaive", "drowner")):
+    if any(tok in low for tok in ("sentient", "tau", "cleaving glaive")):
         return "sentient"
     if "crossfire" in low:
         return "crossfire"
@@ -276,15 +290,22 @@ def _normalize_faction_key(faction_raw: str) -> str:
 
 
 class FactionIconWidget(QWidget):
-    """Compact icon representing a Warframe enemy faction (uploaded PNG emblems + crossed swords for Crossfire)."""
+    """Compact icon representing a Warframe enemy faction (13 official PNG emblems + crossed swords for Crossfire)."""
 
     _FACTION_TINT: Dict[str, str] = {
-        "grineer": "#EF4444",
-        "corpus": "#38BDF8",
-        "infested": "#84CC16",
-        "orokin": "#FACC15",
-        "murmur": "#CBD5E1",
-        "sentient": "#E879F9",
+        "grineer": "#FF6B6B",
+        "corpus": "#5CC2FF",
+        "infested": "#6EE076",
+        "orokin": "#F0D58C",
+        "narmer": "#FFB84D",
+        "sentient": "#8EE3F5",
+        "murmur": "#B8C2CC",
+        "stalker": "#E0484B",
+        "techrot": "#A8E65C",
+        "scaldra": "#A8BA5A",
+        "sump_dazannah": "#57B5CC",
+        "fornax_drowners": "#FF7E4D",
+        "anarchs": "#B994FF",
         "crossfire": "#F59E0B",
     }
 
@@ -365,12 +386,12 @@ class CycleStateIconWidget(QWidget):
     _STATE_COLORS: Dict[str, Tuple[str, str]] = {
         "day": ("#FBBF24", "#FEF08A"),
         "night": ("#F59E0B", "#FDE68A"),
-        "warm": ("#FF2233", "#FCA5A5"),
-        "cold": ("#00B4F5", "#BAE6FD"),
+        "warm": ("#F97316", "#FED7AA"),
+        "cold": ("#38BDF8", "#BAE6FD"),
         "fass": ("#F97316", "#FDE047"),
         "vome": ("#60A5FA", "#A5F3FC"),
-        "grineer": ("#EF4444", "#FCA5A5"),
-        "corpus": ("#38BDF8", "#BAE6FD"),
+        "grineer": ("#FF6B6B", "#FCA5A5"),
+        "corpus": ("#5CC2FF", "#BAE6FD"),
         "joy": ("#FACC15", "#FEF08A"),
         "anger": ("#F87171", "#FECACA"),
         "envy": ("#34D399", "#A7F3D0"),
@@ -384,8 +405,8 @@ class CycleStateIconWidget(QWidget):
         "vome": ("vome", ""),
         "warm": ("vallis_warm", ""),
         "cold": ("vallis_cold", ""),
-        "grineer": ("grineer", "#EF4444"),
-        "corpus": ("corpus", "#38BDF8"),
+        "grineer": ("grineer", "#FF6B6B"),
+        "corpus": ("corpus", "#5CC2FF"),
     }
 
     def __init__(
@@ -432,6 +453,15 @@ class CycleStateIconWidget(QWidget):
                 painter.setPen(QPen(border_col, 1.3))
                 painter.drawEllipse(QRectF(1.2, 1.2, w - 2.4, h - 2.4))
                 pm = load_worldstate_icon_pixmap(png_stem, int(self._size - 8), tint_hex=tint)
+            elif st in ("fass", "vome", "warm", "cold"):
+                # Cambion Drift (Fass/Vome) & Orb Vallis (Warm/Cold) inside unified dark medallion with state border
+                painter.setBrush(QBrush(QColor(12, 18, 22, 205)))
+                border_col = QColor(primary)
+                border_col.setAlpha(190)
+                painter.setPen(QPen(border_col, 1.3))
+                painter.drawEllipse(QRectF(1.2, 1.2, w - 2.4, h - 2.4))
+                draw_sz = max(16, int(self._size - 8)) if st in ("warm", "cold") else max(16, int(self._size - 6))
+                pm = load_worldstate_icon_pixmap(png_stem, draw_sz, tint_hex="")
             else:
                 pm = load_worldstate_icon_pixmap(png_stem, int(self._size), tint_hex="")
             if not pm.isNull():
@@ -1618,6 +1648,7 @@ class WorldstateTabWidget(QWidget):
             btn.blockSignals(True)
             btn.setChecked(key == subview_key)
             btn.blockSignals(False)
+        self._sync_nav_button_icons()
         self._render_current_view(preserve_scroll=False)
         self._scroll_area.verticalScrollBar().setValue(0)
 
@@ -2078,27 +2109,61 @@ class WorldstateTabWidget(QWidget):
         )
 
     def _sync_nav_button_icons(self) -> None:
-        """Apply local PNG icons to Worldstate sub-view navigation buttons (vertically centered)."""
-        fissure_btn = self._subview_btns.get("fissures")
-        if fissure_btn is not None:
-            icon_path = get_worldstate_icon_path("void_traces")
-            if icon_path.is_file():
-                px = max(16, self._fpx(16))
-                fissure_btn.setIcon(QIcon(str(icon_path)))
-                fissure_btn.setIconSize(QSize(px, px))
+        """Apply theme-adapted monochrome PNG icons to Worldstate sub-view nav buttons (zero disk cache)."""
+        icon_mgr = IconManager.instance()
+        c = self._theme_colors
+        text_col = str(c.get("text", "#F3ECFF"))
+        accent_col = str(c.get("accent", "#FFD166"))
+        checked_fg = self._contrast_fg(accent_col)
+        px = max(16, self._fpx(16))
+
+        nav_icon_map = (
+            ("overview", "world_time"),
+            ("fissures", "void_fissure"),
+            ("sortie", "ws_weekly"),
+            ("invasions", "ws_invasions"),
+            ("baro_news", "vendor_news"),
+        )
+        for nav_key, icon_key in nav_icon_map:
+            btn = self._subview_btns.get(nav_key)
+            if btn is None:
+                continue
+            if icon_mgr.get_static_icon_path(icon_key) is not None:
+                col = checked_fg if btn.isChecked() else text_col
+                qicon = icon_mgr.get_tinted_qicon(icon_key, size=px, color_hex=col)
+                if not qicon.isNull():
+                    btn.setIcon(qicon)
+                    btn.setIconSize(QSize(px, px))
+                else:
+                    btn.setIcon(QIcon())
+            else:
+                btn.setIcon(QIcon())
 
     def _retranslate_chrome(self) -> None:
         lang = self._lang
-        has_fissure_icon = get_worldstate_icon_path("void_traces").is_file()
+        icon_mgr = IconManager.instance()
+        has_world_time_icon = icon_mgr.get_static_icon_path("world_time") is not None
+        has_fissure_icon = icon_mgr.get_static_icon_path("void_fissure") is not None
+        has_weekly_icon = icon_mgr.get_static_icon_path("ws_weekly") is not None
+        has_invasions_icon = icon_mgr.get_static_icon_path("ws_invasions") is not None
+        has_vendor_news_icon = icon_mgr.get_static_icon_path("vendor_news") is not None
         labels = {
-            "overview": _t(lang, "🌍 总览 · 时间循环", "🌍 Overview & Cycles"),
+            "overview": _t(lang, "总览 · 时间循环", "Overview & Cycles")
+            if has_world_time_icon
+            else _t(lang, "⏳ 总览 · 时间循环", "⏳ Overview & Cycles"),
             "fissures": _t(lang, "虚空裂缝", "Void Fissures")
             if has_fissure_icon
-            else _t(lang, "🌀 虚空裂缝", "🌀 Void Fissures"),
-            "sortie": _t(lang, "⚔ 日常 / 周常", "⚔ Daily & Weekly"),
-            "invasions": _t(lang, "🚨 入侵 · 警报 · 活动", "🚨 Invasions & Alerts"),
+            else _t(lang, "✦ 虚空裂缝", "✦ Void Fissures"),
+            "sortie": _t(lang, "日常 / 周常", "Daily & Weekly")
+            if has_weekly_icon
+            else _t(lang, "⚔ 日常 / 周常", "⚔ Daily & Weekly"),
+            "invasions": _t(lang, "入侵 · 警报 · 活动", "Invasions & Alerts")
+            if has_invasions_icon
+            else _t(lang, "🚨 入侵 · 警报 · 活动", "🚨 Invasions & Alerts"),
             "nightwave": _t(lang, "📻 电波 · 赏金", "📻 Nightwave & Bounties"),
-            "baro_news": _t(lang, "💎 奸商 · 兑换 · 新闻", "💎 Baro & Vendors"),
+            "baro_news": _t(lang, "奸商 · 兑换 · 新闻", "Baro & Vendors")
+            if has_vendor_news_icon
+            else _t(lang, "📡 奸商 · 兑换 · 新闻", "📡 Baro & Vendors"),
         }
         drag_tip = _t(lang, "按住鼠标左键拖动可调整标签位置", "Hold and drag to reorder tabs")
         for k, btn in self._subview_btns.items():
@@ -3557,7 +3622,7 @@ class WorldstateTabWidget(QWidget):
 
         jump_items: List[Tuple[str, str]] = []
         if live_fissures:
-            has_fissure_icon = get_worldstate_icon_path("void_traces").is_file()
+            has_fissure_icon = IconManager.instance().get_static_icon_path("void_fissure") is not None
             jump_items.append(
                 (
                     "fissures",
@@ -3569,8 +3634,8 @@ class WorldstateTabWidget(QWidget):
                     if has_fissure_icon
                     else _t(
                         lang,
-                        f"🌀 虚空裂缝：{len(live_fissures)} 个活跃（含钢铁之路 {sp_fissures} 个）  →",
-                        f"🌀 Void Fissures: {len(live_fissures)} active ({sp_fissures} Steel Path)  →",
+                        f"✦ 虚空裂缝：{len(live_fissures)} 个活跃（含钢铁之路 {sp_fissures} 个）  →",
+                        f"✦ Void Fissures: {len(live_fissures)} active ({sp_fissures} Steel Path)  →",
                     ),
                 )
             )
@@ -3636,13 +3701,15 @@ class WorldstateTabWidget(QWidget):
 
         if jump_items:
             def _build_summary() -> None:
-                fissure_icon_path = get_worldstate_icon_path("void_traces")
+                icon_mgr = IconManager.instance()
+                has_fissure_icon = icon_mgr.get_static_icon_path("void_fissure") is not None
+                fissure_col = str(self._theme_colors.get("text", "#F3ECFF"))
                 for target_view, text_lbl in jump_items:
                     jb = QPushButton(text_lbl)
                     jb.setObjectName("WsJumpRow")
-                    if target_view == "fissures" and fissure_icon_path.is_file():
+                    if target_view == "fissures" and has_fissure_icon:
                         px = max(16, self._fpx(16))
-                        jb.setIcon(QIcon(str(fissure_icon_path)))
+                        jb.setIcon(icon_mgr.get_tinted_qicon("void_fissure", size=px, color_hex=fissure_col))
                         jb.setIconSize(QSize(px, px))
                     jb.setCursor(Qt.CursorShape.PointingHandCursor)
                     jb.clicked.connect(lambda _c=False, tv=target_view: self.set_subview(tv))
@@ -3972,13 +4039,14 @@ class WorldstateTabWidget(QWidget):
             self._fissure_list_lay.addWidget(c)
             return
 
-        tier_colors = {
-            "Lith": "#0D9488",
-            "Meso": "#2563EB",
-            "Neo": "#7C3AED",
-            "Axi": "#B45309",
-            "Requiem": "#BE123C",
-            "Omnia": "#9333EA",
+        # Restrained, low-saturation slate tier capsules (bg, fg) so adjacent SP / Storm / Tau / Faction icons never clash
+        tier_palette: Dict[str, Tuple[str, str]] = {
+            "Lith": ("#2A2620", "#EAD8B1"),
+            "Meso": ("#1F2A2E", "#BAE6FD"),
+            "Neo": ("#232536", "#C7D2FE"),
+            "Axi": ("#2E271B", "#FDE68A"),
+            "Requiem": ("#301E24", "#FECDD3"),
+            "Omnia": ("#292136", "#E9D5FF"),
         }
         f14 = self._fpx(14)
         for f, is_fav, is_disliked in display_rows:
@@ -4032,35 +4100,36 @@ class WorldstateTabWidget(QWidget):
                         tooltip=localize_tier(f.tier, lang),
                     )
                 )
+            t_bg, t_fg = tier_palette.get(f.tier, ("#272E38", "#E2E8F0"))
             top.addWidget(
                 self._make_badge(
                     localize_tier(f.tier, lang),
-                    "#475569" if is_disliked else tier_colors.get(f.tier, "#4B5563"),
-                    "#CBD5E1" if is_disliked else "#FFFFFF",
+                    "#475569" if is_disliked else t_bg,
+                    "#CBD5E1" if is_disliked else t_fg,
                 )
             )
             if f.is_hard:
                 top.addWidget(
                     self._make_badge(
                         _t(lang, "钢铁", "SP"),
-                        "#475569" if is_disliked else "#991B1B",
-                        "#CBD5E1" if is_disliked else "#FFFFFF",
+                        "#475569" if is_disliked else "#5C1D24",
+                        "#CBD5E1" if is_disliked else "#FCA5A5",
                     )
                 )
             if f.is_storm:
                 top.addWidget(
                     self._make_badge(
                         _t(lang, "风暴", "Storm"),
-                        "#475569" if is_disliked else "#0369A1",
-                        "#CBD5E1" if is_disliked else "#FFFFFF",
+                        "#475569" if is_disliked else "#173A54",
+                        "#CBD5E1" if is_disliked else "#7DD3FC",
                     )
                 )
             if f.is_tau:
                 top.addWidget(
                     self._make_badge(
                         "Tau",
-                        "#475569" if is_disliked else "#0F766E",
-                        "#CBD5E1" if is_disliked else "#FFFFFF",
+                        "#475569" if is_disliked else "#14403B",
+                        "#CBD5E1" if is_disliked else "#5EEAD4",
                     )
                 )
 

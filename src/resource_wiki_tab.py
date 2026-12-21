@@ -127,6 +127,7 @@ class ResourceEntry:
     wiki_url: str
     top_methods: Tuple[ResourceMethod, ...]
     image_url: str = ""
+    drop_rate_pending: bool = False
 
 
 def resolve_resources_wiki_path(custom_path: Optional[Path] = None) -> Optional[Path]:
@@ -220,6 +221,7 @@ def load_resources_wiki(path: Optional[Path] = None) -> List[ResourceEntry]:
                 wiki_url=wiki_url,
                 top_methods=tuple(methods),
                 image_url=image_url,
+                drop_rate_pending=bool(item.get("drop_rate_pending", False)),
             )
         )
     return entries
@@ -660,6 +662,15 @@ class ResourceAccordionCard(QFrame):
     def _refresh_detail_texts(self) -> None:
         if not self._details_built:
             return
+        pending_lbl = getattr(self, "_lbl_pending_note", None)
+        if pending_lbl is not None:
+            pending_lbl.setText(
+                _t(
+                    self._lang,
+                    "ℹ 掉率待上游补全：以下为已核实的任务节点、兑换商店与联动途径",
+                    "ℹ Drop rate pending upstream data: verified nodes, vendors & synergies below",
+                )
+            )
         for m, lbl_title, lbl_loc, lbl_tips in self._method_label_refs:
             title_txt, loc_txt, tips_txt = self._method_text(m)
             lbl_title.setText(title_txt)
@@ -672,6 +683,26 @@ class ResourceAccordionCard(QFrame):
         if self._details_built:
             return
         self._details_built = True
+
+        self._lbl_pending_note: Optional[QLabel] = None
+        if self.entry.drop_rate_pending:
+            lbl_pend = QLabel(
+                _t(
+                    self._lang,
+                    "ℹ 掉率待上游补全：以下为已核实的任务节点、兑换商店与联动途径",
+                    "ℹ Drop rate pending upstream data: verified nodes, vendors & synergies below",
+                ),
+                self._detail_box,
+            )
+            lbl_pend.setObjectName("ResourcePendingDropRateNote")
+            lbl_pend.setWordWrap(True)
+            lbl_pend.setStyleSheet(
+                "background: rgba(245, 158, 11, 0.14); color: #FBBF24; "
+                "border: 1px solid rgba(245, 158, 11, 0.42); border-radius: 6px; "
+                "padding: 4px 8px; font-weight: 600;"
+            )
+            self._detail_lay.addWidget(lbl_pend)
+            self._lbl_pending_note = lbl_pend
 
         rank_colors = {
             1: ("#FFD54F", "rgba(255, 213, 79, 0.18)", "rgba(255, 213, 79, 0.48)"),

@@ -36,7 +36,7 @@ from PyQt6.QtCore import (
     QThread,
     pyqtSignal,
 )
-from PyQt6.QtGui import QColor, QGuiApplication, QImage, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QImage, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from src.data_updater import get_data_dir, resolve_icon_category as _base_resolve_icon_category
@@ -93,6 +93,51 @@ _TEXT_ICON_ALIASES: Dict[str, str] = {
     "vanguard_relic": "relic_axi",
     "relic": "relic_axi",
     "relics": "relic_axi",
+    # Navigation / UI monochrome icons (zero disk cache, theme-tintable)
+    "void_fissure": "void_fissure",
+    "fissure": "void_fissure",
+    "fissures": "void_fissure",
+    "void": "void_fissure",
+    "dt_radiant": "void_fissure",
+    "world_time": "world_time",
+    "world_cycles": "world_time",
+    "hourglass": "world_time",
+    "khra": "world_time",
+    "nav_worldstate": "nav_worldstate",
+    "worldstate": "nav_worldstate",
+    "timer": "nav_worldstate",
+    "nav_relic": "nav_relic",
+    "relic_tab": "nav_relic",
+    "nav_search": "nav_search",
+    "spectate": "nav_search",
+    "market_price": "nav_search",
+    "nav_codex": "nav_codex",
+    "warsalvag": "nav_codex",
+    "raw_salvage": "nav_codex",
+    "resource_wiki": "nav_codex",
+    "nav_arbitration": "nav_arbitration",
+    "hexissigil": "nav_arbitration",
+    "arbitration": "nav_arbitration",
+    "nav_orders": "nav_orders",
+    "bundle": "nav_orders",
+    "my_orders": "nav_orders",
+    "nav_wishlist": "nav_wishlist",
+    "wishlist_heart": "nav_wishlist",
+    "wishlist": "nav_wishlist",
+    "nav_settings": "nav_settings",
+    "settings": "nav_settings",
+    "gear": "nav_settings",
+    "ws_invasions": "ws_invasions",
+    "invasions": "ws_invasions",
+    "alert_marker": "ws_invasions",
+    "ws_weekly": "ws_weekly",
+    "weekly": "ws_weekly",
+    "sortie": "ws_weekly",
+    "vendor_news": "vendor_news",
+    "baro_news": "vendor_news",
+    "broadcast": "vendor_news",
+    "fass": "fass",
+    "vome": "vome",
     # Item categories (17 exact Wiki Text_Icons <TAG> entries + general)
     "warframe": "warframe",
     "rifle": "rifle",
@@ -755,6 +800,7 @@ class IconManager(QObject):
 
         self._lock = threading.RLock()
         self._text_icon_cache: Dict[str, QPixmap] = {}
+        self._tinted_icon_cache: Dict[tuple, QIcon] = {}
         self._placeholders: Dict[int, QPixmap] = {}
         self._preview_lru: "OrderedDict[str, QPixmap]" = OrderedDict()
 
@@ -903,6 +949,65 @@ class IconManager(QObject):
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
+
+    def get_tinted_qicon(
+        self,
+        category_key: str,
+        size: int = DEFAULT_TEXT_ICON_SIZE,
+        color_hex: Optional[str] = None,
+        *,
+        theme_key: str = "",
+        active: bool = False,
+    ) -> QIcon:
+        """Return a theme-adapted QIcon tinted purely in memory (cache key includes icon+size+color+theme+active, zero disk cache)."""
+        sz = max(12, int(size))
+        raw = str(category_key or "").strip().lower()
+        if raw.endswith(".png"):
+            raw = raw[:-4]
+        canon = _TEXT_ICON_ALIASES.get(raw, raw)
+        col_norm = str(color_hex or "").strip().upper()
+        theme_norm = str(theme_key or "").strip().lower()
+        cache_key = (canon, sz, col_norm, theme_norm, bool(active))
+        with self._lock:
+            cached = self._tinted_icon_cache.get(cache_key)
+            if cached is not None and not cached.isNull():
+                return cached
+
+        # Strict check: missing icon falls back to neutral placeholder (never an unrelated icon)
+        if not canon or self.get_static_icon_path(canon) is None:
+            pm = self.get_placeholder(sz)
+        else:
+            pm = self.get_text_icon(canon, size=sz)
+        if pm.isNull():
+            return QIcon()
+
+        final_pm = pm
+        if col_norm:
+            col = QColor(col_norm)
+            if col.isValid():
+                tinted = QPixmap(pm.size())
+                tinted.fill(Qt.GlobalColor.transparent)
+                painter = QPainter(tinted)
+                try:
+                    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                    painter.drawPixmap(0, 0, pm)
+                    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+                    painter.fillRect(tinted.rect(), col)
+                finally:
+                    painter.end()
+                final_pm = tinted
+
+        # Populate Normal/Active/Selected modes identically so native Qt style never overrides our tint
+        qicon = QIcon()
+        for mode in (QIcon.Mode.Normal, QIcon.Mode.Active, QIcon.Mode.Selected):
+            qicon.addPixmap(final_pm, mode, QIcon.State.Off)
+            qicon.addPixmap(final_pm, mode, QIcon.State.On)
+
+        with self._lock:
+            if len(self._tinted_icon_cache) > 256:
+                self._tinted_icon_cache.clear()
+            self._tinted_icon_cache[cache_key] = qicon
+        return qicon
 
     def create_static_icon_label(
         self,

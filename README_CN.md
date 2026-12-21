@@ -14,8 +14,8 @@
    - **零底层键盘钩子**：Windows 端已彻底移除 `WH_KEYBOARD_LL`（`requirements.txt` 不含 `keyboard` / `pynput`），统一改用原生 Win32 `RegisterHotKey` + 按需 `GetAsyncKeyState`。
 2. **零账号登录 / 零 Token**：所有 Warframe.market 数据均走公开只读接口，仅通过公开游戏 ID（IGN）查询挂单，绝不要求输入账号、密码或 Cookie/JWT。
 3. **全局统一串行限流**：所有 WM 请求共享进程级单实例 `WM_GLOBAL_RATE_LIMITER`（`src/wm_rate_limit.py`，间隔 `≥ 400ms`、`≤ 2.5 req/s`，自动处理 HTTP `429` 退避冷却）。
-4. **零磁盘图片缓存**：全局采用 29 枚内置轻量静态 Wiki Text Icons（`data/icons/*.png`）+ 纯内存 LRU 点击预览高清大图（`ItemImagePreviewPopup`），不向磁盘写入远程图片缓存。
-5. **冷启动零重型预加载**：主面板冷启动时 `cv2`、`numpy`、`onnxruntime`、`rapidocr_onnxruntime` 均保持 **0 预加载**；8 个一级 Tab 与资料图鉴 4 个子视图均按需懒加载。
+4. **零磁盘图片缓存**：全局采用 42 枚内置轻量静态单色/Wiki Text Icons（`data/icons/*.png`）与 62 枚世界状态/13 派系图标（`assets/icons/worldstate/`）+ 纯内存三态 Tint 与 LRU 点击预览高清大图（`ItemImagePreviewPopup`），不向磁盘写入远程图片缓存。
+5. **冷启动零重型预加载与极速防连点**：主面板冷启动时 `cv2`、`numpy`、`onnxruntime`、`rapidocr_onnxruntime` 均保持 **0 预加载**；8 个一级 Tab 与资料图鉴 4 个子视图均按需懒加载；Windows 打包版支持 PyInstaller 原生 `Splash` 启动反馈与入口前置纯标准库单实例拦截（二次双击毫秒级关闭启动屏并唤醒已有主窗口）。
 6. **原子持久化与安全生命周期**：所有配置与缓存通过 `src/io_utils.py` 的 `atomic_write_json`（临时文件 + `os.replace`）落盘；动态销毁 Qt 控件前严格执行 `w.hide()` + `deleteLater()` 防白框；后台线程统一接入 `shutdown()` 优雅退出链。
 7. **价格与图标展示规范**：白金价格数字不带尾部 `p`；杜卡德与白金统一遵循「数字在前、图标在后」。
 
@@ -28,7 +28,7 @@
 - **推荐**：Windows 自解压安装包（`RivenLens_v3.0.0_Windows_Installer.exe`）
 - **便携版**：Windows 绿色压缩包（`RivenLens_v3.0.0_Windows_Portable.zip`，解压后双击 `裂罅透镜.exe` 即用）
 
-> 首次启动将自动弹出内置《用户手册》，之后随时可按 `Ctrl+Alt+D` 打开面板并点击顶栏 **`?`** 按钮查看。若 Warframe 以管理员权限运行，请使用 `启动悬浮窗_管理员.bat` 启动或在设置页一键重启为管理员。
+> **升级保留个人数据**：覆盖更新便携版时，仅需保留原目录中的 `data/` 文件夹（`user_settings.json`、`wishlist.json`、`roi_profiles.json`、`weekly_vendor_claims.json` 等个人配置）即可无缝继承全部设置与收藏。首次启动将自动弹出内置《用户手册》，之后随时可按 `Ctrl+Alt+D` 打开面板并点击顶栏 **`?`** 按钮查看。若 Warframe 以管理员权限运行，请使用 `启动悬浮窗_管理员.bat` 启动或在设置页一键重启为管理员。
 
 ---
 
@@ -52,8 +52,8 @@
 2. **🌌 实时世界状态 (`src/worldstate_tab.py` & `src/worldstate_client.py`)**：大陆友好高速多镜像（`fastly.jsdelivr.net` → `cdn.jsdelivr.net` → `raw.githubusercontent.com`）与 DE 官方 `worldState.php` 4s 快速故障转移（15 分钟熔断 + 官方源完整汉化）；6 个可拖拽胶囊子视图（总览时间循环 / 虚空裂缝含收藏置顶、拉黑折叠与窄宽 3 列适配 / 日常周常含深层与时空科研、双衍王境相对边框、1999 日历 6 色源力石与官方「荧尘」汉化 / 入侵警报活动 / 电波赏金含 Tau 熔城 / 奸商与周常清单含娜塔喀萨 Wiki 实时轮换解析、终幕信条 55%/60% 边框高亮）。
 3. **⚖ 仲裁 (`src/arbitration_tab.py` & `src/arbitration_client.py`)**：`browse.wf/arbys.txt` 实时排班、88 节点 S/A/B/C/D 效率分级、右键收藏喜爱节点与开局前去重提醒。
 4. **📦 我的挂单 (`src/my_orders_tab.py`)**：只读游戏 ID（点击 `设置` 直达设置页修改）；公开在售/求购/紫卡/玄骸挂单；7 天成交均价 & 48h 成交量、偏差筛选徽章、全列排序、一键复制 `-1`/`+1` 调价、刷新自动清空残留搜索、`< 780px` 纯图标适配。
-5. **🔍 市场查价 (`src/market_price_tab.py`)**：3,990+ 中英联想、最近 10 条历史、48h 均价与成交量、等级筛选、套装↔部件切换；可上下拖拽的垂直 **`QSplitter`** 盯盘面板（记忆占比并与愿望单双向同步）；语言徽章与智能双语 `/w` 密语。
-6. **📖 资料图鉴 (`src/resource_wiki_tab.py`、`src/mod_wiki_view.py`、`src/gear_wiki_view.py`)**：4 子视图懒加载（材料 74 含 12 种专属小图标+晶体图标，Wiki 按钮统一收纳至展开区 / Mod 获取 / 普通战甲 / 普通武器），统一纯黑底大心形愿望单按钮与 `🔗` 超链接图标，**全图鉴跨分类 Omnibox 联想下拉 + 空结果一键跨分类跳转**，顶栏一键 **`🔄 更新数据`** 底层热拔插零重启重载（共享 `public_export_client.py` 与 `dict.en.json`+`dict.zh.json` 同 Key 对齐汉化）。
+5. **🔍 市场查价 (`src/market_price_tab.py`)**：3,990+ 中英联想、最近 10 条历史、48h 均价与成交量、等级筛选、套装↔部件切换；可上下拖拽的垂直 **`QSplitter`** 盯盘面板（记忆占比、展开/拖拽紧凑透明排版，并与愿望单双向同步）；语言徽章与智能双语 `/w` 密语。
+6. **📖 资料图鉴 (`src/resource_wiki_tab.py`、`src/mod_wiki_view.py`、`src/gear_wiki_view.py`)**：4 子视图懒加载（材料 88 含 12 种专属小图标+晶体图标、佩里塔/熔城 15 项「掉率待上游补全」降级条与全息密钥归入特殊/活动，Wiki 按钮统一收纳至展开区 / Mod 获取 / 普通战甲 / 普通武器），统一纯黑底大心形愿望单按钮与 `🔗` 超链接图标，**全图鉴跨分类 Omnibox 联想下拉 + 空结果一键跨分类跳转**，顶栏一键 **`🔄 更新数据`** 底层热拔插零重启重载（共享 `public_export_client.py` 与 `dict.en.json`+`dict.zh.json` 同 Key 对齐汉化）。
 7. **💝 我想要 (`src/wishlist_tab.py` & `src/wishlist_store.py`)**：Omnibox 二合一添加 5 类目标，顶部「当前可执行」聚合栏，与开核桃浮窗缺件高亮、市场盯盘、虚空商人已拥有状态双向联动，`< 680px` 纯图标适配。
 8. **💎 遗物 (`src/relic_tab.py` & `src/relic_data.py`)**：6 态实时引擎（常规在池 / Prime 重生 / 虚空商人 / 九重天常驻 / Tau 永久 / 已入库）、**5 项 EV 期望收益排序 + `✨ 建议光辉` / `完整即可` 徽章**、**`🪙 杜卡德榜` (Top 40 换杜卡排行 + `常驻垃圾` 标记 + 一键查价)**、杜卡德图标 + 7 天均价、安魂 Eterna 机制、Radshare 喊话、`< 680px` 纯图标适配。
 
@@ -82,7 +82,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python main.py
 
-# 全量单元测试（315 项）
+# 全量单元测试（316 项）
 python -m unittest discover -s tests
 
 # 本地打包（保留 dist\裂罅透镜\data\ 个人配置）

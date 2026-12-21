@@ -528,7 +528,8 @@ class TestMarketPriceTabWidgetSmoke(unittest.TestCase):
                 tab.deleteLater()
 
     def test_market_watchlist_syncs_with_wishlist_store(self) -> None:
-        _ensure_qapp()
+        app = _ensure_qapp()
+        from PyQt6.QtWidgets import QSizePolicy
         from src.wishlist_store import WishlistStore
 
         with tempfile.TemporaryDirectory() as td:
@@ -567,6 +568,22 @@ class TestMarketPriceTabWidgetSmoke(unittest.TestCase):
                 self.assertEqual(len(wl_store.list_market_tracked_items()), 1)
                 self.assertIn("(1)", tab._lbl_watchlist_title.text())
                 self.assertEqual(tab._watchlist_cards_lay.count(), 1)
+
+                # Expand watchlist + simulate vertical QSplitter resize: cards & price labels stay compact & transparent
+                tab.resize(760, 620)
+                tab._on_toggle_watchlist_expanded()
+                tab._main_splitter.setSizes([260, 280])
+                app.processEvents()
+                card = tab._watchlist_cards_lay.itemAt(0).widget()
+                self.assertIsNotNone(card)
+                self.assertEqual(card.sizePolicy().verticalPolicy(), QSizePolicy.Policy.Fixed)
+                self.assertLessEqual(card.height(), 48)
+                qss = tab.styleSheet()
+                for sel in ("QLabel#MarketPriceLabel", "QLabel#MarketDeltaDown", "QLabel#MarketDeltaUp"):
+                    idx = qss.index(sel)
+                    block = qss[idx : qss.index("}", idx)]
+                    self.assertIn("background: transparent", block)
+                tab._on_toggle_watchlist_expanded()
 
                 # Removing from WishlistStore updates MarketPriceTab immediately
                 tracked = wl_store.list_market_tracked_items()[0]

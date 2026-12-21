@@ -537,15 +537,30 @@ class RivenControlPanel(QWidget):
         self._geo_save_timer.setInterval(350)
         self._geo_save_timer.timeout.connect(self._emit_current_geometry)
 
+        import time as _time
+        _cp_t0 = _time.perf_counter()
         self.setWindowIcon(load_app_icon())
         self.setMinimumSize(MIN_PANEL_WIDTH, MIN_PANEL_HEIGHT)
         self._build_ui()
+        _cp_t1 = _time.perf_counter()
         self._apply_stylesheet()
+        _cp_t2 = _time.perf_counter()
         self.sync_from_settings(settings)
         self.refresh_db_timestamp()
         self.refresh_weapon_completer()
+        _cp_t3 = _time.perf_counter()
         self.retranslate_ui(initial_ui_lang)
         self._apply_initial_geometry(settings.panel_geometry)
+        _cp_t4 = _time.perf_counter()
+        print(
+            f"[StartupTiming] control_panel.__init__       | "
+            f"total={(_cp_t4 - _cp_t0) * 1000.0:6.1f}ms | "
+            f"build_ui={(_cp_t1 - _cp_t0) * 1000.0:5.1f}ms | "
+            f"qss={(_cp_t2 - _cp_t1) * 1000.0:5.1f}ms | "
+            f"sync_db={(_cp_t3 - _cp_t2) * 1000.0:5.1f}ms | "
+            f"retranslate={(_cp_t4 - _cp_t3) * 1000.0:5.1f}ms",
+            flush=True,
+        )
 
     def _fpx(self, base_px: int = 13) -> int:
         return scale_ui_font_px(base_px, getattr(self, "_font_px", 13))
@@ -1012,11 +1027,15 @@ class RivenControlPanel(QWidget):
                 border-bottom: none;
                 border-top-left-radius: 6px;
                 border-top-right-radius: 6px;
-                padding: 7px 16px;
+                padding: 7px 14px;
                 margin-right: 4px;
                 font-size: {f13}px;
                 font-weight: 600;
                 outline: none;
+            }}
+            QTabWidget#MainTabs[compactTabs="true"] > QTabBar::tab {{
+                padding: 6px 10px;
+                min-width: 28px;
             }}
             QTabWidget#MainTabs > QTabBar::tab:hover {{
                 background-color: {sec_hover};
@@ -1040,6 +1059,7 @@ class RivenControlPanel(QWidget):
                 tab_w.set_theme_colors(colors)
         if hasattr(self, "_manual_tab"):
             self._manual_tab.set_theme_colors(colors)
+        self._refresh_main_tab_titles()
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
@@ -1245,11 +1265,60 @@ class RivenControlPanel(QWidget):
 
         # Top-level Tab Container (drag-and-drop movable tabs; order persisted in user_settings.json)
         self._reordering_main_tabs = False
-        self._main_tabs = QTabWidget()
+        from PyQt6.QtWidgets import QStyle, QStyleOptionTab, QStylePainter, QTabBar
+
+        class _CenteredIconTabBar(QTabBar):
+            """TabBar that centers icon-only tabs geometrically inside each tab rect (immune to QSS padding offset)."""
+
+            def paintEvent(self, event) -> None:  # noqa: N802
+                # Fast path: if any tab has text, fall back to native QTabBar painting
+                has_icon_only = any(
+                    (not self.tabText(i)) and (not self.tabIcon(i).isNull())
+                    for i in range(self.count())
+                )
+                if not has_icon_only:
+                    super().paintEvent(event)
+                    return
+
+                painter = QStylePainter(self)
+                cur = self.currentIndex()
+                # Draw non-selected tabs first, then selected tab on top (standard Qt z-order)
+                order = [i for i in range(self.count()) if i != cur]
+                if 0 <= cur < self.count():
+                    order.append(cur)
+
+                for i in order:
+                    opt = QStyleOptionTab()
+                    self.initStyleOption(opt, i)
+                    if (not opt.text) and (not opt.icon.isNull()):
+                        painter.drawControl(QStyle.ControlElement.CE_TabBarTabShape, opt)
+                        sz = self.iconSize()
+                        if not sz.isValid() or sz.width() <= 0:
+                            sz = QSize(17, 17)
+                        mode = QIcon.Mode.Normal if (opt.state & QStyle.StateFlag.State_Enabled) else QIcon.Mode.Disabled
+                        state = QIcon.State.On if (opt.state & QStyle.StateFlag.State_Selected) else QIcon.State.Off
+                        pm = opt.icon.pixmap(sz, mode, state)
+                        if not pm.isNull():
+                            # Center strictly inside the visible tab shape rect (accounting for QSS margin-right)
+                            r = opt.rect
+                            x = r.x() + (r.width() - pm.width()) // 2
+                            y = r.y() + (r.height() - pm.height()) // 2
+                            painter.drawPixmap(x, y, pm)
+                    else:
+                        painter.drawControl(QStyle.ControlElement.CE_TabBarTab, opt)
+                painter.end()
+
+        class _MainTabsWidget(QTabWidget):
+            def __init__(self, parent=None):
+                super().__init__(parent)
+                self.setTabBar(_CenteredIconTabBar(self))
+
+        self._main_tabs = _MainTabsWidget()
         self._main_tabs.setObjectName("MainTabs")
         self._main_tabs.setDocumentMode(False)
         self._main_tabs.setMovable(True)
         self._main_tabs.tabBar().setCursor(Qt.CursorShape.PointingHandCursor)
+        self._main_tabs.tabBar().setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
         # Lazy top-level tab registry: only `settings` (inline) + the user's first visible tab
         # are instantiated during startup; all other tabs use lightweight placeholders until visited.
@@ -2863,26 +2932,80 @@ class RivenControlPanel(QWidget):
         )
         icon_fallbacks = {
             "settings": "⚙",
-            "worldstate": "🌌",
+            "worldstate": "⏳",
             "arbitration": "⚖",
             "my_orders": "📦",
             "market_price": "🔍",
             "resource_wiki": "📖",
-            "wishlist": "💝",
-            "relic": "💎",
+            "wishlist": "♡",
+            "relic": "◈",
         }
+        static_tab_icons = {
+            "settings": "nav_settings",
+            "worldstate": "nav_worldstate",
+            "arbitration": "hexisSigil",
+            "my_orders": "bundle",
+            "market_price": "spectate",
+            "resource_wiki": "warsalvag",
+            "wishlist": "nav_wishlist",
+            "relic": "nav_relic",
+        }
+        try:
+            from src.icon_manager import IconManager
+            icon_mgr = IconManager.instance()
+        except Exception:
+            icon_mgr = None
+        theme_colors = getattr(self, "_theme_colors", None) or {}
+        theme_preset = str(getattr(self, "_theme_preset", "") or "")
+        bg_col = QColor(str(theme_colors.get("bg") or "#101614"))
+        bg_lum = (0.299 * bg_col.red() + 0.587 * bg_col.green() + 0.114 * bg_col.blue()) if bg_col.isValid() else 20.0
+        tab_text_col = str(theme_colors.get("text") or "#E6EDF3")
+        tab_accent_col = str(theme_colors.get("accent") or tab_text_col)
+        # All 8 top-level tabs share one unified tint pipeline: monochrome unselected -> theme accent when selected
+        unselected_col = "#FFFFFF" if bg_lum < 140.0 else tab_text_col
+        cur_idx = self._main_tabs.currentIndex()
+        # Unified crisp icon size across all 8 top-level monochrome tabs
+        icon_px = max(16, min(22, self._fpx(17) if hasattr(self, "_fpx") else 17))
+        self._main_tabs.setIconSize(QSize(icon_px, icon_px))
+        if self._main_tabs.property("compactTabs") != compact:
+            self._main_tabs.setProperty("compactTabs", compact)
+            self._main_tabs.style().unpolish(self._main_tabs)
+            self._main_tabs.style().polish(self._main_tabs)
+
         for tab_key, tab_widget in self._main_tab_widgets.items():
             idx = self._main_tabs.indexOf(tab_widget)
             if idx < 0:
                 continue
             full_title = I18N.t(self._main_tab_i18n_keys[tab_key], lang)
+            icon_key = static_tab_icons.get(tab_key)
+            has_qicon = False
+            if icon_key and icon_mgr is not None and icon_mgr.get_static_icon_path(icon_key) is not None:
+                is_active = idx == cur_idx
+                tint_col = tab_accent_col if is_active else unselected_col
+                qicon = icon_mgr.get_tinted_qicon(
+                    icon_key,
+                    size=icon_px,
+                    color_hex=tint_col,
+                    theme_key=theme_preset,
+                    active=is_active,
+                )
+                if not qicon.isNull():
+                    self._main_tabs.setTabIcon(idx, qicon)
+                    has_qicon = True
+            if not has_qicon:
+                self._main_tabs.setTabIcon(idx, QIcon())
+
+            parts = full_title.strip().split(" ", 1)
+            stripped_title = parts[1].strip() if (has_qicon and len(parts) == 2 and len(parts[0]) <= 3) else full_title
             if compact:
-                parts = full_title.strip().split(" ", 1)
-                icon_only = parts[0] if (parts and len(parts[0]) <= 3) else icon_fallbacks.get(tab_key, full_title[:2])
-                self._main_tabs.setTabText(idx, icon_only)
-                self._main_tabs.setTabToolTip(idx, f"{full_title} · {drag_tip}")
+                if has_qicon:
+                    self._main_tabs.setTabText(idx, "")
+                else:
+                    icon_only = parts[0] if (parts and len(parts[0]) <= 3) else icon_fallbacks.get(tab_key, full_title[:2])
+                    self._main_tabs.setTabText(idx, icon_only)
+                self._main_tabs.setTabToolTip(idx, f"{stripped_title} · {drag_tip}")
             else:
-                self._main_tabs.setTabText(idx, full_title)
+                self._main_tabs.setTabText(idx, stripped_title)
                 self._main_tabs.setTabToolTip(idx, drag_tip)
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
@@ -2931,12 +3054,14 @@ class RivenControlPanel(QWidget):
                 self._main_tabs.setCurrentWidget(cur_widget)
         finally:
             self._reordering_main_tabs = False
+        self._refresh_main_tab_titles()
 
     def _on_main_tab_moved(self, _from_idx: int, _to_idx: int) -> None:
         if self._reordering_main_tabs:
             return
         order = self.main_tab_order()
         self._settings.main_tab_order = list(order)
+        self._refresh_main_tab_titles()
         self.main_tab_order_changed.emit(list(order))
 
     def _on_worldstate_subview_order_changed(self, order: list) -> None:
@@ -3172,6 +3297,7 @@ class RivenControlPanel(QWidget):
             if idx >= 0:
                 was_current = self._main_tabs.currentIndex() == idx
                 tab_text = self._main_tabs.tabText(idx)
+                tab_icon = self._main_tabs.tabIcon(idx)
                 tab_tip = self._main_tabs.tabToolTip(idx)
                 self._reordering_main_tabs = True
                 prev_block = self._main_tabs.blockSignals(True)
@@ -3180,6 +3306,8 @@ class RivenControlPanel(QWidget):
                     old_w.hide()
                     old_w.deleteLater()
                     self._main_tabs.insertTab(idx, real_w, tab_text)
+                    if not tab_icon.isNull():
+                        self._main_tabs.setTabIcon(idx, tab_icon)
                     if tab_tip:
                         self._main_tabs.setTabToolTip(idx, tab_tip)
                     if was_current:
@@ -3187,6 +3315,7 @@ class RivenControlPanel(QWidget):
                 finally:
                     self._main_tabs.blockSignals(prev_block)
                     self._reordering_main_tabs = False
+                self._refresh_main_tab_titles()
         return real_w
 
     @property
@@ -3274,6 +3403,7 @@ class RivenControlPanel(QWidget):
             else:
                 if hasattr(tab_w, "deactivate_tab"):
                     tab_w.deactivate_tab()
+        self._refresh_main_tab_titles()
 
     def _on_worldstate_prefs_changed(self, mirror_url: str, fissure_filters: dict) -> None:
         self._settings.worldstate_mirror_url = str(mirror_url or "").strip()

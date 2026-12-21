@@ -33,6 +33,9 @@ keystore.properties
 debug_out/
 screen shot/
 warframe icon source/
+assets/New/
+assets/Faction/
+assets/Faction.zip
 *.log
 
 # Personal runtime settings, WM cache & downloaded OCR models

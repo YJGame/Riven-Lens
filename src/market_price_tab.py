@@ -558,6 +558,7 @@ class MarketPriceTabWidget(QWidget):
         w_lay.setSpacing(6)
 
         self._watchlist_hdr_widget = QWidget(self._watchlist_frame)
+        self._watchlist_hdr_widget.setObjectName("MarketTransparentRow")
         w_hdr = QHBoxLayout(self._watchlist_hdr_widget)
         w_hdr.setContentsMargins(0, 0, 0, 0)
         w_hdr.setSpacing(8)
@@ -593,6 +594,7 @@ class MarketPriceTabWidget(QWidget):
         self._watchlist_cards_lay = QVBoxLayout(self._watchlist_container)
         self._watchlist_cards_lay.setContentsMargins(0, 0, 2, 0)
         self._watchlist_cards_lay.setSpacing(4)
+        self._watchlist_cards_lay.setAlignment(Qt.AlignmentFlag.AlignTop)
         self._watchlist_scroll.setWidget(self._watchlist_container)
         w_lay.addWidget(self._watchlist_scroll, stretch=1)
 
@@ -1484,6 +1486,7 @@ class MarketPriceTabWidget(QWidget):
                 hit = fav.is_market_target_hit()
                 card = QFrame(self._watchlist_container)
                 card.setObjectName("MarketFavCardHit" if hit else "MarketFavCard")
+                card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
                 c_lay = QHBoxLayout(card)
                 c_lay.setContentsMargins(8, 4, 6, 4)
                 c_lay.setSpacing(6)
@@ -1513,6 +1516,7 @@ class MarketPriceTabWidget(QWidget):
                 btn_disp = f"{disp} (R{fav.rank_filter})" if fav.rank_filter is not None else disp
                 btn_open = QPushButton(btn_disp, card)
                 btn_open.setObjectName("MarketFavNameBtn")
+                btn_open.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
                 btn_open.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_open.clicked.connect(
@@ -1520,7 +1524,7 @@ class MarketPriceTabWidget(QWidget):
                         f.slug, f.name_en, f.name_zh, f.max_rank, rank_filter=f.rank_filter
                     )
                 )
-                c_lay.addWidget(btn_open, stretch=1)
+                c_lay.addWidget(btn_open, 1, Qt.AlignmentFlag.AlignVCenter)
 
                 # Price + Delta badge
                 price_str = _fmt_price(fav.last_sell_price)
@@ -1531,40 +1535,44 @@ class MarketPriceTabWidget(QWidget):
                 else:
                     delta_str = ""
                 lbl_p = QLabel(f"{price_str}{delta_str}", card)
+                lbl_p.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
                 if delta is not None and delta < 0:
                     lbl_p.setObjectName("MarketDeltaDown")
                 elif delta is not None and delta > 0:
                     lbl_p.setObjectName("MarketDeltaUp")
                 else:
                     lbl_p.setObjectName("MarketPriceLabel")
-                c_lay.addWidget(lbl_p)
+                c_lay.addWidget(lbl_p, 0, Qt.AlignmentFlag.AlignVCenter)
 
                 # Optional target badge
                 if fav.target_price and fav.target_price > 0:
                     t_dir = fav.target_direction or "buy_below"
                     sym = "≤" if t_dir == "buy_below" else "≥"
                     lbl_t = QLabel(f"🎯 {sym}{fav.target_price}", card)
+                    lbl_t.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
                     lbl_t.setObjectName("MarketTargetHitBadge" if hit else "MarketTargetBadge")
-                    c_lay.addWidget(lbl_t)
+                    c_lay.addWidget(lbl_t, 0, Qt.AlignmentFlag.AlignVCenter)
 
                 btn_target = QPushButton(_t(self._lang, "目标", "Target"), card)
                 btn_target.setObjectName("MarketMiniBtn")
+                btn_target.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                 btn_target.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_target.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_target.clicked.connect(
                     lambda _checked=False, f=fav: self._on_edit_target_price(f)
                 )
-                c_lay.addWidget(btn_target)
+                c_lay.addWidget(btn_target, 0, Qt.AlignmentFlag.AlignVCenter)
 
                 btn_del = QPushButton("✕", card)
                 btn_del.setObjectName("MarketMiniBtn")
+                btn_del.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                 btn_del.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_del.setFixedWidth(26)
                 btn_del.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_del.clicked.connect(
                     lambda _checked=False, item_id=fav.id: self._on_remove_favorite(item_id)
                 )
-                c_lay.addWidget(btn_del)
+                c_lay.addWidget(btn_del, 0, Qt.AlignmentFlag.AlignVCenter)
 
                 self._watchlist_cards_lay.addWidget(card)
         finally:
@@ -1777,17 +1785,23 @@ class MarketPriceTabWidget(QWidget):
                 border: 1px solid {_rgba_str(c_border, 0.38)};
                 border-radius: 8px;
             }}
+            QWidget#MarketTransparentRow {{
+                background: transparent;
+            }}
             QLabel#MarketSectionTitle {{
+                background: transparent;
                 color: {c_accent};
                 font-size: {fs_base}px;
                 font-weight: 700;
             }}
             QLabel#MarketItemTitle {{
+                background: transparent;
                 color: {c_text};
                 font-size: {fs_title}px;
                 font-weight: 700;
             }}
             QLabel#MarketSubtleLabel, QLabel#MarketEmptyHint {{
+                background: transparent;
                 color: {_rgba_str(c_text, 0.72)};
                 font-size: {fs_sm}px;
             }}
@@ -1922,16 +1936,19 @@ class MarketPriceTabWidget(QWidget):
                 color: {c_accent};
             }}
             QLabel#MarketPriceLabel {{
+                background: transparent;
                 color: {c_accent};
                 font-size: {fs_sm}px;
                 font-weight: 700;
             }}
             QLabel#MarketDeltaDown {{
+                background: transparent;
                 color: #4ADE80;
                 font-size: {fs_sm}px;
                 font-weight: 700;
             }}
             QLabel#MarketDeltaUp {{
+                background: transparent;
                 color: #FB7185;
                 font-size: {fs_sm}px;
                 font-weight: 700;

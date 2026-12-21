@@ -192,9 +192,15 @@ def _keep_binary(entry) -> bool:
 
 a.binaries = [entry for entry in a.binaries if _keep_binary(entry)]
 
-# Trim unused Qt6 translation catalogs (keep only zh_CN and en)
+# Trim unused Qt6 translation catalogs (keep only zh_CN and en) & raw local icon staging folders under assets/
 def _keep_data(entry) -> bool:
     dest_l = entry[0].replace("\\", "/").lower()
+    if (
+        dest_l.startswith("assets/new/")
+        or dest_l.startswith("assets/faction/")
+        or dest_l == "assets/faction.zip"
+    ):
+        return False
     if "pyqt6/qt6/translations/" in dest_l and dest_l.endswith(".qm"):
         fname = dest_l.rsplit("/", 1)[-1]
         return ("_zh_cn" in fname) or ("_en" in fname)
@@ -204,9 +210,19 @@ a.datas = [entry for entry in a.datas if _keep_data(entry)]
 
 pyz = PYZ(a.pure)
 
+splash = Splash(
+    str(PROJECT_ROOT / "assets" / "splash.png"),
+    binaries=a.binaries,
+    datas=a.datas,
+    text_pos=None,
+    minify_script=True,
+    always_on_top=True,
+)
+
 exe = EXE(
     pyz,
     a.scripts,
+    splash,
     [],
     exclude_binaries=True,  # --onedir folder mode (reduces AV false positives)
     name="裂罅透镜",
@@ -227,6 +243,7 @@ exe = EXE(
 coll = COLLECT(
     exe,
     a.binaries,
+    splash.binaries,
     a.datas,
     strip=False,
     upx=False,

@@ -1599,7 +1599,7 @@
       "全息",
       "holokey"
     ],
-    "category": "航道星舰",
+    "category": "特殊/活动",
     "wiki_url": "https://wiki.warframe.com/w/Corrupted_Holokey",
     "top_methods": [
       {
@@ -3101,14 +3101,627 @@
       },
       {
         "rank": 3,
-        "title": "组队携带资源加成与摸尸战甲",
-        "location": "Tau 星系 - 熔城生存 / 虚空覆涌",
-        "tips": "配合资源数量加成与摸尸阵容在无尽任务中持续刷取，可一次性囤够数周兑换额度。",
-        "title_en": "Squad Up with Resource Boosters & Loot-Frames",
-        "location_en": "Tau System - Fornax Survival / Void Cascade",
-        "tips_en": "Pair Resource Boosters with loot-frame squads in endless missions to stockpile several weeks' worth of exchanges in a single session."
+        "title": "组队携带资源加成与娜塔喀萨周常联动",
+        "location": "Tau 星系 - 熔城生存 / 虚空覆涌 / 娜塔喀萨周常商店",
+        "tips": "掉率待上游补全；配合资源数量加成与摸尸阵容在无尽任务中持续刷取，可同时满足卡图拉斯特与娜塔喀萨周常商店兑换需求。",
+        "title_en": "Squad Boosters & Natahgasa Weekly Shop Synergy",
+        "location_en": "Tau System - Fornax Survival / Void Cascade / Natahgasa Weekly Shop",
+        "tips_en": "Drop rate pending upstream data. Pair Resource Boosters with loot-frame squads in endless missions to cover both Catulast and Natahgasa weekly shop rotations."
       }
     ],
-    "image_url": "https://wiki.warframe.com/images/thumb/DistilledLashali.png/128px-DistilledLashali.png?74e06"
+    "image_url": "https://wiki.warframe.com/images/thumb/DistilledLashali.png/128px-DistilledLashali.png?74e06",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "chips",
+    "name_zh": "筹码",
+    "name_en": "Chips",
+    "aliases": [
+      "熔城筹码",
+      "Fornax筹码",
+      "Portau",
+      "chips"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Chips",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "Tau 熔城（Fornax）常规任务与赏金 — 主力来源",
+        "location": "Tau 星系 - 熔城（各任务节点与赏金）",
+        "tips": "掉率待上游补全；熔城（Fornax）任务结算与敌人掉落均可稳定获取筹码，是熔城最通用的交易通货。",
+        "title_en": "Tau Fornax Missions & Bounties — Primary Source",
+        "location_en": "Tau System - Fornax (Standard Missions & Bounties)",
+        "tips_en": "Drop rate pending upstream data. Earned from Fornax mission completions and drops as the primary local tender."
+      },
+      {
+        "rank": 2,
+        "title": "末绽休息室 / 长者绣园 / 娜塔喀萨商店兑换用途",
+        "location": "末绽休息室（Garvon）/ 长者绣园（Helamek）/ 娜塔喀萨周常商店",
+        "tips": "用于 Portau 下注、在 Garvon 处购买 Portau 卡牌、在 Helamek 处兑换装饰，亦是娜塔喀萨周常商店常见兑换材料之一。",
+        "title_en": "Lastbloom Lounge / Elder Rustgarden / Natahgasa Vendors",
+        "location_en": "Lastbloom Lounge (Garvon) / Elder Rustgarden (Helamek) / Natahgasa Weekly Shop",
+        "tips_en": "Wagered in Portau, spent on Portau cards at Garvon and decorations at Helamek, and frequently required in Natahgasa's weekly rotation."
+      },
+      {
+        "rank": 3,
+        "title": "结合 Tau 全能裂缝同步刷取",
+        "location": "Tau 星系 - 熔城全能裂缝节点",
+        "tips": "优先选择熔城全能裂缝与钢铁之路节点，在开遗物的同时顺带囤积筹码与其它熔城材料。",
+        "title_en": "Pair with Tau Omnia Fissures",
+        "location_en": "Tau System - Fornax Omnia Fissure Nodes",
+        "tips_en": "Run Fornax Omnia Fissures on Steel Path to crack relics while passively stockpiling Chips alongside other Fornax resources."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/Chips.png/128px-Chips.png?11d20",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "chimeric_distillate",
+    "name_zh": "嵌合馏出物",
+    "name_en": "Chimeric Distillate",
+    "aliases": [
+      "馏出物",
+      "嵌合",
+      "熔城稀有",
+      "chimeric"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Chimeric_Distillate",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "熔城（Fornax）任务与赏金 — 稀有产出",
+        "location": "Tau 星系 - 熔城（Manifold 90-BF / 长者绣园 / 末绽休息室路线任务）",
+        "tips": "掉率待上游补全；属于熔城稀有资源，刷取高密度路线任务并携带资源数量加成与摸尸战甲可显著提高产出。",
+        "title_en": "Fornax Missions & Bounties — Rare Drop",
+        "location_en": "Tau System - Fornax (Manifold 90-BF / Elder Rustgarden / Lastbloom Lounge routes)",
+        "tips_en": "Drop rate pending upstream data. Rare Fornax resource; run high-density route missions with Resource Boosters and loot frames."
+      },
+      {
+        "rank": 2,
+        "title": "娜塔喀萨周常商店核心兑换素材",
+        "location": "Tau 星系 - 娜塔喀萨周常商店（每周一 UTC 00:00 轮换）",
+        "tips": "常作为娜塔喀萨高价值周常商品（如 Forma / 源力石 / 荧尘储藏箱等）的双材料成本之一，可在「实时世界状态 -> 奸商/兑换」查看当周需求。",
+        "title_en": "Natahgasa Weekly Shop Exchange Material",
+        "location_en": "Tau System - Natahgasa Weekly Shop (Resets Mon 00:00 UTC)",
+        "tips_en": "Frequently required alongside a secondary Tau resource for Natahgasa's weekly offerings; check Live Worldstate -> Traders for the active week."
+      },
+      {
+        "rank": 3,
+        "title": "钢铁之路组队联动刷取",
+        "location": "Tau 星系 - 熔城钢铁之路节点",
+        "tips": "利用钢铁之路自带的 +100% 资源掉落几率加成，搭配猫/资源加成组队刷取熔城稀有材料更省时间。",
+        "title_en": "Steel Path Squad Farming Synergy",
+        "location_en": "Tau System - Fornax Steel Path Nodes",
+        "tips_en": "Leverage Steel Path's innate +100% Resource Drop Chance boost with squad loot frames to stockpile rare Fornax drops faster."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/ChimericDistillate.png/128px-ChimericDistillate.png?e2de5",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "hive_drowned_core",
+    "name_zh": "巢溺核心",
+    "name_en": "Hive-Drowned Core",
+    "aliases": [
+      "巢溺",
+      "黑雨核心",
+      "hive drowned",
+      "hivedrowned"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Hive-Drowned_Core",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "击杀熔城「巢溺（Hive-Drowned）」敌人掉落",
+        "location": "Tau 星系 - 熔城（常规任务与赏金中的巢溺敌群）",
+        "tips": "掉率待上游补全；在熔城任务与赏金中击杀被黑雨侵蚀的巢溺敌人即可掉落，推荐高刷怪量无尽节点。",
+        "title_en": "Defeat Hive-Drowned Enemies on Fornax",
+        "location_en": "Tau System - Fornax (Missions & Bounties with Hive-Drowned enemies)",
+        "tips_en": "Drop rate pending upstream data. Dropped by Hive-Drowned Sentient enemies across Fornax missions and bounties."
+      },
+      {
+        "rank": 2,
+        "title": "娜塔喀萨周常商店兑换联动",
+        "location": "Tau 星系 - 娜塔喀萨周常商店",
+        "tips": "娜塔喀萨周常轮换常消耗巢溺核心，刷取熔城赏金时建议随手保留库存。",
+        "title_en": "Natahgasa Weekly Shop Synergy",
+        "location_en": "Tau System - Natahgasa Weekly Shop",
+        "tips_en": "Commonly requested in Natahgasa's weekly shop rotation; keep a reserve while running Fornax bounties."
+      },
+      {
+        "rank": 3,
+        "title": "摸尸战甲 + 钢铁之路增产",
+        "location": "Tau 星系 - 熔城钢铁之路无尽任务",
+        "tips": "Nekros / Khora 等额外掉落技能配合钢铁之路掉率加成，可大幅提高巢溺核心单位时间收益。",
+        "title_en": "Loot-Frames + Steel Path Drop Chance",
+        "location_en": "Tau System - Fornax Steel Path Endless",
+        "tips_en": "Combine Nekros/Khora extra loot abilities with Steel Path drop chance bonus to maximize cores per minute."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/HiveDrownedCore.png/128px-HiveDrownedCore.png?11d20",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "hydraulystic_fluid",
+    "name_zh": "液力流体",
+    "name_en": "Hydraulystic Fluid",
+    "aliases": [
+      "液压流体",
+      "液力",
+      "hydraulystic"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Hydraulystic_Fluid",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "破坏熔城场景内的「液力流体储藏箱」",
+        "location": "Tau 星系 - 熔城（任务与赏金场景容器）",
+        "tips": "掉率待上游补全；在熔城任务与赏金地图中破坏专属液力流体储藏箱即可稳定拾取。",
+        "title_en": "Break Hydraulystic Fluid Caches on Fornax",
+        "location_en": "Tau System - Fornax (Mission & Bounty map containers)",
+        "tips_en": "Drop rate pending upstream data. Obtained by destroying Hydraulystic Fluid caches scattered across Fornax missions and bounties."
+      },
+      {
+        "rank": 2,
+        "title": "携带范围破箱战甲与战利品雷达",
+        "location": "Tau 星系 - 熔城自由探索 / 快速任务节点",
+        "tips": "使用 Xaku / Limbo 等大范围破箱技能配合动物本能（战利品雷达），沿途扫箱效率远高于纯击杀。",
+        "title_en": "AoE Box-Breaker Frames + Loot Radar",
+        "location_en": "Tau System - Fornax Fast Clear Nodes",
+        "tips_en": "Use max-range Xaku or Limbo with Loot Radar to shatter map caches along the objective path for much faster farming."
+      },
+      {
+        "rank": 3,
+        "title": "娜塔喀萨周常商店与制造需求",
+        "location": "Tau 星系 - 娜塔喀萨周常商店",
+        "tips": "用于娜塔喀萨周常兑换与 Tau 装备制造，可在「实时世界状态 -> 奸商/兑换」对照当周清单按需补货。",
+        "title_en": "Natahgasa Weekly Shop & Crafting",
+        "location_en": "Tau System - Natahgasa Weekly Shop",
+        "tips_en": "Used in Natahgasa's weekly shop and Tau crafting blueprints; track weekly costs under Live Worldstate -> Traders."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/HydraulysticFluid.png/128px-HydraulysticFluid.png?11d20",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "lastbloom_signet",
+    "name_zh": "末绽印记",
+    "name_en": "Lastbloom Signet",
+    "aliases": [
+      "末绽",
+      "休息室印记",
+      "lastbloom",
+      "signet"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Lastbloom_Signet",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "熔城「末绽休息室（Lastbloom Lounge）」赏金任务",
+        "location": "Tau 星系 - 熔城 · 末绽休息室赏金",
+        "tips": "掉率待上游补全；完成末绽休息室发布的赏金任务与熔城节点可直接获得末绽印记。",
+        "title_en": "Lastbloom Lounge Bounties on Fornax",
+        "location_en": "Tau System - Fornax · Lastbloom Lounge Bounties",
+        "tips_en": "Drop rate pending upstream data. Rewarded directly from Lastbloom Lounge bounties and Fornax missions."
+      },
+      {
+        "rank": 2,
+        "title": "娜塔喀萨周常商店与集团兑换",
+        "location": "Tau 星系 - 娜塔喀萨周常商店 / 末绽休息室",
+        "tips": "用于末绽休息室集团声望/兑换以及娜塔喀萨周常限购清单，建议每周提前留存。",
+        "title_en": "Natahgasa Weekly Shop & Syndicate Exchange",
+        "location_en": "Tau System - Natahgasa Weekly Shop / Lastbloom Lounge",
+        "tips_en": "Spent at Lastbloom Lounge and in Natahgasa's weekly vendor offerings; keep a weekly buffer."
+      },
+      {
+        "rank": 3,
+        "title": "搭配熔城周常/赏金与全能裂缝连刷",
+        "location": "Tau 星系 - 熔城高阶赏金节点",
+        "tips": "高阶赏金可同时兼顾末绽印记、筹码、场景容器材料及熔城 Mod 掉落，避免重复跑图。",
+        "title_en": "Chain High-Tier Fornax Bounties",
+        "location_en": "Tau System - High-Tier Fornax Bounties",
+        "tips_en": "Higher-tier bounties bundle Lastbloom Signets with Chips, container resources, and Fornax Mod drops in one loop."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/LastbloomSignet.png/128px-LastbloomSignet.png?11d20",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "sentient_vitalizer",
+    "name_zh": "Sentient 活化剂",
+    "name_en": "Sentient Vitalizer",
+    "aliases": [
+      "活化剂",
+      "Sentient活化剂",
+      "vitalizer"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Sentient_Vitalizer",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "破坏熔城场景内的「Sentient 活化剂瓮」",
+        "location": "Tau 星系 - 熔城（任务与赏金场景容器）",
+        "tips": "掉率待上游补全；在熔城任务与赏金中寻找并击碎 Sentient 活化剂瓮（Urns）即可获得。",
+        "title_en": "Destroy Sentient Vitalizer Urns on Fornax",
+        "location_en": "Tau System - Fornax (Mission & Bounty map urns)",
+        "tips_en": "Drop rate pending upstream data. Acquired by breaking Sentient Vitalizer Urns across Fornax missions and bounties."
+      },
+      {
+        "rank": 2,
+        "title": "范围破箱与资源加成同步收集",
+        "location": "Tau 星系 - 熔城各赏金/任务路线",
+        "tips": "与液力流体储藏箱、通用羊水箱同属场景破坏容器，带上破箱战甲与资源数量加成一趟即可全收。",
+        "title_en": "AoE Box-Breaking with Resource Boosters",
+        "location_en": "Tau System - Fornax Mission Routes",
+        "tips_en": "Shares map-container farming routes with Hydraulystic Fluid caches and Universal Amniotika crates—sweep all three together."
+      },
+      {
+        "rank": 3,
+        "title": "娜塔喀萨周常商店兑换用途",
+        "location": "Tau 星系 - 娜塔喀萨周常商店",
+        "tips": "经常出现在娜塔喀萨当周兑换成本中，刷取熔城日常时顺路破箱即可轻松满足每周消耗。",
+        "title_en": "Natahgasa Weekly Shop Currency",
+        "location_en": "Tau System - Natahgasa Weekly Shop",
+        "tips_en": "Frequently appears in Natahgasa's weekly shop costs; breaking urns during regular Fornax runs easily covers weekly needs."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/SentientVitalizer.png/128px-SentientVitalizer.png?11d20",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "universal_amniotika",
+    "name_zh": "通用羊水",
+    "name_en": "Universal Amniotika",
+    "aliases": [
+      "羊水",
+      "amniotika"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Universal_Amniotika",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "破坏熔城场景内的「通用羊水箱」",
+        "location": "Tau 星系 - 熔城（任务与赏金场景箱子）",
+        "tips": "掉率待上游补全；在熔城任务与赏金地图中破坏通用羊水箱（Crates）即可拾取。",
+        "title_en": "Destroy Universal Amniotika Crates on Fornax",
+        "location_en": "Tau System - Fornax (Mission & Bounty map crates)",
+        "tips_en": "Drop rate pending upstream data. Found by breaking Universal Amniotika crates around Fornax during missions and bounties."
+      },
+      {
+        "rank": 2,
+        "title": "高机动破箱流顺路囤积",
+        "location": "Tau 星系 - 熔城任务路线",
+        "tips": "推荐 Xaku / Limbo + 战利品雷达 + 资源数量加成，在推进熔城赏金的同时一并扫清沿途箱子。",
+        "title_en": "Fast Box-Breaker Sweep",
+        "location_en": "Tau System - Fornax Bounty Routes",
+        "tips_en": "Run Xaku or Limbo with Loot Radar and Resource Boosters to sweep crates while completing Fornax objectives."
+      },
+      {
+        "rank": 3,
+        "title": "娜塔喀萨周常商店与装备制造",
+        "location": "Tau 星系 - 娜塔喀萨周常商店",
+        "tips": "常作为娜塔喀萨周常限购与熔城装备制造材料，可在「实时世界状态 -> 奸商/兑换」查看当周需求。",
+        "title_en": "Natahgasa Weekly Shop & Crafting",
+        "location_en": "Tau System - Natahgasa Weekly Shop",
+        "tips_en": "Used in Natahgasa weekly trades and Tau blueprints; check Live Worldstate -> Traders for current-week requirements."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/UniversalAmniotika.png/128px-UniversalAmniotika.png?11d20",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "agnovidisc",
+    "name_zh": "名盘",
+    "name_en": "Agnovidisc",
+    "aliases": [
+      "佩里塔名盘",
+      "深溯池",
+      "佩里塔",
+      "agnovidisc"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Agnovidisc",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "佩里塔叛乱（深溯池）箱子与敌人 — 常见掉落",
+        "location": "Tau 星系 - 佩里塔叛乱（深溯池任务）",
+        "tips": "掉率待上游补全；在佩里塔叛乱（深溯池）任务中开启场景箱子与击杀敌人即可稳定获取名盘。",
+        "title_en": "Perita Rebellion (Deepmine) Crates & Enemies — Common Drop",
+        "location_en": "Tau System - Perita Rebellion (Deepmine Missions)",
+        "tips_en": "Drop rate pending upstream data. Acquired from containers and enemies during Perita Rebellion missions."
+      },
+      {
+        "rank": 2,
+        "title": "结合佩里塔回忆头目任务同步刷取",
+        "location": "佩里塔叛乱 - 回忆：指节使 / 英魂统使 / 先锋",
+        "tips": "刷取人格超核、抒情桥或蛔虫 Prime 时沿途开箱击杀敌人即可同步大量积累名盘。",
+        "title_en": "Pair with Perita Recall Boss Runs",
+        "location_en": "Perita Rebellion - Recall: Dactolyst / Hunhullus / Vanguard",
+        "tips_en": "Naturally stockpiled from enemies and crates while farming boss-specific Perita materials."
+      },
+      {
+        "rank": 3,
+        "title": "携带资源加成与摸尸阵容增产",
+        "location": "佩里塔叛乱（深溯池 · 钢铁之路）",
+        "tips": "钢铁之路 + 资源数量加成可使单趟名盘、荣誉勋章与军功勋章综合产出翻倍。",
+        "title_en": "Steel Path + Resource Booster Synergy",
+        "location_en": "Perita Rebellion (Steel Path)",
+        "tips_en": "Steel Path drop chance plus a Resource Booster significantly boosts combined Agnovidisc, Laudavi, and Servoris yields."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/Agnovidisc.png/128px-Agnovidisc.png",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "laudavi",
+    "name_zh": "荣誉勋章",
+    "name_en": "Laudavi",
+    "aliases": [
+      "佩里塔荣誉勋章",
+      "佩里塔",
+      "深溯池",
+      "laudavi"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Laudavi",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "佩里塔叛乱（深溯池）箱子与敌人 — 罕见掉落",
+        "location": "Tau 星系 - 佩里塔叛乱（深溯池任务）",
+        "tips": "掉率待上游补全；在佩里塔叛乱（深溯池）任务中的箱子与敌人处获取。",
+        "title_en": "Perita Rebellion (Deepmine) Crates & Enemies — Uncommon Drop",
+        "location_en": "Tau System - Perita Rebellion (Deepmine Missions)",
+        "tips_en": "Drop rate pending upstream data. Drops from containers and enemies across Perita Rebellion missions."
+      },
+      {
+        "rank": 2,
+        "title": "与名盘、军功勋章同路线收集",
+        "location": "佩里塔叛乱（深溯池全节点）",
+        "tips": "带上战利品雷达与范围破箱技能，顺路开启隐藏资源箱可明显提升荣誉勋章产出。",
+        "title_en": "Sweep Crates Alongside Agnovidisc & Servoris",
+        "location_en": "Perita Rebellion (All Deepmine Nodes)",
+        "tips_en": "Use Loot Radar and AoE crate breaking to pick up extra Laudavi alongside Agnovidisc and Servoris."
+      },
+      {
+        "rank": 3,
+        "title": "钢铁之路组队摸尸刷取",
+        "location": "佩里塔叛乱（钢铁之路）",
+        "tips": "配合钢铁之路掉率加成与 Nekros / Khora 等额外掉落战甲，刷取效率更高。",
+        "title_en": "Steel Path Loot-Frame Squads",
+        "location_en": "Perita Rebellion (Steel Path)",
+        "tips_en": "Run Steel Path with Nekros or Khora to maximize uncommon resource drops per run."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/Laudavi.png/128px-Laudavi.png",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "servoris",
+    "name_zh": "军功勋章",
+    "name_en": "Servoris",
+    "aliases": [
+      "佩里塔军功勋章",
+      "佩里塔",
+      "深溯池",
+      "servoris"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Servoris",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "佩里塔叛乱（深溯池）箱子与敌人 — 稀有掉落",
+        "location": "Tau 星系 - 佩里塔叛乱（深溯池任务）",
+        "tips": "掉率待上游补全；属于佩里塔叛乱（深溯池）稀有材料，可从任务箱子与敌人处掉落。",
+        "title_en": "Perita Rebellion (Deepmine) Crates & Enemies — Rare Drop",
+        "location_en": "Tau System - Perita Rebellion (Deepmine Missions)",
+        "tips_en": "Drop rate pending upstream data. Rare Perita Rebellion resource obtained from mission containers and enemies."
+      },
+      {
+        "rank": 2,
+        "title": "钢铁之路 + 资源掉落几率加成优先",
+        "location": "佩里塔叛乱（深溯池 · 钢铁之路）",
+        "tips": "稀有材料对掉落几率加成最敏感，强烈建议在钢铁之路难度下组队携带摸尸战甲刷取。",
+        "title_en": "Prioritize Steel Path + Drop Chance Boosters",
+        "location_en": "Perita Rebellion (Steel Path)",
+        "tips_en": "Rare drops benefit heavily from Steel Path's +100% drop chance and squad loot abilities."
+      },
+      {
+        "rank": 3,
+        "title": "与佩里塔回忆任务同步兼收",
+        "location": "佩里塔叛乱 - 回忆任务节点",
+        "tips": "刷取回忆头目专属部件时顺手清理精英怪与资源箱，避免单独反复刷稀有素材。",
+        "title_en": "Combine with Perita Recall Boss Farming",
+        "location_en": "Perita Rebellion - Recall Mission Nodes",
+        "tips_en": "Clear containers and elite enemies during Recall boss runs to gather Servoris without dedicated extra runs."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/Servoris.png/128px-Servoris.png",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "ren_hypercore",
+    "name_zh": "人格超核",
+    "name_en": "Ren Hypercore",
+    "aliases": [
+      "指节使",
+      "佩里塔",
+      "回忆指节使",
+      "ren hypercore"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Ren_Hypercore",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "佩里塔叛乱（深溯池）「回忆：指节使」专属掉落",
+        "location": "Tau 星系 - 佩里塔叛乱（深溯池 · 回忆：指节使）",
+        "tips": "掉率待上游补全；官方导出说明为「可从佩里塔叛乱（深溯池）中的回忆：指节使任务中获取」。",
+        "title_en": "Perita Rebellion — Recall: Dactolyst Exclusive",
+        "location_en": "Tau System - Perita Rebellion (Deepmine · Recall: Dactolyst)",
+        "tips_en": "Drop rate pending upstream data. Obtained specifically from the Recall: Dactolyst mission in Perita Rebellion."
+      },
+      {
+        "rank": 2,
+        "title": "携带资源数量加成速刷头目",
+        "location": "佩里塔叛乱 - 回忆：指节使",
+        "tips": "建议搭配高单体爆发配置缩短头目战耗时，并开启资源数量加成提高单局收益。",
+        "title_en": "High Single-Target DPS + Resource Booster",
+        "location_en": "Perita Rebellion - Recall: Dactolyst",
+        "tips_en": "Bring a high single-target boss-killer loadout with a Resource Booster to speed up clears."
+      },
+      {
+        "rank": 3,
+        "title": "沿途兼收佩里塔通用材料",
+        "location": "佩里塔叛乱（深溯池）",
+        "tips": "刷取人格超核的同时可顺带收集名盘、荣誉勋章、军功勋章与英勇徽章。",
+        "title_en": "Simultaneous Perita Resource Stockpiling",
+        "location_en": "Perita Rebellion (Deepmine)",
+        "tips_en": "Naturally accumulates Agnovidisc, Laudavi, Servoris, and Marks of Valiance along the way."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/RenHypercore.png/128px-RenHypercore.png",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "lyroic_bridge",
+    "name_zh": "抒情桥",
+    "name_en": "Lyroic Bridge",
+    "aliases": [
+      "英魂统使",
+      "佩里塔",
+      "回忆英魂统使",
+      "lyroic bridge"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Lyroic_Bridge",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "佩里塔叛乱（深溯池）「回忆：英魂统使」专属掉落",
+        "location": "Tau 星系 - 佩里塔叛乱（深溯池 · 回忆：英魂统使）",
+        "tips": "掉率待上游补全；官方导出说明为「可从佩里塔叛乱（深溯池）中的回忆：英魂统使任务中获取」。",
+        "title_en": "Perita Rebellion — Recall: Hunhullus Exclusive",
+        "location_en": "Tau System - Perita Rebellion (Deepmine · Recall: Hunhullus)",
+        "tips_en": "Drop rate pending upstream data. Obtained specifically from the Recall: Hunhullus mission in Perita Rebellion."
+      },
+      {
+        "rank": 2,
+        "title": "针对 Sentient 抗性配置破盾/高伤武器",
+        "location": "佩里塔叛乱 - 回忆：英魂统使",
+        "tips": "携带指挥官增幅器或清除 Sentient 抗性的配装可显著加快英魂统使击杀速度。",
+        "title_en": "Anti-Sentient Adaptation Loadout",
+        "location_en": "Perita Rebellion - Recall: Hunhullus",
+        "tips_en": "Use Operator Void damage or anti-Sentient loadouts to strip resistances and clear Hunhullus quickly."
+      },
+      {
+        "rank": 3,
+        "title": "资源数量加成与组队速通",
+        "location": "佩里塔叛乱（深溯池）",
+        "tips": "组队分担火力并开启资源数量加成，同时囤积佩里塔常规资源。",
+        "title_en": "Squad Speed-Runs with Resource Booster",
+        "location_en": "Perita Rebellion (Deepmine)",
+        "tips_en": "Squad up with a Resource Booster to speed up clears while also gathering general Perita drops."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/LyroicBridge.png/128px-LyroicBridge.png",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "ascaris_prime",
+    "name_zh": "蛔虫 Prime",
+    "name_en": "Ascaris Prime",
+    "aliases": [
+      "佩里塔先锋",
+      "回忆先锋",
+      "佩里塔",
+      "ascaris prime"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Ascaris_Prime",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "佩里塔叛乱（深溯池）「回忆：先锋」专属掉落",
+        "location": "Tau 星系 - 佩里塔叛乱（深溯池 · 回忆：先锋）",
+        "tips": "掉率待上游补全；官方导出说明为「可从佩里塔叛乱（深溯池）中的回忆：先锋任务中获取」。",
+        "title_en": "Perita Rebellion — Recall: Vanguard Exclusive",
+        "location_en": "Tau System - Perita Rebellion (Deepmine · Recall: Vanguard)",
+        "tips_en": "Drop rate pending upstream data. Obtained specifically from the Recall: Vanguard mission in Perita Rebellion."
+      },
+      {
+        "rank": 2,
+        "title": "针对高机动战甲头目配置控制/爆发",
+        "location": "佩里塔叛乱 - 回忆：先锋",
+        "tips": "先锋战甲头目机动性高，建议使用高爆发武器配合生存减伤配置稳定速通。",
+        "title_en": "Burst DPS & Survivability for Vanguard Bosses",
+        "location_en": "Perita Rebellion - Recall: Vanguard",
+        "tips_en": "Bring burst DPS and reliable survivability to handle agile Vanguard boss encounters cleanly."
+      },
+      {
+        "rank": 3,
+        "title": "开启资源加成并兼刷佩里塔基础素材",
+        "location": "佩里塔叛乱（深溯池）",
+        "tips": "与名盘、荣誉勋章、军功勋章同图产出，建议开启资源数量加成集中刷齐。",
+        "title_en": "Pair with Booster & General Perita Drops",
+        "location_en": "Perita Rebellion (Deepmine)",
+        "tips_en": "Farm with a Resource Booster to double boss drops while collecting general Perita materials."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/AscarisPrime.png/128px-AscarisPrime.png",
+    "drop_rate_pending": true
+  },
+  {
+    "id": "marks_of_valiance",
+    "name_zh": "英勇徽章",
+    "name_en": "Marks of Valiance",
+    "aliases": [
+      "佩里塔之血",
+      "罗瑟",
+      "佩里塔徽章",
+      "marks of valiance"
+    ],
+    "category": "特殊/活动",
+    "wiki_url": "https://wiki.warframe.com/w/Marks_of_Valiance",
+    "top_methods": [
+      {
+        "rank": 1,
+        "title": "《行动代号：佩里塔之血》佩里塔叛乱与行动警报",
+        "location": "Tau 星系 - 佩里塔叛乱（深溯池）与活动警报",
+        "tips": "掉率待上游补全；官方导出说明可通过《行动代号：佩里塔之血》期间的佩里塔叛乱（深溯池）与行动警报获取。",
+        "title_en": "Operation: Blood of Perita Missions & Alerts",
+        "location_en": "Tau System - Perita Rebellion (Deepmine) & Operation Alerts",
+        "tips_en": "Drop rate pending upstream data. Earned from Perita Rebellion missions and Operation Alerts during Operation: Blood of Perita."
+      },
+      {
+        "rank": 2,
+        "title": "完成《旧日和平》后在总司令罗瑟处兑换",
+        "location": "总司令罗瑟（活动兑换商店）",
+        "tips": "完成《旧日和平》系列任务后，可持英勇徽章前往总司令罗瑟处兑换活动奖励与限定物品。",
+        "title_en": "Redeem at Grand Carnus / Commander Roathe",
+        "location_en": "Commander Roathe (Post-The Old Peace Vendor)",
+        "tips_en": "After completing The Old Peace quest, spend Marks of Valiance at Commander Roathe's exchange shop."
+      },
+      {
+        "rank": 3,
+        "title": "关注「实时世界状态 -> 入侵·警报·活动」联动提醒",
+        "location": "实时世界状态 - 活动与行动警报监控",
+        "tips": "开启世界状态警报提醒可第一时间捕捉限时行动警报，高效补齐兑换所需英勇徽章。",
+        "title_en": "Track Live Alerts in Worldstate Tab",
+        "location_en": "Live Worldstate - Invasions, Alerts & Events",
+        "tips_en": "Enable Worldstate alert notifications to catch limited-time Operation Alerts as soon as they appear."
+      }
+    ],
+    "image_url": "https://wiki.warframe.com/images/thumb/MarksOfValiance.png/128px-MarksOfValiance.png",
+    "drop_rate_pending": true
   }
 ]

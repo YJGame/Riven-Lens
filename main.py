@@ -21,13 +21,135 @@ import ctypes
 import faulthandler
 import gc
 import json
+import socket
 import sys
+import tempfile
 import threading
 import time
 import traceback
+from pathlib import Path
+
+_PROCESS_START_PERF = time.perf_counter()
+_LAST_STARTUP_PERF = _PROCESS_START_PERF
+_EARLY_INSTANCE_MUTEX = None
+_EARLY_MUTEX_ALREADY_EXISTS = False
+_SINGLE_INSTANCE_PORT_FILE = Path(tempfile.gettempdir()) / "RivenLens_SingleInstance_IPC_v1.port"
+
+
+def _has_pyi_splash() -> bool:
+    """Return True when running inside a PyInstaller bundle with an active native Splash screen."""
+    try:
+        import pyi_splash  # type: ignore[import-not-found]
+        return bool(getattr(pyi_splash, "is_alive", lambda: True)())
+    except Exception:
+        return False
+
+
+def _close_pyi_splash() -> None:
+    """Safely close PyInstaller native Splash screen if active (no-op when running from source)."""
+    try:
+        import pyi_splash  # type: ignore[import-not-found]
+        pyi_splash.close()
+    except Exception:
+        pass
+
+
+def _show_duplicate_launch_notice(is_starting: bool = False) -> None:
+    """Show a lightweight native notice when user double-clicks while another instance is starting."""
+    if sys.platform != "win32":
+        return
+    try:
+        msg = (
+            "「裂罅透镜」正在启动中，请稍候片刻，勿重复打开。"
+            if is_starting
+            else "「裂罅透镜」已在运行，正在为您唤醒主控面板。"
+        )
+        # MB_OK (0x0) | MB_ICONINFORMATION (0x40) | MB_SETFOREGROUND (0x10000) | MB_TOPMOST (0x40000)
+        ctypes.windll.user32.MessageBoxW(None, msg, "裂罅透镜", 0x00050040)
+    except Exception:
+        pass
+
+
+def _try_notify_running_instance_fast(timeout_s: float = 0.35) -> bool:
+    """Pure-stdlib fast path to wake an already-running Riven Lens instance before importing Qt."""
+    try:
+        if not _SINGLE_INSTANCE_PORT_FILE.is_file():
+            return False
+        raw_port = int(_SINGLE_INSTANCE_PORT_FILE.read_text(encoding="utf-8").strip())
+        if not (1024 <= raw_port <= 65535):
+            return False
+        with socket.create_connection(("127.0.0.1", raw_port), timeout=timeout_s) as cli:
+            cli.sendall(b"RIVENLENS_SHOW_PANEL\n")
+            cli.settimeout(timeout_s)
+            ack = cli.recv(32)
+            return b"OK" in ack
+    except Exception:
+        return False
+
+
+def _release_early_instance_mutex() -> None:
+    """Release the early OS-level startup mutex handle if held by this process."""
+    global _EARLY_INSTANCE_MUTEX, _EARLY_MUTEX_ALREADY_EXISTS
+    if _EARLY_INSTANCE_MUTEX is not None and sys.platform == "win32":
+        try:
+            ctypes.windll.kernel32.CloseHandle(_EARLY_INSTANCE_MUTEX)
+        except Exception:
+            pass
+    _EARLY_INSTANCE_MUTEX = None
+    _EARLY_MUTEX_ALREADY_EXISTS = False
+
+
+def _early_single_instance_intercept() -> None:
+    """Intercept duplicate GUI launches BEFORE importing PyQt6 or project modules.
+
+    Closes PyInstaller's native splash within milliseconds of process start and wakes
+    the existing main window without loading Qt or showing a second splash screen.
+    """
+    global _EARLY_INSTANCE_MUTEX, _EARLY_MUTEX_ALREADY_EXISTS
+    _non_gui_flags = {"--image", "--capture", "--sync-data", "--wm-query", "--trigger", "-h", "--help"}
+    if any(arg in _non_gui_flags for arg in sys.argv[1:]):
+        return
+
+    if sys.platform == "win32":
+        try:
+            _EARLY_INSTANCE_MUTEX = ctypes.windll.kernel32.CreateMutexW(
+                None, False, "Local\\RivenLens_SingleInstanceMutex"
+            )
+            _EARLY_MUTEX_ALREADY_EXISTS = bool(
+                _EARLY_INSTANCE_MUTEX and ctypes.windll.kernel32.GetLastError() == 183
+            )
+        except Exception:
+            _EARLY_INSTANCE_MUTEX = None
+            _EARLY_MUTEX_ALREADY_EXISTS = False
+
+        if _EARLY_MUTEX_ALREADY_EXISTS:
+            # Close PyInstaller native splash IMMEDIATELY before any socket/notice work
+            _close_pyi_splash()
+            if _try_notify_running_instance_fast():
+                sys.exit(0)
+            _show_duplicate_launch_notice(is_starting=True)
+            sys.exit(0)
+
+    # Cross-platform / fallback check if port file is already active
+    if _try_notify_running_instance_fast():
+        _close_pyi_splash()
+        sys.exit(0)
+
+
+if __name__ == "__main__":
+    _early_single_instance_intercept()
+
+
+def _log_startup_timing(stage: str, extra: str = "") -> None:
+    global _LAST_STARTUP_PERF
+    now = time.perf_counter()
+    total_ms = (now - _PROCESS_START_PERF) * 1000.0
+    step_ms = (now - _LAST_STARTUP_PERF) * 1000.0
+    _LAST_STARTUP_PERF = now
+    suffix = f" | {extra}" if extra else ""
+    _debug_log(f"[StartupTiming] {stage:<28s} | total={total_ms:7.1f}ms | step=+{step_ms:6.1f}ms{suffix}")
 import webbrowser
 from datetime import datetime
-from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional, Tuple
 
 
@@ -462,11 +584,170 @@ def run_once(args: argparse.Namespace) -> Tuple[str, List[Tuple[str, OCRResult, 
     return layout_label, entries, total_ms
 
 
+def create_startup_splash(
+    app_icon: object = None,
+    *,
+    title: str = "裂罅透镜",
+    subtitle: str = "RIVEN LENS",
+    stage_text: str = "正在加载...",
+) -> object:
+    """Create a lightweight frameless rounded dark-gold splash screen (zero heavy imports)."""
+    from PyQt6.QtCore import QRect, QRectF, Qt
+    from PyQt6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+    from PyQt6.QtWidgets import QApplication, QSplashScreen
+
+    class _StartupSplash(QSplashScreen):
+        def __init__(self) -> None:
+            w, h = 360, 152
+            self._w = w
+            self._h = h
+            self._title = str(title or "裂罅透镜")
+            self._subtitle = str(subtitle or "RIVEN LENS")
+            self._stage = str(stage_text or "正在加载...")
+            self._icon = app_icon if isinstance(app_icon, QIcon) else QIcon()
+            super().__init__(QPixmap(w, h))
+            self.setWindowFlags(
+                Qt.WindowType.FramelessWindowHint
+                | Qt.WindowType.WindowStaysOnTopHint
+                | Qt.WindowType.SplashScreen
+            )
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+            self.setFixedSize(w, h)
+            self._render_canvas()
+
+        def _render_canvas(self) -> None:
+            pm = QPixmap(self._w, self._h)
+            pm.fill(Qt.GlobalColor.transparent)
+            p = QPainter(pm)
+            try:
+                p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+
+                rect = QRectF(1.5, 1.5, self._w - 3.0, self._h - 3.0)
+                path = QPainterPath()
+                path.addRoundedRect(rect, 14.0, 14.0)
+
+                grad = QLinearGradient(0, 0, self._w, self._h)
+                grad.setColorAt(0.0, QColor("#0E1513"))
+                grad.setColorAt(1.0, QColor("#15201C"))
+                p.fillPath(path, grad)
+
+                # Gold-trimmed border
+                p.setPen(QPen(QColor("#D4AF37"), 1.6))
+                p.drawPath(path)
+
+                # Inner subtle accent line
+                inner = QRectF(5.0, 5.0, self._w - 10.0, self._h - 10.0)
+                inner_path = QPainterPath()
+                inner_path.addRoundedRect(inner, 11.0, 11.0)
+                p.setPen(QPen(QColor(212, 175, 55, 55), 1.0))
+                p.drawPath(inner_path)
+
+                # Optional app icon on the left
+                text_left = 26
+                if not self._icon.isNull():
+                    ic_pm = self._icon.pixmap(44, 44)
+                    if not ic_pm.isNull():
+                        p.drawPixmap(26, 32, ic_pm)
+                        text_left = 84
+
+                # Title
+                f_title = QFont("Microsoft YaHei UI")
+                f_title.setPixelSize(22)
+                f_title.setBold(True)
+                p.setFont(f_title)
+                p.setPen(QColor("#F5DF96"))
+                p.drawText(QRect(text_left, 28, self._w - text_left - 22, 32), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._title)
+
+                # Subtitle
+                f_sub = QFont("Microsoft YaHei UI")
+                f_sub.setPixelSize(11)
+                f_sub.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 2.0)
+                p.setFont(f_sub)
+                p.setPen(QColor(212, 175, 55, 185))
+                p.drawText(QRect(text_left, 60, self._w - text_left - 22, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._subtitle)
+
+                # Thin divider
+                p.setPen(QPen(QColor(212, 175, 55, 70), 1.0))
+                p.drawLine(24, 96, self._w - 24, 96)
+
+                # Stage text
+                f_stage = QFont("Microsoft YaHei UI")
+                f_stage.setPixelSize(12)
+                p.setFont(f_stage)
+                p.setPen(QColor("#CBD5E1"))
+                p.drawText(QRect(24, 106, self._w - 48, 26), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._stage)
+            finally:
+                p.end()
+            self.setPixmap(pm)
+
+        def set_stage(self, text: str) -> None:
+            self._stage = str(text or "")
+            self._render_canvas()
+            self.repaint()
+            inst = QApplication.instance()
+            if inst is not None:
+                inst.processEvents()
+
+    return _StartupSplash()
+
+
 def run_overlay_mode(args: argparse.Namespace) -> None:
     """Launch click-through PyQt6 HUD overlay, system tray, control panel & hot-reloadable hotkeys."""
+    # Reuse early OS-level startup mutex if already acquired at module entry; otherwise acquire now
+    global _EARLY_INSTANCE_MUTEX, _EARLY_MUTEX_ALREADY_EXISTS
+    _another_starting = bool(_EARLY_MUTEX_ALREADY_EXISTS)
+    if sys.platform == "win32" and _EARLY_INSTANCE_MUTEX is None:
+        try:
+            _EARLY_INSTANCE_MUTEX = ctypes.windll.kernel32.CreateMutexW(
+                None, False, "Local\\RivenLens_SingleInstanceMutex"
+            )
+            _another_starting = bool(
+                _EARLY_INSTANCE_MUTEX and ctypes.windll.kernel32.GetLastError() == 183
+            )
+            _EARLY_MUTEX_ALREADY_EXISTS = _another_starting
+        except Exception:
+            _EARLY_INSTANCE_MUTEX = None
+
+    if _another_starting:
+        _close_pyi_splash()
+        if _try_notify_running_instance_fast():
+            _debug_log("Another instance of Riven Lens is already running; notified it to show Control Panel.")
+            sys.exit(0)
+        _debug_log("Another instance of Riven Lens is currently starting; showing duplicate-launch notice.")
+        _show_duplicate_launch_notice(is_starting=True)
+        sys.exit(0)
+
     from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
     from PyQt6.QtGui import QFont
     from PyQt6.QtWidgets import QApplication
+    from src.dummy_proof import SingleInstanceGuard, relaunch_as_admin_windows
+    from src.tray_manager import TrayManager, load_app_icon
+
+    single_guard = SingleInstanceGuard()
+    if not single_guard.try_acquire_or_notify():
+        _close_pyi_splash()
+        _debug_log("Another instance of Riven Lens is already running; notified it to show Control Panel.")
+        sys.exit(0)
+
+    # Create QApplication & display lightweight splash IMMEDIATELY before heavy module imports
+    QApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+    )
+    app = QApplication(sys.argv)
+    app.setApplicationName("裂罅透镜")
+    app.setApplicationDisplayName("裂罅透镜")
+    app.setQuitOnLastWindowClosed(False)
+    app_icon = load_app_icon()
+    app.setWindowIcon(app_icon)
+
+    # If PyInstaller native Splash is already visible from bootloader, skip redundant Qt splash
+    splash = None
+    if not _has_pyi_splash():
+        splash = create_startup_splash(app_icon=app_icon, stage_text="正在加载模块与配置...")
+        splash.show()
+        app.processEvents()
+    _log_startup_timing("loading_shown")
 
     from src.audio_cue import AUDIO_CUE
     from src.card_exporter import export_riven_showcase
@@ -517,7 +798,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         resolve_theme_colors,
         save_user_settings,
     )
-    from src.tray_manager import TrayManager, load_app_icon
     from src.build_optimizer_dialog import BuildOptimizerDialog
     from src.favorite_stats_dialog import FavoriteStatsDialog
     from src.user_manual_dialog import UserManualDialog
@@ -529,6 +809,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         detect_wayland_compositor,
         is_linux_wayland,
     )
+    _log_startup_timing("import_done")
 
     class DataSyncWorker(QThread):
         """Asynchronous worker triggered from Tray or Control Panel to refresh Riven DB & Prime prices."""
@@ -658,12 +939,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 flush=True,
             )
 
-    QApplication.setHighDpiScaleFactorRoundingPolicy(
-        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
-    )
-    app = QApplication(sys.argv)
-    app.setApplicationName("裂罅透镜")
-    app.setApplicationDisplayName("裂罅透镜")
     if sys.platform != "win32":
         app.setDesktopFileName("riven-lens")
         try:
@@ -675,16 +950,6 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 app.screenRemoved.connect(lambda _s: refresh_qt_screen_cache())
         except Exception:
             pass
-    # Keep running in system tray even when control panel is closed or overlay is hidden
-    app.setQuitOnLastWindowClosed(False)
-    app.setWindowIcon(load_app_icon())
-
-    from src.dummy_proof import SingleInstanceGuard, relaunch_as_admin_windows
-
-    single_guard = SingleInstanceGuard()
-    if not single_guard.try_acquire_or_notify():
-        _debug_log("Another instance of Riven Lens is already running; notified it to show Control Panel.")
-        sys.exit(0)
 
     settings = load_user_settings()
     if args.lang in LANG_MODES:
@@ -741,11 +1006,16 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         theme_colors=settings.theme_colors,
         wm_top10_cache_path=DEFAULT_WM_TOP10_CACHE_PATH,
     )
+    if splash is not None:
+        splash.set_stage("正在初始化主控面板..." if initial_ui_lang in ("zh_CN", "zh_TW") else "Initializing Control Panel...")
     control_panel = RivenControlPanel(
         settings=settings,
         initial_ui_lang=initial_ui_lang,
         is_admin=admin,
     )
+    _log_startup_timing("control_panel_ready")
+    if splash is not None:
+        splash.set_stage("正在准备词库与监控服务..." if initial_ui_lang in ("zh_CN", "zh_TW") else "Preparing catalogs & monitors...")
     user_manual_dialog = UserManualDialog(settings=settings, lang=initial_ui_lang)
     custom_region = _resolve_custom_region(args.region)
     auto_scale = not args.no_scale
@@ -836,23 +1106,25 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         except RuntimeError:
             pass
 
-    bg_sync = start_background_sync_if_needed(max_age_days=7, on_done=_on_bg_data_synced)
-    if bg_sync is not None:
-        _debug_log("Local data cache missing or >7 days old -> started silent background update.")
-    else:
-        _debug_log(f"Local data cache is fresh ({len(evaluator.weapons)} weapons loaded).")
+    def _start_deferred_background_syncs() -> None:
+        _log_startup_timing("background_init_start")
+        bg_sync = start_background_sync_if_needed(max_age_days=7, on_done=_on_bg_data_synced)
+        if bg_sync is not None:
+            _debug_log("Local data cache missing or >7 days old -> started silent background update.")
+        else:
+            _debug_log(f"Local data cache is fresh ({len(evaluator.weapons)} weapons loaded).")
 
-    # Silently refresh full Prime parts platinum & Ducat price table on startup
+        PRIME_PRICE_STORE.start_background_sync(on_done=_on_prime_prices_synced)
+        _debug_log(
+            f"Prime price cache loaded ({len(PRIME_PRICE_STORE.items)} items); silent startup refresh started."
+        )
+
+    # Defer background sync launch until after first frame to avoid GIL/disk contention during startup
     def _on_prime_prices_synced(p_res: dict) -> None:
         _debug_log(
             f"Background Prime prices sync finished: status={p_res.get('status')}, "
             f"items={p_res.get('item_count', 0)}"
         )
-
-    PRIME_PRICE_STORE.start_background_sync(on_done=_on_prime_prices_synced)
-    _debug_log(
-        f"Prime price cache loaded ({len(PRIME_PRICE_STORE.items)} items); silent startup refresh started."
-    )
 
     mode_machine = ModeStateMachine(initial_mode=MODE_PAUSED)
     roi_manager = ROI_MANAGER
@@ -3279,6 +3551,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         if ok:
             _debug_log("Admin UAC relaunch approved; shutting down current non-admin instance.")
             single_guard.release()
+            _release_early_instance_mutex()
             handle_quit("AdminRelaunch")
         else:
             control_panel.set_wfsim_feedback(f"⚠ {err}", is_error=True)
@@ -3461,7 +3734,17 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     # Show main Control Panel UI on launch instead of starting minimized/hidden in system tray
     control_panel.set_monitoring_state(state["monitoring"])
     control_panel.show_and_activate()
+    _close_pyi_splash()
+    if splash is not None:
+        try:
+            splash.finish(control_panel)
+            splash.deleteLater()
+        except Exception:
+            pass
+    _heavy_loaded = [m for m in ("cv2", "numpy", "onnxruntime", "rapidocr_onnxruntime") if m in sys.modules]
+    _log_startup_timing("first_paint", f"heavy_preloaded={_heavy_loaded}")
     _debug_log("Startup: Control Panel UI displayed.")
+    QTimer.singleShot(600, _start_deferred_background_syncs)
 
     if not settings.first_run_guide_shown:
         settings.first_run_guide_shown = True
@@ -3491,6 +3774,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         stop_monitor(reason="shutdown")
         thread_retainer.wait_all(timeout_ms=2500)
         single_guard.release()
+        _release_early_instance_mutex()
         if ipc_server is not None:
             ipc_server.stop()
         hotkey_manager.unregister_all()

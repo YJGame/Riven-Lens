@@ -98,6 +98,20 @@ class TestIconManagerPhase15(unittest.TestCase):
             "cosmetic.png",
             "loot.png",
             "default.png",
+            # Navigation monochrome icons (Void <DT_RADIANT>, Khra, Worldstate, Relic, Orders, Search, Codex, Arbitration, Wishlist)
+            "void_fissure.png",
+            "world_time.png",
+            "nav_worldstate.png",
+            "nav_relic.png",
+            "nav_orders.png",
+            "nav_search.png",
+            "nav_codex.png",
+            "nav_arbitration.png",
+            "nav_wishlist.png",
+            "nav_settings.png",
+            "ws_invasions.png",
+            "ws_weekly.png",
+            "vendor_news.png",
         )
         total_bytes = 0
         for name in expected_icons:
@@ -472,6 +486,71 @@ class TestIconManagerPhase15(unittest.TestCase):
         self.assertEqual(by_en["Riven Sliver"].item_name_zh, "裂罅碎银")
         self.assertEqual(by_en["Riven Sliver"].icon_category, "loot")
         self.assertEqual(by_en["Lohk"].icon_category, "mod")
+
+    def test_void_fissure_and_world_time_monochrome_icons_zero_disk_cache(self) -> None:
+        mgr = IconManager.instance()
+        # Verify all navigation icon aliases & semantic separation
+        expected_alias_files = {
+            "void_fissure": "void_fissure.png",
+            "fissure": "void_fissure.png",
+            "dt_radiant": "void_fissure.png",
+            "khra": "world_time.png",
+            "world_time": "world_time.png",
+            "nav_worldstate": "nav_worldstate.png",
+            "worldstate": "nav_worldstate.png",
+            "nav_relic": "nav_relic.png",
+            "spectate": "nav_search.png",
+            "warsalvag": "nav_codex.png",
+            "hexisSigil": "nav_arbitration.png",
+            "bundle": "nav_orders.png",
+            "nav_wishlist": "nav_wishlist.png",
+            "nav_settings": "nav_settings.png",
+            "settings": "nav_settings.png",
+            "ws_invasions": "ws_invasions.png",
+            "ws_weekly": "ws_weekly.png",
+            "vendor_news": "vendor_news.png",
+            "broadcast": "vendor_news.png",
+        }
+        for alias, fname in expected_alias_files.items():
+            p = mgr.get_static_icon_path(alias)
+            self.assertIsNotNone(p, f"Missing icon for alias '{alias}'")
+            self.assertEqual(p.name, fname)
+
+        # Relic main tab icon is distinct from Void Fissure icon
+        self.assertNotEqual(
+            mgr.get_static_icon_path("nav_relic").name,
+            mgr.get_static_icon_path("void_fissure").name,
+        )
+        # Semantic isolation: void_traces, fass & vome resolve to assets/icons/worldstate/
+        for ws_key, ws_fname in (("void_traces", "void_traces.png"), ("fass", "fass.png"), ("vome", "vome.png")):
+            ws_path = mgr.get_static_icon_path(ws_key)
+            self.assertIsNotNone(ws_path, f"Missing worldstate icon: {ws_key}")
+            self.assertEqual(ws_path.name, ws_fname)
+            self.assertFalse(mgr.get_text_icon(ws_key, size=22).isNull())
+
+        # Missing unknown key returns None from get_static_icon_path (no unrelated fallback)
+        self.assertIsNone(mgr.get_static_icon_path("nonexistent_icon_xyz_999"))
+
+        # Pure in-memory theme tinting & cache hit (white default + custom accent + light theme ink)
+        q_white_1 = mgr.get_tinted_qicon("nav_wishlist", size=18, color_hex="#FFFFFF")
+        q_white_2 = mgr.get_tinted_qicon("nav_wishlist", size=18, color_hex="#ffffff")
+        self.assertFalse(q_white_1.isNull())
+        self.assertIs(q_white_1, q_white_2)  # In-memory cache hit
+
+        q_accent = mgr.get_tinted_qicon("nav_wishlist", size=18, color_hex="#FF55AA")
+        self.assertFalse(q_accent.isNull())
+        img_w = q_white_1.pixmap(18, 18).toImage()
+        img_a = q_accent.pixmap(18, 18).toImage()
+        # Center pixel of solid heart must reflect tinted color (white vs custom #FF55AA)
+        cw = img_w.pixelColor(9, 9)
+        ca = img_a.pixelColor(9, 9)
+        self.assertGreater(cw.alpha(), 200)
+        self.assertGreater(ca.alpha(), 200)
+        self.assertNotEqual((cw.red(), cw.green(), cw.blue()), (ca.red(), ca.green(), ca.blue()))
+
+        icon_cache_dir = Path(__file__).resolve().parent.parent / "data" / "icon_cache"
+        self.assertFalse(icon_cache_dir.exists(), "Zero-disk-cache invariant violated: data/icon_cache/ created")
+
 
 
 if __name__ == "__main__":

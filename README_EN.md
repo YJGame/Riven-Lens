@@ -14,8 +14,8 @@
    - **Zero low-level keyboard hooks**: Windows `WH_KEYBOARD_LL` has been completely removed (`requirements.txt` intentionally omits `keyboard` and `pynput`), replaced by native Win32 `RegisterHotKey` + on-demand `GetAsyncKeyState`.
 2. **Zero Login / Zero Tokens**: All Warframe.market queries use public read-only endpoints via your public In-Game Name (IGN) only.
 3. **Global Serial Rate Limiter**: All WM HTTP modules share a single process-wide limiter (`src/wm_rate_limit.py`, `≥ 400ms` spacing / `≤ 2.5 req/s`, automatic HTTP `429` cooldown).
-4. **Zero Disk Image Cache**: Uses 29 bundled lightweight **Wiki Text Icons** (`data/icons/*.png`) + pure in-memory LRU **click-to-preview HD popups** (`ItemImagePreviewPopup`).
-5. **Zero Heavy Cold-Start Preloads**: `cv2`, `numpy`, `onnxruntime`, and `rapidocr_onnxruntime` remain unloaded at startup; all 8 top-level tabs and 4 Codex subviews are lazy-loaded on demand.
+4. **Zero Disk Image Cache**: Uses 42 bundled lightweight monochrome/Wiki Text Icons (`data/icons/*.png`) and 62 Worldstate/13-Faction icons (`assets/icons/worldstate/`) + in-memory 3-state Tint cache & LRU **click-to-preview HD popups** (`ItemImagePreviewPopup`).
+5. **Zero Heavy Cold-Start Preloads & Fast Single-Instance Guard**: `cv2`, `numpy`, `onnxruntime`, and `rapidocr_onnxruntime` remain unloaded at startup; all 8 top-level tabs and 4 Codex subviews are lazy-loaded on demand; Windows frozen builds include a PyInstaller native `Splash` and an early pure-stdlib single-instance guard that immediately closes the splash and wakes the existing window on duplicate double-click.
 6. **Atomic Persistence & Clean Shutdown**: All configs/caches write atomically via `src/io_utils.py` (`atomic_write_json`); dynamic Qt widgets hide before `deleteLater()`; all background workers hook into `shutdown()`.
 
 ---
@@ -27,7 +27,7 @@ Download the latest build from **[Releases](../../releases/latest)** (`v3.0.0` r
 - **Recommended**: Windows self-extracting installer (`RivenLens_v3.0.0_Windows_Installer.exe`)
 - **Portable**: Windows portable archive (`RivenLens_v3.0.0_Windows_Portable.zip` — extract and run `裂罅透镜.exe`)
 
-> On first launch, the built-in **User Manual** opens automatically (accessible anytime via `Ctrl+Alt+D` → top-bar **`?`** button). If Warframe runs elevated, launch via `启动悬浮窗_管理员.bat` or click **Restart as Administrator** in Settings.
+> **Upgrading while keeping your settings**: When updating the Portable build, simply preserve your existing `data/` folder (`user_settings.json`, `wishlist.json`, `roi_profiles.json`, `weekly_vendor_claims.json`, etc.). On first launch, the built-in **User Manual** opens automatically (accessible anytime via `Ctrl+Alt+D` → top-bar **`?`** button). If Warframe runs elevated, launch via `启动悬浮窗_管理员.bat` or click **Restart as Administrator** in Settings.
 
 ---
 
@@ -51,8 +51,8 @@ The top bar houses status, mode selector, **`👁 Preview`**, and the **`?` User
 2. **🌌 Live Worldstate (`src/worldstate_tab.py` & `src/worldstate_client.py`)**: Mainland-China-friendly CDN mirrors (`fastly.jsdelivr.net` → `cdn.jsdelivr.net` → `raw.githubusercontent.com`) & 4s fast-failover between DE `worldState.php` and WarframeStatus (15-min circuit breaker + full ZH localization); 6 draggable subviews (Overview & Cycles / Void Fissures with ★ favorites, 🚫 blacklist & narrow 3-column grid / Daily & Weekly incl. Deep & Temporal Archimedea, Circuit borders & 1999 Calendar with 6-color Archon Shard icons & official ZH `荧尘` Vosfor / Invasions, Alerts & Events / Nightwave & Bounties incl. Tau Fornax / Traders & Weekly Vendors incl. Baro recommendations, live Wiki-parsed Natahgasa Weekly Shop with Monday UTC 00:00 freshness validation & Coda/Tenet `55%`/`60%` highlights).
 3. **⚖ Arbitration (`src/arbitration_tab.py` & `src/arbitration_client.py`)**: Live & upcoming `browse.wf/arbys.txt` schedule, 88-node S/A/B/C/D efficiency ratings, right-click ★ favorites & deduplicated alerts.
 4. **📦 My Orders (`src/my_orders_tab.py`)**: Read-only IGN (links to Settings); active Sell/Buy/Riven/Nemesis listings; 7-day closed sold averages & 48h volume; deviation filters, column sorting, 1-click `-1`/`+1` reprice copy, auto-clear search on refresh, `< 780px` icon-only toolbar.
-5. **🔍 Market Price (`src/market_price_tab.py`)**: 3,990+ bilingual autocomplete, 48h stats, rank filter, Prime Set ↔ Parts switcher, vertically resizable **`QSplitter`** Watchlist synced with Wishlist, seller locale badges & smart bilingual `/w` whisper copy.
-6. **📖 Codex (`src/resource_wiki_tab.py`, `src/mod_wiki_view.py`, `src/gear_wiki_view.py`)**: 4 lazy-loaded subviews (**Resources (74)** with 12 dedicated icons + crystal icon and Wiki button unified inside the expanded drawer, **Mod Drops**, **Warframes**, **Weapons**), unified black-background enlarged wishlist heart buttons & `🔗` Wiki hyperlink icons, **cross-category global Omnibox autocomplete** with empty-state cross-tab jump buttons, and 1-click **`🔄 Update Data`** zero-restart hot reload (shared `public_export_client.py` + `dict.en.json`/`dict.zh.json` alignment).
+5. **🔍 Market Price (`src/market_price_tab.py`)**: 3,990+ bilingual autocomplete, 48h stats, rank filter, Prime Set ↔ Parts switcher, vertically resizable **`QSplitter`** Watchlist (compact transparent rows aligned cleanly across expand/drag states, synced with Wishlist), seller locale badges & smart bilingual `/w` whisper copy.
+6. **📖 Codex (`src/resource_wiki_tab.py`, `src/mod_wiki_view.py`, `src/gear_wiki_view.py`)**: 4 lazy-loaded subviews (**Resources (88)** with 12 dedicated icons + crystal icon, 15 Perita/Fornax resources with graceful "drop rates pending upstream" banners, Corrupted Holokey under Special/Event, and Wiki button unified inside the expanded drawer; **Mod Drops**, **Warframes**, **Weapons**), unified black-background enlarged wishlist heart buttons & `🔗` Wiki hyperlink icons, **cross-category global Omnibox autocomplete** with empty-state cross-tab jump buttons, and 1-click **`🔄 Update Data`** zero-restart hot reload (shared `public_export_client.py` + `dict.en.json`/`dict.zh.json` alignment).
 7. **💝 Wishlist (`src/wishlist_tab.py` & `src/wishlist_store.py`)**: Unified Omnibox for 5 target categories, top **Actionable Now** strip, real-time sync with Relic overlay highlights, Market Watchlist & Baro owned list, `< 680px` icon-only toolbar.
 8. **💎 Relics (`src/relic_tab.py` & `src/relic_data.py`)**: 6-state live engine (`Active / Prime Resurgence / Baro / Railjack / Tau Permanent / Vaulted`), **5 EV sort modes + `✨ Radiant Rec` / `Intact OK` badges**, **`🪙 Ducanator` (Top 40 local zero-API Ducat ranking + Evergreen Junk badges + 1-click Market lookup)**, Ducat icons + 7-day averages, Requiem Eterna rules, 1-click Radshare copy, `< 680px` icon-only toolbar.
 
@@ -81,7 +81,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python main.py
 
-# Run full test suite (315 tests)
+# Run full test suite (316 tests)
 python -m unittest discover -s tests
 
 # Local dist build (preserves personal settings in dist\裂罅透镜\data\)
