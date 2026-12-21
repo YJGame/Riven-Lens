@@ -702,11 +702,19 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     _set_app_default_font(settings.overlay_font_size)
 
     AUDIO_CUE.set_enabled(settings.audio_cue_enabled)
+    AUDIO_CUE.set_rare_sound_volume(settings.rare_sound_volume)
+    AUDIO_CUE.set_whisper_sound_enabled(settings.whisper_sound_enabled)
+    AUDIO_CUE.set_whisper_sound_volume(settings.whisper_sound_volume)
     if settings.custom_rare_sound_path:
         ok_snd, err_snd = AUDIO_CUE.set_custom_rare_sound(settings.custom_rare_sound_path)
         if not ok_snd:
             _debug_log(f"Saved custom rare sound invalid ({err_snd}); falling back to default rare_drop.wav.")
             settings.custom_rare_sound_path = ""
+    if settings.custom_whisper_sound_path:
+        ok_wsnd, err_wsnd = AUDIO_CUE.set_custom_whisper_sound(settings.custom_whisper_sound_path)
+        if not ok_wsnd:
+            _debug_log(f"Saved custom whisper sound invalid ({err_wsnd}); falling back to default beep.")
+            settings.custom_whisper_sound_path = ""
     focus_watcher = SmartFocusWatcher(
         enabled=settings.auto_hide_on_focus_loss,
         focus_loss_confirm_ticks=3,
@@ -2760,6 +2768,41 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             f"Custom rare sound updated & saved: {settings.custom_rare_sound_path or '<default rare_drop.wav>'}"
         )
 
+    def handle_rare_sound_volume_changed(volume: int) -> None:
+        clamped = AUDIO_CUE.set_rare_sound_volume(volume)
+        settings.rare_sound_volume = clamped
+        save_user_settings(settings)
+        _debug_log(f"Rare sound volume updated & saved: {clamped}%")
+
+    def handle_whisper_sound_changed(enabled: bool) -> None:
+        settings.whisper_sound_enabled = bool(enabled)
+        save_user_settings(settings)
+        AUDIO_CUE.set_whisper_sound_enabled(settings.whisper_sound_enabled)
+        _debug_log(f"Whisper sound cue updated & saved: {settings.whisper_sound_enabled}")
+
+    def handle_whisper_audio_test() -> None:
+        AUDIO_CUE.play_whisper_preview()
+
+    def handle_custom_whisper_sound_changed(path: str) -> None:
+        ok, info = AUDIO_CUE.set_custom_whisper_sound(path)
+        if not ok:
+            control_panel.set_custom_whisper_sound_display(settings.custom_whisper_sound_path, error=info)
+            _debug_log(f"Custom whisper sound rejected ({path!r}): {info}")
+            return
+        settings.custom_whisper_sound_path = AUDIO_CUE.custom_whisper_sound_path
+        save_user_settings(settings)
+        control_panel.set_custom_whisper_sound_display(settings.custom_whisper_sound_path)
+        AUDIO_CUE.play_whisper_preview()
+        _debug_log(
+            f"Custom whisper sound updated & saved: {settings.custom_whisper_sound_path or '<default double-beep>'}"
+        )
+
+    def handle_whisper_sound_volume_changed(volume: int) -> None:
+        clamped = AUDIO_CUE.set_whisper_sound_volume(volume)
+        settings.whisper_sound_volume = clamped
+        save_user_settings(settings)
+        _debug_log(f"Whisper sound volume updated & saved: {clamped}%")
+
     def handle_toggle_hotkey_lock(source: str) -> None:
         locked = hotkey_manager.toggle_hotkeys_locked()
         window.set_hotkeys_locked(locked)
@@ -3217,6 +3260,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.audio_cue_changed.connect(handle_audio_cue_changed)
     control_panel.audio_test_requested.connect(handle_audio_test)
     control_panel.custom_rare_sound_changed.connect(handle_custom_rare_sound_changed)
+    control_panel.rare_sound_volume_changed.connect(handle_rare_sound_volume_changed)
+    control_panel.whisper_sound_changed.connect(handle_whisper_sound_changed)
+    control_panel.whisper_audio_test_requested.connect(handle_whisper_audio_test)
+    control_panel.custom_whisper_sound_changed.connect(handle_custom_whisper_sound_changed)
+    control_panel.whisper_sound_volume_changed.connect(handle_whisper_sound_volume_changed)
     control_panel.hotkey_lock_toggled.connect(lambda: handle_toggle_hotkey_lock("ControlPanel"))
     control_panel.export_card_requested.connect(lambda: handle_export_card("ControlPanel"))
     control_panel.user_manual_requested.connect(open_user_manual)
@@ -3273,7 +3321,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         ee_log_watcher.set_local_ign(settings.wm_ign)
         window.set_relic_auto_enabled(settings.ee_log_relic_auto_enabled)
         AUDIO_CUE.set_enabled(settings.audio_cue_enabled)
+        AUDIO_CUE.set_rare_sound_volume(settings.rare_sound_volume)
         AUDIO_CUE.set_custom_rare_sound(settings.custom_rare_sound_path)
+        AUDIO_CUE.set_whisper_sound_enabled(settings.whisper_sound_enabled)
+        AUDIO_CUE.set_whisper_sound_volume(settings.whisper_sound_volume)
+        AUDIO_CUE.set_custom_whisper_sound(settings.custom_whisper_sound_path)
         focus_watcher.set_enabled(settings.auto_hide_on_focus_loss)
         handle_language_change(settings.language_mode, persist=False)
         _apply_pending_overlay_theme()

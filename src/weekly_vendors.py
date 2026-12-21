@@ -474,9 +474,26 @@ CALENDAR_REWARD_ZH: Dict[str, str] = {
     "emerald archon shard": "翠绿执刑官源力石",
     "topaz archon shard": "黄玉执刑官源力石",
     "violet archon shard": "紫晶执刑官源力石",
+    "archon crystal red": "深红执刑官源力石",
+    "archon crystal yellow": "琥珀执刑官源力石",
+    "archon crystal blue": "蔚蓝执刑官源力石",
+    "archon crystal green": "翠绿执刑官源力石",
+    "archon crystal orange": "黄玉执刑官源力石",
+    "archon crystal violet": "紫晶执刑官源力石",
+    "archon crystal red mythic": "陶融深红执刑官源力石",
+    "archon crystal yellow mythic": "陶融琥珀执刑官源力石",
+    "archon crystal blue mythic": "陶融蔚蓝执刑官源力石",
+    "archon crystal green mythic": "陶融翠绿执刑官源力石",
+    "archon crystal orange mythic": "陶融黄玉执刑官源力石",
+    "archon crystal violet mythic": "陶融紫晶执刑官源力石",
+    "riven": "未开裂罅 Mod",
     "riven mod": "裂罅 Mod",
+    "riven pack": "裂罅 Mod 包",
     "veiled riven cipher": "裂罅破解器",
-    "vosfor": "沃斯佛",
+    "riven cipher": "裂罅破解器",
+    "vosfor": "荧尘",
+    "vosfor cache": "荧尘储藏箱",
+    "vosfor pack": "荧尘储藏箱",
 }
 
 DESCENDIA_MISSION_ZH: Dict[str, str] = {
@@ -790,7 +807,7 @@ def localize_calendar_reward(raw: str, lang: str = "zh_CN") -> str:
         return f"{m_endo.group(1)} 内融核心"
     m_vos = re.match(r"^([\d,]+)\s*x?\s+vosfor$", low)
     if m_vos:
-        return f"{m_vos.group(1)} 沃斯佛"
+        return f"{m_vos.group(1)} 荧尘"
     m_cred = re.match(r"^([\d,]+)\s*x?\s+credits$", low)
     if m_cred:
         return f"{m_cred.group(1)} 星币"
@@ -988,6 +1005,217 @@ def parse_wiki_acrithis_offerings(
     return items
 
 
+TAU_RESOURCE_ZH: Dict[str, str] = {
+    "chips": "筹码",
+    "hive-drowned core": "巢溺核心",
+    "sentient vitalizer": "Sentient 活化剂",
+    "distilled lashali": "提纯拉沙利",
+    "hydraulystic fluid": "液力流体",
+    "lastbloom signet": "末绽印记",
+    "universal amniotika": "通用羊水",
+    "chimeric distillate": "嵌合馏出物",
+}
+
+NATAHGASA_OFFERING_META: Dict[str, Tuple[str, str]] = {
+    "omni forma": ("全能 Forma", "Omni Forma"),
+    "umbra forma": ("暗影 Forma", "Umbra Forma"),
+    "forma": ("福马", "Forma"),
+    "archon shard": ("执刑官源力石", "Archon Shard"),
+    "tauforged archon shard": ("陶融执刑官源力石", "Tauforged Archon Shard"),
+    "crimson archon shard": ("深红执刑官源力石", "Crimson Archon Shard"),
+    "azure archon shard": ("蔚蓝执刑官源力石", "Azure Archon Shard"),
+    "amber archon shard": ("琥珀执刑官源力石", "Amber Archon Shard"),
+    "emerald archon shard": ("翠绿执刑官源力石", "Emerald Archon Shard"),
+    "topaz archon shard": ("黄玉执刑官源力石", "Topaz Archon Shard"),
+    "violet archon shard": ("紫晶执刑官源力石", "Violet Archon Shard"),
+    "tauforged crimson archon shard": ("陶融深红执刑官源力石", "Tauforged Crimson Archon Shard"),
+    "tauforged azure archon shard": ("陶融蔚蓝执刑官源力石", "Tauforged Azure Archon Shard"),
+    "tauforged amber archon shard": ("陶融琥珀执刑官源力石", "Tauforged Amber Archon Shard"),
+    "tauforged emerald archon shard": ("陶融翠绿执刑官源力石", "Tauforged Emerald Archon Shard"),
+    "tauforged topaz archon shard": ("陶融黄玉执刑官源力石", "Tauforged Topaz Archon Shard"),
+    "tauforged violet archon shard": ("陶融紫晶执刑官源力石", "Tauforged Violet Archon Shard"),
+    "riven splicer": ("裂罅熔接器", "Riven Splicer"),
+    "veiled riven cipher": ("裂罅破解器", "Veiled Riven Cipher"),
+    "riven cipher": ("裂罅破解器", "Riven Cipher"),
+    "archgun arcane adapter": ("空战武器赋能槽连接器", "Archgun Arcane Adapter"),
+    "exilus weapon adapter": ("武器特殊功能槽连接器", "Exilus Weapon Adapter"),
+    "exilus warframe adapter": ("战甲特殊功能槽连接器", "Exilus Warframe Adapter"),
+    "3-day mod drop chance booster": ("3 天 Mod 掉落几率加成", "3-Day Mod Drop Chance Booster"),
+    "3 day mod drop chance booster": ("3 天 Mod 掉落几率加成", "3-Day Mod Drop Chance Booster"),
+    "mod drop chance booster": ("3 天 Mod 掉落几率加成", "3-Day Mod Drop Chance Booster"),
+    "3-day affinity booster": ("3 天经验值加成", "3-Day Affinity Booster"),
+    "3 day affinity booster": ("3 天经验值加成", "3-Day Affinity Booster"),
+    "3-day resource booster": ("3 天资源数量加成", "3-Day Resource Booster"),
+    "3 day resource booster": ("3 天资源数量加成", "3-Day Resource Booster"),
+    "3-day resource drop chance booster": ("3 天资源掉落几率加成", "3-Day Resource Drop Chance Booster"),
+    "3 day resource drop chance booster": ("3 天资源掉落几率加成", "3-Day Resource Drop Chance Booster"),
+    "3-day credit booster": ("3 天星币加成", "3-Day Credit Booster"),
+    "3 day credit booster": ("3 天星币加成", "3-Day Credit Booster"),
+    "vosfor cache": ("荧尘储藏箱", "Vosfor Cache"),
+    "vosfor": ("荧尘", "Vosfor"),
+    "kuva": ("赤毒", "Kuva"),
+}
+
+
+def _localize_natahgasa_item_name(raw_name: str) -> Tuple[str, str]:
+    """Translate a Natahgasa Wiki offering display name (including `5 X 20000 Kuva` / `5 X Vosfor Cache`)."""
+    txt = str(raw_name or "").strip()
+    if not txt:
+        return "", ""
+    low = txt.lower()
+    meta = NATAHGASA_OFFERING_META.get(low)
+    if meta is not None:
+        return meta
+    # Handle "5 X 20000 Kuva" -> "20,000 赤毒 ×5（共 100,000 赤毒）"
+    m_kuva = re.match(r"^(\d+)\s*[x×]\s*([\d,]+)\s+kuva$", low, re.IGNORECASE)
+    if m_kuva:
+        cnt = int(m_kuva.group(1))
+        amt = int(m_kuva.group(2).replace(",", ""))
+        total = cnt * amt
+        return (
+            f"{amt:,} 赤毒 ×{cnt}（共 {total:,} 赤毒）",
+            f"{amt:,} Kuva ×{cnt} ({total:,} total)",
+        )
+    # Handle "5 X Vosfor Cache" -> "荧尘储藏箱 ×5"
+    m_mult = re.match(r"^(\d+)\s*[x×]\s+(.+)$", txt, re.IGNORECASE)
+    if m_mult:
+        cnt = int(m_mult.group(1))
+        base = m_mult.group(2).strip()
+        b_zh, b_en = NATAHGASA_OFFERING_META.get(base.lower(), (base, base))
+        return f"{b_zh} ×{cnt}", f"{b_en} ×{cnt}"
+    return txt, txt
+
+
+def _format_natahgasa_cost(
+    currency1: str,
+    cost1: str,
+    currency2: str = "",
+    cost2: str = "",
+) -> Tuple[str, str]:
+    """Format single or dual Tau resource costs in Chinese and English."""
+    parts_zh: List[str] = []
+    parts_en: List[str] = []
+    for cur, amt in ((currency1, cost1), (currency2, cost2)):
+        c_clean = str(cur or "").strip()
+        a_clean = str(amt or "").strip()
+        if not c_clean:
+            continue
+        c_zh = TAU_RESOURCE_ZH.get(c_clean.lower(), c_clean)
+        try:
+            a_fmt = f"{int(a_clean.replace(',', '')):,}"
+        except ValueError:
+            a_fmt = a_clean
+        if a_fmt:
+            parts_zh.append(f"{a_fmt} {c_zh}")
+            parts_en.append(f"{a_fmt} {c_clean}")
+        else:
+            parts_zh.append(c_zh)
+            parts_en.append(c_clean)
+    if not parts_zh:
+        return "Tau 区域资源", "Tau Resources"
+    return " + ".join(parts_zh), " + ".join(parts_en)
+
+
+def _parse_natahgasa_updated_date(raw_date: str, ref_dt: datetime) -> Optional[datetime]:
+    """Parse Wiki updated date such as `December, 21st`, `December 21, 2026`, or `2026-12-21`."""
+    cleaned = re.sub(r"(\d+)(?:st|nd|rd|th)\b", r"\1", (raw_date or "").strip(), flags=re.IGNORECASE)
+    cleaned = re.sub(r",\s*", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        return None
+    for fmt in ("%B %d %Y", "%b %d %Y", "%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(cleaned, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    # Month + day without year (e.g. "December 21") -> pick nearest year to `ref_dt`
+    for fmt in ("%B %d", "%b %d"):
+        try:
+            md = datetime.strptime(cleaned, fmt)
+            candidates = []
+            for yr in (ref_dt.year - 1, ref_dt.year, ref_dt.year + 1):
+                try:
+                    cand = datetime(yr, md.month, md.day, tzinfo=timezone.utc)
+                    candidates.append((abs((cand - ref_dt).total_seconds()), cand))
+                except ValueError:
+                    continue
+            if candidates:
+                candidates.sort(key=lambda x: x[0])
+                return candidates[0][1]
+        except ValueError:
+            continue
+    return None
+
+
+def parse_wiki_natahgasa_offerings(
+    wikitext: str,
+    *,
+    expected_week_utc: Optional[datetime] = None,
+) -> List[Dict[str, str]]:
+    """Parse live weekly Natahgasa items from Wiki `Natahgasa` (`{{OfferingsBox|...}}`).
+
+    Returns `[]` when the rotation date is missing or stale (outside `expected_week_utc`'s
+    Monday 00:00 UTC reset week) so previous-week wares are never displayed.
+    """
+    if not wikitext:
+        return []
+    ref_dt = expected_week_utc or datetime.now(tz=timezone.utc)
+
+    # 1. Verify the rotation's Updated date belongs to the current weekly reset window
+    obs_dt: Optional[datetime] = None
+    m_upd = re.search(
+        r"Weekly\s+Rotation\s*[-–—]\s*Updated\s+([^\n|<]+)",
+        wikitext,
+        re.IGNORECASE,
+    )
+    if m_upd:
+        obs_dt = _parse_natahgasa_updated_date(m_upd.group(1), ref_dt)
+    else:
+        m_var = re.search(
+            r"\{\{\s*#vardefine\s*:\s*NatahgasaObserved\s*\|\s*([^}]+?)\s*\}\}",
+            wikitext,
+            re.IGNORECASE,
+        )
+        if m_var:
+            obs_dt = _parse_natahgasa_updated_date(m_var.group(1), ref_dt)
+    if obs_dt is None:
+        return []
+    if current_weekly_reset_key(obs_dt) != current_weekly_reset_key(ref_dt):
+        return []
+
+    # 2. Extract `{{OfferingsBox|icon|link|display|currency1|cost1|currency2=...|cost2=...}}`
+    results: List[Dict[str, str]] = []
+    for m_box in re.finditer(r"\{\{\s*OfferingsBox\s*\|([^}]+)\}\}", wikitext, re.IGNORECASE):
+        raw_params = [p.strip() for p in m_box.group(1).split("|")]
+        pos_args: List[str] = []
+        kw_args: Dict[str, str] = {}
+        for p in raw_params:
+            if "=" in p:
+                k, v = p.split("=", 1)
+                kw_args[k.strip().lower()] = v.strip()
+            else:
+                pos_args.append(p)
+        # Positional layout: [0]=icon, [1]=link_name, [2]=display_name, [3]=currency1, [4]=cost1
+        if len(pos_args) < 3:
+            continue
+        display_name = pos_args[2] or pos_args[1]
+        if not display_name:
+            continue
+        cur1 = pos_args[3] if len(pos_args) >= 4 else ""
+        cost1 = pos_args[4] if len(pos_args) >= 5 else ""
+        cur2 = kw_args.get("currency2", "")
+        cost2 = kw_args.get("cost2", "")
+        cost_zh, cost_en = _format_natahgasa_cost(cur1, cost1, cur2, cost2)
+        results.append(
+            {
+                "name": display_name,
+                "cost_zh": cost_zh,
+                "cost_en": cost_en,
+            }
+        )
+    return results
+
+
 def fetch_wiki_weekly_extras(
     *,
     timeout: int = WIKI_FETCH_TIMEOUT_SEC,
@@ -998,7 +1226,7 @@ def fetch_wiki_weekly_extras(
     q = urllib.parse.urlencode(
         {
             "action": "query",
-            "titles": "Coda_Weapons|Tenet_Weapons|Acrithis/Current_Offerings|Bird_3",
+            "titles": "Coda_Weapons|Tenet_Weapons|Acrithis/Current_Offerings|Natahgasa|Bird_3",
             "prop": "revisions",
             "rvprop": "content",
             "rvslots": "main",
@@ -1018,6 +1246,7 @@ def fetch_wiki_weekly_extras(
     tenet_rows: List[Dict[str, Any]] = []
     desc_rewards: Dict[str, List[str]] = {}
     acrithis_items: List[str] = []
+    natahgasa_items: List[Dict[str, str]] = []
     bird3_shard = ""
     ref_week = expected_week_utc or datetime.now(tz=timezone.utc)
     if isinstance(pages, dict):
@@ -1036,6 +1265,8 @@ def fetch_wiki_weekly_extras(
                     desc_rewards[str(fl)] = [pair[0], pair[1]]
             elif "Acrithis" in title:
                 acrithis_items = parse_wiki_acrithis_offerings(txt, expected_week_utc=ref_week)
+            elif "Natahgasa" in title:
+                natahgasa_items = parse_wiki_natahgasa_offerings(txt, expected_week_utc=ref_week)
             elif "Bird 3" in title or "Bird_3" in title:
                 bird3_shard = parse_wiki_bird3_shard(txt, now=ref_week)
     return {
@@ -1043,6 +1274,7 @@ def fetch_wiki_weekly_extras(
         "tenet": tenet_rows,
         "descendia_rewards": desc_rewards,
         "acrithis_items": acrithis_items,
+        "natahgasa_items": natahgasa_items,
         "bird3_shard": bird3_shard,
     }
 
@@ -1177,6 +1409,7 @@ def build_weekly_vendor_items(
     teshin_reward_en: str = "",
     teshin_cost: int = 0,
     acrithis_items: Optional[Sequence[str]] = None,
+    natahgasa_items: Optional[Sequence[Any]] = None,
     bird3_shard_key: str = "",
 ) -> List[WeeklyVendorItem]:
     """Return all official Warframe weekly-limited vendor exchanges (reset Monday 00:00 UTC)."""
@@ -1289,121 +1522,39 @@ def build_weekly_vendor_items(
                 "限 1 次/周",
                 "1 / week",
             ),
-            # 12. Natahgasa (娜塔喀萨 · Tau 终局周常商店，需焚市联盟声望 5 级解锁)
-            WeeklyVendorItem(
-                "natahgasa_omni_forma",
-                "natahgasa",
-                "娜塔喀萨 · 周常商店",
-                "Natahgasa · Weekly Shop",
-                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
-                "Tau · Natahgasa (Fornax Alliance Rank 5)",
-                "全能 Forma",
-                "Omni Forma",
-                "Tau 区域资源",
-                "Tau Resources",
-                "每周轮换/限购",
-                "Weekly Rotation",
-            ),
-            WeeklyVendorItem(
-                "natahgasa_archon_shard",
-                "natahgasa",
-                "娜塔喀萨 · 周常商店",
-                "Natahgasa · Weekly Shop",
-                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
-                "Tau · Natahgasa (Fornax Alliance Rank 5)",
-                "执刑官源力石（含 Tau 铸造）",
-                "Archon Shard (incl. Tauforged)",
-                "Tau 区域资源",
-                "Tau Resources",
-                "每周轮换/限购",
-                "Weekly Rotation",
-            ),
-            WeeklyVendorItem(
-                "natahgasa_riven_splicer",
-                "natahgasa",
-                "娜塔喀萨 · 周常商店",
-                "Natahgasa · Weekly Shop",
-                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
-                "Tau · Natahgasa (Fornax Alliance Rank 5)",
-                "裂罅熔接器",
-                "Riven Splicer",
-                "Tau 区域资源",
-                "Tau Resources",
-                "每周轮换/限购",
-                "Weekly Rotation",
-            ),
-            WeeklyVendorItem(
-                "natahgasa_riven_cipher",
-                "natahgasa",
-                "娜塔喀萨 · 周常商店",
-                "Natahgasa · Weekly Shop",
-                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
-                "Tau · Natahgasa (Fornax Alliance Rank 5)",
-                "裂罅破解器",
-                "Veiled Riven Cipher",
-                "Tau 区域资源",
-                "Tau Resources",
-                "每周轮换/限购",
-                "Weekly Rotation",
-            ),
-            WeeklyVendorItem(
-                "natahgasa_archgun_arcane",
-                "natahgasa",
-                "娜塔喀萨 · 周常商店",
-                "Natahgasa · Weekly Shop",
-                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
-                "Tau · Natahgasa (Fornax Alliance Rank 5)",
-                "曲翼枪械赋能槽连接器",
-                "Archgun Arcane Adapter",
-                "Tau 区域资源",
-                "Tau Resources",
-                "每周轮换/限购",
-                "Weekly Rotation",
-            ),
-            WeeklyVendorItem(
-                "natahgasa_mod_booster",
-                "natahgasa",
-                "娜塔喀萨 · 周常商店",
-                "Natahgasa · Weekly Shop",
-                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
-                "Tau · Natahgasa (Fornax Alliance Rank 5)",
-                "3 天 Mod 掉落几率加成",
-                "3-Day Mod Drop Chance Booster",
-                "Tau 区域资源",
-                "Tau Resources",
-                "每周轮换/限购",
-                "Weekly Rotation",
-            ),
-            WeeklyVendorItem(
-                "natahgasa_vosfor",
-                "natahgasa",
-                "娜塔喀萨 · 周常商店",
-                "Natahgasa · Weekly Shop",
-                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
-                "Tau · Natahgasa (Fornax Alliance Rank 5)",
-                "沃斯弗储存箱 ×5",
-                "Vosfor Cache ×5",
-                "Tau 区域资源",
-                "Tau Resources",
-                "每周轮换/限购",
-                "Weekly Rotation",
-            ),
-            WeeklyVendorItem(
-                "natahgasa_kuva",
-                "natahgasa",
-                "娜塔喀萨 · 周常商店",
-                "Natahgasa · Weekly Shop",
-                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
-                "Tau · Natahgasa (Fornax Alliance Rank 5)",
-                "大容量赤毒（20,000–100,000）",
-                "Kuva Bundle (20k–100k)",
-                "Tau 区域资源",
-                "Tau Resources",
-                "每周轮换/限购",
-                "Weekly Rotation",
-            ),
         ]
     )
+
+    # 12. Natahgasa (娜塔喀萨 · Tau 终局周常商店) — ONLY show live fetched current-week items;
+    # when upstream/Wiki has no current-week rotation data, omit Natahgasa cleanly.
+    for idx, entry in enumerate(natahgasa_items or [], start=1):
+        if isinstance(entry, dict):
+            raw_name = str(entry.get("name") or "").strip()
+            cost_zh = str(entry.get("cost_zh") or "").strip() or "Tau 区域资源"
+            cost_en = str(entry.get("cost_en") or "").strip() or "Tau Resources"
+        else:
+            raw_name = str(entry or "").strip()
+            cost_zh, cost_en = "Tau 区域资源", "Tau Resources"
+        if not raw_name:
+            continue
+        zh_nm, en_nm = _localize_natahgasa_item_name(raw_name)
+        items.append(
+            WeeklyVendorItem(
+                f"natahgasa_rot_{idx}",
+                "natahgasa",
+                "娜塔喀萨 · 周常商店",
+                "Natahgasa · Weekly Shop",
+                "Tau · 娜塔喀萨（需焚市联盟 5 级）",
+                "Tau · Natahgasa (Fornax Alliance Rank 5)",
+                zh_nm,
+                en_nm,
+                cost_zh,
+                cost_en,
+                "限 1 次/周",
+                "1 / week",
+            )
+        )
+
     return items
 
 

@@ -1166,9 +1166,10 @@ class TestWorldstateTabUI(unittest.TestCase):
             "zorba",
             "hunhow",
             "catulast",
-            "natahgasa",
         ):
             self.assertIn(required, vkeys)
+        # Natahgasa is live-data-driven and omitted when no current-week data is fetched
+        self.assertNotIn("natahgasa", vkeys)
         self.assertNotIn("kaya", vkeys)
         self.assertNotIn("cavalero", vkeys)
 
@@ -1216,18 +1217,34 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertNotIn("铁离石头", by_id["nightcap_kuva"].cost_zh)
         self.assertIn("墨痕", by_id["zorba_kuva"].cost_zh)
         self.assertNotIn("墨髓", by_id["zorba_kuva"].cost_zh)
-        for nid in (
-            "natahgasa_omni_forma",
-            "natahgasa_archon_shard",
-            "natahgasa_riven_splicer",
-            "natahgasa_riven_cipher",
-            "natahgasa_archgun_arcane",
-            "natahgasa_mod_booster",
-            "natahgasa_vosfor",
-            "natahgasa_kuva",
-        ):
-            self.assertIn(nid, by_id)
-            self.assertIn("娜塔喀萨", by_id[nid].vendor_zh)
+        # When live weekly Natahgasa offerings are provided, render them dynamically
+        from src.weekly_vendors import parse_wiki_natahgasa_offerings
+
+        sample_natah_wiki = (
+            ";Weekly Rotation - Updated December, 21st\n"
+            "{{OfferingsBox|UmbraForma.png|Umbra Forma|Umbra Forma|Chimeric Distillate|32|currency2=Lastbloom Signet|cost2=214}}\n"
+            "{{OfferingsBox|Kuva.png|Kuva|5 X 20000 Kuva|Hydraulystic Fluid|40|currency2=Hive-Drowned Core|cost2=200}}\n"
+        )
+        # Same week (2026-12-21 UTC) -> parsed with exact dual costs
+        parsed_live = parse_wiki_natahgasa_offerings(
+            sample_natah_wiki,
+            expected_week_utc=datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(len(parsed_live), 2)
+        # Next week (2026-12-28 UTC) before Wiki updates -> stale, returns []
+        parsed_stale = parse_wiki_natahgasa_offerings(
+            sample_natah_wiki,
+            expected_week_utc=datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(parsed_stale, [])
+
+        live_natah_items = build_weekly_vendor_items(natahgasa_items=parsed_live)
+        natah_only = [it for it in live_natah_items if it.vendor_key == "natahgasa"]
+        self.assertEqual(len(natah_only), 2)
+        self.assertEqual(natah_only[0].item_zh, "暗影 Forma")
+        self.assertIn("32 嵌合馏出物 + 214 末绽印记", natah_only[0].cost_zh)
+        self.assertIn("100,000 赤毒", natah_only[1].item_zh)
+        self.assertIn("娜塔喀萨", natah_only[0].vendor_zh)
 
         # Verify WorldstateTaskCompletionStore persistence & automatic UTC expiry pruning
         from src.weekly_vendors import WorldstateTaskCompletionStore

@@ -453,9 +453,11 @@ class ModAccordionCard(QFrame):
         in_wl = self._find_in_wishlist() is not None
         self._btn_wishlist.setText("♥" if in_wl else "♡")
         self._btn_wishlist.setStyleSheet(
-            "QPushButton#ResourceWishlistBtn { color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 2px 4px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 0px; font-size: 16px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; }"
             if in_wl
-            else "QPushButton#ResourceWishlistBtn { color: #94A3B8; border: 1px solid rgba(148,163,184,0.4); border-radius: 5px; padding: 2px 4px; }"
+            else "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #94A3B8; border: 1px solid rgba(148,163,184,0.45); border-radius: 5px; padding: 0px; font-size: 16px; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; color: #FDA4AF; border-color: #FB7185; }"
         )
         self._btn_wishlist.setToolTip(
             _t(self._lang, "已加入愿望单（点击移除）", "In Wishlist (click to remove)")
@@ -551,7 +553,7 @@ class ModAccordionCard(QFrame):
             btn_m.clicked.connect(lambda _c=False, slug=self.record.wm_slug: self.open_market_requested.emit(slug))
             act_row.addWidget(btn_m)
         if self.record.wiki_url:
-            btn_w = QPushButton("🌐 Wiki", self._detail_box)
+            btn_w = QPushButton("🔗 Wiki", self._detail_box)
             btn_w.setObjectName("ResourceWikiBtn")
             btn_w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_w.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -582,8 +584,8 @@ class ModAccordionCard(QFrame):
                 lbl.setText(
                     _t(
                         self._lang,
-                        "本地掉落表暂未收录该 Mod（可能为最新 Tau / 活动 / 任务奖励 Mod，可点击下方 🌐 Wiki 查看详情）。",
-                        "Not yet in local drop tables (may be a new Tau / quest / event Mod; click 🌐 Wiki below).",
+                        "本地掉落表暂未收录该 Mod（可能为最新 Tau / 活动 / 任务奖励 Mod，可点击下方 🔗 Wiki 查看详情）。",
+                        "Not yet in local drop tables (may be a new Tau / quest / event Mod; click 🔗 Wiki below).",
                     )
                 )
         except RuntimeError:

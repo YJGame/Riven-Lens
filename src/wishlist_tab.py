@@ -1740,7 +1740,7 @@ class WishlistTabWidget(QWidget):
             res_entry = self._resources_by_id.get(it.resource_id)
             w_url = it.wiki_url or (res_entry.wiki_url if res_entry else "")
             if w_url:
-                btn_w = QPushButton("🌐 Wiki", card)
+                btn_w = QPushButton("🔗 Wiki", card)
                 btn_w.setObjectName("WishlistSmallBtn")
                 btn_w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_w.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -2147,7 +2147,7 @@ class WishlistTabWidget(QWidget):
         wiki_url = (mod_info.get("wiki_url") if mod_info else "") or (
             f"https://wiki.warframe.com/w/{(it.wiki_name or it.name_en).replace(' ', '_')}"
         )
-        btn_wiki = QPushButton("🌐 Wiki", panel)
+        btn_wiki = QPushButton("🔗 Wiki", panel)
         btn_wiki.setObjectName("WishlistSmallBtn")
         btn_wiki.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_wiki.setCursor(Qt.CursorShape.PointingHandCursor)

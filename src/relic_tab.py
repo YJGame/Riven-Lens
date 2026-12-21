@@ -507,9 +507,15 @@ class RelicTabWidget(QWidget):
         btn.setText("♥" if tracked else "♡")
         if tracked:
             weight = " font-weight: bold;" if bold else ""
-            btn.setStyleSheet(f"QPushButton {{ padding: 0px; color: #FB7185; border-color: #FB7185;{weight} }}")
+            btn.setStyleSheet(
+                f"QPushButton {{ background-color: #000000; padding: 0px; color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; font-size: 16px;{weight} }}"
+                "QPushButton:hover { background-color: #1A1A1A; }"
+            )
         else:
-            btn.setStyleSheet("QPushButton { padding: 0px; }")
+            btn.setStyleSheet(
+                "QPushButton { background-color: #000000; padding: 0px; color: #94A3B8; border: 1px solid rgba(148,163,184,0.45); border-radius: 5px; font-size: 16px; }"
+                "QPushButton:hover { background-color: #1A1A1A; color: #FDA4AF; border-color: #FB7185; }"
+            )
 
     def _apply_relic_wl_badge(
         self,

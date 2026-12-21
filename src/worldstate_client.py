@@ -1472,7 +1472,8 @@ ITEM_EXACT_ZH: Dict[str, str] = {
     "omni forma blueprint": "全能福马蓝图",
     "omni forma": "全能福马",
     "archon shard": "执刑官源力石",
-    "vosfor": "沃斯佛",
+    "vosfor": "荧尘",
+    "vosfor cache": "荧尘储藏箱",
     "ignia": "炽燃核",
     "maphica": "玛菲卡",
     "steel essence": "钢铁精华",
@@ -2806,6 +2807,7 @@ class WorldstateSnapshot:
     coda_rotation: Optional[ValenceShopRotation] = None
     tenet_rotation: Optional[ValenceShopRotation] = None
     acrithis_items: List[str] = field(default_factory=list)
+    natahgasa_items: List[Any] = field(default_factory=list)
     bird3_shard_key: str = ""
     clock_offset_sec: float = 0.0
     upstream_timestamp_utc: Optional[datetime] = None
@@ -3734,6 +3736,13 @@ def parse_worldstate_payload(
     raw_ac = wiki_extras.get("acrithis_items") if isinstance(wiki_extras, dict) else None
     if isinstance(raw_ac, list):
         snap.acrithis_items = [str(x).strip() for x in raw_ac if str(x).strip()]
+    raw_natah = wiki_extras.get("natahgasa_items") if isinstance(wiki_extras, dict) else None
+    if isinstance(raw_natah, list):
+        snap.natahgasa_items = [
+            x for x in raw_natah
+            if (isinstance(x, dict) and str(x.get("name") or "").strip())
+            or (isinstance(x, str) and x.strip())
+        ]
     wiki_b3 = str(wiki_extras.get("bird3_shard") or "").strip() if isinstance(wiki_extras, dict) else ""
     snap.bird3_shard_key = compute_bird3_shard_key(now_utc, wiki_shard_key=wiki_b3)
 

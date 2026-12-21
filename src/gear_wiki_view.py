@@ -318,9 +318,11 @@ class GearAccordionCard(QFrame):
         in_wl = self._find_in_wishlist() is not None
         self._btn_wishlist.setText("♥" if in_wl else "♡")
         self._btn_wishlist.setStyleSheet(
-            "QPushButton#ResourceWishlistBtn { color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 2px 4px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 0px; font-size: 16px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; }"
             if in_wl
-            else "QPushButton#ResourceWishlistBtn { color: #94A3B8; border: 1px solid rgba(148,163,184,0.4); border-radius: 5px; padding: 2px 4px; }"
+            else "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #94A3B8; border: 1px solid rgba(148,163,184,0.45); border-radius: 5px; padding: 0px; font-size: 16px; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; color: #FDA4AF; border-color: #FB7185; }"
         )
         self._btn_wishlist.setToolTip(
             _t(self._lang, "已加入愿望单（点击移除）", "In Wishlist (click to remove)")
@@ -419,7 +421,7 @@ class GearAccordionCard(QFrame):
             act_row.addWidget(btn_market)
 
         if self.record.wiki_url:
-            btn_wiki = QPushButton("Wiki ↗", self._detail_frame)
+            btn_wiki = QPushButton("🔗 Wiki", self._detail_frame)
             btn_wiki.setObjectName("ResourceWikiBtn")
             btn_wiki.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_wiki.setCursor(Qt.CursorShape.PointingHandCursor)

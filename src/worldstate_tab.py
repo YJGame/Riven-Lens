@@ -2844,15 +2844,15 @@ class WorldstateTabWidget(QWidget):
 
             # 2. All 6 Archon Shards -> `[shard_<color>.png]` + color-styled `源力石` (`Shard`)
             shard_rules = (
-                (("翠绿", "emerald"), "shard_emerald", "#34D399"),
-                (("深红", "赤红", "crimson"), "shard_crimson", "#F87171"),
-                (("琥珀", "amber"), "shard_amber", "#FBBF24"),
-                (("蔚蓝", "azure"), "shard_azure", "#38BDF8"),
-                (("黄玉", "topaz"), "shard_topaz", "#FB923C"),
+                (("翠绿", "emerald", "green"), "shard_emerald", "#34D399"),
+                (("深红", "赤红", "crimson", "red"), "shard_crimson", "#F87171"),
+                (("琥珀", "amber", "yellow"), "shard_amber", "#FBBF24"),
+                (("蔚蓝", "azure", "blue"), "shard_azure", "#38BDF8"),
+                (("黄玉", "topaz", "orange"), "shard_topaz", "#FB923C"),
                 (("紫晶", "violet"), "shard_violet", "#C084FC"),
             )
-            if "源力石" in raw or "archon shard" in low:
-                is_tau = "陶融" in raw or "tauforged" in low
+            if "源力石" in raw or "archon shard" in low or "archon crystal" in low:
+                is_tau = "陶融" in raw or "tauforged" in low or "mythic" in low
                 for tokens, skey, scol in shard_rules:
                     if any(tok in raw or tok in low for tok in tokens):
                         short_txt = _t(
@@ -3045,8 +3045,8 @@ class WorldstateTabWidget(QWidget):
                 prefix_icon_key, prefix_icon_tip = "forma_stance", _t(self._lang, "架式福马", "Stance Forma")
             elif "福马" in raw or "forma" in low:
                 prefix_icon_key, prefix_icon_tip = "forma", _t(self._lang, "福马", "Forma")
-            elif "沃斯弗" in raw or "vosfor" in low:
-                prefix_icon_key, prefix_icon_tip = "arcane_icon", _t(self._lang, "沃斯弗", "Vosfor")
+            elif "荧尘" in raw or "vosfor" in low:
+                prefix_icon_key, prefix_icon_tip = "arcane_icon", _t(self._lang, "荧尘", "Vosfor")
             elif "阿耶" in raw or re.search(r"\baya\b", low):
                 prefix_icon_key, prefix_icon_tip = "aya", _t(self._lang, "阿耶精华", "Aya")
 
@@ -5710,6 +5710,7 @@ class WorldstateTabWidget(QWidget):
             teshin_reward_en=teshin_rew_en,
             teshin_cost=teshin_cost,
             acrithis_items=snap.acrithis_items,
+            natahgasa_items=snap.natahgasa_items,
             bird3_shard_key=snap.bird3_shard_key,
         )
         now_aligned = self._aligned_now_utc()

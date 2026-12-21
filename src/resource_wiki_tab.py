@@ -547,16 +547,7 @@ class ResourceAccordionCard(QFrame):
         self._btn_wishlist.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_wishlist.clicked.connect(self._on_wishlist_clicked)
         h_lay.addWidget(self._btn_wishlist)
-
-        self._btn_wiki = QPushButton("🌐", self._header)
-        self._btn_wiki.setObjectName("ResourceWikiBtn")
-        self._btn_wiki.setFixedWidth(28)
-        self._btn_wiki.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._btn_wiki.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_wiki.setToolTip(f"Wiki: {entry.wiki_url}" if entry.wiki_url else "Wiki")
-        self._btn_wiki.setEnabled(bool(entry.wiki_url))
-        self._btn_wiki.clicked.connect(self._on_wiki_clicked)
-        h_lay.addWidget(self._btn_wiki)
+        self._btn_wiki: Optional[QPushButton] = None
 
         self.sync_wishlist_state()
 
@@ -623,9 +614,11 @@ class ResourceAccordionCard(QFrame):
         )
         self._btn_wishlist.setText("♥" if in_wl else "♡")
         self._btn_wishlist.setStyleSheet(
-            "QPushButton#ResourceWishlistBtn { color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 2px 4px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 0px; font-size: 16px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; }"
             if in_wl
-            else "QPushButton#ResourceWishlistBtn { color: #94A3B8; border: 1px solid rgba(148,163,184,0.4); border-radius: 5px; padding: 2px 4px; }"
+            else "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #94A3B8; border: 1px solid rgba(148,163,184,0.45); border-radius: 5px; padding: 0px; font-size: 16px; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; color: #FDA4AF; border-color: #FB7185; }"
         )
         self._btn_wishlist.setToolTip(
             _t(self._lang, "已加入愿望单（点击移除）", "In Wishlist (click to remove)")
@@ -732,6 +725,21 @@ class ResourceAccordionCard(QFrame):
 
             self._method_label_refs.append((m, lbl_title, lbl_loc, lbl_tips))
             self._detail_lay.addWidget(row_frame)
+
+        # Bottom action row inside dropdown (consistent with Mod / Warframe / Weapon cards)
+        if self.entry.wiki_url:
+            act_row = QHBoxLayout()
+            act_row.setSpacing(6)
+            act_row.addStretch(1)
+            btn_wiki = QPushButton("🔗 Wiki", self._detail_box)
+            btn_wiki.setObjectName("ResourceWikiBtn")
+            btn_wiki.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_wiki.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_wiki.setToolTip(f"Wiki: {self.entry.wiki_url}")
+            btn_wiki.clicked.connect(self._on_wiki_clicked)
+            act_row.addWidget(btn_wiki)
+            self._btn_wiki = btn_wiki
+            self._detail_lay.addLayout(act_row)
 
 
 class ResourceWikiTabWidget(QWidget):

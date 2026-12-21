@@ -777,6 +777,117 @@ class TestQoLUpgrades(unittest.TestCase):
         self.assertNotIn("keyboard>=", req_src)
         self.assertNotIn("pynput>=", req_src)
 
+    def test_whisper_custom_sound_volume_and_sub_dropdown(self) -> None:
+        """Whisper & rare audio cues support custom WAV, 0..100% volume scaling, persistence & sub-dropdown UI."""
+        import io
+        import struct
+        import wave
+        from src.audio_cue import _scale_wav_bytes
+
+        player = AudioCuePlayer(enabled=True)
+        # 1. Volume scaling preserves WAV validity and halves peak amplitude at 50%
+        orig = player.active_whisper_wav_bytes
+        scaled_50 = _scale_wav_bytes(orig, 50)
+        scaled_0 = _scale_wav_bytes(orig, 0)
+        self.assertTrue(scaled_50.startswith(b"RIFF"))
+        self.assertTrue(scaled_0.startswith(b"RIFF"))
+
+        def _peak_pcm16(wav_data: bytes) -> int:
+            with wave.open(io.BytesIO(wav_data), "rb") as wf:
+                raw = wf.readframes(wf.getnframes())
+            samples = struct.unpack(f"<{len(raw) // 2}h", raw)
+            return max(abs(s) for s in samples)
+
+        orig_peak = _peak_pcm16(orig)
+        half_peak = _peak_pcm16(scaled_50)
+        zero_peak = _peak_pcm16(scaled_0)
+        self.assertGreater(orig_peak, 1000)
+        self.assertAlmostEqual(half_peak, orig_peak / 2.0, delta=5)
+        self.assertEqual(zero_peak, 0)
+
+        # 2. Independent whisper sound toggle + volume clamping + custom WAV replace/reset
+        player.set_whisper_sound_enabled(False)
+        self.assertFalse(player.play_whisper_cue())
+        self.assertTrue(player.play_whisper_preview())
+        player.set_whisper_sound_enabled(True)
+        player.set_whisper_sound_volume(0)
+        self.assertFalse(player.play_whisper_cue())
+        self.assertEqual(player.set_whisper_sound_volume(135), 100)
+        self.assertEqual(player.set_rare_sound_volume(-10), 0)
+        self.assertFalse(player.play_rare_drop_cue())
+        self.assertEqual(player.set_rare_sound_volume(65), 65)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            custom_w = Path(tmpdir) / "my_whisper.wav"
+            custom_w.write_bytes(player.normal_wav_bytes)
+            ok, fname = player.set_custom_whisper_sound(custom_w)
+            self.assertTrue(ok)
+            self.assertEqual(fname, "my_whisper.wav")
+            self.assertEqual(player.active_whisper_wav_bytes, player.normal_wav_bytes)
+
+            bad_w = Path(tmpdir) / "bad_whisper.wav"
+            bad_w.write_bytes(b"INVALID")
+            ok_bad, _ = player.set_custom_whisper_sound(bad_w)
+            self.assertFalse(ok_bad)
+
+            # 3. Settings persistence roundtrip
+            cfg_path = Path(tmpdir) / "user_settings.json"
+            s = UserSettings(
+                rare_sound_volume=70,
+                whisper_sound_enabled=False,
+                custom_whisper_sound_path=str(custom_w),
+                whisper_sound_volume=45,
+            )
+            save_user_settings(s, path=cfg_path)
+            loaded = load_user_settings(path=cfg_path)
+            self.assertEqual(loaded.rare_sound_volume, 70)
+            self.assertFalse(loaded.whisper_sound_enabled)
+            self.assertEqual(loaded.custom_whisper_sound_path, str(custom_w))
+            self.assertEqual(loaded.whisper_sound_volume, 45)
+
+            # 4. Control Panel sub-dropdown UI & signal wiring
+            panel = RivenControlPanel(settings=loaded, initial_ui_lang="zh_CN")
+            try:
+                self.assertFalse(panel._audio_expanded)
+                self.assertTrue(panel._audio_body.isHidden())
+                panel._btn_toggle_audio.click()
+                self.assertTrue(panel._audio_expanded)
+                self.assertFalse(panel._audio_body.isHidden())
+                self.assertEqual(panel._slider_rare_vol.value(), 70)
+                self.assertEqual(panel._lbl_rare_vol_val.text(), "70%")
+                self.assertFalse(panel._chk_whisper_sound.isChecked())
+                self.assertEqual(panel._slider_whisper_vol.value(), 45)
+                self.assertEqual(panel._lbl_whisper_vol_val.text(), "45%")
+                self.assertIn("my_whisper.wav", panel._lbl_whisper_sound_file.text())
+
+                rare_vols: list[int] = []
+                whisper_vols: list[int] = []
+                whisper_en: list[bool] = []
+                whisper_rst: list[str] = []
+                panel.rare_sound_volume_changed.connect(rare_vols.append)
+                panel.whisper_sound_volume_changed.connect(whisper_vols.append)
+                panel.whisper_sound_changed.connect(whisper_en.append)
+                panel.custom_whisper_sound_changed.connect(whisper_rst.append)
+
+                panel._slider_rare_vol.setValue(85)
+                panel._slider_whisper_vol.setValue(60)
+                panel._chk_whisper_sound.setChecked(True)
+                panel._btn_reset_whisper_sound.click()
+
+                self.assertEqual(rare_vols, [85])
+                self.assertEqual(whisper_vols, [60])
+                self.assertEqual(whisper_en, [True])
+                self.assertEqual(whisper_rst, [""])
+                self.assertIn("双短音", panel._lbl_whisper_sound_file.text())
+
+                # English switch leaves zero Chinese in audio sub-dropdown
+                panel.retranslate_ui("en_US")
+                self.assertIn("Audio Cues", panel._btn_toggle_audio.text())
+                self.assertIn("Whisper Alert Sound", panel._chk_whisper_sound.text())
+                self.assertIn("Double-Beep", panel._lbl_whisper_sound_file.text())
+            finally:
+                panel.close()
+
 
 if __name__ == "__main__":
     unittest.main()

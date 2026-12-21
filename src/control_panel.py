@@ -471,6 +471,11 @@ class RivenControlPanel(QWidget):
     audio_cue_changed = pyqtSignal(bool)
     audio_test_requested = pyqtSignal()
     custom_rare_sound_changed = pyqtSignal(str)
+    rare_sound_volume_changed = pyqtSignal(int)
+    whisper_sound_changed = pyqtSignal(bool)
+    whisper_audio_test_requested = pyqtSignal()
+    custom_whisper_sound_changed = pyqtSignal(str)
+    whisper_sound_volume_changed = pyqtSignal(int)
     hotkey_lock_toggled = pyqtSignal()
     export_card_requested = pyqtSignal()
     user_manual_requested = pyqtSignal()
@@ -511,6 +516,7 @@ class RivenControlPanel(QWidget):
         self._hotkeys_dirty = False
         self._hotkeys_expanded = False
         self._advanced_expanded = False
+        self._audio_expanded = False
         self._latest_update_date: Optional[str] = None
         self._latest_update_checked = False
         self._latest_release_url: str = DEFAULT_RELEASE_URL
@@ -664,6 +670,31 @@ class RivenControlPanel(QWidget):
                 background-color: {surface};
                 border: 1px solid {border_dim};
                 border-radius: 8px;
+            }}
+            QFrame#SubCollapseBodyCard {{
+                background-color: {surface_inner};
+                border: 1px solid {border_dim};
+                border-radius: 7px;
+            }}
+            QPushButton#SubCollapseSectionBtn {{
+                background-color: {surface_inner};
+                color: {title_text};
+                border: 1px solid {border_dim};
+                border-radius: 7px;
+                padding: 6px 10px;
+                font-size: {f12}px;
+                font-weight: 600;
+                text-align: left;
+                outline: none;
+            }}
+            QPushButton#SubCollapseSectionBtn:hover {{
+                background-color: {sec_bg};
+                border-color: {border_soft};
+                color: {accent};
+            }}
+            QPushButton#SubCollapseSectionBtn:pressed {{
+                background-color: {sec_pressed};
+                border-color: {accent};
             }}
             QFrame#IgnStatusStrip, QFrame#EnvBar {{
                 background-color: {surface_inner};
@@ -1715,36 +1746,136 @@ class RivenControlPanel(QWidget):
         self._sep_pref_1.setFrameShape(QFrame.Shape.HLine)
         adv_lay.addWidget(self._sep_pref_1)
 
-        # Audio cue toggle + preview + custom WAV replace/reset buttons
+        # Sub Dropdown (Collapsed by Default): Audio Cues (Rare Stat + Whisper + Volume)
+        self._btn_toggle_audio = _WrappingSectionButton("")
+        self._btn_toggle_audio.setObjectName("SubCollapseSectionBtn")
+        self._btn_toggle_audio.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_toggle_audio.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_audio.clicked.connect(self._toggle_audio_section)
+        adv_lay.addWidget(self._btn_toggle_audio)
+
+        self._audio_body = QFrame()
+        self._audio_body.setObjectName("SubCollapseBodyCard")
+        audio_sub_lay = QVBoxLayout(self._audio_body)
+        audio_sub_lay.setContentsMargins(10, 8, 10, 8)
+        audio_sub_lay.setSpacing(8)
+
+        # --- Group 1: Rare Stat Chime ---
         audio_row = QHBoxLayout()
         audio_row.setSpacing(8)
         self._chk_audio_cue = _WrappingCheckBox("")
         self._chk_audio_cue.toggled.connect(self._on_audio_cue_toggled)
         audio_row.addWidget(self._chk_audio_cue, stretch=1)
-        adv_lay.addLayout(audio_row)
+        audio_sub_lay.addLayout(audio_row)
 
         audio_btn_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_audio_test = QPushButton("")
         self._btn_audio_test.setObjectName("SecondaryBtn")
+        self._btn_audio_test.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_audio_test.clicked.connect(self.audio_test_requested.emit)
         audio_btn_row.addWidget(self._btn_audio_test)
 
         self._btn_replace_sound = QPushButton("")
         self._btn_replace_sound.setObjectName("SecondaryBtn")
+        self._btn_replace_sound.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_replace_sound.clicked.connect(self._on_replace_sound_clicked)
         audio_btn_row.addWidget(self._btn_replace_sound)
 
         self._btn_reset_sound = QPushButton("")
         self._btn_reset_sound.setObjectName("SecondaryBtn")
+        self._btn_reset_sound.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_reset_sound.clicked.connect(self._on_reset_sound_clicked)
         audio_btn_row.addWidget(self._btn_reset_sound)
-        adv_lay.addLayout(audio_btn_row)
+        audio_sub_lay.addLayout(audio_btn_row)
+
+        rare_vol_row = QHBoxLayout()
+        rare_vol_row.setSpacing(8)
+        self._lbl_rare_vol = QLabel("")
+        self._lbl_rare_vol.setObjectName("PanelHint11")
+        rare_vol_row.addWidget(self._lbl_rare_vol)
+
+        self._slider_rare_vol = _NoWheelSlider(Qt.Orientation.Horizontal)
+        self._slider_rare_vol.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._slider_rare_vol.setRange(0, 100)
+        self._slider_rare_vol.setSingleStep(5)
+        self._slider_rare_vol.setPageStep(10)
+        self._slider_rare_vol.valueChanged.connect(self._on_rare_vol_changed)
+        rare_vol_row.addWidget(self._slider_rare_vol, stretch=1)
+
+        self._lbl_rare_vol_val = QLabel("100%")
+        self._lbl_rare_vol_val.setObjectName("PanelHint11")
+        self._lbl_rare_vol_val.setMinimumWidth(36)
+        self._lbl_rare_vol_val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        rare_vol_row.addWidget(self._lbl_rare_vol_val)
+        audio_sub_lay.addLayout(rare_vol_row)
 
         self._lbl_sound_file = QLabel("")
         self._lbl_sound_file.setObjectName("PanelHint11")
         self._lbl_sound_file.setWordWrap(True)
         self._lbl_sound_file.setStyleSheet("color: #A78BFA;")
-        adv_lay.addWidget(self._lbl_sound_file)
+        audio_sub_lay.addWidget(self._lbl_sound_file)
+
+        self._sep_audio_inner = QFrame()
+        self._sep_audio_inner.setFrameShape(QFrame.Shape.HLine)
+        audio_sub_lay.addWidget(self._sep_audio_inner)
+
+        # --- Group 2: Whisper Alert Sound ---
+        whisper_snd_row = QHBoxLayout()
+        whisper_snd_row.setSpacing(8)
+        self._chk_whisper_sound = _WrappingCheckBox("")
+        self._chk_whisper_sound.toggled.connect(self._on_whisper_sound_toggled)
+        whisper_snd_row.addWidget(self._chk_whisper_sound, stretch=1)
+        audio_sub_lay.addLayout(whisper_snd_row)
+
+        whisper_btn_row = _FlowLayout(h_spacing=8, v_spacing=6)
+        self._btn_whisper_audio_test = QPushButton("")
+        self._btn_whisper_audio_test.setObjectName("SecondaryBtn")
+        self._btn_whisper_audio_test.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_whisper_audio_test.clicked.connect(self.whisper_audio_test_requested.emit)
+        whisper_btn_row.addWidget(self._btn_whisper_audio_test)
+
+        self._btn_replace_whisper_sound = QPushButton("")
+        self._btn_replace_whisper_sound.setObjectName("SecondaryBtn")
+        self._btn_replace_whisper_sound.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_replace_whisper_sound.clicked.connect(self._on_replace_whisper_sound_clicked)
+        whisper_btn_row.addWidget(self._btn_replace_whisper_sound)
+
+        self._btn_reset_whisper_sound = QPushButton("")
+        self._btn_reset_whisper_sound.setObjectName("SecondaryBtn")
+        self._btn_reset_whisper_sound.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_reset_whisper_sound.clicked.connect(self._on_reset_whisper_sound_clicked)
+        whisper_btn_row.addWidget(self._btn_reset_whisper_sound)
+        audio_sub_lay.addLayout(whisper_btn_row)
+
+        whisper_vol_row = QHBoxLayout()
+        whisper_vol_row.setSpacing(8)
+        self._lbl_whisper_vol = QLabel("")
+        self._lbl_whisper_vol.setObjectName("PanelHint11")
+        whisper_vol_row.addWidget(self._lbl_whisper_vol)
+
+        self._slider_whisper_vol = _NoWheelSlider(Qt.Orientation.Horizontal)
+        self._slider_whisper_vol.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._slider_whisper_vol.setRange(0, 100)
+        self._slider_whisper_vol.setSingleStep(5)
+        self._slider_whisper_vol.setPageStep(10)
+        self._slider_whisper_vol.valueChanged.connect(self._on_whisper_vol_changed)
+        whisper_vol_row.addWidget(self._slider_whisper_vol, stretch=1)
+
+        self._lbl_whisper_vol_val = QLabel("100%")
+        self._lbl_whisper_vol_val.setObjectName("PanelHint11")
+        self._lbl_whisper_vol_val.setMinimumWidth(36)
+        self._lbl_whisper_vol_val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        whisper_vol_row.addWidget(self._lbl_whisper_vol_val)
+        audio_sub_lay.addLayout(whisper_vol_row)
+
+        self._lbl_whisper_sound_file = QLabel("")
+        self._lbl_whisper_sound_file.setObjectName("PanelHint11")
+        self._lbl_whisper_sound_file.setWordWrap(True)
+        self._lbl_whisper_sound_file.setStyleSheet("color: #A78BFA;")
+        audio_sub_lay.addWidget(self._lbl_whisper_sound_file)
+
+        self._audio_body.hide()
+        adv_lay.addWidget(self._audio_body)
 
         # Font size slider + spinbox row (10px ~ 24px, default 13px)
         font_row = QHBoxLayout()
@@ -1933,6 +2064,22 @@ class RivenControlPanel(QWidget):
         self._chk_audio_cue.setChecked(settings.audio_cue_enabled)
         self._chk_audio_cue.blockSignals(False)
 
+        rare_vol = max(0, min(100, int(getattr(settings, "rare_sound_volume", 100))))
+        self._slider_rare_vol.blockSignals(True)
+        self._slider_rare_vol.setValue(rare_vol)
+        self._slider_rare_vol.blockSignals(False)
+        self._lbl_rare_vol_val.setText(f"{rare_vol}%")
+
+        self._chk_whisper_sound.blockSignals(True)
+        self._chk_whisper_sound.setChecked(bool(getattr(settings, "whisper_sound_enabled", True)))
+        self._chk_whisper_sound.blockSignals(False)
+
+        whisper_vol = max(0, min(100, int(getattr(settings, "whisper_sound_volume", 100))))
+        self._slider_whisper_vol.blockSignals(True)
+        self._slider_whisper_vol.setValue(whisper_vol)
+        self._slider_whisper_vol.blockSignals(False)
+        self._lbl_whisper_vol_val.setText(f"{whisper_vol}%")
+
         self._theme_preset = settings.theme_preset
         self._theme_colors = resolve_theme_colors(settings.theme_preset, settings.theme_colors)
         self._cmb_theme_preset.blockSignals(True)
@@ -1943,6 +2090,7 @@ class RivenControlPanel(QWidget):
         self._refresh_color_buttons()
 
         self.set_custom_sound_display(settings.custom_rare_sound_path)
+        self.set_custom_whisper_sound_display(getattr(settings, "custom_whisper_sound_path", ""))
         self.set_position_status(settings.overlay_pos_x_ratio, settings.overlay_pos_y_ratio)
         self.refresh_favorite_stats_count()
         ws_tab = self._get_loaded_tab("worldstate")
@@ -2077,6 +2225,19 @@ class RivenControlPanel(QWidget):
             self._lbl_sound_file.setText(I18N.t("panel.audio_current_custom", self._ui_lang, name=name))
         else:
             self._lbl_sound_file.setText(I18N.t("panel.audio_current_default", self._ui_lang))
+
+    def set_custom_whisper_sound_display(self, path: str, error: str = "") -> None:
+        self._settings.custom_whisper_sound_path = str(path or "").strip()
+        if error:
+            self._lbl_whisper_sound_file.setStyleSheet("color: #FCA5A5;")
+            self._lbl_whisper_sound_file.setText(I18N.t("panel.audio_invalid_wav", self._ui_lang, err=error))
+            return
+        self._lbl_whisper_sound_file.setStyleSheet("color: #A78BFA;")
+        if self._settings.custom_whisper_sound_path:
+            name = Path(self._settings.custom_whisper_sound_path).name
+            self._lbl_whisper_sound_file.setText(I18N.t("panel.audio_current_custom", self._ui_lang, name=name))
+        else:
+            self._lbl_whisper_sound_file.setText(I18N.t("panel.whisper_audio_current_default", self._ui_lang))
 
     def set_hotkeys_locked_ui(self, locked: bool) -> None:
         self._hotkeys_locked = bool(locked)
@@ -2434,7 +2595,15 @@ class RivenControlPanel(QWidget):
         self._btn_audio_test.setText(I18N.t("panel.audio_test_btn", lang))
         self._btn_replace_sound.setText(I18N.t("panel.audio_replace_btn", lang))
         self._btn_reset_sound.setText(I18N.t("panel.audio_reset_btn", lang))
+        self._lbl_rare_vol.setText(I18N.t("panel.audio_volume_lbl", lang))
         self.set_custom_sound_display(self._settings.custom_rare_sound_path)
+
+        self._chk_whisper_sound.setText(I18N.t("panel.whisper_sound_chk", lang))
+        self._btn_whisper_audio_test.setText(I18N.t("panel.audio_test_btn", lang))
+        self._btn_replace_whisper_sound.setText(I18N.t("panel.audio_replace_btn", lang))
+        self._btn_reset_whisper_sound.setText(I18N.t("panel.audio_reset_btn", lang))
+        self._lbl_whisper_vol.setText(I18N.t("panel.audio_volume_lbl", lang))
+        self.set_custom_whisper_sound_display(getattr(self._settings, "custom_whisper_sound_path", ""))
 
         # Clear transient feedback banners when switching languages so stale old-language text never lingers
         if not self._db_busy:
@@ -2491,6 +2660,11 @@ class RivenControlPanel(QWidget):
         self._advanced_body.setVisible(self._advanced_expanded)
         self._refresh_collapsible_headers()
 
+    def _toggle_audio_section(self) -> None:
+        self._audio_expanded = not self._audio_expanded
+        self._audio_body.setVisible(self._audio_expanded)
+        self._refresh_collapsible_headers()
+
     def _refresh_collapsible_headers(self) -> None:
         lang = self._ui_lang
         if hasattr(self, "_btn_toggle_hotkeys"):
@@ -2506,6 +2680,9 @@ class RivenControlPanel(QWidget):
         if hasattr(self, "_btn_toggle_advanced"):
             key = "panel.adv_summary_expanded" if self._advanced_expanded else "panel.adv_summary_collapsed"
             self._btn_toggle_advanced.setText(I18N.t(key, lang))
+        if hasattr(self, "_btn_toggle_audio"):
+            key = "panel.audio_sub_expanded" if self._audio_expanded else "panel.audio_sub_collapsed"
+            self._btn_toggle_audio.setText(I18N.t(key, lang))
 
     def _refresh_admin_warn_text(self) -> None:
         if not hasattr(self, "_lbl_admin_warn"):
@@ -3621,6 +3798,48 @@ class RivenControlPanel(QWidget):
     def _on_reset_sound_clicked(self) -> None:
         self.set_custom_sound_display("")
         self.custom_rare_sound_changed.emit("")
+
+    def _on_rare_vol_changed(self, value: int) -> None:
+        vol = max(0, min(100, int(value)))
+        self._settings.rare_sound_volume = vol
+        self._lbl_rare_vol_val.setText(f"{vol}%")
+        self.rare_sound_volume_changed.emit(vol)
+
+    def _on_whisper_sound_toggled(self, checked: bool) -> None:
+        self._settings.whisper_sound_enabled = bool(checked)
+        self.whisper_sound_changed.emit(bool(checked))
+
+    def _on_replace_whisper_sound_clicked(self) -> None:
+        start_dir = ""
+        cur_path = getattr(self._settings, "custom_whisper_sound_path", "")
+        if cur_path:
+            p = Path(cur_path)
+            if p.parent.is_dir():
+                start_dir = str(p.parent)
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            I18N.t("panel.audio_dialog_title", self._ui_lang),
+            start_dir,
+            "WAV Audio (*.wav);;All Files (*.*)",
+        )
+        if not file_path:
+            return
+        ok, info = validate_wav_file(file_path)
+        if not ok:
+            self.set_custom_whisper_sound_display(cur_path, error=info)
+            return
+        self.set_custom_whisper_sound_display(file_path)
+        self.custom_whisper_sound_changed.emit(file_path)
+
+    def _on_reset_whisper_sound_clicked(self) -> None:
+        self.set_custom_whisper_sound_display("")
+        self.custom_whisper_sound_changed.emit("")
+
+    def _on_whisper_vol_changed(self, value: int) -> None:
+        vol = max(0, min(100, int(value)))
+        self._settings.whisper_sound_volume = vol
+        self._lbl_whisper_vol_val.setText(f"{vol}%")
+        self.whisper_sound_volume_changed.emit(vol)
 
     @staticmethod
     def _make_swatch_icon(hex_color: str, size: int = 12) -> QIcon:

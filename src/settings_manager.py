@@ -408,10 +408,14 @@ class UserSettings:
     miss_collapse_count: int = DEFAULT_MISS_COLLAPSE_COUNT
     auto_hide_on_focus_loss: bool = True
     audio_cue_enabled: bool = True
+    rare_sound_volume: int = 100
     ee_log_relic_auto_enabled: bool = False
     ee_log_capture_delay_ms: int = DEFAULT_EE_LOG_DELAY_MS
     ee_log_custom_path: str = ""
     whisper_popup_enabled: bool = True
+    whisper_sound_enabled: bool = True
+    custom_whisper_sound_path: str = ""
+    whisper_sound_volume: int = 100
     squad_popup_enabled: bool = True
     wm_ign: str = ""
     custom_rare_sound_path: str = ""
@@ -654,12 +658,16 @@ class UserSettings:
             ),
             auto_hide_on_focus_loss=bool(raw.get("auto_hide_on_focus_loss", True)),
             audio_cue_enabled=bool(raw.get("audio_cue_enabled", True)),
+            rare_sound_volume=max(0, min(100, int(raw.get("rare_sound_volume", 100)))) if isinstance(raw.get("rare_sound_volume", 100), (int, float)) else 100,
             ee_log_relic_auto_enabled=bool(raw.get("ee_log_relic_auto_enabled", False)),
             ee_log_capture_delay_ms=normalize_ee_log_delay_ms(
                 raw.get("ee_log_capture_delay_ms", DEFAULT_EE_LOG_DELAY_MS)
             ),
             ee_log_custom_path=str(raw.get("ee_log_custom_path") or "").strip(),
             whisper_popup_enabled=bool(raw.get("whisper_popup_enabled", True)),
+            whisper_sound_enabled=bool(raw.get("whisper_sound_enabled", True)),
+            custom_whisper_sound_path=str(raw.get("custom_whisper_sound_path") or "").strip(),
+            whisper_sound_volume=max(0, min(100, int(raw.get("whisper_sound_volume", 100)))) if isinstance(raw.get("whisper_sound_volume", 100), (int, float)) else 100,
             squad_popup_enabled=bool(raw.get("squad_popup_enabled", True)),
             wm_ign=str(raw.get("wm_ign") or "").strip(),
             custom_rare_sound_path=str(raw.get("custom_rare_sound_path") or "").strip(),

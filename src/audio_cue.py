@@ -91,6 +91,78 @@ def _synthesize_wav_bytes(
     return buf.getvalue()
 
 
+def clamp_sound_volume(val: object, default: int = 100) -> int:
+    """Clamp sound volume percentage into `[0, 100]`."""
+    try:
+        iv = int(round(float(val)))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+    return max(0, min(100, iv))
+
+
+def _scale_wav_bytes(wav_bytes: bytes, volume_pct: int) -> bytes:
+    """Scale PCM WAV sample amplitude by `volume_pct` (0..100) using only Python stdlib."""
+    vol = clamp_sound_volume(volume_pct, default=100)
+    if vol >= 100 or not wav_bytes:
+        return wav_bytes
+    gain = vol / 100.0
+    try:
+        with wave.open(io.BytesIO(wav_bytes), "rb") as rf:
+            nchannels = rf.getnchannels()
+            sampwidth = rf.getsampwidth()
+            framerate = rf.getframerate()
+            comptype = rf.getcomptype()
+            raw = rf.readframes(rf.getnframes())
+        if comptype != "NONE" or sampwidth not in (1, 2, 3, 4) or not raw:
+            return wav_bytes
+
+        if vol <= 0:
+            scaled = bytes([128] * len(raw)) if sampwidth == 1 else (b"\x00" * len(raw))
+        elif sampwidth == 1:
+            # 8-bit PCM is unsigned (0..255, center 128)
+            scaled = bytes(
+                max(0, min(255, int(round(128.0 + (b - 128) * gain))))
+                for b in raw
+            )
+        elif sampwidth == 2:
+            count = len(raw) // 2
+            samples = struct.unpack(f"<{count}h", raw[: count * 2])
+            scaled = struct.pack(
+                f"<{count}h",
+                *(max(-32768, min(32767, int(round(s * gain)))) for s in samples),
+            )
+        elif sampwidth == 3:
+            out = bytearray(len(raw))
+            for i in range(0, len(raw) - 2, 3):
+                val = raw[i] | (raw[i + 1] << 8) | (raw[i + 2] << 16)
+                if val & 0x800000:
+                    val -= 0x1000000
+                sv = max(-8388608, min(8388607, int(round(val * gain))))
+                if sv < 0:
+                    sv += 0x1000000
+                out[i] = sv & 0xFF
+                out[i + 1] = (sv >> 8) & 0xFF
+                out[i + 2] = (sv >> 16) & 0xFF
+            scaled = bytes(out)
+        else:
+            count = len(raw) // 4
+            samples = struct.unpack(f"<{count}i", raw[: count * 4])
+            scaled = struct.pack(
+                f"<{count}i",
+                *(max(-2147483648, min(2147483647, int(round(s * gain)))) for s in samples),
+            )
+
+        out_buf = io.BytesIO()
+        with wave.open(out_buf, "wb") as wf:
+            wf.setnchannels(nchannels)
+            wf.setsampwidth(sampwidth)
+            wf.setframerate(framerate)
+            wf.writeframes(scaled)
+        return out_buf.getvalue()
+    except Exception:
+        return wav_bytes
+
+
 def _load_default_rare_wav() -> bytes:
     """Load bundled `assets/sounds/rare_drop.wav`, falling back to a synthesized chime if absent."""
     default_path = get_default_rare_sound_path()
@@ -109,17 +181,34 @@ def _load_default_rare_wav() -> bytes:
 class AudioCuePlayer:
     """Thread-safe, non-blocking lightweight audio feedback player."""
 
-    def __init__(self, enabled: bool = True, custom_rare_sound_path: str = "") -> None:
+    def __init__(
+        self,
+        enabled: bool = True,
+        custom_rare_sound_path: str = "",
+        rare_sound_volume: int = 100,
+        whisper_sound_enabled: Optional[bool] = None,
+        custom_whisper_sound_path: str = "",
+        whisper_sound_volume: int = 100,
+    ) -> None:
         self._enabled = bool(enabled)
+        self._rare_sound_volume: int = clamp_sound_volume(rare_sound_volume, default=100)
+        # None means follow `self._enabled` for backwards compatibility with callers/tests
+        self._whisper_sound_enabled: Optional[bool] = (
+            None if whisper_sound_enabled is None else bool(whisper_sound_enabled)
+        )
+        self._whisper_sound_volume: int = clamp_sound_volume(whisper_sound_volume, default=100)
         self._normal_wav: bytes = _synthesize_wav_bytes([(660.0, 60, 0.24)])
         self._wishlist_wav: bytes = _synthesize_wav_bytes(
             [(783.99, 75, 0.28), (987.77, 75, 0.30), (1318.51, 140, 0.34)],
             gap_ms=16,
         )
-        self._whisper_wav: bytes = _synthesize_wav_bytes(
+        self._default_whisper_wav: bytes = _synthesize_wav_bytes(
             [(880.0, 75, 0.28), (1175.0, 95, 0.30)],
             gap_ms=55,
         )
+        self._whisper_wav: bytes = self._default_whisper_wav
+        self._custom_whisper_path: str = ""
+        self._custom_whisper_wav: Optional[bytes] = None
         self._default_rare_wav: bytes = _load_default_rare_wav()
         self._custom_rare_path: str = ""
         self._custom_rare_wav: Optional[bytes] = None
@@ -127,6 +216,8 @@ class AudioCuePlayer:
         self._lock = threading.Lock()
         if custom_rare_sound_path:
             self.set_custom_rare_sound(custom_rare_sound_path)
+        if custom_whisper_sound_path:
+            self.set_custom_whisper_sound(custom_whisper_sound_path)
 
     @property
     def enabled(self) -> bool:
@@ -136,16 +227,49 @@ class AudioCuePlayer:
         self._enabled = bool(enabled)
 
     @property
+    def rare_sound_volume(self) -> int:
+        return self._rare_sound_volume
+
+    def set_rare_sound_volume(self, volume: int) -> int:
+        self._rare_sound_volume = clamp_sound_volume(volume, default=100)
+        return self._rare_sound_volume
+
+    @property
+    def whisper_sound_enabled(self) -> bool:
+        if self._whisper_sound_enabled is None:
+            return self._enabled
+        return self._whisper_sound_enabled
+
+    def set_whisper_sound_enabled(self, enabled: bool) -> None:
+        self._whisper_sound_enabled = bool(enabled)
+
+    @property
+    def whisper_sound_volume(self) -> int:
+        return self._whisper_sound_volume
+
+    def set_whisper_sound_volume(self, volume: int) -> int:
+        self._whisper_sound_volume = clamp_sound_volume(volume, default=100)
+        return self._whisper_sound_volume
+
+    @property
     def custom_rare_sound_path(self) -> str:
         return self._custom_rare_path
+
+    @property
+    def custom_whisper_sound_path(self) -> str:
+        return self._custom_whisper_path
 
     @property
     def normal_wav_bytes(self) -> bytes:
         return self._normal_wav
 
     @property
+    def active_whisper_wav_bytes(self) -> bytes:
+        return self._custom_whisper_wav if self._custom_whisper_wav is not None else self._default_whisper_wav
+
+    @property
     def whisper_wav_bytes(self) -> bytes:
-        return self._whisper_wav
+        return self.active_whisper_wav_bytes
 
     @property
     def active_rare_wav_bytes(self) -> bytes:
@@ -175,6 +299,25 @@ class AudioCuePlayer:
         except Exception as exc:
             return False, str(exc)
 
+    def set_custom_whisper_sound(self, path: Optional[str | Path]) -> Tuple[bool, str]:
+        """Replace whisper alert sound with a user-selected `.wav` file, or reset to default when empty."""
+        raw_str = str(path or "").strip()
+        if not raw_str:
+            self._custom_whisper_path = ""
+            self._custom_whisper_wav = None
+            return True, "default_beep"
+
+        ok, info = validate_wav_file(raw_str)
+        if not ok:
+            return False, info
+        try:
+            data = Path(raw_str).read_bytes()
+            self._custom_whisper_path = str(Path(raw_str).resolve())
+            self._custom_whisper_wav = data
+            return True, Path(raw_str).name
+        except Exception as exc:
+            return False, str(exc)
+
     def play_normal_cue(self, force: bool = False) -> bool:
         """Play short soft beep (660Hz, 60ms) for completed scan / F9 capture."""
         if not self._enabled and not force:
@@ -190,19 +333,29 @@ class AudioCuePlayer:
         return True
 
     def play_whisper_cue(self, force: bool = False) -> bool:
-        """Play crisp double-beep cue (`880Hz 75ms -> 55ms -> 1175Hz 95ms`) for incoming whispers."""
-        if not self._enabled and not force:
+        """Play crisp double-beep cue (or user custom WAV) for incoming whispers."""
+        if not force and not self.whisper_sound_enabled:
             return False
-        self._dispatch_play("whisper", self._whisper_wav)
+        vol = self._whisper_sound_volume
+        if vol <= 0:
+            return False
+        base_wav = self.active_whisper_wav_bytes
+        wav_bytes = _scale_wav_bytes(base_wav, vol)
+        digest = hashlib.md5(base_wav[:4096]).hexdigest()[:8]
+        self._dispatch_play(f"whisper_{digest}_v{vol}", wav_bytes)
         return True
 
     def play_rare_drop_cue(self, force: bool = False) -> bool:
         """Play rare-drop crystal chime (`assets/sounds/rare_drop.wav` or user custom WAV)."""
         if not self._enabled and not force:
             return False
-        wav_bytes = self.active_rare_wav_bytes
-        digest = hashlib.md5(wav_bytes[:4096]).hexdigest()[:8]
-        self._dispatch_play(f"rare_{digest}", wav_bytes)
+        vol = self._rare_sound_volume
+        if vol <= 0:
+            return False
+        base_wav = self.active_rare_wav_bytes
+        wav_bytes = _scale_wav_bytes(base_wav, vol)
+        digest = hashlib.md5(base_wav[:4096]).hexdigest()[:8]
+        self._dispatch_play(f"rare_{digest}_v{vol}", wav_bytes)
         return True
 
     def play_god_roll_cue(self, force: bool = False) -> bool:
@@ -212,6 +365,10 @@ class AudioCuePlayer:
     def play_preview(self) -> bool:
         """Play preview of the active rare-drop chime from Control Panel regardless of mute state."""
         return self.play_rare_drop_cue(force=True)
+
+    def play_whisper_preview(self) -> bool:
+        """Play preview of the active whisper sound from Control Panel regardless of mute state."""
+        return self.play_whisper_cue(force=True)
 
     def _dispatch_play(self, tag: str, wav_bytes: bytes) -> None:
         if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
@@ -232,12 +389,15 @@ class AudioCuePlayer:
         completely non-blocking and 100% reliable across all Windows versions.
         """
         with self._lock:
-            if tag.startswith("rare_"):
+            if tag.startswith("rare_") and (tag.endswith("_v100") or "_v" not in tag):
                 if self._custom_rare_path and Path(self._custom_rare_path).is_file():
                     return Path(self._custom_rare_path)
                 default_p = get_default_rare_sound_path()
                 if default_p.is_file() and wav_bytes == self._default_rare_wav:
                     return default_p
+            if tag.startswith("whisper_") and (tag.endswith("_v100") or "_v" not in tag):
+                if self._custom_whisper_path and Path(self._custom_whisper_path).is_file():
+                    return Path(self._custom_whisper_path)
 
             cached = self._linux_cache_paths.get(tag)
             if cached is not None and cached.is_file():

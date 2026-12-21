@@ -153,20 +153,21 @@ class TestResourceWikiTabWidget(unittest.TestCase):
             self.assertTrue(card.is_expanded())
             self.assertFalse(card._detail_box.isHidden())
             self.assertEqual(card._lbl_arrow.text(), "▼")
-            self.assertEqual(card._detail_lay.count(), 3)
+            self.assertEqual(card._detail_lay.count(), 4)  # 3 Top methods + bottom Wiki action row
+
+            # Wiki button inside dropdown emits URL without toggling expand state
+            opened: list[str] = []
+            widget.open_url_requested.connect(opened.append)
+            self.assertIsNotNone(card._btn_wiki)
+            card._btn_wiki.click()
+            self.assertEqual(opened, ["https://wiki.warframe.com/w/Argon_Crystal"])
+            self.assertTrue(card.is_expanded())
 
             # Second click -> collapse
             card._header.mousePressEvent(click_ev)
             self.assertFalse(card.is_expanded())
             self.assertTrue(card._detail_box.isHidden())
             self.assertEqual(card._lbl_arrow.text(), "▶")
-
-            # Wiki button emits URL without toggling expand state
-            opened: list[str] = []
-            widget.open_url_requested.connect(opened.append)
-            card._btn_wiki.click()
-            self.assertEqual(opened, ["https://wiki.warframe.com/w/Argon_Crystal"])
-            self.assertFalse(card.is_expanded())
 
             # Search filter & relevance ordering (exact match bubbles to position 0)
             widget._inp_search.setText("钛")
