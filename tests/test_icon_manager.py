@@ -551,6 +551,92 @@ class TestIconManagerPhase15(unittest.TestCase):
         icon_cache_dir = Path(__file__).resolve().parent.parent / "data" / "icon_cache"
         self.assertFalse(icon_cache_dir.exists(), "Zero-disk-cache invariant violated: data/icon_cache/ created")
 
+    def test_polarity_icons_normalization_codex_and_build_optimizer(self) -> None:
+        from PyQt6.QtWidgets import QLabel, QPushButton
+
+        from src.build_optimizer_dialog import BuildOptimizerDialog
+        from src.icon_manager import (
+            POLARITY_DEFAULT_COLOR,
+            POLARITY_UMBRA_COLOR,
+            get_polarity_default_color,
+            normalize_polarity_key,
+        )
+        from src.mod_drop_data import ModRecord
+        from src.mod_wiki_view import ModAccordionCard
+
+        mgr = IconManager.instance()
+        expected_pols = (
+            ("AP_ATTACK", "V", "madurai", "pol_madurai.png"),
+            ("AP_TACTIC", "-", "naramon", "pol_naramon.png"),
+            ("AP_DEFENSE", "D", "vazarin", "pol_vazarin.png"),
+            ("AP_POWER", "=", "zenurik", "pol_zenurik.png"),
+            ("AP_WARD", "R", "unairu", "pol_unairu.png"),
+            ("AP_PRECEPT", "Y", "penjaga", "pol_penjaga.png"),
+            ("AP_UMBRA", "U", "umbra", "pol_umbra.png"),
+        )
+        for ap_name, sym, canon, fname in expected_pols:
+            self.assertEqual(normalize_polarity_key(ap_name), canon)
+            self.assertEqual(normalize_polarity_key(sym), canon)
+            self.assertEqual(normalize_polarity_key(canon.upper()), canon)
+            p = mgr.get_static_icon_path(f"pol_{canon}")
+            self.assertIsNotNone(p, f"Missing polarity icon: {fname}")
+            self.assertEqual(p.name, fname)
+            qi = mgr.get_polarity_qicon(ap_name, size=16)
+            self.assertFalse(qi.isNull(), f"Null QIcon for polarity {ap_name}")
+
+        self.assertEqual(get_polarity_default_color("AP_UMBRA"), POLARITY_UMBRA_COLOR)
+        self.assertEqual(get_polarity_default_color("AP_ATTACK"), POLARITY_DEFAULT_COLOR)
+
+        # Universal / unknown polarity returns None & empty QIcon (no placeholder leak)
+        for unk in ("", "Universal", "AP_UNIVERSAL", "omni", "unknown_pol_xyz"):
+            self.assertIsNone(normalize_polarity_key(unk))
+            self.assertTrue(mgr.get_polarity_qicon(unk, size=16).isNull())
+
+        # Codex Mod card: known Mod shows 18x18 polarity icon; unknown Mod omits it
+        from src.wishlist_store import WishlistStore
+
+        with tempfile.TemporaryDirectory() as td:
+            wl_store = WishlistStore(Path(td) / "wl.json")
+            rec_known = ModRecord(slug="serration", name_en="Serration", name_zh="膛线", rarity="Uncommon")
+            card_known = ModAccordionCard(rec_known, store=wl_store, lang="zh_CN")
+            card_known.set_expanded(True)
+            pol_labels = [w for w in card_known.findChildren(QLabel) if w.objectName() == "ModPolarityIconLabel"]
+            self.assertEqual(len(pol_labels), 1)
+            self.assertEqual(pol_labels[0].width(), 18)
+            self.assertFalse(pol_labels[0].pixmap().isNull())
+            card_known.deleteLater()
+
+            rec_unk = ModRecord(slug="synthetic_universal_mod_xyz", name_en="Synthetic Universal Mod XYZ", name_zh="测试通用卡", rarity="Common")
+            card_unk = ModAccordionCard(rec_unk, store=wl_store, lang="zh_CN")
+            card_unk.set_expanded(True)
+            pol_labels_unk = [w for w in card_unk.findChildren(QLabel) if w.objectName() == "ModPolarityIconLabel"]
+            self.assertEqual(len(pol_labels_unk), 0)
+            card_unk.deleteLater()
+
+        # Build Optimizer Dialog: #1-#8 slot pills render 14x14 polarity icons without letter prefix;
+        # #9 Exilus pill renders polarity icon when equipped
+        from src.settings_manager import UserSettings
+
+        dlg = BuildOptimizerDialog(UserSettings(), lang="zh_CN")
+        dlg.show_practice_mode_for_weapon("Braton Prime")
+        slot_btns = [b for b in dlg.findChildren(QPushButton) if b.objectName() == "SlotPolarityBtn"]
+        self.assertEqual(len(slot_btns), 8)
+        for btn in slot_btns:
+            self.assertFalse(btn.icon().isNull(), f"Missing polarity icon on slot pill: {btn.text()}")
+            self.assertEqual(btn.iconSize().width(), 14)
+            self.assertFalse(btn.text().startswith(("V ", "D ", "— ", "= ", "R ", "U ")), btn.text())
+
+        # Equip an Exilus Mod (#9) and verify its polarity pill displays an icon
+        self.assertTrue(dlg._btn_exilus_pol.isHidden())
+        dlg.set_selected_exilus("vigilante_supplies")
+        self.assertFalse(dlg._btn_exilus_pol.isHidden())
+        self.assertFalse(dlg._btn_exilus_pol.icon().isNull())
+        self.assertEqual(dlg._btn_exilus_pol.iconSize().width(), 14)
+        dlg.close()
+        dlg.deleteLater()
+
+        icon_cache_dir = Path(__file__).resolve().parent.parent / "data" / "icon_cache"
+        self.assertFalse(icon_cache_dir.exists(), "Zero-disk-cache invariant violated: data/icon_cache/ created")
 
 
 if __name__ == "__main__":

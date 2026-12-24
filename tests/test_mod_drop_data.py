@@ -296,8 +296,8 @@ class TestModDropDataAndWishlistIntegration(unittest.TestCase):
             self.assertTrue(any("佩里塔先锋" in s.location_zh for s in tau_info["grouped_sources"]["shop"]))
             self.assertTrue(any("Tau" in s.location_zh for s in tau_info["grouped_sources"]["mission"]))
 
-            # Brand-new Tau Mod present in wm_items_dict.json (Caustic Span / 腐蚀剑风) is searchable
-            caustic_hits = repo.search_mods("腐蚀剑风")
+            # Brand-new Tau Mod present in wm_items_dict.json (Caustic Span / 腐蚀跨度) is searchable
+            caustic_hits = repo.search_mods("腐蚀跨度")
             self.assertTrue(any(r.name_en == "Caustic Span" for r in caustic_hits))
 
     def test_mod_drop_localization_syndicates_circuit_rotation_and_enemies(self) -> None:
@@ -678,6 +678,35 @@ class TestModDropDataAndWishlistIntegration(unittest.TestCase):
         # Official dict.en/dict.zh translation still takes priority when upstream adds them
         s1_official = classify_mod_drop_location("Sump Captor", 0.43, en_to_zh={"sump captor": "官方沼坑捕获者"})
         self.assertEqual(s1_official.location_zh, "官方沼坑捕获者")
+
+    def test_pistol_umbra_kinbound_mods_localized_polarity_and_search(self) -> None:
+        from src.build_optimizer import (
+            lookup_mod_polarity_and_drain,
+            lookup_mod_stats_text,
+            reload_optimizer_catalog,
+        )
+
+        reload_optimizer_catalog()
+        repo = ModDropRepository.instance()
+        repo.reload()
+
+        # Both "暗影" and "Umbral" searches surface the new Secondary Umbra (Kinbound) Mods
+        zh_hits = {r.name_en: r for r in repo.search_mods("暗影", limit=50)}
+        en_hits = {r.name_en: r for r in repo.search_mods("Umbral", limit=50)}
+        for name_en, exp_zh in (
+            ("Kinbound Hornet Strike", "胞绊 黄蜂螫刺"),
+            ("Kinbound Gunslinger", "胞绊 神枪手"),
+        ):
+            self.assertIn(name_en, zh_hits)
+            self.assertIn(name_en, en_hits)
+            rec = zh_hits[name_en]
+            self.assertEqual(rec.name_zh, exp_zh)
+            self.assertEqual(rec.mod_type, "Secondary Mod")
+            self.assertTrue(any("碧玉之影" in s.location_zh for s in rec.sources))
+            pol, drain = lookup_mod_polarity_and_drain(name_en, exp_zh)
+            self.assertEqual(pol, "umbra")
+            self.assertEqual(drain, 16)
+            self.assertIn("Sentient", lookup_mod_stats_text(name_en, exp_zh, "zh_CN"))
 
 
 if __name__ == "__main__":

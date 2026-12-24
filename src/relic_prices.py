@@ -451,30 +451,68 @@ def _extract_box_geometry(box: Any) -> Tuple[str, float, float, float, float]:
 
 
 def _split_glued_prime_string(text: str) -> List[str]:
-    """Safety net: if one OCR box accidentally glued 2+ Prime rewards together, split them cleanly."""
+    """Safety net: if one OCR box accidentally glued 2+ Prime/Forma rewards together, split them cleanly.
+
+    Handles both:
+      1. Full/partial part suffix between two items (spaced or tightly glued, e.g.
+         `"Yareli Prime 机体 蓝图 收割者 Prime 握柄"` or `"Forma 蓝图HydroidPrime头部神"`).
+      2. Wrapped first-lines where card A ends right after `Prime` and card B's name
+         starts immediately with or without a space (e.g.
+         `"海波斯库拉对剑 PrimeHydroidPrime头部神"` ->
+         `["海波斯库拉对剑 Prime", "HydroidPrime头部神"]`).
+    """
     cleaned = re.sub(r"\s+", " ", (text or "").strip())
     if not cleaned:
         return []
-    # Count how many times "Prime" appears (case-insensitive)
-    prime_hits = list(re.finditer(r"prime", cleaned, re.IGNORECASE))
-    if len(prime_hits) <= 1:
+    anchors = list(re.finditer(r"prime|forma|福马", cleaned, re.IGNORECASE))
+    if len(anchors) <= 1:
         return [cleaned]
 
-    # Split after a known part suffix whenever another Prime item name follows it
-    suffix_alt = "|".join(re.escape(k) for k in sorted(_PART_SUFFIX_KEYWORDS, key=len, reverse=True))
-    boundary_re = re.compile(
-        rf"((?:{suffix_alt})(?:\s*(?:蓝图|blueprint))?)\s+(?=[\u4e00-\u9fffA-Za-z])",
+    extra_part_tokens = (
+        "头部神经光元",
+        "头部神",
+        "上弓臂",
+        "下弓臂",
+        "总图",
+        "upper limb",
+        "lower limb",
+        "grip",
+        "pouch",
+        "stars",
+        "hilt",
+        "guard",
+        "chain",
+        "boot",
+        "band",
+        "buckle",
+    )
+    all_suffixes = sorted(set(_PART_SUFFIX_KEYWORDS) | set(extra_part_tokens), key=len, reverse=True)
+    suffix_alt = "|".join(re.escape(k) for k in all_suffixes)
+    gap_part_re = re.compile(
+        rf"^\s*((?:(?:上|下)?(?:{suffix_alt}))(?:\s*(?:蓝图|blueprint|蓝))?)",
         re.IGNORECASE,
     )
+
     parts: List[str] = []
     start = 0
-    for m in boundary_re.finditer(cleaned):
-        end_pos = m.end(1)
-        seg = cleaned[start:end_pos].strip()
-        rem = cleaned[m.end() :].strip()
-        if seg and rem and re.search(r"prime|forma|福马", rem, re.IGNORECASE):
+    for idx in range(len(anchors) - 1):
+        m_prev = anchors[idx]
+        m_next = anchors[idx + 1]
+        gap = cleaned[m_prev.end() : m_next.start()]
+        m_part = gap_part_re.match(gap)
+        if m_part:
+            # Consume the leading part suffix (and optional trailing Blueprint/蓝 wrap) for item `idx`
+            split_pos = m_prev.end() + m_part.end(1)
+        else:
+            # No part suffix after `Prime` (e.g. part wrapped to line 2) -> entire gap is next item's name
+            split_pos = m_prev.end()
+
+        seg = cleaned[start:split_pos].strip()
+        rem = cleaned[split_pos:].strip()
+        if seg and rem:
             parts.append(seg)
-            start = m.end()
+            start = split_pos
+
     tail = cleaned[start:].strip()
     if tail:
         parts.append(tail)

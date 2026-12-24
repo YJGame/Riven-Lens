@@ -242,6 +242,65 @@ class TestWFSimShareLinkCompliance(unittest.TestCase):
         act, awaiting = watcher.evaluate_game_focus_for_standby(is_active_mode=True, awaiting_game_focus=awaiting)
         self.assertEqual((act, awaiting), ("pause", False))
 
+    def test_evolutions_payload_uses_string_ids_with_evo1_placeholder(self) -> None:
+        """WFSim importShare calls `id.startsWith(pre)` on payload[5]; integers crash WFSim."""
+        r_laetum = self.parser.parse(
+            [
+                "奏凯 Sati-croniata",
+                "+115.0% 多重射击",
+                "+75.0% 射速",
+                "段位 14 O 18",
+            ]
+        )
+        ev_laetum = self.evaluator.evaluate(r_laetum)
+
+        # String IDs with Evo I placeholder preserve exact structure
+        res = build_wfsim_url(
+            ev_laetum,
+            r_laetum,
+            custom_mods=[
+                "galvanized_diffusion",
+                "crack_shot",
+                "pistol_pestilence",
+                "lethal_torrent",
+                "galvanized_shot",
+                "kinbound_gunslinger",
+                "caustic_fortuity",
+                "magnetic_might",
+            ],
+            custom_arcanes=["secondary_enervate"],
+            use_riven=False,
+            evolutions=["", "rapid_wrath", "lethal_rearrangement", "deadhead", "overwhelming_attrition"],
+        )
+        self.assertTrue(res.ok, msg=res.error)
+        code = urllib.parse.parse_qs(urllib.parse.urlparse(res.url).query)["b"][0]
+        payload = decode_wfsim_share_code(code)
+        self.assertEqual(len([s for s in payload[3][:8] if isinstance(s, list)]), 8)
+        self.assertEqual(
+            payload[5],
+            ["", "rapid_wrath", "lethal_rearrangement", "deadhead", "overwhelming_attrition"],
+        )
+        self.assertTrue(all(isinstance(x, str) for x in payload[5]))
+
+        # Non-string values (e.g. legacy int indices) must be sanitized out instead of crashing WFSim
+        res_bad = build_wfsim_url(ev_laetum, r_laetum, evolutions=[0, 0, 1, 1])  # type: ignore[list-item]
+        code_bad = urllib.parse.parse_qs(urllib.parse.urlparse(res_bad.url).query)["b"][0]
+        self.assertEqual(decode_wfsim_share_code(code_bad)[5], [])
+
+        # Dialog helper returns valid string IDs for Laetum in SP Ready tier
+        settings = UserSettings()
+        dlg = BuildOptimizerDialog(settings=settings, lang="zh_CN")
+        try:
+            dlg.show_for_card(ev_laetum, r_laetum)
+            dlg._set_build_tier("sp_ready")
+            evo_ids = dlg.get_active_incarnon_evo_ids()
+            self.assertEqual(
+                evo_ids,
+                ["", "rapid_wrath", "lethal_rearmament", "caput_mortuum", "overwhelming_attrition"],
+            )
+        finally:
+            dlg.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@
     "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/(Primary.json,Secondary.json,Melee.json,Arch-Gun.json,SentinelWeapons.json)",
     "https://api.warframe.market/v2/riven/weapons"
   ],
-  "weapon_count": 676,
+  "weapon_count": 662,
   "aliases": {
     "冰松": "冰凇",
     "赤毒布拉玛": "赤毒·布拉玛",
@@ -21,7 +21,67 @@
     "伯斯顿": "伯斯顿",
     "瘟疫克里帕丝": "瘟疫 克里帕丝",
     "瘟疫奇沃": "瘟疫 奇沃",
-    "信条·冰凇": "信条·冷冻光束步枪"
+    "信条·冰凇": "信条·冷冻光束步枪",
+    "Dex 盗贼": "Dex 盗贼双枪",
+    "Prime 激光步枪": "激光步枪 Prime",
+    "伊格尼斯 亡魂": "伊格尼斯·亡魂",
+    "保障 勒克塔": "保障·勒克塔",
+    "保障 潘塔": "保障·潘塔",
+    "保障 锡斯特双枪": "保障·锡斯特双枪",
+    "光谱切割器 破坏者": "光谱切割器·破坏者",
+    "冷冻光束步枪 破坏者": "冷冻光束步枪·破坏者",
+    "凯旋将军 破坏者": "凯旋将军·破坏者",
+    "制胜者 (近战)": "制胜者（近战）",
+    "勇气 恶龙": "勇气·恶龙",
+    "勇气 海克": "勇气·海克",
+    "勇气 玛瑞火枪": "勇气·玛瑞火枪",
+    "卡拉克 亡魂": "卡拉克·亡魂",
+    "双子蝰蛇 亡魂": "双子蝰蛇·亡魂",
+    "哈利卡 亡魂": "哈利卡·亡魂",
+    "圣洁 执法者": "圣洁·执法者",
+    "圣洁 猛虎": "圣洁·猛虎",
+    "圣洁 雷爆信镖": "圣洁·雷爆信镖",
+    "奥堤克光子枪 破坏者": "奥堤克光子枪·破坏者",
+    "布拉玛": "赤毒·布拉玛",
+    "布莱顿 破坏者": "布莱顿·破坏者",
+    "弗拉克斯 亡魂": "弗拉克斯·亡魂",
+    "德拉 破坏者": "德拉·破坏者",
+    "拉托 破坏者": "拉托·破坏者",
+    "拉特昂 亡魂": "拉特昂·亡魂",
+    "斯特朗 亡魂": "斯特朗·亡魂",
+    "普罗沃 破坏者": "普罗沃·破坏者",
+    "枢议 咖玛腕甲枪": "枢议·咖玛腕甲枪",
+    "枢议 赫利俄光锤": "枢议·赫利俄光锤",
+    "枢议 重力奇点拟成枪": "枢议·重力奇点拟成枪",
+    "棱晶 双子小精灵": "棱晶·双子小精灵",
+    "棱晶 奥比克斯": "棱晶·奥比克斯",
+    "棱晶 安格斯壮": "棱晶·安格斯壮",
+    "棱晶 斩肉双刀": "棱晶·斩肉双刀",
+    "棱晶 楞次弓": "棱晶·楞次弓",
+    "棱晶 欧玛": "棱晶·欧玛",
+    "棱晶 特拉": "棱晶·特拉",
+    "棱晶 空刃": "棱晶·空刃",
+    "棱晶 葛恩火枪": "棱晶·葛恩火枪",
+    "棱晶 葛拉卡达": "棱晶·葛拉卡达",
+    "棱晶 蛇发女妖": "棱晶·蛇发女妖",
+    "棱晶 马谢特砍刀": "棱晶·马谢特砍刀",
+    "狙击特昂 破坏者": "狙击特昂·破坏者",
+    "玛拉 德特昂": "苦痛·德特昂",
+    "瘟疫·克里帕丝": "瘟疫 克里帕丝",
+    "瘟疫·奇沃": "瘟疫 奇沃",
+    "终极 螺钉双枪": "终极·螺钉双枪",
+    "终极 螺钉拐刃": "终极·螺钉拐刃",
+    "终极 螺钉步枪": "终极·螺钉步枪",
+    "绯红 布里斯提卡": "绯红·布里斯提卡",
+    "绯红 暗黑匕首": "绯红·暗黑匕首",
+    "绯红 潘塔": "嫣红·潘塔",
+    "绯红 西诺斯": "绯红·西诺斯",
+    "苏普拉 破坏者": "苏普拉·破坏者",
+    "蛇发女妖 亡魂": "蛇发女妖·亡魂",
+    "蝰蛇 亡魂": "蝰蛇·亡魂",
+    "量子切割器 破坏者": "量子切割器·破坏者",
+    "金工火神 亡魂": "金工火神·亡魂",
+    "马谢特砍刀 亡魂": "马谢特砍刀·亡魂"
   },
   "weapons": {
     "AX-52": {
@@ -75,7 +135,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.1
     },
-    "Dex 盗贼": {
+    "Dex 盗贼双枪": {
       "en_name": "Dex Furis",
       "slug": "dex_furis",
       "unique_name": "/Lotus/Weapons/Tenno/Pistols/DexFuris/DexFuris",
@@ -109,7 +169,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.24
     },
-    "Prime 激光步枪": {
+    "激光步枪 Prime": {
       "en_name": "Prime Laser Rifle",
       "slug": "prime_laser_rifle",
       "unique_name": "/Lotus/Types/Sentinels/SentinelWeapons/PrimeLaserRifle",
@@ -293,7 +353,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.27
     },
-    "伊格尼斯 亡魂": {
+    "伊格尼斯·亡魂": {
       "en_name": "Ignis Wraith",
       "slug": "ignis_wraith",
       "unique_name": "/Lotus/Weapons/ClanTech/Chemical/FlameThrowerWraith",
@@ -446,7 +506,7 @@
       "crit_mult": 2.8,
       "status_chance": 0.16
     },
-    "保障 勒克塔": {
+    "保障·勒克塔": {
       "en_name": "Secura Lecta",
       "slug": "secura_lecta",
       "unique_name": "/Lotus/Weapons/Syndicates/PerrinSequence/Melee/PSLecta",
@@ -463,7 +523,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.3
     },
-    "保障 潘塔": {
+    "保障·潘塔": {
       "en_name": "Secura Penta",
       "slug": "secura_penta",
       "unique_name": "/Lotus/Weapons/Syndicates/PerrinSequence/LongGuns/PSPenta",
@@ -480,7 +540,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.26
     },
-    "保障 锡斯特双枪": {
+    "保障·锡斯特双枪": {
       "en_name": "Secura Dual Cestra",
       "slug": "secura_dual_cestra",
       "unique_name": "/Lotus/Weapons/Syndicates/PerrinSequence/Pistols/PSDualCestra",
@@ -825,57 +885,6 @@
       "crit_mult": 2.0,
       "status_chance": 0.28
     },
-    "信条弧电离子枪": {
-      "en_name": "Tenet Arca Plasmor",
-      "slug": "tenet_arca_plasmor",
-      "unique_name": "/Lotus/Weapons/Corpus/BoardExec/Primary/CrpBEArcaPlasmor/CrpBEArcaPlasmor",
-      "riven_class": "shotgun",
-      "weapon_group": "primary",
-      "weapon_type": "Shotgun",
-      "trigger": "Semi",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": null,
-      "crit_chance": 0.22,
-      "crit_mult": 2.0,
-      "status_chance": 0.34
-    },
-    "信条德特昂": {
-      "en_name": "Tenet Detron",
-      "slug": "tenet_detron",
-      "unique_name": "/Lotus/Weapons/Corpus/BoardExec/Secondary/CrpBEDetron/CrpBEDetron",
-      "riven_class": "pistol",
-      "weapon_group": "secondary",
-      "weapon_type": "Pistol",
-      "trigger": "Semi",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": null,
-      "crit_chance": 0.18,
-      "crit_mult": 2.0,
-      "status_chance": 0.1
-    },
-    "信条漫射者": {
-      "en_name": "Tenet Cycron",
-      "slug": "tenet_cycron",
-      "unique_name": "/Lotus/Weapons/Corpus/BoardExec/Secondary/CrpBECycron/CrpBECycron",
-      "riven_class": "pistol",
-      "weapon_group": "secondary",
-      "weapon_type": "Pistol",
-      "trigger": "Held",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": null,
-      "crit_chance": 0.2,
-      "crit_mult": 1.8,
-      "status_chance": 0.4
-    },
     "光谱切割器": {
       "en_name": "Spectra",
       "slug": "spectra",
@@ -893,7 +902,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.22
     },
-    "光谱切割器 破坏者": {
+    "光谱切割器·破坏者": {
       "en_name": "Spectra Vandal",
       "slug": "spectra_vandal",
       "unique_name": "/Lotus/Weapons/Corpus/Pistols/CorpusModularPistol/Vandal/CrpLaserPistolVandal",
@@ -1077,23 +1086,6 @@
       "crit_mult": 2.2,
       "status_chance": 0.36
     },
-    "冰松": {
-      "en_name": "Verglas",
-      "slug": "verglas",
-      "unique_name": "/Lotus/Types/Sentinels/SentinelWeapons/SentinelFreezeRayRifle",
-      "riven_class": "rifle",
-      "weapon_group": "sentinel",
-      "weapon_type": "Companion Weapon",
-      "trigger": "Held",
-      "is_companion": true,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": 1.2,
-      "crit_chance": 0.08,
-      "crit_mult": 2.0,
-      "status_chance": 0.34
-    },
     "冷冻光束步枪": {
       "en_name": "Glaxion",
       "slug": "glaxion",
@@ -1111,7 +1103,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.34
     },
-    "冷冻光束步枪 破坏者": {
+    "冷冻光束步枪·破坏者": {
       "en_name": "Glaxion Vandal",
       "slug": "glaxion_vandal",
       "unique_name": "/Lotus/Weapons/Corpus/LongGuns/CrpFreezeRay/Vandal/CrpFreezeRayVandalRifle",
@@ -1241,7 +1233,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.12
     },
-    "凯旋将军 破坏者": {
+    "凯旋将军·破坏者": {
       "en_name": "Imperator Vandal",
       "slug": "imperator_vandal",
       "unique_name": "/Lotus/Weapons/Tenno/Archwing/Primary/FoldingMachineGun/ArchMachineGunVandal",
@@ -1445,7 +1437,7 @@
       "crit_mult": 3.2,
       "status_chance": 0.2
     },
-    "制胜者 (近战)": {
+    "制胜者（近战）": {
       "en_name": "Vinquibus (Melee)",
       "slug": "vinquibus_melee",
       "unique_name": "/Lotus/Weapons/Tenno/Bayonet/TnBayonetRifleWeapon_melee",
@@ -1527,7 +1519,7 @@
       "crit_mult": 4.0,
       "status_chance": 0.29
     },
-    "勇气 恶龙": {
+    "勇气·恶龙": {
       "en_name": "Vaykor Sydon",
       "slug": "vaykor_sydon",
       "unique_name": "/Lotus/Weapons/Syndicates/SteelMeridian/Melee/SMSydon",
@@ -1544,7 +1536,7 @@
       "crit_mult": 2.5,
       "status_chance": 0.33
     },
-    "勇气 海克": {
+    "勇气·海克": {
       "en_name": "Vaykor Hek",
       "slug": "vaykor_hek",
       "unique_name": "/Lotus/Weapons/Syndicates/SteelMeridian/LongGuns/SMHek",
@@ -1561,7 +1553,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.1071
     },
-    "勇气 玛瑞火枪": {
+    "勇气·玛瑞火枪": {
       "en_name": "Vaykor Marelok",
       "slug": "vaykor_marelok",
       "unique_name": "/Lotus/Weapons/Syndicates/SteelMeridian/Pistols/SMMarelok",
@@ -1680,7 +1672,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.15
     },
-    "卡拉克 亡魂": {
+    "卡拉克·亡魂": {
       "en_name": "Karak Wraith",
       "slug": "karak_wraith",
       "unique_name": "/Lotus/Weapons/Grineer/LongGuns/GrineerM16Homage/KarakWraith",
@@ -1929,7 +1921,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.11
     },
-    "双子蝰蛇 亡魂": {
+    "双子蝰蛇·亡魂": {
       "en_name": "Twin Vipers Wraith",
       "slug": "twin_vipers_wraith",
       "unique_name": "/Lotus/Weapons/Grineer/Pistols/WraithTwinVipers/WraithTwinVipers",
@@ -2249,7 +2241,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.29
     },
-    "哈利卡 亡魂": {
+    "哈利卡·亡魂": {
       "en_name": "Halikar Wraith",
       "slug": "halikar_wraith",
       "unique_name": "/Lotus/Weapons/Grineer/Melee/GrnBoomerang/HalikarWraithWeapon",
@@ -2416,7 +2408,7 @@
       "crit_mult": 2.3,
       "status_chance": 0.39
     },
-    "圣洁 执法者": {
+    "圣洁·执法者": {
       "en_name": "Sancti Magistar",
       "slug": "sancti_magistar",
       "unique_name": "/Lotus/Weapons/Syndicates/NewLoka/Melee/NLMagistar",
@@ -2433,7 +2425,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.2
     },
-    "圣洁 猛虎": {
+    "圣洁·猛虎": {
       "en_name": "Sancti Tigris",
       "slug": "sancti_tigris",
       "unique_name": "/Lotus/Weapons/Syndicates/NewLoka/LongGuns/NLTigris",
@@ -2450,7 +2442,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.14
     },
-    "圣洁 雷爆信镖": {
+    "圣洁·雷爆信镖": {
       "en_name": "Sancti Castanas",
       "slug": "sancti_castanas",
       "unique_name": "/Lotus/Weapons/Syndicates/NewLoka/Pistols/NLCastanas",
@@ -2877,7 +2869,7 @@
       "crit_mult": 2.5,
       "status_chance": 0.2
     },
-    "奥堤克光子枪 破坏者": {
+    "奥堤克光子枪·破坏者": {
       "en_name": "Opticor Vandal",
       "slug": "opticor_vandal",
       "unique_name": "/Lotus/Weapons/Corpus/LongGuns/CrpBFG/Vandal/VandalCrpBFG",
@@ -3344,7 +3336,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.051
     },
-    "布拉玛": {
+    "赤毒·布拉玛": {
       "en_name": "Kuva Bramma",
       "slug": "kuva_bramma",
       "unique_name": "/Lotus/Weapons/Grineer/Bows/GrnBow/GrnBowWeapon",
@@ -3353,7 +3345,7 @@
       "weapon_type": "Bow",
       "trigger": "Charge",
       "is_companion": false,
-      "is_canonical_riven": false,
+      "is_canonical_riven": true,
       "disposition": 1.2,
       "omega_attenuation": 1.2,
       "wfm_disposition": 1.2,
@@ -3409,7 +3401,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.26
     },
-    "布莱顿 破坏者": {
+    "布莱顿·破坏者": {
       "en_name": "Braton Vandal",
       "slug": "braton_vandal",
       "unique_name": "/Lotus/Weapons/Tenno/Rifle/VIPRifle",
@@ -3732,7 +3724,7 @@
       "crit_mult": 2.3,
       "status_chance": 0.11
     },
-    "弗拉克斯 亡魂": {
+    "弗拉克斯·亡魂": {
       "en_name": "Furax Wraith",
       "slug": "furax_wraith",
       "unique_name": "/Lotus/Weapons/Tenno/Melee/Fist/FuraxWraith",
@@ -3885,7 +3877,7 @@
       "crit_mult": 1.6,
       "status_chance": 0.22
     },
-    "德拉 破坏者": {
+    "德拉·破坏者": {
       "en_name": "Dera Vandal",
       "slug": "dera_vandal",
       "unique_name": "/Lotus/Weapons/ClanTech/Energy/DeraVandal",
@@ -4259,23 +4251,6 @@
       "crit_mult": 2.8,
       "status_chance": 0.24
     },
-    "托理德": {
-      "en_name": "Torid",
-      "slug": "torid",
-      "unique_name": "/Lotus/Weapons/ClanTech/Bio/BioWeapon",
-      "riven_class": "rifle",
-      "weapon_group": "primary",
-      "weapon_type": "Launcher",
-      "trigger": "Semi",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": 1.2,
-      "crit_chance": 0.15,
-      "crit_mult": 2.0,
-      "status_chance": 0.23
-    },
     "托里德": {
       "en_name": "Torid",
       "slug": "torid",
@@ -4412,7 +4387,7 @@
       "crit_mult": 2.6,
       "status_chance": 0.2
     },
-    "拉托 破坏者": {
+    "拉托·破坏者": {
       "en_name": "Lato Vandal",
       "slug": "lato_vandal",
       "unique_name": "/Lotus/Weapons/Tenno/Pistol/LatoVandal",
@@ -4497,7 +4472,7 @@
       "crit_mult": 2.8,
       "status_chance": 0.26
     },
-    "拉特昂 亡魂": {
+    "拉特昂·亡魂": {
       "en_name": "Latron Wraith",
       "slug": "latron_wraith",
       "unique_name": "/Lotus/Weapons/Tenno/LongGuns/WraithLatron/WraithLatron",
@@ -4712,7 +4687,7 @@
       "crit_mult": 2.2,
       "status_chance": 0.0667
     },
-    "斯特朗 亡魂": {
+    "斯特朗·亡魂": {
       "en_name": "Strun Wraith",
       "slug": "strun_wraith",
       "unique_name": "/Lotus/Weapons/Tenno/Shotgun/ShotgunVandal",
@@ -4848,7 +4823,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.16
     },
-    "普罗沃 破坏者": {
+    "普罗沃·破坏者": {
       "en_name": "Prova Vandal",
       "slug": "prova_vandal",
       "unique_name": "/Lotus/Weapons/ClanTech/Energy/VandalElectroProd",
@@ -5137,7 +5112,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.25
     },
-    "枢议 咖玛腕甲枪": {
+    "枢议·咖玛腕甲枪": {
       "en_name": "Synoid Gammacor",
       "slug": "synoid_gammacor",
       "unique_name": "/Lotus/Weapons/Syndicates/CephalonSuda/Pistols/CSSynoidGammacor",
@@ -5154,7 +5129,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.28
     },
-    "枢议 赫利俄光锤": {
+    "枢议·赫利俄光锤": {
       "en_name": "Synoid Heliocor",
       "slug": "synoid_heliocor",
       "unique_name": "/Lotus/Weapons/Syndicates/CephalonSuda/Melee/CSHeliocor",
@@ -5171,7 +5146,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.4
     },
-    "枢议 重力奇点拟成枪": {
+    "枢议·重力奇点拟成枪": {
       "en_name": "Synoid Simulor",
       "slug": "synoid_simulor",
       "unique_name": "/Lotus/Weapons/Syndicates/CephalonSuda/LongGuns/CSSimulor",
@@ -5253,7 +5228,7 @@
       "crit_mult": 1.4,
       "status_chance": 0.36
     },
-    "棱晶 双子小精灵": {
+    "棱晶·双子小精灵": {
       "en_name": "Prisma Twin Gremlins",
       "slug": "prisma_twin_gremlins",
       "unique_name": "/Lotus/Weapons/Grineer/Pistols/GrineerBulbousSMG/Prisma/PrismaTwinGremlinsWeapon",
@@ -5270,7 +5245,7 @@
       "crit_mult": 1.9,
       "status_chance": 0.23
     },
-    "棱晶 奥比克斯": {
+    "棱晶·奥比克斯": {
       "en_name": "Prisma Obex",
       "slug": "prisma_obex",
       "unique_name": "/Lotus/Weapons/Corpus/Melee/KickAndPunch/PrismaObex",
@@ -5287,7 +5262,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.3
     },
-    "棱晶 安格斯壮": {
+    "棱晶·安格斯壮": {
       "en_name": "Prisma Angstrum",
       "slug": "prisma_angstrum",
       "unique_name": "/Lotus/Weapons/Corpus/Pistols/CrpHandRL/PrismaAngstrum",
@@ -5304,7 +5279,7 @@
       "crit_mult": 2.2,
       "status_chance": 0.26
     },
-    "棱晶 斩肉双刀": {
+    "棱晶·斩肉双刀": {
       "en_name": "Prisma Dual Cleavers",
       "slug": "prisma_dual_cleavers",
       "unique_name": "/Lotus/Weapons/Grineer/Melee/GrineerMachetteAndCleaver/PrismaDualCleavers",
@@ -5321,7 +5296,7 @@
       "crit_mult": 3.0,
       "status_chance": 0.25
     },
-    "棱晶 楞次弓": {
+    "棱晶·楞次弓": {
       "en_name": "Prisma Lenz",
       "slug": "prisma_lenz",
       "unique_name": "/Lotus/Weapons/Corpus/Bow/Longbow/PrismaLenz/PrismaLenzWeapon",
@@ -5338,7 +5313,7 @@
       "crit_mult": 2.8,
       "status_chance": 0.16
     },
-    "棱晶 欧玛": {
+    "棱晶·欧玛": {
       "en_name": "Prisma Ohma",
       "slug": "prisma_ohma",
       "unique_name": "/Lotus/Weapons/Corpus/Melee/CrpTonfa/CrpPrismaTonfa",
@@ -5372,7 +5347,7 @@
       "crit_mult": 2.15,
       "status_chance": 0.1
     },
-    "棱晶 特拉": {
+    "棱晶·特拉": {
       "en_name": "Prisma Tetra",
       "slug": "prisma_tetra",
       "unique_name": "/Lotus/Weapons/Corpus/LongGuns/CorpusUMP/PrismaCorpusUMP",
@@ -5389,7 +5364,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.24
     },
-    "棱晶 空刃": {
+    "棱晶·空刃": {
       "en_name": "Prisma Skana",
       "slug": "prisma_skana",
       "unique_name": "/Lotus/Weapons/VoidTrader/PrismaSkana",
@@ -5406,7 +5381,7 @@
       "crit_mult": 2.2,
       "status_chance": 0.16
     },
-    "棱晶 葛恩火枪": {
+    "棱晶·葛恩火枪": {
       "en_name": "Prisma Grinlok",
       "slug": "prisma_grinlok",
       "unique_name": "/Lotus/Weapons/Grineer/LongGuns/GrineerLeverActionRifle/PrismaGrinlokWeapon",
@@ -5423,7 +5398,7 @@
       "crit_mult": 2.9,
       "status_chance": 0.37
     },
-    "棱晶 葛拉卡达": {
+    "棱晶·葛拉卡达": {
       "en_name": "Prisma Grakata",
       "slug": "prisma_grakata",
       "unique_name": "/Lotus/Weapons/VoidTrader/PrismaGrakata",
@@ -5440,7 +5415,7 @@
       "crit_mult": 2.5,
       "status_chance": 0.21
     },
-    "棱晶 蛇发女妖": {
+    "棱晶·蛇发女妖": {
       "en_name": "Prisma Gorgon",
       "slug": "prisma_gorgon",
       "unique_name": "/Lotus/Weapons/Grineer/LongGuns/VoidTraderGorgon/VTGorgon",
@@ -5457,7 +5432,7 @@
       "crit_mult": 2.3,
       "status_chance": 0.15
     },
-    "棱晶 马谢特砍刀": {
+    "棱晶·马谢特砍刀": {
       "en_name": "Prisma Machete",
       "slug": "prisma_machete",
       "unique_name": "/Lotus/Weapons/Grineer/Melee/GrineerMachetteAndCleaver/PrismaMachete",
@@ -5495,7 +5470,7 @@
       "en_name": "Bubonico",
       "slug": "bubonico",
       "unique_name": "/Lotus/Weapons/Infested/LongGuns/InfArmCannon/InfArmCannon",
-      "riven_class": "rifle",
+      "riven_class": "shotgun",
       "weapon_group": "primary",
       "weapon_type": "Shotgun",
       "trigger": "Auto",
@@ -6264,7 +6239,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.12
     },
-    "狙击特昂 破坏者": {
+    "狙击特昂·破坏者": {
       "en_name": "Snipetron Vandal",
       "slug": "snipetron_vandal",
       "unique_name": "/Lotus/Weapons/Tenno/Rifle/VandalSniperRifle",
@@ -6417,7 +6392,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.1125
     },
-    "玛拉 德特昂": {
+    "苦痛·德特昂": {
       "en_name": "Mara Detron",
       "slug": "mara_detron",
       "unique_name": "/Lotus/Weapons/VoidTrader/VTDetron",
@@ -6783,7 +6758,7 @@
       "weapon_type": "Zaw Component",
       "trigger": "",
       "is_companion": false,
-      "is_canonical_riven": false,
+      "is_canonical_riven": true,
       "disposition": 1.2,
       "omega_attenuation": 1.2,
       "wfm_disposition": 1.2,
@@ -6800,75 +6775,7 @@
       "weapon_type": "Zaw Component",
       "trigger": "",
       "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": 1.2,
-      "crit_chance": 0.0,
-      "crit_mult": 0.0,
-      "status_chance": 0.0
-    },
-    "瘟疫·克里帕丝": {
-      "en_name": "Plague Kripath",
-      "slug": "plague_kripath",
-      "unique_name": "/Lotus/Weapons/Ostron/Melee/ModularMeleeInfested/Tips/PvPVariantInfestedTipOne",
-      "riven_class": "melee",
-      "weapon_group": "zaw",
-      "weapon_type": "Zaw Component",
-      "trigger": "",
-      "is_companion": false,
       "is_canonical_riven": true,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": 1.2,
-      "crit_chance": 0.0,
-      "crit_mult": 0.0,
-      "status_chance": 0.0
-    },
-    "瘟疫·奇沃": {
-      "en_name": "Plague Keewar",
-      "slug": "plague_keewar",
-      "unique_name": "/Lotus/Weapons/Ostron/Melee/ModularMeleeInfested/Tips/PvPVariantInfestedTipTwo",
-      "riven_class": "melee",
-      "weapon_group": "zaw",
-      "weapon_type": "Zaw Component",
-      "trigger": "",
-      "is_companion": false,
-      "is_canonical_riven": true,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": 1.2,
-      "crit_chance": 0.0,
-      "crit_mult": 0.0,
-      "status_chance": 0.0
-    },
-    "瘟疫克里帕丝": {
-      "en_name": "Plague Kripath",
-      "slug": "plague_kripath",
-      "unique_name": "/Lotus/Weapons/Ostron/Melee/ModularMeleeInfested/Tips/PvPVariantInfestedTipOne",
-      "riven_class": "melee",
-      "weapon_group": "zaw",
-      "weapon_type": "Zaw Component",
-      "trigger": "",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": 1.2,
-      "crit_chance": 0.0,
-      "crit_mult": 0.0,
-      "status_chance": 0.0
-    },
-    "瘟疫奇沃": {
-      "en_name": "Plague Keewar",
-      "slug": "plague_keewar",
-      "unique_name": "/Lotus/Weapons/Ostron/Melee/ModularMeleeInfested/Tips/PvPVariantInfestedTipTwo",
-      "riven_class": "melee",
-      "weapon_group": "zaw",
-      "weapon_type": "Zaw Component",
-      "trigger": "",
-      "is_companion": false,
-      "is_canonical_riven": false,
       "disposition": 1.2,
       "omega_attenuation": 1.2,
       "wfm_disposition": 1.2,
@@ -7523,9 +7430,9 @@
       "en_name": "Coda Bubonico",
       "slug": "coda_bubonico",
       "unique_name": "/Lotus/Weapons/Infested/InfestedLich/LongGuns/CodaBubonico/CodaBubonicoCannon",
-      "riven_class": "rifle",
+      "riven_class": "shotgun",
       "weapon_group": "primary",
-      "weapon_type": "Rifle",
+      "weapon_type": "Shotgun",
       "trigger": "Auto",
       "is_companion": false,
       "is_canonical_riven": false,
@@ -7655,7 +7562,7 @@
       "crit_mult": 2.3,
       "status_chance": 0.3
     },
-    "终极 螺钉双枪": {
+    "终极·螺钉双枪": {
       "en_name": "Telos Akbolto",
       "slug": "telos_akbolto",
       "unique_name": "/Lotus/Weapons/Syndicates/ArbitersOfHexis/Pistols/AHAkbolto",
@@ -7672,7 +7579,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.29
     },
-    "终极 螺钉拐刃": {
+    "终极·螺钉拐刃": {
       "en_name": "Telos Boltace",
       "slug": "telos_boltace",
       "unique_name": "/Lotus/Weapons/Syndicates/ArbitersOfHexis/Melee/AHBoltace",
@@ -7689,7 +7596,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.35
     },
-    "终极 螺钉步枪": {
+    "终极·螺钉步枪": {
       "en_name": "Telos Boltor",
       "slug": "telos_boltor",
       "unique_name": "/Lotus/Weapons/Syndicates/ArbitersOfHexis/LongGuns/AHBoltor",
@@ -7774,7 +7681,7 @@
       "crit_mult": 3.0,
       "status_chance": 0.16
     },
-    "绯红 布里斯提卡": {
+    "绯红·布里斯提卡": {
       "en_name": "Rakta Ballistica",
       "slug": "rakta_ballistica",
       "unique_name": "/Lotus/Weapons/Syndicates/RedVeil/Pistols/RVBallistica",
@@ -7791,7 +7698,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.1
     },
-    "绯红 暗黑匕首": {
+    "绯红·暗黑匕首": {
       "en_name": "Rakta Dark Dagger",
       "slug": "rakta_dark_dagger",
       "unique_name": "/Lotus/Weapons/Syndicates/RedVeil/Melee/RVDarkDagger",
@@ -7808,7 +7715,7 @@
       "crit_mult": 1.8,
       "status_chance": 0.3
     },
-    "绯红 潘塔": {
+    "嫣红·潘塔": {
       "en_name": "Carmine Penta",
       "slug": "carmine_penta",
       "unique_name": "/Lotus/Weapons/Corpus/LongGuns/GrenadeLauncher/CarminePenta",
@@ -7825,7 +7732,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.1
     },
-    "绯红 西诺斯": {
+    "绯红·西诺斯": {
       "en_name": "Rakta Cernos",
       "slug": "rakta_cernos",
       "unique_name": "/Lotus/Weapons/Syndicates/RedVeil/Bows/RVCernos",
@@ -8179,7 +8086,7 @@
       "crit_mult": 1.8,
       "status_chance": 0.3
     },
-    "苏普拉 破坏者": {
+    "苏普拉·破坏者": {
       "en_name": "Supra Vandal",
       "slug": "supra_vandal",
       "unique_name": "/Lotus/Weapons/Corpus/LongGuns/Machinegun/SupraVandal",
@@ -8476,7 +8383,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.09
     },
-    "蛇发女妖 亡魂": {
+    "蛇发女妖·亡魂": {
       "en_name": "Gorgon Wraith",
       "slug": "gorgon_wraith",
       "unique_name": "/Lotus/Weapons/Grineer/LongGuns/WraithGorgon/WraithGorgon",
@@ -8544,7 +8451,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.11
     },
-    "蝰蛇 亡魂": {
+    "蝰蛇·亡魂": {
       "en_name": "Viper Wraith",
       "slug": "viper_wraith",
       "unique_name": "/Lotus/Weapons/Grineer/Pistols/WraithSingleViper/WraithSingleViper",
@@ -9119,23 +9026,6 @@
       "crit_mult": 2.0,
       "status_chance": 0.111
     },
-    "赤毒·布拉玛": {
-      "en_name": "Kuva Bramma",
-      "slug": "kuva_bramma",
-      "unique_name": "/Lotus/Weapons/Grineer/Bows/GrnBow/GrnBowWeapon",
-      "riven_class": "rifle",
-      "weapon_group": "primary",
-      "weapon_type": "Bow",
-      "trigger": "Charge",
-      "is_companion": false,
-      "is_canonical_riven": true,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": 1.2,
-      "crit_chance": 0.35,
-      "crit_mult": 2.1,
-      "status_chance": 0.21
-    },
     "赤毒·布拉马": {
       "en_name": "",
       "slug": "",
@@ -9395,74 +9285,6 @@
       "crit_chance": 0.19,
       "crit_mult": 2.1,
       "status_chance": 0.09
-    },
-    "赤毒努寇微波枪": {
-      "en_name": "Kuva Nukor",
-      "slug": "kuva_nukor",
-      "unique_name": "/Lotus/Weapons/Grineer/KuvaLich/Secondaries/Nukor/KuvaNukor",
-      "riven_class": "pistol",
-      "weapon_group": "secondary",
-      "weapon_type": "Pistol",
-      "trigger": "Held",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": null,
-      "crit_chance": 0.07,
-      "crit_mult": 5.0,
-      "status_chance": 0.5
-    },
-    "赤毒布拉玛": {
-      "en_name": "Kuva Bramma",
-      "slug": "kuva_bramma",
-      "unique_name": "/Lotus/Weapons/Grineer/Bows/GrnBow/GrnBowWeapon",
-      "riven_class": "rifle",
-      "weapon_group": "primary",
-      "weapon_type": "Bow",
-      "trigger": "Charge",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": 1.2,
-      "crit_chance": 0.35,
-      "crit_mult": 2.1,
-      "status_chance": 0.21
-    },
-    "赤毒沙皇": {
-      "en_name": "Kuva Zarr",
-      "slug": "kuva_zarr",
-      "unique_name": "/Lotus/Weapons/Grineer/KuvaLich/LongGuns/Zarr/KuvaZarr",
-      "riven_class": "rifle",
-      "weapon_group": "primary",
-      "weapon_type": "Launcher",
-      "trigger": "Semi",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": null,
-      "crit_chance": 0.25,
-      "crit_mult": 2.5,
-      "status_chance": 0.31
-    },
-    "赤毒海克": {
-      "en_name": "Kuva Hek",
-      "slug": "kuva_hek",
-      "unique_name": "/Lotus/Weapons/Grineer/KuvaLich/LongGuns/Hek/KuvaHekWeapon",
-      "riven_class": "shotgun",
-      "weapon_group": "primary",
-      "weapon_type": "Shotgun",
-      "trigger": "Semi",
-      "is_companion": false,
-      "is_canonical_riven": false,
-      "disposition": 1.2,
-      "omega_attenuation": 1.2,
-      "wfm_disposition": null,
-      "crit_chance": 0.23,
-      "crit_mult": 2.1,
-      "status_chance": 0.1329
     },
     "赤炎流星": {
       "en_name": "Nepheri",
@@ -10064,7 +9886,7 @@
       "crit_mult": 2.2,
       "status_chance": 0.24
     },
-    "量子切割器 破坏者": {
+    "量子切割器·破坏者": {
       "en_name": "Quanta Vandal",
       "slug": "quanta_vandal",
       "unique_name": "/Lotus/Weapons/Corpus/LongGuns/CrpShockRifle/QuantaVandal",
@@ -10115,7 +9937,7 @@
       "crit_mult": 2.0,
       "status_chance": 0.25
     },
-    "金工火神 亡魂": {
+    "金工火神·亡魂": {
       "en_name": "Vulkar Wraith",
       "slug": "vulkar_wraith",
       "unique_name": "/Lotus/Weapons/Grineer/LongGuns/GrineerSniperRifle/VulkarWraith",
@@ -10973,7 +10795,7 @@
       "crit_mult": 1.5,
       "status_chance": 0.15
     },
-    "马谢特砍刀 亡魂": {
+    "马谢特砍刀·亡魂": {
       "en_name": "Machete Wraith",
       "slug": "machete_wraith",
       "unique_name": "/Lotus/Weapons/Grineer/Melee/GrineerMachetteAndCleaver/WraithMacheteWeapon",

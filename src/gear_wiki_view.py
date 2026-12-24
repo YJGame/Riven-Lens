@@ -14,14 +14,15 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QMouseEvent
+from PyQt6.QtCore import QPoint, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QGuiApplication, QMouseEvent
 from PyQt6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -58,9 +59,31 @@ WEAPON_FILTERS: Tuple[Tuple[str, str, str, str], ...] = (
     ("primary", "主武器", "Primary", "#60A5FA"),
     ("secondary", "副武器", "Secondary", "#38BDF8"),
     ("melee", "近战", "Melee", "#F97316"),
+    ("archgun", "空战武器", "Archgun", "#22D3EE"),
     ("dojo", "道场实验室", "Dojo Lab", "#34D399"),
     ("nemesis", "玄骸/姐妹/终幕", "Kuva / Tenet / Coda", "#C084FC"),
     ("baro_invasion_syndicate", "奸商/入侵/集团", "Baro / Invasion / Syndicate", "#F5C542"),
+)
+
+COMPANION_FILTERS: Tuple[Tuple[str, str, str, str], ...] = (
+    ("all", "全部", "All", "#94A3B8"),
+    ("sentinel", "守护", "Sentinel", "#38BDF8"),
+    ("moa", "恐鸟", "MOA", "#A78BFA"),
+    ("hound", "猎犬", "Hound", "#F472B6"),
+    ("kubrow", "库伯", "Kubrow", "#F59E0B"),
+    ("kavat", "库娃", "Kavat", "#FB923C"),
+    ("vulpaphyla", "狐帕菲拉", "Vulpaphyla", "#4ADE80"),
+    ("predasite", "扑猎达赛", "Predasite", "#34D399"),
+)
+
+ARCANE_FILTERS: Tuple[Tuple[str, str, str, str], ...] = (
+    ("all", "全部", "All", "#94A3B8"),
+    ("warframe", "战甲赋能", "Warframe", "#A78BFA"),
+    ("primary", "主武器", "Primary", "#60A5FA"),
+    ("secondary", "副武器", "Secondary", "#38BDF8"),
+    ("melee", "近战", "Melee", "#F97316"),
+    ("operator_amp", "指挥官/增幅器", "Operator / Amp", "#F5C542"),
+    ("kitgun_zaw", "组合枪/Zaw", "Kitgun / Zaw", "#34D399"),
 )
 
 
@@ -162,6 +185,7 @@ class GearAccordionCard(QFrame):
     """Collapsible Warframe/Weapon acquisition card matching `ModAccordionCard` aesthetics."""
 
     open_market_requested = pyqtSignal(str)
+    open_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
     open_url_requested = pyqtSignal(str)
     expanded_changed = pyqtSignal(str, bool)
 
@@ -420,6 +444,16 @@ class GearAccordionCard(QFrame):
             btn_market.clicked.connect(lambda: self.open_market_requested.emit(self.record.wm_slug))
             act_row.addWidget(btn_market)
 
+        if self.record.kind == "weapon":
+            btn_build = QPushButton(_t(self._lang, "配装", "Build"), self._detail_frame)
+            btn_build.setObjectName("ResourceWikiBtn")
+            btn_build.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_build.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_build.clicked.connect(
+                lambda _c=False, en=self.record.name_en, zh=self.record.name_zh: self.open_build_requested.emit(en, zh)
+            )
+            act_row.addWidget(btn_build)
+
         if self.record.wiki_url:
             btn_wiki = QPushButton("🔗 Wiki", self._detail_frame)
             btn_wiki.setObjectName("ResourceWikiBtn")
@@ -436,12 +470,13 @@ class GearWikiViewWidget(QWidget):
 
     open_url_requested = pyqtSignal(str)
     open_market_item_requested = pyqtSignal(str)
+    open_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
     gear_count_changed = pyqtSignal(int)
 
     def __init__(
         self,
         *,
-        kind: str = "warframe",  # "warframe" | "weapon"
+        kind: str = "warframe",  # "warframe" | "weapon" | "companion" | "arcane"
         repo: Optional[GearDropRepository] = None,
         store: Optional[WishlistStore] = None,
         initial_lang: str = "zh_CN",
@@ -450,7 +485,7 @@ class GearWikiViewWidget(QWidget):
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
-        self._kind = "warframe" if kind == "warframe" else "weapon"
+        self._kind = kind if kind in ("warframe", "weapon", "companion", "arcane") else "weapon"
         self._repo = repo if repo is not None else GearDropRepository.instance()
         self._store = store if store is not None else WishlistStore.instance()
         self._lang = str(initial_lang or "zh_CN")
@@ -463,6 +498,7 @@ class GearWikiViewWidget(QWidget):
         self._rendered_cards: List[GearAccordionCard] = []
         self._expanded_slugs: set[str] = set()
         self._filter_buttons: Dict[str, QPushButton] = {}
+        self._selected_weapon_subcat: str = ""
         self._fetch_started: bool = False
 
         self._search_timer = QTimer(self)
@@ -484,7 +520,13 @@ class GearWikiViewWidget(QWidget):
         self._reload_from_repo(auto_fetch=False)
 
     def _filters_spec(self) -> Tuple[Tuple[str, str, str, str], ...]:
-        return WARFRAME_FILTERS if self._kind == "warframe" else WEAPON_FILTERS
+        if self._kind == "warframe":
+            return WARFRAME_FILTERS
+        if self._kind == "companion":
+            return COMPANION_FILTERS
+        if self._kind == "arcane":
+            return ARCANE_FILTERS
+        return WEAPON_FILTERS
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
@@ -590,14 +632,106 @@ class GearWikiViewWidget(QWidget):
         if self._inp_search.text():
             self._inp_search.clear()
         self._selected_filter = "all"
+        self._selected_weapon_subcat = ""
         for k, btn in self._filter_buttons.items():
             btn.setChecked(k == "all")
+        self._refresh_filter_button_texts()
+        self._apply_filter_and_render(reset_page=True)
+
+    def _classify_weapon_record_subcat(self, rec: GearRecord, slot_hint: str = "") -> Tuple[str, str]:
+        from src.build_optimizer import classify_weapon_menu_bucket
+
+        tags = rec.source_tags or ()
+        slot = slot_hint or (
+            "secondary" if "secondary" in tags else ("melee" if "melee" in tags else "primary")
+        )
+        w_cls = "pistol" if slot == "secondary" else ("melee" if slot == "melee" else "rifle")
+        return classify_weapon_menu_bucket(rec.slug, rec.name_en, w_cls)
+
+    def build_weapon_slot_menu(self, slot_key: str) -> QMenu:
+        """Build subcategory dropdown menu for Primary / Secondary / Melee weapon filter chip."""
+        from src.build_optimizer import WEAPON_MENU_GROUPS
+
+        is_zh = _is_zh(self._lang)
+        menu = QMenu(self)
+        bg = self._theme_colors.get("bg", "#141824")
+        border = self._theme_colors.get("border", "#2D3954")
+        accent = self._theme_colors.get("accent", "#FFD54F")
+        text = self._theme_colors.get("text", "#F0F4FC")
+        menu_bg = _blend_hex(bg, "#000000", 0.18)
+        sm_px = scale_ui_font_px(12, self._font_px)
+        menu.setStyleSheet(
+            f"QMenu {{ background-color: {menu_bg}; color: {text}; border: 1px solid {border}; "
+            f"border-radius: 6px; padding: 4px; font-size: {sm_px}px; }}"
+            f"QMenu::item {{ padding: 5px 18px 5px 10px; border-radius: 4px; }}"
+            f"QMenu::item:selected {{ background-color: {accent}; color: {_contrast_text_hex(accent)}; }}"
+            f"QMenu::separator {{ height: 1px; background: {border}; margin: 4px 8px; }}"
+        )
+
+        slot_recs = filter_gear_for_wiki(self._repo.list_gear(kind="weapon"), source_filter=slot_key)
+        counts: Dict[str, int] = {}
+        for r in slot_recs:
+            _tk, sk = self._classify_weapon_record_subcat(r, slot_hint=slot_key)
+            counts[sk] = counts.get(sk, 0) + 1
+
+        all_lbl_map = {
+            "primary": ("全部主武器", "All Primary"),
+            "secondary": ("全部副武器", "All Secondary"),
+            "melee": ("全部近战", "All Melee"),
+        }
+        azh, aen = all_lbl_map.get(slot_key, ("全部", "All"))
+        is_all_cur = (self._selected_filter == slot_key and not self._selected_weapon_subcat)
+        act_all = menu.addAction(f"{'✓ ' if is_all_cur else '   '}{azh if is_zh else aen} ({len(slot_recs)})")
+        act_all.triggered.connect(lambda _c=False, k=slot_key: self._apply_weapon_slot_filter(k, ""))
+
+        sub_specs = next((subs for gk, _gz, _ge, subs in WEAPON_MENU_GROUPS if gk == slot_key), ())
+        if sub_specs:
+            menu.addSeparator()
+            for sk, szh, sen in sub_specs:
+                cnt = counts.get(sk, 0)
+                if cnt <= 0:
+                    continue
+                cur_mark = "✓ " if (self._selected_filter == slot_key and self._selected_weapon_subcat == sk) else "   "
+                act = menu.addAction(f"{cur_mark}{szh if is_zh else sen} ({cnt})")
+                act.triggered.connect(lambda _c=False, k=slot_key, s=sk: self._apply_weapon_slot_filter(k, s))
+        return menu
+
+    def _apply_weapon_slot_filter(self, slot_key: str, subcat: str) -> None:
+        self._selected_filter = str(slot_key or "all")
+        self._selected_weapon_subcat = str(subcat or "")
+        for k, btn in self._filter_buttons.items():
+            btn.setChecked(k == self._selected_filter)
+        self._refresh_filter_button_texts()
         self._apply_filter_and_render(reset_page=True)
 
     def _select_filter(self, key: str) -> None:
-        self._selected_filter = str(key or "all")
+        k_str = str(key or "all")
+        if self._kind == "weapon" and k_str in ("primary", "secondary", "melee"):
+            btn = self._filter_buttons.get(k_str)
+            if btn is not None and btn.isVisible():
+                # Keep current checked visual until user picks from menu
+                for fk, b in self._filter_buttons.items():
+                    b.setChecked(fk == self._selected_filter)
+                menu = self.build_weapon_slot_menu(k_str)
+                pos = btn.mapToGlobal(QPoint(0, btn.height() + 2))
+                menu_sz = menu.sizeHint()
+                screen = QGuiApplication.screenAt(pos) or QGuiApplication.primaryScreen()
+                if screen is not None:
+                    avail = screen.availableGeometry()
+                    x = max(avail.left() + 4, min(pos.x(), avail.right() - menu_sz.width() - 4))
+                    y = pos.y()
+                    if y + menu_sz.height() > avail.bottom() - 4:
+                        y = max(avail.top() + 4, btn.mapToGlobal(QPoint(0, 0)).y() - menu_sz.height() - 2)
+                    pos = QPoint(x, y)
+                menu.exec(pos)
+                return
+            self._apply_weapon_slot_filter(k_str, "")
+            return
+        self._selected_filter = k_str
+        self._selected_weapon_subcat = ""
         for k, btn in self._filter_buttons.items():
             btn.setChecked(k == self._selected_filter)
+        self._refresh_filter_button_texts()
         self._apply_filter_and_render(reset_page=True)
 
     def _on_load_more_clicked(self) -> None:
@@ -622,11 +756,17 @@ class GearWikiViewWidget(QWidget):
         if reset_page:
             self._page_limit = GEAR_PAGE_SIZE
         all_recs = self._repo.list_gear(kind=self._kind)
-        self._filtered_records = filter_gear_for_wiki(
+        filtered = filter_gear_for_wiki(
             all_recs,
             query=self._inp_search.text(),
             source_filter=self._selected_filter,
         )
+        if self._kind == "weapon" and self._selected_weapon_subcat and self._selected_filter in ("primary", "secondary", "melee"):
+            filtered = [
+                r for r in filtered
+                if self._classify_weapon_record_subcat(r, slot_hint=self._selected_filter)[1] == self._selected_weapon_subcat
+            ]
+        self._filtered_records = filtered
         self._update_count_label()
         self._render_current_page(preserve_scroll=False)
 
@@ -668,6 +808,7 @@ class GearWikiViewWidget(QWidget):
                     parent=self._list_container,
                 )
                 card.open_market_requested.connect(self.open_market_item_requested.emit)
+                card.open_build_requested.connect(self.open_build_requested.emit)
                 card.open_url_requested.connect(self.open_url_requested.emit)
                 card.expanded_changed.connect(self._on_card_expanded_changed)
                 if rec.slug in self._expanded_slugs:
@@ -749,23 +890,60 @@ class GearWikiViewWidget(QWidget):
             self._inp_search.setPlaceholderText(
                 _t(
                     self._lang,
-                    "全图鉴搜索联想（战甲 / 武器 / Mod / 材料，如：Wisp、Kullervo、氩结晶、适应）...",
-                    "Search all Codex (Warframes / Weapons / Mods / Resources, e.g. Wisp, Argon)...",
+                    "全图鉴搜索联想（战甲 / 武器 / 同伴 / Mod / 材料，如：Wisp、铁甲狐帕菲拉、氩结晶）...",
+                    "Search all Codex (Warframes / Weapons / Companions / Mods / Resources)...",
+                )
+            )
+        elif self._kind == "companion":
+            self._inp_search.setPlaceholderText(
+                _t(
+                    self._lang,
+                    "全图鉴搜索联想（同伴 / 赋能 / 战甲 / 武器 / Mod / 材料，如：铁甲狐帕菲拉、充沛）...",
+                    "Search all Codex (Companions / Arcanes / Warframes / Weapons / Mods / Resources)...",
+                )
+            )
+        elif self._kind == "arcane":
+            self._inp_search.setPlaceholderText(
+                _t(
+                    self._lang,
+                    "全图鉴搜索联想（赋能 / 战甲 / 武器 / 同伴 / Mod / 材料，如：赋能·充沛、近战·侵染）...",
+                    "Search all Codex (Arcanes / Warframes / Weapons / Companions / Mods, e.g. Energize, Influence)...",
                 )
             )
         else:
             self._inp_search.setPlaceholderText(
                 _t(
                     self._lang,
-                    "全图鉴搜索联想（武器 / 战甲 / Mod / 材料，如：托里德、迅发电浆炮、氩结晶）...",
-                    "Search all Codex (Weapons / Warframes / Mods / Resources, e.g. Torid, Acceltra, Argon)...",
+                    "全图鉴搜索联想（武器 / 战甲 / 同伴 / Mod / 材料，如：托里德、迅发电浆炮、氩结晶）...",
+                    "Search all Codex (Weapons / Warframes / Companions / Mods / Resources, e.g. Torid, Acceltra)...",
                 )
             )
         self._btn_clear.setText(_t(self._lang, "重置", "Reset"))
+        self._refresh_filter_button_texts()
+
+    def _refresh_filter_button_texts(self) -> None:
+        from src.build_optimizer import WEAPON_MENU_GROUPS
+
+        is_zh = _is_zh(self._lang)
         for fkey, zh, en, _hex in self._filters_spec():
             btn = self._filter_buttons.get(fkey)
-            if btn is not None:
-                btn.setText(_t(self._lang, zh, en))
+            if btn is None:
+                continue
+            base_lbl = _t(self._lang, zh, en)
+            if self._kind == "weapon" and fkey in ("primary", "secondary", "melee"):
+                if self._selected_filter == fkey and self._selected_weapon_subcat:
+                    sub_lbl = ""
+                    for gk, _gz, _ge, subs in WEAPON_MENU_GROUPS:
+                        if gk == fkey:
+                            for sk, szh, sen in subs:
+                                if sk == self._selected_weapon_subcat:
+                                    sub_lbl = szh if is_zh else sen
+                                    break
+                    btn.setText(f"{base_lbl}·{sub_lbl} ▾" if sub_lbl else f"{base_lbl} ▾")
+                else:
+                    btn.setText(f"{base_lbl} ▾")
+            else:
+                btn.setText(base_lbl)
 
     def _apply_theme(self) -> None:
         bg_hex = self._theme_colors.get("bg", "#141824")

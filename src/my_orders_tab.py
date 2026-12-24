@@ -420,7 +420,6 @@ class MyOrdersTabWidget(QWidget):
     _COL_QTY = 1
     _COL_MY_PRICE = 2
     _COL_MARKET = 3
-    _COL_ACTIONS = 4
 
     def __init__(
         self,
@@ -535,7 +534,6 @@ class MyOrdersTabWidget(QWidget):
             return
         self._lang = lang
         self._retranslate_chrome()
-        self._update_action_column_width()
         self._rebuild_table()
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
@@ -547,7 +545,6 @@ class MyOrdersTabWidget(QWidget):
     def set_font_size(self, px: int) -> None:
         self._font_px = clamp_overlay_font_size(px)
         self._apply_theme()
-        self._update_action_column_width()
         self._rebuild_table()
 
     def set_ign(self, ign: str, *, auto_refresh_if_active: bool = False) -> None:
@@ -1002,7 +999,7 @@ class MyOrdersTabWidget(QWidget):
         root.addWidget(self._empty_frame, stretch=1)
 
         # --- Orders Table ---
-        self._table = QTableWidget(0, 5)
+        self._table = QTableWidget(0, 4)
         self._table.setObjectName("MyOrdersTable")
         self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self._table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -1026,25 +1023,11 @@ class MyOrdersTabWidget(QWidget):
         hdr.setSectionResizeMode(self._COL_QTY, QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(self._COL_MY_PRICE, QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(self._COL_MARKET, QHeaderView.ResizeMode.Stretch)
-        hdr.setSectionResizeMode(self._COL_ACTIONS, QHeaderView.ResizeMode.Fixed)
         hdr.sectionClicked.connect(self._on_header_clicked)
 
         root.addWidget(self._table, stretch=1)
 
     # ---- Styling & Localization ----
-
-    def _action_button_metrics(self) -> Tuple[int, int, int]:
-        """Return `(copy_btn_w, wm_btn_w, action_col_w)` scaled cleanly for current font size."""
-        f11 = self._fpx(11)
-        copy_w = max(52, int(f11 * 4.4) + 12)
-        wm_w = max(48, int(f11 * 3.8) + 12)
-        col_w = copy_w + wm_w + 18
-        return copy_w, wm_w, col_w
-
-    def _update_action_column_width(self) -> None:
-        if hasattr(self, "_table"):
-            _cw, _ww, col_w = self._action_button_metrics()
-            self._table.setColumnWidth(self._COL_ACTIONS, col_w)
 
     def _apply_theme(self) -> None:
         colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
@@ -1201,29 +1184,26 @@ class MyOrdersTabWidget(QWidget):
                 color: {disabled_fg};
                 border-color: {border_dim};
             }}
-            QPushButton#RowActionBtn {{
-                background-color: {accent_bg};
+            QMenu#MyOrdersContextMenu {{
+                background-color: {surface};
                 color: {text};
                 border: 1px solid {border_soft};
                 border-radius: 6px;
-                padding: 4px 10px;
-                min-height: {act_btn_min_h}px;
-                font-size: {f11}px;
-                font-weight: 600;
-                outline: none;
+                padding: 4px 0px;
+                font-size: {f12}px;
             }}
-            QPushButton#RowActionBtn:hover {{
+            QMenu#MyOrdersContextMenu::item {{
+                padding: 6px 14px;
+                background-color: transparent;
+            }}
+            QMenu#MyOrdersContextMenu::item:selected {{
                 background-color: {hover_bg};
-                border-color: {accent};
                 color: {accent};
             }}
-            QPushButton#RowActionBtn:pressed {{
-                background-color: {surface_pressed};
-            }}
-            QPushButton#RowActionBtn:disabled {{
-                background-color: {disabled_bg};
-                color: {disabled_fg};
-                border-color: {border_dim};
+            QMenu#MyOrdersContextMenu::separator {{
+                height: 1px;
+                background-color: {border_dim};
+                margin: 4px 8px;
             }}
             QPushButton#MarketPriceChip {{
                 background-color: {surface_hdr};
@@ -1330,7 +1310,6 @@ class MyOrdersTabWidget(QWidget):
         )
         if hasattr(self, "_chk_visible_only") and isinstance(self._chk_visible_only, _CheckMarkCheckBox):
             self._chk_visible_only.set_check_color(accent_fg)
-        self._update_action_column_width()
 
     def resizeEvent(self, event: Any) -> None:  # noqa: N802
         super().resizeEvent(event)
@@ -1422,7 +1401,6 @@ class MyOrdersTabWidget(QWidget):
                 _t(lang, "洗次 · 段位 · 极性", "Rolls · MR · Polarity") + (arrow if self._sort_key == "quantity" else ""),
                 _t(lang, "起拍 / 一口价", "Start / Buyout") + (arrow if self._sort_key == "price" else ""),
                 _t(lang, "正 / 负词条", "Attributes"),
-                _t(lang, "操作", "Actions"),
             ]
             self._table.setHorizontalHeaderLabels(cols)
             return
@@ -1434,7 +1412,6 @@ class MyOrdersTabWidget(QWidget):
                 _t(lang, "元素 / 加成", "Element / %") + (arrow if self._sort_key == "quantity" else ""),
                 _t(lang, "起拍 / 一口价", "Start / Buyout") + (arrow if self._sort_key == "price" else ""),
                 _t(lang, "幻纹 / 备注", "Ephemera / Note"),
-                _t(lang, "操作", "Actions"),
             ]
             self._table.setHorizontalHeaderLabels(cols)
             return
@@ -1449,7 +1426,6 @@ class MyOrdersTabWidget(QWidget):
             _t(lang, "数量", "Qty") + (arrow if self._sort_key == "quantity" else ""),
             _t(lang, "我的单价", "My Price") + (arrow if self._sort_key == "price" else ""),
             market_hdr,
-            _t(lang, "操作", "Actions"),
         ]
         self._table.setHorizontalHeaderLabels(cols)
 
@@ -2167,42 +2143,11 @@ class MyOrdersTabWidget(QWidget):
                 lay.addWidget(lbl_n)
         return box
 
-    def _build_auction_actions_widget(self, view: _AuctionRowView) -> QWidget:
-        lang = self._lang
-        copy_w, wm_w, _col_w = self._action_button_metrics()
-
-        box = QWidget()
-        box.setStyleSheet("background: transparent;")
-        lay = QHBoxLayout(box)
-        lay.setContentsMargins(4, 2, 4, 2)
-        lay.setSpacing(5)
-        lay.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignCenter)
-
-        btn_copy = QPushButton(_t(lang, "复制", "Copy"))
-        btn_copy.setObjectName("RowActionBtn")
-        btn_copy.setMinimumWidth(copy_w)
-        btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_copy.setToolTip(_t(lang, "复制拍卖交易文本到剪贴板", "Copy trade text to clipboard"))
-        btn_copy.clicked.connect(lambda _=False, v=view: self._copy_auction_trade_text(v))
-        lay.addWidget(btn_copy)
-
-        btn_web = QPushButton("WM")
-        btn_web.setObjectName("RowActionBtn")
-        btn_web.setMinimumWidth(wm_w)
-        btn_web.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_web.setToolTip(
-            _t(lang, "在浏览器打开该 warframe.market 拍卖详情页", "Open auction detail page on warframe.market")
-        )
-        btn_web.clicked.connect(lambda _=False, aid=view.auction.auction_id: self._open_wm_auction_page(aid))
-        lay.addWidget(btn_web)
-        return box
-
     def _populate_auction_row(self, row_idx: int, view: _AuctionRowView) -> None:
         self._table.setCellWidget(row_idx, self._COL_NAME, self._build_auction_name_widget(view))
         self._table.setCellWidget(row_idx, self._COL_QTY, self._build_auction_meta_widget(view))
         self._table.setCellWidget(row_idx, self._COL_MY_PRICE, self._build_auction_price_widget(view))
         self._table.setCellWidget(row_idx, self._COL_MARKET, self._build_auction_detail_widget(view))
-        self._table.setCellWidget(row_idx, self._COL_ACTIONS, self._build_auction_actions_widget(view))
 
     def _update_summary_bar(
         self,
@@ -2556,42 +2501,6 @@ class MyOrdersTabWidget(QWidget):
 
         return box
 
-    def _build_actions_widget(self, view: _OrderRowView) -> QWidget:
-        lang = self._lang
-        copy_w, wm_w, _col_w = self._action_button_metrics()
-
-        box = QWidget()
-        box.setStyleSheet("background: transparent;")
-        lay = QHBoxLayout(box)
-        lay.setContentsMargins(4, 2, 4, 2)
-        lay.setSpacing(5)
-        lay.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignCenter)
-
-        btn_copy = QPushButton(_t(lang, "复制", "Copy"))
-        btn_copy.setObjectName("RowActionBtn")
-        btn_copy.setMinimumWidth(copy_w)
-        btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_copy.setToolTip(
-            _t(
-                lang,
-                f"左键复制英文名「{view.en_name}」· 右键行可选复制中文名或目标价",
-                f"Copy '{view.en_name}' (right-click row for more options)",
-            )
-        )
-        btn_copy.clicked.connect(lambda _=False, v=view: self._copy_item_name(v, prefer_zh=False))
-        lay.addWidget(btn_copy)
-
-        btn_web = QPushButton("WM")
-        btn_web.setObjectName("RowActionBtn")
-        btn_web.setMinimumWidth(wm_w)
-        btn_web.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_web.setToolTip(
-            _t(lang, f"在浏览器打开 warframe.market/items/{view.slug}", f"Open warframe.market/items/{view.slug}")
-        )
-        btn_web.clicked.connect(lambda _=False, s=view.slug: self._open_wm_item_page(s))
-        lay.addWidget(btn_web)
-        return box
-
     def _populate_row(self, row_idx: int, view: _OrderRowView) -> None:
         colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
         accent_hex = colors.get("accent", "#FFD166")
@@ -2613,7 +2522,6 @@ class MyOrdersTabWidget(QWidget):
         self._table.setItem(row_idx, self._COL_MY_PRICE, price_item)
 
         self._table.setCellWidget(row_idx, self._COL_MARKET, self._build_market_widget(view))
-        self._table.setCellWidget(row_idx, self._COL_ACTIONS, self._build_actions_widget(view))
 
     # ---- Market & Volume Queue Control ----
 
@@ -2947,33 +2855,30 @@ class MyOrdersTabWidget(QWidget):
         if 0 <= row < len(self._rendered_rows):
             self._open_wm_item_page(self._rendered_rows[row].slug)
 
-    def _on_table_context_menu(self, pos) -> None:
-        row = self._table.rowAt(pos.y())
+    def _build_table_context_menu(self, row: int) -> Optional[QMenu]:
+        lang = self._lang
         if self._is_auction_mode():
             if not (0 <= row < len(self._rendered_auctions)):
-                return
+                return None
             aview = self._rendered_auctions[row]
-            lang = self._lang
             menu = QMenu(self)
-            try:
-                act_copy = QAction(_t(lang, "复制交易文本", "Copy Trade Text"), menu)
-                act_copy.triggered.connect(lambda _=False, v=aview: self._copy_auction_trade_text(v))
-                menu.addAction(act_copy)
-                act_open = QAction(_t(lang, "在浏览器打开 WM 拍卖详情页", "Open WM Auction Page"), menu)
-                act_open.triggered.connect(
-                    lambda _=False, aid=aview.auction.auction_id: self._open_wm_auction_page(aid)
-                )
-                menu.addAction(act_open)
-                menu.exec(self._table.viewport().mapToGlobal(pos))
-            finally:
-                menu.deleteLater()
-            return
+            menu.setObjectName("MyOrdersContextMenu")
+            act_copy = QAction(_t(lang, "复制交易文本", "Copy Trade Text"), menu)
+            act_copy.triggered.connect(lambda _=False, v=aview: self._copy_auction_trade_text(v))
+            menu.addAction(act_copy)
+            act_open = QAction(_t(lang, "在浏览器打开 WM 拍卖详情页", "Open WM Auction Page"), menu)
+            act_open.triggered.connect(
+                lambda _=False, aid=aview.auction.auction_id: self._open_wm_auction_page(aid)
+            )
+            menu.addAction(act_open)
+            return menu
+
         if not (0 <= row < len(self._rendered_rows)):
-            return
+            return None
         view = self._rendered_rows[row]
-        lang = self._lang
 
         menu = QMenu(self)
+        menu.setObjectName("MyOrdersContextMenu")
         act_copy_en = QAction(_t(lang, f"复制英文名：{view.en_name}", f"Copy EN: {view.en_name}"), menu)
         act_copy_en.triggered.connect(lambda _=False, v=view: self._copy_item_name(v, prefer_zh=False))
         menu.addAction(act_copy_en)
@@ -3020,7 +2925,17 @@ class MyOrdersTabWidget(QWidget):
             act_refresh_one.triggered.connect(lambda _=False, v=view: self._refresh_single_slug(v))
             menu.addAction(act_refresh_one)
 
-        menu.exec(self._table.viewport().mapToGlobal(pos))
+        return menu
+
+    def _on_table_context_menu(self, pos) -> None:
+        row = self._table.rowAt(pos.y())
+        menu = self._build_table_context_menu(row)
+        if menu is None:
+            return
+        try:
+            menu.exec(self._table.viewport().mapToGlobal(pos))
+        finally:
+            menu.deleteLater()
 
     def _refresh_single_slug(self, view: _OrderRowView) -> None:
         if not view.slug:

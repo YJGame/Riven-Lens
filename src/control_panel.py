@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
     QLayout,
     QLayoutItem,
     QLineEdit,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -481,6 +482,7 @@ class RivenControlPanel(QWidget):
     user_manual_requested = pyqtSignal()
     favorite_stats_requested = pyqtSignal()
     open_build_optimizer_requested = pyqtSignal()
+    open_weapon_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
     relaunch_admin_requested = pyqtSignal()
     preview_overlay_requested = pyqtSignal()
     factory_reset_requested = pyqtSignal()
@@ -3282,6 +3284,8 @@ class RivenControlPanel(QWidget):
             )
             rw.open_url_requested.connect(self.open_release_page_requested.emit)
             rw.open_market_item_requested.connect(self._jump_to_market_item)
+            if hasattr(rw, "open_build_requested"):
+                rw.open_build_requested.connect(self.open_weapon_build_requested.emit)
             if self._latest_worldstate_snapshot is not None and hasattr(rw, "set_worldstate_snapshot"):
                 rw.set_worldstate_snapshot(self._latest_worldstate_snapshot)
             real_w = rw
@@ -3553,8 +3557,9 @@ class RivenControlPanel(QWidget):
         self.hotkeys_five_apply_requested.emit("F8", "F9", "ESC", DEFAULT_OPEN_PANEL_HOTKEY, DEFAULT_SNIP_PRICE_HOTKEY)
 
     def refresh_weapon_completer(self, weapons: Optional[list[dict]] = None) -> None:
-        """Load or refresh canonical weapon candidates for live matching & dropdown in Market Lookup."""
+        """Load or refresh canonical weapon candidates for live matching & categorized dropdown in Market Lookup."""
         raw_list: list[tuple[str, str, str]] = []
+        meta_by_slug: dict[str, tuple[str, bool]] = {}
         seen_en: set[str] = set()
         if isinstance(weapons, list) and weapons:
             for item in weapons:
@@ -3569,6 +3574,9 @@ class RivenControlPanel(QWidget):
                         continue
                     seen_en.add(en_low)
                 raw_list.append((zh or en, en, slug))
+                r_cls = str(item.get("riven_class") or item.get("weapon_class") or "rifle").strip().lower()
+                is_comp = bool(item.get("is_companion") or item.get("weapon_class") == "companion")
+                meta_by_slug[slug or en.lower() or zh] = (r_cls, is_comp)
         else:
             db_path = get_data_dir() / "weapons_riven.json"
             if db_path.is_file():
@@ -3594,11 +3602,16 @@ class RivenControlPanel(QWidget):
                                 if en_low in seen_en:
                                     continue
                                 seen_en.add(en_low)
-                            raw_list.append((zh, en, str(meta.get("slug") or "").strip()))
+                            slug = str(meta.get("slug") or "").strip()
+                            raw_list.append((zh, en, slug))
+                            r_cls = str(meta.get("riven_class") or meta.get("class") or "rifle").strip().lower()
+                            is_comp = bool(meta.get("is_companion"))
+                            meta_by_slug[slug or en.lower() or zh] = (r_cls, is_comp)
                 except Exception:
                     pass
         raw_list.sort(key=lambda t: (t[1].lower() or t[0].lower(), t[0]))
         self._weapon_candidates_raw = raw_list
+        self._weapon_meta_by_key = meta_by_slug
         self._rebuild_weapon_completer_strings()
 
     def _rebuild_weapon_completer_strings(self) -> None:
@@ -3669,17 +3682,103 @@ class RivenControlPanel(QWidget):
         elif popup is not None:
             popup.hide()
 
+    def build_weapon_lookup_menu(self) -> QMenu:
+        """Build a categorized cascade QMenu matching the Build Optimizer's weapon hierarchy."""
+        from src.build_optimizer import WEAPON_MENU_GROUPS, classify_weapon_menu_bucket, is_companion_or_sentinel_weapon
+
+        use_zh = self._ui_lang in ("zh_CN", "zh_TW")
+        menu = QMenu(self)
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        bg = colors.get("bg", "#120C20")
+        border = colors.get("border", "#A876FF")
+        accent = colors.get("accent", "#FFD166")
+        text = colors.get("text", "#EFE4FF")
+        menu_bg = self._blend_hex(bg, "#000000", 0.18)
+        fpx = max(11, int(getattr(self, "_ui_font_px", 12) or 12))
+        menu.setStyleSheet(
+            f"QMenu {{ background-color: {menu_bg}; color: {text}; border: 1px solid {border}; "
+            f"border-radius: 6px; padding: 4px; font-size: {fpx}px; }}"
+            f"QMenu::item {{ padding: 5px 18px 5px 10px; border-radius: 4px; }}"
+            f"QMenu::item:selected {{ background-color: {border}; color: #FFFFFF; }}"
+            f"QMenu::separator {{ height: 1px; background: {border}; margin: 4px 8px; }}"
+        )
+
+        # Bucket weapons into (top_key, sub_key) -> list[(zh, en, slug)]
+        grouped: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
+        companions: list[tuple[str, str, str]] = []
+        archguns: list[tuple[str, str, str]] = []
+        meta_map = getattr(self, "_weapon_meta_by_key", {}) or {}
+        for zh, en, slug in getattr(self, "_weapon_candidates_raw", []) or []:
+            r_cls, is_comp = meta_map.get(slug or en.lower() or zh, ("rifle", False))
+            if is_comp or is_companion_or_sentinel_weapon(slug, en, r_cls):
+                companions.append((zh, en, slug))
+                continue
+            if r_cls == "archgun":
+                archguns.append((zh, en, slug))
+                continue
+            top_k, sub_k = classify_weapon_menu_bucket(slug, en, r_cls)
+            grouped.setdefault((top_k, sub_k), []).append((zh, en, slug))
+
+        def _pick_weapon(clean_name: str) -> None:
+            self._inp_weapon.setText(clean_name)
+            self._inp_weapon.setFocus()
+
+        def _add_weapon_actions(target_menu: QMenu, items: list[tuple[str, str, str]]) -> None:
+            items_sorted = sorted(items, key=lambda t: (t[0] if use_zh else (t[1] or t[0])).lower())
+            for zh, en, _sl in items_sorted:
+                disp = f"{zh} ({en})" if (use_zh and en and en.lower() != zh.lower()) else (zh if use_zh else (en or zh))
+                clean = zh if use_zh else (en or zh)
+                act = target_menu.addAction(disp)
+                act.triggered.connect(lambda _chk=False, nm=clean: _pick_weapon(nm))
+
+        for top_k, top_zh, top_en, sub_specs in WEAPON_MENU_GROUPS:
+            if top_k not in ("primary", "secondary", "melee"):
+                continue
+            top_cnt = sum(len(grouped.get((top_k, sk), [])) for sk, _, _ in sub_specs)
+            if top_cnt == 0:
+                continue
+            top_lbl = f"{top_zh if use_zh else top_en} ({top_cnt})"
+            sub_top = menu.addMenu(top_lbl)
+            sub_top.setStyleSheet(menu.styleSheet())
+            for sk, szh, sen in sub_specs:
+                s_items = grouped.get((top_k, sk), [])
+                if not s_items:
+                    continue
+                sub_cat = sub_top.addMenu(f"{szh if use_zh else sen} ({len(s_items)})")
+                sub_cat.setStyleSheet(menu.styleSheet())
+                _add_weapon_actions(sub_cat, s_items)
+
+        if archguns:
+            sub_ag = menu.addMenu(f"{'空战枪械' if use_zh else 'Archgun'} ({len(archguns)})")
+            sub_ag.setStyleSheet(menu.styleSheet())
+            _add_weapon_actions(sub_ag, archguns)
+        if companions:
+            sub_cp = menu.addMenu(f"{'同伴武器' if use_zh else 'Companion'} ({len(companions)})")
+            sub_cp.setStyleSheet(menu.styleSheet())
+            _add_weapon_actions(sub_cp, companions)
+        return menu
+
     def _on_weapon_dropdown_clicked(self) -> None:
         popup = self._weapon_completer.popup()
         if popup is not None and popup.isVisible():
             popup.hide()
-            return
-        self._inp_weapon.setFocus()
-        cur = self._resolve_clean_weapon_text(self._inp_weapon.text())
-        low = cur.lower()
-        is_exact = any(low in (zh.lower(), en.lower()) for zh, en, _ in self._weapon_candidates_raw) if low else False
-        prefix = "" if (not cur or is_exact) else cur
-        self._weapon_completer.setCompletionPrefix(prefix)
+        menu = self.build_weapon_lookup_menu()
+        self._active_weapon_lookup_menu = menu
+        btn_br = self._btn_weapon_dropdown.mapToGlobal(
+            QPoint(self._btn_weapon_dropdown.width(), self._btn_weapon_dropdown.height() + 2)
+        )
+        menu_sz = menu.sizeHint()
+        x = btn_br.x() - menu_sz.width()
+        y = btn_br.y()
+        screen = QGuiApplication.screenAt(btn_br) or QGuiApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            x = max(avail.left() + 4, min(x, avail.right() - menu_sz.width() - 4))
+            if y + menu_sz.height() > avail.bottom() - 4:
+                btn_top = self._btn_weapon_dropdown.mapToGlobal(QPoint(0, 0))
+                y = max(avail.top() + 4, btn_top.y() - menu_sz.height() - 2)
+        menu.exec(QPoint(x, y))
+        self._active_weapon_lookup_menu = None
         if self._weapon_completer.completionCount() == 0 and prefix:
             self._weapon_completer.setCompletionPrefix("")
         self._weapon_completer.complete()

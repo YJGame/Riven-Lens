@@ -457,9 +457,25 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
             undercut_btn.click()
             self.assertEqual(app.clipboard().text(), "39")
 
-            # Action column width accommodates Copy + WM cleanly even at 24px font
+            # Inline Copy/WM action column removed — consolidated into right-click context menu
             tab.set_font_size(24)
-            self.assertGreaterEqual(tab._table.columnWidth(tab._COL_ACTIONS), 140)
+            self.assertEqual(tab._table.columnCount(), 4)
+            self.assertFalse(hasattr(tab, "_COL_ACTIONS"))
+            ctx_menu = tab._build_table_context_menu(0)
+            self.assertIsNotNone(ctx_menu)
+            try:
+                act_texts = [a.text() for a in ctx_menu.actions() if not a.isSeparator()]
+                self.assertTrue(any("复制英文名" in t for t in act_texts), act_texts)
+                self.assertTrue(any("warframe.market" in t for t in act_texts), act_texts)
+                opened_urls: List[str] = []
+                tab.open_url_requested.connect(opened_urls.append)
+                next(a for a in ctx_menu.actions() if "复制英文名" in a.text()).trigger()
+                self.assertTrue(app.clipboard().text())
+                next(a for a in ctx_menu.actions() if "warframe.market" in a.text()).trigger()
+                self.assertEqual(len(opened_urls), 1)
+                self.assertIn("warframe.market/items/", opened_urls[0])
+            finally:
+                ctx_menu.deleteLater()
 
             # English locale zero-Chinese-leak check
             tab.set_language("en_US")

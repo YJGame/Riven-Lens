@@ -280,16 +280,39 @@ class TestGearDropDataAndView(unittest.TestCase):
             wf_view.shutdown()
 
             wp_view = GearWikiViewWidget(kind="weapon", repo=repo, store=store, initial_lang="zh_CN")
-            self.assertEqual(wp_view.total_gear_count(), 3)
-            self.assertEqual(len(filter_gear_for_wiki(repo.list_gear("weapon"), source_filter="nemesis")), 1)
+            from src.gear_drop_data import build_curated_archgun_records
+            self.assertEqual(wp_view.total_gear_count(), 3 + len(build_curated_archgun_records()))
+            self.assertGreaterEqual(len(filter_gear_for_wiki(repo.list_gear("weapon"), source_filter="nemesis")), 1)
+            self.assertGreaterEqual(len(filter_gear_for_wiki(repo.list_gear("weapon"), source_filter="archgun")), 15)
             wp_view.shutdown()
 
-            # ResourceWikiTabWidget has all 4 subview chips
+            cp_view = GearWikiViewWidget(kind="companion", repo=repo, store=store, initial_lang="zh_CN")
+            self.assertGreaterEqual(cp_view.total_gear_count(), 30)
+            self.assertGreaterEqual(len(filter_gear_for_wiki(repo.list_gear("companion"), source_filter="vulpaphyla")), 3)
+            self.assertGreaterEqual(len(filter_gear_for_wiki(repo.list_gear("companion"), source_filter="sentinel")), 10)
+            cp_view.shutdown()
+
+            ac_view = GearWikiViewWidget(kind="arcane", repo=repo, store=store, initial_lang="zh_CN")
+            self.assertGreaterEqual(ac_view.total_gear_count(), 150)
+            self.assertGreaterEqual(len(filter_gear_for_wiki(repo.list_gear("arcane"), source_filter="warframe")), 50)
+            self.assertGreaterEqual(len(filter_gear_for_wiki(repo.list_gear("arcane"), source_filter="melee")), 10)
+            ac_view.shutdown()
+
+            # ResourceWikiTabWidget has all 6 subview chips (材料 / Mod / 战甲 / 武器 / 同伴 / 赋能)
             tab = ResourceWikiTabWidget(initial_lang="zh_CN")
+            self.assertEqual(tab._btn_sub_mods.text(), "Mod")
             tab._select_subview("warframes")
             self.assertEqual(tab._sub_stack.currentIndex(), 2)
             tab._select_subview("weapons")
             self.assertEqual(tab._sub_stack.currentIndex(), 3)
+            tab._select_subview("companions")
+            self.assertEqual(tab._sub_stack.currentIndex(), 4)
+            self.assertTrue(tab.is_subview_loaded("companions"))
+            self.assertIn("同伴", tab._btn_sub_companions.text())
+            tab._select_subview("arcanes")
+            self.assertEqual(tab._sub_stack.currentIndex(), 5)
+            self.assertTrue(tab.is_subview_loaded("arcanes"))
+            self.assertIn("赋能", tab._btn_sub_arcanes.text())
             tab.shutdown()
 
     def test_representative_gear_drop_sources_hydroid_gyre_harrow_acceltra_aeolak(self) -> None:
@@ -695,6 +718,34 @@ class TestGearDropDataAndView(unittest.TestCase):
         afentis = by_en["Afentis"]
         self.assertTrue(afentis.components)
         self.assertTrue(any("卡尔驻军" in s.location_zh for s in afentis.components[0].sources))
+
+    def test_archgun_codex_and_optimizer_menu_integration(self) -> None:
+        from src.build_optimizer import (
+            WEAPON_MENU_GROUPS,
+            classify_weapon_menu_bucket,
+            get_arcane_pool,
+            get_mod_pool,
+        )
+        from src.gear_drop_data import GearDropRepository, build_curated_archgun_records
+        from src.gear_wiki_view import WEAPON_FILTERS, filter_gear_for_wiki
+
+        # 1. Codex Weapons filter includes 'archgun' ('空战武器') and lists curated Archguns
+        self.assertIn("archgun", [k for k, *_ in WEAPON_FILTERS])
+        curated_ag = build_curated_archgun_records()
+        self.assertGreaterEqual(len(curated_ag), 15)
+        self.assertIn("mausolon", {r.slug for r in curated_ag})
+        repo = GearDropRepository.instance()
+        filtered = filter_gear_for_wiki(repo.list_gear(kind="weapon"), source_filter="archgun")
+        self.assertGreaterEqual(len(filtered), 15)
+        self.assertTrue(any(r.slug == "mausolon" and r.name_zh == "惩戒者" for r in filtered))
+
+        # 2. Optimizer menu exposes dedicated '空战武器' top group, full Archgun Mod pool & Arcanes
+        self.assertIn("archgun", [gk for gk, *_ in WEAPON_MENU_GROUPS])
+        self.assertEqual(classify_weapon_menu_bucket("mausolon", "Mausolon", "archgun"), ("archgun", "heavy_gun"))
+        ag_mods = get_mod_pool("archgun", optimizer_only=False, weapon_slug="mausolon", weapon_name_en="Mausolon")
+        self.assertGreaterEqual(len(ag_mods), 25)
+        ag_arcanes = get_arcane_pool("archgun", optimizer_only=False)
+        self.assertGreaterEqual(len(ag_arcanes), 10)
 
 
 if __name__ == "__main__":

@@ -740,9 +740,9 @@ class TestWorldstateTabUI(unittest.TestCase):
         self.assertEqual([a.kind for a in snap.archimedeas], ["CT_LAB", "CT_HEX"])
 
         # 2. Invasion & Alert item Chinese translations (zero untranslated Wraith/Vandal/Forma parts)
-        self.assertEqual(localize_item_name("Latron Wraith Barrel", "zh_CN"), "拉特昂 亡魂 枪管")
-        self.assertEqual(localize_item_name("Snipetron Vandal Stock", "zh_CN"), "狙击特昂 破坏者 枪托")
-        self.assertEqual(localize_item_name("Karak Wraith Blueprint", "zh_CN"), "卡拉克 亡魂 蓝图")
+        self.assertEqual(localize_item_name("Latron Wraith Barrel", "zh_CN"), "拉特昂·亡魂 枪管")
+        self.assertEqual(localize_item_name("Snipetron Vandal Stock", "zh_CN"), "狙击特昂·破坏者 枪托")
+        self.assertEqual(localize_item_name("Karak Wraith Blueprint", "zh_CN"), "卡拉克·亡魂 蓝图")
         self.assertEqual(localize_item_name("Forma + 10,000 Credits", "zh_CN"), "福马 + 10,000 星币")
         self.assertEqual(localize_item_name("Sheev Heatsink", "zh_CN"), "希芙 散热器")
 

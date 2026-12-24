@@ -46,6 +46,8 @@ _RUNTIME_DATA_EXCLUDES = {
     "wm_recommendations_cache.json",
     "builds_sp_cache.json",
     "data_versions.json",
+    "audit_builds_last.json",
+    "wfsim_benchmark_top.json",
 }
 
 
@@ -198,6 +200,7 @@ def _keep_data(entry) -> bool:
     if (
         dest_l.startswith("assets/new/")
         or dest_l.startswith("assets/faction/")
+        or dest_l.startswith("assets/polarity/")
         or dest_l == "assets/faction.zip"
     ):
         return False

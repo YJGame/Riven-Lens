@@ -1,0 +1,2545 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-23",
+  "count": 69,
+  "weapons": [
+    {
+      "zh_name": "毒囊双枪",
+      "en_name": "Dual Toxocyst",
+      "slug": "dual_toxocyst",
+      "weapon_class": "pistol",
+      "kpm": 150.8819,
+      "mods": [
+        "crack_shot",
+        "kinbound_gunslinger",
+        "galvanized_diffusion",
+        "galvanized_crosshairs",
+        "galvanized_shot",
+        "lethal_torrent",
+        "caustic_fortuity",
+        "magnetic_might"
+      ],
+      "mods_zh": [
+        "神准射手",
+        "胞绊 神枪手",
+        "镀层 弹头扩散",
+        "镀层 液压准心",
+        "镀层 准确射手",
+        "致命洪流",
+        "腐蚀巧合",
+        "磁吸巨力"
+      ],
+      "exilus": "targeting_subsystem",
+      "arcanes": [
+        "secondary_deadhead"
+      ],
+      "arcanes_zh": [
+        "次要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 狂热乱暴",
+        "3 · 待命报复",
+        "4 · 准将沐福"
+      ]
+    },
+    {
+      "zh_name": "盗贼",
+      "en_name": "Furis",
+      "slug": "furis",
+      "weapon_class": "pistol",
+      "kpm": 142.3419,
+      "mods": [
+        "crack_shot",
+        "pistol_pestilence",
+        "kinbound_gunslinger",
+        "galvanized_diffusion",
+        "galvanized_crosshairs",
+        "galvanized_shot",
+        "caustic_fortuity",
+        "magnetic_might"
+      ],
+      "mods_zh": [
+        "神准射手",
+        "瘟疫手枪",
+        "胞绊 神枪手",
+        "镀层 弹头扩散",
+        "镀层 液压准心",
+        "镀层 准确射手",
+        "腐蚀巧合",
+        "磁吸巨力"
+      ],
+      "exilus": "targeting_subsystem",
+      "arcanes": [
+        "secondary_deadhead"
+      ],
+      "arcanes_zh": [
+        "次要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 风雷骤起",
+        "3 · 熟练之握",
+        "4 · 元素平衡"
+      ]
+    },
+    {
+      "zh_name": "月面狂风 Prime",
+      "en_name": "Perigale Prime",
+      "slug": "perigale_prime",
+      "weapon_class": "rifle",
+      "kpm": 105.6327,
+      "mods": [
+        "primed_cryo_rounds",
+        "malignant_force",
+        "focus_fire",
+        "galvanized_chamber",
+        "galvanized_scope",
+        "vile_acceleration",
+        "vital_sense",
+        "caustic_induction"
+      ],
+      "mods_zh": [
+        "低温弹头 Prime",
+        "致命火力",
+        "集中火力",
+        "镀层 分裂膛室",
+        "镀层 氩晶瞄具",
+        "卑劣加速",
+        "弱点感应",
+        "腐蚀感应"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "奏凯",
+      "en_name": "Laetum",
+      "slug": "laetum",
+      "weapon_class": "pistol",
+      "kpm": 105.0353,
+      "mods": [
+        "crack_shot",
+        "pistol_pestilence",
+        "kinbound_gunslinger",
+        "galvanized_diffusion",
+        "galvanized_shot",
+        "lethal_torrent",
+        "caustic_fortuity",
+        "magnetic_might"
+      ],
+      "mods_zh": [
+        "神准射手",
+        "瘟疫手枪",
+        "胞绊 神枪手",
+        "镀层 弹头扩散",
+        "镀层 准确射手",
+        "致命洪流",
+        "腐蚀巧合",
+        "磁吸巨力"
+      ],
+      "exilus": "lethal_momentum",
+      "arcanes": [
+        "secondary_enervate"
+      ],
+      "arcanes_zh": [
+        "次要·失活"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 极速之怒",
+        "3 · 致命重装",
+        "4 · 死亡首级",
+        "5 · 强袭损耗"
+      ]
+    },
+    {
+      "zh_name": "守望者 Prime",
+      "en_name": "Vectis Prime",
+      "slug": "vectis_prime",
+      "weapon_class": "rifle",
+      "kpm": 91.866,
+      "mods": [
+        "primed_cryo_rounds",
+        "malignant_force",
+        "focus_fire",
+        "galvanized_chamber",
+        "galvanized_scope",
+        "vile_acceleration",
+        "vital_sense",
+        "caustic_induction"
+      ],
+      "mods_zh": [
+        "低温弹头 Prime",
+        "致命火力",
+        "集中火力",
+        "镀层 分裂膛室",
+        "镀层 氩晶瞄具",
+        "卑劣加速",
+        "弱点感应",
+        "腐蚀感应"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 导火索",
+        "3 · 急速强化",
+        "4 · 临界平行"
+      ]
+    },
+    {
+      "zh_name": "终幕·横痃重炮",
+      "en_name": "Coda Bubonico",
+      "slug": "coda_bubonico",
+      "weapon_class": "shotgun",
+      "kpm": 91.4011,
+      "mods": [
+        "overkill",
+        "galvanized_hell",
+        "primed_point_blank",
+        "primed_ravage",
+        "galvanized_savvy",
+        "critical_deceleration",
+        "caustic_ruinate",
+        "magnetic_strafe"
+      ],
+      "mods_zh": [
+        "致死剂量",
+        "镀层 地狱弹膛",
+        "抵近射击 Prime",
+        "破灭 Prime",
+        "镀层 通晓霰弹枪",
+        "降速暴击",
+        "腐蚀毁灭",
+        "磁暴洗礼"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_crux"
+      ],
+      "arcanes_zh": [
+        "主要·准星"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "暗杀者 Prime",
+      "en_name": "Sicarus Prime",
+      "slug": "sicarus_prime",
+      "weapon_class": "pistol",
+      "kpm": 90.1354,
+      "mods": [
+        "crack_shot",
+        "pistol_pestilence",
+        "kinbound_gunslinger",
+        "galvanized_diffusion",
+        "galvanized_crosshairs",
+        "galvanized_shot",
+        "caustic_fortuity",
+        "magnetic_might"
+      ],
+      "mods_zh": [
+        "神准射手",
+        "瘟疫手枪",
+        "胞绊 神枪手",
+        "镀层 弹头扩散",
+        "镀层 液压准心",
+        "镀层 准确射手",
+        "腐蚀巧合",
+        "磁吸巨力"
+      ],
+      "exilus": "targeting_subsystem",
+      "arcanes": [
+        "secondary_deadhead"
+      ],
+      "arcanes_zh": [
+        "次要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 帝王棋局",
+        "3 · 急速强化",
+        "4 · 智者慧眼"
+      ]
+    },
+    {
+      "zh_name": "伯斯顿 Prime",
+      "en_name": "Burston Prime",
+      "slug": "burston_prime",
+      "weapon_class": "rifle",
+      "kpm": 76.5526,
+      "mods": [
+        "primed_cryo_rounds",
+        "malignant_force",
+        "primary_acuity",
+        "galvanized_scope",
+        "bladed_rounds",
+        "vital_sense",
+        "caustic_induction",
+        "gilded_truth"
+      ],
+      "mods_zh": [
+        "低温弹头 Prime",
+        "致命火力",
+        "敏锐主武",
+        "镀层 氩晶瞄具",
+        "尖刃弹头",
+        "弱点感应",
+        "腐蚀感应",
+        "镀金真相"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 强制终结",
+        "3 · 扩充齐发",
+        "4 · 绝对勇气"
+      ]
+    },
+    {
+      "zh_name": "棱晶·安格斯壮",
+      "en_name": "Prisma Angstrum",
+      "slug": "prisma_angstrum",
+      "weapon_class": "pistol",
+      "kpm": 69.6245,
+      "mods": [
+        "crack_shot",
+        "pistol_pestilence",
+        "kinbound_gunslinger",
+        "galvanized_diffusion",
+        "galvanized_crosshairs",
+        "galvanized_shot",
+        "caustic_fortuity",
+        "magnetic_might"
+      ],
+      "mods_zh": [
+        "神准射手",
+        "瘟疫手枪",
+        "胞绊 神枪手",
+        "镀层 弹头扩散",
+        "镀层 液压准心",
+        "镀层 准确射手",
+        "腐蚀巧合",
+        "磁吸巨力"
+      ],
+      "exilus": "lethal_momentum",
+      "arcanes": [
+        "cascadia_flare"
+      ],
+      "arcanes_zh": [
+        "瀑流·耀炎"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 骑士圣德",
+        "3 · 急速强化",
+        "4 · 生还占优"
+      ]
+    },
+    {
+      "zh_name": "凤殁",
+      "en_name": "Phenmor",
+      "slug": "phenmor",
+      "weapon_class": "rifle",
+      "kpm": 65.5231,
+      "mods": [
+        "primed_cryo_rounds",
+        "malignant_force",
+        "focus_fire",
+        "galvanized_chamber",
+        "galvanized_aptitude",
+        "vile_acceleration",
+        "caustic_induction",
+        "magnetic_capacity"
+      ],
+      "mods_zh": [
+        "低温弹头 Prime",
+        "致命火力",
+        "集中火力",
+        "镀层 分裂膛室",
+        "镀层 步枪才能",
+        "卑劣加速",
+        "腐蚀感应",
+        "磁性弹容"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 极速之怒",
+        "3 · 报应之舟",
+        "4 · 元素超量",
+        "5 · 压制损耗"
+      ]
+    },
+    {
+      "zh_name": "伯斯顿",
+      "en_name": "Burston",
+      "slug": "burston",
+      "weapon_class": "rifle",
+      "kpm": 65.425,
+      "mods": [
+        "primed_cryo_rounds",
+        "malignant_force",
+        "primary_acuity",
+        "galvanized_scope",
+        "bladed_rounds",
+        "vile_acceleration",
+        "vital_sense",
+        "caustic_induction"
+      ],
+      "mods_zh": [
+        "低温弹头 Prime",
+        "致命火力",
+        "敏锐主武",
+        "镀层 氩晶瞄具",
+        "尖刃弹头",
+        "卑劣加速",
+        "弱点感应",
+        "腐蚀感应"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 强制终结",
+        "3 · 扩充齐发",
+        "4 · 绝对勇气"
+      ]
+    },
+    {
+      "zh_name": "螺钉步枪 Prime",
+      "en_name": "Boltor Prime",
+      "slug": "boltor_prime",
+      "weapon_class": "rifle",
+      "kpm": 63.6869,
+      "mods": [
+        "malignant_force",
+        "rime_rounds",
+        "galvanized_chamber",
+        "galvanized_aptitude",
+        "galvanized_scope",
+        "vital_sense",
+        "caustic_induction",
+        "magnetic_capacity"
+      ],
+      "mods_zh": [
+        "致命火力",
+        "白霜弹头",
+        "镀层 分裂膛室",
+        "镀层 步枪才能",
+        "镀层 氩晶瞄具",
+        "弱点感应",
+        "腐蚀感应",
+        "磁性弹容"
+      ],
+      "exilus": "guided_ordnance",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 猎者密咒",
+        "3 · 急速强化",
+        "4 · 生还占优"
+      ]
+    },
+    {
+      "zh_name": "拉特昂·亡魂",
+      "en_name": "Latron Wraith",
+      "slug": "latron_wraith",
+      "weapon_class": "rifle",
+      "kpm": 61.1815,
+      "mods": [
+        "focus_fire",
+        "galvanized_chamber",
+        "serration",
+        "galvanized_aptitude",
+        "galvanized_scope",
+        "crash_course",
+        "vital_sense",
+        "caustic_induction"
+      ],
+      "mods_zh": [
+        "集中火力",
+        "镀层 分裂膛室",
+        "膛线",
+        "镀层 步枪才能",
+        "镀层 氩晶瞄具",
+        "连续冲击",
+        "弱点感应",
+        "腐蚀感应"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_compression"
+      ],
+      "arcanes_zh": [
+        "主要·压缩"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 百孔千疮",
+        "3 · 善射之手",
+        "4 · 死亡头颅"
+      ]
+    },
+    {
+      "zh_name": "野猪 Prime",
+      "en_name": "Boar Prime",
+      "slug": "boar_prime",
+      "weapon_class": "shotgun",
+      "kpm": 58.7325,
+      "mods": [
+        "primed_chilling_grasp",
+        "overkill",
+        "galvanized_hell",
+        "galvanized_savvy",
+        "repeater_clip",
+        "shotgun_elementalist",
+        "caustic_ruinate",
+        "magnetic_strafe"
+      ],
+      "mods_zh": [
+        "急冻控场 Prime",
+        "致死剂量",
+        "镀层 地狱弹膛",
+        "镀层 通晓霰弹枪",
+        "转轮弹匣",
+        "霰弹枪元素师",
+        "腐蚀毁灭",
+        "磁暴洗礼"
+      ],
+      "exilus": "narrow_barrel",
+      "arcanes": [
+        "primary_crux"
+      ],
+      "arcanes_zh": [
+        "主要·准星"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 具象克星",
+        "3 · 熟练之握",
+        "4 · 临界平行"
+      ]
+    },
+    {
+      "zh_name": "赤毒·寇恩热能枪",
+      "en_name": "Kuva Kohm",
+      "slug": "kuva_kohm",
+      "weapon_class": "shotgun",
+      "kpm": 58.5332,
+      "mods": [
+        "overkill",
+        "frigid_blast",
+        "galvanized_hell",
+        "galvanized_savvy",
+        "shotgun_barrage",
+        "shotgun_elementalist",
+        "caustic_ruinate",
+        "magnetic_strafe"
+      ],
+      "mods_zh": [
+        "致死剂量",
+        "冰冷疾风",
+        "镀层 地狱弹膛",
+        "镀层 通晓霰弹枪",
+        "霰弹弹幕",
+        "霰弹枪元素师",
+        "腐蚀毁灭",
+        "磁暴洗礼"
+      ],
+      "exilus": "narrow_barrel",
+      "arcanes": [
+        "shotgun_chipflip"
+      ],
+      "arcanes_zh": [
+        "霰弹·逆转"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "拉特昂",
+      "en_name": "Latron",
+      "slug": "latron",
+      "weapon_class": "rifle",
+      "kpm": 58.2277,
+      "mods": [
+        "focus_fire",
+        "galvanized_chamber",
+        "heavy_caliber",
+        "galvanized_aptitude",
+        "galvanized_scope",
+        "crash_course",
+        "vital_sense",
+        "caustic_induction"
+      ],
+      "mods_zh": [
+        "集中火力",
+        "镀层 分裂膛室",
+        "重口径",
+        "镀层 步枪才能",
+        "镀层 氩晶瞄具",
+        "连续冲击",
+        "弱点感应",
+        "腐蚀感应"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_compression"
+      ],
+      "arcanes_zh": [
+        "主要·压缩"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 百孔千疮",
+        "3 · 善射之手",
+        "4 · 临界平行"
+      ]
+    },
+    {
+      "zh_name": "拉特昂 Prime",
+      "en_name": "Latron Prime",
+      "slug": "latron_prime",
+      "weapon_class": "rifle",
+      "kpm": 54.7368,
+      "mods": [
+        "focus_fire",
+        "galvanized_chamber",
+        "serration",
+        "galvanized_aptitude",
+        "galvanized_scope",
+        "crash_course",
+        "vital_sense",
+        "caustic_induction"
+      ],
+      "mods_zh": [
+        "集中火力",
+        "镀层 分裂膛室",
+        "膛线",
+        "镀层 步枪才能",
+        "镀层 氩晶瞄具",
+        "连续冲击",
+        "弱点感应",
+        "腐蚀感应"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_compression"
+      ],
+      "arcanes_zh": [
+        "主要·压缩"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 百孔千疮",
+        "3 · 善射之手",
+        "4 · 死亡头颅"
+      ]
+    },
+    {
+      "zh_name": "斯特朗 Prime",
+      "en_name": "Strun Prime",
+      "slug": "strun_prime",
+      "weapon_class": "shotgun",
+      "kpm": 52.7072,
+      "mods": [
+        "primed_chilling_grasp",
+        "overkill",
+        "galvanized_hell",
+        "galvanized_savvy",
+        "critical_deceleration",
+        "shotgun_elementalist",
+        "caustic_ruinate",
+        "magnetic_strafe"
+      ],
+      "mods_zh": [
+        "急冻控场 Prime",
+        "致死剂量",
+        "镀层 地狱弹膛",
+        "镀层 通晓霰弹枪",
+        "降速暴击",
+        "霰弹枪元素师",
+        "腐蚀毁灭",
+        "磁暴洗礼"
+      ],
+      "exilus": "narrow_barrel",
+      "arcanes": [
+        "primary_crux"
+      ],
+      "arcanes_zh": [
+        "主要·准星"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 炽热枪管",
+        "3 · 急速强化",
+        "4 · 元素平衡"
+      ]
+    },
+    {
+      "zh_name": "赤毒·努寇微波枪",
+      "en_name": "Kuva Nukor",
+      "slug": "kuva_nukor",
+      "weapon_class": "pistol",
+      "kpm": 52.4556,
+      "mods": [
+        "crack_shot",
+        "pistol_pestilence",
+        "kinbound_gunslinger",
+        "galvanized_diffusion",
+        "galvanized_shot",
+        "pistol_elementalist",
+        "caustic_fortuity",
+        "magnetic_might"
+      ],
+      "mods_zh": [
+        "神准射手",
+        "瘟疫手枪",
+        "胞绊 神枪手",
+        "镀层 弹头扩散",
+        "镀层 准确射手",
+        "手枪元素师",
+        "腐蚀巧合",
+        "磁吸巨力"
+      ],
+      "exilus": "primed_steady_hands",
+      "arcanes": [
+        "secondary_enervate"
+      ],
+      "arcanes_zh": [
+        "次要·失活"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "布里斯提卡 Prime",
+      "en_name": "Ballistica Prime",
+      "slug": "ballistica_prime",
+      "weapon_class": "pistol",
+      "kpm": 51.092,
+      "mods": [
+        "primed_convulsion",
+        "pistol_pestilence",
+        "primed_heated_charge",
+        "galvanized_diffusion",
+        "primed_target_cracker",
+        "galvanized_crosshairs",
+        "galvanized_shot",
+        "lethal_torrent"
+      ],
+      "mods_zh": [
+        "痉挛 Prime",
+        "瘟疫手枪",
+        "火焰装填 Prime",
+        "镀层 弹头扩散",
+        "弱点专精 Prime",
+        "镀层 液压准心",
+        "镀层 准确射手",
+        "致命洪流"
+      ],
+      "exilus": "eject_magazine",
+      "arcanes": [
+        "cascadia_flare"
+      ],
+      "arcanes_zh": [
+        "瀑流·耀炎"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 碎颅破脑",
+        "3 · 急速强化",
+        "4 · 元素平衡"
+      ]
+    },
+    {
+      "zh_name": "终极·螺钉步枪",
+      "en_name": "Telos Boltor",
+      "slug": "telos_boltor",
+      "weapon_class": "rifle",
+      "kpm": 47.4979,
+      "mods": [
+        "malignant_force",
+        "rime_rounds",
+        "primary_acuity",
+        "galvanized_aptitude",
+        "vile_acceleration",
+        "vital_sense",
+        "caustic_induction",
+        "magnetic_capacity"
+      ],
+      "mods_zh": [
+        "致命火力",
+        "白霜弹头",
+        "敏锐主武",
+        "镀层 步枪才能",
+        "卑劣加速",
+        "弱点感应",
+        "腐蚀感应",
+        "磁性弹容"
+      ],
+      "exilus": "guided_ordnance",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 猎者密咒",
+        "3 · 急速强化",
+        "4 · 元素平衡"
+      ]
+    },
+    {
+      "zh_name": "席芭莉丝 Prime",
+      "en_name": "Sybaris Prime",
+      "slug": "sybaris_prime",
+      "weapon_class": "rifle",
+      "kpm": 47.1694,
+      "mods": [
+        "primed_cryo_rounds",
+        "malignant_force",
+        "focus_fire",
+        "galvanized_chamber",
+        "galvanized_aptitude",
+        "galvanized_scope",
+        "vital_sense",
+        "caustic_induction"
+      ],
+      "mods_zh": [
+        "低温弹头 Prime",
+        "致命火力",
+        "集中火力",
+        "镀层 分裂膛室",
+        "镀层 步枪才能",
+        "镀层 氩晶瞄具",
+        "弱点感应",
+        "腐蚀感应"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 炽热枪管",
+        "3 · 扩充齐发",
+        "4 · 生还占优"
+      ]
+    },
+    {
+      "zh_name": "托里德",
+      "en_name": "Torid",
+      "slug": "torid",
+      "weapon_class": "rifle",
+      "kpm": 45.592,
+      "mods": [
+        "rime_rounds",
+        "galvanized_chamber",
+        "galvanized_aptitude",
+        "galvanized_scope",
+        "vile_acceleration",
+        "vital_sense",
+        "caustic_induction",
+        "magnetic_capacity"
+      ],
+      "mods_zh": [
+        "白霜弹头",
+        "镀层 分裂膛室",
+        "镀层 步枪才能",
+        "镀层 氩晶瞄具",
+        "卑劣加速",
+        "弱点感应",
+        "腐蚀感应",
+        "磁性弹容"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_deadhead"
+      ],
+      "arcanes_zh": [
+        "主要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 终结齐发",
+        "3 · 迅速判决",
+        "4 · 生还占优"
+      ]
+    },
+    {
+      "zh_name": "逐枭",
+      "en_name": "Felarx",
+      "slug": "felarx",
+      "weapon_class": "shotgun",
+      "kpm": 44.4702,
+      "mods": [
+        "overkill",
+        "chilling_reload",
+        "galvanized_hell",
+        "primed_point_blank",
+        "galvanized_savvy",
+        "primed_ammo_stock",
+        "caustic_ruinate",
+        "magnetic_strafe"
+      ],
+      "mods_zh": [
+        "致死剂量",
+        "激冷装填",
+        "镀层 地狱弹膛",
+        "抵近射击 Prime",
+        "镀层 通晓霰弹枪",
+        "霰弹扩充 Prime",
+        "腐蚀毁灭",
+        "磁暴洗礼"
+      ],
+      "exilus": "narrow_barrel",
+      "arcanes": [
+        "primary_crux"
+      ],
+      "arcanes_zh": [
+        "主要·准星"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 调和精准",
+        "3 · 装载动能",
+        "4 · 毁灭之怒",
+        "5 · 毁灭损耗"
+      ]
+    },
+    {
+      "zh_name": "终幕·血肢",
+      "en_name": "Coda Hema",
+      "slug": "coda_hema",
+      "weapon_class": "rifle",
+      "kpm": 44.0595,
+      "mods": [
+        "focus_fire",
+        "galvanized_chamber",
+        "serration",
+        "galvanized_aptitude",
+        "galvanized_scope",
+        "vile_acceleration",
+        "caustic_induction",
+        "necrophagic_vigor"
+      ],
+      "mods_zh": [
+        "集中火力",
+        "镀层 分裂膛室",
+        "膛线",
+        "镀层 步枪才能",
+        "镀层 氩晶瞄具",
+        "卑劣加速",
+        "腐蚀感应",
+        "噬尸活力"
+      ],
+      "exilus": "vigilante_supplies",
+      "arcanes": [
+        "primary_crux"
+      ],
+      "arcanes_zh": [
+        "主要·准星"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "瓦斯托 Prime",
+      "en_name": "Vasto Prime",
+      "slug": "vasto_prime",
+      "weapon_class": "pistol",
+      "kpm": 43.0049,
+      "mods": [
+        "crack_shot",
+        "pistol_pestilence",
+        "galvanized_diffusion",
+        "primed_target_cracker",
+        "galvanized_shot",
+        "lethal_torrent",
+        "caustic_fortuity",
+        "magnetic_might"
+      ],
+      "mods_zh": [
+        "神准射手",
+        "瘟疫手枪",
+        "镀层 弹头扩散",
+        "弱点专精 Prime",
+        "镀层 准确射手",
+        "致命洪流",
+        "腐蚀巧合",
+        "磁吸巨力"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "secondary_deadhead"
+      ],
+      "arcanes_zh": [
+        "次要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 孤枪",
+        "3 · 扩充齐发",
+        "4 · 生还占优"
+      ]
+    },
+    {
+      "zh_name": "丧钟 Prime",
+      "en_name": "Knell Prime",
+      "slug": "knell_prime",
+      "weapon_class": "pistol",
+      "kpm": 41.7886,
+      "mods": [
+        "primed_heated_charge",
+        "crack_shot",
+        "kinbound_gunslinger",
+        "galvanized_diffusion",
+        "primed_target_cracker",
+        "galvanized_crosshairs",
+        "galvanized_shot",
+        "caustic_fortuity"
+      ],
+      "mods_zh": [
+        "火焰装填 Prime",
+        "神准射手",
+        "胞绊 神枪手",
+        "镀层 弹头扩散",
+        "弱点专精 Prime",
+        "镀层 液压准心",
+        "镀层 准确射手",
+        "腐蚀巧合"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "secondary_deadhead"
+      ],
+      "arcanes_zh": [
+        "次要·死首"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "终幕·异化者",
+      "en_name": "Coda Catabolyst",
+      "slug": "coda_catabolyst",
+      "weapon_class": "pistol",
+      "kpm": 39.1406,
+      "mods": [
+        "frostbite",
+        "pistol_pestilence",
+        "primed_heated_charge",
+        "galvanized_diffusion",
+        "galvanized_shot",
+        "lethal_torrent",
+        "pistol_elementalist",
+        "critical_mutation"
+      ],
+      "mods_zh": [
+        "结霜侵蚀",
+        "瘟疫手枪",
+        "火焰装填 Prime",
+        "镀层 弹头扩散",
+        "镀层 准确射手",
+        "致命洪流",
+        "手枪元素师",
+        "关键突变"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "secondary_enervate"
+      ],
+      "arcanes_zh": [
+        "次要·失活"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "苦无",
+      "en_name": "Kunai",
+      "slug": "kunai",
+      "weapon_class": "pistol",
+      "kpm": 31.2098,
+      "mods": [
+        "primed_convulsion",
+        "pistol_pestilence",
+        "galvanized_diffusion",
+        "primed_target_cracker",
+        "galvanized_crosshairs",
+        "galvanized_shot",
+        "lethal_torrent",
+        "magnetic_might"
+      ],
+      "mods_zh": [
+        "痉挛 Prime",
+        "瘟疫手枪",
+        "镀层 弹头扩散",
+        "弱点专精 Prime",
+        "镀层 液压准心",
+        "镀层 准确射手",
+        "致命洪流",
+        "磁吸巨力"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "secondary_deadhead"
+      ],
+      "arcanes_zh": [
+        "次要·死首"
+      ],
+      "evos_zh": [
+        "1 · 灵化形态",
+        "2 · 迅速结果",
+        "3 · 急速强化",
+        "4 · 生还占优"
+      ]
+    },
+    {
+      "zh_name": "惩戒者",
+      "en_name": "Mausolon",
+      "slug": "mausolon",
+      "weapon_class": "archgun",
+      "kpm": 25.81,
+      "mods": [
+        "contamination_casing",
+        "hypothermic_shell",
+        "primed_combustion_rounds",
+        "primed_dual_rounds",
+        "automatic_trigger",
+        "critical_focus",
+        "hollowed_bullets",
+        "magnetized_cycle"
+      ],
+      "mods_zh": [
+        "毒染套管",
+        "低温外壳",
+        "燃烧弹头 Prime",
+        "双重弹头 Prime",
+        "自动扳机",
+        "关键焦点",
+        "中空子弹",
+        "磁场循环"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "primary_crux",
+        "cascadia_flare"
+      ],
+      "arcanes_zh": [
+        "主要·准星",
+        "瀑流·耀炎"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "翠雀 Prime",
+      "en_name": "Larkspur Prime",
+      "slug": "larkspur_prime",
+      "weapon_class": "archgun",
+      "kpm": 25.3751,
+      "mods": [
+        "contamination_casing",
+        "hypothermic_shell",
+        "primed_combustion_rounds",
+        "primed_dual_rounds",
+        "primed_rubedo_lined_barrel",
+        "sensate_barrel",
+        "caustic_barillet",
+        "magnetized_cycle"
+      ],
+      "mods_zh": [
+        "毒染套管",
+        "低温外壳",
+        "燃烧弹头 Prime",
+        "双重弹头 Prime",
+        "红晶枪管 Prime",
+        "感知枪管",
+        "腐蚀性弹鼓",
+        "磁场循环"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "primary_crux",
+        "secondary_fortifier"
+      ],
+      "arcanes_zh": [
+        "主要·准星",
+        "次要·筑垒"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "终幕·灼蚀变体镰",
+      "en_name": "Coda Caustacyst",
+      "slug": "coda_caustacyst",
+      "weapon_class": "melee",
+      "kpm": 20.9119,
+      "mods": [
+        "volcanic_edge",
+        "sacrificial_steel",
+        "condition_overload",
+        "primed_reach",
+        "amalgam_organ_shatter",
+        "melee_elementalist",
+        "corrupt_charge",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "爆裂刀刃",
+        "牺牲 斩铁",
+        "异况超量",
+        "剑风 Prime",
+        "并合 肢解",
+        "近战元素师",
+        "邪恶蓄力",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "翁 Prime",
+      "en_name": "Okina Prime",
+      "slug": "okina_prime",
+      "weapon_class": "melee",
+      "kpm": 17.9827,
+      "mods": [
+        "primed_fever_strike",
+        "vicious_frost",
+        "condition_overload",
+        "blood_rush",
+        "galvanized_steel",
+        "berserker_fury",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "蚀骨寒霜",
+        "异况超量",
+        "急进猛突",
+        "镀层 斩铁",
+        "嗜血 狂暴",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "终幕·蚂蟥",
+      "en_name": "Coda Hirudo",
+      "slug": "coda_hirudo",
+      "weapon_class": "melee",
+      "kpm": 17.386,
+      "mods": [
+        "condition_overload",
+        "blood_rush",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "berserker_fury",
+        "quickening",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "异况超量",
+        "急进猛突",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "嗜血 狂暴",
+        "加速",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "disciplines_merit",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "双雄",
+      "en_name": "Praedos",
+      "slug": "praedos",
+      "weapon_class": "melee",
+      "kpm": 16.6519,
+      "mods": [
+        "primed_fever_strike",
+        "vicious_frost",
+        "condition_overload",
+        "blood_rush",
+        "galvanized_steel",
+        "berserker_fury",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "蚀骨寒霜",
+        "异况超量",
+        "急进猛突",
+        "镀层 斩铁",
+        "嗜血 狂暴",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "陶瓷匕首",
+      "en_name": "Ceramic Dagger",
+      "slug": "ceramic_dagger",
+      "weapon_class": "melee",
+      "kpm": 15.7996,
+      "mods": [
+        "primed_fever_strike",
+        "vicious_frost",
+        "condition_overload",
+        "primed_fury",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "蚀骨寒霜",
+        "异况超量",
+        "狂暴 Prime",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "威震武扇 Prime",
+      "en_name": "Quassus Prime",
+      "slug": "quassus_prime",
+      "weapon_class": "melee",
+      "kpm": 15.501,
+      "mods": [
+        "voltaic_strike",
+        "condition_overload",
+        "blood_rush",
+        "galvanized_steel",
+        "berserker_fury",
+        "organ_shatter",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "伏打电能",
+        "异况超量",
+        "急进猛突",
+        "镀层 斩铁",
+        "嗜血 狂暴",
+        "肢解",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "disciplines_merit",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "影生",
+      "en_name": "Skiajati",
+      "slug": "skiajati",
+      "weapon_class": "melee",
+      "kpm": 14.8782,
+      "mods": [
+        "primed_fever_strike",
+        "vicious_frost",
+        "volcanic_edge",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "galvanized_steel",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "蚀骨寒霜",
+        "爆裂刀刃",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "镀层 斩铁",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_duplicate"
+      ],
+      "arcanes_zh": [
+        "近战·刃影"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "赤毒·葛拉特勒",
+      "en_name": "Kuva Grattler",
+      "slug": "kuva_grattler",
+      "weapon_class": "archgun",
+      "kpm": 14.3207,
+      "mods": [
+        "contamination_casing",
+        "hypothermic_shell",
+        "primed_combustion_rounds",
+        "primed_dual_rounds",
+        "automatic_trigger",
+        "resolute_focus",
+        "sensate_barrel",
+        "caustic_barillet"
+      ],
+      "mods_zh": [
+        "毒染套管",
+        "低温外壳",
+        "燃烧弹头 Prime",
+        "双重弹头 Prime",
+        "自动扳机",
+        "坚决专注",
+        "感知枪管",
+        "腐蚀性弹鼓"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "primary_crux",
+        "cascadia_flare"
+      ],
+      "arcanes_zh": [
+        "主要·准星",
+        "瀑流·耀炎"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "业珀",
+      "en_name": "Syam",
+      "slug": "syam",
+      "weapon_class": "melee",
+      "kpm": 14.1383,
+      "mods": [
+        "molten_impact",
+        "condition_overload",
+        "primed_pressure_point",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "berserker_fury",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "熔岩冲击",
+        "异况超量",
+        "压迫点 Prime",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "嗜血 狂暴",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "disciplines_merit",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "终幕·噬轮",
+      "en_name": "Coda Motovore",
+      "slug": "coda_motovore",
+      "weapon_class": "melee",
+      "kpm": 13.437,
+      "mods": [
+        "sacrificial_steel",
+        "primed_pressure_point",
+        "primed_heavy_trauma",
+        "collision_force",
+        "berserker_fury",
+        "gladiator_vice",
+        "organ_shatter",
+        "shattering_impact"
+      ],
+      "mods_zh": [
+        "牺牲 斩铁",
+        "压迫点 Prime",
+        "重创 Prime",
+        "冲击巨力",
+        "嗜血 狂暴",
+        "角斗士 钳制",
+        "肢解",
+        "碎裂冲击"
+      ],
+      "exilus": "disciplines_merit",
+      "arcanes": [
+        "melee_duplicate"
+      ],
+      "arcanes_zh": [
+        "近战·刃影"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "终幕·米尔",
+      "en_name": "Coda Mire",
+      "slug": "coda_mire",
+      "weapon_class": "melee",
+      "kpm": 13.3892,
+      "mods": [
+        "primed_fever_strike",
+        "condition_overload",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "berserker_fury",
+        "gladiator_vice",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "异况超量",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "嗜血 狂暴",
+        "角斗士 钳制",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "masters_edge",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "空刃 Prime",
+      "en_name": "Skana Prime",
+      "slug": "skana_prime",
+      "weapon_class": "melee",
+      "kpm": 13.0635,
+      "mods": [
+        "volcanic_edge",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "galvanized_steel",
+        "melee_elementalist",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "爆裂刀刃",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "镀层 斩铁",
+        "近战元素师",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "disciplines_merit",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "憎恨",
+      "en_name": "Hate",
+      "slug": "hate",
+      "weapon_class": "melee",
+      "kpm": 11.9614,
+      "mods": [
+        "molten_impact",
+        "primed_pressure_point",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "fury",
+        "gladiator_vice",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "熔岩冲击",
+        "压迫点 Prime",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "狂暴",
+        "角斗士 钳制",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_duplicate"
+      ],
+      "arcanes_zh": [
+        "近战·刃影"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "脉纹 Prime",
+      "en_name": "Venato Prime",
+      "slug": "venato_prime",
+      "weapon_class": "melee",
+      "kpm": 11.8669,
+      "mods": [
+        "primed_fever_strike",
+        "vicious_frost",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "galvanized_steel",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "蚀骨寒霜",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "镀层 斩铁",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "圣洁·执法者",
+      "en_name": "Sancti Magistar",
+      "slug": "sancti_magistar",
+      "weapon_class": "melee",
+      "kpm": 11.5851,
+      "mods": [
+        "molten_impact",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "熔岩冲击",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "棱晶·空刃",
+      "en_name": "Prisma Skana",
+      "slug": "prisma_skana",
+      "weapon_class": "melee",
+      "kpm": 11.4453,
+      "mods": [
+        "molten_impact",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "galvanized_elementalist",
+        "organ_shatter",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "熔岩冲击",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "镀层 元素师",
+        "肢解",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "disciplines_merit",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "侍刃 Prime",
+      "en_name": "Nikana Prime",
+      "slug": "nikana_prime",
+      "weapon_class": "melee",
+      "kpm": 11.318,
+      "mods": [
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "primed_reach",
+        "galvanized_steel",
+        "gladiator_might",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "剑风 Prime",
+        "镀层 斩铁",
+        "角斗士 威猛",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "赤毒·尸鬼电锯",
+      "en_name": "Kuva Ghoulsaw",
+      "slug": "kuva_ghoulsaw",
+      "weapon_class": "melee",
+      "kpm": 11.0949,
+      "mods": [
+        "primed_fever_strike",
+        "condition_overload",
+        "blood_rush",
+        "galvanized_steel",
+        "berserker_fury",
+        "quickening",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "异况超量",
+        "急进猛突",
+        "镀层 斩铁",
+        "嗜血 狂暴",
+        "加速",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "masters_edge",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "大力士",
+      "en_name": "Thalys",
+      "slug": "thalys",
+      "weapon_class": "melee",
+      "kpm": 11.0088,
+      "mods": [
+        "focus_energy",
+        "vicious_frost",
+        "condition_overload",
+        "galvanized_steel",
+        "amalgam_organ_shatter",
+        "melee_elementalist",
+        "corrupt_charge",
+        "reflex_coil"
+      ],
+      "mods_zh": [
+        "聚焦能量",
+        "蚀骨寒霜",
+        "异况超量",
+        "镀层 斩铁",
+        "并合 肢解",
+        "近战元素师",
+        "邪恶蓄力",
+        "增幅线圈"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_scourge"
+      ],
+      "arcanes_zh": [
+        "近战·灾祸"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "宝拉 (匕首)",
+      "en_name": "Balla",
+      "slug": "balla",
+      "weapon_class": "melee",
+      "kpm": 10.6118,
+      "mods": [
+        "molten_impact",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "熔岩冲击",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "exodia_triumph",
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "神威·凯旋",
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "赤阳 & 幽月",
+      "en_name": "Sun & Moon",
+      "slug": "sun_and_moon",
+      "weapon_class": "melee",
+      "kpm": 9.8878,
+      "mods": [
+        "primed_fever_strike",
+        "vicious_frost",
+        "volcanic_edge",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "organ_shatter",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "蚀骨寒霜",
+        "爆裂刀刃",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "肢解",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_duplicate"
+      ],
+      "arcanes_zh": [
+        "近战·刃影"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "赤毒·怒雷",
+      "en_name": "Kuva Ayanga",
+      "slug": "kuva_ayanga",
+      "weapon_class": "archgun",
+      "kpm": 9.4109,
+      "mods": [
+        "contamination_casing",
+        "hypothermic_shell",
+        "primed_combustion_rounds",
+        "primed_dual_rounds",
+        "primed_rubedo_lined_barrel",
+        "critical_focus",
+        "caustic_barillet",
+        "hollowed_bullets"
+      ],
+      "mods_zh": [
+        "毒染套管",
+        "低温外壳",
+        "燃烧弹头 Prime",
+        "双重弹头 Prime",
+        "红晶枪管 Prime",
+        "关键焦点",
+        "腐蚀性弹鼓",
+        "中空子弹"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "primary_crux",
+        "secondary_enervate"
+      ],
+      "arcanes_zh": [
+        "主要·准星",
+        "次要·失活"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "收割者 Prime",
+      "en_name": "Reaper Prime",
+      "slug": "reaper_prime",
+      "weapon_class": "melee",
+      "kpm": 9.1428,
+      "mods": [
+        "primed_fever_strike",
+        "sacrificial_pressure",
+        "sacrificial_steel",
+        "primed_reach",
+        "galvanized_elementalist",
+        "amalgam_organ_shatter",
+        "killing_blow",
+        "corrupt_charge"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "牺牲 压迫点",
+        "牺牲 斩铁",
+        "剑风 Prime",
+        "镀层 元素师",
+        "并合 肢解",
+        "一击必杀",
+        "邪恶蓄力"
+      ],
+      "exilus": "guardian_derision",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "恶脓双斧",
+      "en_name": "Dual Ichor",
+      "slug": "dual_ichor",
+      "weapon_class": "melee",
+      "kpm": 8.1914,
+      "mods": [
+        "primed_fever_strike",
+        "vicious_frost",
+        "condition_overload",
+        "blood_rush",
+        "primed_pressure_point",
+        "galvanized_steel",
+        "berserker_fury",
+        "gladiator_vice"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "蚀骨寒霜",
+        "异况超量",
+        "急进猛突",
+        "压迫点 Prime",
+        "镀层 斩铁",
+        "嗜血 狂暴",
+        "角斗士 钳制"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "瘟疫·克里帕丝 (细剑)",
+      "en_name": "Plague Kripath",
+      "slug": "plague_kripath",
+      "weapon_class": "melee",
+      "kpm": 7.4041,
+      "mods": [
+        "volcanic_edge",
+        "condition_overload",
+        "primed_fury",
+        "gladiator_might",
+        "gladiator_vice",
+        "quickening",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "爆裂刀刃",
+        "异况超量",
+        "狂暴 Prime",
+        "角斗士 威猛",
+        "角斗士 钳制",
+        "加速",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "exodia_triumph",
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "神威·凯旋",
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "战刃 Prime",
+      "en_name": "Glaive Prime",
+      "slug": "glaive_prime",
+      "weapon_class": "melee",
+      "kpm": 7.4032,
+      "mods": [
+        "sacrificial_pressure",
+        "sacrificial_steel",
+        "galvanized_reflex",
+        "amalgam_organ_shatter",
+        "killing_blow",
+        "gladiator_might",
+        "melee_elementalist",
+        "power_throw"
+      ],
+      "mods_zh": [
+        "牺牲 压迫点",
+        "牺牲 斩铁",
+        "镀层 增幅线圈",
+        "并合 肢解",
+        "一击必杀",
+        "角斗士 威猛",
+        "近战元素师",
+        "奋力一掷"
+      ],
+      "exilus": "opportunitys_reach",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "执法者",
+      "en_name": "Magistar",
+      "slug": "magistar",
+      "weapon_class": "melee",
+      "kpm": 6.8517,
+      "mods": [
+        "molten_impact",
+        "blood_rush",
+        "primed_fury",
+        "primed_pressure_point",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "熔岩冲击",
+        "急进猛突",
+        "狂暴 Prime",
+        "压迫点 Prime",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "disciplines_merit",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "闪劫 Prime",
+      "en_name": "Corufell Prime",
+      "slug": "corufell_prime",
+      "weapon_class": "melee",
+      "kpm": 5.8364,
+      "mods": [
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "primed_pressure_point",
+        "galvanized_steel",
+        "gladiator_vice",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "压迫点 Prime",
+        "镀层 斩铁",
+        "角斗士 钳制",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "信条·莉薇娅",
+      "en_name": "Tenet Livia",
+      "slug": "tenet_livia",
+      "weapon_class": "melee",
+      "kpm": 5.2816,
+      "mods": [
+        "primed_fever_strike",
+        "vicious_frost",
+        "volcanic_edge",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "organ_shatter",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "蚀骨寒霜",
+        "爆裂刀刃",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "肢解",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_duplicate"
+      ],
+      "arcanes_zh": [
+        "近战·刃影"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "信条·枢密",
+      "en_name": "Tenet Exec",
+      "slug": "tenet_exec",
+      "weapon_class": "melee",
+      "kpm": 4.046,
+      "mods": [
+        "lasting_sting",
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "galvanized_steel",
+        "primed_heavy_trauma",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "未完之刺",
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "镀层 斩铁",
+        "重创 Prime",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "诡计之刃",
+      "en_name": "Stropha",
+      "slug": "stropha",
+      "weapon_class": "melee",
+      "kpm": 3.3881,
+      "mods": [
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "gladiator_vice",
+        "quickening",
+        "strain_infection",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "角斗士 钳制",
+        "加速",
+        "菌株 感染",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "天薙刀",
+      "en_name": "Amanata",
+      "slug": "amanata",
+      "weapon_class": "melee",
+      "kpm": 2.6682,
+      "mods": [
+        "volcanic_edge",
+        "condition_overload",
+        "galvanized_steel",
+        "amanata_pressure",
+        "boreals_contempt",
+        "melee_elementalist",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "爆裂刀刃",
+        "异况超量",
+        "镀层 斩铁",
+        "天薙刀 压迫点",
+        "诡文枭主之鄙",
+        "近战元素师",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "melee_scourge"
+      ],
+      "arcanes_zh": [
+        "近战·灾祸"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "三宝聚",
+      "en_name": "Sampotes",
+      "slug": "sampotes",
+      "weapon_class": "melee",
+      "kpm": 1.9862,
+      "mods": [
+        "primed_fever_strike",
+        "sacrificial_pressure",
+        "sacrificial_steel",
+        "blood_rush",
+        "galvanized_reflex",
+        "organ_shatter",
+        "seismic_wave",
+        "corrupt_charge"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "牺牲 压迫点",
+        "牺牲 斩铁",
+        "急进猛突",
+        "镀层 增幅线圈",
+        "肢解",
+        "震波",
+        "邪恶蓄力"
+      ],
+      "exilus": "dispatch_overdrive",
+      "arcanes": [
+        "melee_afflictions"
+      ],
+      "arcanes_zh": [
+        "近战·苦痛"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "关刀 Prime",
+      "en_name": "Guandao Prime",
+      "slug": "guandao_prime",
+      "weapon_class": "melee",
+      "kpm": 1.6494,
+      "mods": [
+        "condition_overload",
+        "blood_rush",
+        "primed_fury",
+        "primed_reach",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "异况超量",
+        "急进猛突",
+        "狂暴 Prime",
+        "剑风 Prime",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": "dreamers_wrath",
+      "arcanes": [
+        "melee_exposure"
+      ],
+      "arcanes_zh": [
+        "近战·暴露"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "冰凇 Prime",
+      "en_name": "Verglas Prime",
+      "slug": "verglas_prime",
+      "weapon_class": "rifle",
+      "kpm": 1.3853,
+      "mods": [
+        "high_voltage",
+        "rime_rounds",
+        "hellfire",
+        "thermite_rounds",
+        "heavy_caliber",
+        "split_chamber",
+        "rifle_elementalist",
+        "vigilante_armaments"
+      ],
+      "mods_zh": [
+        "高压电流",
+        "白霜弹头",
+        "地狱火",
+        "铝热焊弹",
+        "重口径",
+        "分裂膛室",
+        "步枪元素师",
+        "私法 军备"
+      ],
+      "exilus": null,
+      "arcanes": [],
+      "arcanes_zh": [],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "技巧之剑 Prime",
+      "en_name": "Destreza Prime",
+      "slug": "destreza_prime",
+      "weapon_class": "melee",
+      "kpm": 0.5914,
+      "mods": [
+        "primed_fever_strike",
+        "blood_rush",
+        "primed_pressure_point",
+        "galvanized_elementalist",
+        "galvanized_reflex",
+        "galvanized_steel",
+        "amalgam_organ_shatter",
+        "weeping_wounds"
+      ],
+      "mods_zh": [
+        "热病打击 Prime",
+        "急进猛突",
+        "压迫点 Prime",
+        "镀层 元素师",
+        "镀层 增幅线圈",
+        "镀层 斩铁",
+        "并合 肢解",
+        "创口溃烂"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "melee_doughty"
+      ],
+      "arcanes_zh": [
+        "近战·无畏"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "瘟疫·克里帕丝 (长柄武器)",
+      "en_name": "Plague Kripath",
+      "slug": "plague_kripath",
+      "weapon_class": "melee",
+      "kpm": 0.3329,
+      "mods": [
+        "condition_overload",
+        "primed_fury",
+        "primed_reach",
+        "galvanized_elementalist",
+        "galvanized_steel",
+        "spring_loaded_blade",
+        "weeping_wounds",
+        "magnetic_rush"
+      ],
+      "mods_zh": [
+        "异况超量",
+        "狂暴 Prime",
+        "剑风 Prime",
+        "镀层 元素师",
+        "镀层 斩铁",
+        "簧压刀刃",
+        "创口溃烂",
+        "励磁加速"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "exodia_triumph",
+        "melee_influence"
+      ],
+      "arcanes_zh": [
+        "神威·凯旋",
+        "近战·侵染"
+      ],
+      "evos_zh": []
+    },
+    {
+      "zh_name": "欧玛",
+      "en_name": "Ohma",
+      "slug": "ohma",
+      "weapon_class": "melee",
+      "kpm": 0.3048,
+      "mods": [
+        "vicious_frost",
+        "virulent_scourge",
+        "shocking_touch",
+        "gladiator_vice",
+        "melee_elementalist",
+        "pressure_point",
+        "weeping_wounds",
+        "reach"
+      ],
+      "mods_zh": [
+        "蚀骨寒霜",
+        "剧毒灾害",
+        "电击触点",
+        "角斗士 钳制",
+        "近战元素师",
+        "压迫点",
+        "创口溃烂",
+        "剑风"
+      ],
+      "exilus": null,
+      "arcanes": [
+        "melee_influence"
+      ],
+      "arcanes_zh": [
+        "近战·侵染"
+      ],
+      "evos_zh": []
+    }
+  ]
+}

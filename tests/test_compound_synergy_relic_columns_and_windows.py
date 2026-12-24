@@ -154,6 +154,33 @@ class TestCompoundSynergyRelicAndWindows(unittest.TestCase):
         self.assertEqual(kompressa.matched_zh, "卡帕压力枪 Prime 枪机")
         self.assertEqual(kompressa.ducats, 45)
 
+    def test_relic_glued_wrapped_prime_without_part_suffix(self) -> None:
+        """Adjacent cards glued right after 'Prime' (part wrapped to line 2) must split cleanly into 4 slots."""
+        boxes = [
+            OCRBox(text="Yareli Prime 机体 蓝", confidence=0.93, bbox=[[44, 490], [560, 490], [560, 549], [44, 549]]),
+            OCRBox(
+                text="海波斯库拉对剑 PrimeHydroidPrime头部神",
+                confidence=0.98,
+                bbox=[[1229, 489], [2406, 490], [2406, 554], [1229, 553]],
+            ),
+            OCRBox(text="收割者 Prime 握柄", confidence=0.96, bbox=[[676, 545], [1141, 545], [1141, 600], [676, 600]]),
+            OCRBox(text="蓝图", confidence=0.99, bbox=[[1458, 547], [1570, 547], [1570, 601], [1458, 601]]),
+            OCRBox(text="经光元蓝图", confidence=0.99, bbox=[[1973, 548], [2268, 548], [2268, 601], [1973, 601]]),
+        ]
+        matches = PRIME_PRICE_STORE.match_ocr_boxes(boxes, image_width=2422)
+        self.assertEqual(len(matches), 4)
+        self.assertEqual(
+            [m.matched_zh for m in matches],
+            [
+                "Yareli Prime 机体 蓝图",
+                "收割者 Prime 握柄",
+                "海波斯库拉对剑 Prime 蓝图",
+                "Hydroid Prime 头部神经光元 蓝图",
+            ],
+        )
+        self.assertTrue(all(m.is_matched for m in matches))
+        self.assertEqual(matches[3].ducats, 45)
+
     def test_reroll_s_grade_synergy_popup_triggers_and_hides_correctly(self) -> None:
         """3+1- or 2+1- with >=1 S-grade positive triggers independent synergy popup; otherwise hides."""
         left_r = self.parser.parse([

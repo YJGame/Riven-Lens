@@ -1,40 +1,119 @@
 {
   "schema_version": 1,
   "game_patch": "38.5",
-  "updated_at": "2026-12-20T00:00:00+00:00",
+  "updated_at": "2026-12-23T20:15:00+00:00",
   "source": "builtin_default",
   "substitutes": {
-    "galvanized_chamber": ["split_chamber", "vigilante_armaments"],
-    "galvanized_aptitude": ["serration", "rifle_aptitude"],
-    "galvanized_scope": ["point_strike"],
-    "critical_delay": ["point_strike"],
-    "primed_cryo_rounds": ["cryo_rounds", "rime_rounds"],
-    "primed_shred": ["shred", "speed_trigger"],
-    "amalgam_serration": ["serration"],
-    "galvanized_hell": ["hells_chamber", "vigilante_armaments"],
-    "galvanized_savvy": ["point_blank", "shotgun_savvy"],
-    "critical_deceleration": ["blunderbuss"],
-    "primed_point_blank": ["point_blank"],
-    "primed_ravage": ["ravage"],
-    "primed_chilling_grasp": ["chilling_grasp", "frigid_blast"],
-    "primed_charged_shell": ["charged_shell", "shell_shock"],
-    "galvanized_diffusion": ["barrel_diffusion", "lethal_torrent"],
-    "galvanized_shot": ["hornet_strike", "sure_shot"],
-    "creeping_bullseye": ["pistol_gambit"],
-    "primed_pistol_gambit": ["pistol_gambit"],
-    "primed_target_cracker": ["target_cracker"],
-    "primed_heated_charge": ["heated_charge", "scorch"],
-    "primed_convulsion": ["convulsion", "jolt"],
-    "condition_overload": ["pressure_point"],
-    "primed_pressure_point": ["pressure_point"],
-    "blood_rush": ["true_steel", "sacrificial_steel"],
-    "galvanized_steel": ["true_steel", "organ_shatter"],
-    "weeping_wounds": ["melee_prowess"],
-    "primed_fury": ["fury", "quickening"],
-    "berserker_fury": ["quickening", "fury"],
-    "primed_reach": ["reach"],
-    "primed_fever_strike": ["fever_strike", "virulent_scourge"],
-    "amalgam_organ_shatter": ["organ_shatter"]
+    "galvanized_chamber": [
+      "split_chamber",
+      "vigilante_armaments"
+    ],
+    "galvanized_aptitude": [
+      "serration",
+      "rifle_aptitude"
+    ],
+    "galvanized_scope": [
+      "point_strike"
+    ],
+    "critical_delay": [
+      "point_strike"
+    ],
+    "primed_cryo_rounds": [
+      "cryo_rounds",
+      "rime_rounds"
+    ],
+    "primed_shred": [
+      "shred",
+      "speed_trigger"
+    ],
+    "amalgam_serration": [
+      "serration"
+    ],
+    "galvanized_hell": [
+      "hells_chamber",
+      "vigilante_armaments"
+    ],
+    "galvanized_savvy": [
+      "point_blank",
+      "shotgun_savvy"
+    ],
+    "critical_deceleration": [
+      "blunderbuss"
+    ],
+    "primed_point_blank": [
+      "point_blank"
+    ],
+    "primed_ravage": [
+      "ravage"
+    ],
+    "primed_chilling_grasp": [
+      "chilling_grasp",
+      "frigid_blast"
+    ],
+    "primed_charged_shell": [
+      "charged_shell",
+      "shell_shock"
+    ],
+    "galvanized_diffusion": [
+      "barrel_diffusion",
+      "lethal_torrent"
+    ],
+    "galvanized_shot": [
+      "hornet_strike",
+      "sure_shot"
+    ],
+    "creeping_bullseye": [
+      "pistol_gambit"
+    ],
+    "primed_pistol_gambit": [
+      "pistol_gambit"
+    ],
+    "primed_target_cracker": [
+      "target_cracker"
+    ],
+    "primed_heated_charge": [
+      "heated_charge",
+      "scorch"
+    ],
+    "primed_convulsion": [
+      "convulsion",
+      "jolt"
+    ],
+    "condition_overload": [
+      "pressure_point"
+    ],
+    "primed_pressure_point": [
+      "pressure_point"
+    ],
+    "blood_rush": [
+      "true_steel",
+      "sacrificial_steel"
+    ],
+    "galvanized_steel": [
+      "true_steel",
+      "organ_shatter"
+    ],
+    "weeping_wounds": [
+      "melee_prowess"
+    ],
+    "primed_fury": [
+      "fury",
+      "quickening"
+    ],
+    "berserker_fury": [
+      "quickening",
+      "fury"
+    ],
+    "primed_reach": [
+      "reach"
+    ],
+    "primed_fever_strike": [
+      "fever_strike",
+      "virulent_scourge"
+    ],
+    "amalgam_organ_shatter": [
+      "organ_shatter"
+    ]
   },
   "weapons": {
     "Ignis Wraith": {
@@ -44,7 +123,16 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["serration", "split_chamber", "point_strike", "vital_sense", "malignant_force", "rime_rounds", "hellfire", "speed_trigger"],
+          "mods": [
+            "serration",
+            "split_chamber",
+            "point_strike",
+            "vital_sense",
+            "malignant_force",
+            "rime_rounds",
+            "hellfire",
+            "speed_trigger"
+          ],
           "arcane": null,
           "riven_replace_slot": "speed_trigger",
           "notes_zh": "0-1 Forma 开荒清图配置，病毒+火焰覆盖常规星图与低阶钢铁。",
@@ -52,7 +140,16 @@
         },
         "sp_ready": {
           "forma_range": "1-3",
-          "mods": ["galvanized_chamber", "galvanized_aptitude", "critical_delay", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "vile_acceleration"],
+          "mods": [
+            "galvanized_chamber",
+            "galvanized_aptitude",
+            "critical_delay",
+            "vital_sense",
+            "hunter_munitions",
+            "malignant_force",
+            "rime_rounds",
+            "vile_acceleration"
+          ],
           "arcane": "primary_merciless",
           "riven_replace_slot": "vile_acceleration",
           "notes_zh": "1-3 Forma 正常钢铁之路基准；主要·无情可用 0-3 级过渡，有紫卡时优先替换卑劣加速。",
@@ -67,7 +164,16 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["serration", "split_chamber", "point_strike", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "speed_trigger"],
+          "mods": [
+            "serration",
+            "split_chamber",
+            "point_strike",
+            "vital_sense",
+            "hunter_munitions",
+            "malignant_force",
+            "rime_rounds",
+            "speed_trigger"
+          ],
           "arcane": null,
           "riven_replace_slot": "serration",
           "notes_zh": "主线赠送 0-1 Forma 暴击切割流，自带极性即可轻松通关常规星图。",
@@ -75,7 +181,16 @@
         },
         "sp_ready": {
           "forma_range": "1-3",
-          "mods": ["galvanized_chamber", "galvanized_aptitude", "critical_delay", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "vile_acceleration"],
+          "mods": [
+            "galvanized_chamber",
+            "galvanized_aptitude",
+            "critical_delay",
+            "vital_sense",
+            "hunter_munitions",
+            "malignant_force",
+            "rime_rounds",
+            "vile_acceleration"
+          ],
           "arcane": "primary_merciless",
           "riven_replace_slot": "vile_acceleration",
           "notes_zh": "正常钢铁之路低成本 1-3 Forma 完美蓄力暴击切割配置。",
@@ -90,19 +205,39 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["serration", "split_chamber", "point_strike", "vital_sense", "malignant_force", "rime_rounds", "hellfire", "speed_trigger"],
+          "mods": [
+            "serration",
+            "split_chamber",
+            "point_strike",
+            "vital_sense",
+            "malignant_force",
+            "rime_rounds",
+            "hellfire",
+            "speed_trigger"
+          ],
           "arcane": null,
           "riven_replace_slot": "serration",
           "notes_zh": "开荒过渡链式射线配置，0-1 Forma 即可成型。",
           "notes_en": "0-1 Forma starter beam build."
         },
         "sp_ready": {
-          "forma_range": "1-3",
-          "mods": ["galvanized_chamber", "critical_delay", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "hellfire", "vile_acceleration"],
-          "arcane": "primary_merciless",
-          "riven_replace_slot": "hellfire",
-          "notes_zh": "正常钢铁之路 1-3 Forma 病毒火/切配置；有紫卡时优先替换地狱火或卑劣加速。",
-          "notes_en": "1-3 Forma normal SP Viral+Heat/Slash baseline."
+          "forma_range": "2-4",
+          "mods": [
+            "rime_rounds",
+            "galvanized_chamber",
+            "galvanized_aptitude",
+            "galvanized_scope",
+            "vile_acceleration",
+            "vital_sense",
+            "caustic_induction",
+            "magnetic_capacity"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "magnetic_capacity",
+          "wfsim_kpm": 45.592,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（45.6 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (45.6 KPM); auto-evaluates best Riven slot."
         }
       }
     },
@@ -113,7 +248,16 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["serration", "split_chamber", "point_strike", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "hellfire"],
+          "mods": [
+            "serration",
+            "split_chamber",
+            "point_strike",
+            "vital_sense",
+            "hunter_munitions",
+            "malignant_force",
+            "rime_rounds",
+            "hellfire"
+          ],
           "arcane": null,
           "riven_replace_slot": "hellfire",
           "notes_zh": "高射速步枪开荒配置，无需叠多余射速卡。",
@@ -121,7 +265,16 @@
         },
         "sp_ready": {
           "forma_range": "1-3",
-          "mods": ["galvanized_chamber", "galvanized_aptitude", "critical_delay", "vital_sense", "hunter_munitions", "malignant_force", "rime_rounds", "hellfire"],
+          "mods": [
+            "galvanized_chamber",
+            "galvanized_aptitude",
+            "critical_delay",
+            "vital_sense",
+            "hunter_munitions",
+            "malignant_force",
+            "rime_rounds",
+            "hellfire"
+          ],
           "arcane": "primary_merciless",
           "riven_replace_slot": "hellfire",
           "notes_zh": "正常钢铁之路高射速暴击切割基准，避开射速稀释。",
@@ -136,7 +289,16 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["point_blank", "hells_chamber", "blunderbuss", "ravage", "toxic_barrage", "frigid_blast", "scattering_inferno", "shotgun_barrage"],
+          "mods": [
+            "point_blank",
+            "hells_chamber",
+            "blunderbuss",
+            "ravage",
+            "toxic_barrage",
+            "frigid_blast",
+            "scattering_inferno",
+            "shotgun_barrage"
+          ],
           "arcane": null,
           "riven_replace_slot": "shotgun_barrage",
           "notes_zh": "次要飞盘挂异常 + 主射吃内置异常增伤，0-1 Forma 极高性价比。",
@@ -144,7 +306,16 @@
         },
         "sp_ready": {
           "forma_range": "1-3",
-          "mods": ["galvanized_hell", "galvanized_savvy", "critical_deceleration", "ravage", "toxic_barrage", "chilling_reload", "blaze", "shotgun_barrage"],
+          "mods": [
+            "galvanized_hell",
+            "galvanized_savvy",
+            "critical_deceleration",
+            "ravage",
+            "toxic_barrage",
+            "chilling_reload",
+            "blaze",
+            "shotgun_barrage"
+          ],
           "arcane": "primary_merciless",
           "riven_replace_slot": "blaze",
           "notes_zh": "正常钢铁之路 1-3 Forma 异常暴击混伤配置。",
@@ -159,7 +330,16 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["point_blank", "hells_chamber", "blunderbuss", "ravage", "toxic_barrage", "chilling_reload", "incendiary_coat", "vigilante_armaments"],
+          "mods": [
+            "point_blank",
+            "hells_chamber",
+            "blunderbuss",
+            "ravage",
+            "toxic_barrage",
+            "chilling_reload",
+            "incendiary_coat",
+            "vigilante_armaments"
+          ],
           "arcane": null,
           "riven_replace_slot": "vigilante_armaments",
           "notes_zh": "新手星图开荒经典霰弹，0-1 Forma 即可秒杀星图 Boss。",
@@ -167,7 +347,16 @@
         },
         "sp_ready": {
           "forma_range": "1-3",
-          "mods": ["galvanized_hell", "galvanized_savvy", "critical_deceleration", "ravage", "toxic_barrage", "chilling_reload", "blaze", "shotgun_barrage"],
+          "mods": [
+            "galvanized_hell",
+            "galvanized_savvy",
+            "critical_deceleration",
+            "ravage",
+            "toxic_barrage",
+            "chilling_reload",
+            "blaze",
+            "shotgun_barrage"
+          ],
           "arcane": "primary_merciless",
           "riven_replace_slot": "blaze",
           "notes_zh": "正常钢铁之路 1-3 Forma 过渡配置。",
@@ -182,19 +371,39 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["hornet_strike", "barrel_diffusion", "lethal_torrent", "pistol_pestilence", "frostbite", "heated_charge", "gunslinger", "augur_pact"],
+          "mods": [
+            "hornet_strike",
+            "barrel_diffusion",
+            "lethal_torrent",
+            "pistol_pestilence",
+            "frostbite",
+            "heated_charge",
+            "gunslinger",
+            "augur_pact"
+          ],
           "arcane": null,
           "riven_replace_slot": "augur_pact",
           "notes_zh": "扎里曼灵化非暴击路线，0-1 Forma 即可横扫星图与低阶钢铁。",
           "notes_en": "0-1 Forma non-crit Incarnon starter setup."
         },
         "sp_ready": {
-          "forma_range": "1-3",
-          "mods": ["galvanized_diffusion", "galvanized_shot", "lethal_torrent", "pistol_pestilence", "frostbite", "heated_charge", "anemic_agility", "pistol_elementalist"],
-          "arcane": "cascadia_flare",
-          "riven_replace_slot": "anemic_agility",
-          "notes_zh": "正常钢铁之路 1-3 Forma 病毒火非暴击配置，卡斯卡迪亚·耀斑低成本高收益。",
-          "notes_en": "1-3 Forma normal SP non-crit Viral+Heat build with Cascadia Flare."
+          "forma_range": "2-4",
+          "mods": [
+            "crack_shot",
+            "pistol_pestilence",
+            "kinbound_gunslinger",
+            "galvanized_diffusion",
+            "galvanized_shot",
+            "lethal_torrent",
+            "caustic_fortuity",
+            "magnetic_might"
+          ],
+          "arcane": "secondary_enervate",
+          "exilus": "lethal_momentum",
+          "riven_replace_slot": "magnetic_might",
+          "wfsim_kpm": 105.0353,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（105.0 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (105.0 KPM); auto-evaluates best Riven slot."
         }
       }
     },
@@ -205,19 +414,39 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["hornet_strike", "barrel_diffusion", "lethal_torrent", "target_cracker", "pistol_pestilence", "frostbite", "scorch", "sure_shot"],
+          "mods": [
+            "hornet_strike",
+            "barrel_diffusion",
+            "lethal_torrent",
+            "target_cracker",
+            "pistol_pestilence",
+            "frostbite",
+            "scorch",
+            "sure_shot"
+          ],
           "arcane": null,
           "riven_replace_slot": "sure_shot",
           "notes_zh": "开荒链式上异常+直伤兼顾配置，0-1 Forma 起步。",
           "notes_en": "0-1 Forma chaining status/primer starter build."
         },
         "sp_ready": {
-          "forma_range": "1-3",
-          "mods": ["galvanized_diffusion", "galvanized_shot", "lethal_torrent", "target_cracker", "pistol_pestilence", "frostbite", "scorch", "pistol_elementalist"],
-          "arcane": "cascadia_flare",
-          "riven_replace_slot": "pistol_elementalist",
-          "notes_zh": "正常钢铁之路 1-3 Forma 异常融甲与卡斯卡迪亚·耀斑基准。",
-          "notes_en": "1-3 Forma normal SP status melt build."
+          "forma_range": "2-4",
+          "mods": [
+            "crack_shot",
+            "pistol_pestilence",
+            "kinbound_gunslinger",
+            "galvanized_diffusion",
+            "galvanized_shot",
+            "pistol_elementalist",
+            "caustic_fortuity",
+            "magnetic_might"
+          ],
+          "arcane": "secondary_enervate",
+          "exilus": "primed_steady_hands",
+          "riven_replace_slot": "magnetic_might",
+          "wfsim_kpm": 52.4556,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（52.5 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (52.5 KPM); auto-evaluates best Riven slot."
         }
       }
     },
@@ -228,7 +457,16 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["pressure_point", "true_steel", "organ_shatter", "killing_blow", "corrupt_charge", "shocking_touch", "voltaic_strike", "fury"],
+          "mods": [
+            "pressure_point",
+            "true_steel",
+            "organ_shatter",
+            "killing_blow",
+            "corrupt_charge",
+            "shocking_touch",
+            "voltaic_strike",
+            "fury"
+          ],
           "arcane": null,
           "riven_replace_slot": "fury",
           "notes_zh": "主线赠送战刃 0-1 Forma 投掷重击引爆流，零门槛清场。",
@@ -236,7 +474,16 @@
         },
         "sp_ready": {
           "forma_range": "1-3",
-          "mods": ["pressure_point", "sacrificial_steel", "amalgam_organ_shatter", "killing_blow", "corrupt_charge", "shocking_touch", "voltaic_strike", "galvanized_elementalist"],
+          "mods": [
+            "pressure_point",
+            "sacrificial_steel",
+            "amalgam_organ_shatter",
+            "killing_blow",
+            "corrupt_charge",
+            "shocking_touch",
+            "voltaic_strike",
+            "galvanized_elementalist"
+          ],
           "arcane": "melee_influence",
           "riven_replace_slot": "voltaic_strike",
           "notes_zh": "正常钢铁之路 1-3 Forma 重击电击清图基准（近战·侵染可用低阶过渡）。",
@@ -251,7 +498,16 @@
       "builds": {
         "starter": {
           "forma_range": "0-1",
-          "mods": ["pressure_point", "true_steel", "organ_shatter", "fury", "reach", "virulent_scourge", "vicious_frost", "volcanic_edge"],
+          "mods": [
+            "pressure_point",
+            "true_steel",
+            "organ_shatter",
+            "fury",
+            "reach",
+            "virulent_scourge",
+            "vicious_frost",
+            "volcanic_edge"
+          ],
           "arcane": null,
           "riven_replace_slot": "volcanic_edge",
           "notes_zh": "主线自带催化剂 0-1 Forma 平砍轻击过渡配置。",
@@ -259,11 +515,1710 @@
         },
         "sp_ready": {
           "forma_range": "1-3",
-          "mods": ["condition_overload", "blood_rush", "weeping_wounds", "organ_shatter", "quickening", "reach", "virulent_scourge", "vicious_frost"],
+          "mods": [
+            "condition_overload",
+            "blood_rush",
+            "weeping_wounds",
+            "organ_shatter",
+            "quickening",
+            "reach",
+            "virulent_scourge",
+            "vicious_frost"
+          ],
           "arcane": "melee_exposure",
           "riven_replace_slot": "reach",
           "notes_zh": "正常钢铁之路 1-3 Forma 经典连击平砍配置（近战·暴露低成本可选）。",
           "notes_en": "1-3 Forma normal SP combo light-attack build."
+        }
+      }
+    },
+    "Sampotes": {
+      "zh_name": "三宝聚",
+      "weapon_class": "melee",
+      "profile": "melee_heavy",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "sacrificial_pressure",
+            "sacrificial_steel",
+            "blood_rush",
+            "galvanized_reflex",
+            "organ_shatter",
+            "seismic_wave",
+            "corrupt_charge"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "dispatch_overdrive",
+          "riven_replace_slot": "corrupt_charge",
+          "wfsim_kpm": 1.9862,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（2.0 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (2.0 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Syam": {
+      "zh_name": "业珀",
+      "weapon_class": "melee",
+      "profile": "melee_heavy",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "molten_impact",
+            "condition_overload",
+            "primed_pressure_point",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "berserker_fury",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "disciplines_merit",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 14.1383,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（14.1 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (14.1 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Knell Prime": {
+      "zh_name": "丧钟 Prime",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_heated_charge",
+            "crack_shot",
+            "kinbound_gunslinger",
+            "galvanized_diffusion",
+            "primed_target_cracker",
+            "galvanized_crosshairs",
+            "galvanized_shot",
+            "caustic_fortuity"
+          ],
+          "arcane": "secondary_deadhead",
+          "exilus": null,
+          "riven_replace_slot": "caustic_fortuity",
+          "wfsim_kpm": 41.7886,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（41.8 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (41.8 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Burston Prime": {
+      "zh_name": "伯斯顿 Prime",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_cryo_rounds",
+            "malignant_force",
+            "primary_acuity",
+            "galvanized_scope",
+            "bladed_rounds",
+            "vital_sense",
+            "caustic_induction",
+            "gilded_truth"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "gilded_truth",
+          "wfsim_kpm": 76.5526,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（76.6 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (76.6 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Burston": {
+      "zh_name": "伯斯顿",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_cryo_rounds",
+            "malignant_force",
+            "primary_acuity",
+            "galvanized_scope",
+            "bladed_rounds",
+            "vile_acceleration",
+            "vital_sense",
+            "caustic_induction"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "caustic_induction",
+          "wfsim_kpm": 65.425,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（65.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (65.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Nikana Prime": {
+      "zh_name": "侍刃 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "primed_reach",
+            "galvanized_steel",
+            "gladiator_might",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 11.318,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（11.3 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (11.3 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Tenet Exec": {
+      "zh_name": "信条·枢密",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "lasting_sting",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "galvanized_steel",
+            "primed_heavy_trauma",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 4.046,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（4.0 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (4.0 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Tenet Livia": {
+      "zh_name": "信条·莉薇娅",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "vicious_frost",
+            "volcanic_edge",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "organ_shatter",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_duplicate",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 5.2816,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（5.3 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (5.3 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Guandao Prime": {
+      "zh_name": "关刀 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "primed_reach",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 1.6494,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（1.6 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (1.6 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Verglas Prime": {
+      "zh_name": "冰凇 Prime",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "high_voltage",
+            "rime_rounds",
+            "hellfire",
+            "thermite_rounds",
+            "heavy_caliber",
+            "split_chamber",
+            "rifle_elementalist",
+            "vigilante_armaments"
+          ],
+          "arcane": null,
+          "exilus": null,
+          "riven_replace_slot": "vigilante_armaments",
+          "wfsim_kpm": 1.3853,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（1.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (1.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Phenmor": {
+      "zh_name": "凤殁",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_cryo_rounds",
+            "malignant_force",
+            "focus_fire",
+            "galvanized_chamber",
+            "galvanized_aptitude",
+            "vile_acceleration",
+            "caustic_induction",
+            "magnetic_capacity"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "magnetic_capacity",
+          "wfsim_kpm": 65.5231,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（65.5 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (65.5 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Praedos": {
+      "zh_name": "双雄",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "vicious_frost",
+            "condition_overload",
+            "blood_rush",
+            "galvanized_steel",
+            "berserker_fury",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 16.6519,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（16.7 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (16.7 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Sancti Magistar": {
+      "zh_name": "圣洁·执法者",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "molten_impact",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 11.5851,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（11.6 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (11.6 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Thalys": {
+      "zh_name": "大力士",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "focus_energy",
+            "vicious_frost",
+            "condition_overload",
+            "galvanized_steel",
+            "amalgam_organ_shatter",
+            "melee_elementalist",
+            "corrupt_charge",
+            "reflex_coil"
+          ],
+          "arcane": "melee_scourge",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "reflex_coil",
+          "wfsim_kpm": 11.0088,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（11.0 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (11.0 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Amanata": {
+      "zh_name": "天薙刀",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "volcanic_edge",
+            "condition_overload",
+            "galvanized_steel",
+            "amanata_pressure",
+            "boreals_contempt",
+            "melee_elementalist",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_scourge",
+          "exilus": null,
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 2.6682,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（2.7 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (2.7 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Quassus Prime": {
+      "zh_name": "威震武扇 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "voltaic_strike",
+            "condition_overload",
+            "blood_rush",
+            "galvanized_steel",
+            "berserker_fury",
+            "organ_shatter",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "disciplines_merit",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 15.501,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（15.5 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (15.5 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Vectis Prime": {
+      "zh_name": "守望者 Prime",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_cryo_rounds",
+            "malignant_force",
+            "focus_fire",
+            "galvanized_chamber",
+            "galvanized_scope",
+            "vile_acceleration",
+            "vital_sense",
+            "caustic_induction"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "caustic_induction",
+          "wfsim_kpm": 91.866,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（91.9 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (91.9 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Balla": {
+      "zh_name": "宝拉 (匕首)",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "molten_impact",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "exodia_triumph",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 10.6118,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（10.6 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (10.6 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Ballistica Prime": {
+      "zh_name": "布里斯提卡 Prime",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_convulsion",
+            "pistol_pestilence",
+            "primed_heated_charge",
+            "galvanized_diffusion",
+            "primed_target_cracker",
+            "galvanized_crosshairs",
+            "galvanized_shot",
+            "lethal_torrent"
+          ],
+          "arcane": "cascadia_flare",
+          "exilus": "eject_magazine",
+          "riven_replace_slot": "lethal_torrent",
+          "wfsim_kpm": 51.092,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（51.1 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (51.1 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Sybaris Prime": {
+      "zh_name": "席芭莉丝 Prime",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_cryo_rounds",
+            "malignant_force",
+            "focus_fire",
+            "galvanized_chamber",
+            "galvanized_aptitude",
+            "galvanized_scope",
+            "vital_sense",
+            "caustic_induction"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "caustic_induction",
+          "wfsim_kpm": 47.1694,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（47.2 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (47.2 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Skiajati": {
+      "zh_name": "影生",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "vicious_frost",
+            "volcanic_edge",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "galvanized_steel",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_duplicate",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 14.8782,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（14.9 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (14.9 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Dual Ichor": {
+      "zh_name": "恶脓双斧",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "vicious_frost",
+            "condition_overload",
+            "blood_rush",
+            "primed_pressure_point",
+            "galvanized_steel",
+            "berserker_fury",
+            "gladiator_vice"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "gladiator_vice",
+          "wfsim_kpm": 8.1914,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（8.2 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (8.2 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Mausolon": {
+      "zh_name": "惩戒者",
+      "weapon_class": "archgun",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "contamination_casing",
+            "hypothermic_shell",
+            "primed_combustion_rounds",
+            "primed_dual_rounds",
+            "automatic_trigger",
+            "critical_focus",
+            "hollowed_bullets",
+            "magnetized_cycle"
+          ],
+          "arcane": "primary_crux",
+          "exilus": null,
+          "riven_replace_slot": "magnetized_cycle",
+          "wfsim_kpm": 25.81,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（25.8 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (25.8 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Hate": {
+      "zh_name": "憎恨",
+      "weapon_class": "melee",
+      "profile": "melee_heavy",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "molten_impact",
+            "primed_pressure_point",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "fury",
+            "gladiator_vice",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_duplicate",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 11.9614,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（12.0 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (12.0 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Glaive Prime": {
+      "zh_name": "战刃 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_heavy",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "sacrificial_pressure",
+            "sacrificial_steel",
+            "galvanized_reflex",
+            "amalgam_organ_shatter",
+            "killing_blow",
+            "gladiator_might",
+            "melee_elementalist",
+            "power_throw"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "opportunitys_reach",
+          "riven_replace_slot": "power_throw",
+          "wfsim_kpm": 7.4032,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（7.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (7.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Magistar": {
+      "zh_name": "执法者",
+      "weapon_class": "melee",
+      "profile": "melee_heavy",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "molten_impact",
+            "blood_rush",
+            "primed_fury",
+            "primed_pressure_point",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "disciplines_merit",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 6.8517,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（6.9 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (6.9 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Destreza Prime": {
+      "zh_name": "技巧之剑 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_heavy",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "blood_rush",
+            "primed_pressure_point",
+            "galvanized_elementalist",
+            "galvanized_reflex",
+            "galvanized_steel",
+            "amalgam_organ_shatter",
+            "weeping_wounds"
+          ],
+          "arcane": "melee_doughty",
+          "exilus": null,
+          "riven_replace_slot": "weeping_wounds",
+          "wfsim_kpm": 0.5914,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（0.6 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (0.6 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Latron Prime": {
+      "zh_name": "拉特昂 Prime",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "focus_fire",
+            "galvanized_chamber",
+            "serration",
+            "galvanized_aptitude",
+            "galvanized_scope",
+            "crash_course",
+            "vital_sense",
+            "caustic_induction"
+          ],
+          "arcane": "primary_compression",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "caustic_induction",
+          "wfsim_kpm": 54.7368,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（54.7 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (54.7 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Latron": {
+      "zh_name": "拉特昂",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "focus_fire",
+            "galvanized_chamber",
+            "heavy_caliber",
+            "galvanized_aptitude",
+            "galvanized_scope",
+            "crash_course",
+            "vital_sense",
+            "caustic_induction"
+          ],
+          "arcane": "primary_compression",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "caustic_induction",
+          "wfsim_kpm": 58.2277,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（58.2 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (58.2 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Latron Wraith": {
+      "zh_name": "拉特昂·亡魂",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "focus_fire",
+            "galvanized_chamber",
+            "serration",
+            "galvanized_aptitude",
+            "galvanized_scope",
+            "crash_course",
+            "vital_sense",
+            "caustic_induction"
+          ],
+          "arcane": "primary_compression",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "caustic_induction",
+          "wfsim_kpm": 61.1815,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（61.2 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (61.2 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Reaper Prime": {
+      "zh_name": "收割者 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_heavy",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "sacrificial_pressure",
+            "sacrificial_steel",
+            "primed_reach",
+            "galvanized_elementalist",
+            "amalgam_organ_shatter",
+            "killing_blow",
+            "corrupt_charge"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "guardian_derision",
+          "riven_replace_slot": "corrupt_charge",
+          "wfsim_kpm": 9.1428,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（9.1 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (9.1 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Strun Prime": {
+      "zh_name": "斯特朗 Prime",
+      "weapon_class": "shotgun",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_chilling_grasp",
+            "overkill",
+            "galvanized_hell",
+            "galvanized_savvy",
+            "critical_deceleration",
+            "shotgun_elementalist",
+            "caustic_ruinate",
+            "magnetic_strafe"
+          ],
+          "arcane": "primary_crux",
+          "exilus": "narrow_barrel",
+          "riven_replace_slot": "magnetic_strafe",
+          "wfsim_kpm": 52.7072,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（52.7 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (52.7 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Sicarus Prime": {
+      "zh_name": "暗杀者 Prime",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "crack_shot",
+            "pistol_pestilence",
+            "kinbound_gunslinger",
+            "galvanized_diffusion",
+            "galvanized_crosshairs",
+            "galvanized_shot",
+            "caustic_fortuity",
+            "magnetic_might"
+          ],
+          "arcane": "secondary_deadhead",
+          "exilus": "targeting_subsystem",
+          "riven_replace_slot": "magnetic_might",
+          "wfsim_kpm": 90.1354,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（90.1 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (90.1 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Perigale Prime": {
+      "zh_name": "月面狂风 Prime",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_cryo_rounds",
+            "malignant_force",
+            "focus_fire",
+            "galvanized_chamber",
+            "galvanized_scope",
+            "vile_acceleration",
+            "vital_sense",
+            "caustic_induction"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "caustic_induction",
+          "wfsim_kpm": 105.6327,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（105.6 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (105.6 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Prisma Angstrum": {
+      "zh_name": "棱晶·安格斯壮",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "crack_shot",
+            "pistol_pestilence",
+            "kinbound_gunslinger",
+            "galvanized_diffusion",
+            "galvanized_crosshairs",
+            "galvanized_shot",
+            "caustic_fortuity",
+            "magnetic_might"
+          ],
+          "arcane": "cascadia_flare",
+          "exilus": "lethal_momentum",
+          "riven_replace_slot": "magnetic_might",
+          "wfsim_kpm": 69.6245,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（69.6 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (69.6 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Prisma Skana": {
+      "zh_name": "棱晶·空刃",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "molten_impact",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "galvanized_elementalist",
+            "organ_shatter",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "disciplines_merit",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 11.4453,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（11.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (11.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Ohma": {
+      "zh_name": "欧玛",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "vicious_frost",
+            "virulent_scourge",
+            "shocking_touch",
+            "gladiator_vice",
+            "melee_elementalist",
+            "pressure_point",
+            "weeping_wounds",
+            "reach"
+          ],
+          "arcane": "melee_influence",
+          "exilus": null,
+          "riven_replace_slot": "reach",
+          "wfsim_kpm": 0.3048,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（0.3 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (0.3 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Dual Toxocyst": {
+      "zh_name": "毒囊双枪",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "crack_shot",
+            "kinbound_gunslinger",
+            "galvanized_diffusion",
+            "galvanized_crosshairs",
+            "galvanized_shot",
+            "lethal_torrent",
+            "caustic_fortuity",
+            "magnetic_might"
+          ],
+          "arcane": "secondary_deadhead",
+          "exilus": "targeting_subsystem",
+          "riven_replace_slot": "magnetic_might",
+          "wfsim_kpm": 150.8819,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（150.9 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (150.9 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Vasto Prime": {
+      "zh_name": "瓦斯托 Prime",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "crack_shot",
+            "pistol_pestilence",
+            "galvanized_diffusion",
+            "primed_target_cracker",
+            "galvanized_shot",
+            "lethal_torrent",
+            "caustic_fortuity",
+            "magnetic_might"
+          ],
+          "arcane": "secondary_deadhead",
+          "exilus": null,
+          "riven_replace_slot": "magnetic_might",
+          "wfsim_kpm": 43.0049,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（43.0 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (43.0 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Plague Kripath": {
+      "zh_name": "瘟疫·克里帕丝 (细剑)",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "condition_overload",
+            "primed_fury",
+            "primed_reach",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "spring_loaded_blade",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "exodia_triumph",
+          "exilus": null,
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 0.3329,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（0.3 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (0.3 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Furis": {
+      "zh_name": "盗贼",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "crack_shot",
+            "pistol_pestilence",
+            "kinbound_gunslinger",
+            "galvanized_diffusion",
+            "galvanized_crosshairs",
+            "galvanized_shot",
+            "caustic_fortuity",
+            "magnetic_might"
+          ],
+          "arcane": "secondary_deadhead",
+          "exilus": "targeting_subsystem",
+          "riven_replace_slot": "magnetic_might",
+          "wfsim_kpm": 142.3419,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（142.3 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (142.3 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Skana Prime": {
+      "zh_name": "空刃 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "volcanic_edge",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "galvanized_steel",
+            "melee_elementalist",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "disciplines_merit",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 13.0635,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（13.1 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (13.1 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Coda Motovore": {
+      "zh_name": "终幕·噬轮",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "sacrificial_steel",
+            "primed_pressure_point",
+            "primed_heavy_trauma",
+            "collision_force",
+            "berserker_fury",
+            "gladiator_vice",
+            "organ_shatter",
+            "shattering_impact"
+          ],
+          "arcane": "melee_duplicate",
+          "exilus": "disciplines_merit",
+          "riven_replace_slot": "shattering_impact",
+          "wfsim_kpm": 13.437,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（13.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (13.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Coda Catabolyst": {
+      "zh_name": "终幕·异化者",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "frostbite",
+            "pistol_pestilence",
+            "primed_heated_charge",
+            "galvanized_diffusion",
+            "galvanized_shot",
+            "lethal_torrent",
+            "pistol_elementalist",
+            "critical_mutation"
+          ],
+          "arcane": "secondary_enervate",
+          "exilus": null,
+          "riven_replace_slot": "critical_mutation",
+          "wfsim_kpm": 39.1406,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（39.1 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (39.1 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Coda Bubonico": {
+      "zh_name": "终幕·横痃重炮",
+      "weapon_class": "shotgun",
+      "profile": "aoe",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "overkill",
+            "galvanized_hell",
+            "primed_point_blank",
+            "primed_ravage",
+            "galvanized_savvy",
+            "critical_deceleration",
+            "caustic_ruinate",
+            "magnetic_strafe"
+          ],
+          "arcane": "primary_crux",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "magnetic_strafe",
+          "wfsim_kpm": 91.4011,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（91.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (91.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Coda Caustacyst": {
+      "zh_name": "终幕·灼蚀变体镰",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "volcanic_edge",
+            "sacrificial_steel",
+            "condition_overload",
+            "primed_reach",
+            "amalgam_organ_shatter",
+            "melee_elementalist",
+            "corrupt_charge",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 20.9119,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（20.9 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (20.9 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Coda Mire": {
+      "zh_name": "终幕·米尔",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "condition_overload",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "berserker_fury",
+            "gladiator_vice",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "masters_edge",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 13.3892,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（13.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (13.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Coda Hirudo": {
+      "zh_name": "终幕·蚂蟥",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "condition_overload",
+            "blood_rush",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "berserker_fury",
+            "quickening",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_afflictions",
+          "exilus": "disciplines_merit",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 17.386,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（17.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (17.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Coda Hema": {
+      "zh_name": "终幕·血肢",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "focus_fire",
+            "galvanized_chamber",
+            "serration",
+            "galvanized_aptitude",
+            "galvanized_scope",
+            "vile_acceleration",
+            "caustic_induction",
+            "necrophagic_vigor"
+          ],
+          "arcane": "primary_crux",
+          "exilus": "vigilante_supplies",
+          "riven_replace_slot": "necrophagic_vigor",
+          "wfsim_kpm": 44.0595,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（44.1 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (44.1 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Telos Boltor": {
+      "zh_name": "终极·螺钉步枪",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "malignant_force",
+            "rime_rounds",
+            "primary_acuity",
+            "galvanized_aptitude",
+            "vile_acceleration",
+            "vital_sense",
+            "caustic_induction",
+            "magnetic_capacity"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "guided_ordnance",
+          "riven_replace_slot": "magnetic_capacity",
+          "wfsim_kpm": 47.4979,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（47.5 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (47.5 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Okina Prime": {
+      "zh_name": "翁 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "vicious_frost",
+            "condition_overload",
+            "blood_rush",
+            "galvanized_steel",
+            "berserker_fury",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 17.9827,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（18.0 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (18.0 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Larkspur Prime": {
+      "zh_name": "翠雀 Prime",
+      "weapon_class": "archgun",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "contamination_casing",
+            "hypothermic_shell",
+            "primed_combustion_rounds",
+            "primed_dual_rounds",
+            "primed_rubedo_lined_barrel",
+            "sensate_barrel",
+            "caustic_barillet",
+            "magnetized_cycle"
+          ],
+          "arcane": "primary_crux",
+          "exilus": null,
+          "riven_replace_slot": "magnetized_cycle",
+          "wfsim_kpm": 25.3751,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（25.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (25.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Venato Prime": {
+      "zh_name": "脉纹 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "vicious_frost",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "galvanized_steel",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 11.8669,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（11.9 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (11.9 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Kunai": {
+      "zh_name": "苦无",
+      "weapon_class": "pistol",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_convulsion",
+            "pistol_pestilence",
+            "galvanized_diffusion",
+            "primed_target_cracker",
+            "galvanized_crosshairs",
+            "galvanized_shot",
+            "lethal_torrent",
+            "magnetic_might"
+          ],
+          "arcane": "secondary_deadhead",
+          "exilus": null,
+          "riven_replace_slot": "magnetic_might",
+          "wfsim_kpm": 31.2098,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（31.2 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (31.2 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Boltor Prime": {
+      "zh_name": "螺钉步枪 Prime",
+      "weapon_class": "rifle",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "malignant_force",
+            "rime_rounds",
+            "galvanized_chamber",
+            "galvanized_aptitude",
+            "galvanized_scope",
+            "vital_sense",
+            "caustic_induction",
+            "magnetic_capacity"
+          ],
+          "arcane": "primary_deadhead",
+          "exilus": "guided_ordnance",
+          "riven_replace_slot": "magnetic_capacity",
+          "wfsim_kpm": 63.6869,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（63.7 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (63.7 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Stropha": {
+      "zh_name": "诡计之刃",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "gladiator_vice",
+            "quickening",
+            "strain_infection",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 3.3881,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（3.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (3.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Kuva Kohm": {
+      "zh_name": "赤毒·寇恩热能枪",
+      "weapon_class": "shotgun",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "overkill",
+            "frigid_blast",
+            "galvanized_hell",
+            "galvanized_savvy",
+            "shotgun_barrage",
+            "shotgun_elementalist",
+            "caustic_ruinate",
+            "magnetic_strafe"
+          ],
+          "arcane": "shotgun_chipflip",
+          "exilus": "narrow_barrel",
+          "riven_replace_slot": "magnetic_strafe",
+          "wfsim_kpm": 58.5332,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（58.5 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (58.5 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Kuva Ghoulsaw": {
+      "zh_name": "赤毒·尸鬼电锯",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "condition_overload",
+            "blood_rush",
+            "galvanized_steel",
+            "berserker_fury",
+            "quickening",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "masters_edge",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 11.0949,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（11.1 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (11.1 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Kuva Ayanga": {
+      "zh_name": "赤毒·怒雷",
+      "weapon_class": "archgun",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "contamination_casing",
+            "hypothermic_shell",
+            "primed_combustion_rounds",
+            "primed_dual_rounds",
+            "primed_rubedo_lined_barrel",
+            "critical_focus",
+            "caustic_barillet",
+            "hollowed_bullets"
+          ],
+          "arcane": "primary_crux",
+          "exilus": null,
+          "riven_replace_slot": "hollowed_bullets",
+          "wfsim_kpm": 9.4109,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（9.4 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (9.4 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Kuva Grattler": {
+      "zh_name": "赤毒·葛拉特勒",
+      "weapon_class": "archgun",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "contamination_casing",
+            "hypothermic_shell",
+            "primed_combustion_rounds",
+            "primed_dual_rounds",
+            "automatic_trigger",
+            "resolute_focus",
+            "sensate_barrel",
+            "caustic_barillet"
+          ],
+          "arcane": "primary_crux",
+          "exilus": null,
+          "riven_replace_slot": "caustic_barillet",
+          "wfsim_kpm": 14.3207,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（14.3 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (14.3 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Sun & Moon": {
+      "zh_name": "赤阳 & 幽月",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "vicious_frost",
+            "volcanic_edge",
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "organ_shatter",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_duplicate",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 9.8878,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（9.9 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (9.9 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Felarx": {
+      "zh_name": "逐枭",
+      "weapon_class": "shotgun",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "overkill",
+            "chilling_reload",
+            "galvanized_hell",
+            "primed_point_blank",
+            "galvanized_savvy",
+            "primed_ammo_stock",
+            "caustic_ruinate",
+            "magnetic_strafe"
+          ],
+          "arcane": "primary_crux",
+          "exilus": "narrow_barrel",
+          "riven_replace_slot": "magnetic_strafe",
+          "wfsim_kpm": 44.4702,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（44.5 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (44.5 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Boar Prime": {
+      "zh_name": "野猪 Prime",
+      "weapon_class": "shotgun",
+      "profile": "crit",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_chilling_grasp",
+            "overkill",
+            "galvanized_hell",
+            "galvanized_savvy",
+            "repeater_clip",
+            "shotgun_elementalist",
+            "caustic_ruinate",
+            "magnetic_strafe"
+          ],
+          "arcane": "primary_crux",
+          "exilus": "narrow_barrel",
+          "riven_replace_slot": "magnetic_strafe",
+          "wfsim_kpm": 58.7325,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（58.7 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (58.7 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Corufell Prime": {
+      "zh_name": "闪劫 Prime",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "condition_overload",
+            "blood_rush",
+            "primed_fury",
+            "primed_pressure_point",
+            "galvanized_steel",
+            "gladiator_vice",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 5.8364,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（5.8 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (5.8 KPM); auto-evaluates best Riven slot."
+        }
+      }
+    },
+    "Ceramic Dagger": {
+      "zh_name": "陶瓷匕首",
+      "weapon_class": "melee",
+      "profile": "melee_light",
+      "builds": {
+        "sp_ready": {
+          "forma_range": "2-4",
+          "mods": [
+            "primed_fever_strike",
+            "vicious_frost",
+            "condition_overload",
+            "primed_fury",
+            "galvanized_elementalist",
+            "galvanized_steel",
+            "weeping_wounds",
+            "magnetic_rush"
+          ],
+          "arcane": "melee_exposure",
+          "exilus": "dreamers_wrath",
+          "riven_replace_slot": "magnetic_rush",
+          "wfsim_kpm": 15.7996,
+          "notes_zh": "WFSim 榜单高 KPM 实测基准（15.8 KPM）；有紫卡时自动评估最优替换槽位。",
+          "notes_en": "WFSim verified high-KPM baseline (15.8 KPM); auto-evaluates best Riven slot."
         }
       }
     }

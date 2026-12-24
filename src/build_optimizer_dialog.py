@@ -14,11 +14,14 @@ Features:
 
 from __future__ import annotations
 
+import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import QEvent, QPoint, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QGuiApplication
+from PyQt6.QtCore import QEvent, QMimeData, QPoint, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QDrag, QFont, QGuiApplication, QIcon, QPixmap
 from PyQt6.QtWidgets import (
+    QApplication,
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -31,6 +34,7 @@ from PyQt6.QtWidgets import (
     QListWidgetItem,
     QMenu,
     QPushButton,
+    QRadioButton,
     QScrollArea,
     QSizePolicy,
     QSpinBox,
@@ -39,10 +43,15 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from src.icon_manager import IconManager, normalize_polarity_key
 from src.build_optimizer import (
     ARCHETYPE_AUTO,
+    ARCHETYPE_INCARNON_META,
     ARCHETYPE_LABELS_EN,
     ARCHETYPE_LABELS_ZH,
+    ARCHETYPE_NON_CRIT,
+    ARCHETYPE_STANDARD,
+    POLARITY_DISPLAY,
     PROGENITOR_ELEMENTS,
     PROGENITOR_LABELS_EN,
     PROGENITOR_LABELS_ZH,
@@ -54,7 +63,9 @@ from src.build_optimizer import (
     ModDef,
     WeaponVariantInfo,
     apply_variant_to_evaluation,
+    calc_effective_drain,
     categorize_mods_for_menu,
+    categorize_weapons_for_menu,
     evaluate_custom_build_for_riven,
     format_mod_stats,
     get_arcane_pool,
@@ -64,10 +75,11 @@ from src.build_optimizer import (
     get_mod_pool,
     get_weapon_variants,
     is_progenitor_weapon,
+    lookup_mod_polarity_and_drain,
     match_mod_search,
     optimize_build_for_riven,
 )
-from src.build_sp_engine import optimize_sp_baseline_build
+from src.build_sp_engine import _apply_incarnon_override, optimize_around_pinned_mods, optimize_sp_baseline_build
 from src.build_updater import (
     BUILD_TIER_SP_READY,
     BUILD_TIER_STARTER,
@@ -143,9 +155,10 @@ class CategorySearchSelector(QWidget):
         self._theme_colors = theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
         self._font_px = max(10, min(18, int(font_px)))
         self._lang = "zh_CN"
-        self._mode = "mod"  # "mod" | "arcane"
+        self._mode = "mod"  # "mod" | "arcane" | "weapon"
         self._mods: List[ModDef] = []
         self._arcanes: List[ArcaneDef] = []
+        self._weapons: List[WeaponVariantInfo] = []
         self._empty_label = ""
         self._current_id = ""
         self._current_label = ""
@@ -295,12 +308,46 @@ class CategorySearchSelector(QWidget):
         self._lang = lang
         self._mods = []
         self._arcanes = list(arcanes)
+        self._weapons = []
         self._empty_label = none_label
         self._edit.setPlaceholderText(placeholder)
         self._btn_menu.setToolTip(
             "展开全部赋能列表" if lang in ("zh_CN", "zh_TW") else "Browse all Arcanes"
         )
         self._set_selected_id(selected_id or "")
+
+    def populate_weapons(
+        self,
+        weapons: Sequence[WeaponVariantInfo],
+        *,
+        placeholder: str,
+        lang: str,
+        selected_slug: Optional[str],
+    ) -> None:
+        self._mode = "weapon"
+        self._lang = lang
+        self._mods = []
+        self._arcanes = []
+        self._weapons = list(weapons)
+        self._empty_label = ""
+        self._edit.setPlaceholderText(placeholder)
+        self._btn_menu.setToolTip(
+            "按分类选择武器 / 战甲 / 同伴（鼠标悬停自动展开）"
+            if lang in ("zh_CN", "zh_TW")
+            else "Browse Weapons / Warframes / Companions by category (hover to expand)"
+        )
+        self._set_selected_id(selected_slug or "")
+
+    def current_id(self) -> str:
+        return self._current_id
+
+    def _fmt_weapon_label(self, w: WeaponVariantInfo) -> str:
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        if not is_zh:
+            return w.name_en
+        if w.name_en and w.name_en.lower() in (w.name_zh or "").lower():
+            return w.name_zh
+        return f"{w.name_zh} ({w.name_en})" if w.name_en else w.name_zh
 
     def _label_for_id(self, target_id: str) -> str:
         is_zh = self._lang in ("zh_CN", "zh_TW")
@@ -310,6 +357,19 @@ class CategorySearchSelector(QWidget):
             for m in self._mods:
                 if m.id == target_id:
                     return m.name_zh if is_zh else m.name_en
+        elif self._mode == "weapon":
+            for w in self._weapons:
+                if w.slug == target_id:
+                    return self._fmt_weapon_label(w)
+            # Support variant slugs resolved from search (e.g. 'silva_and_aegis' when family top is 'silva_aegis_prime')
+            from src.build_optimizer import _load_variant_families
+
+            by_fam, slug_to_fam = _load_variant_families()
+            fk = slug_to_fam.get(target_id)
+            if fk and fk in by_fam:
+                for v in by_fam[fk]:
+                    if v.slug == target_id:
+                        return self._fmt_weapon_label(v)
         else:
             for a in self._arcanes:
                 if a.id == target_id:
@@ -338,6 +398,30 @@ class CategorySearchSelector(QWidget):
             if not q:
                 return [m.id for m in self._mods]
             return [m.id for m in self._mods if match_mod_search(m, q, self._weapon_class)]
+        if self._mode == "weapon":
+            if not q:
+                return [w.slug for w in self._weapons]
+            from src.build_optimizer import get_weapon_variants
+
+            toks = q.lower().split()
+            out_w: List[str] = []
+            seen_w: Set[str] = set()
+            for w in self._weapons:
+                blob = f"{w.name_zh} {w.name_en} {w.slug} {w.weapon_class}".lower()
+                if all(t in blob for t in toks):
+                    if w.slug not in seen_w:
+                        out_w.append(w.slug)
+                        seen_w.add(w.slug)
+                # Also match any variant inside this weapon's family so searching e.g. 'Braton Vandal' jumps straight to it
+                if not w.slug.startswith(("warframe:", "companion:")):
+                    for v in get_weapon_variants(w.slug, w.name_en, w.weapon_class):
+                        if v.slug in seen_w:
+                            continue
+                        vblob = f"{v.name_zh} {v.name_en} {v.slug} {v.weapon_class}".lower()
+                        if all(t in vblob for t in toks):
+                            out_w.append(v.slug)
+                            seen_w.add(v.slug)
+            return out_w
         if not q:
             return [a.id for a in self._arcanes]
         toks = q.lower().split()
@@ -386,6 +470,32 @@ class CategorySearchSelector(QWidget):
         menu = QMenu(self)
         menu.setStyleSheet(menu_css)
         is_zh = self._lang in ("zh_CN", "zh_TW")
+
+        if self._mode == "weapon":
+            tree = categorize_weapons_for_menu(self._weapons, self._lang)
+            coming_soon_txt = "（暂未开放）" if is_zh else "(Coming soon)"
+            for top_label, sub_groups in tree:
+                top_total = sum(len(ws) for _sl, ws in sub_groups)
+                top_title = f"{top_label} ({top_total})" if top_total > 0 else top_label
+                top_menu = QMenu(top_title, menu)
+                top_menu.setStyleSheet(menu_css)
+                for sub_label, sub_weapons in sub_groups:
+                    sub_title = f"{sub_label} ({len(sub_weapons)})" if sub_weapons else sub_label
+                    sub_menu = QMenu(sub_title, top_menu)
+                    sub_menu.setStyleSheet(menu_css)
+                    if not sub_weapons:
+                        ph = sub_menu.addAction(coming_soon_txt)
+                        ph.setEnabled(False)
+                    else:
+                        for w in sub_weapons:
+                            disp = self._fmt_weapon_label(w)
+                            prefix = "✓ " if w.slug == self._current_id else "   "
+                            act = sub_menu.addAction(f"{prefix}{disp}")
+                            act.setData(w.slug)
+                            act.triggered.connect(lambda _chk=False, slug=w.slug: self._commit_id(slug))
+                    top_menu.addMenu(sub_menu)
+                menu.addMenu(top_menu)
+            return menu
 
         # Empty / clear slot entry at top
         clear_act = menu.addAction(f"✖  {self._empty_label}")
@@ -438,8 +548,18 @@ class CategorySearchSelector(QWidget):
         self._popup.hide()
         menu = self.build_category_menu()
         self._active_menu = menu
-        pos = self._edit.mapToGlobal(QPoint(0, self._edit.height() + 2))
-        menu.exec(pos)
+        btn_br = self._btn_menu.mapToGlobal(QPoint(self._btn_menu.width(), self._btn_menu.height() + 2))
+        menu_sz = menu.sizeHint()
+        x = btn_br.x() - menu_sz.width()
+        y = btn_br.y()
+        screen = QGuiApplication.screenAt(btn_br) or QGuiApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            x = max(avail.left() + 4, min(x, avail.right() - menu_sz.width() - 4))
+            if y + menu_sz.height() > avail.bottom() - 4:
+                btn_top = self._btn_menu.mapToGlobal(QPoint(0, 0))
+                y = max(avail.top() + 4, btn_top.y() - menu_sz.height() - 2)
+        menu.exec(QPoint(x, y))
         self._active_menu = None
 
     def _populate_and_show_search_popup(self, query: str) -> None:
@@ -468,6 +588,14 @@ class CategorySearchSelector(QWidget):
                 ex_tag = "★ " if m.compat_weapon else ""
                 item = QListWidgetItem(f"{ex_tag}{disp}   [{st_txt}]" if st_txt and st_txt != "-" else f"{ex_tag}{disp}")
                 item.setData(_ROLE_ITEM_ID, m.id)
+                self._popup.addItem(item)
+        elif self._mode == "weapon":
+            by_slug = {w.slug: w for w in self._weapons}
+            for slug in matches[:30]:
+                w = by_slug[slug]
+                disp = self._fmt_weapon_label(w)
+                item = QListWidgetItem(disp)
+                item.setData(_ROLE_ITEM_ID, w.slug)
                 self._popup.addItem(item)
         else:
             by_id_a = {a.id: a for a in self._arcanes}
@@ -568,6 +696,112 @@ class CategorySearchSelector(QWidget):
         super().closeEvent(event)
 
 
+_SLOT_DRAG_MIME = "application/x-riven-lens-slot-idx"
+
+
+class _DraggableModSlotCard(QFrame):
+    """Mod slot card supporting drag-and-drop position swapping to adjust Warframe left-to-right elemental order."""
+
+    slot_swap_requested = pyqtSignal(int, int)
+
+    def __init__(
+        self,
+        slot_idx: int,
+        *,
+        accent_hex: str,
+        normal_qss: str,
+        bg_hex: str,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.slot_idx = int(slot_idx)
+        self._accent_hex = accent_hex
+        self._normal_qss = normal_qss
+        self._bg_hex = bg_hex
+        self._drag_start_pos: Optional[QPoint] = None
+        self.setObjectName(f"ModCard_{self.slot_idx}")
+        self.setStyleSheet(self._normal_qss)
+        self.setAcceptDrops(True)
+
+    def _set_drop_highlight(self, active: bool) -> None:
+        if active:
+            self.setStyleSheet(
+                f"QFrame#ModCard_{self.slot_idx} {{ background-color: {self._bg_hex}; "
+                f"border: 2px dashed {self._accent_hex}; border-radius: 8px; }}"
+            )
+        else:
+            self.setStyleSheet(self._normal_qss)
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_start_pos = event.position().toPoint()
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        self._drag_start_pos = None
+        super().mouseReleaseEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if (
+            self._drag_start_pos is not None
+            and (event.buttons() & Qt.MouseButton.LeftButton)
+            and (event.position().toPoint() - self._drag_start_pos).manhattanLength() >= QApplication.startDragDistance()
+        ):
+            self._drag_start_pos = None
+            drag = QDrag(self)
+            mime = QMimeData()
+            mime.setData(_SLOT_DRAG_MIME, str(self.slot_idx).encode("utf-8"))
+            drag.setMimeData(mime)
+            try:
+                pm: QPixmap = self.grab()
+                if not pm.isNull():
+                    drag.setPixmap(pm)
+                    drag.setHotSpot(QPoint(min(24, pm.width() // 2), min(18, pm.height() // 2)))
+            except Exception:
+                pass
+            drag.exec(Qt.DropAction.MoveAction)
+            return
+        super().mouseMoveEvent(event)
+
+    def _extract_src_idx(self, event) -> Optional[int]:
+        md = event.mimeData()
+        if md is None or not md.hasFormat(_SLOT_DRAG_MIME):
+            return None
+        try:
+            src_idx = int(bytes(md.data(_SLOT_DRAG_MIME)).decode("utf-8").strip())
+        except Exception:
+            return None
+        if src_idx == self.slot_idx or src_idx < 0:
+            return None
+        return src_idx
+
+    def dragEnterEvent(self, event) -> None:  # noqa: N802
+        if self._extract_src_idx(event) is not None:
+            self._set_drop_highlight(True)
+            event.acceptProposedAction()
+            return
+        event.ignore()
+
+    def dragMoveEvent(self, event) -> None:  # noqa: N802
+        if self._extract_src_idx(event) is not None:
+            event.acceptProposedAction()
+            return
+        event.ignore()
+
+    def dragLeaveEvent(self, event) -> None:  # noqa: N802
+        self._set_drop_highlight(False)
+        super().dragLeaveEvent(event)
+
+    def dropEvent(self, event) -> None:  # noqa: N802
+        self._set_drop_highlight(False)
+        src_idx = self._extract_src_idx(event)
+        if src_idx is not None:
+            event.acceptProposedAction()
+            self.slot_swap_requested.emit(src_idx, self.slot_idx)
+            return
+        event.ignore()
+
+
 class BuildOptimizerDialog(QDialog):
     """Interactive local Riven-aware 7-Mod + Exilus (#9) + Arcane optimizer with built-in WFSim export."""
 
@@ -589,7 +823,7 @@ class BuildOptimizerDialog(QDialog):
         self._build_tier: str = BUILD_TIER_SP_READY
         self._no_riven_baseline: bool = True
         self._archetype: str = ARCHETYPE_AUTO
-        self._no_bane: bool = False
+        self._no_bane: bool = True
         self._base_eval: Optional[RivenEvaluation] = None
         self._current_eval: Optional[RivenEvaluation] = None
         self._current_riven: Optional[RivenData] = None
@@ -597,9 +831,16 @@ class BuildOptimizerDialog(QDialog):
         self._selected_variant_slug: Optional[str] = None
         self._valence_element: Optional[str] = None
         self._valence_bonus: float = 0.60
+        self._incarnon_evos: Dict[str, str] = {}
+        self._incarnon_popup: Optional[QDialog] = None
         self._recommended_result: Optional[BuildOptimizationResult] = None
         self._last_result: Optional[BuildOptimizationResult] = None
-        self._slot_mod_ids: List[Optional[str]] = [None] * 7
+        self._slot_mod_ids: List[Optional[str]] = [None] * 8
+        self._slot_polarized: List[bool] = [False] * 8
+        self._riven_polarized: bool = False
+        self._exilus_polarized: bool = False
+        self._locked_slots: set[int] = set()
+        self._riven_polarized: bool = False
         self._selected_arcane_id: Optional[str] = None
         self._selected_exilus_id: Optional[str] = None
         self._is_customized: bool = False
@@ -611,6 +852,9 @@ class BuildOptimizerDialog(QDialog):
         self._scenario_btns: Dict[str, QPushButton] = {}
         self._tier_btns: Dict[str, QPushButton] = {}
         self._hot_mgr = HotDataManager.instance()
+        self._builds_update_reset_timer = QTimer(self)
+        self._builds_update_reset_timer.setSingleShot(True)
+        self._builds_update_reset_timer.timeout.connect(self._refresh_build_catalog_btn)
         self._slot_frames: List[QFrame] = []
         self._slot_combos: List[CategorySearchSelector] = []
         self._stat_pills: List[QLabel] = []
@@ -623,6 +867,7 @@ class BuildOptimizerDialog(QDialog):
         self._apply_stylesheet()
         self.retranslate_ui(self._lang)
         self._hot_mgr.hot_update_state_changed.connect(self._on_builds_hot_state_changed)
+        self._hot_mgr.hot_update_finished.connect(self._on_builds_hot_finished)
         self._hot_mgr.data_hot_reloaded.connect(self._on_builds_hot_reloaded)
 
     @staticmethod
@@ -685,15 +930,19 @@ class BuildOptimizerDialog(QDialog):
         prac_lay.setContentsMargins(0, 4, 0, 0)
         prac_lay.setSpacing(8)
         self._lbl_practice_weapon = QLabel("")
-        self._cmb_practice_weapon = QComboBox()
-        self._cmb_practice_weapon.setEditable(True)
-        self._cmb_practice_weapon.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self._cmb_practice_weapon.setMinimumWidth(200)
-        self._cmb_practice_weapon.currentIndexChanged.connect(self._on_practice_weapon_changed)
+        self._cmb_practice_weapon = CategorySearchSelector(
+            weapon_class="rifle",
+            theme_colors=self._theme_colors,
+            font_px=self._font_px,
+            parent=self._practice_bar,
+        )
+        self._cmb_practice_weapon.setMinimumWidth(260)
+        self._cmb_practice_weapon.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._cmb_practice_weapon.item_id_selected.connect(self._on_practice_weapon_selected)
         self._lbl_practice_hint = QLabel("")
         self._lbl_practice_hint.setWordWrap(True)
         prac_lay.addWidget(self._lbl_practice_weapon)
-        prac_lay.addWidget(self._cmb_practice_weapon)
+        prac_lay.addWidget(self._cmb_practice_weapon, stretch=1)
         prac_lay.addWidget(self._lbl_practice_hint, stretch=1)
         self._practice_bar.hide()
         hdr_lay.addWidget(self._practice_bar)
@@ -744,9 +993,8 @@ class BuildOptimizerDialog(QDialog):
             btn.clicked.connect(lambda _chk=False, k=skey: self._set_scenario(k))
             self._scenario_btns[skey] = btn
             ctrl_row_1.addWidget(btn)
-            # Keep at most 2 core scenario chips visible (steel_path / general) to reduce top-bar clutter
-            if skey not in (SCENARIO_STEEL_PATH, "general"):
-                btn.hide()
+            # All builds follow universal (enemy-agnostic) optimization; hide enemy-faction chips
+            btn.hide()
         ctrl_row_1.addStretch(1)
 
         self._lbl_variant = QLabel("")
@@ -757,6 +1005,14 @@ class BuildOptimizerDialog(QDialog):
         self._cmb_variant.hide()
         ctrl_row_1.addWidget(self._lbl_variant)
         ctrl_row_1.addWidget(self._cmb_variant)
+
+        self._btn_incarnon_evos = QPushButton("")
+        self._btn_incarnon_evos.setObjectName("ScenarioPillBtn")
+        self._btn_incarnon_evos.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_incarnon_evos.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_incarnon_evos.clicked.connect(self._open_incarnon_evo_popup)
+        self._btn_incarnon_evos.hide()
+        ctrl_row_1.addWidget(self._btn_incarnon_evos)
         body_lay.addLayout(ctrl_row_1)
 
         # Control Bar Row 2: Applicable Archetype + Progenitor Valence (Kuva/Tenet/Coda only!) + No-Bane + Reset
@@ -787,9 +1043,19 @@ class BuildOptimizerDialog(QDialog):
         ctrl_row_2.addWidget(self._spin_valence_pct)
 
         self._chk_no_bane = QCheckBox("")
+        self._chk_no_bane.setChecked(True)
         self._chk_no_bane.toggled.connect(self._on_no_bane_toggled)
+        self._chk_no_bane.hide()
         ctrl_row_2.addWidget(self._chk_no_bane)
         ctrl_row_2.addStretch(1)
+
+        self._btn_reopt_locked = QPushButton("")
+        self._btn_reopt_locked.setObjectName("ReoptLockedBtn")
+        self._btn_reopt_locked.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_reopt_locked.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_reopt_locked.setEnabled(False)
+        self._btn_reopt_locked.clicked.connect(self._on_reoptimize_around_edits_clicked)
+        ctrl_row_2.addWidget(self._btn_reopt_locked)
 
         self._btn_reset_rec = QPushButton("")
         self._btn_reset_rec.setObjectName("SecondaryBtn")
@@ -835,12 +1101,19 @@ class BuildOptimizerDialog(QDialog):
         )
         self._cmb_exilus.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._cmb_exilus.item_id_selected.connect(self._on_exilus_selected)
+        self._btn_exilus_pol = QPushButton("", self)
+        self._btn_exilus_pol.setObjectName("ExilusPolarityPill")
+        self._btn_exilus_pol.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_exilus_pol.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_exilus_pol.clicked.connect(self._toggle_exilus_polarized)
+        self._btn_exilus_pol.hide()
 
         sum_grid.addWidget(self._lbl_arcane, 0, 0)
         sum_grid.addWidget(self._cmb_arcane, 0, 1)
         sum_grid.addWidget(self._lbl_arcane_none, 0, 1)
         sum_grid.addWidget(self._lbl_exilus, 0, 2)
         sum_grid.addWidget(self._cmb_exilus, 0, 3)
+        sum_grid.addWidget(self._btn_exilus_pol, 0, 4)
         sum_grid.setColumnStretch(1, 1)
         sum_grid.setColumnStretch(3, 1)
         sum_outer.addLayout(sum_grid)
@@ -1005,6 +1278,23 @@ class BuildOptimizerDialog(QDialog):
             QPushButton#SecondaryBtn:hover {{
                 background-color: {sec_hover};
             }}
+            QPushButton#ReoptLockedBtn {{
+                background-color: {_blend_hex(bg, accent, 0.22)};
+                color: {accent};
+                border: 1.5px solid {accent};
+                border-radius: 6px;
+                padding: 5px 12px;
+                font-size: {fpx}px;
+                font-weight: 700;
+            }}
+            QPushButton#ReoptLockedBtn:hover {{
+                background-color: {_blend_hex(bg, accent, 0.34)};
+            }}
+            QPushButton#ReoptLockedBtn:disabled {{
+                background-color: {_blend_hex(bg, "#FFFFFF", 0.06)};
+                color: {_blend_hex(bg, text, 0.40)};
+                border: 1px solid {_blend_hex(bg, border, 0.25)};
+            }}
             QPushButton#ScenarioPillBtn {{
                 background-color: {sec_bg};
                 color: {text};
@@ -1018,9 +1308,15 @@ class BuildOptimizerDialog(QDialog):
                 background-color: {sec_hover};
             }}
             QPushButton#ScenarioPillBtn:checked {{
-                background-color: {accent};
-                color: {pill_fg};
-                border-color: {accent};
+                background-color: {_blend_hex(bg, accent, 0.20)};
+                color: {accent};
+                border: 1.5px solid {accent};
+                font-weight: 700;
+            }}
+            QPushButton#ScenarioPillBtn:checked:hover {{
+                background-color: {_blend_hex(bg, accent, 0.28)};
+                color: {accent};
+                border: 1.5px solid {accent};
             }}
             QCheckBox {{
                 spacing: 7px;
@@ -1081,7 +1377,8 @@ class BuildOptimizerDialog(QDialog):
             f"QLabel {{ color: #FDE68A; background-color: #2E1D08; border: 1px solid #F59E0B; border-radius: 6px; padding: 4px 8px; font-size: {small_px}px; font-weight: bold; }}"
         )
         self._lbl_practice_weapon.setStyleSheet(f"color: {accent}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
-        self._cmb_practice_weapon.setStyleSheet(combo_css)
+        self._cmb_practice_weapon.set_theme_colors(colors)
+        self._cmb_practice_weapon.set_font_px(fpx)
         self._lbl_practice_hint.setStyleSheet(f"color: #FDE68A; font-size: {small_px}px; background: transparent; border: none;")
         self._lbl_exilus.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
         self._lbl_rationale_hdr.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
@@ -1130,12 +1427,24 @@ class BuildOptimizerDialog(QDialog):
         self.setWindowTitle(I18N.t("panel.opt_dialog_title", self._lang))
         self._lbl_title.setText(I18N.t("panel.opt_dialog_title", self._lang))
         self._chk_no_bane.setText(I18N.t("panel.opt_no_bane_chk", self._lang))
+        _is_zh_reopt = self._lang in ("zh_CN", "zh_TW")
+        self._btn_reopt_locked.setText("✨ 围绕已改重配" if _is_zh_reopt else "✨ Re-optimize Around Edits")
+        self._btn_reopt_locked.setToolTip(
+            "保留你手动修改/锁定的 Mod 槽位，自动重新优化其余槽位与赋能"
+            if _is_zh_reopt
+            else "Keep your manually edited/locked Mod slots and re-optimize remaining slots & Arcane"
+        )
         self._btn_reset_rec.setText(I18N.t("panel.opt_reset_btn", self._lang))
         self._lbl_archetype.setText(I18N.t("panel.opt_archetype_label", self._lang))
         self._lbl_variant.setText(I18N.t("panel.opt_variant_label", self._lang))
         self._lbl_valence.setText(I18N.t("panel.opt_valence_label", self._lang))
         self._lbl_practice_weapon.setText(I18N.t("panel.opt_practice_weapon_label", self._lang))
         self._lbl_practice_hint.setText(I18N.t("panel.opt_practice_banner", self._lang))
+        if self._is_practice_mode and self._practice_weapons:
+            self._rebuild_practice_weapon_combo(
+                preserve_slug=self._cmb_practice_weapon.current_id(),
+                trigger_load=False,
+            )
         self._lbl_arcane.setText(I18N.t("panel.opt_arcane_label", self._lang))
         self._lbl_arcane_none.setText(I18N.t("panel.opt_no_arcane", self._lang))
         self._lbl_exilus.setText(I18N.t("panel.opt_exilus_label", self._lang))
@@ -1199,15 +1508,66 @@ class BuildOptimizerDialog(QDialog):
         self.raise_()
         self.activateWindow()
 
+    def show_practice_mode_for_weapon(self, name_en: str, name_zh: str = "") -> None:
+        """Open Practice Mode directly pre-selected to the matching weapon from Codex."""
+        from src.build_optimizer import _load_variant_families
+
+        by_fam, slug_to_fam = _load_variant_families()
+        en_l = " ".join((name_en or "").strip().split()).lower()
+        zh_l = "".join((name_zh or "").strip().split()).lower()
+        slug_guess = en_l.replace(" ", "_").replace("-", "_").replace("'", "")
+
+        target_slug = ""
+        # 1. Exact slug or variant-family match
+        if slug_guess in slug_to_fam:
+            fam_list = by_fam.get(slug_to_fam[slug_guess]) or []
+            if fam_list:
+                target_slug = fam_list[0].slug
+        # 2. Match any variant by English or Chinese name
+        if not target_slug:
+            for vlist in by_fam.values():
+                for v in vlist:
+                    v_en = " ".join((v.name_en or "").strip().split()).lower()
+                    v_zh = "".join((v.name_zh or "").strip().split()).lower()
+                    if (en_l and v_en == en_l) or (zh_l and v_zh == zh_l):
+                        target_slug = vlist[0].slug
+                        break
+                if target_slug:
+                    break
+        # 3. Substring fallback (e.g. base weapon name -> Prime / Kuva / Tenet / Coda family)
+        if not target_slug and (en_l or zh_l):
+            for vlist in by_fam.values():
+                for v in vlist:
+                    v_en = " ".join((v.name_en or "").strip().split()).lower()
+                    v_zh = "".join((v.name_zh or "").strip().split()).lower()
+                    if (en_l and en_l in v_en) or (zh_l and zh_l in v_zh):
+                        target_slug = vlist[0].slug
+                        break
+                if target_slug:
+                    break
+
+        self.show_practice_mode(default_slug=target_slug or "torid")
+
     def show_practice_mode(self, default_slug: str = "torid") -> None:
         """Open Build Optimizer in Practice / Sandbox mode when no Riven card has been scanned yet."""
-        from src.build_optimizer import _load_variant_families
+        from src.build_optimizer import (
+            _load_variant_families,
+            is_companion_or_sentinel_weapon,
+            list_warframe_and_companion_menu_entries,
+            pick_family_menu_representative,
+        )
 
         self._is_practice_mode = True
         by_fam, _ = _load_variant_families()
         if not self._practice_weapons:
-            # Pick the preferred top variant of every weapon family, sorted with popular meta weapons first
-            top_list = [vlist[0] for vlist in by_fam.values() if vlist]
+            # Prefer base/normal weapon per family; fall back to variant only when no base exists (e.g. Kuva Bramma)
+            top_list = []
+            for vlist in by_fam.values():
+                if not vlist:
+                    continue
+                rep = pick_family_menu_representative(vlist)
+                if not is_companion_or_sentinel_weapon(rep.slug, rep.name_en, rep.weapon_class):
+                    top_list.append(rep)
             featured = (
                 "torid", "kuva_bramma", "glaive_prime", "burston_prime", "laetum",
                 "phenmor", "felarx", "tenet_arca_plasmor", "kuva_nukor", "coda_tysis",
@@ -1215,40 +1575,77 @@ class BuildOptimizerDialog(QDialog):
             )
             feat_rank = {s: i for i, s in enumerate(featured)}
             top_list.sort(key=lambda v: (feat_rank.get(v.slug, 999), v.name_zh))
+            top_list.extend(list_warframe_and_companion_menu_entries())
             self._practice_weapons = top_list
 
-        is_zh = self._lang in ("zh_CN", "zh_TW")
-        self._updating_widgets = True
-        try:
-            self._cmb_practice_weapon.blockSignals(True)
-            self._cmb_practice_weapon.clear()
-            for v in self._practice_weapons:
-                disp = f"{v.name_zh} ({v.name_en})" if is_zh else v.name_en
-                self._cmb_practice_weapon.addItem(disp, v.slug)
-            idx = self._cmb_practice_weapon.findData(default_slug)
-            self._cmb_practice_weapon.setCurrentIndex(idx if idx >= 0 else 0)
-            self._cmb_practice_weapon.blockSignals(False)
-        finally:
-            self._updating_widgets = False
-
+        self._rebuild_practice_weapon_combo(preserve_slug=default_slug, trigger_load=False)
         self._practice_bar.show()
-        chosen_slug = self._cmb_practice_weapon.currentData() or default_slug
+        chosen_slug = self._cmb_practice_weapon.current_id() or default_slug
         self._load_practice_weapon(str(chosen_slug))
         self.showNormal()
         self.raise_()
         self.activateWindow()
 
-    def _on_practice_weapon_changed(self, _index: int) -> None:
+    def _rebuild_practice_weapon_combo(
+        self,
+        *,
+        preserve_slug: str = "",
+        trigger_load: bool = False,
+    ) -> None:
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        target_slug = preserve_slug
+        if target_slug and not any(v.slug == target_slug for v in self._practice_weapons):
+            from src.build_optimizer import _load_variant_families
+
+            by_fam, slug_to_fam = _load_variant_families()
+            fk = slug_to_fam.get(target_slug)
+            if not (fk and fk in by_fam):
+                target_slug = self._practice_weapons[0].slug if self._practice_weapons else ""
+        elif not target_slug:
+            target_slug = self._practice_weapons[0].slug if self._practice_weapons else ""
+
+        self._updating_widgets = True
+        try:
+            self._cmb_practice_weapon.populate_weapons(
+                self._practice_weapons,
+                placeholder=(
+                    "搜索武器中英文名，或点 ▾ 按分类选择..."
+                    if is_zh
+                    else "Search weapon or click ▾ by category..."
+                ),
+                lang=self._lang,
+                selected_slug=target_slug,
+            )
+        finally:
+            self._updating_widgets = False
+
+        if trigger_load and self._is_practice_mode and target_slug:
+            self._load_practice_weapon(target_slug)
+
+    def _on_practice_weapon_selected(self, slug: str) -> None:
         if self._updating_widgets or not self._is_practice_mode:
             return
-        slug = self._cmb_practice_weapon.currentData()
         if isinstance(slug, str) and slug:
             self._load_practice_weapon(slug)
 
     def _load_practice_weapon(self, slug: str) -> None:
         v = next((x for x in self._practice_weapons if x.slug == slug), None)
         if v is None:
+            # Allow direct loading of any specific variant selected via search (e.g. 'silva_aegis_prime')
+            from src.build_optimizer import _load_variant_families
+
+            by_fam, slug_to_fam = _load_variant_families()
+            fk = slug_to_fam.get(slug)
+            if fk and fk in by_fam:
+                v = next((x for x in by_fam[fk] if x.slug == slug), None)
+        if v is None:
             return
+        if v.weapon_class in ("warframe", "companion"):
+            self._render_placeholder_empty_build(v)
+            return
+        self._summary_frame.show()
+        self._btn_send_wfsim.setEnabled(True)
+        self._btn_send_riven_only.setEnabled(True)
         dummy_ev = RivenEvaluation(
             weapon_name=v.name_zh,
             weapon_name_en=v.name_en,
@@ -1270,10 +1667,85 @@ class BuildOptimizerDialog(QDialog):
             weapon_slug=v.slug, weapon_name_en=v.name_en, weapon_class=v.weapon_class
         )
         self._selected_variant_slug = v.slug
+        self._incarnon_evos.clear()
         self._current_eval = apply_variant_to_evaluation(dummy_ev, v)
         self._init_valence_for_active_weapon()
         self._reset_archetype_for_active_weapon()
         self._recompute_recommended()
+
+    def _render_placeholder_empty_build(self, entry: WeaponVariantInfo) -> None:
+        """Render an empty 8-slot placeholder view when a Warframe or Companion is selected."""
+        lang = self._lang
+        is_zh = lang in ("zh_CN", "zh_TW")
+        self._current_eval = None
+        self._current_riven = None
+        self._last_result = None
+        self._slot_mod_ids = [None] * 8
+        self._slot_polarized = [False] * 8
+        self._riven_polarized = False
+        self._exilus_polarized = False
+        self._locked_slots.clear()
+        self._btn_reopt_locked.setEnabled(False)
+        self._clear_mod_grid()
+
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        bg = colors.get("bg", "#120C20")
+        border = colors.get("border", "#A876FF")
+        text = colors.get("text", "#EFE4FF")
+        card_bg = _blend_hex(bg, "#FFFFFF", 0.04)
+        border_soft = _blend_hex(bg, border, 0.42)
+        muted = _blend_hex(text, border, 0.35)
+        fpx = self._font_px
+        sub_px = max(9, fpx - 1)
+
+        disp = entry.name_zh if is_zh else entry.name_en
+        kind_lbl = (
+            ("战甲" if is_zh else "Warframe")
+            if entry.weapon_class == "warframe"
+            else ("同伴" if is_zh else "Companion")
+        )
+        self._lbl_weapon_meta.setText(
+            f"{disp} [{kind_lbl}]  ·  "
+            + ("配卡功能暂未开放，槽位暂时留空" if is_zh else "Builds coming soon — slots reserved empty")
+        )
+
+        # Render 8 clean empty slot cards so layout stays balanced
+        empty_slot_txt = "（槽位暂留空）" if is_zh else "(Empty — Coming soon)"
+        for idx in range(8):
+            card = QFrame()
+            card.setObjectName("ModCard")
+            card.setStyleSheet(
+                f"QFrame#ModCard {{ background-color: {card_bg}; border: 1px dashed {border_soft}; border-radius: 8px; }}"
+            )
+            lay = QVBoxLayout(card)
+            lay.setContentsMargins(9, 7, 9, 7)
+            lay.setSpacing(4)
+            idx_lbl = QLabel(f"#{idx + 1}")
+            idx_lbl.setStyleSheet(f"color: {muted}; font-size: {sub_px}px; background: transparent; border: none;")
+            lay.addWidget(idx_lbl)
+            ph_lbl = QLabel(empty_slot_txt)
+            ph_lbl.setStyleSheet(f"color: {muted}; font-size: {fpx}px; background: transparent; border: none;")
+            ph_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lay.addWidget(ph_lbl, stretch=1)
+            self._slot_frames.append(card)
+            self._mod_grid.addWidget(card, idx // 4, idx % 4)
+
+        self._summary_frame.hide()
+        self._lbl_variant.hide()
+        self._cmb_variant.hide()
+        self._lbl_valence.hide()
+        self._cmb_valence_elem.hide()
+        self._spin_valence_pct.hide()
+        self._lbl_archetype.hide()
+        self._cmb_archetype.hide()
+        self._btn_incarnon_evos.hide()
+        self._btn_send_wfsim.setEnabled(False)
+        self._btn_send_riven_only.setEnabled(False)
+        self._lbl_rationale_body.setText(
+            "• 战甲与同伴已完成角色/种类归类，自动配卡与槽位编辑功能将在后续版本开放，当前配卡槽位暂时留空。"
+            if is_zh
+            else "• Warframes and Companions are categorized in the selector; build optimization and slot editing will be added in a future update."
+        )
 
     def _init_valence_for_active_weapon(self) -> None:
         ev = self._current_eval
@@ -1331,8 +1803,9 @@ class BuildOptimizerDialog(QDialog):
             self._recompute_recommended()
 
     def set_slot_mod(self, slot_idx: int, mod_id: Optional[str]) -> None:
-        """Replace Mod in `slot_idx` (0..6) and live-recalculate."""
-        if not (0 <= slot_idx < 7) or self._current_eval is None:
+        """Replace Mod in `slot_idx` (0..6 for Riven mode, 0..7 for No-Riven mode) and live-recalculate."""
+        max_slots = 7 if (not self._no_riven_baseline) else 8
+        if not (0 <= slot_idx < max_slots) or self._current_eval is None:
             return
         pool = get_mod_pool(
             self._current_eval.weapon_class,
@@ -1363,11 +1836,16 @@ class BuildOptimizerDialog(QDialog):
                         other = mod_by_id[existing_id]
                         if other.exclusive_group == new_mod.exclusive_group:
                             self._slot_mod_ids[j] = None
+                            self._locked_slots.discard(j)
                             self._conflict_notice = (
                                 f"已自动卸下互斥 Mod【{other.name_zh}】（与【{new_mod.name_zh}】同系不可共存）",
                                 f"Auto-removed conflicting [{other.name_en}] (mutually exclusive with [{new_mod.name_en}])",
                             )
         self._slot_mod_ids[slot_idx] = new_id
+        if new_id is not None:
+            self._locked_slots.add(slot_idx)
+        else:
+            self._locked_slots.discard(slot_idx)
         self._evaluate_current_selection()
 
     def set_selected_arcane(self, arcane_id: Optional[str]) -> None:
@@ -1395,22 +1873,117 @@ class BuildOptimizerDialog(QDialog):
         if not archetype_key or archetype_key == self._archetype:
             return
         self._archetype = archetype_key
+        # Sync Incarnon evolution preset with archetype choice for ALL `non_crit_2000` Incarnon weapons
+        # (Laetum, Phenmor, Felarx, etc.): non_crit_devour <-> standard <-> auto.
+        ev = self._current_eval
+        if ev is not None and self._build_tier == BUILD_TIER_SP_READY:
+            from src.build_rules import BuildRulesRepository
+
+            derived = BuildRulesRepository.instance().resolve_incarnon_evos_for_archetype(
+                ev.weapon_slug, ev.weapon_name_en, archetype_key
+            )
+            if derived is not None:
+                self._incarnon_evos = derived
         self._recompute_recommended()
 
     def reset_to_recommended(self) -> None:
         if self._recommended_result is None:
             return
         rec = self._recommended_result
-        self._slot_mod_ids = [s.mod.id for s in rec.mods[:7]]
-        while len(self._slot_mod_ids) < 7:
+        slot_count = 7 if rec.use_riven else 8
+        self._slot_mod_ids = [s.mod.id for s in rec.mods[:slot_count]]
+        while len(self._slot_mod_ids) < 8:
             self._slot_mod_ids.append(None)
         self._selected_arcane_id = rec.arcane.id if rec.arcane is not None else None
         self._selected_exilus_id = None
         self._is_customized = False
+        self._locked_slots.clear()
         self._conflict_notice = None
+        self._auto_polarize_slots(rec)
         self._last_result = rec
+        self._btn_reopt_locked.setEnabled(False)
         self._btn_reset_rec.setEnabled(False)
         self._render_result(rec)
+
+    def _auto_polarize_slots(self, res: BuildOptimizationResult) -> None:
+        """Auto-polarize highest-drain slots so total drain fits weapon capacity (60 gun / 70 melee)."""
+        self._slot_polarized = [False] * 8
+        self._riven_polarized = False
+        self._exilus_polarized = False
+        cap_max = 70 if (res.weapon_class or "").lower() == "melee" else 60
+        slot_count = 7 if res.use_riven else 8
+
+        drains: List[Tuple[int, int]] = []  # (drain, slot_idx; -1 = riven)
+        total = 0
+        for i in range(slot_count):
+            if i < len(res.mods):
+                m = res.mods[i].mod
+                _pol, d = lookup_mod_polarity_and_drain(m.name_en, m.name_zh, m.id)
+                total += d
+                drains.append((d, i))
+        if res.use_riven:
+            total += 18
+            drains.append((18, -1))
+
+        # Polarize highest-drain slots first until total <= cap_max
+        drains.sort(key=lambda x: x[0], reverse=True)
+        for d, s_idx in drains:
+            if total <= cap_max:
+                break
+            saved = d - calc_effective_drain(d, True)
+            if saved <= 0:
+                continue
+            if s_idx == -1:
+                self._riven_polarized = True
+            else:
+                self._slot_polarized[s_idx] = True
+            total -= saved
+
+    def _toggle_slot_polarized(self, slot_idx: int) -> None:
+        if 0 <= slot_idx < 8:
+            self._slot_polarized[slot_idx] = not self._slot_polarized[slot_idx]
+            if self._last_result is not None:
+                self._render_result(self._last_result)
+
+    def _toggle_riven_polarized(self) -> None:
+        self._riven_polarized = not self._riven_polarized
+        if self._last_result is not None:
+            self._render_result(self._last_result)
+
+    def _toggle_exilus_polarized(self) -> None:
+        self._exilus_polarized = not self._exilus_polarized
+        if self._last_result is not None:
+            self._render_result(self._last_result)
+
+    def _compute_capacity_summary(
+        self,
+        res: BuildOptimizationResult,
+        mod_by_id: Dict[str, ModDef],
+    ) -> Tuple[int, int, int]:
+        """Return `(used_capacity, max_capacity, polarized_slot_count)` for active build."""
+        cap_max = 70 if (res.weapon_class or "").lower() == "melee" else 60
+        slot_count = 7 if res.use_riven else 8
+        used = 0
+        pol_cnt = 0
+        for i in range(slot_count):
+            mid = self._slot_mod_ids[i] if i < len(self._slot_mod_ids) else None
+            m = mod_by_id.get(mid) if mid else None
+            if m is not None:
+                _pol, d = lookup_mod_polarity_and_drain(m.name_en, m.name_zh, m.id)
+                is_pol = bool(self._slot_polarized[i])
+                used += calc_effective_drain(d, is_pol)
+                if is_pol:
+                    pol_cnt += 1
+        if res.use_riven:
+            used += calc_effective_drain(18, self._riven_polarized)
+            if self._riven_polarized:
+                pol_cnt += 1
+        if res.exilus_mod is not None:
+            _ep, ed = lookup_mod_polarity_and_drain(res.exilus_mod.name_en, res.exilus_mod.name_zh, res.exilus_mod.id)
+            used += calc_effective_drain(ed, self._exilus_polarized)
+            if self._exilus_polarized:
+                pol_cnt += 1
+        return used, cap_max, pol_cnt
 
     # ---- Internal logic ----
 
@@ -1450,6 +2023,233 @@ class BuildOptimizerDialog(QDialog):
         self._no_bane = bool(checked)
         self._recompute_recommended()
 
+    def get_active_incarnon_evo_ids(self) -> List[str]:
+        """Return WFSim `payload[5]` evolution perk string IDs (`["", evo2, evo3, evo4, ...]`).
+
+        WFSim's `importShare` maps index `i` -> tier `i + 1` and calls `id.startsWith(pre)`,
+        so index 0 is `""` (keep default Evo I) and indices 1..4 carry snake_case perk IDs.
+        """
+        ev = self._current_eval
+        if ev is None or self._build_tier != BUILD_TIER_SP_READY:
+            return []
+        from src.build_rules import BuildRulesRepository
+
+        ov = BuildRulesRepository.instance().resolve_incarnon_effective_stats(
+            ev.weapon_slug, ev.weapon_name_en, selected_evos=self._incarnon_evos
+        )
+        if not ov or not isinstance(ov.get("evolutions"), dict):
+            return []
+        evos_cfg = ov["evolutions"]
+        sel_map = ov.get("selected_evos") or {}
+        evo_ids: List[str] = [""]  # index 0 -> Tier 1 (Evo I default)
+        for sk in ("evo_2", "evo_3", "evo_4", "evo_5"):
+            opts = evos_cfg.get(sk)
+            if not isinstance(opts, list) or not opts:
+                continue
+            chosen_id = str(sel_map.get(sk) or "")
+            chosen_opt = next(
+                (o for o in opts if isinstance(o, dict) and str(o.get("id") or "") == chosen_id),
+                opts[0] if isinstance(opts[0], dict) else None,
+            )
+            slug = ""
+            if isinstance(chosen_opt, dict):
+                # Prefer official English name in parentheses (e.g. "死亡首级 (Deadhead)" -> "deadhead")
+                name_str = str(chosen_opt.get("name") or "")
+                m = re.search(r"\(([A-Za-z0-9'\-\s]+)\)", name_str)
+                if m:
+                    en_clean = m.group(1).strip().lower().replace("'", "")
+                    slug = re.sub(r"[^a-z0-9]+", "_", en_clean).strip("_")
+                if not slug:
+                    slug = str(chosen_opt.get("id") or "").strip().lower()
+            evo_ids.append(slug)
+        return evo_ids if any(evo_ids) else []
+
+    def set_incarnon_evolutions(self, evos: Optional[Dict[str, str]]) -> None:
+        """Set custom Incarnon Evo II/III/IV/V perk IDs (or None/empty to restore Auto Meta) and recompute."""
+        self._incarnon_evos = dict(evos) if isinstance(evos, dict) else {}
+        if self._is_customized and self._locked_slots:
+            self._on_reoptimize_around_edits_clicked()
+        elif self._is_customized:
+            self._evaluate_current_selection()
+        else:
+            self._recompute_recommended()
+
+    def _sync_incarnon_evo_btn(self) -> None:
+        if not hasattr(self, "_btn_incarnon_evos"):
+            return
+        ev = self._current_eval
+        if (
+            ev is None
+            or self._build_tier != BUILD_TIER_SP_READY
+            or self._archetype == "standard"
+        ):
+            self._btn_incarnon_evos.hide()
+            return
+        from src.build_rules import BuildRulesRepository
+
+        ov = BuildRulesRepository.instance().resolve_incarnon_effective_stats(
+            ev.weapon_slug, ev.weapon_name_en, selected_evos=self._incarnon_evos
+        )
+        if not ov or not ov.get("evolutions"):
+            self._btn_incarnon_evos.hide()
+            return
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        is_custom = bool(ov.get("is_custom"))
+        if is_zh:
+            self._btn_incarnon_evos.setText(
+                "灵化进化：已自定义 ▾" if is_custom else "灵化进化：自动推荐（热门） ▾"
+            )
+            tip_lines = [
+                f"当前灵化基础面板：暴率 {float(ov['base_cc'])*100:.1f}% · 爆伤 {float(ov['base_cd']):.2f}x · 触发 {float(ov['base_sc'])*100:.1f}%"
+            ]
+        else:
+            self._btn_incarnon_evos.setText(
+                "Incarnon Evos: Custom ▾" if is_custom else "Incarnon Evos: Auto (Meta) ▾"
+            )
+            tip_lines = [
+                f"Effective Incarnon Base: {float(ov['base_cc'])*100:.1f}% CC · {float(ov['base_cd']):.2f}x CD · {float(ov['base_sc'])*100:.1f}% SC"
+            ]
+        for p in ov.get("active_perks") or []:
+            tip_lines.append(f"• {p['stage_label']}: {p['name']} ({p['desc']})")
+        self._btn_incarnon_evos.setToolTip("\n".join(tip_lines))
+        self._btn_incarnon_evos.setCheckable(True)
+        self._btn_incarnon_evos.setChecked(is_custom)
+        self._btn_incarnon_evos.show()
+
+    def _open_incarnon_evo_popup(self) -> None:
+        ev = self._current_eval
+        if ev is None:
+            return
+        from src.build_rules import BuildRulesRepository
+
+        repo = BuildRulesRepository.instance()
+        ov = repo.resolve_incarnon_effective_stats(
+            ev.weapon_slug, ev.weapon_name_en, selected_evos=self._incarnon_evos
+        )
+        if not ov or not ov.get("evolutions"):
+            return
+
+        if self._incarnon_popup is not None:
+            try:
+                self._incarnon_popup.hide()
+                self._incarnon_popup.deleteLater()
+            except Exception:
+                pass
+            self._incarnon_popup = None
+
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        colors = self._theme_colors
+        bg = colors.get("bg", "#120C20")
+        border = colors.get("border", "#A876FF")
+        accent = colors.get("accent", "#FFD166")
+        text = colors.get("text", "#EFE4FF")
+        muted = colors.get("muted", "#B0A6C8")
+
+        pop = QDialog(self, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
+        pop.setStyleSheet(
+            f"QDialog {{ background-color: {bg}; border: 1.5px solid {accent}; border-radius: 8px; }}"
+            f"QLabel {{ color: {text}; background: transparent; border: none; }}"
+            f"QRadioButton {{ color: {text}; background: transparent; spacing: 6px; padding: 2px 4px; }}"
+            f"QRadioButton::indicator {{ width: 13px; height: 13px; border-radius: 7px; border: 1.5px solid {border}; background: {bg}; }}"
+            f"QRadioButton::indicator:checked {{ border: 1.5px solid {accent}; background: {accent}; }}"
+            f"QPushButton {{ background-color: {_blend_hex(bg, border, 0.25)}; color: {accent}; border: 1px solid {accent}; border-radius: 5px; padding: 4px 10px; font-weight: bold; }}"
+            f"QPushButton:hover {{ background-color: {_blend_hex(bg, accent, 0.22)}; }}"
+        )
+        lay = QVBoxLayout(pop)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(8)
+
+        lbl_hdr = QLabel(
+            f"{ev.weapon_name or ev.weapon_name_en} · 灵化进化词条" if is_zh else f"{ev.weapon_name_en} · Incarnon Evolutions"
+        )
+        lbl_hdr.setStyleSheet(f"color: {accent}; font-weight: bold; font-size: {self._font_px + 1}px;")
+        lay.addWidget(lbl_hdr)
+
+        lbl_preview = QLabel("")
+        lbl_preview.setStyleSheet(
+            f"color: {text}; background-color: {_blend_hex(bg, border, 0.16)}; "
+            f"border: 1px solid {_blend_hex(bg, border, 0.45)}; border-radius: 5px; padding: 5px 8px; font-size: {self._font_px - 1}px;"
+        )
+        lay.addWidget(lbl_preview)
+
+        def _update_preview() -> None:
+            cur = repo.resolve_incarnon_effective_stats(
+                ev.weapon_slug, ev.weapon_name_en, selected_evos=self._incarnon_evos
+            )
+            if not cur:
+                return
+            if is_zh:
+                lbl_preview.setText(
+                    f"有效基础面板：暴率 {float(cur['base_cc'])*100:.1f}%  ·  爆伤 {float(cur['base_cd']):.2f}x  ·  触发 {float(cur['base_sc'])*100:.1f}%"
+                )
+            else:
+                lbl_preview.setText(
+                    f"Effective Base: {float(cur['base_cc'])*100:.1f}% CC  ·  {float(cur['base_cd']):.2f}x CD  ·  {float(cur['base_sc'])*100:.1f}% SC"
+                )
+
+        evos_cfg = ov["evolutions"]
+        selected_map = dict(ov.get("selected_evos") or {})
+        btn_groups: List[QButtonGroup] = []
+        for stage_key, stage_lbl in (("evo_2", "Evo II"), ("evo_3", "Evo III"), ("evo_4", "Evo IV"), ("evo_5", "Evo V")):
+            opts = evos_cfg.get(stage_key)
+            if not isinstance(opts, list) or not opts:
+                continue
+            lbl_s = QLabel(stage_lbl)
+            lbl_s.setStyleSheet(f"color: {accent}; font-weight: bold; font-size: {self._font_px}px; margin-top: 2px;")
+            lay.addWidget(lbl_s)
+            grp = QButtonGroup(pop)
+            btn_groups.append(grp)
+            for opt in opts:
+                if not isinstance(opt, dict):
+                    continue
+                oid = str(opt.get("id") or "")
+                oname = str(opt.get("name") or oid)
+                odesc = str(opt.get("desc") or "")
+                tag = (" [推荐]" if is_zh else " [Meta]") if opt.get("default") else ""
+                rb = QRadioButton(f"{oname}{tag}  —  {odesc}" if odesc else f"{oname}{tag}")
+                rb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                rb.setChecked(selected_map.get(stage_key) == oid)
+                grp.addButton(rb)
+                lay.addWidget(rb)
+
+                def _on_pick(checked: bool, sk: str = stage_key, pid: str = oid) -> None:
+                    if not checked:
+                        return
+                    nxt = dict(self._incarnon_evos)
+                    nxt[sk] = pid
+                    self._incarnon_evos = nxt
+                    _update_preview()
+                    self.set_incarnon_evolutions(self._incarnon_evos)
+
+                rb.toggled.connect(_on_pick)
+
+        _update_preview()
+        foot = QHBoxLayout()
+        foot.addStretch(1)
+        btn_reset = QPushButton("恢复自动推荐" if is_zh else "Reset to Auto (Meta)")
+        btn_reset.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn_reset.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        def _on_reset() -> None:
+            self.set_incarnon_evolutions({})
+            pop.close()
+
+        btn_reset.clicked.connect(_on_reset)
+        foot.addWidget(btn_reset)
+        lay.addLayout(foot)
+
+        pop.adjustSize()
+        pos = self._btn_incarnon_evos.mapToGlobal(QPoint(0, self._btn_incarnon_evos.height() + 4))
+        screen = QGuiApplication.screenAt(pos) or QGuiApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            px = min(max(avail.left() + 8, pos.x()), max(avail.left() + 8, avail.right() - pop.width() - 8))
+            py = min(max(avail.top() + 8, pos.y()), max(avail.top() + 8, avail.bottom() - pop.height() - 8))
+            pos = QPoint(px, py)
+        pop.move(pos)
+        self._incarnon_popup = pop
+        pop.show()
+
     def _on_reset_recommended_clicked(self) -> None:
         self.reset_to_recommended()
 
@@ -1466,10 +2266,16 @@ class BuildOptimizerDialog(QDialog):
             self._chk_no_riven.blockSignals(True)
             self._chk_no_riven.setChecked(True)
             self._chk_no_riven.blockSignals(False)
+        if self._build_tier == BUILD_TIER_STARTER:
+            self._archetype = ARCHETYPE_AUTO
+            self._lbl_archetype.hide()
+            self._cmb_archetype.hide()
         self._recompute_recommended()
 
     def _on_no_riven_toggled(self, checked: bool) -> None:
         self._no_riven_baseline = bool(checked)
+        if self._no_riven_baseline and self._build_tier == BUILD_TIER_STARTER:
+            self._archetype = ARCHETYPE_AUTO
         self._recompute_recommended()
 
     def _refresh_build_catalog_btn(self) -> None:
@@ -1521,25 +2327,80 @@ class BuildOptimizerDialog(QDialog):
             self._lbl_disclaimer.setText(f"{base_disc}  ·  {ver_tag}")
 
     def _on_update_builds_clicked(self) -> None:
-        self._hot_mgr.start_hot_update(["builds"])
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        if self._hot_mgr.is_updating():
+            self._builds_update_reset_timer.stop()
+            self._btn_update_builds.setEnabled(False)
+            self._btn_update_builds.setText("⏳ 更新中..." if is_zh else "⏳ Updating...")
+            self._btn_update_builds.setStyleSheet(
+                f"QPushButton {{ background-color: #1E293B; color: #FCD34D; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+            )
+            self._builds_update_reset_timer.start(2200)
+            return
+        self._builds_update_reset_timer.stop()
+        self._btn_update_builds.setEnabled(False)
+        self._btn_update_builds.setText("⏳ 更新中..." if is_zh else "⏳ Updating...")
+        self._btn_update_builds.setStyleSheet(
+            f"QPushButton {{ background-color: #1E293B; color: #FCD34D; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+        )
+        started = self._hot_mgr.start_hot_update(["builds"])
+        if not started:
+            self._builds_update_reset_timer.start(1800)
 
     def _on_builds_hot_state_changed(self, running: bool, modules: list) -> None:
         if not hasattr(self, "_btn_update_builds"):
             return
+        is_zh = self._lang in ("zh_CN", "zh_TW")
         if running and ("builds" in modules or not modules):
-            is_zh = self._lang in ("zh_CN", "zh_TW")
+            self._builds_update_reset_timer.stop()
             self._btn_update_builds.setEnabled(False)
             self._btn_update_builds.setText("⏳ 更新中..." if is_zh else "⏳ Updating...")
+            self._btn_update_builds.setStyleSheet(
+                f"QPushButton {{ background-color: #1E293B; color: #FCD34D; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+            )
         else:
             self._btn_update_builds.setEnabled(True)
+            if not self._builds_update_reset_timer.isActive():
+                self._refresh_build_catalog_btn()
+
+    def _on_builds_hot_finished(self, res: dict) -> None:
+        if not hasattr(self, "_btn_update_builds"):
+            return
+        mods_req = [str(m).lower() for m in (res.get("modules") or [])]
+        if mods_req and "builds" not in mods_req:
+            return
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        status = str(res.get("status") or "").lower()
+        self._btn_update_builds.setEnabled(True)
+        if status in ("ok", "partial"):
+            self._btn_update_builds.setText("✓ 配装库已更新" if is_zh else "✓ Builds Updated")
+            self._btn_update_builds.setStyleSheet(
+                f"QPushButton {{ background-color: #112A1D; color: #4ADE80; border: 1px solid #22C55E; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+            )
+            self._builds_update_reset_timer.start(2600)
+        elif status == "failed":
+            self._btn_update_builds.setText("⚠ 更新失败" if is_zh else "⚠ Update Failed")
+            self._btn_update_builds.setStyleSheet(
+                f"QPushButton {{ background-color: #2E1316; color: #F87171; border: 1px solid #EF4444; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+            )
+            self._builds_update_reset_timer.start(3000)
+        else:
             self._refresh_build_catalog_btn()
 
     def _on_builds_hot_reloaded(self, modules: list) -> None:
-        if "builds" in (modules or []):
-            BuildCatalogRepository.instance().reload()
-            self._refresh_build_catalog_btn()
+        mods_set = set(modules or [])
+        if mods_set & {"builds", "mods", "weapons"}:
+            from src.build_optimizer import reload_optimizer_catalog
+
+            reload_optimizer_catalog()
+            if "builds" in mods_set:
+                BuildCatalogRepository.instance().reload()
+                self._refresh_build_catalog_btn()
             if self._current_eval is not None:
-                self._recompute_recommended()
+                if self._is_customized and self._locked_slots:
+                    self._on_reoptimize_around_edits_clicked()
+                else:
+                    self._recompute_recommended()
 
     def _recompute_recommended(self) -> None:
         if self._current_eval is None:
@@ -1548,53 +2409,125 @@ class BuildOptimizerDialog(QDialog):
             self._btn_reset_rec.setEnabled(False)
             return
         if self._no_riven_baseline:
+            eff_arch = ARCHETYPE_AUTO if self._build_tier == BUILD_TIER_STARTER else self._archetype
             rec = optimize_sp_baseline_build(
                 self._current_eval,
                 tier=self._build_tier,
                 use_riven=False,
                 allow_bane_mods=not self._no_bane,
+                archetype=eff_arch,
                 valence_element=self._valence_element,
                 valence_bonus=self._valence_bonus if self._valence_element else None,
+                incarnon_evos=self._incarnon_evos or None,
             )
         else:
+            eval_riven = self._current_eval
+            inc_deltas_r: Optional[Dict[str, float]] = None
+            if self._build_tier == BUILD_TIER_SP_READY:
+                eval_riven, inc_ov_r = _apply_incarnon_override(
+                    self._current_eval,
+                    tier=self._build_tier,
+                    archetype_id=self._archetype,
+                    incarnon_evos=self._incarnon_evos or None,
+                )
+                if isinstance(inc_ov_r, dict):
+                    inc_deltas_r = inc_ov_r.get("extra_deltas")
             rec = optimize_build_for_riven(
-                self._current_eval,
+                eval_riven,
                 scenario=self._scenario,
                 allow_bane_mods=not self._no_bane,
                 archetype=self._archetype,
                 valence_element=self._valence_element,
                 valence_bonus=self._valence_bonus if self._valence_element else None,
+                incarnon_deltas=inc_deltas_r,
             )
         self._recommended_result = rec
-        self._slot_mod_ids = [s.mod.id for s in rec.mods[:7]]
-        while len(self._slot_mod_ids) < 7:
+        slot_count = 7 if rec.use_riven else 8
+        self._slot_mod_ids = [s.mod.id for s in rec.mods[:slot_count]]
+        while len(self._slot_mod_ids) < 8:
             self._slot_mod_ids.append(None)
         self._selected_arcane_id = rec.arcane.id if rec.arcane is not None else None
         self._selected_exilus_id = None
         self._is_customized = False
+        self._locked_slots.clear()
         self._conflict_notice = None
+        self._auto_polarize_slots(rec)
         self._last_result = rec
         self._lbl_wfsim_feedback.hide()
         self._btn_send_wfsim.setEnabled(True)
         # In Practice Mode (no scanned Riven stats), only full-build export applies (Riven-only has 0 stats)
         self._btn_send_riven_only.setEnabled(not self._is_practice_mode)
+        self._btn_reopt_locked.setEnabled(False)
         self._btn_reset_rec.setEnabled(False)
         self._render_result(rec)
+
+    def _on_reoptimize_around_edits_clicked(self) -> None:
+        """Re-optimize all unlocked Mod slots & Arcane while preserving every user-edited slot in place."""
+        if self._current_eval is None or not self._locked_slots:
+            return
+        use_riven = not self._no_riven_baseline
+        slot_count = 7 if use_riven else 8
+        pinned_by_slot: Dict[int, str] = {
+            idx: str(self._slot_mod_ids[idx])
+            for idx in sorted(self._locked_slots)
+            if 0 <= idx < slot_count and self._slot_mod_ids[idx]
+        }
+        if not pinned_by_slot:
+            self._btn_reopt_locked.setEnabled(False)
+            return
+
+        eff_arch = ARCHETYPE_AUTO if (not use_riven and self._build_tier == BUILD_TIER_STARTER) else self._archetype
+        reopt = optimize_around_pinned_mods(
+            self._current_eval,
+            list(pinned_by_slot.values()),
+            tier=self._build_tier,
+            use_riven=use_riven,
+            allow_bane_mods=not self._no_bane,
+            scenario=self._scenario,
+            archetype=eff_arch,
+            valence_element=self._valence_element,
+            valence_bonus=self._valence_bonus if self._valence_element else None,
+            exilus_mod_id=self._selected_exilus_id,
+            incarnon_evos=self._incarnon_evos or None,
+        )
+
+        # Keep every user-locked Mod in its exact slot index; fill remaining slots with newly optimized Mods
+        pinned_id_set = set(pinned_by_slot.values())
+        fill_ids = [s.mod.id for s in reopt.mods if s.mod.id not in pinned_id_set]
+        new_slots: List[Optional[str]] = [None] * 8
+        fill_iter = iter(fill_ids)
+        for idx in range(slot_count):
+            if idx in pinned_by_slot:
+                new_slots[idx] = pinned_by_slot[idx]
+            else:
+                new_slots[idx] = next(fill_iter, None)
+        self._slot_mod_ids = new_slots
+        self._selected_arcane_id = reopt.arcane.id if reopt.arcane is not None else None
+        self._is_customized = True
+        self._conflict_notice = None
+        self._auto_polarize_slots(reopt)
+        self._last_result = reopt
+        self._btn_reopt_locked.setEnabled(bool(self._locked_slots))
+        self._btn_reset_rec.setEnabled(True)
+        self._render_result(reopt)
 
     def _evaluate_current_selection(self) -> None:
         if self._current_eval is None:
             return
         rec = self._recommended_result
-        rec_mods = [s.mod.id for s in rec.mods[:7]] if rec is not None else []
-        while len(rec_mods) < 7:
+        use_riven = not self._no_riven_baseline
+        slot_count = 7 if use_riven else 8
+        rec_mods = [s.mod.id for s in rec.mods[:slot_count]] if rec is not None else []
+        while len(rec_mods) < 8:
             rec_mods.append(None)
         rec_arc = rec.arcane.id if (rec is not None and rec.arcane is not None) else None
 
         self._is_customized = (
-            (self._slot_mod_ids != rec_mods)
+            (self._slot_mod_ids[:slot_count] != rec_mods[:slot_count])
             or (self._selected_arcane_id != rec_arc)
             or (self._selected_exilus_id is not None)
         )
+        self._btn_reopt_locked.setEnabled(bool(self._locked_slots))
         self._btn_reset_rec.setEnabled(self._is_customized)
 
         if not self._is_customized and rec is not None:
@@ -1603,9 +2536,21 @@ class BuildOptimizerDialog(QDialog):
             return
 
         ref_score = rec.total_dps_index if rec is not None else None
+        eval_for_custom = self._current_eval
+        inc_deltas_c: Optional[Dict[str, float]] = None
+        if self._build_tier == BUILD_TIER_SP_READY:
+            eff_arch_c = ARCHETYPE_AUTO if self._build_tier == BUILD_TIER_STARTER else self._archetype
+            eval_for_custom, inc_ov_c = _apply_incarnon_override(
+                self._current_eval,
+                tier=self._build_tier,
+                archetype_id=eff_arch_c,
+                incarnon_evos=self._incarnon_evos or None,
+            )
+            if isinstance(inc_ov_c, dict):
+                inc_deltas_c = inc_ov_c.get("extra_deltas")
         custom_res = evaluate_custom_build_for_riven(
-            self._current_eval,
-            self._slot_mod_ids,
+            eval_for_custom,
+            self._slot_mod_ids[:slot_count],
             self._selected_arcane_id,
             scenario=self._scenario,
             reference_score=ref_score,
@@ -1613,9 +2558,38 @@ class BuildOptimizerDialog(QDialog):
             archetype=self._archetype,
             valence_element=self._valence_element,
             valence_bonus=self._valence_bonus if self._valence_element else None,
+            use_riven=use_riven,
+            incarnon_deltas=inc_deltas_c,
         )
         self._last_result = custom_res
         self._render_result(custom_res)
+
+    def swap_mod_slots(self, src_idx: int, dst_idx: int) -> None:
+        """Swap two Mod slots (including polarization & user-lock states) and re-evaluate left-to-right elemental order."""
+        if self._current_eval is None:
+            return
+        use_riven = not self._no_riven_baseline
+        slot_count = 7 if use_riven else 8
+        if not (0 <= src_idx < slot_count and 0 <= dst_idx < slot_count) or src_idx == dst_idx:
+            return
+        self._slot_mod_ids[src_idx], self._slot_mod_ids[dst_idx] = (
+            self._slot_mod_ids[dst_idx],
+            self._slot_mod_ids[src_idx],
+        )
+        self._slot_polarized[src_idx], self._slot_polarized[dst_idx] = (
+            self._slot_polarized[dst_idx],
+            self._slot_polarized[src_idx],
+        )
+        src_locked = src_idx in self._locked_slots
+        dst_locked = dst_idx in self._locked_slots
+        self._locked_slots.discard(src_idx)
+        self._locked_slots.discard(dst_idx)
+        if src_locked:
+            self._locked_slots.add(dst_idx)
+        if dst_locked:
+            self._locked_slots.add(src_idx)
+        self._conflict_notice = None
+        self._evaluate_current_selection()
 
     def _on_slot_mod_selected(self, slot_idx: int, mod_id: str) -> None:
         if self._updating_widgets:
@@ -1731,11 +2705,13 @@ class BuildOptimizerDialog(QDialog):
                 "#67E8F9",
             )
         )
-        # Per-element concrete value + percentage pills (e.g. "腐蚀: 198 (+180%)")
+        # Per-element concrete value + percentage pills (e.g. "腐蚀: 198 (+180%)" or "束缚: 1,234 (+120%)")
         if summary.element_breakdown:
+            _tau_func_names = {"束缚", "穿骨", "撕裂", "Bind", "Marrow", "Rend"}
             for e_zh, e_en, e_dmg, e_pct in summary.element_breakdown:
                 e_lbl = e_zh if is_zh else e_en
-                pills_data.append((e_lbl, f"{_fmt_num(e_dmg)} ({_fmt_pct(e_pct)})", "#86EFAC"))
+                e_col = "#C084FC" if (e_zh in _tau_func_names or e_en in _tau_func_names) else "#86EFAC"
+                pills_data.append((e_lbl, f"{_fmt_num(e_dmg)} ({_fmt_pct(e_pct)})", e_col))
         else:
             pills_data.append(("元素" if is_zh else "Elemental", _fmt_pct(summary.elemental_pct), "#86EFAC"))
 
@@ -1793,10 +2769,8 @@ class BuildOptimizerDialog(QDialog):
                     meta_parts.append(I18N.t("panel.opt_modified_badge", lang, delta=res.delta_vs_recommended_pct))
                 self._lbl_weapon_meta.setText("  ·  ".join(meta_parts))
 
-                # Declutter redundant archetype/practice hint when in no-Riven baseline mode
+                # Keep archetype selector visible in both Riven and No-Riven modes whenever >1 archetype applies
                 self._lbl_practice_hint.setVisible(self._is_practice_mode and res.use_riven)
-                self._lbl_archetype.setVisible(res.use_riven)
-                self._cmb_archetype.setVisible(res.use_riven)
 
                 # Sync Variant dropdown (visible ONLY when this weapon family has multiple variants)
                 if len(self._variants) > 1:
@@ -1829,6 +2803,11 @@ class BuildOptimizerDialog(QDialog):
                 a_idx = self._cmb_archetype.findData(self._archetype)
                 self._cmb_archetype.setCurrentIndex(a_idx if a_idx >= 0 else 0)
                 self._cmb_archetype.blockSignals(False)
+                is_starter_mode = self._no_riven_baseline and (self._build_tier == BUILD_TIER_STARTER)
+                show_arch = (len(avail_archs) > 1) and (not is_starter_mode)
+                self._lbl_archetype.setVisible(show_arch)
+                self._cmb_archetype.setVisible(show_arch)
+                self._sync_incarnon_evo_btn()
 
                 # Sync Progenitor Valence controls (visible ONLY for Kuva / Tenet / Coda weapons!)
                 if is_progenitor_weapon(ev.weapon_slug, ev.weapon_name_en) and self._valence_element:
@@ -1857,7 +2836,7 @@ class BuildOptimizerDialog(QDialog):
             accent = colors.get("accent", "#FFD166")
             text = colors.get("text", "#EFE4FF")
             card_bg = _blend_hex(bg, "#000000", 0.20)
-            edited_bg = _blend_hex(bg, accent, 0.09)
+            edited_bg = _blend_hex(bg, accent, 0.15)
             muted = _blend_hex(text, border, 0.35)
 
             pool = get_mod_pool(
@@ -1867,15 +2846,29 @@ class BuildOptimizerDialog(QDialog):
                 weapon_slug=ev.weapon_slug if ev is not None else "",
                 weapon_name_en=ev.weapon_name_en if ev is not None else "",
             )
+            slot_count = 7 if res.use_riven else 8
             mod_by_id: Dict[str, ModDef] = {m.id: m for m in pool}
             gain_by_id: Dict[str, float] = {s.mod.id: s.marginal_gain_pct for s in res.mods}
             rec_ids: List[Optional[str]] = (
-                [s.mod.id for s in self._recommended_result.mods[:7]]
+                [s.mod.id for s in self._recommended_result.mods[:slot_count]]
                 if self._recommended_result is not None
                 else []
             )
-            while len(rec_ids) < 7:
+            while len(rec_ids) < 8:
                 rec_ids.append(None)
+
+            # Append live Capacity & Polarized slot count to header meta
+            used_cap, max_cap, pol_cnt = self._compute_capacity_summary(res, mod_by_id)
+            over_cap = used_cap > max_cap
+            cap_prefix = "⚠ " if over_cap else ""
+            cap_txt = (
+                f"{cap_prefix}容量 {used_cap}/{max_cap} · 已极化 {pol_cnt} 槽"
+                if is_zh
+                else f"{cap_prefix}Capacity {used_cap}/{max_cap} · {pol_cnt} Polarized"
+            )
+            cur_meta = self._lbl_weapon_meta.text()
+            if cur_meta:
+                self._lbl_weapon_meta.setText(f"{cur_meta}  ·  {cap_txt}")
 
             self._clear_mod_grid()
 
@@ -1884,17 +2877,27 @@ class BuildOptimizerDialog(QDialog):
             fpx = self._font_px
             sub_px = max(9, fpx - 2)
             stat_px = max(10, fpx - 1)
-            for idx in range(7):
+            for idx in range(slot_count):
                 cur_mid = self._slot_mod_ids[idx]
                 cur_mod = mod_by_id.get(cur_mid) if cur_mid else None
-                slot_edited = self._is_customized and (cur_mid != rec_ids[idx])
+                slot_locked = (idx in self._locked_slots) and (cur_mid is not None)
+                slot_edited = slot_locked or (self._is_customized and (cur_mid != rec_ids[idx]))
+                is_pol = bool(self._slot_polarized[idx])
 
-                card = QFrame()
-                card.setObjectName(f"ModCard_{idx}")
                 c_border = accent if slot_edited else _blend_hex(bg, border, 0.55)
                 c_bg = edited_bg if slot_edited else card_bg
-                card.setStyleSheet(
-                    f"QFrame#ModCard_{idx} {{ background-color: {c_bg}; border: 1px solid {c_border}; border-radius: 8px; }}"
+                card_qss = f"QFrame#ModCard_{idx} {{ background-color: {c_bg}; border: 1px solid {c_border}; border-radius: 8px; }}"
+                card = _DraggableModSlotCard(
+                    idx,
+                    accent_hex=accent,
+                    normal_qss=card_qss,
+                    bg_hex=c_bg,
+                )
+                card.slot_swap_requested.connect(self.swap_mod_slots)
+                card.setToolTip(
+                    "按住卡片空白处可拖动与其他槽位对换位置（实时改变元素合成顺序）"
+                    if is_zh
+                    else "Drag card to swap slot position (updates left-to-right elemental order)"
                 )
                 lay = QVBoxLayout(card)
                 lay.setContentsMargins(9, 7, 9, 7)
@@ -1902,18 +2905,74 @@ class BuildOptimizerDialog(QDialog):
 
                 top_row = QHBoxLayout()
                 top_row.setContentsMargins(0, 0, 0, 0)
-                idx_lbl = QLabel(f"#{idx + 1}")
+                top_row.setSpacing(4)
+                idx_lbl = QLabel(f"⋮⋮ #{idx + 1}")
+                idx_lbl.setCursor(Qt.CursorShape.OpenHandCursor)
                 idx_lbl.setStyleSheet(f"color: {muted}; font-size: {sub_px}px; background: transparent; border: none;")
                 top_row.addWidget(idx_lbl)
-                top_row.addStretch(1)
                 if cur_mod is not None and cur_mod.compat_weapon:
                     ex_lbl = QLabel("★专属" if is_zh else "★Excl")
                     ex_lbl.setStyleSheet(f"color: #C084FC; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
                     top_row.addWidget(ex_lbl)
+                if (not res.use_riven) and res.riven_replace_mod_id and cur_mid == res.riven_replace_mod_id:
+                    rep_lbl = QLabel("可换紫卡" if is_zh else "Riven Slot")
+                    rep_lbl.setStyleSheet(f"color: #D8B4FE; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
+                    top_row.addWidget(rep_lbl)
                 if slot_edited:
-                    ed_lbl = QLabel(I18N.t("panel.opt_slot_modified_tag", lang))
+                    ed_lbl = QLabel(
+                        ("🔒 已改" if is_zh else "🔒 Edited")
+                        if slot_locked
+                        else I18N.t("panel.opt_slot_modified_tag", lang)
+                    )
                     ed_lbl.setStyleSheet(f"color: {accent}; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
                     top_row.addWidget(ed_lbl)
+                top_row.addStretch(1)
+
+                # Polarity + Drain + Slot Polarization toggle pill
+                if cur_mod is not None:
+                    pol_key, base_drain = lookup_mod_polarity_and_drain(cur_mod.name_en, cur_mod.name_zh, cur_mod.id)
+                    eff_drain = calc_effective_drain(base_drain, is_pol)
+                    pol_sym, pol_hex = POLARITY_DISPLAY.get(pol_key, ("·", muted))
+                    pol_state_txt = (
+                        ("已极化" if is_pol else "未极化")
+                        if is_zh
+                        else ("Pol" if is_pol else "Unpol")
+                    )
+                    canon_pol = normalize_polarity_key(pol_key)
+                    icon_tint = "#4ADE80" if is_pol else ("#F0D58C" if canon_pol == "umbra" else pol_hex)
+                    pol_qicon = (
+                        IconManager.instance().get_polarity_qicon(canon_pol, size=14, color_hex=icon_tint)
+                        if canon_pol
+                        else QIcon()
+                    )
+                    if not pol_qicon.isNull():
+                        pol_btn = QPushButton(f"{eff_drain} · {pol_state_txt}", card)
+                        pol_btn.setIcon(pol_qicon)
+                        pol_btn.setIconSize(QSize(14, 14))
+                    else:
+                        pol_btn = QPushButton(f"{pol_sym} {eff_drain} · {pol_state_txt}", card)
+                    pol_btn.setObjectName("SlotPolarityBtn")
+                    pol_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    pol_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                    pol_btn.setToolTip(
+                        f"点击切换槽位极化状态（原消耗 {base_drain} → 极化后 {calc_effective_drain(base_drain, True)}）"
+                        if is_zh
+                        else f"Click to toggle slot polarization (base {base_drain} → polarized {calc_effective_drain(base_drain, True)})"
+                    )
+                    if is_pol:
+                        pol_btn.setStyleSheet(
+                            f"QPushButton {{ color: #4ADE80; background-color: rgba(34, 197, 94, 34); "
+                            f"border: 1px solid rgba(74, 222, 128, 130); border-radius: 4px; "
+                            f"padding: 1px 6px; font-size: {sub_px}px; font-weight: 700; }}"
+                        )
+                    else:
+                        pol_btn.setStyleSheet(
+                            f"QPushButton {{ color: {pol_hex}; background-color: rgba(148, 163, 184, 22); "
+                            f"border: 1px solid rgba(148, 163, 184, 70); border-radius: 4px; "
+                            f"padding: 1px 6px; font-size: {sub_px}px; font-weight: 600; }}"
+                        )
+                    pol_btn.clicked.connect(lambda _c=False, s_i=idx: self._toggle_slot_polarized(s_i))
+                    top_row.addWidget(pol_btn)
                 lay.addLayout(top_row)
 
                 sel = CategorySearchSelector(weapon_class=res.weapon_class, theme_colors=colors, font_px=fpx, parent=card)
@@ -1927,9 +2986,15 @@ class BuildOptimizerDialog(QDialog):
                 sel.item_id_selected.connect(lambda mid, s_idx=idx: self._on_slot_mod_selected(s_idx, mid))
                 lay.addWidget(sel)
 
+                from src.build_rules import BuildRulesRepository
+
+                set_eval_ui = BuildRulesRepository.instance().evaluate_active_mod_sets(s.mod.id for s in res.mods)
+                active_set_members = set_eval_ui.get("active_member_ids") or set()
                 if cur_mod is not None:
                     secondary = cur_mod.name_en if is_zh else cur_mod.name_zh
                     stat_txt = format_mod_stats(cur_mod, res.weapon_class, lang)
+                    if cur_mod.id in active_set_members:
+                        stat_txt = f"{stat_txt} · {'套装激活' if is_zh else 'Set Active'}" if stat_txt else ("套装激活" if is_zh else "Set Active")
                     gain_val = gain_by_id.get(cur_mod.id, 0.0)
                     gain_color = "#6EE7B7" if gain_val >= 0 else "#FCA5A5"
                     gain_txt = I18N.t("panel.opt_mod_gain", lang, gain=gain_val)
@@ -1954,68 +3019,67 @@ class BuildOptimizerDialog(QDialog):
                 self._slot_combos.append(sel)
                 self._mod_grid.addWidget(card, idx // 4, idx % 4)
 
-            # Slot 7 (8th card): Active Scanned Riven — Warframe Riven Purple!
-            rcard = QFrame()
-            rcard.setObjectName("RivenCard")
-            rcard.setStyleSheet(
-                "QFrame#RivenCard { background-color: #2A1246; border: 2px solid #C084FC; border-radius: 8px; }"
-            )
-            rlay = QVBoxLayout(rcard)
-            rlay.setContentsMargins(9, 7, 9, 7)
-            rlay.setSpacing(3)
+            # Slot 7 (8th card): Active Scanned Riven — rendered ONLY when use_riven=True!
+            if res.use_riven:
+                rcard = QFrame()
+                rcard.setObjectName("RivenCard")
+                rcard.setStyleSheet(
+                    "QFrame#RivenCard { background-color: #2A1246; border: 2px solid #C084FC; border-radius: 8px; }"
+                )
+                rlay = QVBoxLayout(rcard)
+                rlay.setContentsMargins(9, 7, 9, 7)
+                rlay.setSpacing(3)
 
-            r_tag = QLabel(
-                ("8号槽位 · 无紫卡基准" if is_zh else "Slot #8 · No-Riven Baseline")
-                if not res.use_riven
-                else I18N.t("panel.opt_riven_slot_tag", lang)
-            )
-            r_tag.setStyleSheet(f"color: #D8B4FE; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
-            if not res.use_riven and len(res.mods) >= 8:
-                slot8_mod = res.mods[7].mod
-                r_title_txt = slot8_mod.name_zh if is_zh else slot8_mod.name_en
-            else:
+                r_top = QHBoxLayout()
+                r_top.setContentsMargins(0, 0, 0, 0)
+                r_tag = QLabel(I18N.t("panel.opt_riven_slot_tag", lang))
+                r_tag.setStyleSheet(f"color: #D8B4FE; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
+                r_top.addWidget(r_tag)
+                r_top.addStretch(1)
+                r_eff_d = calc_effective_drain(18, self._riven_polarized)
+                r_pol_txt = (
+                    ("已极化" if self._riven_polarized else "未极化")
+                    if is_zh
+                    else ("Pol" if self._riven_polarized else "Unpol")
+                )
+                r_pol_btn = QPushButton(f"★ {r_eff_d} · {r_pol_txt}", rcard)
+                r_pol_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                r_pol_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                r_pol_btn.setStyleSheet(
+                    f"QPushButton {{ color: {'#4ADE80' if self._riven_polarized else '#E9D5FF'}; "
+                    f"background-color: {'rgba(34, 197, 94, 34)' if self._riven_polarized else 'rgba(192, 132, 252, 34)'}; "
+                    f"border: 1px solid {'rgba(74, 222, 128, 130)' if self._riven_polarized else 'rgba(192, 132, 252, 120)'}; "
+                    f"border-radius: 4px; padding: 1px 5px; font-size: {sub_px}px; font-weight: 700; }}"
+                )
+                r_pol_btn.clicked.connect(self._toggle_riven_polarized)
+                r_top.addWidget(r_pol_btn)
+                rlay.addLayout(r_top)
+
                 r_title_txt = (
                     self._current_riven.riven_name
                     if self._current_riven and self._current_riven.riven_name
                     else res.weapon_name
                 )
-            r_title = QLabel(r_title_txt)
-            r_title.setStyleSheet(f"color: #F5D0FE; font-size: {fpx + 1}px; font-weight: bold; background: transparent; border: none;")
-            r_title.setWordWrap(True)
+                r_title = QLabel(r_title_txt)
+                r_title.setStyleSheet(f"color: #F5D0FE; font-size: {fpx + 1}px; font-weight: bold; background: transparent; border: none;")
+                r_title.setWordWrap(True)
+                rlay.addWidget(r_title)
 
-            rlay.addWidget(r_tag)
-            rlay.addWidget(r_title)
+                if ev is not None:
+                    for se in ev.stat_evaluations[:4]:
+                        line_txt = _format_riven_stat_line(se, lang)
+                        s_col = "#FCA5A5" if se.is_negative else "#E9D5FF"
+                        sl = QLabel(line_txt)
+                        sl.setStyleSheet(f"color: {s_col}; font-size: {stat_px}px; background: transparent; border: none;")
+                        sl.setWordWrap(True)
+                        rlay.addWidget(sl)
 
-            if not res.use_riven:
-                if len(res.mods) >= 8:
-                    s8_desc = QLabel(format_mod_stats(res.mods[7].mod, res.weapon_class, lang))
-                    s8_desc.setStyleSheet(f"color: #E9D5FF; font-size: {stat_px}px; background: transparent; border: none;")
-                    s8_desc.setWordWrap(True)
-                    rlay.addWidget(s8_desc)
-                if res.riven_replace_hint_zh or res.riven_replace_hint_en:
-                    hint_lbl = QLabel(res.riven_replace_hint_zh if is_zh else res.riven_replace_hint_en)
-                    hint_lbl.setStyleSheet(f"color: #FDE68A; font-size: {stat_px}px; background: transparent; border: none;")
-                    hint_lbl.setWordWrap(True)
-                    rlay.addWidget(hint_lbl)
-            elif ev is not None:
-                for se in ev.stat_evaluations[:4]:
-                    line_txt = _format_riven_stat_line(se, lang)
-                    s_col = "#FCA5A5" if se.is_negative else "#E9D5FF"
-                    sl = QLabel(line_txt)
-                    sl.setStyleSheet(f"color: {s_col}; font-size: {stat_px}px; background: transparent; border: none;")
-                    sl.setWordWrap(True)
-                    rlay.addWidget(sl)
-
-            rlay.addStretch(1)
-            r_gain = QLabel(
-                (res.forma_range or "1-3 Forma")
-                if not res.use_riven
-                else I18N.t("panel.opt_mod_gain", lang, gain=res.riven_gain_pct)
-            )
-            r_gain.setStyleSheet(f"color: #86EFAC; font-size: {stat_px}px; font-weight: bold; background: transparent; border: none;")
-            rlay.addWidget(r_gain)
-            self._slot_frames.append(rcard)
-            self._mod_grid.addWidget(rcard, 1, 3)
+                rlay.addStretch(1)
+                r_gain = QLabel(I18N.t("panel.opt_mod_gain", lang, gain=res.riven_gain_pct))
+                r_gain.setStyleSheet(f"color: #86EFAC; font-size: {stat_px}px; font-weight: bold; background: transparent; border: none;")
+                rlay.addWidget(r_gain)
+                self._slot_frames.append(rcard)
+                self._mod_grid.addWidget(rcard, 1, 3)
 
             # Searchable Arcane & Slot #9 Exilus bar
             arcanes = get_arcane_pool(res.weapon_class, optimizer_only=False)
@@ -2055,13 +3119,79 @@ class BuildOptimizerDialog(QDialog):
                     lang=lang,
                     selected_id=self._selected_exilus_id,
                 )
+                if res.exilus_mod is not None:
+                    ex_pol, ex_drain = lookup_mod_polarity_and_drain(
+                        res.exilus_mod.name_en, res.exilus_mod.name_zh, res.exilus_mod.id
+                    )
+                    ex_is_pol = bool(self._exilus_polarized)
+                    ex_eff_drain = calc_effective_drain(ex_drain, ex_is_pol)
+                    ex_sym, ex_hex = POLARITY_DISPLAY.get(ex_pol, ("·", muted))
+                    ex_canon = normalize_polarity_key(ex_pol)
+                    ex_state_txt = (
+                        ("已极化" if ex_is_pol else "未极化")
+                        if is_zh
+                        else ("Pol" if ex_is_pol else "Unpol")
+                    )
+                    ex_tint = "#4ADE80" if ex_is_pol else ("#F0D58C" if ex_canon == "umbra" else ex_hex)
+                    ex_qicon = (
+                        IconManager.instance().get_polarity_qicon(ex_canon, size=14, color_hex=ex_tint)
+                        if ex_canon
+                        else QIcon()
+                    )
+                    if not ex_qicon.isNull():
+                        self._btn_exilus_pol.setIcon(ex_qicon)
+                        self._btn_exilus_pol.setIconSize(QSize(14, 14))
+                        self._btn_exilus_pol.setText(f"{ex_eff_drain} · {ex_state_txt}")
+                    else:
+                        self._btn_exilus_pol.setIcon(QIcon())
+                        self._btn_exilus_pol.setText(f"{ex_sym} {ex_eff_drain} · {ex_state_txt}")
+                    if ex_is_pol:
+                        self._btn_exilus_pol.setStyleSheet(
+                            f"QPushButton {{ color: #4ADE80; background-color: rgba(34, 197, 94, 34); "
+                            f"border: 1px solid rgba(74, 222, 128, 130); border-radius: 4px; "
+                            f"padding: 2px 7px; font-size: {sub_px}px; font-weight: 700; }}"
+                        )
+                    else:
+                        self._btn_exilus_pol.setStyleSheet(
+                            f"QPushButton {{ color: {ex_hex}; background-color: rgba(148, 163, 184, 22); "
+                            f"border: 1px solid rgba(148, 163, 184, 70); border-radius: 4px; "
+                            f"padding: 2px 7px; font-size: {sub_px}px; font-weight: 600; }}"
+                        )
+                    pol_disp = ex_canon.capitalize() if ex_canon else ex_sym
+                    self._btn_exilus_pol.setToolTip(
+                        f"点击切换 #9 特殊功能槽极化状态（{pol_disp} · 原消耗 {ex_drain} → 极化后 {calc_effective_drain(ex_drain, True)}）"
+                        if is_zh
+                        else f"Click to toggle Slot #9 Exilus polarization ({pol_disp} · base {ex_drain} → polarized {calc_effective_drain(ex_drain, True)})"
+                    )
+                    self._btn_exilus_pol.show()
+                else:
+                    self._btn_exilus_pol.hide()
             else:
                 self._lbl_exilus.hide()
                 self._cmb_exilus.hide()
+                self._btn_exilus_pol.hide()
 
             self._render_overall_stats(res.stat_summary, lang)
 
             reasons = list(res.rationale_zh if is_zh else res.rationale_en)
+            from src.build_optimizer import TAU_COMPOUND_EFFECT_EN, TAU_COMPOUND_EFFECT_ZH
+
+            _tau_lbl_to_key = {"束缚": "bind", "穿骨": "marrow", "撕裂": "rend", "Bind": "bind", "Marrow": "marrow", "Rend": "rend"}
+            for el_lbl in (res.active_elements_zh if is_zh else res.active_elements_en):
+                tk = _tau_lbl_to_key.get(el_lbl)
+                if tk:
+                    if is_zh:
+                        reasons.append(f"已触发物理+Tau 组合状态：{TAU_COMPOUND_EFFECT_ZH[tk]}")
+                    else:
+                        reasons.append(f"Physical + Tau Status Active: {TAU_COMPOUND_EFFECT_EN[tk]}")
+            from src.build_rules import BuildRulesRepository
+
+            set_eval_rat = BuildRulesRepository.instance().evaluate_active_mod_sets(s.mod.id for s in res.mods)
+            for aset in set_eval_rat.get("active_sets") or []:
+                if is_zh:
+                    reasons.append(f"已激活套装效果：[{aset['name_zh']} {aset['count']}/{aset['total']}] — {aset['desc_zh']}")
+                else:
+                    reasons.append(f"Set Bonus Active: [{aset['name_en']} {aset['count']}/{aset['total']}] — {aset['desc_en']}")
             if self._conflict_notice is not None:
                 reasons.insert(0, self._conflict_notice[0] if is_zh else self._conflict_notice[1])
             self._lbl_rationale_body.setText("\n".join(f"• {r}" for r in reasons))
@@ -2085,8 +3215,11 @@ class BuildOptimizerDialog(QDialog):
             self.send_riven_only_to_wfsim.emit(self._current_eval, self._current_riven)
 
     def closeEvent(self, event) -> None:  # noqa: N802
+        if hasattr(self, "_builds_update_reset_timer") and self._builds_update_reset_timer.isActive():
+            self._builds_update_reset_timer.stop()
         for sig, slot in (
             (self._hot_mgr.hot_update_state_changed, self._on_builds_hot_state_changed),
+            (self._hot_mgr.hot_update_finished, self._on_builds_hot_finished),
             (self._hot_mgr.data_hot_reloaded, self._on_builds_hot_reloaded),
         ):
             try:
@@ -2098,6 +3231,7 @@ class BuildOptimizerDialog(QDialog):
     def hideEvent(self, event) -> None:  # noqa: N802
         for sel in self._slot_combos:
             sel._popup.hide()
+        self._cmb_practice_weapon._popup.hide()
         self._cmb_arcane._popup.hide()
         self._cmb_exilus._popup.hide()
         super().hideEvent(event)

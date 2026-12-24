@@ -1,0 +1,4752 @@
+{
+  "schema_version": 1,
+  "count": 180,
+  "arcanes": [
+    {
+      "slug": "akimbo_slip_shot",
+      "name_en": "Akimbo Slip Shot",
+      "name_zh": "双枪·滑射",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "滑行或处于飞身瞄准时：使用双持手枪获得 65% 的弹药效率。",
+      "stats_en": "While sliding or aim gliding: Gain 65% ammo efficiency with Dual Pistols.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Duviri/Endless: Tier 6 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 7 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 4 (Hard)",
+          "chance": 4.43
+        }
+      ]
+    },
+    {
+      "slug": "arcane_acceleration",
+      "name_en": "Arcane Acceleration",
+      "name_zh": "赋能·加速",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "造成暴击后： 30% 几率在主要武器上附加 +90% 射速（霰弹枪除外），持续 9 秒 赋能复活次数 +1",
+      "stats_en": "On Critical Hit: 30% chance for +90% Fire Rate to Primary Weapons (Excludes Shotguns) for 9s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst",
+          "chance": 10.2
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 9.25
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 6.9
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_aegis",
+      "name_en": "Arcane Aegis",
+      "name_zh": "赋能·神盾",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "当护盾受到伤害时： 3% 几率得到 +30% 护盾恢复，持续 12 秒 赋能复活次数 +1",
+      "stats_en": "On Shield Damaged: 3% chance for +30% Shield Recharge for 12s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 5.29
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 3.45
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 2.82
+        }
+      ]
+    },
+    {
+      "slug": "arcane_agility",
+      "name_en": "Arcane Agility",
+      "name_zh": "赋能·灵敏",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "受到伤害时： 60% 几率得到 +60% 跑酷速度，持续 18 秒 赋能复活次数 +1",
+      "stats_en": "On Damaged: 60% chance for +60% Parkour Velocity for 18s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst",
+          "chance": 10.2
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 9.25
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 6.67
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_arachne",
+      "name_en": "Arcane Arachne",
+      "name_zh": "赋能·蜘蛛",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "壁面攀附时： 主要武器和次要武器伤害增加 +150%，持续 30 秒 赋能复活次数 +1",
+      "stats_en": "On Wall Latch: +150% Damage to Primary and Secondary weapons for 30s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst",
+          "chance": 13.76
+        },
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 12.74
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 3.33
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 2.82
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_avenger",
+      "name_en": "Arcane Avenger",
+      "name_zh": "赋能·复仇者",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "受到伤害时： 21% 几率得到 +45% 暴击几率，持续 12 秒 赋能复活次数 +1",
+      "stats_en": "On Damaged: 21% chance for +45% Critical Chance for 12s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst",
+          "chance": 11.7
+        },
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 11.24
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 3.33
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 2.82
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_awakening",
+      "name_en": "Arcane Awakening",
+      "name_zh": "赋能·觉醒",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "装弹时： 60% 几率在手枪上附加 +150% 伤害 效果，持续 24 秒 赋能复活次数 +1",
+      "stats_en": "On Reload: 60% chance for +150% Damage to Pistols for 24s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst",
+          "chance": 18.25
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 14.63
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 6.9
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_barricade",
+      "name_en": "Arcane Barricade",
+      "name_zh": "赋能·屏障",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "装备显赫武器时：设定伤害减免至 70%。忽略其他伤害减免来源。 赋能复活次数 +1",
+      "stats_en": "While Exalted Weapon is equipped: Set Damage Reduction to 70%. Ignores other sources of Damage Reduction. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Hokra-Ruuv (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Skoth (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Sten (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Vekk (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Zef (Level 0 - 100)",
+          "chance": 20.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_barrier",
+      "name_en": "Arcane Barrier",
+      "name_zh": "赋能·壁垒",
+      "slot": "warframe",
+      "rarity": "Legendary",
+      "stats_zh": "当护盾受到伤害时： 6% 几率立刻恢复所有护盾 冷却时间 6 秒 赋能复活次数 +1",
+      "stats_en": "On Shield Damaged: 6% chance to instantly restore all Shields 6s cooldown +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 5.0
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 1.41
+        }
+      ]
+    },
+    {
+      "slug": "arcane_battery",
+      "name_en": "Arcane Battery",
+      "name_zh": "赋能·电池",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "每点护甲可获得 0.30 最大能量，最高可达 1000 能量。 赋能复活次数 +1",
+      "stats_en": "Gain 0.30 maximum Energy per Armor point, up to 1000 Energy. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Sister Of Parvos (Ascension Mode Steel Path)",
+          "chance": 20.0
+        },
+        {
+          "location": "Sister Of Parvos (Ascension Mode)",
+          "chance": 6.6
+        }
+      ]
+    },
+    {
+      "slug": "arcane_bellicose",
+      "name_en": "Arcane Bellicose",
+      "name_zh": "赋能·黩武",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "每拥有 250 最大生命值可获得 6% 技能强度，最高可达 72%。 赋能复活次数 +1",
+      "stats_en": "Gain 6% Ability Strength for every 250 Max Health up to 72%. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "H-09 Apex",
+          "chance": 12.5
+        },
+        {
+          "location": "H-09 Efervon Tank",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Antivirus Bounty (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Scaldra (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Techrot (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Scaldra Screamer",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "arcane_blade_charger",
+      "name_en": "Arcane Blade Charger",
+      "name_zh": "赋能·刀刃充能",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "主要武器击杀时： 30% 几率得到 +300% 近战伤害，持续 12 秒 赋能复活次数 +1",
+      "stats_en": "On Primary Weapon Kill: 30% chance for +300% Melee Damage for 12s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Arbitrations, Rotation B",
+          "chance": 5.0
+        },
+        {
+          "location": "Arbitrations, Rotation C",
+          "chance": 5.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_blessing",
+      "name_en": "Arcane Blessing",
+      "name_zh": "赋能·赐福",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "拾起生命时： +24 最大生命值。最多叠加到 50 层。 赋能复活次数 +1",
+      "stats_en": "On Health Pickup: +24 Max Health. Stacks up to 50x. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Lua/Circulus (Survival), Rotation C",
+          "chance": 9.62
+        }
+      ]
+    },
+    {
+      "slug": "arcane_bodyguard",
+      "name_en": "Arcane Bodyguard",
+      "name_zh": "赋能·卫士",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "30 秒内使用近战武器击杀 6 次： 恢复同伴 900 生命值 赋能复活次数 +1",
+      "stats_en": "On 6 Melee Kills within 30s: Heal Companion for 900 +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Arbitrations, Rotation A",
+          "chance": 5.0
+        },
+        {
+          "location": "Arbitrations, Rotation B",
+          "chance": 5.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_camisado",
+      "name_en": "Arcane Camisado",
+      "name_zh": "赋能·奇袭",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "召唤物进行攻击时会使下一次施放的技能强度增加 6%，最高可达 60%。Summons gain 20% Movement Speed. 赋能复活次数 +1",
+      "stats_en": "Attacks from summoned minions increase Ability Strength by 6% up to 60% on the next Ability Cast. Summons gain 20% Movement Speed. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "H-09 Apex",
+          "chance": 12.5
+        },
+        {
+          "location": "H-09 Efervon Tank",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Antivirus Bounty (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Scaldra (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Techrot (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Scaldra Screamer",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "arcane_circumvent",
+      "name_en": "Arcane Circumvent",
+      "name_zh": "赋能·规避",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "翻滚穿过敌人可窃取他们 50% 的防御。窃取的护甲持续 15 秒。 赋能复活次数 +1",
+      "stats_en": "Roll through enemies to steal 50% of their defenses for yourself. Stolen Armor lasts 15s. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "arcane_concentration",
+      "name_en": "Arcane Concentration",
+      "name_zh": "赋能·专注",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "使用技能后： +60% 技能持续时间，持续 3 秒 赋能复活次数 +1",
+      "stats_en": "On Ability Cast: +60% Ability Duration for 3s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "arcane_consequence",
+      "name_en": "Arcane Consequence",
+      "name_zh": "赋能·结果",
+      "slot": "warframe",
+      "rarity": "Common",
+      "stats_zh": "造成爆头后： +60% 跑酷速度，持续 18 秒 赋能复活次数 +1",
+      "stats_en": "On Headshot: +60% Parkour Velocity for 18s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Teralyst",
+          "chance": 14.95
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 12.05
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        }
+      ]
+    },
+    {
+      "slug": "arcane_crepuscular",
+      "name_en": "Arcane Crepuscular",
+      "name_zh": "赋能·影袭",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "隐形时，获得 +30% 技能强度和 +3 倍最终暴击伤害。 赋能复活次数 +1",
+      "stats_en": "While invisible, gain +30% Ability Strength and +3x Final Critical Damage. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "H-09 Apex",
+          "chance": 12.5
+        },
+        {
+          "location": "H-09 Efervon Tank",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Antivirus Bounty (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Scaldra (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Techrot (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Scaldra Screamer",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "arcane_defense",
+      "name_en": "Arcane Defense",
+      "name_zh": "赋能·防御",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "+102% 的几率抵挡一次 穿刺异常状态。",
+      "stats_en": "+102% chance to resist a Puncture Status effect.",
+      "drops": []
+    },
+    {
+      "slug": "arcane_deflection",
+      "name_en": "Arcane Deflection",
+      "name_zh": "赋能·偏折",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "+102% 的几率抵挡一次 切割异常状态。",
+      "stats_en": "+102% chance to resist a Slash Status effect.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 6.67
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 6.02
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_detoxifier",
+      "name_en": "Arcane Detoxifier",
+      "name_zh": "赋能·解毒",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "+102% 的几率抵挡一次 毒素异常状态。",
+      "stats_en": "+102% chance to resist a Toxin Status effect.",
+      "drops": []
+    },
+    {
+      "slug": "arcane_double_back",
+      "name_en": "Arcane Double Back",
+      "name_zh": "赋能·回返",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "每次闪避，二段跳或旋身飞跃时，获得 +25% 伤害抗性，持续 4 秒。最多叠加 3 层。",
+      "stats_en": "Gain +25% damage resistance for 4s per Dodge, Double Jump and Bullet Jump. Stacks up to 3x.",
+      "drops": [
+        {
+          "location": "Mars/Tyana Pass (Defense), Rotation C",
+          "chance": 5.28
+        }
+      ]
+    },
+    {
+      "slug": "arcane_energize",
+      "name_en": "Arcane Energize",
+      "name_zh": "赋能·充沛",
+      "slot": "warframe",
+      "rarity": "Legendary",
+      "stats_zh": "拾起能量时： 60% 几率为自己和 15 米内的友军恢复 150 能量 冷却时间 15 秒 赋能复活次数 +1",
+      "stats_en": "On Energy Pickup: 60% chance to replenish 150 Energy to self and allies within 15m 15s cooldown +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 5.0
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 1.41
+        }
+      ]
+    },
+    {
+      "slug": "arcane_eruption",
+      "name_en": "Arcane Eruption",
+      "name_zh": "赋能·爆发",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "拾起能量时： 100% 几率击倒周围的敌人 赋能复活次数 +1",
+      "stats_en": "On Energy Pickup: 100% chance to Knockdown nearby enemies +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst",
+          "chance": 10.2
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 9.25
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 6.67
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_escapist",
+      "name_en": "Arcane Escapist",
+      "name_zh": "赋能·脱逃",
+      "slot": "warframe",
+      "rarity": "Legendary",
+      "stats_zh": "怜悯之击时：获得一层脱逃效果，最多拥有 9 层。受到致命伤害时，可消耗 3 层脱逃效果，以避免死亡并获得 12 秒无敌。 赋能复活次数 +1",
+      "stats_en": "On Mercy Kill: Gain a stack of Escapist, up to 9x. On taking fatal damage, consume 3 stacks to avoid death and become invulnerable for 12s. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Temporal Archimedea Legendary Rewards",
+          "chance": 13.66
+        },
+        {
+          "location": "Temporal Archimedea Silver Rewards",
+          "chance": 8.76
+        },
+        {
+          "location": "Temporal Archimedea Gold Rewards",
+          "chance": 8.51
+        }
+      ]
+    },
+    {
+      "slug": "arcane_excision",
+      "name_en": "Arcane Excision",
+      "name_zh": "赋能·切除",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "造成技能 切割伤害时：获得每秒恢复 +12% 生命，持续 6 秒。 赋能复活次数 +1",
+      "stats_en": "On Ability Slash Damage: Gain +12% Health Regeneration/s for 6s. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Perita/Basalt (Convoy), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Coral (Defense), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Ooid (Survival), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Garnet (Assassination)",
+          "chance": 12.5
+        },
+        {
+          "location": "Perita/Basalt (Convoy), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Coral (Defense), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Ooid (Survival), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Basalt (Convoy), Rotation A",
+          "chance": 2.22
+        }
+      ]
+    },
+    {
+      "slug": "arcane_expertise",
+      "name_en": "Arcane Expertise",
+      "name_zh": "赋能·精湛",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "100% 的技能强度调整值也会应用于最大护盾。 赋能复活次数 +1",
+      "stats_en": "100% of Ability Strength modifiers are also applied to Max Shields. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "arcane_fury",
+      "name_en": "Arcane Fury",
+      "name_zh": "赋能·狂怒",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "造成暴击后： 60% 几率在近战武器上附加 +180% 近战伤害，持续 18 秒 赋能复活次数 +1",
+      "stats_en": "On Critical Hit: 60% chance for +180% Melee Damage to Melee Weapons for 18s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst",
+          "chance": 13.76
+        },
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 11.24
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 3.45
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 2.82
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_glacier",
+      "name_en": "Arcane Glacier",
+      "name_zh": "赋能·冰川",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "技能触发 冰冻异常状态时： 对受冰冻 异常状态影响的目标造成 +60% 额外技能伤害，持续 7 秒 赋能复活次数 +1",
+      "stats_en": "On Ability Cold Status: +60% Ability Damage on targets affected by Cold Status. for 7s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Perita/Basalt (Convoy), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Coral (Defense), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Ooid (Survival), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Garnet (Assassination)",
+          "chance": 12.5
+        },
+        {
+          "location": "Perita/Basalt (Convoy), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Coral (Defense), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Ooid (Survival), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Basalt (Convoy), Rotation A",
+          "chance": 2.22
+        }
+      ]
+    },
+    {
+      "slug": "arcane_grace",
+      "name_en": "Arcane Grace",
+      "name_zh": "赋能·优雅",
+      "slot": "warframe",
+      "rarity": "Legendary",
+      "stats_zh": "当生命值受到伤害时： 9% 几率得到 每秒恢复 +6% 生命，持续 9 秒 赋能复活次数 +1",
+      "stats_en": "On Health Damaged: 9% chance for +6% Health Regeneration/s for 9s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 5.0
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 1.41
+        }
+      ]
+    },
+    {
+      "slug": "arcane_guardian",
+      "name_en": "Arcane Guardian",
+      "name_zh": "赋能·保卫者",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "受到伤害时： 15% 几率得到 +900 护甲，持续 20 秒 赋能复活次数 +1",
+      "stats_en": "On Damaged: 15% chance for +900 Armor for 20s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst",
+          "chance": 15.68
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 11.92
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 6.9
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        }
+      ]
+    },
+    {
+      "slug": "arcane_healing",
+      "name_en": "Arcane Healing",
+      "name_zh": "赋能·复原",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "+102% 的几率抵挡一次 辐射异常状态。",
+      "stats_en": "+102% chance to resist a Radiation Status effect.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 6.9
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 6.02
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_hot_shot",
+      "name_en": "Arcane Hot Shot",
+      "name_zh": "赋能·热火",
+      "slot": "warframe",
+      "rarity": "Legendary",
+      "stats_zh": "使用技能对敌人造成 火焰异常状态时，获得 6% 武器暴击几率，持续 10 秒。最多叠加 50 层。",
+      "stats_en": "Gain 6% weapon Critical Chance for 10s, when using abilities to inflict Heat Status effect on enemies. Maximum 50x stacks.",
+      "drops": [
+        {
+          "location": "Temporal Archimedea Legendary Rewards",
+          "chance": 13.66
+        },
+        {
+          "location": "Temporal Archimedea Silver Rewards",
+          "chance": 8.76
+        },
+        {
+          "location": "Temporal Archimedea Gold Rewards",
+          "chance": 8.51
+        }
+      ]
+    },
+    {
+      "slug": "arcane_ice",
+      "name_en": "Arcane Ice",
+      "name_zh": "赋能·冰冷",
+      "slot": "warframe",
+      "rarity": "Common",
+      "stats_zh": "+102% 的几率抵挡一次 火焰异常状态。",
+      "stats_en": "+102% chance to resist a Heat Status effect.",
+      "drops": [
+        {
+          "location": "Sister Of Parvos (Ascension Mode Steel Path)",
+          "chance": 20.0
+        },
+        {
+          "location": "Eidolon Teralyst",
+          "chance": 14.95
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 12.05
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Sister Of Parvos (Ascension Mode)",
+          "chance": 6.6
+        }
+      ]
+    },
+    {
+      "slug": "arcane_ice_storm",
+      "name_en": "Arcane Ice Storm",
+      "name_zh": "赋能·冰暴",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "敌人被冻结时：获得 +2% 技能强度 和 +2% 技能持续时间，持续 15 秒。最多叠加到 20 层。 赋能复活次数 +1",
+      "stats_en": "On Enemy Frozen: Gain +2% Ability Strength and +2% Ability Duration for 15s. Stacks up to 20x. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Sister Of Parvos (Ascension Mode Steel Path)",
+          "chance": 20.0
+        },
+        {
+          "location": "Sister Of Parvos (Ascension Mode)",
+          "chance": 6.6
+        }
+      ]
+    },
+    {
+      "slug": "arcane_impetus",
+      "name_en": "Arcane Impetus",
+      "name_zh": "赋能·激励",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "每使用技能造成一种异常状态可增加 6% 技能强度和 3% 技能效率，持续 20 秒。 赋能复活次数 +1",
+      "stats_en": "Unique Status Effects from Abilities grant +6% Ability Strength and +3% Ability Efficiency for 20s. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "H-09 Apex",
+          "chance": 12.5
+        },
+        {
+          "location": "H-09 Efervon Tank",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Antivirus Bounty (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Scaldra (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Techrot (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Scaldra Screamer",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "arcane_intention",
+      "name_en": "Arcane Intention",
+      "name_zh": "赋能·心相",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "每个激活的导引技能提供 +250 最大生命值。",
+      "stats_en": "Gain +250 Max Health per active channeled ability.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 4 (Hard)",
+          "chance": 4.43
+        }
+      ]
+    },
+    {
+      "slug": "arcane_investment",
+      "name_en": "Arcane Investment",
+      "name_zh": "赋能·积蓄",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "拾起能量时：最大能量增加 12，最大为 600。 赋能复活次数 +1",
+      "stats_en": "On Energy Pickup: increases max Energy by 12, max 600. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Hokra-Ruuv (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Skoth (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Sten (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Vekk (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Zef (Level 0 - 100)",
+          "chance": 20.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_liquid",
+      "name_en": "Arcane Liquid",
+      "name_zh": "赋能·液态",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "+102% 的几率抵挡一次 毒气异常状态。",
+      "stats_en": "+102% chance to resist a Gas Status effect.",
+      "drops": []
+    },
+    {
+      "slug": "arcane_momentum",
+      "name_en": "Arcane Momentum",
+      "name_zh": "赋能·动量",
+      "slot": "warframe",
+      "rarity": "Common",
+      "stats_zh": "造成暴击后： 60% 几率在狙击枪上附加 +150% 装填速度，持续 12 秒 赋能复活次数 +1",
+      "stats_en": "On Critical Hit: 60% chance for +150% Reload Speed to Sniper Rifles for 12s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Teralyst",
+          "chance": 14.95
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 12.05
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_nullifier",
+      "name_en": "Arcane Nullifier",
+      "name_zh": "赋能·消磁",
+      "slot": "warframe",
+      "rarity": "Common",
+      "stats_zh": "+102% 的几率抵挡一次 磁力异常状态。",
+      "stats_en": "+102% chance to resist a Magnetic Status effect.",
+      "drops": [
+        {
+          "location": "Eidolon Teralyst",
+          "chance": 14.95
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 12.05
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        }
+      ]
+    },
+    {
+      "slug": "arcane_persistence",
+      "name_en": "Arcane Persistence",
+      "name_zh": "赋能·坚韧",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "移除所有护盾。如果护甲值高于 700：每秒受到的伤害不会超过 500。磁力异常状态和技能无效化效果会停用这层保护。 赋能复活次数 +1",
+      "stats_en": "Remove all Shields. If Armor is above 700: Cannot be hit for more than 500 Damage/s. Magnetic Status and Ability Nullifying Effects disable this protection. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "arcane_phantasm",
+      "name_en": "Arcane Phantasm",
+      "name_zh": "赋能·幻象",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "格挡时： 45% 几率得到 +60% 移动速度，持续 18 秒 赋能复活次数 +1",
+      "stats_en": "On Block: 45% chance for +60% Speed for 18s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst",
+          "chance": 10.2
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 9.25
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 6.67
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_pistoleer",
+      "name_en": "Arcane Pistoleer",
+      "name_zh": "赋能·枪炮",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "手枪弱点击杀时： 60% 几率得到 无限弹药，持续 12 秒 赋能复活次数 +1",
+      "stats_en": "On Pistol Weak Point Kill: 60% chance for Infinite Ammo for 12s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Arbitrations, Rotation A",
+          "chance": 5.0
+        },
+        {
+          "location": "Arbitrations, Rotation C",
+          "chance": 5.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_power_ramp",
+      "name_en": "Arcane Power Ramp",
+      "name_zh": "赋能·力升",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "施放技能时：下一次施放的技能获得 +9% 技能强度，最多叠加 4 层。连续施放相同技能时重置。",
+      "stats_en": "On Ability Cast: Next Ability cast gains +9% Ability Strength, stacking up to 4x. Resets when the same ability is recast consecutively.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Duviri/Endless: Tier 6 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 7 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 4 (Hard)",
+          "chance": 4.43
+        }
+      ]
+    },
+    {
+      "slug": "arcane_precision",
+      "name_en": "Arcane Precision",
+      "name_zh": "赋能·精确",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "命中弱点时： +300% 伤害 在次要武器上持续 18 秒。 赋能复活次数 +1",
+      "stats_en": "On Weak Point Hit: +300% Damage for 18s on Secondary Weapon +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst",
+          "chance": 7.02
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 5.92
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 3.45
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 2.82
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_primary_charger",
+      "name_en": "Arcane Primary Charger",
+      "name_zh": "赋能·主武充能",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "近战击杀时： 30% 几率得到 +300% 主要武器伤害，持续 12 秒 赋能复活次数 +1",
+      "stats_en": "On Melee Kill: 30% chance for +300% Primary Weapon Damage for 12s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Arbitrations, Rotation B",
+          "chance": 5.0
+        },
+        {
+          "location": "Arbitrations, Rotation C",
+          "chance": 5.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_protection",
+      "name_en": "Arcane Protection",
+      "name_zh": "赋能·防蚀",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "+102% 的几率抵挡一次 腐蚀异常状态。",
+      "stats_en": "+102% chance to resist a Corrosive Status effect.",
+      "drops": []
+    },
+    {
+      "slug": "arcane_pulse",
+      "name_en": "Arcane Pulse",
+      "name_zh": "赋能·生机",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "拾起生命时： 60% 几率为 25 米内的友军恢复 500 生命值 冷却时间 15 秒 赋能复活次数 +1",
+      "stats_en": "On Health Pickup: 60% chance to restore 500 Health to allies within 25m 15s cooldown +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 5.29
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 3.45
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 2.82
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_rage",
+      "name_en": "Arcane Rage",
+      "name_zh": "赋能·愤怒",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "造成爆头后： 15% 几率在主要武器上附加 +180% 伤害，持续 24 秒 赋能复活次数 +1",
+      "stats_en": "On Headshot: 15% chance for +180% Damage to Primary Weapons for 24s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst",
+          "chance": 13.76
+        },
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 12.74
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 3.45
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 2.82
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_rapport",
+      "name_en": "Arcane Rapport",
+      "name_zh": "赋能·亲善",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "造成技能 爆炸伤害时：同伴武器伤害提高 300%，持续 5 秒。 赋能复活次数 +1",
+      "stats_en": "On Ability Blast Damage: Companion Weapon damage increased by 300% for 5s. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Perita/Basalt (Convoy), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Coral (Defense), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Ooid (Survival), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Garnet (Assassination)",
+          "chance": 12.5
+        },
+        {
+          "location": "Perita/Basalt (Convoy), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Coral (Defense), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Ooid (Survival), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Basalt (Convoy), Rotation A",
+          "chance": 2.22
+        }
+      ]
+    },
+    {
+      "slug": "arcane_reaper",
+      "name_en": "Arcane Reaper",
+      "name_zh": "赋能·收割",
+      "slot": "operator_amp",
+      "rarity": "Legendary",
+      "stats_zh": "近战击杀时： 每秒 +24 生命恢复 和 +660 护甲，持续 10 秒。 赋能复活次数 +1",
+      "stats_en": "On Melee Kill: +24 Health Regen/s and +660 Armor for 10s. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Duviri/Endless: Tier 2 (Hard)",
+          "chance": 33.33
+        },
+        {
+          "location": "Duviri/Endless: Tier 8 (Hard)",
+          "chance": 33.33
+        },
+        {
+          "location": "Duviri/Endless: Tier 6 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 7 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 2.78
+        }
+      ]
+    },
+    {
+      "slug": "arcane_resistance",
+      "name_en": "Arcane Resistance",
+      "name_zh": "赋能·抗毒",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "+102% 的几率抵挡一次 毒素异常状态。",
+      "stats_en": "+102% chance to resist a Toxin Status effect.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 6.9
+        },
+        {
+          "location": "Eidolon Teralyst",
+          "chance": 6.78
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 6.02
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_rise",
+      "name_en": "Arcane Rise",
+      "name_zh": "赋能·崛起",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "装弹时： 60% 几率在主要武器上附加 +150% 伤害，持续 24 秒 赋能复活次数 +1",
+      "stats_en": "On Reload: 60% chance for +150% Damage to Primary Weapons for 24s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Lua/Circulus (Survival), Rotation B",
+          "chance": 7.94
+        }
+      ]
+    },
+    {
+      "slug": "arcane_sculptor",
+      "name_en": "Arcane Sculptor",
+      "name_zh": "赋能·雕塑",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "通过技能创造物体时：施放的技能效率为 175%，持续 12 秒。 赋能复活次数 +1",
+      "stats_en": "On creating an object with abilities: casts have 175% Ability Efficiency for 12s. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Uranus/Scoria's Angel (Skirmish)",
+          "chance": 25.0
+        },
+        {
+          "location": "Uranus/The Kuva Wytch (Skirmish)",
+          "chance": 25.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_shield",
+      "name_en": "Arcane Shield",
+      "name_zh": "赋能·保护",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "+102% 的几率抵挡一次 冲击异常状态。",
+      "stats_en": "+102% chance to resist an Impact Status effect.",
+      "drops": []
+    },
+    {
+      "slug": "arcane_steadfast",
+      "name_en": "Arcane Steadfast",
+      "name_zh": "赋能·坚定",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "施放技能时：有 20% 几率使接下来的三个技能不消耗能量。",
+      "stats_en": "On Ability Cast: 20% chance that the next three Abilities will not cost Energy.",
+      "drops": [
+        {
+          "location": "Mars/Tyana Pass (Defense), Rotation C",
+          "chance": 5.28
+        }
+      ]
+    },
+    {
+      "slug": "arcane_strike",
+      "name_en": "Arcane Strike",
+      "name_zh": "赋能·速攻",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "击中后： 15% 几率在近战武器上附加 提升 +60% 攻击速度，持续 18 秒 赋能复活次数 +1",
+      "stats_en": "On Hit: 15% chance for +60% Attack Speed to Melee Weapons for 18s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Gantulyst",
+          "chance": 18.25
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 14.63
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 6.9
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_survival",
+      "name_en": "Arcane Survival",
+      "name_zh": "赋能·求生",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "濒死时： 60% 几率触发 -100% 濒死倒数速度 赋能复活次数 +1",
+      "stats_en": "On Predeath: 60% chance for -100% Bleedout Rate +1 Arcane Revive",
+      "drops": []
+    },
+    {
+      "slug": "arcane_tanker",
+      "name_en": "Arcane Tanker",
+      "name_zh": "赋能·坦克",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "装备曲翼枪械时： +1,200 护甲，持续 60 秒 赋能复活次数 +1",
+      "stats_en": "On Archgun Equipped: +1,200 Armor for 60s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Arbitrations, Rotation A",
+          "chance": 5.0
+        },
+        {
+          "location": "Arbitrations, Rotation C",
+          "chance": 5.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_temperance",
+      "name_en": "Arcane Temperance",
+      "name_zh": "赋能·节制",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "-90% 救援时受到伤害 赋能复活次数 +1",
+      "stats_en": "-90% Damage Taken During Revive +1 Arcane Revive",
+      "drops": []
+    },
+    {
+      "slug": "arcane_tempo",
+      "name_en": "Arcane Tempo",
+      "name_zh": "赋能·节奏",
+      "slot": "warframe",
+      "rarity": "Common",
+      "stats_zh": "造成暴击后： 15% 几率在霰弹枪上附加 +90% 射速，持续 12 秒 赋能复活次数 +1",
+      "stats_en": "On Critical Hit: 15% chance for +90% Fire Rate to Shotguns for 12s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Teralyst",
+          "chance": 18.5
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 15.68
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_thermodynamic",
+      "name_en": "Arcane Thermodynamic",
+      "name_zh": "赋能·热学",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "拾起能量时： +24% 武器冰冻伤害。最多可叠加 10 层，持续 20 秒 · 拾起生命时： +24% 武器火焰伤害。最多可叠加 10 层。，持续 20 秒",
+      "stats_en": "On Energy Pickup: +24% Weapon Cold Damage. Stacks up to 10x. for 20s · On Health Pickup: +24% Weapon Heat Damage. Stacks up to 10x. for 20s",
+      "drops": [
+        {
+          "location": "Hokra-Ruuv (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Skoth (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Sten (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Vekk (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Zef (Level 0 - 100)",
+          "chance": 20.0
+        }
+      ]
+    },
+    {
+      "slug": "arcane_transposition",
+      "name_en": "Arcane Transposition",
+      "name_zh": "赋能·转化",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "当生命值高于 1000 时：以每秒 6 点的速率将生命值转化为能量。 赋能复活次数 +1",
+      "stats_en": "When Health is Above 1000: Convert Health into Energy at a rate of 6/s. +1 Arcane Revive",
+      "drops": []
+    },
+    {
+      "slug": "arcane_trickery",
+      "name_en": "Arcane Trickery",
+      "name_zh": "赋能·诡计",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "处决击杀时： 15% 几率进入持续 30 秒的隐身状态 赋能复活次数 +1",
+      "stats_en": "On Finisher Kill: 15% chance to become invisible for 30s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst",
+          "chance": 24.78
+        },
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 20.24
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 6.9
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_truculence",
+      "name_en": "Arcane Truculence",
+      "name_zh": "赋能·暴虐",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "当获得的超宏防护大于等于 3,000 阈值时，释放一次 30 米的范围攻击，造成最大层数的 病毒异常状态。 赋能复活次数 +1",
+      "stats_en": "When gaining 3,000 or more Overguard threshold, release a 30m Radial Attack that applies max Viral Status stacks. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "H-09 Apex",
+          "chance": 12.5
+        },
+        {
+          "location": "H-09 Efervon Tank",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Antivirus Bounty (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Scaldra (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Techrot (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Scaldra Screamer",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "arcane_ultimatum",
+      "name_en": "Arcane Ultimatum",
+      "name_zh": "赋能·通牒",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "处决击杀时： +1,200 护甲，持续 45 秒 赋能复活次数 +1",
+      "stats_en": "On Finisher Kill: +1,200 Armor for 45s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Eidolon Gantulyst (Capture)",
+          "chance": 5.29
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 3.45
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 2.82
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_universal_fallout",
+      "name_en": "Arcane Universal Fallout",
+      "name_zh": "赋能·辐照",
+      "slot": "warframe",
+      "rarity": "Legendary",
+      "stats_zh": "通过技能对敌人造成的每层 辐射异常状态会使其在死亡时有 6% 的几率掉落一个通用补给球。 赋能复活次数 +1",
+      "stats_en": "Each Radiation Status Effect inflicted on enemies by Abilities gives a 6% chance to drop a Universal Orb on enemy death. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Temporal Archimedea Legendary Rewards",
+          "chance": 13.66
+        },
+        {
+          "location": "Temporal Archimedea Silver Rewards",
+          "chance": 8.76
+        },
+        {
+          "location": "Temporal Archimedea Gold Rewards",
+          "chance": 8.51
+        }
+      ]
+    },
+    {
+      "slug": "arcane_velocity",
+      "name_en": "Arcane Velocity",
+      "name_zh": "赋能·迅速",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "造成暴击后： 90% 几率在手枪上附加 +120% 射速 效果，持续 9 秒 赋能复活次数 +1",
+      "stats_en": "On Critical Hit: 90% chance for +120% Fire Rate to Pistols for 9s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Eidolon Hydrolyst",
+          "chance": 22.23
+        },
+        {
+          "location": "Eidolon Hydrolyst (Capture)",
+          "chance": 16.79
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 6.67
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_victory",
+      "name_en": "Arcane Victory",
+      "name_zh": "赋能·胜利",
+      "slot": "warframe",
+      "rarity": "Uncommon",
+      "stats_zh": "爆头击杀时： 75% 几率得到 每秒恢复 +3% 生命，持续 9 秒 赋能复活次数 +1",
+      "stats_en": "On Headshot Kill: 75% chance for +3% Health Regeneration/s for 9s +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 6.9
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 6.02
+        },
+        {
+          "location": "Veil Proxima/Erato (Skirmish), Rotation C",
+          "chance": 5.63
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Normal)",
+          "chance": 0.67
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Normal)",
+          "chance": 0.67
+        }
+      ]
+    },
+    {
+      "slug": "arcane_warmth",
+      "name_en": "Arcane Warmth",
+      "name_zh": "赋能·温暖",
+      "slot": "warframe",
+      "rarity": "Common",
+      "stats_zh": "+102% 的几率抵挡一次 冰冻异常状态。",
+      "stats_en": "+102% chance to resist a Cold Status effect.",
+      "drops": [
+        {
+          "location": "Eidolon Teralyst",
+          "chance": 14.95
+        },
+        {
+          "location": "Eidolon Teralyst (Capture)",
+          "chance": 12.05
+        },
+        {
+          "location": "Neptune/Mammon's Prospect (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Venus/Vesper Strait (Skirmish), Rotation C",
+          "chance": 10.34
+        },
+        {
+          "location": "Pluto/Khufu Envoy (Skirmish), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Duviri Static Undercroft Portal",
+          "chance": 7.14
+        },
+        {
+          "location": "Duviri/Endless: Tier 9 (Normal)",
+          "chance": 4.0
+        },
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards",
+          "chance": 3.7
+        }
+      ]
+    },
+    {
+      "slug": "cascadia_accuracy",
+      "name_en": "Cascadia Accuracy",
+      "name_zh": "瀑流·精准",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "翻滚时： +300% 命中弱点暴击几率，持续 4 秒",
+      "stats_en": "On Roll: +300% Critical Chance on Weak Point Hits for 4s",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Fallen",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "cascadia_empowered",
+      "name_en": "Cascadia Empowered",
+      "name_zh": "瀑流·强化",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "触发异常状态时： 造成与异常状态类型匹配的 750 伤害",
+      "stats_en": "On Status Effect: Deals +750 Damage matching the Damage Type of the Status Effect",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Guardian",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "cascadia_flare",
+      "name_en": "Cascadia Flare",
+      "name_zh": "瀑流·耀炎",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "触发 火焰异常状态时： +12% 伤害，持续 10 秒。最多叠加到 480%。",
+      "stats_en": "On Heat Status Effect: +12% Damage for 10s. Stacks up to 480%.",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Watcher",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "cascadia_overcharge",
+      "name_en": "Cascadia Overcharge",
+      "name_zh": "瀑流·溢能",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "「过载护盾」处于激活状态时：+300% 暴击几率。",
+      "stats_en": "While Overshields Active: +300% Critical Chance",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Angel",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "conjunction_voltage",
+      "name_en": "Conjunction Voltage",
+      "name_zh": "联结·电压",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "触发 电击异常状态时： +1.5% 装填速度 和 +3% 多重射击，持续 12 秒。最多叠加到 40 层。",
+      "stats_en": "On Electricity Status Effect: +1.5% Reload Speed and +3% Multishot for 12s. Stacks up to 40x.",
+      "drops": [
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Weed The Gardens Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring Rewards, Rotation C",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards, Rotation C",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Weed The Gardens Rewards (Steel Path), Rotation B",
+          "chance": 8.0
+        }
+      ]
+    },
+    {
+      "slug": "emergence_dissipate",
+      "name_en": "Emergence Dissipate",
+      "name_zh": "始现·消散",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "虚空弹射时：按下 来以端点 10 米范围内散开。被击中的敌人会生成一个短暂的虚空微尘，拾取时可恢复 10 能量。",
+      "stats_en": "WHILE IN VOID SLING: Press to dissipate the endpoint in a 10m radius. Enemies hit create a short lived Void Mote that replenishes 10 Energy on pick up.",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Angel",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "emergence_renewed",
+      "name_en": "Emergence Renewed",
+      "name_zh": "始现·新生",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "能量耗尽时： 提升 300% 能量恢复速率，持续 5 秒。冷却时间 30 秒。",
+      "stats_en": "On Energy Depleted: Increase Energy Regeneration by 300% over 5s. Cooldown: 30s",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Guardian",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "emergence_savior",
+      "name_en": "Emergence Savior",
+      "name_zh": "始现·救世",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "受到致命伤害时： 5 秒内进入无敌状态，并恢复 60% 生命值。冷却时间：90 秒。",
+      "stats_en": "On Lethal Damage: Become invulnerable for 5s and recover 60% Health. Cooldown: 90s",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Fallen",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "eternal_eradicate",
+      "name_en": "Eternal Eradicate",
+      "name_zh": "永恒·湮灭",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "使用指挥官技能时： +60% 增幅器伤害，持续 8 秒",
+      "stats_en": "On Operator Ability: +60% Damage to Amps for 8s",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Fallen",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "eternal_logistics",
+      "name_en": "Eternal Logistics",
+      "name_zh": "永恒·流转",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "虚空弹射时： +75% 增幅器弹药效率，持续 8 秒",
+      "stats_en": "On Void Sling: +75% Amp Ammo Efficiency for 8s",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Seraph",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "eternal_onslaught",
+      "name_en": "Eternal Onslaught",
+      "name_zh": "永恒·猛攻",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "能量耗尽时： 180% 暴击几率，持续 8 秒",
+      "stats_en": "On Energy Depleted: 180% Critical Chance for 8s",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Watcher",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "exodia_brave",
+      "name_en": "Exodia Brave",
+      "name_zh": "神威·勇武",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "重击击杀时: +5 能量恢复率，持续 4 秒。最多叠加到 3 层。",
+      "stats_en": "On Heavy Attack Kill: +5 Energy Rate for 4s. Stacks up to 3x.",
+      "drops": [
+        {
+          "location": "Ostron (Hok), Kin",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "exodia_contagion",
+      "name_en": "Exodia Contagion",
+      "name_zh": "神威·触染",
+      "slot": "kitgun_zaw",
+      "rarity": "Legendary",
+      "stats_zh": "旋身飞跃或二段跳后： 飞身瞄准时进行近战会射出一个投射物，并在撞击后爆炸",
+      "stats_en": "After a Bullet Jump or Double Jump: Melee while Aim Gliding launches a projectile that explodes on impact",
+      "drops": [
+        {
+          "location": "Operational Supply, Defender",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "exodia_epidemic",
+      "name_en": "Exodia Epidemic",
+      "name_zh": "神威·流行病",
+      "slot": "kitgun_zaw",
+      "rarity": "Legendary",
+      "stats_zh": "旋身飞跃或二段跳后： 震地攻击向前放出一道冲击波，将敌人悬停在空中一小段时间。",
+      "stats_en": "After a Bullet Jump or Double Jump: Slam emits a shockwave forwards that suspends enemies in the air for a short period",
+      "drops": [
+        {
+          "location": "Operational Supply, Defender",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "exodia_force",
+      "name_en": "Exodia Force",
+      "name_zh": "神威·气力",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "触发异常状态时： 50% 的几率对 6 米内的敌人造成 200% 的武器伤害。",
+      "stats_en": "On Status Effect: 50% chance to deal 200% Weapon Damage to enemies within 6m.",
+      "drops": [
+        {
+          "location": "Ostron (Hok), Kin",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "exodia_hunt",
+      "name_en": "Exodia Hunt",
+      "name_zh": "神威·狩猎",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "震地攻击时： 50% 的几率将 12 米内的敌人拉至近战范围。",
+      "stats_en": "On Ground Slam: 50% chance to pull enemies within 12m into melee range.",
+      "drops": [
+        {
+          "location": "Ostron (Hok), Kin",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "exodia_might",
+      "name_en": "Exodia Might",
+      "name_zh": "神威·力量",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "处决击杀时： 50% 几率得到 +30% 生命窃取，持续 8 秒",
+      "stats_en": "On Finisher Kill: 50% chance for +30% Life Steal for 8s",
+      "drops": [
+        {
+          "location": "Ostron (Hok), Kin",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "exodia_triumph",
+      "name_en": "Exodia Triumph",
+      "name_zh": "神威·凯旋",
+      "slot": "kitgun_zaw",
+      "rarity": "Uncommon",
+      "stats_zh": "+50% 额外连击数几率",
+      "stats_en": "+50% Additional Combo Count Chance",
+      "drops": [
+        {
+          "location": "Ostron (Hok), Kin",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "exodia_valor",
+      "name_en": "Exodia Valor",
+      "name_zh": "神威·勇猛",
+      "slot": "kitgun_zaw",
+      "rarity": "Uncommon",
+      "stats_zh": "对浮空敌人有 +200% 额外连击数几率",
+      "stats_en": "+200% Additional Combo Count Chance on Lifted enemies",
+      "drops": [
+        {
+          "location": "Ostron (Hok), Kin",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "fractalized_reset",
+      "name_en": "Fractalized Reset",
+      "name_zh": "分形·重置",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "使用技能后： +240% 装填速度，持续 5 秒",
+      "stats_en": "On Ability Cast: +240% Reload Speed for 5s",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Fallen",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "longbow_sharpshot",
+      "name_en": "Longbow Sharpshot",
+      "name_zh": "弓箭·利矢",
+      "slot": "primary",
+      "rarity": "Legendary",
+      "stats_zh": "命中弱点时：下一次射击 +300% 伤害。",
+      "stats_en": "On Weak Point Hit: Gain +300% damage on your next shot.",
+      "drops": [
+        {
+          "location": "Duviri/Endless: Tier 2 (Hard)",
+          "chance": 33.33
+        },
+        {
+          "location": "Duviri/Endless: Tier 8 (Hard)",
+          "chance": 33.33
+        },
+        {
+          "location": "Duviri/Endless: Tier 6 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 7 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 2.78
+        }
+      ]
+    },
+    {
+      "slug": "magus_accelerant",
+      "name_en": "Magus Accelerant",
+      "name_zh": "魔导·触媒",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "虚空弹射时： 敌人的 火焰伤害抗性减少 65%。",
+      "stats_en": "On Void Sling: Reduce Enemy Resistance to Heat Damage by 65%.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Shadow",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_aggress",
+      "name_en": "Magus Aggress",
+      "name_zh": "魔导·侵略",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "向战甲近战传识时：巨刃的后续 4 次攻击获得 +300% 暴击伤害。冷却时间 20 秒。",
+      "stats_en": "On Warframe Melee Transference: Heavy Blades deal +300% Critical Damage for 4 consecutive attacks. Cooldown 20s.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 4 (Hard)",
+          "chance": 4.43
+        }
+      ]
+    },
+    {
+      "slug": "magus_anomaly",
+      "name_en": "Magus Anomaly",
+      "name_zh": "魔导·近点",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "向内传识时： 距离 30 米内的敌人被拉向战甲。",
+      "stats_en": "On Transference In: Enemies within 30m are pulled towards Warframe.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_cadence",
+      "name_en": "Magus Cadence",
+      "name_zh": "魔导·韵律",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "虚空弹射时： +90% 冲刺速度，持续 12 秒",
+      "stats_en": "On Void Sling: +90% Sprint Speed for 12s",
+      "drops": [
+        {
+          "location": "The Quills, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_cloud",
+      "name_en": "Magus Cloud",
+      "name_zh": "魔导·游云",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "在虚空模式时： +300% 虚空弹射范围，持续 6 秒",
+      "stats_en": "On Void Mode: +300% Void Sling Radius for 6s",
+      "drops": [
+        {
+          "location": "The Quills, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_destruct",
+      "name_en": "Magus Destruct",
+      "name_zh": "魔导·穿破",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "虚空弹射时： 敌人的 穿刺伤害抗性减少 65%。",
+      "stats_en": "On Void Sling: Reduce Enemy Resistance to Puncture Damage by 65%.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_drive",
+      "name_en": "Magus Drive",
+      "name_zh": "魔导·驱动",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "向内传识时： 提升 K 式悬浮板 150% 速度，持续 30 秒。",
+      "stats_en": "On Transference In: Increase K-Drive Speed by 150% for 30s.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_elevate",
+      "name_en": "Magus Elevate",
+      "name_zh": "魔导·振奋",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "向内传识时： 95% 几率恢复 300 的战甲生命值",
+      "stats_en": "On Transference In: 95% chance to restore 300 Health to Warframe",
+      "drops": [
+        {
+          "location": "The Quills, Architect",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_firewall",
+      "name_en": "Magus Firewall",
+      "name_zh": "魔导·防火墙",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "在虚空模式时： 每 1 秒生成一颗虚空粒子，至多 6 颗。每颗粒子可获得 12.5% 伤害减免并持续 60秒。受到伤害时消耗一颗粒子。",
+      "stats_en": "On Void Mode: Generate Void Particles every 1s up to 6 particles, each granting 12.5% Damage Reduction for 60s. Taking damage consumes a particle.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_glitch",
+      "name_en": "Magus Glitch",
+      "name_zh": "魔导·干扰",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "传识干扰： 有 102% 几率避免传识干扰。",
+      "stats_en": "On Transference Static: 102% chance to negate Transference Static.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Shadow",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_husk",
+      "name_en": "Magus Husk",
+      "name_zh": "魔导·外壳",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "在传识出战甲后： +300 护甲",
+      "stats_en": "On Transference Out: +300 Armor",
+      "drops": [
+        {
+          "location": "The Quills, Observer",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_lockdown",
+      "name_en": "Magus Lockdown",
+      "name_zh": "魔导·封锁",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "虚空弹射时： 扔下一枚地雷，能在 15 米范围内最多束缚 10 个敌人，持续 4 秒。",
+      "stats_en": "On Void Sling: Drop a mine that tethers up to 10 enemies in 15m for 4s.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_melt",
+      "name_en": "Magus Melt",
+      "name_zh": "魔导·热熔",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "虚空弹射时： 指挥官模式时增加 30% 火焰伤害，持续 15 秒，至多叠加至 7 层。",
+      "stats_en": "On Void Sling: Increase Heat Damage in Operator Mode by 30% for 15s, stacking up to 7x.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Shadow",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_nourish",
+      "name_en": "Magus Nourish",
+      "name_zh": "魔导·滋养",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "作为指挥官时： 战甲恢复 35 生命值/秒。",
+      "stats_en": "While An Operator: Restores 35 Health/s to Warframe.",
+      "drops": [
+        {
+          "location": "The Quills, Architect",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_overload",
+      "name_en": "Magus Overload",
+      "name_zh": "魔导·超载",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "虚空弹射时： 晕眩机器类敌人 3 秒，接着依照各机器类敌人最大生命值的 80% 对 25 米内的敌人造成 电击伤害。",
+      "stats_en": "On Void Sling: Stun robotic enemies for 3s, which then discharge Electricity Damage dealing 80% of their Max Health to anyone within 25m.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Shadow",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_phase",
+      "name_en": "Magus Phase",
+      "name_zh": "魔导·相位",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "虚空弹射时：每穿过一名敌人，都会对其 15 米范围内的其他敌人造成伤害，伤害值相当于该敌人身上每层冲击异常状态所对应最大生命值的 6%。",
+      "stats_en": "On Void Sling: Each enemy passed through deals Damage equal to 6% of max Health per stack of Impact Status on the victim to other enemies within 15m.",
+      "drops": [
+        {
+          "location": "Hokra-Ruuv (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Skoth (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Sten (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Vekk (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Zef (Level 0 - 100)",
+          "chance": 20.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_repair",
+      "name_en": "Magus Repair",
+      "name_zh": "魔导·修复",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "在虚空模式时： 治疗 30 米内的战甲生命值，每秒恢复 25% 。",
+      "stats_en": "On Void Mode: Heal Warframes within 30m by 25% Health/s.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Shadow",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_replenish",
+      "name_en": "Magus Replenish",
+      "name_zh": "魔导·充盈",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "虚空弹射时： 治疗 30% 生命值",
+      "stats_en": "On Void Sling: Heal 30% Health",
+      "drops": [
+        {
+          "location": "The Quills, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_revert",
+      "name_en": "Magus Revert",
+      "name_zh": "魔导·复位",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "虚空弹射时： 在 3 秒内再次使用来不消耗能量的将指挥官传回原先的位置。恢复 60 生命值。3 秒冷却时间。",
+      "stats_en": "On Void Sling: Use again within 3s, to return the Operator to their original position at no energy cost. Restores 60 Health. 3s cooldown.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Shadow",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "magus_vigor",
+      "name_en": "Magus Vigor",
+      "name_zh": "魔导·活力",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "在传识出战甲后： +600 生命值",
+      "stats_en": "On Transference Out: +600 Health",
+      "drops": [
+        {
+          "location": "The Quills, Mote",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "melee_animosity",
+      "name_en": "Melee Animosity",
+      "name_zh": "近战·憎恶",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "近战命中时：下一次重击获得 42% 暴击几率，最多获得 420% 暴击几率。",
+      "stats_en": "On Melee Hit: Gain 42% Critical Chance on your next Heavy Attack, up to 420%",
+      "drops": [
+        {
+          "location": "Mocking Whisper",
+          "chance": 6.25
+        },
+        {
+          "location": "Scathing Whisper",
+          "chance": 6.25
+        },
+        {
+          "location": "The Fragmented Suzerain",
+          "chance": 6.25
+        }
+      ]
+    },
+    {
+      "slug": "melee_assimilation",
+      "name_en": "Melee Assimilation",
+      "name_zh": "近战·同化",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "护盾被打破时： +150% 在重击时的近战伤害 和 重击击杀可恢复 +30% 最大护盾值，持续 20 秒。",
+      "stats_en": "On Shield Break: +150% Melee Damage on Heavy Attack and Heavy Attack kills restore +30% of max Shields for 20s.",
+      "drops": [
+        {
+          "location": "Uranus/Scoria's Angel (Skirmish)",
+          "chance": 25.0
+        },
+        {
+          "location": "Uranus/The Kuva Wytch (Skirmish)",
+          "chance": 25.0
+        }
+      ]
+    },
+    {
+      "slug": "melee_careen",
+      "name_en": "Melee Careen",
+      "name_zh": "近战·疾驰",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "对被冰冻的敌人造成近战伤害 x2.50。翻滚时：冰冻 5.5 米范围内的敌人，冷却时间为 2 秒。",
+      "stats_en": "x2.50 Melee Damage against Frozen enemies. On Roll: Freeze enemies in a 5.5m radius with a 2s Cooldown.",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "melee_crescendo",
+      "name_en": "Melee Crescendo",
+      "name_zh": "近战·渐强",
+      "slot": "melee",
+      "rarity": "Legendary",
+      "stats_zh": "处决击杀时：永久获得 6 初始连击，直到任务结束",
+      "stats_en": "On Finisher Kill: Gain 6 Initial Combo for the rest of your mission",
+      "drops": [
+        {
+          "location": "Deep Archimedea Legendary Rewards",
+          "chance": 25.0
+        },
+        {
+          "location": "Deep Archimedea Gold Rewards",
+          "chance": 15.0
+        },
+        {
+          "location": "Deep Archimedea Silver Rewards",
+          "chance": 10.0
+        },
+        {
+          "location": "Entrati Netracell Coffer (Level 0 - 100)",
+          "chance": 10.0
+        }
+      ]
+    },
+    {
+      "slug": "melee_doughty",
+      "name_en": "Melee Doughty",
+      "name_zh": "近战·无畏",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "每 10% 近战武器 穿刺触发几率可获得 1.0 倍暴击伤害加成。",
+      "stats_en": "Gain 1.0x Critical Damage for every 10% Puncture Status chance on your Melee Weapon.",
+      "drops": [
+        {
+          "location": "H-09 Apex",
+          "chance": 12.5
+        },
+        {
+          "location": "H-09 Efervon Tank",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Antivirus Bounty (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Scaldra (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Techrot (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Scaldra Screamer",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "melee_duplicate",
+      "name_en": "Melee Duplicate",
+      "name_zh": "近战·刃影",
+      "slot": "melee",
+      "rarity": "Legendary",
+      "stats_zh": "基础暴击命中时：有 100% 几率施加第二次攻击。",
+      "stats_en": "On Base Critical Hits: 100% chance for your attack to strike a second time",
+      "drops": [
+        {
+          "location": "Deep Archimedea Legendary Rewards",
+          "chance": 25.0
+        },
+        {
+          "location": "Deep Archimedea Gold Rewards",
+          "chance": 15.0
+        },
+        {
+          "location": "Deep Archimedea Silver Rewards",
+          "chance": 10.0
+        },
+        {
+          "location": "Entrati Netracell Coffer (Level 0 - 100)",
+          "chance": 10.0
+        }
+      ]
+    },
+    {
+      "slug": "melee_exposure",
+      "name_en": "Melee Exposure",
+      "name_zh": "近战·暴露",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "使用技能后：近战攻击获得 60% 腐蚀伤害，持续 25 秒。最多叠加到 240% 伤害。",
+      "stats_en": "On Ability Cast: Gain 60% Corrosive Damage on Melee strikes for 25s. Stacks up to 240%.",
+      "drops": [
+        {
+          "location": "Mocking Whisper",
+          "chance": 6.25
+        },
+        {
+          "location": "Scathing Whisper",
+          "chance": 6.25
+        },
+        {
+          "location": "The Fragmented Suzerain",
+          "chance": 6.25
+        }
+      ]
+    },
+    {
+      "slug": "melee_fortification",
+      "name_en": "Melee Fortification",
+      "name_zh": "近战·坚壁",
+      "slot": "melee",
+      "rarity": "Uncommon",
+      "stats_zh": "近战击杀时：+210 护甲，持续 10 秒。",
+      "stats_en": "On Melee Kill: +210 Armor for 10s",
+      "drops": [
+        {
+          "location": "Mocking Whisper",
+          "chance": 12.5
+        },
+        {
+          "location": "Scathing Whisper",
+          "chance": 12.5
+        },
+        {
+          "location": "The Fragmented Suzerain",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "melee_influence",
+      "name_en": "Melee Influence",
+      "name_zh": "近战·侵染",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "近战造成 电击异常状态时：有 20% 几率使 18 秒内近战攻击触发的元素异常状态施加于 20 米内的敌人上。效果激活时无法刷新。",
+      "stats_en": "On Melee Electricity Status: 20% chance for elemental Melee Status Effects to apply to enemies within 20m for 18s. Cannot refresh while active.",
+      "drops": [
+        {
+          "location": "Mocking Whisper",
+          "chance": 6.25
+        },
+        {
+          "location": "Scathing Whisper",
+          "chance": 6.25
+        },
+        {
+          "location": "The Fragmented Suzerain",
+          "chance": 6.25
+        }
+      ]
+    },
+    {
+      "slug": "melee_retaliation",
+      "name_en": "Melee Retaliation",
+      "name_zh": "近战·报复",
+      "slot": "melee",
+      "rarity": "Uncommon",
+      "stats_zh": "当前每拥有 200 护盾，获得 30% 近战伤害，最多获得 420% 近战伤害。通过过载护盾获得的增益减半。",
+      "stats_en": "Gain 30% Melee Damage for every 200 current Shields, up to 420%. Bonus halved for Overshields.",
+      "drops": [
+        {
+          "location": "Mocking Whisper",
+          "chance": 12.5
+        },
+        {
+          "location": "Scathing Whisper",
+          "chance": 12.5
+        },
+        {
+          "location": "The Fragmented Suzerain",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "melee_scourge",
+      "name_en": "Melee Scourge",
+      "name_zh": "近战·灾祸",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "近战命中时：只要连击数小于 5x，就有 15% 几率施加 7 个随机异常状态",
+      "stats_en": "On Melee Hit: 15% chance to apply 7 random Status Effects as long as Combo Count is less than 5x",
+      "drops": []
+    },
+    {
+      "slug": "melee_vortex",
+      "name_en": "Melee Vortex",
+      "name_zh": "近战·漩涡",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "击杀受到 磁力异常状态影响的敌人时有 45% 几率将半径 18 米内的敌人拉近。",
+      "stats_en": "Kill an enemy affected by Magnetic Status for a 45% chance to pull in enemies within 18m radius",
+      "drops": [
+        {
+          "location": "Mocking Whisper",
+          "chance": 6.25
+        },
+        {
+          "location": "Scathing Whisper",
+          "chance": 6.25
+        },
+        {
+          "location": "The Fragmented Suzerain",
+          "chance": 6.25
+        }
+      ]
+    },
+    {
+      "slug": "molt_augmented",
+      "name_en": "Molt Augmented",
+      "name_zh": "蜕化·升腾",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "击杀时： +0.24% 技能强度。最多叠加到 250 层。 赋能复活次数 +1",
+      "stats_en": "On Kill: +0.24% Ability Strength. Stacks up to 250x. +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Angel",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "molt_efficiency",
+      "name_en": "Molt Efficiency",
+      "name_zh": "蜕化·效能",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "护盾激活时：每秒获得 6% 技能持续时间，最多获得 36%",
+      "stats_en": "While Shields are Active: Gain 6% Ability Duration per second, up to a maximum of 36%",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Guardian",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "molt_reconstruct",
+      "name_en": "Molt Reconstruct",
+      "name_zh": "蜕化·重塑",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "施放技能直接消耗的每 1 点能量，可为自身和经验共享范围内的友军恢复 6 生命值。",
+      "stats_en": "Heal yourself and allies within Affinity Range 6 Health for each Energy point spent on the initial casting cost of abilities.",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Seraph",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "molt_vigor",
+      "name_en": "Molt Vigor",
+      "name_zh": "蜕化·活力",
+      "slot": "warframe",
+      "rarity": "Rare",
+      "stats_zh": "使用指挥官技能时： 下一次战甲施放技能时获得 45% 技能强度 赋能复活次数 +1",
+      "stats_en": "On Operator Ability: 45% Ability Strength on next Warframe Ability Cast +1 Arcane Revive",
+      "drops": [
+        {
+          "location": "The Holdfasts (Cavalero), Fallen",
+          "chance": 100.0
+        },
+        {
+          "location": "Void Angel",
+          "chance": 1.67
+        },
+        {
+          "location": "Ravenous Void Angel",
+          "chance": 0.67
+        },
+        {
+          "location": "Thrax Centurion",
+          "chance": 0.33
+        },
+        {
+          "location": "Thrax Legatus",
+          "chance": 0.33
+        }
+      ]
+    },
+    {
+      "slug": "pax_bolt",
+      "name_en": "Pax Bolt",
+      "name_zh": "和平·电闪",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "爆头击杀时： 使 4 秒内使用的下一个技能获得 +30% 技能效率 和 +30% 技能强度。",
+      "stats_en": "On Headshot Kill: +30% Ability Efficiency and +30% Ability Strength on the next Ability used within 4s.",
+      "drops": []
+    },
+    {
+      "slug": "pax_charge",
+      "name_en": "Pax Charge",
+      "name_zh": "和平·电充",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "电池充电延迟减少 +50%",
+      "stats_en": "Battery Recharge Delay is reduced by +50%",
+      "drops": []
+    },
+    {
+      "slug": "pax_seeker",
+      "name_en": "Pax Seeker",
+      "name_zh": "和平·追寻者",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "爆头击杀时： 在目标身上炸裂出 4 发自动导向邻近敌人头部的飞射物。",
+      "stats_en": "On Headshot Kill: 4 projectiles burst from the target and seek the heads of nearby enemies.",
+      "drops": [
+        {
+          "location": "Solaris United (Rude Zuud), Old Mate",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "pax_soar",
+      "name_en": "Pax Soar",
+      "name_zh": "和平·高飞",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "在空中时有 +50% 精准度 · 在空中时有 -50% 武器后坐力 · +5秒 飞身瞄准/壁面攀附持续时间",
+      "stats_en": "+50% Accuracy while Airborne · -50% Weapon Recoil while Airborne · +5s Aim Glide/Wall Latch Duration",
+      "drops": []
+    },
+    {
+      "slug": "primary_blight",
+      "name_en": "Primary Blight",
+      "name_zh": "主要·毒侵",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "触发 毒素异常状态时： +3.6% 暴击伤害 和 +1.8% 多重射击，持续 12 秒。最多叠加到 40 层。",
+      "stats_en": "On Toxin Status Effect: +3.6% Critical Damage and +1.8% Multishot for 12s. Stacks up to 40x.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Weed The Gardens Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring Rewards, Rotation C",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation B",
+          "chance": 8.0
+        }
+      ]
+    },
+    {
+      "slug": "primary_bulwark",
+      "name_en": "Primary Bulwark",
+      "name_zh": "主要·堡垒",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "超过 1,000 护甲值的每一点护甲，增加 1% 伤害，最高可增加 500%。",
+      "stats_en": "Gain +1% damage for each unit of armor past 1,000, up to a max of +500%.",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "primary_compression",
+      "name_en": "Primary Compression",
+      "name_zh": "主要·压缩",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "瞄准时：爆炸范围为 0.2 倍，且每缩小 1 米范围，增加 100% 伤害与 5.5% 弹药效率。",
+      "stats_en": "On aim: x0.2 explosion radius, +100% damage and +5.5% ammo efficiency for every 1m radius lost.",
+      "drops": [
+        {
+          "location": "Uranus/Scoria's Angel (Skirmish)",
+          "chance": 25.0
+        },
+        {
+          "location": "Uranus/The Kuva Wytch (Skirmish)",
+          "chance": 25.0
+        }
+      ]
+    },
+    {
+      "slug": "primary_crux",
+      "name_en": "Primary Crux",
+      "name_zh": "主要·准星",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "命中弱点时：获得 +30% 触发几率和 +6% 弹药效率，持续 10 秒。最多可叠加 10 层。",
+      "stats_en": "On Weak Point Hit: Gain +30% Status Chance and +6% Ammo Efficiency for 10s. Stacks up to 10x.",
+      "drops": [
+        {
+          "location": "H-09 Apex",
+          "chance": 12.5
+        },
+        {
+          "location": "H-09 Efervon Tank",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Antivirus Bounty (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Scaldra (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Techrot (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Scaldra Screamer",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "primary_darkshot",
+      "name_en": "Primary Darkshot",
+      "name_zh": "主要·影击",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "玩家隐身时对超宏防护造成伤害时：++300% 暴击几率，持续 24 秒。",
+      "stats_en": "On Player Invisible upon damaging Overguard: +300% Critical Chance for 24 seconds.",
+      "drops": [
+        {
+          "location": "Perita/Basalt (Convoy), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Coral (Defense), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Ooid (Survival), Rotation C",
+          "chance": 13.33
+        },
+        {
+          "location": "Perita/Garnet (Assassination)",
+          "chance": 12.5
+        },
+        {
+          "location": "Perita/Basalt (Convoy), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Coral (Defense), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Ooid (Survival), Rotation B",
+          "chance": 7.55
+        },
+        {
+          "location": "Perita/Basalt (Convoy), Rotation A",
+          "chance": 2.22
+        }
+      ]
+    },
+    {
+      "slug": "primary_deadhead",
+      "name_en": "Primary Deadhead",
+      "name_zh": "主要·死首",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "弱点击杀时： +120% 伤害，持续 24 秒。最多叠加到 3 层。 +30% 爆头倍率 -50% 武器后坐力 · +30% 爆头倍率 · -50% 武器后坐力",
+      "stats_en": "On Weak Point Kill: +120% Damage for 24s. Stacks up to 3x. +30% to Headshot Multiplier -50% Weapon Recoil · +30% to Headshot Multiplier · -50% Weapon Recoil",
+      "drops": [
+        {
+          "location": "Angst (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Malice (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Mania (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Misery (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Torment (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Violence (Level 0 - 100)",
+          "chance": 16.67
+        }
+      ]
+    },
+    {
+      "slug": "primary_debilitate",
+      "name_en": "Primary Debilitate",
+      "name_zh": "主要·衰弱",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "如果敌人身上叠加了 10 层复合异常状态，再次造成相同的异常状态有 100% 的几率施加组成该异常状态的基础异常状态之一。",
+      "stats_en": "If an enemy has 10 stacks of a combined Status Effect, inflicting the same Status Effect again has a 100% chance to inflict one of the base Status Effects it is composed of.",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "primary_dexterity",
+      "name_en": "Primary Dexterity",
+      "name_zh": "主要·熟练",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "近战击杀时： +60% 伤害，持续 20 秒。最多叠加到 6 层。 +7.5 秒连击持续时间 · +7.5 秒连击持续时间",
+      "stats_en": "On Melee Kill: +60% Damage for 20s. Stacks up to 6x. +7.5s Combo Duration · +7.5s Combo Duration",
+      "drops": [
+        {
+          "location": "Angst (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Malice (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Mania (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Misery (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Torment (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Violence (Level 0 - 100)",
+          "chance": 16.67
+        }
+      ]
+    },
+    {
+      "slug": "primary_exhilarate",
+      "name_en": "Primary Exhilarate",
+      "name_zh": "主要·激昂",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "武器触发 冲击异常状态： 每秒恢复 +1.2 能量，持续 10 秒。最多叠加到 3 层。",
+      "stats_en": "On Weapon Impact Status Effect: +1.2 Energy Regen/s for 10s. Stacks up to 3x.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 4 (Hard)",
+          "chance": 4.43
+        }
+      ]
+    },
+    {
+      "slug": "primary_frostbite",
+      "name_en": "Primary Frostbite",
+      "name_zh": "主要·霜冻",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "触发 冰冻异常状态时： +3% 暴击伤害 和 +2.25% 多重射击，持续 12 秒。最多叠加到 40 层。",
+      "stats_en": "On Cold Status Effect: +3% Critical Damage and +2.25% Multishot for 12s. Stacks up to 40x.",
+      "drops": [
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Weed The Gardens Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Lua/Circulus (Survival), Rotation C",
+          "chance": 9.62
+        },
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring Rewards, Rotation C",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards, Rotation C",
+          "chance": 8.0
+        }
+      ]
+    },
+    {
+      "slug": "primary_merciless",
+      "name_en": "Primary Merciless",
+      "name_zh": "主要·无情",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "击杀时： +30% 伤害，持续 4 秒。最多叠加到 12 层。 +30% 装填速度 · +30% 装填速度",
+      "stats_en": "On Kill: +30% Damage for 4s. Stacks up to 12x. +30% Reload Speed · +30% Reload Speed",
+      "drops": [
+        {
+          "location": "Angst (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Malice (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Mania (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Misery (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Torment (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Violence (Level 0 - 100)",
+          "chance": 16.67
+        }
+      ]
+    },
+    {
+      "slug": "primary_obstruct",
+      "name_en": "Primary Obstruct",
+      "name_zh": "主要·滞阻",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "武器触发 磁力异常状态时：目标 15 米内的敌人武器会被干扰。冷却时间 10 秒。",
+      "stats_en": "On Weapon Magnetic Status Effect: Enemy weapons jam within 15m of target. Cooldown 10s.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 4 (Hard)",
+          "chance": 4.43
+        }
+      ]
+    },
+    {
+      "slug": "primary_overcharge",
+      "name_en": "Primary Overcharge",
+      "name_zh": "主要·过载",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "当能量值达到或超过 90% 时：获得最大能量值的 35% 作为多重射击，上限为 350%。",
+      "stats_en": "While at or above 90% Energy: Gain 35% of Max Energy as Multishot, capped at 350%.",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "primary_plated_round",
+      "name_en": "Primary Plated Round",
+      "name_zh": "主要·镀金弹头",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "装填时：每装填一发子弹可根据最大弹匣容量增加伤害。持续 10 秒。",
+      "stats_en": "On Reload: Deal increased damage per round loaded based on max magazine size. Lasts for 10s.",
+      "drops": [
+        {
+          "location": "Mars/Tyana Pass (Defense), Rotation B",
+          "chance": 5.7
+        }
+      ]
+    },
+    {
+      "slug": "residual_boils",
+      "name_en": "Residual Boils",
+      "name_zh": "残差·燃沸",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "用组合枪击杀时： 20% 几率触发 生成不稳定的巢囊，持续 12 秒，在敌人靠近时，巢囊爆炸，并在 10 米内造成 80 火焰伤害。站在该区域内会对定理赋能施加 火焰伤害。",
+      "stats_en": "On Kitgun Kill: 20% chance to spawn volatile hives for 12s that explode when enemies approach for 80 Heat Damage in 10m. Standing in the area applies Heat Damage type to Theorem Arcanes.",
+      "drops": [
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation A",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation A",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Arcana Isolation Vault), Rotation A",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Isolation Vault), Rotation A",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Arcana Isolation Vault), Rotation A",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Isolation Vault), Rotation A",
+          "chance": 25.0
+        }
+      ]
+    },
+    {
+      "slug": "residual_malodor",
+      "name_en": "Residual Malodor",
+      "name_zh": "残差·恶嗅",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "用组合枪击杀时： 20% 几率触发 制造一片持续时间为 12 秒的寒雾，每秒造成 40 冰冻伤害。站在该区域内会对定理赋能施加 冰冻伤害。",
+      "stats_en": "On Kitgun Kill: 20% chance to create a frigid mist for 12s, dealing 40 Cold Damage/s. Standing in the area applies Cold Damage to Theorem Arcanes.",
+      "drops": [
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation B",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation B",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Arcana Isolation Vault), Rotation B",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Isolation Vault), Rotation B",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Arcana Isolation Vault), Rotation B",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Isolation Vault), Rotation B",
+          "chance": 25.0
+        }
+      ]
+    },
+    {
+      "slug": "residual_shock",
+      "name_en": "Residual Shock",
+      "name_zh": "残差·电击",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "用组合枪击杀时： 20% 几率触发 生成电脉冲柱，持续 12 秒，对 10 米范围内的敌人造成 200 电击伤害。站在该区域内会对定理赋能施加 电击伤害。",
+      "stats_en": "On Kitgun Kill: 20% chance to spawn an electrified spike for 12s, dealing 200 Electricity Damage to enemies within 10m. Standing in the area applies Electricity Damage to Theorem Arcanes.",
+      "drops": [
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation A",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation A",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Arcana Isolation Vault), Rotation A",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Isolation Vault), Rotation A",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Arcana Isolation Vault), Rotation A",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Isolation Vault), Rotation A",
+          "chance": 15.0
+        }
+      ]
+    },
+    {
+      "slug": "residual_viremia",
+      "name_en": "Residual Viremia",
+      "name_zh": "残差·毒血",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "用组合枪击杀时： 20% 几率触发 制造持续时间为 12 秒的毒性血池，每秒造成 40 毒素伤害。站在该区域内会对定理赋能施加 毒素伤害。",
+      "stats_en": "On Kitgun Kill: 20% chance to create pool of toxic blood for 12s, dealing 40 Toxin Damage/s. Standing in the area applies the Toxin Damage to Theorem Arcanes.",
+      "drops": [
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation B",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation B",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Arcana Isolation Vault), Rotation B",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Isolation Vault), Rotation B",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Arcana Isolation Vault), Rotation B",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Isolation Vault), Rotation B",
+          "chance": 15.0
+        }
+      ]
+    },
+    {
+      "slug": "secondary_cryogenic",
+      "name_en": "Secondary Cryogenic",
+      "name_zh": "次要·低温",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "造成 穿刺时：对 15 米内的敌人施加 3 层 冰冻异常状态。",
+      "stats_en": "On Puncture: Apply 3 Cold stacks on targets within 15m.",
+      "drops": [
+        {
+          "location": "Uranus/Scoria's Angel (Skirmish)",
+          "chance": 25.0
+        },
+        {
+          "location": "Uranus/The Kuva Wytch (Skirmish)",
+          "chance": 25.0
+        }
+      ]
+    },
+    {
+      "slug": "secondary_dauntless",
+      "name_en": "Secondary Dauntless",
+      "name_zh": "次要·英勇",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "每次命中消耗 18 超宏防护，使武器基础伤害增加，增加量为消耗的超宏防护的 200%。",
+      "stats_en": "Consume 18 Overguard per hit to increase weapon's base damage by 200% of consumed Overguard.",
+      "drops": []
+    },
+    {
+      "slug": "secondary_deadhead",
+      "name_en": "Secondary Deadhead",
+      "name_zh": "次要·死首",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "弱点击杀时： +120% 伤害，持续 24 秒。最多叠加到 3 层。 +30% 爆头倍率 -50% 武器后坐力 · +30% 爆头倍率 · -50% 武器后坐力",
+      "stats_en": "On Weak Point Kill: +120% Damage for 24s. Stacks up to 3x. +30% to Headshot Multiplier -50% Weapon Recoil · +30% to Headshot Multiplier · -50% Weapon Recoil",
+      "drops": [
+        {
+          "location": "Angst (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Malice (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Mania (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Misery (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Torment (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Violence (Level 0 - 100)",
+          "chance": 16.67
+        }
+      ]
+    },
+    {
+      "slug": "secondary_dexterity",
+      "name_en": "Secondary Dexterity",
+      "name_zh": "次要·熟练",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "近战击杀时： +60% 伤害，持续 20 秒。最多叠加到 6 层。 +7.5 秒连击持续时间 · +7.5 秒连击持续时间",
+      "stats_en": "On Melee Kill: +60% Damage for 20s. Stacks up to 6x. +7.5s Combo Duration · +7.5s Combo Duration",
+      "drops": [
+        {
+          "location": "Angst (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Malice (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Mania (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Misery (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Torment (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Violence (Level 0 - 100)",
+          "chance": 16.67
+        }
+      ]
+    },
+    {
+      "slug": "secondary_encumber",
+      "name_en": "Secondary Encumber",
+      "name_zh": "次要·妨害",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "触发异常状态时：+24% 几率触发第二个随机异常状态。",
+      "stats_en": "On Status Effect: +24% chance to trigger a second random Status Effect.",
+      "drops": [
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Weed The Gardens Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring Rewards, Rotation C",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards, Rotation C",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Weed The Gardens Rewards (Steel Path), Rotation B",
+          "chance": 8.0
+        }
+      ]
+    },
+    {
+      "slug": "secondary_enervate",
+      "name_en": "Secondary Enervate",
+      "name_zh": "次要·失活",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "命中时：增加 10% 暴击几率。在 6 次强力暴击命中后重置。",
+      "stats_en": "On Hit: Increase Critical Chance by 10%. Resets after 6 Big Critical Hit.",
+      "drops": [
+        {
+          "location": "H-09 Apex",
+          "chance": 12.5
+        },
+        {
+          "location": "H-09 Efervon Tank",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Antivirus Bounty (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Scaldra (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Höllvania/Exterminate: Techrot (Caches)",
+          "chance": 12.5
+        },
+        {
+          "location": "Scaldra Screamer",
+          "chance": 12.5
+        }
+      ]
+    },
+    {
+      "slug": "secondary_fortifier",
+      "name_en": "Secondary Fortifier",
+      "name_zh": "次要·筑垒",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "每对敌人的超宏防护造成 100 伤害，便获得 1 超宏防护。 对超宏防护造成 x8 额外伤害。 · 对超宏防护造成 x8 额外伤害。",
+      "stats_en": "Gain 1 Overguard for every 100 Damage dealt to an enemy's Overguard. Deals x8 Extra Damage to Overguard. · Deals x8 Extra Damage to Overguard.",
+      "drops": [
+        {
+          "location": "Sister Of Parvos (Ascension Mode Steel Path)",
+          "chance": 20.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Weed The Gardens Rewards (Steel Path), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Corporate Restructuring Rewards, Rotation C",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards (Steel Path), Rotation B",
+          "chance": 8.0
+        },
+        {
+          "location": "Nokko: Critter Liberation Rewards, Rotation C",
+          "chance": 8.0
+        }
+      ]
+    },
+    {
+      "slug": "secondary_irradiate",
+      "name_en": "Secondary Irradiate",
+      "name_zh": "次要·照射",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "命中受到 10 层 辐射影响的敌人时：对 7 米范围内的敌人造成 180% 的命中伤害。",
+      "stats_en": "On hitting enemies afflicted by 10 stacks of Radiation: Deal 180% of the hit damage to enemies within 7m.",
+      "drops": [
+        {
+          "location": "The Descendia: Infernum 20 Triple Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        },
+        {
+          "location": "The Descendia: Infernum 6 and 13 Arcane Rewards (Steel Path)",
+          "chance": 11.11
+        }
+      ]
+    },
+    {
+      "slug": "secondary_kinship",
+      "name_en": "Secondary Kinship",
+      "name_zh": "次要·手足",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "为友军战甲提供增益时：每个增益 +20% 暴击率。",
+      "stats_en": "While Buffing Ally Warframes: +20% Critical Chance per buff",
+      "drops": [
+        {
+          "location": "Mars/Tyana Pass (Defense), Rotation B",
+          "chance": 5.7
+        }
+      ]
+    },
+    {
+      "slug": "secondary_merciless",
+      "name_en": "Secondary Merciless",
+      "name_zh": "次要·无情",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "击杀时： +30% 伤害，持续 4 秒。最多叠加到 12 层。 +30% 装填速度 · +30% 装填速度",
+      "stats_en": "On Kill: +30% Damage for 4s. Stacks up to 12x. +30% Reload Speed · +30% Reload Speed",
+      "drops": [
+        {
+          "location": "Angst (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Malice (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Mania (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Misery (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Torment (Level 0 - 100)",
+          "chance": 16.67
+        },
+        {
+          "location": "Violence (Level 0 - 100)",
+          "chance": 16.67
+        }
+      ]
+    },
+    {
+      "slug": "secondary_outburst",
+      "name_en": "Secondary Outburst",
+      "name_zh": "次要·爆发",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "切换到次要武器时消耗所有连击倍率，每层消耗的连击倍率增加 20% 的次要武器暴击几率和暴击伤害，持续 30 秒。",
+      "stats_en": "On swapping to Secondary Weapon, consume all Combo Multipliers to increase Secondary Weapon Critical Chance and Critical Damage by 20% per Combo consumed for 30s.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Duviri/Endless: Tier 6 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 7 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 4 (Hard)",
+          "chance": 4.43
+        }
+      ]
+    },
+    {
+      "slug": "secondary_shiver",
+      "name_en": "Secondary Shiver",
+      "name_zh": "次要·冷颤",
+      "slot": "secondary",
+      "rarity": "Legendary",
+      "stats_zh": "每层 冰冻异常状态会使敌人受到 +45% 的伤害",
+      "stats_en": "Enemies take +45% damage per Cold Status",
+      "drops": [
+        {
+          "location": "Duviri/Endless: Tier 2 (Hard)",
+          "chance": 33.33
+        },
+        {
+          "location": "Duviri/Endless: Tier 8 (Hard)",
+          "chance": 33.33
+        },
+        {
+          "location": "Duviri/Endless: Tier 6 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri/Endless: Tier 7 (Hard)",
+          "chance": 6.0
+        },
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 2.78
+        }
+      ]
+    },
+    {
+      "slug": "secondary_surge",
+      "name_en": "Secondary Surge",
+      "name_zh": "次要·激涌",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "施放技能时：当前每拥有 200 能量，下一次射击伤害增加 1 倍，最高可达 8 倍。",
+      "stats_en": "On Ability Cast: Next shot gains a Damage Multiplier for every 200 current Energy, up to x8.",
+      "drops": [
+        {
+          "location": "Sister Of Parvos (Ascension Mode Steel Path)",
+          "chance": 20.0
+        },
+        {
+          "location": "Sister Of Parvos (Ascension Mode)",
+          "chance": 6.6
+        }
+      ]
+    },
+    {
+      "slug": "secondary_targe",
+      "name_en": "Secondary Targe",
+      "name_zh": "次要·圆盾",
+      "slot": "secondary",
+      "rarity": "Rare",
+      "stats_zh": "护盾被打破时： 在 3 秒内，弱点击杀可恢复 +48% 的最大护盾值。",
+      "stats_en": "On Shield Break: For 3s, Weak Point kills restore +48% of max Shields.",
+      "drops": [
+        {
+          "location": "Hokra-Ruuv (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Skoth (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Sten (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Vekk (Level 0 - 100)",
+          "chance": 20.0
+        },
+        {
+          "location": "Hokra-Zef (Level 0 - 100)",
+          "chance": 20.0
+        }
+      ]
+    },
+    {
+      "slug": "shotgun_chipflip",
+      "name_en": "Shotgun Chipflip",
+      "name_zh": "霰弹·逆转",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "使用 3 发子弹命中弱点时：增加 +150% 暴击几率，持续 5 秒。 · 使用 3 发子弹命中非弱点时：增加 +150% 暴击伤害，持续 5 秒",
+      "stats_en": "Weak Point hits with 3 pellets: +150% Critical Hit Chance for 5s. · Non-Weak Point hits with 3 pellets: +150% Critical Hit Damage for 5s",
+      "drops": []
+    },
+    {
+      "slug": "shotgun_vendetta",
+      "name_en": "Shotgun Vendetta",
+      "name_zh": "霰弹·仇杀",
+      "slot": "primary",
+      "rarity": "Rare",
+      "stats_zh": "在目标 5 米以内使用霰弹枪击杀时： +180% 多重射击 和 +75% 装填速度，持续 15 秒。",
+      "stats_en": "On shotgun kill within 5m of target: +180% Multishot and +75% Reload Speed for 15s.",
+      "drops": [
+        {
+          "location": "Duviri Static Undercroft Portal (Steel Path)",
+          "chance": 10.19
+        },
+        {
+          "location": "Duviri/Endless: Repeated Rewards (Hard)",
+          "chance": 9.09
+        },
+        {
+          "location": "Duviri/Endless: Tier 1 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 3 (Hard)",
+          "chance": 4.43
+        },
+        {
+          "location": "Duviri/Endless: Tier 4 (Hard)",
+          "chance": 4.43
+        }
+      ]
+    },
+    {
+      "slug": "theorem_contagion",
+      "name_en": "Theorem Contagion",
+      "name_zh": "定理·触染",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "站在残差赋能产生的区域内时，每隔 2 秒会产生一个围绕玩家旋转的球体。球体会打击距离玩家 15 米内最近的敌人，造成 150 伤害，并使他们在 6 秒内对球体伤害类型的弱点提高 200%。在离开区域后，球体会持续存在 30 秒。",
+      "stats_en": "Standing in a zone created by a Residual Arcane creates a globe that orbits the player every 2s. The globes will strike the nearest enemy within 15m dealing 150 damage increasing their vulnerability to the globe's damage type by 200% for 6s. Globes will persist for 30s upon leaving the zone.",
+      "drops": [
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation A",
+          "chance": 10.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation B",
+          "chance": 10.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation A",
+          "chance": 10.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation B",
+          "chance": 10.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation C",
+          "chance": 10.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Arcana Isolation Vault), Rotation A",
+          "chance": 10.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Arcana Isolation Vault), Rotation B",
+          "chance": 10.0
+        }
+      ]
+    },
+    {
+      "slug": "theorem_demulcent",
+      "name_en": "Theorem Demulcent",
+      "name_zh": "定理·缓和",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "站在残差赋能产生的区域内时，武器伤害每秒提高 12%，最多叠加到 15 层。离开此区域后，该效果会持续 20 秒。",
+      "stats_en": "Standing in a zone created by a Residual Arcane increases weapon damage by 12%/s stacking up to 15x. Effect persists for 20s upon leaving the zone.",
+      "drops": [
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation C",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation C",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Arcana Isolation Vault), Rotation C",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Isolation Vault), Rotation C",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Arcana Isolation Vault), Rotation C",
+          "chance": 25.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Isolation Vault), Rotation C",
+          "chance": 25.0
+        }
+      ]
+    },
+    {
+      "slug": "theorem_infection",
+      "name_en": "Theorem Infection",
+      "name_zh": "定理·感染",
+      "slot": "kitgun_zaw",
+      "rarity": "Rare",
+      "stats_zh": "站在残差赋能产生的区域内时，每秒可为 90 米范围内的同伴和召唤的友军提高 24% 的伤害，最多叠加到 15 层。离开此区域后，该效果会持续 20 秒。",
+      "stats_en": "Standing in a zone created by a Residual Arcane increases damage of companions and summoned allies within 90m by 24%/s stacking up to 15x. Effect persists for 20s upon leaving the zone.",
+      "drops": [
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Arcana Isolation Vault), Rotation C",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 30 - 40 Isolation Vault), Rotation C",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Arcana Isolation Vault), Rotation C",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 40 - 50 Isolation Vault), Rotation C",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Arcana Isolation Vault), Rotation C",
+          "chance": 15.0
+        },
+        {
+          "location": "Deimos/Cambion Drift (Level 50 - 60 Isolation Vault), Rotation C",
+          "chance": 15.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_forge",
+      "name_en": "Virtuos Forge",
+      "name_zh": "正直·熔炉",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "击中后： 将 98% 虚空伤害转换成 火焰伤害。",
+      "stats_en": "On Hit: Converts 98% Void Damage to Heat Damage.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Hand",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_fury",
+      "name_en": "Virtuos Fury",
+      "name_zh": "正直·狂怒",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "触发异常状态时： 20% 几率得到 +30% 伤害，持续 4 秒",
+      "stats_en": "On Status Effect: 20% chance for +30% Damage for 4s",
+      "drops": [
+        {
+          "location": "The Quills, Adherent",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_ghost",
+      "name_en": "Virtuos Ghost",
+      "name_zh": "正直·鬼魅",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "造成爆头后： 40% 几率得到 +60% 触发几率，持续 12 秒",
+      "stats_en": "On Headshot: 40% chance for +60% Status Chance for 12s",
+      "drops": [
+        {
+          "location": "The Quills, Architect",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_null",
+      "name_en": "Virtuos Null",
+      "name_zh": "正直·空无",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "击杀时： +20% 的增幅器能量恢复速率，持续 4 秒",
+      "stats_en": "On Kill: +20% Amp Energy Regeneration for 4s",
+      "drops": [
+        {
+          "location": "The Quills, Mote",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_shadow",
+      "name_en": "Virtuos Shadow",
+      "name_zh": "正直·暗影",
+      "slot": "operator_amp",
+      "rarity": "Rare",
+      "stats_zh": "造成爆头后： 40% 几率得到 +60% 暴击几率，持续 12 秒",
+      "stats_en": "On Headshot: 40% chance for +60% Critical Chance for 12s",
+      "drops": [
+        {
+          "location": "The Quills, Architect",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_spike",
+      "name_en": "Virtuos Spike",
+      "name_zh": "正直·尖刺",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "击中后： 将 98% 虚空伤害转换成 穿刺伤害。",
+      "stats_en": "On Hit: Converts 98% Void Damage to Puncture Damage.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Agent",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_strike",
+      "name_en": "Virtuos Strike",
+      "name_zh": "正直·打击",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "造成暴击后： 20% 几率得到 +80% 暴击伤害，持续 4 秒",
+      "stats_en": "On Critical Hit: 20% chance for +80% Critical Damage for 4s",
+      "drops": [
+        {
+          "location": "The Quills, Instrument",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_surge",
+      "name_en": "Virtuos Surge",
+      "name_zh": "正直·突波",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "击中后： 将 98% 虚空伤害转换成 电击伤害。",
+      "stats_en": "On Hit: Converts 98% Void Damage to Electricity Damage.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Agent",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_tempo",
+      "name_en": "Virtuos Tempo",
+      "name_zh": "正直·节奏",
+      "slot": "operator_amp",
+      "rarity": "Common",
+      "stats_zh": "击杀时： 60% 几率得到 +60% 射速，持续 8 秒",
+      "stats_en": "On Kill: 60% chance for +60% Fire Rate for 8s",
+      "drops": [
+        {
+          "location": "The Quills, Observer",
+          "chance": 100.0
+        }
+      ]
+    },
+    {
+      "slug": "virtuos_trojan",
+      "name_en": "Virtuos Trojan",
+      "name_zh": "正直·特洛伊",
+      "slot": "operator_amp",
+      "rarity": "Uncommon",
+      "stats_zh": "击中后： 将 98% 虚空伤害转换成 病毒伤害。",
+      "stats_en": "On Hit: Converts 98% Void Damage to Viral Damage.",
+      "drops": [
+        {
+          "location": "Vox Solaris, Hand",
+          "chance": 100.0
+        }
+      ]
+    }
+  ]
+}

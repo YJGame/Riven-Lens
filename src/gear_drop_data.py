@@ -1984,8 +1984,297 @@ def build_gear_catalog_from_sources(
 
     for r in records:
         _apply_curated_gear_fallbacks(r)
-    records.sort(key=lambda r: (0 if r.kind == "warframe" else 1, r.name_en.lower()))
+    existing_w_slugs = {r.slug for r in records if r.kind == "weapon"}
+    for ag_rec in build_curated_archgun_records():
+        if ag_rec.slug not in existing_w_slugs:
+            records.append(ag_rec)
+            existing_w_slugs.add(ag_rec.slug)
+    records.extend(build_curated_companion_records())
+    records.extend(load_bundled_arcane_records())
+    _kind_rank = {"warframe": 0, "weapon": 1, "companion": 2, "arcane": 3}
+    records.sort(key=lambda r: (_kind_rank.get(r.kind, 9), r.name_en.lower()))
     return records
+
+
+# Companion subtype display metadata: key -> (zh_label, en_label, badge_color)
+_COMPANION_SUBTYPE_META: Dict[str, Tuple[str, str, str]] = {
+    "sentinel": ("守护", "Sentinel", "#38BDF8"),
+    "moa": ("恐鸟", "MOA", "#A78BFA"),
+    "hound": ("猎犬", "Hound", "#F472B6"),
+    "kubrow": ("库狛", "Kubrow", "#F59E0B"),
+    "kavat": ("库娃", "Kavat", "#FB923C"),
+    "vulpaphyla": ("狐帕菲拉", "Vulpaphyla", "#4ADE80"),
+    "predasite": ("扑猎达赛", "Predasite", "#34D399"),
+}
+
+# Curated non-Prime Companion catalog (all 7 Companion families, Wiki-verified acquisition)
+# Format: (name_en, name_zh, sub_type, loc_zh, loc_en, source_group)
+_CURATED_COMPANION_CATALOG: Tuple[Tuple[str, str, str, str, str, str], ...] = (
+    # Sentinels (守护)
+    ("Taxon", "塔克桑", "sentinel", "完成金星接合点自动获得蓝图，亦可在商店以 100,000 星币购买", "Venus Junction reward blueprint (also Market 100,000 Credits)", "quest"),
+    ("Carrier", "搬运者", "sentinel", "游戏内商店购买蓝图（100,000 星币）", "In-game Market Blueprint (100,000 Credits)", "market"),
+    ("Dethcube", "死亡魔方", "sentinel", "游戏内商店购买蓝图（100,000 星币）", "In-game Market Blueprint (100,000 Credits)", "market"),
+    ("Diriga", "电气浮囊", "sentinel", "游戏内商店购买蓝图（100,000 星币）", "In-game Market Blueprint (100,000 Credits)", "market"),
+    ("Djinn", "引灵", "sentinel", "氏族道场 · 生物实验室研究蓝图", "Clan Dojo — Bio Lab Research Blueprint", "dojo"),
+    ("Helios", "赫利俄斯", "sentinel", "氏族道场 · 能量实验室研究蓝图", "Clan Dojo — Energy Lab Research Blueprint", "dojo"),
+    ("Nautilus", "鹦鹉螺", "sentinel", "九重天 · 海王星比邻星 · 冰矿支线任务（总图与部件蓝图）", "Railjack — Neptune Proxima Ice Mines (BP & Parts)", "railjack"),
+    ("Oxylus", "奥克绪罗斯", "sentinel", "福尔图纳 · 索拉里斯联盟（商人「业务」4 级行家，20,000 声望）", "Fortuna — The Business (Solaris United Rank 4 Doer, 20,000 Standing)", "syndicate"),
+    ("Shade", "阴影", "sentinel", "游戏内商店购买蓝图（100,000 星币）", "In-game Market Blueprint (100,000 Credits)", "market"),
+    ("Wyrm", "蛟龙", "sentinel", "游戏内商店购买蓝图（100,000 星币）", "In-game Market Blueprint (100,000 Credits)", "market"),
+    ("Prisma Shade", "棱晶 阴影", "sentinel", "虚空商人 Baro Ki'Teer 轮换商品（500 杜卡德 + 300,000 星币）", "Baro Ki'Teer Rotating Inventory (500 Ducats + 300,000 Credits)", "baro"),
+    # MOAs (恐鸟)
+    ("Para MOA", "帕拉恐鸟", "moa", "福尔图纳 · 腿部（Legs）组装（模型蓝图 500 声望 + 核心/陀螺仪/支架）", "Fortuna — Legs Modular Assembly (Model BP 500 Standing + Parts)", "syndicate"),
+    ("Lambeo MOA", "拉姆比欧恐鸟", "moa", "福尔图纳 · 腿部（Legs）组装（模型蓝图 500 声望 + 核心/陀螺仪/支架）", "Fortuna — Legs Modular Assembly (Model BP 500 Standing + Parts)", "syndicate"),
+    ("Oloro MOA", "欧罗若恐鸟", "moa", "福尔图纳 · 腿部（Legs）组装（模型蓝图 500 声望 + 核心/陀螺仪/支架）", "Fortuna — Legs Modular Assembly (Model BP 500 Standing + Parts)", "syndicate"),
+    ("Nychus MOA", "尼丘斯恐鸟", "moa", "福尔图纳 · 腿部（Legs）组装（模型蓝图 1,000 声望，需 3 级「行动者」）", "Fortuna — Legs Modular Assembly (Model BP 1,000 Standing, Rank 3)", "syndicate"),
+    # Hounds (猎犬)
+    ("Bhaira Hound", "拜拉猎犬", "hound", "击杀或感化「帕尔沃斯的姐妹」获得成品，或使用掉落部件在福尔图纳「腿部」组装", "Defeat/Convert Sisters of Parvos (built) or assemble dropped parts at Legs (Fortuna)", "boss"),
+    ("Dorma Hound", "铎玛猎犬", "hound", "击杀或感化「帕尔沃斯的姐妹」获得成品，或使用掉落部件在福尔图纳「腿部」组装", "Defeat/Convert Sisters of Parvos (built) or assemble dropped parts at Legs (Fortuna)", "boss"),
+    ("Hec Hound", "骸克猎犬", "hound", "击杀或感化「帕尔沃斯的姐妹」获得成品，或使用掉落部件在福尔图纳「腿部」组装", "Defeat/Convert Sisters of Parvos (built) or assemble dropped parts at Legs (Fortuna)", "boss"),
+    # Kubrows (库狛)
+    ("Huras Kubrow", "匿踪型库狛", "kubrow", "飞船孵化器随机孵化（地球野狗巢穴获取库狛蛋，或使用同品种基因印记）", "Orbiter Incubator (Kubrow Egg from Earth Kubrow Dens or Genetic Imprints)", "special"),
+    ("Raksa Kubrow", "防护型库狛", "kubrow", "飞船孵化器随机孵化（地球野狗巢穴获取库狛蛋，或使用同品种基因印记）", "Orbiter Incubator (Kubrow Egg from Earth Kubrow Dens or Genetic Imprints)", "special"),
+    ("Sahasa Kubrow", "突击型库狛", "kubrow", "飞船孵化器随机孵化（地球野狗巢穴获取库狛蛋，或使用同品种基因印记）", "Orbiter Incubator (Kubrow Egg from Earth Kubrow Dens or Genetic Imprints)", "special"),
+    ("Sunika Kubrow", "猎杀型库狛", "kubrow", "飞船孵化器随机孵化（地球野狗巢穴获取库狛蛋，或使用同品种基因印记）", "Orbiter Incubator (Kubrow Egg from Earth Kubrow Dens or Genetic Imprints)", "special"),
+    ("Chesa Kubrow", "寻猎型库狛", "kubrow", "飞船孵化器随机孵化（地球野狗巢穴获取库狛蛋，或使用同品种基因印记）", "Orbiter Incubator (Kubrow Egg from Earth Kubrow Dens or Genetic Imprints)", "special"),
+    ("Helminth Charger", "Helminth 疾冲者", "kubrow", "孵化库狛蛋时点击「吸取 Helminth 囊肿」（需战甲颈部成熟粉色囊肿）", "Orbiter Incubator — Drain mature Helminth Cyst during Kubrow incubation", "special"),
+    # Kavats (库娃)
+    ("Adarza Kavat", "镜像型库娃", "kavat", "飞船孵化器随机孵化（火卫二扫描野生库娃获取 10 个库娃遗传密码）", "Orbiter Incubator (10 Kavat Genetic Codes from scanning Feral Kavats on Deimos)", "special"),
+    ("Smeeta Kavat", "笑面型库娃", "kavat", "飞船孵化器随机孵化（火卫二扫描野生库娃获取 10 个库娃遗传密码）", "Orbiter Incubator (10 Kavat Genetic Codes from scanning Feral Kavats on Deimos)", "special"),
+    ("Vasca Kavat", "噬血型库娃", "kavat", "夜灵平野夜晚让普通库娃被噬血库娃咬伤感染，提取 2 份基因印记后孵化", "Let a Kavat be bitten by a Vasca Kavat at night on Plains of Eidolon, extract 2 Imprints & incubate", "special"),
+    # Vulpaphylas (狐帕菲拉)
+    ("Panzer Vulpaphyla", "铁甲狐帕菲拉", "vulpaphyla", "火卫二 · 魔胎之境麻醉被感染体击倒的虚弱个体，找殁世幽都「儿子」用突变原+抗原复生", "Deimos — Tranquilize weakened Panzer Vulpaphyla in Cambion Drift, Revivify at Son (Necralisk)", "syndicate"),
+    ("Sly Vulpaphyla", "狡黠狐帕菲拉", "vulpaphyla", "火卫二 · 魔胎之境麻醉被感染体击倒的虚弱个体，找殁世幽都「儿子」用突变原+抗原复生", "Deimos — Tranquilize weakened Sly Vulpaphyla in Cambion Drift, Revivify at Son (Necralisk)", "syndicate"),
+    ("Crescent Vulpaphyla", "月刃狐帕菲拉", "vulpaphyla", "火卫二 · 魔胎之境麻醉被感染体击倒的虚弱个体，找殁世幽都「儿子」用突变原+抗原复生", "Deimos — Tranquilize weakened Crescent Vulpaphyla in Cambion Drift, Revivify at Son (Necralisk)", "syndicate"),
+    # Predasites (扑猎达赛)
+    ("Vizier Predasite", "宰相扑猎达赛", "predasite", "火卫二 · 魔胎之境麻醉被感染体击倒的虚弱个体，找殁世幽都「儿子」用突变原+抗原复生", "Deimos — Tranquilize weakened Vizier Predasite in Cambion Drift, Revivify at Son (Necralisk)", "syndicate"),
+    ("Pharaoh Predasite", "法老扑猎达赛", "predasite", "火卫二 · 魔胎之境麻醉被感染体击倒的虚弱个体，找殁世幽都「儿子」用突变原+抗原复生", "Deimos — Tranquilize weakened Pharaoh Predasite in Cambion Drift, Revivify at Son (Necralisk)", "syndicate"),
+    ("Medjay Predasite", "守卫扑猎达赛", "predasite", "火卫二 · 魔胎之境麻醉被感染体击倒的虚弱个体，找殁世幽都「儿子」用突变原+抗原复生", "Deimos — Tranquilize weakened Medjay Predasite in Cambion Drift, Revivify at Son (Necralisk)", "syndicate"),
+)
+
+
+def build_curated_companion_records() -> List[GearRecord]:
+    """Build curated non-Prime Companion records across all 7 families (instant offline availability)."""
+    out: List[GearRecord] = []
+    for name_en, name_zh, sub_type, loc_zh, loc_en, grp in _CURATED_COMPANION_CATALOG:
+        sub_zh, sub_en, badge_col = _COMPANION_SUBTYPE_META.get(sub_type, ("同伴", "Companion", "#38BDF8"))
+        slug = re.sub(r"[^a-z0-9]+", "_", name_en.strip().lower()).strip("_")
+        comp = GearComponent(
+            name_en="Acquisition",
+            name_zh="获取方式",
+            sources=[
+                GearDropSource(
+                    group=grp,
+                    location_en=loc_en,
+                    location_zh=loc_zh,
+                    chance=None,
+                )
+            ],
+        )
+        out.append(
+            GearRecord(
+                slug=slug,
+                name_en=name_en,
+                name_zh=name_zh,
+                kind="companion",
+                weapon_slot=sub_type,
+                icon_category="sentinel",
+                mastery_req=0,
+                wiki_title=name_en,
+                wiki_url=f"https://wiki.warframe.com/w/{urllib.parse.quote(name_en.replace(' ', '_'))}",
+                components=[comp],
+                source_tags=[sub_type, grp],
+                primary_source_zh=sub_zh,
+                primary_source_en=sub_en,
+                primary_source_color=badge_col,
+            )
+        )
+    return out
+
+
+# Curated Archgun catalog (instant offline availability in Codex -> Weapons -> 空战武器)
+_CURATED_ARCHGUN_CATALOG: Tuple[Tuple[str, str, int, str, str, str], ...] = (
+    ("Mausolon", "惩戒者", 14, "制作任意殁世机甲（虚空锐将/骨寡妇）免费附赠；也可在火卫二「殁世械灵」购买部件蓝图", "Free with any Necramech (Voidrig/Bonewidow); parts also from Loid (Necraloid)", "syndicate"),
+    ("Imperator", "凯旋将军", 0, "完成「Archwing」系列任务免费获得", "Awarded upon completing The Archwing quest", "quest"),
+    ("Imperator Vandal", "凯旋将军·破坏者", 5, "巨人战舰（Fomorian Sabotage）入侵活动奖励蓝图与部件", "Fomorian Sabotage event reward (Blueprint, Barrel, Receiver)", "baro_invasion_syndicate"),
+    ("Larkspur", "翠雀", 8, "氏族道场 · Tenno 实验室研究蓝图", "Clan Dojo — Tenno Lab Research", "dojo"),
+    ("Grattler", "葛拉特勒", 4, "氏族道场 · 化学实验室研究蓝图", "Clan Dojo — Chem Lab Research", "dojo"),
+    ("Kuva Grattler", "赤毒·葛拉特勒", 15, "击杀携带该武器的赤毒玄骸（Kuva Lich）直接获得成品", "Vanquish Kuva Lich carrying Kuva Grattler", "nemesis"),
+    ("Kuva Ayanga", "赤毒·怒雷", 13, "击杀携带该武器的赤毒玄骸（Kuva Lich）直接获得成品", "Vanquish Kuva Lich carrying Kuva Ayanga", "nemesis"),
+    ("Corvas", "黑鸦", 1, "商城购买蓝图，部件通过集团声望（均衡仲裁者/新世间/中枢苏达）兑换", "Market Blueprint; parts from Arbiters of Hexis / New Loka / Cephalon Suda", "baro_invasion_syndicate"),
+    ("Fluctus", "巨浪", 2, "氏族道场 · Tenno 实验室研究蓝图，部件通过集团声望兑换", "Clan Dojo Tenno Lab Blueprint; parts from Syndicates", "dojo"),
+    ("Velocitus", "极速电磁步枪", 0, "氏族道场 · Tenno 实验室研究蓝图，部件通过集团声望兑换", "Clan Dojo Tenno Lab Blueprint; parts from Syndicates", "dojo"),
+    ("Phaedra", "菲德菈", 3, "商城购买蓝图，部件通过集团声望（均衡仲裁者/佩兰数列/钢铁防线）兑换", "Market Blueprint; parts from Syndicates", "baro_invasion_syndicate"),
+    ("Cyngas", "合成燃气炮", 4, "商城购买蓝图，部件通过集团声望兑换", "Market Blueprint; parts from Syndicates", "baro_invasion_syndicate"),
+    ("Dual Decurion", "什长双枪", 1, "商城购买蓝图，部件通过集团声望兑换", "Market Blueprint; parts from Syndicates", "baro_invasion_syndicate"),
+    ("Morgha", "置灵者", 15, "火卫二 · 殁世幽都「殁世械灵」声望 2 级兑换蓝图与部件", "Deimos — Necraloid Rank 2 Syndicate offerings", "syndicate"),
+    ("Cortege", "送葬者", 14, "火卫二 · 殁世幽都「殁世械灵」声望 2 级兑换蓝图与部件", "Deimos — Necraloid Rank 2 Syndicate offerings", "syndicate"),
+    ("Mandonel", "辐光弩炮", 10, "火卫二 · 解剖圣所赏金 / 科维兽声望（鸟三）兑换蓝图与部件", "Deimos — Sanctum Anatomica Bounties / Bird 3 (Cavia)", "syndicate"),
+    ("Arbucep", "蕈菇", 12, "商城 / 集团声望或活动商店获取蓝图与部件", "Market / Syndicate or Event Offerings", "baro_invasion_syndicate"),
+)
+
+
+def build_curated_archgun_records() -> List[GearRecord]:
+    """Build curated non-Prime Archgun records (instant offline availability in Codex -> Weapons)."""
+    out: List[GearRecord] = []
+    for name_en, name_zh, mr_req, loc_zh, loc_en, grp in _CURATED_ARCHGUN_CATALOG:
+        slug = re.sub(r"[^a-z0-9]+", "_", name_en.strip().lower()).strip("_")
+        comp = GearComponent(
+            name_en="Acquisition",
+            name_zh="获取方式",
+            sources=[
+                GearDropSource(
+                    group=grp,
+                    location_en=loc_en,
+                    location_zh=loc_zh,
+                    chance=None,
+                )
+            ],
+        )
+        tags = ["archgun"]
+        if grp and grp not in tags:
+            tags.append(grp)
+        out.append(
+            GearRecord(
+                slug=slug,
+                name_en=name_en,
+                name_zh=name_zh,
+                kind="weapon",
+                weapon_slot="archgun",
+                icon_category="rifle",
+                mastery_req=int(mr_req),
+                wiki_title=name_en,
+                wiki_url=f"https://wiki.warframe.com/w/{urllib.parse.quote(name_en.replace(' ', '_'))}",
+                components=[comp],
+                source_tags=tags,
+                primary_source_zh="空战武器",
+                primary_source_en="Archgun",
+                primary_source_color="#22D3EE",
+            )
+        )
+    return out
+
+
+_ARCANE_SLOT_META: Dict[str, Tuple[str, str, str]] = {
+    "warframe": ("战甲赋能", "Warframe", "#A78BFA"),
+    "primary": ("主武器赋能", "Primary", "#60A5FA"),
+    "secondary": ("副武器赋能", "Secondary", "#38BDF8"),
+    "melee": ("近战赋能", "Melee", "#F97316"),
+    "operator_amp": ("指挥官/增幅器", "Operator / Amp", "#F5C542"),
+    "kitgun_zaw": ("组合枪/Zaw", "Kitgun / Zaw", "#34D399"),
+}
+
+_BUNDLED_ARCANES_CACHE: Optional[List[GearRecord]] = None
+
+
+def load_bundled_arcane_records() -> List[GearRecord]:
+    """Load official bilingual Arcane catalog from bundled `data/arcanes_catalog.json` (cached in memory)."""
+    global _BUNDLED_ARCANES_CACHE
+    if _BUNDLED_ARCANES_CACHE is not None:
+        return list(_BUNDLED_ARCANES_CACHE)
+
+    import sys
+
+    candidates: List[Path] = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "data" / "arcanes_catalog.json")
+    candidates.append(Path(__file__).resolve().parent.parent / "data" / "arcanes_catalog.json")
+    rp = resolve_data_file("arcanes_catalog.json")
+    if rp is not None:
+        candidates.insert(0, rp)
+
+    raw_list: List[Dict[str, Any]] = []
+    for p in candidates:
+        if p.is_file():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and isinstance(data.get("arcanes"), list):
+                    raw_list = data["arcanes"]
+                    break
+            except Exception:
+                continue
+
+    out: List[GearRecord] = []
+    for item in raw_list:
+        if not isinstance(item, dict):
+            continue
+        name_en = str(item.get("name_en") or "").strip()
+        if not name_en:
+            continue
+        name_zh = str(item.get("name_zh") or name_en).strip()
+        slug = str(item.get("slug") or re.sub(r"[^a-z0-9]+", "_", name_en.lower()).strip("_"))
+        slot = str(item.get("slot") or "warframe").strip().lower()
+        sub_zh, sub_en, badge_col = _ARCANE_SLOT_META.get(slot, ("赋能", "Arcane", "#A78BFA"))
+        stats_zh = str(item.get("stats_zh") or item.get("stats_en") or "").strip()
+        stats_en = str(item.get("stats_en") or stats_zh).strip()
+
+        comps: List[GearComponent] = []
+        if stats_zh or stats_en:
+            comps.append(
+                GearComponent(
+                    name_en="Stats",
+                    name_zh="属性",
+                    sources=[
+                        GearDropSource(
+                            group="special",
+                            location_en=stats_en,
+                            location_zh=stats_zh,
+                            chance=None,
+                        )
+                    ],
+                )
+            )
+        drop_sources: List[GearDropSource] = []
+        for dr in (item.get("drops") or []):
+            if not isinstance(dr, dict):
+                continue
+            loc = str(dr.get("location") or "").strip()
+            if not loc:
+                continue
+            ch = dr.get("chance")
+            ch_f = float(ch) if ch is not None else None
+            drop_sources.append(
+                GearDropSource(
+                    group="mission",
+                    location_en=loc,
+                    location_zh=loc,
+                    chance=ch_f,
+                )
+            )
+        if not drop_sources:
+            drop_sources.append(
+                GearDropSource(
+                    group="syndicate",
+                    location_en="Loid Arcane Dissolution (Sanctum Anatomica) / Syndicate / Event Offerings",
+                    location_zh="解剖圣所 · 洛德赋能分解包 / 集团声望兑换或活动商店",
+                    chance=None,
+                )
+            )
+        comps.append(GearComponent(name_en="Acquisition", name_zh="获取途径", sources=drop_sources))
+
+        out.append(
+            GearRecord(
+                slug=slug,
+                name_en=name_en,
+                name_zh=name_zh,
+                kind="arcane",
+                weapon_slot=slot,
+                icon_category="arcane",
+                mastery_req=0,
+                tradable=True,
+                wm_slug=slug,
+                wiki_title=name_en,
+                wiki_url=f"https://wiki.warframe.com/w/{urllib.parse.quote(name_en.replace(' ', '_'))}",
+                components=comps,
+                source_tags=[slot],
+                primary_source_zh=sub_zh,
+                primary_source_en=sub_en,
+                primary_source_color=badge_col,
+            )
+        )
+    _BUNDLED_ARCANES_CACHE = out
+    return list(out)
 
 
 # Curated Wiki-verified fallback acquisition sources for non-Prime Warframes & Weapons whose
@@ -2163,6 +2452,15 @@ class GearDropRepository:
                     return False
                 for r in recs:
                     _apply_curated_gear_fallbacks(r)
+                if len(recs) >= 20 and not any(r.kind == "weapon" and r.weapon_slot == "archgun" for r in recs):
+                    existing_w = {r.slug for r in recs if r.kind == "weapon"}
+                    for ag_rec in build_curated_archgun_records():
+                        if ag_rec.slug not in existing_w:
+                            recs.append(ag_rec)
+                if not any(r.kind == "companion" for r in recs):
+                    recs.extend(build_curated_companion_records())
+                if not any(r.kind == "arcane" for r in recs):
+                    recs.extend(load_bundled_arcane_records())
                 self._records = recs
                 self._fetched_at = float(raw.get("fetched_at") or 0.0)
                 self._rebuild_indices_locked()
@@ -2286,8 +2584,19 @@ class GearDropRepository:
         with self._lock:
             if not self._loaded_from_disk:
                 self.load_cache()
+            if kind == "companion":
+                comps = [r for r in self._records if r.kind == "companion"]
+                return comps if comps else build_curated_companion_records()
+            if kind == "arcane":
+                arcs = [r for r in self._records if r.kind == "arcane"]
+                return arcs if arcs else load_bundled_arcane_records()
             if kind in ("warframe", "weapon"):
-                return [r for r in self._records if r.kind == kind]
+                res = [r for r in self._records if r.kind == kind]
+                if kind == "weapon" and not self._records:
+                    return build_curated_archgun_records()
+                return res
+            if not self._records:
+                return build_curated_companion_records() + load_bundled_arcane_records()
             return list(self._records)
 
     def get_gear(self, name_or_slug: str) -> Optional[GearRecord]:

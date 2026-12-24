@@ -36,6 +36,9 @@ warframe icon source/
 assets/New/
 assets/Faction/
 assets/Faction.zip
+assets/Polarity/
+配装/
+data/audit_builds_last.json
 *.log
 
 # Personal runtime settings, WM cache & downloaded OCR models
@@ -54,6 +57,7 @@ data/market_watchlist.json
 data/wishlist.json
 data/relic_catalog_cache.json
 data/mod_drops_cache.json
+data/mod_stats_cache.json
 data/gear_drops_cache.json
 data/builds_sp_cache.json
 data/data_versions.json
@@ -72,3 +76,9 @@ Thumbs.db
 RIVEN_LENS_SNAPSHOT.md
 RIVEN_LENS_SLIMMING_AUDIT.md
 .agent/
+ToDo.txt
+Done.txt
+Goal.txt
+历史进程/
+incarnon_l10n_audit.txt
+mod_l10n_audit.txt

@@ -138,6 +138,28 @@ _TEXT_ICON_ALIASES: Dict[str, str] = {
     "broadcast": "vendor_news",
     "fass": "fass",
     "vome": "vome",
+    # Mod polarity icons (data/icons/polarities/pol_*.png, pure white transparent PNGs for in-memory tint)
+    "pol_madurai": "polarities/pol_madurai",
+    "madurai": "polarities/pol_madurai",
+    "ap_attack": "polarities/pol_madurai",
+    "pol_naramon": "polarities/pol_naramon",
+    "naramon": "polarities/pol_naramon",
+    "ap_tactic": "polarities/pol_naramon",
+    "pol_vazarin": "polarities/pol_vazarin",
+    "vazarin": "polarities/pol_vazarin",
+    "ap_defense": "polarities/pol_vazarin",
+    "pol_zenurik": "polarities/pol_zenurik",
+    "zenurik": "polarities/pol_zenurik",
+    "ap_power": "polarities/pol_zenurik",
+    "pol_unairu": "polarities/pol_unairu",
+    "unairu": "polarities/pol_unairu",
+    "ap_ward": "polarities/pol_unairu",
+    "pol_penjaga": "polarities/pol_penjaga",
+    "penjaga": "polarities/pol_penjaga",
+    "ap_precept": "polarities/pol_penjaga",
+    "pol_umbra": "polarities/pol_umbra",
+    "umbra": "polarities/pol_umbra",
+    "ap_umbra": "polarities/pol_umbra",
     # Item categories (17 exact Wiki Text_Icons <TAG> entries + general)
     "warframe": "warframe",
     "rifle": "rifle",
@@ -169,6 +191,77 @@ _TEXT_ICON_ALIASES: Dict[str, str] = {
     "default": "default",
     "blueprint": "modular",
 }
+
+# Canonical polarity lookup (supports DE AP_* internal names, English/Chinese names, and symbol shorthands)
+_POLARITY_ALIAS_MAP: Dict[str, str] = {
+    "madurai": "madurai",
+    "pol_madurai": "madurai",
+    "ap_attack": "madurai",
+    "attack": "madurai",
+    "v": "madurai",
+    "攻击": "madurai",
+    "马杜莱": "madurai",
+    "naramon": "naramon",
+    "pol_naramon": "naramon",
+    "ap_tactic": "naramon",
+    "tactic": "naramon",
+    "dash": "naramon",
+    "bar": "naramon",
+    "-": "naramon",
+    "—": "naramon",
+    "–": "naramon",
+    "−": "naramon",
+    "战术": "naramon",
+    "纳拉蒙": "naramon",
+    "vazarin": "vazarin",
+    "pol_vazarin": "vazarin",
+    "ap_defense": "vazarin",
+    "defense": "vazarin",
+    "d": "vazarin",
+    "防御": "vazarin",
+    "瓦扎林": "vazarin",
+    "zenurik": "zenurik",
+    "pol_zenurik": "zenurik",
+    "ap_power": "zenurik",
+    "power": "zenurik",
+    "=": "zenurik",
+    "技能": "zenurik",
+    "泽努里克": "zenurik",
+    "unairu": "unairu",
+    "pol_unairu": "unairu",
+    "ap_ward": "unairu",
+    "ward": "unairu",
+    "r": "unairu",
+    "尤奈鲁": "unairu",
+    "penjaga": "penjaga",
+    "pol_penjaga": "penjaga",
+    "ap_precept": "penjaga",
+    "precept": "penjaga",
+    "y": "penjaga",
+    "指令": "penjaga",
+    "守护": "penjaga",
+    "umbra": "umbra",
+    "pol_umbra": "umbra",
+    "ap_umbra": "umbra",
+    "u": "umbra",
+    "暗影": "umbra",
+}
+
+POLARITY_DEFAULT_COLOR = "#E6EAF0"
+POLARITY_UMBRA_COLOR = "#F0D58C"
+
+
+def normalize_polarity_key(raw: Optional[str]) -> Optional[str]:
+    """Normalize a Warframe polarity identifier (AP_*, name, symbol, ZH) to one of the 7 canonical keys, or None."""
+    s = str(raw or "").strip().lower()
+    if not s or s in ("universal", "ap_universal", "omni", "any", "o", "·", "none", "unknown"):
+        return None
+    return _POLARITY_ALIAS_MAP.get(s)
+
+
+def get_polarity_default_color(raw: Optional[str]) -> str:
+    """Return the default tint HEX for a polarity (`#F0D58C` for Umbra, `#E6EAF0` otherwise)."""
+    return POLARITY_UMBRA_COLOR if normalize_polarity_key(raw) == "umbra" else POLARITY_DEFAULT_COLOR
 
 
 def _norm_lookup_key(text: str) -> str:
@@ -1008,6 +1101,46 @@ class IconManager(QObject):
                 self._tinted_icon_cache.clear()
             self._tinted_icon_cache[cache_key] = qicon
         return qicon
+
+    def get_polarity_qicon(
+        self,
+        polarity: Optional[str],
+        *,
+        size: int = 16,
+        color_hex: Optional[str] = None,
+        theme_key: str = "",
+        active: bool = False,
+    ) -> QIcon:
+        """Return an in-memory tinted QIcon for a known polarity, or an empty QIcon() for universal/unknown."""
+        canon = normalize_polarity_key(polarity)
+        if not canon:
+            return QIcon()
+        col = color_hex if color_hex else get_polarity_default_color(canon)
+        return self.get_tinted_qicon(
+            f"pol_{canon}",
+            size=size,
+            color_hex=col,
+            theme_key=theme_key,
+            active=active,
+        )
+
+    def get_polarity_pixmap(
+        self,
+        polarity: Optional[str],
+        *,
+        size: int = 18,
+        color_hex: Optional[str] = None,
+        theme_key: str = "",
+    ) -> QPixmap:
+        """Return an in-memory tinted QPixmap for a known polarity, or a null QPixmap() for universal/unknown."""
+        sz = max(12, int(size))
+        qicon = self.get_polarity_qicon(
+            polarity,
+            size=sz,
+            color_hex=color_hex,
+            theme_key=theme_key,
+        )
+        return QPixmap() if qicon.isNull() else qicon.pixmap(sz, sz)
 
     def create_static_icon_label(
         self,

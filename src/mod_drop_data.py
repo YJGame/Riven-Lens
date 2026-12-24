@@ -501,6 +501,17 @@ class ModRecord:
     wiki_url: str = ""
     baro_candidate: bool = False
     sources: List[ModDropSource] = field(default_factory=list)
+    drain: int = 0
+    stats_zh: str = ""
+    stats_en: str = ""
+    is_conclave: bool = False
+    unique_name: str = ""
+
+    def __post_init__(self) -> None:
+        if self.name_en:
+            ov = _OFFICIAL_MOD_ZH_OVERRIDES.get(self.name_en.strip().lower())
+            if ov:
+                self.name_zh = ov
 
     def display_name(self, lang: str = "zh_CN") -> str:
         is_zh = lang in ("zh_CN", "zh_TW")
@@ -577,7 +588,7 @@ class ModRecord:
         return lines
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        out: Dict[str, Any] = {
             "en": self.name_en,
             "zh": self.name_zh,
             "sl": self.slug,
@@ -592,12 +603,25 @@ class ModRecord:
             "bc": self.baro_candidate,
             "sr": [s.to_dict() for s in self.sources],
         }
+        if self.drain > 0:
+            out["dr"] = int(self.drain)
+        if self.stats_zh:
+            out["sz"] = self.stats_zh
+        if self.stats_en:
+            out["se"] = self.stats_en
+        if self.is_conclave:
+            out["pvp"] = True
+        if self.unique_name:
+            out["un"] = self.unique_name
+        return out
 
     @classmethod
     def from_dict(cls, raw: Dict[str, Any]) -> "ModRecord":
+        en_name = str(raw.get("en") or "")
+        zh_name = _OFFICIAL_MOD_ZH_OVERRIDES.get(en_name.strip().lower()) or str(raw.get("zh") or "")
         return cls(
-            name_en=str(raw.get("en") or ""),
-            name_zh=str(raw.get("zh") or ""),
+            name_en=en_name,
+            name_zh=zh_name,
             slug=str(raw.get("sl") or ""),
             mod_type=str(raw.get("tp") or "Mod"),
             polarity=str(raw.get("pol") or ""),
@@ -609,7 +633,29 @@ class ModRecord:
             wiki_url=str(raw.get("wu") or ""),
             baro_candidate=bool(raw.get("bc", False)),
             sources=[ModDropSource.from_dict(s) for s in (raw.get("sr") or []) if isinstance(s, dict)],
+            drain=int(raw.get("dr") or 0),
+            stats_zh=str(raw.get("sz") or ""),
+            stats_en=str(raw.get("se") or ""),
+            is_conclave=bool(raw.get("pvp", False)),
+            unique_name=str(raw.get("un") or ""),
         )
+
+
+# Official DE PublicExport live zh_CN names for newly added Mods where upstream WM/WFCD dicts lagged behind
+_OFFICIAL_MOD_ZH_OVERRIDES: Dict[str, str] = {
+    "caustic barillet": "腐蚀性弹鼓",
+    "caustic bloodlust": "腐蚀嗜血",
+    "caustic fortuity": "腐蚀巧合",
+    "caustic induction": "腐蚀感应",
+    "caustic ruinate": "腐蚀毁灭",
+    "caustic severity": "腐蚀威厉",
+    "caustic span": "腐蚀跨度",
+    "crack shot": "神准射手",
+    "sensate claws": "感知利爪",
+    "sensate edge": "感知刃缘",
+    "sensate rounds": "感知弹头",
+    "sensate shell": "感知弹壳",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -1675,22 +1721,45 @@ for _m in (
     "mark of the beast", "combo fury", "combo killer", "counterbalance",
     "precision strike", "sentient incision", "truth's flame", "velox conclusion",
     "prototype shock coils", "air martial", "fizzbang flourish", "harrowed hook",
-    "kinbound gunslinger", "kinbound hornet strike", "mentor's legacy",
-    "resilient focus", "soaring truth",
+    "mentor's legacy", "resilient focus", "soaring truth",
 ):
     _CURATED_MOD_FALLBACKS[_m] = ("special", "特殊活动 / 集团或任务奖励获取（可点击直达 Wiki 查看）", "Special Event / Syndicate / Mission Reward (see Wiki)", None)
 
+_CURATED_MOD_ZH_OVERRIDES: Dict[str, str] = {
+    "kinbound hornet strike": "胞绊 黄蜂螫刺",
+    "kinbound gunslinger": "胞绊 神枪手",
+}
+for _km in ("kinbound hornet strike", "kinbound gunslinger"):
+    _CURATED_MOD_FALLBACKS[_km] = (
+        "special",
+        "完成系列任务《碧玉之影：星宿》收件箱奖励（暗影极性 · 丢失可在中枢西玛里斯声望商店兑换）",
+        "Quest: Jade Shadows: Constellations inbox reward (Umbra Polarity / Cephalon Simaris replacement)",
+        100.0,
+    )
+
+_GENERIC_MOD_FALLBACK_ZH = "特殊活动 / 集团或任务奖励获取（可点击直达 Wiki 查看）"
+
 
 def _apply_curated_mod_fallback(rec: ModRecord) -> bool:
-    """Idempotently fill Wiki-verified fallback source for Mods with zero upstream drops."""
-    if rec.sources:
-        return False
-    entry = _CURATED_MOD_FALLBACKS.get((rec.name_en or "").strip().lower())
+    """Idempotently fill Wiki-verified CN name & fallback source for Mods with missing upstream localization/drops."""
+    low_en = (rec.name_en or "").strip().lower()
+    changed = False
+    zh_ov = _CURATED_MOD_ZH_OVERRIDES.get(low_en)
+    if zh_ov and (not rec.name_zh or rec.name_zh.strip().lower() == low_en):
+        rec.name_zh = zh_ov
+        changed = True
+    entry = _CURATED_MOD_FALLBACKS.get(low_en)
     if not entry:
-        return False
+        return changed
     grp, loc_zh, loc_en, ch_val = entry
-    rec.sources.append(ModDropSource(group=grp, location_en=loc_en, location_zh=loc_zh, chance=ch_val))
-    return True
+    if not rec.sources:
+        rec.sources.append(ModDropSource(group=grp, location_en=loc_en, location_zh=loc_zh, chance=ch_val))
+        return True
+    # Upgrade stale generic placeholder when a specific curated acquisition entry is now available
+    if loc_zh != _GENERIC_MOD_FALLBACK_ZH and len(rec.sources) == 1 and rec.sources[0].location_zh == _GENERIC_MOD_FALLBACK_ZH:
+        rec.sources[0] = ModDropSource(group=grp, location_en=loc_en, location_zh=loc_zh, chance=ch_val)
+        return True
+    return changed
 
 
 def _inject_known_fixed_shops(name_en: str, nk: str, baro_keys: Set[str], sources: List[ModDropSource], seen_locs: Set[str]) -> bool:
@@ -2070,7 +2139,15 @@ class ModDropRepository:
             self._cache_needs_upgrade = False
             self._en_to_zh.clear()
             self.load_cache()
-            return len(self._records)
+            cnt = len(self._records)
+        # Keep Local Build Optimizer Mod pools automatically synced with Mod Codex on reload
+        try:
+            from src.build_optimizer import reload_optimizer_catalog
+
+            reload_optimizer_catalog()
+        except Exception:
+            pass
+        return cnt
 
     def load_cache(self) -> bool:
         with self._lock:
@@ -2358,7 +2435,8 @@ class ModDropRepository:
             for r in self._records:
                 en_l = r.name_en.lower()
                 zh_l = r.name_zh.lower()
-                blob = f"{zh_l} {en_l} {r.slug}"
+                extra_tags = " 暗影 umbral umbra" if en_l in ("kinbound hornet strike", "kinbound gunslinger") else ""
+                blob = f"{zh_l} {en_l} {r.slug}{extra_tags}"
                 if not all(tok in blob for tok in tokens):
                     continue
                 if en_l == q or zh_l == q:

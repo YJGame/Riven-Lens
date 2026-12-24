@@ -263,26 +263,26 @@ class TestFavoriteWeaponStats(unittest.TestCase):
             self.assertIn("变焦", dlg._neg_checkboxes)
             self.assertNotIn("攻击范围", dlg._pos_checkboxes)
 
-            # Rifle subtype dropdown: Sniper, Auto, Semi
+            # Primary weapon unified subtype dropdown (aligned with Build Optimizer): Precision Rifle, Bow, Shotgun
             dlg._back_to_weapons()
-            dlg._set_class_filter("rifle")
-            dlg._set_subtype_filter("sniper")
+            dlg._set_class_filter("primary")
+            dlg._set_subtype_filter("precision")
             self.assertGreaterEqual(dlg._list_weapons.count(), 8)
-            sniper_ens = {dlg._weapons_by_key[dlg._list_weapons.item(i).data(256)]["en_name"] for i in range(dlg._list_weapons.count())}
-            self.assertIn("Rubico", sniper_ens)
-            self.assertNotIn("Torid", sniper_ens)
+            prec_ens = {dlg._weapons_by_key[dlg._list_weapons.item(i).data(256)]["en_name"] for i in range(dlg._list_weapons.count())}
+            self.assertIn("Rubico", prec_ens)
+            self.assertNotIn("Torid", prec_ens)
 
-            dlg._set_subtype_filter("auto")
-            self.assertGreaterEqual(dlg._list_weapons.count(), 20)
+            dlg._set_subtype_filter("bow")
+            self.assertGreaterEqual(dlg._list_weapons.count(), 8)
             for i in range(dlg._list_weapons.count()):
                 wk = dlg._list_weapons.item(i).data(256)
-                self.assertIn("auto", dlg._weapons_by_key[wk]["subtypes"])
+                self.assertEqual(dlg._weapons_by_key[wk]["menu_subcat"], "bow")
 
-            dlg._set_subtype_filter("semi")
-            self.assertGreaterEqual(dlg._list_weapons.count(), 15)
+            dlg._set_subtype_filter("shotgun")
+            self.assertGreaterEqual(dlg._list_weapons.count(), 12)
             for i in range(dlg._list_weapons.count()):
                 wk = dlg._list_weapons.item(i).data(256)
-                self.assertIn("semi", dlg._weapons_by_key[wk]["subtypes"])
+                self.assertEqual(dlg._weapons_by_key[wk]["menu_subcat"], "shotgun")
         finally:
             dlg.close()
 
@@ -338,9 +338,13 @@ class TestFavoriteWeaponStats(unittest.TestCase):
             panel._on_fetch_wm_clicked()
             self.assertEqual(emitted[-1], "冰凇")
 
-            # Clicking dropdown button populates full list when exact weapon is already entered
-            panel._on_weapon_dropdown_clicked()
-            self.assertGreater(panel._weapon_completer.completionCount(), 350)
+            # Categorized weapon lookup dropdown menu matches Build Optimizer hierarchy
+            w_menu = panel.build_weapon_lookup_menu()
+            top_titles = [a.text() for a in w_menu.actions()]
+            self.assertTrue(any("主手武器" in t for t in top_titles))
+            self.assertTrue(any("副手武器" in t for t in top_titles))
+            self.assertTrue(any("近战武器" in t for t in top_titles))
+            w_menu.deleteLater()
         finally:
             panel.close()
 

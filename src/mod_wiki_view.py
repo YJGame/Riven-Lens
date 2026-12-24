@@ -470,6 +470,73 @@ class ModAccordionCard(QFrame):
             return
         self._details_built = True
         lang = self._lang
+
+        # 0. Max-Rank Mod Stats (aligned with Build Optimizer catalog; zero network I/O)
+        try:
+            from src.build_optimizer import (
+                lookup_mod_compat_weapon,
+                lookup_mod_polarity,
+                lookup_mod_stats_text,
+            )
+
+            stats_text = lookup_mod_stats_text(self.record.name_en, self.record.name_zh, lang=lang)
+            pol_key = lookup_mod_polarity(self.record.name_en, self.record.name_zh)
+            compat_label = lookup_mod_compat_weapon(self.record.name_en, self.record.name_zh, lang=lang)
+        except Exception:
+            stats_text = ""
+            pol_key = ""
+            compat_label = ""
+        if stats_text:
+            st_frame = QFrame(self._detail_box)
+            st_frame.setObjectName("ResourceMethodCard")
+            st_lay = QVBoxLayout(st_frame)
+            st_lay.setContentsMargins(9, 6, 9, 6)
+            st_lay.setSpacing(3)
+
+            st_hdr_row = QHBoxLayout()
+            st_hdr_row.setContentsMargins(0, 0, 0, 0)
+            st_hdr_row.setSpacing(6)
+            st_hdr = QLabel(_t(lang, "属性", "Stats"), st_frame)
+            st_hdr.setStyleSheet("color: #38BDF8; font-weight: 700; background: transparent;")
+            st_hdr_row.addWidget(st_hdr)
+
+            if pol_key:
+                from src.icon_manager import normalize_polarity_key
+
+                canon_pol = normalize_polarity_key(pol_key)
+                if canon_pol:
+                    pol_pm = IconManager.instance().get_polarity_pixmap(canon_pol, size=18)
+                    if not pol_pm.isNull():
+                        pol_lbl = QLabel(st_frame)
+                        pol_lbl.setObjectName("ModPolarityIconLabel")
+                        pol_lbl.setFixedSize(18, 18)
+                        pol_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                        pol_lbl.setStyleSheet("background: transparent; border: none;")
+                        pol_lbl.setPixmap(pol_pm)
+                        pol_lbl.setToolTip(
+                            _t(lang, f"极性：{canon_pol.capitalize()}", f"Polarity: {canon_pol.capitalize()}")
+                        )
+                        st_hdr_row.addWidget(pol_lbl)
+
+            if compat_label:
+                compat_lbl = QLabel(
+                    _t(lang, f"（{compat_label} 专属MOD）", f"({compat_label} Exclusive Mod)"),
+                    st_frame,
+                )
+                compat_lbl.setObjectName("ModCompatWeaponLabel")
+                compat_lbl.setStyleSheet("color: #FCD34D; font-weight: 700; background: transparent;")
+                st_hdr_row.addWidget(compat_lbl)
+
+            st_hdr_row.addStretch(1)
+
+            st_lay.addLayout(st_hdr_row)
+            st_val = QLabel(stats_text, st_frame)
+            st_val.setObjectName("ResourceMethodTips")
+            st_val.setWordWrap(True)
+            st_val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            st_lay.addWidget(st_val)
+            self._detail_lay.addWidget(st_frame)
+
         grouped = self.record.grouped_sources(baro_live=self._baro_live)
         has_any = False
 

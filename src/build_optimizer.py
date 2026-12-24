@@ -289,6 +289,10 @@ RIFLE_MODS: Tuple[ModDef, ...] = (
     ModDef("primed_bane_of_grineer", "灭亡 Grineer Prime", "Primed Bane of Grineer", exclusive_group="bane", faction=0.55, is_bane=True),
     ModDef("vigilante_armaments", "私法 军备", "Vigilante Armaments", multishot=0.60),
     ModDef("primed_fast_hands", "爆发装填 Prime", "Primed Fast Hands", reload=0.55),
+    ModDef("caustic_induction", "腐蚀感应", "Caustic Induction", element="corrosive", element_value=0.60, fire_rate=0.40, raw_stats_zh=("+60% 腐蚀伤害", "+40% 射速"), raw_stats_en=("+60% Corrosive", "+40% Fire Rate")),
+    ModDef("sensate_rounds", "感知弹头", "Sensate Rounds", element="tau", element_value=0.90, raw_stats_zh=("+90% Tau 伤害",), raw_stats_en=("+90% Tau",)),
+    ModDef("focus_fire", "集中火力", "Focus Fire", weakpoint=1.80, element="electricity", element_value=0.60, raw_stats_zh=("+180% 弱点伤害", "+60% 电击伤害"), raw_stats_en=("+180% Weak Point Damage", "+60% Electricity")),
+    ModDef("exploitation", "乘虚而入", "Exploitation", stat_display_zh="对可怜悯之击敌人 +300% 弱点伤害", stat_display_en="+300% Weak Point DMG vs Mercy-open enemies", raw_stats_zh=("对可怜悯之击敌人 +300% 弱点伤害",), raw_stats_en=("+300% Weak Point Damage against enemies open to Mercy Kills",)),
 )
 
 SHOTGUN_MODS: Tuple[ModDef, ...] = (
@@ -313,6 +317,11 @@ SHOTGUN_MODS: Tuple[ModDef, ...] = (
     ModDef("primed_cleanse_grineer", "净化 Grineer Prime", "Primed Cleanse Grineer", exclusive_group="bane", faction=0.55, is_bane=True),
     ModDef("vigilante_armaments", "私法 军备", "Vigilante Armaments", multishot=0.60),
     ModDef("seeking_fury", "狂暴追猎", "Seeking Fury", punch_through=1.2, reload=0.15),
+    ModDef("caustic_ruinate", "腐蚀毁灭", "Caustic Ruinate", element="corrosive", element_value=0.60, crit_damage=0.40, raw_stats_zh=("+60% 腐蚀伤害", "+40% 暴击伤害"), raw_stats_en=("+60% Corrosive", "+40% Critical Damage")),
+    ModDef("sensate_shell", "感知弹壳", "Sensate Shell", element="tau", element_value=0.90, raw_stats_zh=("+90% Tau 伤害",), raw_stats_en=("+90% Tau",)),
+    ModDef("overkill", "致死剂量", "Overkill", weakpoint=1.80, element="toxin", element_value=0.60, raw_stats_zh=("+180% 弱点伤害", "+60% 毒素伤害"), raw_stats_en=("+180% Weak Point Damage", "+60% Toxin")),
+    ModDef("death_sender", "死亡使者", "Death Sender", stat_display_zh="对可怜悯之击敌人 +300% 弱点伤害", stat_display_en="+300% Weak Point DMG vs Mercy-open enemies", raw_stats_zh=("对可怜悯之击敌人 +300% 弱点伤害",), raw_stats_en=("+300% Weak Point Damage against enemies open to Mercy Kills",)),
+    ModDef("point_attraction", "弱点吸引", "Point Attraction", stat_display_zh="弱点命中附加 2 秒虚空异常状态", stat_display_en="Weak Point hits apply Void Status (2s)", raw_stats_zh=("弱点命中附加 2 秒虚空异常状态",), raw_stats_en=("Weak Point hits apply Void Status Effect for 2s",)),
 )
 
 PISTOL_MODS: Tuple[ModDef, ...] = (
@@ -336,6 +345,10 @@ PISTOL_MODS: Tuple[ModDef, ...] = (
     ModDef("jolt", "电流震击", "Jolt", exclusive_group="elec60", element="electricity", element_value=0.60, status_chance=0.60),
     ModDef("primed_convulsion", "痉挛 Prime", "Primed Convulsion", exclusive_group="elec90", element="electricity", element_value=1.65),
     ModDef("primed_expel_grineer", "驱逐 Grineer Prime", "Primed Expel Grineer", exclusive_group="bane", faction=0.55, is_bane=True),
+    ModDef("caustic_fortuity", "腐蚀巧合", "Caustic Fortuity", element="corrosive", element_value=0.60, crit_chance=0.40, raw_stats_zh=("+60% 腐蚀伤害", "+40% 暴击几率"), raw_stats_en=("+60% Corrosive", "+40% Critical Chance")),
+    ModDef("sensate_shot", "感知射击", "Sensate Shot", element="tau", element_value=0.90, raw_stats_zh=("+90% Tau 伤害",), raw_stats_en=("+90% Tau",)),
+    ModDef("crack_shot", "神准射手", "Crack Shot", weakpoint=1.80, element="cold", element_value=0.60, raw_stats_zh=("+180% 弱点伤害", "+60% 冰冻伤害"), raw_stats_en=("+180% Weak Point Damage", "+60% Cold")),
+    ModDef("final_mercy", "最终怜悯", "Final Mercy", stat_display_zh="对可怜悯之击敌人 +300% 弱点伤害", stat_display_en="+300% Weak Point DMG vs Mercy-open enemies", raw_stats_zh=("对可怜悯之击敌人 +300% 弱点伤害",), raw_stats_en=("+300% Weak Point Damage against enemies open to Mercy Kills",)),
 )
 
 MELEE_MODS: Tuple[ModDef, ...] = (
@@ -363,6 +376,8 @@ MELEE_MODS: Tuple[ModDef, ...] = (
     ModDef("galvanized_reflex", "镀层 增幅线圈", "Galvanized Reflex", exclusive_group="heavy_init", initial_combo=80.0),
     ModDef("killing_blow", "一击必杀", "Killing Blow", heavy_dmg=1.20),
     ModDef("seismic_wave", "震波", "Seismic Wave", slam_dmg=2.00),
+    ModDef("caustic_span", "腐蚀跨度", "Caustic Span", element="corrosive", element_value=0.60, range_m=1.0, raw_stats_zh=("+60% 腐蚀伤害", "+1 攻击范围"), raw_stats_en=("+60% Corrosive", "+1 Range")),
+    ModDef("sensate_strike", "感知打击", "Sensate Strike", element="tau", element_value=0.90, raw_stats_zh=("+90% Tau 伤害",), raw_stats_en=("+90% Tau",)),
 )
 
 ARCHGUN_MODS: Tuple[ModDef, ...] = (
@@ -381,6 +396,8 @@ ARCHGUN_MODS: Tuple[ModDef, ...] = (
     ModDef("hypothermic_shell", "低温外壳", "Hypothermic Shell", element="cold", element_value=0.60, status_chance=0.60),
     ModDef("magma_chamber", "熔岩弹膛", "Magma Chamber", element="heat", element_value=0.60, status_chance=0.60),
     ModDef("charged_bullets", "带电子弹", "Charged Bullets", element="electricity", element_value=0.60, status_chance=0.60),
+    ModDef("caustic_barillet", "腐蚀性弹鼓", "Caustic Barillet", element="corrosive", element_value=0.60, raw_stats_zh=("+60% 腐蚀伤害", "+40% 弹药最大值"), raw_stats_en=("+60% Corrosive", "+40% Ammo Maximum")),
+    ModDef("sensate_barrel", "感知枪管", "Sensate Barrel", element="tau", element_value=1.20, raw_stats_zh=("+120% Tau 伤害",), raw_stats_en=("+120% Tau",)),
 )
 
 MOD_POOLS: Dict[str, Tuple[ModDef, ...]] = {
@@ -532,10 +549,276 @@ def _resolve_catalog_path() -> Optional[Path]:
         if meipass:
             candidates.append(Path(meipass) / "data" / "optimizer_catalog.json")
     candidates.append(Path(__file__).resolve().parent.parent / "data" / "optimizer_catalog.json")
+
+    # Prefer the highest schema_version (then newest mtime / size) so stale data/ copies never shadow newer bundled catalogs
+    best_path: Optional[Path] = None
+    best_key: Tuple[int, float, int] = (-1, -1.0, -1)
+    seen: Set[str] = set()
     for p in candidates:
-        if p.is_file():
-            return p
-    return None
+        if not p.is_file():
+            continue
+        rp = str(p.resolve())
+        if rp in seen:
+            continue
+        seen.add(rp)
+        try:
+            st = p.stat()
+            head = p.read_text(encoding="utf-8", errors="ignore")[:256]
+            sv = 0
+            idx = head.find('"schema_version"')
+            if idx >= 0:
+                tail = head[idx + 16 : idx + 32]
+                digits = "".join(ch for ch in tail.split(",")[0] if ch.isdigit())
+                sv = int(digits) if digits else 0
+            key = (sv, st.st_mtime, st.st_size)
+        except Exception:
+            key = (0, 0.0, 0)
+        if key > best_key:
+            best_key = key
+            best_path = p
+    return best_path
+
+
+_CODEX_MOD_TYPE_TO_CLASS: Dict[str, str] = {
+    "primary mod": "rifle",
+    "rifle mod": "rifle",
+    "bow mod": "rifle",
+    "sniper mod": "rifle",
+    "shotgun mod": "shotgun",
+    "secondary mod": "pistol",
+    "pistol mod": "pistol",
+    "melee mod": "melee",
+    "archgun mod": "archgun",
+    "arch-gun mod": "archgun",
+}
+
+_CODEX_DYNAMIC_META_CACHE: Dict[str, Tuple[str, int, str, str]] = {}
+
+
+def _parse_codex_mod_numeric_stats(stats_en: str, stats_zh: str) -> Dict[str, Any]:
+    """Best-effort parser extracting standard numeric combat stats from a Codex Mod's stat text."""
+    import re
+
+    out: Dict[str, Any] = {
+        "damage": 0.0,
+        "multishot": 0.0,
+        "crit_chance": 0.0,
+        "crit_damage": 0.0,
+        "fire_rate": 0.0,
+        "status_chance": 0.0,
+        "reload": 0.0,
+        "range_m": 0.0,
+        "element": "",
+        "element_value": 0.0,
+        "ips_type": "",
+        "ips_value": 0.0,
+    }
+    en_s = (stats_en or "").strip()
+    zh_s = (stats_zh or "").strip()
+    if not en_s and not zh_s:
+        return out
+
+    elem_patterns = (
+        ("corrosive", r"\+(\d+(?:\.\d+)?)%\s*corrosive", r"\+(\d+(?:\.\d+)?)%\s*腐蚀"),
+        ("viral", r"\+(\d+(?:\.\d+)?)%\s*viral", r"\+(\d+(?:\.\d+)?)%\s*病毒"),
+        ("radiation", r"\+(\d+(?:\.\d+)?)%\s*radiation", r"\+(\d+(?:\.\d+)?)%\s*辐射"),
+        ("magnetic", r"\+(\d+(?:\.\d+)?)%\s*magnetic", r"\+(\d+(?:\.\d+)?)%\s*磁力"),
+        ("gas", r"\+(\d+(?:\.\d+)?)%\s*gas(?!\s*radius\b)", r"\+(\d+(?:\.\d+)?)%\s*毒气(?!半径)"),
+        ("blast", r"\+(\d+(?:\.\d+)?)%\s*blast(?!\s*radius\b)", r"\+(\d+(?:\.\d+)?)%\s*爆炸(?!半径)"),
+        ("tau", r"\+(\d+(?:\.\d+)?)%\s*tau\b", r"\+(\d+(?:\.\d+)?)%\s*tau"),
+        ("toxin", r"\+(\d+(?:\.\d+)?)%\s*toxin", r"\+(\d+(?:\.\d+)?)%\s*毒素"),
+        ("cold", r"\+(\d+(?:\.\d+)?)%\s*cold", r"\+(\d+(?:\.\d+)?)%\s*冰冻"),
+        ("heat", r"\+(\d+(?:\.\d+)?)%\s*heat", r"\+(\d+(?:\.\d+)?)%\s*火焰"),
+        ("electricity", r"\+(\d+(?:\.\d+)?)%\s*electric(?:ity)?", r"\+(\d+(?:\.\d+)?)%\s*电击"),
+    )
+    for ek, p_en, p_zh in elem_patterns:
+        m = re.search(p_en, en_s, re.I) or re.search(p_zh, zh_s, re.I)
+        if m:
+            out["element"] = ek
+            out["element_value"] = float(m.group(1)) / 100.0
+            break
+
+    ips_patterns = (
+        ("impact", r"\+(\d+(?:\.\d+)?)%\s*impact\b", r"\+(\d+(?:\.\d+)?)%\s*冲击"),
+        ("puncture", r"\+(\d+(?:\.\d+)?)%\s*puncture\b", r"\+(\d+(?:\.\d+)?)%\s*穿刺"),
+        ("slash", r"\+(\d+(?:\.\d+)?)%\s*slash\b", r"\+(\d+(?:\.\d+)?)%\s*切割"),
+    )
+    for ik, p_en, p_zh in ips_patterns:
+        m = re.search(p_en, en_s, re.I) or re.search(p_zh, zh_s)
+        if m:
+            out["ips_type"] = ik
+            out["ips_value"] = float(m.group(1)) / 100.0
+            break
+
+    stat_patterns = (
+        ("multishot", r"\+(\d+(?:\.\d+)?)%\s*multishot", r"\+(\d+(?:\.\d+)?)%\s*多重射击"),
+        ("crit_chance", r"\+(\d+(?:\.\d+)?)%\s*critical\s*chance", r"\+(\d+(?:\.\d+)?)%\s*暴击几率"),
+        ("crit_damage", r"\+(\d+(?:\.\d+)?)%\s*critical\s*damage", r"\+(\d+(?:\.\d+)?)%\s*暴击伤害"),
+        ("fire_rate", r"\+(\d+(?:\.\d+)?)%\s*(?:fire\s*rate|attack\s*speed)", r"\+(\d+(?:\.\d+)?)%\s*(?:射速|攻击速度)"),
+        ("status_chance", r"\+(\d+(?:\.\d+)?)%\s*status\s*chance", r"\+(\d+(?:\.\d+)?)%\s*触发几率"),
+        ("reload", r"\+(\d+(?:\.\d+)?)%\s*reload\s*speed", r"\+(\d+(?:\.\d+)?)%\s*装填速度"),
+        ("range_m", r"\+(\d+(?:\.\d+)?)\s*m?\s*range", r"\+(\d+(?:\.\d+)?)\s*攻击范围"),
+    )
+    for sk, p_en, p_zh in stat_patterns:
+        m = re.search(p_en, en_s, re.I) or re.search(p_zh, zh_s)
+        if m:
+            val = float(m.group(1))
+            out[sk] = val if sk == "range_m" else val / 100.0
+
+    # Generic base damage (avoid matching elemental/crit/status/Sentient damage)
+    m_dmg = re.search(r"\+(\d+(?:\.\d+)?)%\s*(?:melee\s+)?damage(?!\s*to\b)", en_s, re.I) or re.search(
+        r"\+(\d+(?:\.\d+)?)%\s*(?:近战)?伤害", zh_s
+    )
+    if m_dmg:
+        out["damage"] = float(m_dmg.group(1)) / 100.0
+    return out
+
+
+def _is_conclave_pvp_only_mod(rec: Any) -> bool:
+    """Return True if a Codex ModRecord is Conclave / PvP-only and must be excluded from PvE Build Optimizer pools."""
+    if bool(getattr(rec, "is_conclave", False)) or bool(getattr(rec, "conclave", False)) or bool(getattr(rec, "pvp", False)):
+        return True
+    uname = str(getattr(rec, "unique_name", "") or "").strip().lower()
+    if uname and any(tok in uname for tok in ("/pvpmods/", "/pvp/", "/conclave/")):
+        return True
+    tp_blob = f"{getattr(rec, 'mod_type', '') or ''} {getattr(rec, 'compat_name', '') or ''}".lower()
+    if any(tok in tp_blob for tok in ("conclave", "pvp", "武形秘仪")):
+        return True
+    sources = getattr(rec, "sources", None) or []
+    if sources:
+        locs = [
+            f"{getattr(s, 'location_en', '') or ''} {getattr(s, 'location_zh', '') or ''}".lower()
+            for s in sources
+        ]
+        if locs and all(
+            any(tok in loc for tok in ("conclave", "武形秘仪", "pvp", "cephalon capture", "annihilation", "lunaro"))
+            for loc in locs
+        ):
+            return True
+    return False
+
+
+def _merge_codex_mods_into_catalog(mods_map: Dict[str, Tuple[ModDef, ...]]) -> None:
+    """Sync any weapon Mods from ModDropRepository (`资料图鉴`) that are missing from `optimizer_catalog.json`."""
+    global _CODEX_DYNAMIC_META_CACHE
+    _CODEX_DYNAMIC_META_CACHE = {}
+    try:
+        from src.icon_manager import normalize_polarity_key
+        from src.mod_drop_data import ModDropRepository
+
+        recs = ModDropRepository.instance().list_mods()
+    except Exception:
+        return
+    if not recs:
+        return
+
+    stats_table = _load_mod_stats_table()
+    by_cls_lists: Dict[str, List[ModDef]] = {k: list(v) for k, v in mods_map.items()}
+    # Track all curated catalog Mods across ALL classes so class-specific Mods (e.g. Shotgun-only
+    # `scattered_justice` tagged as generic "Primary Mod" in Codex) never leak into `rifle`.
+    all_seen_en: Set[str] = {
+        " ".join((m.name_en or "").strip().split()).lower()
+        for v in mods_map.values()
+        for m in v
+    }
+    all_seen_id: Set[str] = {
+        (m.id or "").strip().lower()
+        for v in mods_map.values()
+        for m in v
+    }
+
+    for rec in recs:
+        w_cls = _CODEX_MOD_TYPE_TO_CLASS.get((rec.mod_type or "").strip().lower())
+        if not w_cls or w_cls not in by_cls_lists:
+            continue
+        en_name = (rec.name_en or "").strip()
+        if not en_name:
+            continue
+        en_k = " ".join(en_name.split()).lower()
+        mod_id = (rec.slug or en_k.replace(" ", "_").replace("-", "_").replace("'", "")).strip().lower()
+
+        # Skip Mods already curated in any weapon class and skip Conclave / PvP-only Mods
+        if en_k in all_seen_en or mod_id in all_seen_id:
+            continue
+        if _is_conclave_pvp_only_mod(rec):
+            continue
+
+        # Cache dynamic polarity/drain/stats from ModRecord so newly added Codex Mods work even before mod_stats.json updates
+        norm_pol = normalize_polarity_key(rec.polarity) or ""
+        rec_drain = int(getattr(rec, "drain", 0) or 0)
+        rec_sz = str(getattr(rec, "stats_zh", "") or "").strip()
+        rec_se = str(getattr(rec, "stats_en", "") or "").strip()
+        if norm_pol or rec_drain > 0 or rec_sz or rec_se:
+            _CODEX_DYNAMIC_META_CACHE[en_k] = (norm_pol, rec_drain, rec_sz, rec_se)
+
+        tbl_entry = stats_table.get(en_k) if isinstance(stats_table, dict) else None
+        st_zh = rec_sz or (str(tbl_entry.get("zh") or "") if isinstance(tbl_entry, dict) else "")
+        st_en = rec_se or (str(tbl_entry.get("en") or "") if isinstance(tbl_entry, dict) else "")
+        parsed = _parse_codex_mod_numeric_stats(st_en, st_zh)
+        compat_en_raw = str(tbl_entry.get("compat_en") or "").strip() if isinstance(tbl_entry, dict) else ""
+        compat_wk = _norm_weapon_key("", compat_en_raw) if compat_en_raw else ""
+
+        # Auto-derive mutual exclusion group for variant prefixes (Synaptic/Primed/Galvanized/Amalgam/Archon/Umbral/Sacrificial)
+        import re as _re
+
+        derived_excl = ""
+        low_en = en_name.lower()
+        for _vpre in (
+            "kinbound ",
+            "synaptic ",
+            "primed ",
+            "galvanized ",
+            "amalgam ",
+            "archon ",
+            "umbral ",
+            "sacrificial ",
+            "flawed ",
+        ):
+            if low_en.startswith(_vpre) and len(low_en) > len(_vpre):
+                base_slug = _re.sub(r"[^a-z0-9]+", "_", low_en[len(_vpre) :].strip()).strip("_")
+                if base_slug:
+                    derived_excl = base_slug
+                    # If the base Mod already exists in this class without an exclusive_group, bind it too
+                    for bi, bm in enumerate(by_cls_lists[w_cls]):
+                        if bm.id == base_slug or _re.sub(r"[^a-z0-9]+", "_", bm.name_en.lower()).strip("_") == base_slug:
+                            if bm.exclusive_group:
+                                derived_excl = bm.exclusive_group
+                            else:
+                                from dataclasses import replace as _dc_replace
+
+                                by_cls_lists[w_cls][bi] = _dc_replace(bm, exclusive_group=derived_excl)
+                            break
+                break
+
+        by_cls_lists[w_cls].append(
+            ModDef(
+                id=mod_id,
+                name_zh=(rec.name_zh or en_name).strip(),
+                name_en=en_name,
+                exclusive_group=derived_excl,
+                damage=float(parsed["damage"]),
+                multishot=float(parsed["multishot"]),
+                crit_chance=float(parsed["crit_chance"]),
+                crit_damage=float(parsed["crit_damage"]),
+                fire_rate=float(parsed["fire_rate"]),
+                status_chance=float(parsed["status_chance"]),
+                reload=float(parsed["reload"]),
+                range_m=float(parsed["range_m"]),
+                element=str(parsed["element"]),
+                element_value=float(parsed["element_value"]),
+                ips_type=str(parsed["ips_type"]),
+                ips_value=float(parsed["ips_value"]),
+                compat_weapon=compat_wk,
+                optimizer_core=False,
+                stat_display_zh=st_zh,
+                stat_display_en=st_en,
+            )
+        )
+        all_seen_en.add(en_k)
+        all_seen_id.add(mod_id)
+
+    for k, mlist in by_cls_lists.items():
+        mods_map[k] = tuple(mlist)
 
 
 def _load_catalog() -> Tuple[
@@ -569,6 +852,7 @@ def _load_catalog() -> Tuple[
                         "range_m": float(wv.get("range_m") or 0.0),
                     }
 
+        stats_table_cat = _load_mod_stats_table()
         for cls, fallback_pool in MOD_POOLS.items():
             items = (raw.get("mods") or {}).get(cls)
             if not isinstance(items, list) or not items:
@@ -578,11 +862,21 @@ def _load_catalog() -> Tuple[
             for d in items:
                 if not isinstance(d, dict) or not d.get("id"):
                     continue
+                en_name_d = str(d.get("name_en") or d["id"])
+                cw_d = str(d.get("compat_weapon") or "").strip()
+                if not cw_d:
+                    te_d = stats_table_cat.get(" ".join(en_name_d.strip().split()).lower())
+                    if isinstance(te_d, dict) and te_d.get("compat_en"):
+                        raw_ce = str(te_d.get("compat_en") or "").strip()
+                        if raw_ce.lower() not in _GENERIC_COMPAT_CLASSES:
+                            cw_d = _norm_weapon_key("", raw_ce)
+                if cw_d.lower() in _GENERIC_COMPAT_CLASSES:
+                    cw_d = ""
                 parsed_mods.append(
                     ModDef(
                         id=str(d["id"]),
                         name_zh=str(d.get("name_zh") or d["id"]),
-                        name_en=str(d.get("name_en") or d["id"]),
+                        name_en=en_name_d,
                         exclusive_group=str(d.get("exclusive_group") or ""),
                         damage=float(d.get("damage") or 0.0),
                         multishot=float(d.get("multishot") or 0.0),
@@ -609,7 +903,7 @@ def _load_catalog() -> Tuple[
                         hunter_munitions=bool(d.get("hunter_munitions")),
                         is_bane=bool(d.get("is_bane")),
                         is_exilus=bool(d.get("is_exilus")),
-                        compat_weapon=str(d.get("compat_weapon") or ""),
+                        compat_weapon=cw_d,
                         optimizer_core=bool(d.get("optimizer_core", False)),
                         stat_display_zh=str(d.get("stat_display_zh") or ""),
                         stat_display_en=str(d.get("stat_display_en") or ""),
@@ -651,11 +945,221 @@ def _load_catalog() -> Tuple[
                 )
             arcanes_map[cls] = tuple(parsed_arcs)
 
+        _merge_codex_mods_into_catalog(mods_map)
         _CATALOG_CACHE = (mods_map, arcanes_map, weapons_map)
         return _CATALOG_CACHE
     except Exception:
         _CATALOG_CACHE = (MOD_POOLS, ARCANE_POOLS, {})
         return _CATALOG_CACHE
+
+
+_MOD_STATS_INDEX_CACHE: Optional[Dict[str, Tuple[ModDef, str]]] = None
+_MOD_STATS_FILE_CACHE: Optional[Dict[str, Dict[str, str]]] = None
+
+_EXTRA_CODEX_MOD_STATS: Dict[str, Tuple[str, str]] = {
+    "caustic bloodlust": ("+60% 腐蚀伤害 · +10% 攻击速度", "+60% Corrosive · +10% Attack Speed"),
+    "caustic severity": ("+60% 腐蚀伤害 · +40% 近战伤害", "+60% Corrosive · +40% Melee Damage"),
+    "sensate claws": ("+90% Tau 伤害", "+90% Tau Damage"),
+    "sensate edge": ("+120% Tau 伤害", "+120% Tau Damage"),
+}
+
+
+def reload_optimizer_catalog() -> None:
+    """Clear cached optimizer catalog, build rules & Codex Mod stats so updated data is reloaded on next access."""
+    global _CATALOG_CACHE, _MOD_STATS_INDEX_CACHE, _MOD_STATS_FILE_CACHE
+    _CATALOG_CACHE = None
+    _MOD_STATS_INDEX_CACHE = None
+    _MOD_STATS_FILE_CACHE = None
+    try:
+        from src.build_rules import BuildRulesRepository
+
+        BuildRulesRepository.instance().reload()
+    except Exception:
+        pass
+
+
+def _load_mod_stats_table() -> Dict[str, Dict[str, str]]:
+    """Lazy-load bilingual Mod stats table, preferring the highest `schema_version` across runtime & bundled dirs."""
+    global _MOD_STATS_FILE_CACHE
+    if _MOD_STATS_FILE_CACHE is not None:
+        return _MOD_STATS_FILE_CACHE
+    import sys
+    from src.data_updater import resolve_data_file
+    from src.settings_manager import get_data_dir
+
+    search_dirs: List[Path] = []
+    try:
+        search_dirs.append(get_data_dir())
+    except Exception:
+        pass
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        search_dirs.append(Path(meipass) / "data")
+    search_dirs.append(Path(__file__).resolve().parent.parent / "data")
+
+    best_score: Tuple[int, int, int] = (-1, -1, -1)
+    best_table: Dict[str, Dict[str, str]] = {}
+    seen_paths: set[str] = set()
+
+    for fname_priority, fname in ((1, "mod_stats_cache.json"), (0, "mod_stats.json")):
+        cand_paths: List[Path] = [d / fname for d in search_dirs]
+        try:
+            rp = resolve_data_file(fname)
+            if rp is not None:
+                cand_paths.append(rp)
+        except Exception:
+            pass
+        for p in cand_paths:
+            try:
+                key = str(p.resolve()).lower()
+                if key in seen_paths or not p.is_file():
+                    continue
+                seen_paths.add(key)
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                st = raw.get("stats") if isinstance(raw, dict) else None
+                if not isinstance(st, dict) or not st:
+                    continue
+                schema_ver = int(raw.get("schema_version") or 1)
+                score = (schema_ver, fname_priority, len(st))
+                if score > best_score:
+                    best_score = score
+                    best_table = st
+            except Exception:
+                continue
+    _MOD_STATS_FILE_CACHE = best_table
+    return _MOD_STATS_FILE_CACHE
+
+
+POLARITY_DISPLAY: Dict[str, Tuple[str, str]] = {
+    "madurai": ("V", "#F87171"),
+    "vazarin": ("D", "#60A5FA"),
+    "naramon": ("—", "#A78BFA"),
+    "zenurik": ("=", "#34D399"),
+    "unairu": ("R", "#F59E0B"),
+    "umbra": ("U", "#EAB308"),
+    "penjaga": ("Y", "#38BDF8"),
+    "universal": ("O", "#94A3B8"),
+}
+
+
+def calc_effective_drain(base_drain: int, polarized: bool = False) -> int:
+    """Return Warframe Mod capacity drain (halved and rounded up when slot polarity matches)."""
+    d = max(0, int(base_drain))
+    if not polarized or d <= 0:
+        return d
+    return (d + 1) // 2
+
+
+def lookup_mod_polarity_and_drain(
+    name_en: str,
+    name_zh: str = "",
+    mod_id: str = "",
+) -> Tuple[str, int]:
+    """Return `(polarity_key, max_rank_drain)` from DE PublicExport table or live Mod Codex with safe fallback."""
+    en_k = " ".join((name_en or "").strip().split()).lower()
+    if en_k:
+        entry = _load_mod_stats_table().get(en_k)
+        if isinstance(entry, dict):
+            pol = str(entry.get("pol") or "").strip().lower()
+            drain = int(entry.get("drain") or 0)
+            if drain > 0:
+                return pol, drain
+        dyn = _CODEX_DYNAMIC_META_CACHE.get(en_k)
+        if dyn is not None:
+            d_pol, d_drain, _dz, _de = dyn
+            if d_pol or d_drain > 0:
+                return (d_pol or "madurai"), (d_drain if d_drain > 0 else 11)
+    # Fallback heuristic for synthetic/test mods
+    mid = (mod_id or "").strip().lower()
+    if mid.startswith(("primed_", "sacrificial_", "kinbound_")):
+        return ("umbra" if mid.startswith(("sacrificial_", "kinbound_")) else "madurai"), 16
+    if mid.startswith("galvanized_"):
+        return "madurai", 12
+    if mid in ("serration", "hornet_strike", "split_chamber", "hells_chamber", "barrel_diffusion", "condition_overload"):
+        return "madurai", 14
+    return "madurai", 9
+
+
+def lookup_mod_polarity(name_en: str, name_zh: str = "") -> str:
+    """Return raw polarity key from bundled DE PublicExport table or live Mod Codex, or '' when unknown."""
+    en_k = " ".join((name_en or "").strip().split()).lower()
+    if en_k:
+        entry = _load_mod_stats_table().get(en_k)
+        if isinstance(entry, dict):
+            pol = str(entry.get("pol") or "").strip().lower()
+            if pol:
+                return pol
+        dyn = _CODEX_DYNAMIC_META_CACHE.get(en_k)
+        if dyn is not None and dyn[0]:
+            return dyn[0]
+    return ""
+
+
+_GENERIC_COMPAT_CLASSES = frozenset({
+    "archgun", "arch-gun", "archmelee", "arch-melee", "archwing",
+    "primary", "secondary", "rifle", "shotgun", "pistol", "melee",
+    "warframe", "companion", "sentinel", "beast", "robotic", "parazon", "k-drive", "necramech",
+    "空战枪械", "空战近战", "主武器", "副武器", "步枪", "霰弹枪", "手枪", "近战", "战甲", "同伴",
+})
+
+
+def lookup_mod_compat_weapon(name_en: str, name_zh: str = "", lang: str = "zh_CN") -> str:
+    """Return exclusive weapon/warframe name for weapon/warframe-specific Mods (e.g. '海克' / 'Hek'), or ''."""
+    is_zh = lang in ("zh_CN", "zh_TW")
+    en_k = " ".join((name_en or "").strip().split()).lower()
+    if en_k:
+        entry = _load_mod_stats_table().get(en_k)
+        if isinstance(entry, dict):
+            raw_en = str(entry.get("compat_en") or "").strip()
+            if raw_en.lower() in _GENERIC_COMPAT_CLASSES:
+                return ""
+            val = str(entry.get("compat_zh" if is_zh else "compat_en") or raw_en or "").strip()
+            if val and val.lower() not in _GENERIC_COMPAT_CLASSES:
+                return val
+    return ""
+
+
+def lookup_mod_stats_text(name_en: str, name_zh: str = "", lang: str = "zh_CN") -> str:
+    """Return concise Mod stats for Codex display (zero network I/O, cached in memory)."""
+    global _MOD_STATS_INDEX_CACHE
+    is_zh = lang in ("zh_CN", "zh_TW")
+    en_k = " ".join((name_en or "").strip().split()).lower()
+    zh_k = "".join((name_zh or "").strip().split()).lower()
+
+    # 1. Complete DE PublicExport bilingual stats table (covers Warframe / Weapon / Companion / Parazon / Tau)
+    if en_k:
+        entry = _load_mod_stats_table().get(en_k)
+        if isinstance(entry, dict):
+            txt = (entry.get("zh") or entry.get("en") or "") if is_zh else (entry.get("en") or entry.get("zh") or "")
+            if txt:
+                return txt
+
+    # 2. Curated fallback for non-weapon Tau/Fornax mods
+    if en_k in _EXTRA_CODEX_MOD_STATS:
+        pair = _EXTRA_CODEX_MOD_STATS[en_k]
+        return pair[0] if is_zh else pair[1]
+
+    # 3. Weapon optimizer catalog fallback
+    if _MOD_STATS_INDEX_CACHE is None:
+        mods_map, _, _ = _load_catalog()
+        idx: Dict[str, Tuple[ModDef, str]] = {}
+        for w_cls, mlist in mods_map.items():
+            for m in mlist:
+                k_en = " ".join((m.name_en or "").strip().split()).lower()
+                k_zh = "".join((m.name_zh or "").strip().split()).lower()
+                if k_en and k_en not in idx:
+                    idx[k_en] = (m, w_cls)
+                if k_zh and k_zh not in idx:
+                    idx[k_zh] = (m, w_cls)
+        _MOD_STATS_INDEX_CACHE = idx
+
+    hit = (_MOD_STATS_INDEX_CACHE.get(en_k) if en_k else None) or (
+        _MOD_STATS_INDEX_CACHE.get(zh_k) if zh_k else None
+    )
+    if hit is None:
+        return ""
+    mod_def, w_cls = hit
+    return format_mod_stats(mod_def, w_cls, lang)
 
 
 def get_weapon_base_stats(
@@ -717,7 +1221,7 @@ def is_mod_compatible_with_weapon(
 ) -> bool:
     """Return True if `mod` is universal (`compat_weapon == ''`) or matches the specified weapon."""
     cw = (mod.compat_weapon or "").strip().lower()
-    if not cw:
+    if not cw or cw in _GENERIC_COMPAT_CLASSES:
         return True
     wkey = _norm_weapon_key(weapon_slug, weapon_name_en)
     if not wkey:
@@ -726,6 +1230,8 @@ def is_mod_compatible_with_weapon(
         st = cw.split(":", 1)[1]
         kws = _SUBTYPE_KEYWORDS.get(st, ())
         return any(kw == wkey or f"_{kw}" in wkey or f"{kw}_" in wkey for kw in kws)
+    if mod.id == "scattered_justice" and wkey == "kuva_hek":
+        return False
     return wkey == cw or wkey.endswith(f"_{cw}") or wkey.startswith(f"{cw}_")
 
 
@@ -845,6 +1351,7 @@ def _base_family_key(slug: str, *, allow_adversary: bool = True) -> str:
         if s.startswith(pre) and len(s) > len(pre):
             s = s[len(pre) :]
             break
+    s = s.replace("_and_", "_")
     return s.strip("_")
 
 
@@ -925,12 +1432,31 @@ def _load_variant_families() -> Tuple[Dict[str, List[WeaponVariantInfo]], Dict[s
             if prev is None:
                 by_slug[slug] = (str(zh_name), info)
             else:
-                prev_zh = prev[0]
-                # Prefer name with '·' or ' Prime' or longer canonical form over stripped alias
-                score_new = (2 if "·" in zh_name else 0) + (2 if "Prime" in zh_name else 0) + len(zh_name)
-                score_old = (2 if "·" in prev_zh else 0) + (2 if "Prime" in prev_zh else 0) + len(prev_zh)
+                prev_zh, prev_info = prev
+                # Strictly prefer canonical DE official ZH name (`is_canonical_riven=True`) over OCR/legacy aliases
+                score_new = (
+                    (100 if info.get("is_canonical_riven") else 0)
+                    + (2 if "·" in zh_name else 0)
+                    + (2 if "Prime" in zh_name else 0)
+                    + len(zh_name)
+                )
+                score_old = (
+                    (100 if prev_info.get("is_canonical_riven") else 0)
+                    + (2 if "·" in prev_zh else 0)
+                    + (2 if "Prime" in prev_zh else 0)
+                    + len(prev_zh)
+                )
                 if score_new > score_old:
                     by_slug[slug] = (str(zh_name), info)
+
+        # Pre-pass: record base weapon's primary class (e.g. base 'rauta' is 'shotgun' so 'rauta_prime' inherits 'shotgun' even if upstream tags it 'rifle')
+        base_primary_cls: Dict[str, str] = {"rauta": "shotgun"}
+        for slug, (_zh, info) in by_slug.items():
+            w_cls_0 = str(info.get("riven_class") or info.get("class") or "rifle").strip().lower()
+            if _variant_tier_rank(slug) == 2 and w_cls_0 in ("rifle", "shotgun"):
+                fam_0 = _base_family_key(slug, allow_adversary=True)
+                if fam_0:
+                    base_primary_cls[fam_0] = w_cls_0
 
         for slug, (zh_name, info) in by_slug.items():
             w_cls = str(info.get("riven_class") or info.get("class") or "rifle").strip().lower()
@@ -938,6 +1464,8 @@ def _load_variant_families() -> Tuple[Dict[str, List[WeaponVariantInfo]], Dict[s
             fam = _base_family_key(slug, allow_adversary=True)
             if not fam:
                 continue
+            if w_cls in ("rifle", "shotgun") and fam in base_primary_cls:
+                w_cls = base_primary_cls[fam]
             fam_key = f"{w_cls}:{fam}"
             vinfo = WeaponVariantInfo(
                 slug=slug,
@@ -968,6 +1496,14 @@ def _load_variant_families() -> Tuple[Dict[str, List[WeaponVariantInfo]], Dict[s
 
     _VARIANT_FAMILY_CACHE = (by_family, slug_to_family)
     return _VARIANT_FAMILY_CACHE
+
+
+def pick_family_menu_representative(variants: Sequence[WeaponVariantInfo]) -> WeaponVariantInfo:
+    """Pick the base/normal weapon as the dropdown menu representative; fall back to strongest variant only if no base exists."""
+    for v in variants:
+        if v.tier_rank == 2:
+            return v
+    return variants[0]
 
 
 def get_weapon_variants(
@@ -1118,6 +1654,454 @@ def detect_meta_archetype(
     )
 
 
+WEAPON_MENU_GROUPS: Tuple[Tuple[str, str, str, Tuple[Tuple[str, str, str], ...]], ...] = (
+    (
+        "primary", "主手武器", "Primary",
+        (
+            ("rifle", "步枪", "Rifle"),
+            ("machine_gun", "机枪", "Machine Gun"),
+            ("precision", "精准步枪", "Precision Rifle"),
+            ("shotgun", "霰弹枪", "Shotgun"),
+            ("beam", "光束", "Beam"),
+            ("bow", "弓箭/弩", "Bow / Crossbow"),
+            ("launcher", "发射器", "Launcher"),
+            ("kitgun", "组合枪 / 模块化", "Kitgun (Modular)"),
+            ("misc", "杂项", "Misc"),
+        ),
+    ),
+    (
+        "secondary", "副手武器", "Secondary",
+        (
+            ("pistol", "手枪", "Pistol"),
+            ("smg", "冲锋枪", "SMG"),
+            ("shotgun", "霰弹枪", "Shotgun"),
+            ("beam", "光束", "Beam"),
+            ("thrown", "投掷物", "Thrown"),
+            ("kitgun", "组合枪 / 模块化", "Kitgun (Modular)"),
+            ("misc", "杂项", "Misc"),
+        ),
+    ),
+    (
+        "melee", "近战武器", "Melee",
+        (
+            ("light_blade", "轻刃", "Light Blade"),
+            ("fist_fan", "拳套/武扇", "Fist / Warfan"),
+            ("dual_blade", "双持利刃", "Dual Blades"),
+            ("scythe", "镰刀", "Scythe"),
+            ("polearm_staff", "棍棒/长柄武器", "Staff / Polearm"),
+            ("hammer", "锤类武器", "Hammer / Heavy"),
+            ("glaive", "战刃 (投掷)", "Glaive / Thrown"),
+            ("gunblade", "枪刃", "Gunblade"),
+            ("sword_shield", "剑盾", "Sword & Shield"),
+            ("nunchaku", "双节棍", "Nunchaku"),
+            ("zaw", "Zaw / 模块化", "Zaw (Modular)"),
+            ("misc", "杂项", "Misc"),
+        ),
+    ),
+    (
+        "archgun", "空战武器", "Archguns",
+        (
+            ("heavy_gun", "空战枪械", "Archgun"),
+        ),
+    ),
+    (
+        "warframe", "战甲", "Warframe",
+        (
+            ("damage", "伤害", "Damage"),
+            ("cc", "群体控制", "Crowd Control"),
+            ("support", "辅助", "Support"),
+            ("survival", "生存", "Survival"),
+            ("stealth", "偷袭", "Stealth"),
+        ),
+    ),
+    (
+        "companion", "同伴", "Companion",
+        (
+            ("sentinel", "守护", "Sentinel"),
+            ("moa", "恐鸟", "MOA"),
+            ("hound", "猎犬", "Hound"),
+            ("kubrow", "库狛", "Kubrow"),
+            ("kavat", "库娃", "Kavat"),
+            ("vulpaphyla", "狐帕菲拉", "Vulpaphyla"),
+            ("predasite", "扑猎达赛", "Predasite"),
+        ),
+    ),
+)
+
+_WEAPON_MENU_META_CACHE: Optional[Dict[str, Tuple[str, str, str, str]]] = None
+
+
+def _load_weapon_menu_meta() -> Dict[str, Tuple[str, str, str, str]]:
+    """Lazy-load `{slug: (weapon_type, trigger, unique_name, weapon_group)}` from `weapons_riven.json`."""
+    global _WEAPON_MENU_META_CACHE
+    if _WEAPON_MENU_META_CACHE is not None:
+        return _WEAPON_MENU_META_CACHE
+    meta: Dict[str, Tuple[str, str, str, str]] = {}
+    try:
+        from src.data_updater import resolve_data_file
+
+        p = resolve_data_file("weapons_riven.json")
+        if p is not None and p.is_file():
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            weapons = raw.get("weapons") if isinstance(raw, dict) else None
+            items = list(weapons.values()) if isinstance(weapons, dict) else (weapons if isinstance(weapons, list) else [])
+            for w in items:
+                if not isinstance(w, dict):
+                    continue
+                slug = str(w.get("slug") or "").strip().lower()
+                if not slug:
+                    continue
+                meta[slug] = (
+                    str(w.get("weapon_type") or "").strip().lower(),
+                    str(w.get("trigger") or "").strip().lower(),
+                    str(w.get("unique_name") or "").strip().lower(),
+                    str(w.get("weapon_group") or "").strip().lower(),
+                )
+    except Exception:
+        pass
+    _WEAPON_MENU_META_CACHE = meta
+    return _WEAPON_MENU_META_CACHE
+
+
+_WARFRAME_ROLE_ROSTER: Tuple[Tuple[str, str, str, str], ...] = (
+    # 伤害 (Damage)
+    ("ember", "Ember", "Ember (火鸡)", "damage"),
+    ("saryn", "Saryn", "Saryn (毒妈)", "damage"),
+    ("mesa", "Mesa", "Mesa (女枪)", "damage"),
+    ("volt", "Volt", "Volt (电男)", "damage"),
+    ("mirage", "Mirage", "Mirage (小丑)", "damage"),
+    ("equinox", "Equinox", "Equinox (阴阳)", "damage"),
+    ("excalibur", "Excalibur", "Excalibur (圣剑)", "damage"),
+    ("garuda", "Garuda", "Garuda (血妈)", "damage"),
+    ("gauss", "Gauss", "Gauss (高斯)", "damage"),
+    ("gyre", "Gyre", "Gyre (电妹)", "damage"),
+    ("kullervo", "Kullervo", "Kullervo (刀哥)", "damage"),
+    ("dagath", "Dagath", "Dagath (无头马)", "damage"),
+    ("sevagoth", "Sevagoth", "Sevagoth (暗影)", "damage"),
+    ("titania", "Titania", "Titania (蝶妹)", "damage"),
+    ("xaku", "Xaku", "Xaku (骨甲)", "damage"),
+    ("protea", "Protea", "Protea (茶妹)", "damage"),
+    ("temple", "Temple", "Temple (摇滚)", "damage"),
+    # 群体控制 (Crowd Control)
+    ("vauban", "Vauban", "Vauban (工程)", "cc"),
+    ("nova", "Nova", "Nova (诺娃)", "cc"),
+    ("nyx", "Nyx", "Nyx (精神)", "cc"),
+    ("limbo", "Limbo", "Limbo (小明)", "cc"),
+    ("banshee", "Banshee", "Banshee (女妖)", "cc"),
+    ("frost", "Frost", "Frost (冰男)", "cc"),
+    ("gara", "Gara", "Gara (玻璃)", "cc"),
+    ("hydroid", "Hydroid", "Hydroid (水男)", "cc"),
+    ("khora", "Khora", "Khora (猫甲)", "cc"),
+    ("mag", "Mag", "Mag (磁妹)", "cc"),
+    ("zephyr", "Zephyr", "Zephyr (鸟姐)", "cc"),
+    ("caliban", "Caliban", "Caliban (卡利班)", "cc"),
+    ("yareli", "Yareli", "Yareli (水妹)", "cc"),
+    ("qorvex", "Qorvex", "Qorvex (水泥)", "cc"),
+    ("koumei", "Koumei", "Koumei (御神签)", "cc"),
+    # 辅助 (Support)
+    ("trinity", "Trinity", "Trinity (奶妈)", "support"),
+    ("wisp", "Wisp", "Wisp (花甲)", "support"),
+    ("harrow", "Harrow", "Harrow (主教)", "support"),
+    ("oberon", "Oberon", "Oberon (龙王)", "support"),
+    ("octavia", "Octavia", "Octavia (音妈)", "support"),
+    ("citrine", "Citrine", "Citrine (宝石)", "support"),
+    ("dante", "Dante", "Dante (但丁)", "support"),
+    ("jade", "Jade", "Jade (翡翠)", "support"),
+    ("styanax", "Styanax", "Styanax (斯巴达)", "support"),
+    ("nekros", "Nekros", "Nekros (摸尸)", "support"),
+    # 生存 (Survival)
+    ("rhino", "Rhino", "Rhino (犀牛)", "survival"),
+    ("inaros", "Inaros", "Inaros (沙甲)", "survival"),
+    ("nidus", "Nidus", "Nidus (蛆甲)", "survival"),
+    ("nezha", "Nezha", "Nezha (哪吒)", "survival"),
+    ("revenant", "Revenant", "Revenant (夜灵)", "survival"),
+    ("hildryn", "Hildryn", "Hildryn (盾姐)", "survival"),
+    ("valkyr", "Valkyr", "Valkyr (瓦喵)", "survival"),
+    ("atlas", "Atlas", "Atlas (土甲)", "survival"),
+    ("baruuk", "Baruuk", "Baruuk (武僧)", "survival"),
+    ("grendel", "Grendel", "Grendel (肥宅)", "survival"),
+    ("lavos", "Lavos", "Lavos (炼金)", "survival"),
+    ("wukong", "Wukong", "Wukong (悟空)", "survival"),
+    ("chroma", "Chroma", "Chroma (龙甲)", "survival"),
+    ("oraxia", "Oraxia", "Oraxia (蛛女)", "survival"),
+    # 偷袭 (Stealth)
+    ("loki", "Loki", "Loki (洛基)", "stealth"),
+    ("ash", "Ash", "Ash (灰烬)", "stealth"),
+    ("ivara", "Ivara", "Ivara (弓妹)", "stealth"),
+    ("voruna", "Voruna", "Voruna (狼女)", "stealth"),
+    ("cyte_09", "Cyte-09", "Cyte-09 (狙击手)", "stealth"),
+)
+
+_WARFRAME_ROLE_BY_SLUG: Dict[str, str] = {slug: role for slug, _en, _zh, role in _WARFRAME_ROLE_ROSTER}
+_COMPANION_SUBTYPE_BY_SLUG_CACHE: Optional[Dict[str, str]] = None
+
+
+def _get_companion_subtype_map() -> Dict[str, str]:
+    global _COMPANION_SUBTYPE_BY_SLUG_CACHE
+    if _COMPANION_SUBTYPE_BY_SLUG_CACHE is not None:
+        return _COMPANION_SUBTYPE_BY_SLUG_CACHE
+    mapping: Dict[str, str] = {}
+    try:
+        from src.gear_drop_data import build_curated_companion_records
+
+        for rec in build_curated_companion_records():
+            mapping[rec.slug] = rec.weapon_slot or "sentinel"
+            mapping[f"companion:{rec.slug}"] = rec.weapon_slot or "sentinel"
+    except Exception:
+        pass
+    _COMPANION_SUBTYPE_BY_SLUG_CACHE = mapping
+    return mapping
+
+
+def list_warframe_and_companion_menu_entries() -> List[WeaponVariantInfo]:
+    """Return categorized Warframe & Companion placeholder entries for the Local Builder dropdown."""
+    out: List[WeaponVariantInfo] = []
+    for slug, name_en, name_zh, _role in _WARFRAME_ROLE_ROSTER:
+        out.append(
+            WeaponVariantInfo(
+                slug=f"warframe:{slug}",
+                name_zh=name_zh,
+                name_en=name_en,
+                weapon_class="warframe",
+                crit_chance=0.0,
+                crit_mult=1.0,
+                status_chance=0.0,
+                tier_rank=0,
+                is_adversary=False,
+            )
+        )
+    try:
+        from src.gear_drop_data import build_curated_companion_records
+
+        for rec in build_curated_companion_records():
+            out.append(
+                WeaponVariantInfo(
+                    slug=f"companion:{rec.slug}",
+                    name_zh=rec.name_zh,
+                    name_en=rec.name_en,
+                    weapon_class="companion",
+                    crit_chance=0.0,
+                    crit_mult=1.0,
+                    status_chance=0.0,
+                    tier_rank=0,
+                    is_adversary=False,
+                )
+            )
+    except Exception:
+        pass
+    return out
+
+
+_COMPANION_WEAPON_KEYWORDS: Tuple[str, ...] = (
+    "/types/sentinels/",
+    "/types/friendly/pets/",
+    "sentinelweapons",
+    "spacemelee",
+    "deconstructor",
+    "verglas",
+    "vulcax",
+    "artax",
+    "helstrum",
+    "tazicor",
+    "sweeper",
+    "deth_machine",
+    "stinger",
+    "laser_rifle",
+    "cryotra",
+    "multron",
+    "burst_laser",
+    "batoten",
+    "akaten",
+    "lacerten",
+    "vulklok",
+)
+
+
+def is_companion_or_sentinel_weapon(
+    slug: str,
+    name_en: str = "",
+    weapon_class: str = "",
+) -> bool:
+    """Return True if the weapon belongs to a Sentinel / MOA / Hound / Companion (not player Primary/Secondary/Melee)."""
+    s = (slug or "").strip().lower()
+    wc = (weapon_class or "").strip().lower()
+    if wc in ("warframe", "companion") or s.startswith(("warframe:", "companion:")):
+        return False
+    wtype, _trig, uname, wgroup = _load_weapon_menu_meta().get(s, ("", "", "", ""))
+    if wgroup == "sentinel" or wtype in ("companion weapon", "sentinel", "spacemelee"):
+        return True
+    blob = f"{s} {(name_en or '').strip().lower()} {uname}"
+    return any(k in blob for k in _COMPANION_WEAPON_KEYWORDS)
+
+
+def classify_weapon_menu_bucket(
+    slug: str,
+    name_en: str,
+    weapon_class: str,
+) -> Tuple[str, str]:
+    """Classify a weapon/warframe/companion into `(top_group, sub_key)` matching `WEAPON_MENU_GROUPS`."""
+    s = (slug or "").strip().lower()
+    en = (name_en or "").strip().lower()
+    wc = (weapon_class or "rifle").strip().lower()
+
+    if wc == "warframe" or s.startswith("warframe:"):
+        clean_s = s.split(":", 1)[1] if ":" in s else s
+        return ("warframe", _WARFRAME_ROLE_BY_SLUG.get(clean_s, "damage"))
+    if wc == "companion" or s.startswith("companion:"):
+        clean_s = s.split(":", 1)[1] if ":" in s else s
+        return ("companion", _get_companion_subtype_map().get(clean_s, "sentinel"))
+
+    if is_companion_or_sentinel_weapon(s, en, wc):
+        return ("excluded", "companion_weapon")
+
+    wtype, trig, uname, wgroup = _load_weapon_menu_meta().get(s, ("", "", "", ""))
+    blob = f"{s} {en} {uname}"
+
+    if wc == "archgun" or wtype == "arch-gun" or wgroup == "archgun":
+        return ("archgun", "heavy_gun")
+
+    if wgroup == "kitgun" or s in ("catchmoon", "gaze", "rattleguts", "sporelacer", "tombfinger", "vermisplicer"):
+        if wc in ("rifle", "shotgun"):
+            return ("primary", "kitgun")
+        return ("secondary", "kitgun")
+
+    if wc == "pistol" or wgroup == "secondary" or "/pistols/" in uname:
+        if trig == "held" or any(k in blob for k in ("nukor", "cycron", "atomos", "spectra", "ocucor", "catabolyst", "gammacor", "embolist", "gaze")):
+            return ("secondary", "beam")
+        if wtype == "throwing" or any(k in blob for k in ("spira", "hikou", "kunai", "despair", "pox", "castanas", "talons", "fusilai", "cantare", "aegrit")):
+            return ("secondary", "thrown")
+        if wtype == "shotgun" or any(k in blob for k in ("pyrana", "bronco", "brakk", "detron", "euphona", "catchmoon", "kohmak", "kompressa", "rogga")):
+            return ("secondary", "shotgun")
+        if any(k in blob for k in ("grimoire", "onos", "tombfinger", "sporeacer", "epitaph", "staticor", "sonicor", "angstrum", "kulstar", "cyanex", "zakti", "zymos", "stug", "ballistica", "akarius", "scisco")):
+            return ("secondary", "misc")
+        if trig == "auto" or any(k in blob for k in ("afuris", "furis", "grakata", "akstiletto", "aksomati", "viper", "stubba", "akzani", "cestra", "velox", "athodai", "gremlins", "rattleguts", "toxocyst", "hystrix")):
+            return ("secondary", "smg")
+        return ("secondary", "pistol")
+
+    if wc == "shotgun" or (wtype == "shotgun" and wgroup != "secondary") or "rauta" in blob:
+        if trig == "held" or any(k in blob for k in ("phantasma", "convectrix", "phage")):
+            return ("primary", "beam")
+        return ("primary", "shotgun")
+
+    if wc == "melee" or wgroup in ("melee", "zaw"):
+        if wgroup == "zaw" or wtype == "zaw component" or "/modularmelee" in blob or s in (
+            "ooltha", "dokrahm", "balla", "kronsh", "mewan", "dehtat", "rabvee", "sepfahn", "plague_kripath", "plague_keewar", "cyath"
+        ):
+            return ("melee", "zaw")
+        if any(k in blob for k in ("shieldandsword", "swordsandboards", "silva_and_aegis", "silva_aegis", "ack_and_brunt", "sigma_and_octantis", "cobra_and_crane", "agendus", "argo_and_vel", "tak_and_lug")):
+            return ("melee", "sword_shield")
+        if any(k in blob for k in ("nunchaku", "nunchuck", "ninkondi", "shaku", "pulmonars")):
+            return ("melee", "nunchaku")
+        if any(k in blob for k in ("gunblade", "redeemer", "stropha", "sarpa", "vastilok", "corufell")):
+            return ("melee", "gunblade")
+        if any(k in blob for k in ("glaive", "falcor", "xoris", "cerata", "pathocyst", "orvius", "kestrel", "halikar", "wolf_sledge")):
+            return ("melee", "glaive")
+        if any(k in blob for k in ("assaultsaw", "ghoulsaw")):
+            return ("melee", "misc")
+        if any(k in blob for k in ("scythe", "reaper", "hate", "hespar", "grigori", "anku", "caustacyst", "harmony", "thalys")):
+            return ("melee", "scythe")
+        if any(k in blob for k in ("dual", "twin", "dex_dakra", "fang", "okina", "nami_skyla", "sun_and_moon")):
+            return ("melee", "dual_blade")
+        if any(k in blob for k in ("/fist", "/sparring", "/warfan", "warfan", "/claws", "/tonfa", "tonfa", "fists", "venka", "kronen", "praedos", "ohma", "boltace", "gunsen", "quassus", "arundel", "arum_spinosa", "dabormu", "rain_and_shine", "hirudo", "kogake", "obex", "furax", "tekko", "ankyros", "ripkas", "keratinos", "korrudo", "ruvox", "vericres")):
+            return ("melee", "fist_fan")
+        if any(k in blob for k in ("polearm", "/staff", "/whip", "trident", "korumm", "guandao", "orthos", "lesion", "cassowar", "kesheg", "serro", "sydon", "tonbo", "edun", "tipedo", "amphis", "scepter", "cadus", "lecta", "atterax", "scoliac", "spinnerex", "mios", "lacera", "jat_kusar", "dorraclave", "bo_prime", "mk1_bo")) or s == "bo":
+            return ("melee", "polearm_staff")
+        if any(k in blob for k in ("hammer", "heavyblade", "greatsword", "2hkatana", "twohanded", "fragor", "jat_kittag", "magistar", "sibear", "heliocor", "volnus", "shildeg", "sampotes", "arca_titron", "ekhein", "galatine", "gram", "paracesis", "scindo", "zenistar", "vitrica", "exec", "masseter", "pennant", "tatsu", "azothane", "livia")) or s == "war":
+            return ("melee", "hammer")
+        if any(k in blob for k in ("sword", "nikana", "katana", "dagger", "knife", "sheev", "machete", "rapier", "skana", "dakra", "broken_war", "pangolin", "krohkur", "mire", "cronus", "skiajati", "syam", "destreza", "endura", "karyst", "innodem", "rumblejack", "nami_solo", "slaytra", "kreska", "prova", "gazal")):
+            return ("melee", "light_blade")
+        return ("melee", "misc")
+
+    # Primary (rifle & misc)
+    if wtype == "bow" or any(k in blob for k in ("zhuge", "attica", "nagantaka", "lenz", "bramma", "nataruk", "cernos", "daikyu", "paris", "dread", "cinta", "evensong")):
+        return ("primary", "bow")
+    if trig == "held" or any(k in blob for k in ("ignis", "glaxion", "amprex", "quanta", "synapse", "flux_rifle", "vermisplicer")):
+        return ("primary", "beam")
+    if wtype == "launcher" or any(k in blob for k in ("ogris", "tonkor", "penta", "zarr", "envoy", "acceltra", "simulor", "shedu", "torid", "bubonico", "proboscis")):
+        return ("primary", "launcher")
+    if wtype == "sniper" or any(k in blob for k in ("latron", "sybaris", "grinlok", "veldt", "argonak", "chakkhurr", "rubico", "vectis", "lanka", "vulkar", "sporothrix", "perigale", "komorex", "snipetron", "vadarya", "opticor", "ferrox", "javlok", "scourge", "afentis")):
+        return ("primary", "precision")
+    if any(k in blob for k in ("soma", "supra", "gorgon", "tenora", "quellor", "trumna", "phenmor", "grakata", "baza", "gotva", "ambassador", "ax_52", "reconifex")):
+        return ("primary", "machine_gun")
+    return ("primary", "rifle")
+
+
+_EXPLOSIVE_AOE_PRIMARY_KEYS: Tuple[str, ...] = (
+    "bramma", "zarr", "ogris", "tonkor", "envoy", "penta", "lenz",
+    "proboscis", "acceltra", "shedu", "bubonico", "trumna", "stahlta",
+    "simulor", "corinth", "komorex",
+)
+_EXPLOSIVE_AOE_SECONDARY_KEYS: Tuple[str, ...] = (
+    "akarius", "epitaph", "kulstar", "angstrum", "sonicor", "staticor",
+    "sporeacer", "tombfinger", "kompressa", "zakti", "aegrit", "castanas", "talons",
+)
+
+
+def is_explosive_aoe_gun(
+    weapon_slug: str,
+    weapon_name_en: str,
+    weapon_class: str,
+) -> bool:
+    """Return True for explosive AoE guns whose blast radius exceeds 5m with Firestorm / Fulmination."""
+    wc = (weapon_class or "").strip().lower()
+    blob = f"{weapon_slug or ''} {weapon_name_en or ''}".lower()
+    if wc in ("rifle", "shotgun"):
+        return any(k in blob for k in _EXPLOSIVE_AOE_PRIMARY_KEYS)
+    if wc == "pistol":
+        return any(k in blob for k in _EXPLOSIVE_AOE_SECONDARY_KEYS)
+    return False
+
+
+def is_reach_recommended_melee(
+    weapon_slug: str,
+    weapon_name_en: str,
+    weapon_class: str,
+    archetype_id: str = ARCHETYPE_STANDARD,
+) -> bool:
+    """Return True for regular melee weapons where Reach / Primed Reach is mandatory for feel (excludes Slam/Heavy/Glaive/Gunblade)."""
+    if (weapon_class or "").strip().lower() != "melee":
+        return False
+    if archetype_id in (ARCHETYPE_HEAVY_ATTACK, ARCHETYPE_HEAVY_SLAM):
+        return False
+    if classify_weapon_menu_bucket(weapon_slug, weapon_name_en, "melee") in (("melee", "glaive"), ("melee", "gunblade")):
+        return False
+    return True
+
+
+def categorize_weapons_for_menu(
+    weapons: Sequence[WeaponVariantInfo],
+    lang: str = "zh_CN",
+) -> List[Tuple[str, List[Tuple[str, List[WeaponVariantInfo]]]]]:
+    """Build 2-level `(top_label, [(sub_label, [WeaponVariantInfo, ...]), ...])` tree including Warframe & Companion placeholders."""
+    is_zh = lang in ("zh_CN", "zh_TW")
+    buckets: Dict[Tuple[str, str], List[WeaponVariantInfo]] = {}
+    for w in weapons:
+        bkey = classify_weapon_menu_bucket(w.slug, w.name_en, w.weapon_class)
+        if bkey[0] == "excluded":
+            continue
+        buckets.setdefault(bkey, []).append(w)
+
+    # Kitgun chambers can be built as BOTH Primary & Secondary: mirror them into Primary Kitgun menu too
+    sec_kitguns = buckets.get(("secondary", "kitgun"), [])
+    if sec_kitguns:
+        pri_kitguns = buckets.setdefault(("primary", "kitgun"), [])
+        pri_slugs = {w.slug for w in pri_kitguns}
+        for kw in sec_kitguns:
+            if kw.slug not in pri_slugs:
+                pri_kitguns.append(kw)
+                pri_slugs.add(kw.slug)
+
+    tree: List[Tuple[str, List[Tuple[str, List[WeaponVariantInfo]]]]] = []
+    for top_key, top_zh, top_en, subs in WEAPON_MENU_GROUPS:
+        top_lbl = top_zh if is_zh else top_en
+        sub_list: List[Tuple[str, List[WeaponVariantInfo]]] = []
+        for sub_key, sub_zh, sub_en in subs:
+            sub_lbl = sub_zh if is_zh else sub_en
+            sub_list.append((sub_lbl, list(buckets.get((top_key, sub_key), []))))
+        tree.append((top_lbl, sub_list))
+    return tree
+
+
 def categorize_mods_for_menu(
     mods: Sequence[ModDef],
     weapon_class: str = "rifle",
@@ -1190,7 +2174,7 @@ def categorize_mods_for_menu(
 
     elem_sort_order = {
         "toxin": 0, "cold": 1, "heat": 2, "electricity": 3,
-        "radiation": 4, "magnetic": 5, "viral": 6, "corrosive": 7, "blast": 8, "gas": 9,
+        "radiation": 4, "magnetic": 5, "viral": 6, "corrosive": 7, "blast": 8, "gas": 9, "tau": 10,
     }
     ips_sort_order = {"slash": 0, "puncture": 1, "impact": 2}
 
@@ -1226,6 +2210,16 @@ def get_arcane_pool(weapon_class: str, *, optimizer_only: bool = False) -> List[
     w_cls = (weapon_class or "rifle").strip().lower()
     _, arcs_map, _ = _load_catalog()
     raw_pool = arcs_map.get(w_cls, ())
+    if w_cls == "archgun" and not raw_pool:
+        # Archguns can equip Primary/Secondary Weapon Arcanes in modern Warframe (e.g. Primary Crux, Cascadia Flare, Secondary Enervate)
+        seen_a: Set[str] = set()
+        merged_a: List[ArcaneDef] = []
+        for src_cls in ("rifle", "pistol"):
+            for a in arcs_map.get(src_cls, ()):
+                if a.id not in seen_a:
+                    seen_a.add(a.id)
+                    merged_a.append(a)
+        raw_pool = tuple(merged_a)
     if optimizer_only:
         core = [a for a in raw_pool if a.optimizer_core]
         return core if core else list(raw_pool)
@@ -1247,6 +2241,7 @@ _COMPOUND_QUERY_EXPANSION: Dict[str, Tuple[str, ...]] = {
     "gas": ("toxin", "heat", "gas"),
     "爆炸": ("heat", "cold", "blast"),
     "blast": ("heat", "cold", "blast"),
+    "tau": ("tau",),
     "毒素": ("toxin",),
     "毒": ("toxin",),
     "冰冻": ("cold",),
@@ -1481,35 +2476,129 @@ _COMPOUND_PAIRS: Tuple[Tuple[str, str, str], ...] = (
     ("heat", "cold", "blast"),
 )
 
+# Physical (IPS) + Tau functional status combinations (Warframe Update 45):
+# Impact + Tau -> Bind (束缚), Puncture + Tau -> Marrow (穿骨), Slash + Tau -> Rend (撕裂)
+_TAU_IPS_COMPOUND_MAP: Dict[str, str] = {
+    "impact": "bind",
+    "puncture": "marrow",
+    "slash": "rend",
+}
+_TAU_COMPOUND_TO_IPS: Dict[str, str] = {v: k for k, v in _TAU_IPS_COMPOUND_MAP.items()}
+TAU_COMPOUND_EFFECT_ZH: Dict[str, str] = {
+    "bind": "束缚（冲击+Tau：击杀聚怪 5m+1m/层）",
+    "marrow": "穿骨（穿刺+Tau：伤害重定向最高 80%）",
+    "rend": "撕裂（切割+Tau：击杀额外掉生命/能量球）",
+}
+TAU_COMPOUND_EFFECT_EN: Dict[str, str] = {
+    "bind": "Bind (Impact+Tau: death pull 5m+1m/stack)",
+    "marrow": "Marrow (Puncture+Tau: damage redirection up to 80%)",
+    "rend": "Rend (Slash+Tau: bonus Health/Energy orb drops)",
+}
+
+
+_BASE_PAIR_TO_COMPOUND: Dict[frozenset[str], str] = {
+    frozenset(("cold", "toxin")): "viral",
+    frozenset(("electricity", "toxin")): "corrosive",
+    frozenset(("electricity", "heat")): "radiation",
+    frozenset(("cold", "electricity")): "magnetic",
+    frozenset(("heat", "toxin")): "gas",
+    frozenset(("cold", "heat")): "blast",
+}
+
 
 def _combine_elements_with_values(
     base_values: Dict[str, float],
     compound_values: Dict[str, float],
     *,
     prefer_influence: bool = False,
+    ips_order: Sequence[Tuple[str, float]] = (),
+    innate_base_element: Optional[str] = None,
+    innate_base_value: float = 0.0,
+    respect_slot_order: bool = False,
 ) -> Tuple[Set[str], Set[str], Dict[str, float]]:
     """Combine ALL Warframe element pairs completely (never leaving 2 uncombined base elements!).
 
+    Also resolves:
+    - Physical (Impact/Puncture/Slash) + Tau combinations in slot order:
+      Impact+Tau -> Bind, Puncture+Tau -> Marrow, Slash+Tau -> Rend.
+    - Innate / Progenitor Valence base element (`innate_base_element`):
+      In Warframe, innate base element merges into an existing Mod of the SAME base element if present,
+      otherwise combines LAST (slot #9) after all Mod base elements have paired among themselves.
+    - When `respect_slot_order=True` (finalized / manually ordered #1-#8 slots), Mod base elements
+      combine strictly left-to-right in insertion order (`base_values` key order), matching in-game Warframe.
     Returns `(compound_set, remaining_base_set, final_element_pct_map)`.
     """
     rem_vals: Dict[str, float] = {k: v for k, v in base_values.items() if v > 0}
     final_vals: Dict[str, float] = {k: v for k, v in compound_values.items() if v > 0}
     comps: Set[str] = set(final_vals.keys())
 
-    # On Melee Influence, reserve standalone Electricity first, then combine remaining pairs
-    saved_elec = 0.0
-    if prefer_influence and "electricity" in rem_vals:
-        saved_elec = rem_vals.pop("electricity")
+    # Physical (IPS) + Tau functional combination: binds Tau with the first IPS Mod in slot order
+    if "tau" in rem_vals and ips_order:
+        first_ips = next((t for t, v in ips_order if t in _TAU_IPS_COMPOUND_MAP and v > 0), "")
+        if first_ips:
+            tau_val = rem_vals.pop("tau")
+            tau_comp = _TAU_IPS_COMPOUND_MAP[first_ips]
+            ips_contrib = sum(v for t, v in ips_order if t == first_ips and v > 0) * 0.25
+            comps.add(tau_comp)
+            final_vals[tau_comp] = final_vals.get(tau_comp, 0.0) + tau_val + ips_contrib
 
-    for e1, e2, comp in _COMPOUND_PAIRS:
-        if e1 in rem_vals and e2 in rem_vals:
-            v1 = rem_vals.pop(e1)
-            v2 = rem_vals.pop(e2)
-            comps.add(comp)
-            final_vals[comp] = final_vals.get(comp, 0.0) + v1 + v2
+    # If innate/progenitor base element already exists on a Mod, Warframe merges it at that Mod's slot
+    pending_innate_el = (innate_base_element or "").strip().lower()
+    pending_innate_val = float(innate_base_value or 0.0)
+    if pending_innate_el in _BASE_ELEMENT_SET and pending_innate_val > 0:
+        if pending_innate_el in rem_vals:
+            rem_vals[pending_innate_el] += pending_innate_val
+            pending_innate_el = ""
+            pending_innate_val = 0.0
+    else:
+        pending_innate_el = ""
+        pending_innate_val = 0.0
 
-    if saved_elec > 0:
-        rem_vals["electricity"] = saved_elec
+    if respect_slot_order:
+        # Strict Warframe left-to-right slot pairing: pair elements in exact insertion order
+        ordered_bases = [k for k in rem_vals.keys() if k in _BASE_ELEMENT_SET]
+        i = 0
+        while i + 1 < len(ordered_bases):
+            e1, e2 = ordered_bases[i], ordered_bases[i + 1]
+            comp = _BASE_PAIR_TO_COMPOUND.get(frozenset((e1, e2)))
+            if comp:
+                v1 = rem_vals.pop(e1)
+                v2 = rem_vals.pop(e2)
+                comps.add(comp)
+                final_vals[comp] = final_vals.get(comp, 0.0) + v1 + v2
+            i += 2
+    else:
+        # On Melee Influence, only reserve standalone Electricity when exactly 2 OTHER base elements
+        # exist to combine with each other (total 3 base elements, e.g. Toxin+Cold -> Viral + standalone Electricity).
+        # With 2 base elements (e.g. Electricity+Heat) or 4 base elements, Warframe ALWAYS fuses Electricity
+        # with the leftover base element into a compound (Radiation/Corrosive/Magnetic).
+        saved_elec = 0.0
+        if prefer_influence and "electricity" in rem_vals and len(rem_vals) == 3:
+            saved_elec = rem_vals.pop("electricity")
+
+        for e1, e2, comp in _COMPOUND_PAIRS:
+            if e1 in rem_vals and e2 in rem_vals:
+                v1 = rem_vals.pop(e1)
+                v2 = rem_vals.pop(e2)
+                comps.add(comp)
+                final_vals[comp] = final_vals.get(comp, 0.0) + v1 + v2
+
+        if saved_elec > 0:
+            rem_vals["electricity"] = saved_elec
+
+    # Apply innate/progenitor base element LAST (slot #9): pairs with any remaining uncombined Mod base element
+    if pending_innate_el and pending_innate_val > 0:
+        paired_innate = False
+        for e1, e2, comp in _COMPOUND_PAIRS:
+            other = e2 if e1 == pending_innate_el else (e1 if e2 == pending_innate_el else "")
+            if other and other in rem_vals:
+                v_other = rem_vals.pop(other)
+                comps.add(comp)
+                final_vals[comp] = final_vals.get(comp, 0.0) + v_other + pending_innate_val
+                paired_innate = True
+                break
+        if not paired_innate:
+            rem_vals[pending_innate_el] = rem_vals.get(pending_innate_el, 0.0) + pending_innate_val
 
     for rk, rv in rem_vals.items():
         final_vals[rk] = final_vals.get(rk, 0.0) + rv
@@ -1517,17 +2606,126 @@ def _combine_elements_with_values(
     return comps, set(rem_vals.keys()), final_vals
 
 
+_BASE_ELEMENT_SET: frozenset[str] = frozenset(("heat", "cold", "electricity", "toxin"))
+
+
+def _order_slots_by_elemental_combination(
+    slot_results: List[OptimizedModSlot],
+    comps: Set[str],
+    rem_elems: Set[str],
+) -> List[OptimizedModSlot]:
+    """Reorder base-element Mod slots in-place so left-to-right Warframe fusion matches `comps` + `rem_elems`.
+
+    Non-elemental slots and pre-combined compound/Tau Mods keep their exact marginal-gain positions.
+    Base-element Mods (heat/cold/electricity/toxin) are arranged across their existing slot indices:
+    1) Pairs forming each active compound element in `comps` come first (grouped together per compound),
+    2) Standalone remaining base elements in `rem_elems` come after compound pairs.
+    """
+    base_indices: List[int] = []
+    base_slots: List[OptimizedModSlot] = []
+    for idx, sl in enumerate(slot_results):
+        el = (sl.mod.element or "").strip().lower()
+        if el in _BASE_ELEMENT_SET:
+            base_indices.append(idx)
+            base_slots.append(sl)
+    out = list(slot_results)
+    if len(base_slots) > 1:
+        present_bases = {(sl.mod.element or "").strip().lower() for sl in base_slots}
+        elem_rank: Dict[str, int] = {}
+        rank_cursor = 0
+        for e1, e2, comp in _COMPOUND_PAIRS:
+            if comp in comps and e1 in present_bases and e2 in present_bases:
+                if e1 not in elem_rank and e2 not in elem_rank:
+                    elem_rank[e1] = rank_cursor
+                    elem_rank[e2] = rank_cursor
+                    rank_cursor += 1
+
+        for sl in base_slots:
+            el = (sl.mod.element or "").strip().lower()
+            if el not in elem_rank:
+                elem_rank[el] = rank_cursor + (1 if el in rem_elems else 0)
+
+        ordered_base = sorted(
+            base_slots,
+            key=lambda sl: elem_rank.get((sl.mod.element or "").strip().lower(), rank_cursor + 2),
+        )
+        for idx, sl in zip(base_indices, ordered_base):
+            out[idx] = sl
+
+    # Keep paired Physical (IPS) Mod and Tau Mod adjacent whenever Bind/Marrow/Rend is active
+    active_tau_comp = next((c for c in ("bind", "marrow", "rend") if c in comps), "")
+    if active_tau_comp:
+        target_ips = _TAU_COMPOUND_TO_IPS[active_tau_comp]
+        ips_idx = next(
+            (i for i, sl in enumerate(out) if (sl.mod.ips_type or "").strip().lower() == target_ips),
+            -1,
+        )
+        tau_slots = [sl for sl in out if (sl.mod.element or "").strip().lower() == "tau"]
+        if ips_idx >= 0 and tau_slots:
+            non_tau = [sl for sl in out if (sl.mod.element or "").strip().lower() != "tau"]
+            new_ips_idx = next(
+                (i for i, sl in enumerate(non_tau) if (sl.mod.ips_type or "").strip().lower() == target_ips),
+                0,
+            )
+            out = non_tau[: new_ips_idx + 1] + tau_slots + non_tau[new_ips_idx + 1 :]
+
+    return out
+
+
 def _combine_elements(
     base_elems: Set[str],
     compound_elems: Set[str],
     *,
     prefer_influence: bool = False,
+    ips_order: Sequence[Tuple[str, float]] = (),
+    innate_base_element: Optional[str] = None,
+    innate_base_value: float = 0.0,
+    base_order: Sequence[str] = (),
+    respect_slot_order: bool = False,
 ) -> Tuple[Set[str], Set[str]]:
-    """Simulate complete Warframe elemental combination across all 6 compound pairs."""
-    b_map = {e: 1.0 for e in base_elems}
+    """Simulate complete Warframe elemental combination across all 6 compound pairs + IPS+Tau + Innate slot #9."""
+    if base_order:
+        b_map: Dict[str, float] = {}
+        for e in base_order:
+            if e in base_elems and e not in b_map:
+                b_map[e] = 1.0
+        for e in base_elems:
+            if e not in b_map:
+                b_map[e] = 1.0
+    else:
+        b_map = {e: 1.0 for e in base_elems}
     c_map = {c: 1.0 for c in compound_elems}
-    comps, rem, _ = _combine_elements_with_values(b_map, c_map, prefer_influence=prefer_influence)
+    comps, rem, _ = _combine_elements_with_values(
+        b_map,
+        c_map,
+        prefer_influence=prefer_influence,
+        ips_order=ips_order,
+        innate_base_element=innate_base_element,
+        innate_base_value=innate_base_value,
+        respect_slot_order=respect_slot_order,
+    )
     return comps, rem
+
+
+def _calc_effective_co_stacks(
+    eff_sc: float,
+    eff_ms: float,
+    distinct_types: float,
+    *,
+    is_melee: bool,
+) -> float:
+    """Estimate realistic self-applied Condition Overload / Galvanized Aptitude status stacks from actual SC."""
+    cap = max(1.0, min(5.0, float(distinct_types)))
+    sc = max(0.0, float(eff_sc))
+    hits_mult = 1.0 if is_melee else max(1.0, float(eff_ms))
+    # Expected status procs over a short ~2.5-hit engagement window
+    procs_window = sc * hits_mult * 2.5
+    if procs_window <= 0.0:
+        return 0.0
+    # Smooth saturation toward `cap` distinct statuses (low SC -> ~0.8-1.5 stacks; 100%+ SC -> ~3.0-4.5 stacks)
+    import math
+    stacks = cap * (1.0 - math.exp(-procs_window / max(1.0, cap * 0.65)))
+    return max(0.0, min(cap, stacks))
 
 
 def _score_build(
@@ -1539,6 +2737,7 @@ def _score_build(
     archetype_id: str = ARCHETYPE_STANDARD,
     valence_element: Optional[str] = None,
     valence_bonus: float = 0.0,
+    respect_slot_order: bool = False,
 ) -> Tuple[float, Set[str], Set[str]]:
     """Compute realistic expected combat DPS score for `(weapon + valence + riven + mods + arcane + archetype)`."""
     is_melee = ev.weapon_class == "melee"
@@ -1550,19 +2749,34 @@ def _score_build(
     w_cc = float(ev.weapon_crit_chance) if (ev.weapon_crit_chance and ev.weapon_crit_chance > 0) else (0.24 if is_melee else 0.22)
     w_cd = float(ev.weapon_crit_mult) if (ev.weapon_crit_mult and ev.weapon_crit_mult > 1.0) else (2.2 if is_melee else 2.0)
     w_sc = float(ev.weapon_status_chance) if (ev.weapon_status_chance and ev.weapon_status_chance > 0) else 0.20
+    if archetype_id == ARCHETYPE_INCARNON_META and not is_melee and not is_non_crit:
+        from src.build_rules import BuildRulesRepository
+
+        inc_ov = BuildRulesRepository.instance().get_incarnon_override(ev.weapon_slug, ev.weapon_name_en)
+        if inc_ov:
+            w_cc = max(w_cc, float(inc_ov.get("base_cc", w_cc)))
+            w_cd = max(w_cd, float(inc_ov.get("base_cd", w_cd)))
+            w_sc = max(w_sc, float(inc_ov.get("base_sc", w_sc)))
+        else:
+            # Generic Incarnon Evolution form boosts base Crit/Status
+            w_cc = max(w_cc, 0.35)
+            w_cd = max(w_cd, 3.0)
 
     val_el = (valence_element or "").strip().lower()
     val_b = max(0.0, min(0.60, float(valence_bonus or 0.0))) if val_el else 0.0
 
-    dmg = 1.0
-    ms = 1.0
+    # Base stat accumulators (include Incarnon Evo extra deltas like Overwhelming Attrition +800% DMG / Deadhead +100% weakpoint)
+    _inc_d = getattr(ev, "_incarnon_extra_deltas", None)
+    _inc_d = _inc_d if isinstance(_inc_d, dict) else {}
+    dmg = 1.0 + float(_inc_d.get("damage", 0.0) or 0.0)
+    ms = 1.0 + (float(_inc_d.get("multishot", 0.0) or 0.0) if not is_melee else 0.0)
     cc_mod = 0.0
     cd_mod = 0.0
-    fr = 1.0
+    fr = 1.0 + float(_inc_d.get("fire_rate", 0.0) or 0.0)
     sc_mod = 0.0
     st_dmg = 1.0
     faction = 1.0
-    weakpoint = 1.0
+    weakpoint = 1.0 + float(_inc_d.get("weakpoint", 0.0) or 0.0) * (0.65 if scenario == SCENARIO_BOSS_DIRECT else 0.35)
     elem = 1.0
     range_m = 0.0
     punch_through = 0.0
@@ -1575,11 +2789,14 @@ def _score_build(
 
     base_elems: Set[str] = set()
     comp_elems: Set[str] = set()
+    innate_val_base: Optional[str] = None
+    innate_val_share: float = 0.0
     if val_el and val_b > 0:
         if val_el in ("magnetic", "radiation"):
             comp_elems.add(val_el)
         elif val_el in ("toxin", "cold", "heat", "electricity"):
-            base_elems.add(val_el)
+            innate_val_base = val_el
+            innate_val_share = val_b / (1.0 + val_b)
 
     if riven_prof is not None:
         dmg += float(riven_prof["damage"])
@@ -1602,24 +2819,31 @@ def _score_build(
         base_elems |= set(riven_prof["base_elements"])  # type: ignore[arg-type]
         comp_elems |= set(riven_prof["compound_elements"])  # type: ignore[arg-type]
 
+    from src.build_rules import BuildRulesRepository
+
+    rules = BuildRulesRepository.instance()
+    ips_order: List[Tuple[str, float]] = []
+    base_elem_order: List[str] = []
     for m in mods:
         dmg += m.damage
         if not is_melee:
             ms += m.multishot
+        cc_eff = rules.get_conditional_crit_efficiency(m.name_en, m.name_zh, m.id) if (m.crit_chance > 0 or m.crit_damage > 0) else 1.0
         if m.id in ("galvanized_scope", "galvanized_crosshairs"):
             # Requires continuous aimed headshot kills -> realistic uptime by scenario
             hs_uptime = 0.85 if scenario == SCENARIO_BOSS_DIRECT else 0.42
             cc_mod += m.crit_chance * hs_uptime
         elif is_heavy and m.id in ("sacrificial_steel", "true_steel", "galvanized_steel", "amalgam_true_steel"):
             # Steel mods double their Crit Chance on Heavy Attacks in Warframe!
-            cc_mod += m.crit_chance * 2.0
+            cc_mod += m.crit_chance * 2.0 * cc_eff
         elif is_heavy and m.blood_rush_cc > 0:
             # Heavy builds spend combo frequently -> Blood Rush operates at ~4x instead of permanent 12x
             cc_mod += m.blood_rush_cc * 0.30
         else:
-            cc_mod += m.crit_chance + m.blood_rush_cc
-        cd_mod += m.crit_damage
-        fr += m.fire_rate * (0.45 if is_heavy else 1.0)
+            cc_mod += m.crit_chance * cc_eff + m.blood_rush_cc
+        cd_mod += m.crit_damage * cc_eff
+        fr_eff = rules.get_fire_rate_efficiency(m.name_en, m.name_zh, m.id) if m.fire_rate > 0 else 1.0
+        fr += m.fire_rate * fr_eff * (0.45 if is_heavy else 1.0)
         sc_mod += (m.status_chance + m.weeping_sc * (0.30 if is_heavy else 1.0))
         st_dmg += m.status_damage
         if m.faction:
@@ -1640,17 +2864,38 @@ def _score_build(
                 comp_elems.add(m.element)
             else:
                 base_elems.add(m.element)
+                if m.element not in base_elem_order:
+                    base_elem_order.append(m.element)
             elem += m.element_value
         if m.ips_value > 0:
-            elem += m.ips_value * 0.25
+            _ips_t = (m.ips_type or "").strip().lower()
+            elem += m.ips_value * (0.14 if _ips_t == "slash" else 0.08)
+            if _ips_t in _TAU_IPS_COMPOUND_MAP:
+                ips_order.append((_ips_t, m.ips_value))
+
+    # Active Mod Set Bonuses (e.g. Kinbound 2/2: +55% DMG & +33% Fire Rate; Sacrificial 2/2: +27.5% DMG & +55% CC)
+    set_eval = rules.evaluate_active_mod_sets(m.id for m in mods)
+    if set_eval["active_sets"]:
+        dmg += float(set_eval["damage"])
+        if not is_melee:
+            ms += float(set_eval["multishot"])
+        cc_mod += float(set_eval["crit_chance"]) * (2.0 if is_heavy else 1.0)
+        cd_mod += float(set_eval["crit_damage"])
+        fr += float(set_eval["fire_rate"]) * (0.45 if is_heavy else 1.0)
+        sc_mod += float(set_eval["status_chance"])
 
     prefer_influence = bool(arcane is not None and arcane.influence_aoe and is_melee)
+    flat_cc_arcane = 0.0
     if arcane is not None:
         dmg += arcane.damage
         if not is_melee:
             ms += arcane.multishot
         cd_mod += arcane.crit_damage
-        cc_mod += arcane.crit_chance
+        if arcane.id == "secondary_enervate":
+            # Secondary Enervate grants stacking +10% FLAT Crit Chance per hit (avg ~+75% flat CC across 6-big-crit cycle)
+            flat_cc_arcane = 0.75
+        else:
+            cc_mod += arcane.crit_chance
         weakpoint += arcane.weakpoint * (0.85 if scenario == SCENARIO_BOSS_DIRECT else 0.15)
         reload_bonus += arcane.reload
         sc_mod += arcane.status_chance
@@ -1658,13 +2903,17 @@ def _score_build(
             elem += arcane.corrosive_bonus
             comp_elems.add("corrosive")
 
-    # Resolve elemental combinations
-    comps, rem_elems = _combine_elements(base_elems, comp_elems, prefer_influence=prefer_influence)
-
-    # Distinct status count for Condition Overload / Galvanized Aptitude/Savvy/Shot
-    distinct_statuses = 2.0 + len(comps) + len(rem_elems)
-    if co_per_status > 0:
-        dmg += co_per_status * min(5.0, distinct_statuses)
+    # Resolve elemental combinations (including Physical IPS + Tau -> Bind/Marrow/Rend & Innate Valence last)
+    comps, rem_elems = _combine_elements(
+        base_elems,
+        comp_elems,
+        prefer_influence=prefer_influence,
+        ips_order=ips_order,
+        innate_base_element=innate_val_base,
+        innate_base_value=innate_val_share,
+        base_order=base_elem_order,
+        respect_slot_order=respect_slot_order,
+    )
 
     # Arcane conditional activation checks — require UNCOMBINED standalone element in `rem_elems`!
     # (e.g. Toxin+Cold merges into Viral -> 0 standalone Toxin/Cold procs -> 0 stacks for Blight/Frostbite!)
@@ -1678,58 +2927,147 @@ def _score_build(
         elif arcane.id == "cascadia_flare" and "heat" not in rem_elems:
             dmg -= arcane.damage
 
-    # Clamp multiplier floors
-    dmg = max(0.15, dmg)
+    # Clamp multiplier floors (compute eff_sc & eff_ms before CO scaling!)
     ms = max(0.15, ms)
     fr = max(0.25, fr)
     elem = max(0.35, elem)
     st_dmg = max(0.45, st_dmg)
 
+    # Expected status-proc rate per second (governs CO/Galvanized stacks, Viral/Heat/Corrosive & Influence uptime)
+    eff_sc = max(0.0, w_sc * (1.0 + sc_mod))
+    distinct_statuses = 2.0 + len(comps) + len(rem_elems)
+    is_radial_aoe = (not is_melee) and is_explosive_aoe_gun(ev.weapon_slug, ev.weapon_name_en, ev.weapon_class)
+    aoe_gunco_pen = 1.0
+    if co_per_status > 0:
+        co_stacks = _calc_effective_co_stacks(eff_sc, ms, distinct_statuses, is_melee=is_melee)
+        if is_radial_aoe:
+            aoe_gunco_pen = rules.get_aoe_gunco_penalty_multiplier(True)
+            # Radial AoE blast damage ignores GunCO (only small direct-hit sliver benefits)
+            dmg += co_per_status * co_stacks * (0.15 if aoe_gunco_pen < 1.0 else 1.0)
+        else:
+            dmg += co_per_status * co_stacks
+    dmg = max(0.15, dmg)
+
     # Multi-tier expected crit multiplier (or Zariman Non-Crit Devouring 2000% formula!)
-    eff_cc = max(0.0, w_cc * (1.0 + cc_mod))
+    # With Secondary Enervate (flat CC cycling), extra %CC mods yield diminished value because Enervate resets after 6 Big Crits
+    eff_cc = max(0.0, w_cc * (1.0 + cc_mod * (0.45 if flat_cc_arcane > 0 else 1.0)) + flat_cc_arcane)
     eff_cd = max(1.0, w_cd * (1.0 + cd_mod))
+    arc_id_s = arcane.id if arcane is not None else ""
+    arc_en_s = arcane.name_en if arcane is not None else ""
+    arc_zh_s = arcane.name_zh if arcane is not None else ""
     if is_non_crit:
         p_crit = min(1.0, eff_cc)
         crit_mult = (1.0 - p_crit) * 11.0 + p_crit * eff_cd
+    elif rules.is_high_cd_low_cc_exception(
+        w_cc, w_cd, arcane_id=arc_id_s, arcane_name_en=arc_en_s, arcane_name_zh=arc_zh_s
+    ):
+        # Low-CC / High-CD exception (e.g. Kuva Nukor 7% / 5.0x ONLY when paired with Secondary Enervate / flat CC):
+        # preserve Crit Damage scaling when flat CC is actually supplied.
+        eff_cc_flat = max(eff_cc, 0.45)
+        crit_mult = 1.0 + eff_cc_flat * (eff_cd - 1.0)
     else:
         crit_mult = 1.0 + eff_cc * (eff_cd - 1.0)
+        # Penalize stacking pure Crit Damage Mods on low-CC / high-CD weapons without flat-CC arcane
+        no_flat_cd_mult = rules.get_pure_crit_damage_penalty_multiplier(
+            w_cc, w_cd, eff_cc, arcane_id=arc_id_s, arcane_name_en=arc_en_s, arcane_name_zh=arc_zh_s
+        )
+        if no_flat_cd_mult < 1.0:
+            for m in mods:
+                if m.crit_damage > 0:
+                    is_pure_cd = (
+                        m.damage <= 0
+                        and m.multishot <= 0
+                        and m.crit_chance <= 0
+                        and m.fire_rate <= 0
+                        and m.status_chance <= 0
+                        and m.co_per_status <= 0
+                        and m.status_damage <= 0
+                        and m.element_value <= 0
+                        and m.faction <= 0
+                        and m.heavy_dmg <= 0
+                    )
+                    if is_pure_cd:
+                        crit_mult *= no_flat_cd_mult
+                    else:
+                        # Milder penalty on hybrid CD mods (e.g. Magnetic Might) so CD half isn't overvalued at 7% CC
+                        crit_mult *= 0.5 + 0.5 * no_flat_cd_mult
 
-    # Expected status-proc rate per second (governs Viral / Heat / Corrosive / Influence uptime)
-    eff_sc = max(0.0, w_sc * (1.0 + sc_mod))
     procs_per_sec = eff_sc * ms * fr
     proc_uptime = min(1.0, procs_per_sec / (procs_per_sec + 1.8))
 
     # Scenario-aware elemental & armor synergy multiplier
     elem_synergy = 1.0
     if "viral" in comps:
-        viral_bonus = 0.72 if scenario == SCENARIO_STEEL_PATH else (0.52 if scenario == SCENARIO_GENERAL else 0.42)
-        elem_synergy *= 1.0 + viral_bonus * max(0.35, proc_uptime)
+        # Only reward Viral when effective status chance >= 25% (avoid wasting 2 slots for paper Viral on 18% SC heavy/glaive)
+        if eff_sc >= rules.get_min_viral_effective_sc():
+            viral_bonus = 0.72 if scenario == SCENARIO_STEEL_PATH else (0.52 if scenario == SCENARIO_GENERAL else 0.42)
+            elem_synergy *= 1.0 + viral_bonus * max(0.35, proc_uptime)
     if "corrosive" in comps:
         corr_bonus = 0.56 if scenario == SCENARIO_STEEL_PATH else (0.30 if scenario == SCENARIO_GENERAL else 0.35)
         elem_synergy *= 1.0 + corr_bonus * max(0.35, proc_uptime)
+    if "magnetic" in comps:
+        # 3.25x damage vs Overguard & Shields (crucial for Steel Path Eximus KPM)
+        mag_bonus = 0.24 if scenario == SCENARIO_STEEL_PATH else 0.12
+        elem_synergy *= 1.0 + mag_bonus * max(0.35, proc_uptime)
     if "heat" in rem_elems:
         # 50% armor strip + stacking Heat DOT scaled by status damage & faction double-dip!
         heat_armor = 0.32 if scenario == SCENARIO_STEEL_PATH else 0.16
         heat_dot = 0.24 * st_dmg * faction * max(0.30, proc_uptime)
         elem_synergy *= 1.0 + heat_armor + heat_dot
     if "blast" in comps or "gas" in comps:
-        elem_synergy *= 1.0 + 0.16 * st_dmg * max(0.30, proc_uptime)
+        # Blast/Gas only shine alongside Viral/Corrosive/Heat armor handling; never let bare Blast beat Viral+Heat
+        if "viral" in comps or "corrosive" in comps or "heat" in rem_elems:
+            elem_synergy *= 1.0 + 0.16 * st_dmg * max(0.30, proc_uptime)
+        else:
+            elem_synergy *= 1.0 + 0.04 * max(0.30, proc_uptime)
+    if "viral" in comps and "corrosive" in comps and scenario == SCENARIO_STEEL_PATH:
+        # Viral (3.25x HP) + Corrosive (80% armor strip) multiplicative synergy in Steel Path
+        elem_synergy *= 1.0 + 0.18 * max(0.35, proc_uptime)
+    if (
+        scenario == SCENARIO_STEEL_PATH
+        and not is_melee
+        and ("viral" not in comps)
+        and ("corrosive" not in comps)
+        and ("heat" not in rem_elems)
+        and (comps or rem_elems)
+    ):
+        # Steel Path anti-brick guard: builds with ZERO Viral, ZERO Corrosive, and ZERO standalone Heat
+        # (e.g. accidentally fusing Cold+Heat into bare Blast + Magnetic) suffer severe armor DR in SP!
+        elem_synergy *= 0.55
+    if any(tc in comps for tc in ("bind", "marrow", "rend")):
+        # Physical + Tau functional status (Bind pull / Marrow redirect / Rend orbs) + CO status synergy
+        elem_synergy *= 1.0 + 0.12 * max(0.30, proc_uptime)
 
-    # Hunter Munitions (forced Slash on crit -> ignores Steel Path armor, double-dips faction & status dmg!)
+    # Hunter Munitions (forced Slash on crit -> requires >=40% effective CC per v1.4 rules; penalize below threshold)
     if has_hm and not is_melee and not is_non_crit:
-        hm_weight = 0.34 if scenario == SCENARIO_STEEL_PATH else (0.18 if scenario == SCENARIO_GENERAL else 0.14)
-        crit_uptime = min(1.0, eff_cc)
-        elem_synergy *= 1.0 + hm_weight * crit_uptime * st_dmg * faction
+        hm_pen = rules.get_hunter_munitions_penalty_multiplier(eff_cc)
+        if hm_pen < 1.0:
+            elem_synergy *= hm_pen
+        else:
+            hm_weight = 0.34 if scenario == SCENARIO_STEEL_PATH else (0.18 if scenario == SCENARIO_GENERAL else 0.14)
+            crit_uptime = min(1.0, eff_cc)
+            elem_synergy *= 1.0 + hm_weight * crit_uptime * st_dmg * faction
 
-    # Melee Influence (requires uncombined Electricity -> massive 20m AoE status spread in Steel Path / General!)
+    # Melee Influence (requires uncombined Electricity OR forced-Electricity throw weapon like Xoris/Falcor!)
     if prefer_influence:
-        if "electricity" in rem_elems:
+        is_forced_elec = rules.is_forced_electric_throw_weapon(ev.weapon_slug, ev.weapon_name_en)
+        if is_forced_elec:
+            # Forced Electricity detonation (Xoris / Falcor): 100% Influence trigger consistency even at 18% base SC;
+            # Electric mods directly amplify the forced Electric DoT AND spread across 20m!
+            elec_mod_val = sum(m.element_value for m in mods if m.element == "electricity")
+            elec_dot_mult = 1.0 + elec_mod_val * (0.75 if "electricity" in rem_elems else 0.15)
+            inf_base = 2.60 if scenario != SCENARIO_BOSS_DIRECT else 0.45
+            elem_synergy *= 1.0 + inf_base * elec_dot_mult * (0.75 + 0.30 * st_dmg)
+        elif "electricity" in rem_elems:
             if is_heavy:
                 inf_scale = 0.45  # Heavy/Slam builds focus on single huge hits rather than light-attack spread
             else:
-                inf_scale = 2.40 if scenario != SCENARIO_BOSS_DIRECT else 0.35
+                inf_scale = 3.20 if scenario != SCENARIO_BOSS_DIRECT else 0.35
             arch_boost = 1.35 if archetype_id == ARCHETYPE_MELEE_INFLUENCE else 1.0
-            elem_synergy *= 1.0 + inf_scale * arch_boost * max(0.45, proc_uptime) * (0.75 + 0.30 * st_dmg)
+            # Scale strictly with actual effective SC (24% SC -> ~0.18 low uptime; 70%+ SC via Weeping Wounds -> full power)
+            sc_factor = min(1.0, (eff_sc / 0.70) ** 1.6) if eff_sc > 0.0 else 0.0
+            inf_uptime = min(1.0, sc_factor * (0.65 + 0.35 * proc_uptime))
+            elem_synergy *= 1.0 + inf_scale * arch_boost * inf_uptime * (0.75 + 0.30 * st_dmg)
         else:
             elem_synergy *= 0.85
     elif arcane is not None and arcane.afflictions_bonus and is_melee:
@@ -1738,21 +3076,37 @@ def _score_build(
     # Utility / AoE / Heavy / Sustained uptime scaling
     utility = 1.0
     if is_melee:
-        range_w = 0.085 if (scenario != SCENARIO_BOSS_DIRECT and not is_heavy) else 0.03
+        want_reach = is_reach_recommended_melee(ev.weapon_slug, ev.weapon_name_en, "melee", archetype_id)
+        range_w = 0.135 if (want_reach and scenario != SCENARIO_BOSS_DIRECT) else 0.02
         utility *= max(0.70, 1.0 + range_m * range_w)
         if is_heavy:
             # Heavy Attack / Slam builds multiply damage by Combo Multiplier (Initial Combo) + Heavy Wind-Up + Heavy/Slam DMG!
             combo_mult = 1.0 + min(11.0, max(0.0, init_combo) / 20.0)
             heavy_mult = 1.0 + max(0.0, heavy_dmg) * 1.15
-            slam_mult = 1.0 + max(0.0, slam_dmg) * (1.35 if is_slam else 0.20)
+            slam_mult = 1.0 + max(0.0, slam_dmg) * (1.35 if is_slam else 0.0)
             # Amalgam Organ Shatter / Killing Blow wind-up bonus
             windup_bonus = 1.0 + (0.35 if any(m.id in ("amalgam_organ_shatter", "killing_blow") for m in mods) else 0.0)
             utility *= combo_mult * heavy_mult * slam_mult * windup_bonus
         else:
-            utility *= 1.0 + (init_combo / 80.0) * 0.06 + heavy_dmg * 0.08 + slam_dmg * 0.06
+            utility *= 1.0 + (init_combo / 80.0) * 0.06 + heavy_dmg * 0.08
+        if (not is_slam) and rules.should_exclude_slam_mods(archetype_id):
+            if any(rules.is_slam_only_mod(m.name_en, m.name_zh, m.id, m.slam_dmg) for m in mods):
+                utility *= 0.35
+        # Glaive throw detonation priority (e.g. Volatile Quick Return +3m blast radius on Glaive/Xoris/Cerata/Falcor)
+        if (
+            classify_weapon_menu_bucket(ev.weapon_slug, ev.weapon_name_en, "melee") == ("melee", "glaive")
+            and (ev.weapon_slug or "").strip().lower() != "wolf_sledge"
+        ):
+            if any(rules.is_glaive_throw_priority_mod(m.name_en, m.name_zh, m.id) for m in mods):
+                utility *= rules.get_glaive_throw_bonus_weight()
     else:
         utility *= 1.0 + min(3.0, max(0.0, punch_through)) * (0.06 if scenario != SCENARIO_BOSS_DIRECT else 0.015)
         utility *= max(0.82, 1.0 + reload_bonus * 0.16)
+        if scenario != SCENARIO_BOSS_DIRECT and is_explosive_aoe_gun(ev.weapon_slug, ev.weapon_name_en, ev.weapon_class):
+            if any(m.id in ("primed_firestorm", "primed_fulmination") for m in mods):
+                utility *= 1.36  # +44% blast radius -> ~2.07x area coverage (>5m AoE feel)
+            elif any(m.id in ("firestorm", "fulmination") for m in mods):
+                utility *= 1.20  # +24% blast radius -> ~1.54x area coverage
 
     # Status Damage scaling on non-Heat/non-HM procs (boosted further in Status / DoT archetype)
     if st_dmg > 1.0 and "heat" not in rem_elems and not has_hm:
@@ -1760,6 +3114,46 @@ def _score_build(
         utility *= 1.0 + (st_dmg - 1.0) * dot_share * max(0.35, proc_uptime)
     if is_status_dot:
         utility *= 1.0 + 0.30 * max(0.0, proc_uptime)
+
+    # Apply data/build_rules.json dilution, AoE-GunCO, fire-rate soft-cap, conditional-aim, melee crit-stack, and neg-accuracy penalties
+    elem_mod_cnt = sum(1 for m in mods if m.element_value > 0)
+    utility *= aoe_gunco_pen
+    for m in mods:
+        if (m.crit_chance > 0 or m.crit_damage > 0) and rules.is_conditional_crit_mod(m.name_en, m.name_zh, m.id):
+            utility *= rules.get_conditional_crit_efficiency(m.name_en, m.name_zh, m.id)
+        if is_non_crit and m.crit_chance > 0:
+            # Non-Crit 2000% (Devouring/Devastating Attrition): penalize ANY mod with +Crit Chance (including hybrid mods like Caustic Fortuity)
+            utility *= 0.35
+        if (
+            m.id == "heavy_warhead"
+            or "投射物速度" in (m.stat_display_zh or "") and "-" in (m.stat_display_zh or "")
+            or "projectile speed" in (m.stat_display_en or "").lower() and "-" in (m.stat_display_en or "")
+        ):
+            # Penalize negative projectile-speed mods (e.g. Heavy Warhead -50% Projectile Speed) so they never beat Primed Fulmination
+            utility *= 0.65
+        if rules.is_weapon_priority_augment(
+            ev.weapon_slug, ev.weapon_name_en, m.name_en, m.name_zh, m.id, weapon_name_zh=ev.weapon_name or ""
+        ):
+            utility *= 1.85
+    total_fr_bonus = max(0.0, fr - 1.0)
+    utility *= rules.get_fire_rate_soft_cap_multiplier(total_fr_bonus)
+    if is_melee:
+        melee_stack_cc_cnt = sum(1 for m in mods if rules.is_melee_stacking_crit_mod(m.name_en, m.name_zh, m.id))
+        utility *= rules.get_melee_crit_stacking_penalty_multiplier(melee_stack_cc_cnt)
+    else:
+        has_neg_acc = any(rules.is_negative_accuracy_damage_mod(m.name_en, m.name_zh, m.id) for m in mods)
+        utility *= rules.get_negative_accuracy_damage_penalty_multiplier(
+            has_neg_acc_mod=has_neg_acc,
+            arcane_damage_bonus=float(arcane.damage) if arcane is not None else 0.0,
+            has_gunco=(co_per_status > 0.0),
+        )
+    utility *= rules.get_dilution_multiplier(
+        mod_ids=(m.id for m in mods),
+        elemental_mod_count=elem_mod_cnt,
+        arcane_damage_bonus=(float(arcane.damage) if arcane is not None else 0.0) + float(_inc_d.get("damage", 0.0) or 0.0),
+        has_gunco_or_co=(co_per_status > 0.0),
+        weapon_class=ev.weapon_class or "rifle",
+    )
 
     # Progenitor Valence directly multiplies weapon base damage by (1 + valence_bonus)
     val_mult = 1.0 + val_b
@@ -1775,6 +3169,7 @@ def compute_build_stat_summary(
     scenario: str = SCENARIO_STEEL_PATH,
     valence_element: Optional[str] = None,
     valence_bonus: float = 0.0,
+    incarnon_deltas: Optional[Dict[str, float]] = None,
 ) -> BuildStatSummary:
     """Compute human-readable overall build stats with concrete values + percentages & per-element breakdown."""
     w_cls = (ev.weapon_class or "rifle").strip().lower()
@@ -1783,27 +3178,28 @@ def compute_build_stat_summary(
     w_cd = float(ev.weapon_crit_mult) if (ev.weapon_crit_mult and ev.weapon_crit_mult > 1.0) else (2.2 if is_melee else 2.0)
     w_sc = float(ev.weapon_status_chance) if (ev.weapon_status_chance and ev.weapon_status_chance > 0) else 0.20
 
+    inc_d = incarnon_deltas if isinstance(incarnon_deltas, dict) else {}
     base_stats = get_weapon_base_stats(ev.weapon_slug, ev.weapon_name_en, w_cls)
     val_el = (valence_element or "").strip().lower()
     val_b = max(0.0, min(0.60, float(valence_bonus or 0.0))) if val_el else 0.0
-    # Kuva/Tenet/Coda Valence multiplies base weapon damage by (1 + valence_bonus)
-    w_base_dmg = float(base_stats.get("base_damage", 100.0)) * (1.0 + val_b)
+    # Kuva/Tenet/Coda Valence multiplies base weapon damage by (1 + valence_bonus); Incarnon Evo II adds flat base_dmg
+    w_base_dmg = (float(base_stats.get("base_damage", 100.0)) + float(inc_d.get("base_dmg", 0.0) or 0.0)) * (1.0 + val_b)
     w_base_fr = float(base_stats.get("fire_rate", 1.0))
     w_base_ms = float(base_stats.get("multishot", 1.0))
     w_base_rng = float(base_stats.get("range_m", 2.5 if is_melee else 0.0))
 
-    dmg = 0.0
-    ms = 0.0
+    dmg = float(inc_d.get("damage", 0.0) or 0.0)
+    ms = float(inc_d.get("multishot", 0.0) or 0.0) if not is_melee else 0.0
     cc_mod = 0.0
     cd_mod = 0.0
-    fr = 0.0
+    fr = float(inc_d.get("fire_rate", 0.0) or 0.0)
     sc_mod = 0.0
     st_dmg = 0.0
     faction = 0.0
     elem = 0.0
-    range_m = 0.0
-    punch_through = 0.0
-    reload_b = 0.0
+    range_m = float(inc_d.get("range_m", 0.0) or 0.0)
+    punch_through = float(inc_d.get("punch_through", 0.0) or 0.0)
+    reload_b = float(inc_d.get("reload", 0.0) or 0.0)
     co_per_status = 0.0
     base_elem_vals: Dict[str, float] = {}
     comp_elem_vals: Dict[str, float] = {}
@@ -1822,15 +3218,7 @@ def compute_build_stat_summary(
         range_m += float(riven_prof["range_m"])
         punch_through += float(riven_prof["punch_through"])
         reload_b += float(riven_prof["reload"])
-        r_ev: Dict[str, float] = riven_prof.get("elem_values") or {}  # type: ignore[assignment]
-        for ek, val in r_ev.items():
-            if val <= 0:
-                continue
-            if ek in ("viral", "corrosive", "radiation", "magnetic", "gas", "blast"):
-                comp_elem_vals[ek] = comp_elem_vals.get(ek, 0.0) + val
-            else:
-                base_elem_vals[ek] = base_elem_vals.get(ek, 0.0) + val
-
+    ips_order_sum: List[Tuple[str, float]] = []
     for m in mods:
         dmg += m.damage
         if not is_melee:
@@ -1851,26 +3239,58 @@ def compute_build_stat_summary(
             else:
                 base_elem_vals[m.element] = base_elem_vals.get(m.element, 0.0) + m.element_value
             elem += m.element_value
+        if m.ips_value > 0 and (m.ips_type or "").strip().lower() in _TAU_IPS_COMPOUND_MAP:
+            ips_order_sum.append(((m.ips_type or "").strip().lower(), m.ips_value))
+
+    if riven_prof:
+        r_ev: Dict[str, float] = riven_prof.get("elem_values") or {}  # type: ignore[assignment]
+        for ek, val in r_ev.items():
+            if val <= 0:
+                continue
+            if ek in ("viral", "corrosive", "radiation", "magnetic", "gas", "blast"):
+                comp_elem_vals[ek] = comp_elem_vals.get(ek, 0.0) + val
+            else:
+                base_elem_vals[ek] = base_elem_vals.get(ek, 0.0) + val
 
     prefer_influence = bool(arcane is not None and arcane.influence_aoe and is_melee)
     if arcane is not None and arcane.corrosive_bonus > 0:
         elem += arcane.corrosive_bonus
         comp_elem_vals["corrosive"] = comp_elem_vals.get("corrosive", 0.0) + arcane.corrosive_bonus
 
-    # Innate Progenitor Valence element combines AFTER Mods & Riven (adds innate share `val_b / (1 + val_b)` of total base)
+    # Innate Progenitor Valence element combines LAST (after Mods & Riven) unless same base element is on a Mod
+    innate_sum_el: Optional[str] = None
+    innate_sum_val: float = 0.0
     if val_el and val_b > 0:
         innate_share = val_b / (1.0 + val_b)
         if val_el in ("magnetic", "radiation"):
             comp_elem_vals[val_el] = comp_elem_vals.get(val_el, 0.0) + innate_share
         elif val_el in ("toxin", "cold", "heat", "electricity"):
-            base_elem_vals[val_el] = base_elem_vals.get(val_el, 0.0) + innate_share
+            innate_sum_el = val_el
+            innate_sum_val = innate_share
 
     comps, rem_elems, final_elem_vals = _combine_elements_with_values(
         base_elem_vals,
         comp_elem_vals,
         prefer_influence=prefer_influence,
+        ips_order=ips_order_sum,
+        innate_base_element=innate_sum_el,
+        innate_base_value=innate_sum_val,
+        respect_slot_order=True,
     )
 
+    from src.build_rules import BuildRulesRepository
+
+    set_eval_sum = BuildRulesRepository.instance().evaluate_active_mod_sets(m.id for m in mods)
+    if set_eval_sum["active_sets"]:
+        dmg += float(set_eval_sum["damage"])
+        if not is_melee:
+            ms += float(set_eval_sum["multishot"])
+        cc_mod += float(set_eval_sum["crit_chance"])
+        cd_mod += float(set_eval_sum["crit_damage"])
+        fr += float(set_eval_sum["fire_rate"])
+        sc_mod += float(set_eval_sum["status_chance"])
+
+    flat_cc_sum = 0.0
     if arcane is not None:
         arc_active = True
         if arcane.id == "primary_frostbite" and "cold" not in rem_elems:
@@ -1884,22 +3304,28 @@ def compute_build_stat_summary(
             if not is_melee:
                 ms += arcane.multishot
             cd_mod += arcane.crit_damage
-            cc_mod += arcane.crit_chance
+            if arcane.id == "secondary_enervate":
+                flat_cc_sum = 0.75
+            else:
+                cc_mod += arcane.crit_chance
             sc_mod += arcane.status_chance
             reload_b += arcane.reload
 
-    distinct_statuses = 2.0 + len(comps) + len(rem_elems)
-    if co_per_status > 0:
-        dmg += co_per_status * min(5.0, distinct_statuses)
-
-    modded_base_hit = max(1.0, w_base_dmg * max(0.15, 1.0 + dmg))
-    eff_total_hit = modded_base_hit * (1.0 + max(0.0, elem))
     eff_ms = max(0.1, w_base_ms * max(0.15, 1.0 + ms))
     eff_fr = max(0.1, w_base_fr * max(0.25, 1.0 + fr))
     eff_rng = max(0.0, w_base_rng + range_m) if is_melee else 0.0
-    eff_cc = max(0.0, w_cc * (1.0 + cc_mod)) * 100.0
+    eff_cc = max(0.0, w_cc * (1.0 + cc_mod) + flat_cc_sum) * 100.0
     eff_cd = max(1.0, w_cd * (1.0 + cd_mod))
-    eff_sc = max(0.0, w_sc * (1.0 + sc_mod)) * 100.0
+    eff_sc_ratio = max(0.0, w_sc * (1.0 + sc_mod))
+    eff_sc = eff_sc_ratio * 100.0
+
+    distinct_statuses = 2.0 + len(comps) + len(rem_elems)
+    if co_per_status > 0:
+        co_stacks = _calc_effective_co_stacks(eff_sc_ratio, eff_ms, distinct_statuses, is_melee=is_melee)
+        dmg += co_per_status * co_stacks
+
+    modded_base_hit = max(1.0, w_base_dmg * max(0.15, 1.0 + dmg))
+    eff_total_hit = modded_base_hit * (1.0 + max(0.0, elem))
 
     # Per-element concrete damage & percentage breakdown (sorted highest % first)
     elem_order = sorted(final_elem_vals.items(), key=lambda kv: (-kv[1], kv[0]))
@@ -1957,6 +3383,26 @@ def _optimize_for_arcane(
     valence_bonus: float = 0.0,
 ) -> Tuple[List[ModDef], float, Set[str], Set[str]]:
     chosen: List[ModDef] = []
+    # For normal light-attack melee (not Slam/Heavy/Glaive/Gunblade), seed Primed Reach / Reach for feel
+    # unless the Riven already supplies substantial range.
+    if (
+        is_reach_recommended_melee(ev.weapon_slug, ev.weapon_name_en, ev.weapon_class, archetype_id)
+        and float(riven_prof.get("range_m") or 0.0) < 2.0
+        and slots > 0
+    ):
+        rm = next((m for m in pool if m.id == "primed_reach"), None) or next((m for m in pool if m.id == "reach"), None)
+        if rm is not None:
+            chosen.append(rm)
+    # Seed Weeping Wounds when evaluating Melee Influence (light-attack) so greedy discovers the
+    # real high-SC + Condition Overload + standalone Electricity Influence package; Step 2 can still swap it out.
+    if (
+        arcane is not None
+        and arcane.influence_aoe
+        and archetype_id not in (ARCHETYPE_HEAVY_ATTACK, ARCHETYPE_HEAVY_SLAM)
+    ):
+        ww = next((m for m in pool if m.id == "weeping_wounds"), None)
+        if ww is not None and len(chosen) < slots and not _conflict_with(ww, chosen):
+            chosen.append(ww)
 
     # Step 1: Greedy forward build with 2-mod elemental pair lookahead (discovers Viral/Corrosive pairs cleanly)
     elem_mods = [m for m in pool if m.element in ("toxin", "cold", "electricity", "heat")]
@@ -2044,10 +3490,14 @@ _ELEM_LABEL_ZH: Dict[str, str] = {
     "magnetic": "磁力",
     "gas": "毒气",
     "blast": "爆炸",
+    "bind": "束缚",
+    "marrow": "穿骨",
+    "rend": "撕裂",
     "heat": "火焰",
     "cold": "冰冻",
     "toxin": "毒素",
     "electricity": "电击",
+    "tau": "Tau",
 }
 _ELEM_LABEL_EN: Dict[str, str] = {
     "viral": "Viral",
@@ -2056,10 +3506,14 @@ _ELEM_LABEL_EN: Dict[str, str] = {
     "magnetic": "Magnetic",
     "gas": "Gas",
     "blast": "Blast",
+    "bind": "Bind",
+    "marrow": "Marrow",
+    "rend": "Rend",
     "heat": "Heat",
     "cold": "Cold",
     "toxin": "Toxin",
     "electricity": "Electricity",
+    "tau": "Tau",
 }
 
 
@@ -2071,6 +3525,7 @@ def optimize_build_for_riven(
     archetype: str = ARCHETYPE_AUTO,
     valence_element: Optional[str] = None,
     valence_bonus: Optional[float] = None,
+    incarnon_deltas: Optional[Dict[str, float]] = None,
 ) -> BuildOptimizationResult:
     """Find the optimal 7 Mods + Arcane complementing the scanned Riven, Progenitor Valence & hot meta archetype (<30ms)."""
     w_cls = (ev.weapon_class or "rifle").strip().lower()
@@ -2149,6 +3604,7 @@ def optimize_build_for_riven(
         gain_pct = round(((best_score / sc_without) - 1.0) * 100.0, 1) if sc_without > 0 else 0.0
         slot_results.append(OptimizedModSlot(mod=m, marginal_gain_pct=gain_pct))
     slot_results.sort(key=lambda s: s.marginal_gain_pct, reverse=True)
+    slot_results = _order_slots_by_elemental_combination(slot_results, best_comps, best_rem)
 
     sc_no_riven, _, _ = _score_build(
         ev, None, best_mods, best_arcane, scenario,
@@ -2212,6 +3668,7 @@ def optimize_build_for_riven(
     stat_summary = compute_build_stat_summary(
         ev, riven_prof, best_mods, best_arcane, scenario,
         valence_element=eff_val_el, valence_bonus=eff_val_bonus,
+        incarnon_deltas=incarnon_deltas,
     )
     return BuildOptimizationResult(
         weapon_name=ev.weapon_name or ev.weapon_name_en or "",
@@ -2233,6 +3690,7 @@ def optimize_build_for_riven(
         active_archetype_en=arch_en,
         valence_element=eff_val_el,
         valence_bonus=eff_val_bonus,
+        use_riven=True,
     )
 
 
@@ -2247,8 +3705,10 @@ def evaluate_custom_build_for_riven(
     archetype: str = ARCHETYPE_AUTO,
     valence_element: Optional[str] = None,
     valence_bonus: Optional[float] = None,
+    use_riven: bool = True,
+    incarnon_deltas: Optional[Dict[str, float]] = None,
 ) -> BuildOptimizationResult:
-    """Evaluate a user-customized 0..7 Mod + Exilus (#9) + Arcane + Valence combination around the scanned Riven (<2ms)."""
+    """Evaluate a user-customized 0..7 (Riven) or 0..8 (No-Riven) Mod + Exilus (#9) + Arcane combination (<2ms)."""
     w_cls = (ev.weapon_class or "rifle").strip().lower()
     eff_val_el: Optional[str] = None
     eff_val_bonus: float = 0.0
@@ -2269,9 +3729,10 @@ def evaluate_custom_build_for_riven(
     mod_by_id: Dict[str, ModDef] = {m.id: m for m in pool}
     arc_by_id: Dict[str, ArcaneDef] = {a.id: a for a in get_arcane_pool(w_cls, optimizer_only=False)}
 
+    max_slots = 7 if use_riven else 8
     chosen_mods: List[ModDef] = []
     seen_ids: Set[str] = set()
-    for mid in list(mod_ids)[:7]:
+    for mid in list(mod_ids)[:max_slots]:
         if not mid:
             continue
         m = mod_by_id.get(str(mid).strip())
@@ -2286,7 +3747,7 @@ def evaluate_custom_build_for_riven(
             exilus_mod = cand_ex
 
     chosen_arcane: Optional[ArcaneDef] = arc_by_id.get(str(arcane_id).strip()) if arcane_id else None
-    riven_prof = _extract_riven_profile(ev)
+    riven_prof = _extract_riven_profile(ev) if use_riven else None
 
     if not archetype or archetype == ARCHETYPE_AUTO:
         arch_id, arch_zh, arch_en = detect_meta_archetype(ev, riven_prof)
@@ -2299,6 +3760,7 @@ def evaluate_custom_build_for_riven(
     score, comps, rem = _score_build(
         ev, riven_prof, all_active_mods, chosen_arcane, scenario,
         archetype_id=arch_id, valence_element=eff_val_el, valence_bonus=eff_val_bonus,
+        respect_slot_order=True,
     )
 
     slot_results: List[OptimizedModSlot] = []
@@ -2307,15 +3769,20 @@ def evaluate_custom_build_for_riven(
         sc_without, _, _ = _score_build(
             ev, riven_prof, without_m, chosen_arcane, scenario,
             archetype_id=arch_id, valence_element=eff_val_el, valence_bonus=eff_val_bonus,
+            respect_slot_order=True,
         )
         gain_pct = round(((score / sc_without) - 1.0) * 100.0, 1) if sc_without > 0 else 0.0
         slot_results.append(OptimizedModSlot(mod=m, marginal_gain_pct=gain_pct))
 
-    sc_no_riven, _, _ = _score_build(
-        ev, None, all_active_mods, chosen_arcane, scenario,
-        archetype_id=arch_id, valence_element=eff_val_el, valence_bonus=eff_val_bonus,
-    )
-    riven_gain_pct = round(((score / sc_no_riven) - 1.0) * 100.0, 1) if sc_no_riven > 0 else 0.0
+    if use_riven:
+        sc_no_riven, _, _ = _score_build(
+            ev, None, all_active_mods, chosen_arcane, scenario,
+            archetype_id=arch_id, valence_element=eff_val_el, valence_bonus=eff_val_bonus,
+            respect_slot_order=True,
+        )
+        riven_gain_pct = round(((score / sc_no_riven) - 1.0) * 100.0, 1) if sc_no_riven > 0 else 0.0
+    else:
+        riven_gain_pct = 0.0
 
     delta_vs_rec: Optional[float] = None
     if reference_score is not None and reference_score > 0:
@@ -2342,8 +3809,8 @@ def evaluate_custom_build_for_riven(
             rationale_zh.append("⚠ 当前赋能为【瀑流·耀炎】，但成型元素中无独立【火焰】触发，建议补火卡或改用无情/死首")
             rationale_en.append("⚠ [Cascadia Flare] requires uncombined standalone [Heat] procs; add a Heat mod or switch arcane")
 
-    if len(chosen_mods) < 7:
-        empty_n = 7 - len(chosen_mods)
+    if len(chosen_mods) < max_slots:
+        empty_n = max_slots - len(chosen_mods)
         rationale_zh.append(f"当前有 {empty_n} 个空闲 Mod 槽位，可在卡片下拉菜单中继续补齐")
         rationale_en.append(f"{empty_n} empty Mod slot(s) remaining; pick a Mod from any slot dropdown to fill")
 
@@ -2361,6 +3828,7 @@ def evaluate_custom_build_for_riven(
     stat_summary = compute_build_stat_summary(
         ev, riven_prof, all_active_mods, chosen_arcane, scenario,
         valence_element=eff_val_el, valence_bonus=eff_val_bonus,
+        incarnon_deltas=incarnon_deltas,
     )
     return BuildOptimizationResult(
         weapon_name=ev.weapon_name or ev.weapon_name_en or "",
@@ -2382,4 +3850,5 @@ def evaluate_custom_build_for_riven(
         active_archetype_en=arch_en,
         valence_element=eff_val_el,
         valence_bonus=eff_val_bonus,
+        use_riven=use_riven,
     )

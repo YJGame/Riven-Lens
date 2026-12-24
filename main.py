@@ -3245,6 +3245,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         build_optimizer_dialog.show_for_card(target_card.evaluation, target_card.riven)
         _debug_log(f"Opened local Riven build optimizer (source={source}, weapon={target_card.evaluation.weapon_name})")
 
+    def handle_open_weapon_build(name_en: str, name_zh: str) -> None:
+        """Jump from Codex Weapon card directly to Build Optimizer for that weapon."""
+        if build_optimizer_dialog is None:
+            return
+        _pause_mode_on_leaving_game("BuildOptimizerOpened:CodexWeapon")
+        build_optimizer_dialog.show_practice_mode_for_weapon(name_en, name_zh)
+        _debug_log(f"Opened build optimizer from Codex weapon: {name_zh or name_en} ({name_en})")
+
     def handle_send_optimized_to_wfsim(ev_obj: object, riven_obj: object, opt_res: object) -> None:
         _pause_mode_on_leaving_game("WFSimOpened")
         ui_lang = state["active_lang"]
@@ -3257,6 +3265,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             custom_build_label="本地优化配装",
             valence_element=getattr(opt_res, "valence_element", None),
             valence_bonus=getattr(opt_res, "valence_bonus", None),
+            use_riven=bool(getattr(opt_res, "use_riven", True)),
+            evolutions=(
+                build_optimizer_dialog.get_active_incarnon_evo_ids()
+                if build_optimizer_dialog is not None
+                else None
+            ),
         )
         if not res.ok:
             if build_optimizer_dialog is not None:
@@ -3542,6 +3556,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.user_manual_requested.connect(open_user_manual)
     control_panel.favorite_stats_requested.connect(open_favorite_stats_dialog)
     control_panel.open_build_optimizer_requested.connect(lambda: handle_open_build_optimizer("ControlPanel"))
+    control_panel.open_weapon_build_requested.connect(handle_open_weapon_build)
     if build_optimizer_dialog is not None:
         build_optimizer_dialog.send_optimized_to_wfsim.connect(handle_send_optimized_to_wfsim)
         build_optimizer_dialog.send_riven_only_to_wfsim.connect(handle_send_riven_only_to_wfsim)

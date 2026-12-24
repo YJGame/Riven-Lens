@@ -1305,6 +1305,13 @@ class HotDataManager(_QtObject):  # type: ignore[misc]
     @classmethod
     def instance(cls) -> "HotDataManager":
         with cls._instance_lock:
+            if cls._instance is not None and _HAS_PYQT_HOT:
+                try:
+                    from PyQt6 import sip
+                    if sip.isdeleted(cls._instance):
+                        cls._instance = None
+                except Exception:
+                    pass
             if cls._instance is None:
                 cls._instance = cls()
             return cls._instance
@@ -1313,6 +1320,13 @@ class HotDataManager(_QtObject):  # type: ignore[misc]
         return bool(self._is_updating) or self._update_lock.locked()
 
     def _emit_reloaded(self, updated_modules: List[str]) -> None:
+        if updated_modules and any(m in updated_modules for m in ("mods", "builds", "weapons")):
+            try:
+                from src.build_optimizer import reload_optimizer_catalog
+
+                reload_optimizer_catalog()
+            except Exception:
+                pass
         if _HAS_PYQT_HOT and updated_modules:
             try:
                 self.data_hot_reloaded.emit(list(updated_modules))

@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import QEvent, QPoint, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QMouseEvent
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QMouseEvent, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -79,6 +79,60 @@ CATEGORY_ACCENT_HEX: Dict[str, str] = {
 
 def _is_zh(lang: str) -> bool:
     return lang in ("zh_CN", "zh_TW")
+
+
+def _build_monochrome_update_icon(
+    color_hex: str,
+    state: str = "idle",
+    size: int = 16,
+    angle_deg: float = 0.0,
+) -> QIcon:
+    """Render a crisp antialiased monochrome icon for the Codex Update button in narrow mode (zero disk cache)."""
+    dpr = 2
+    px = max(12, int(size))
+    pm = QPixmap(px * dpr, px * dpr)
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    pen = QPen(QColor(color_hex), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+
+    if state == "updated":
+        p.drawLine(QPointF(px * 0.22, px * 0.54), QPointF(px * 0.42, px * 0.74))
+        p.drawLine(QPointF(px * 0.42, px * 0.74), QPointF(px * 0.80, px * 0.28))
+    elif state == "failed":
+        p.drawLine(QPointF(px * 0.50, px * 0.22), QPointF(px * 0.50, px * 0.58))
+        p.drawPoint(QPointF(px * 0.50, px * 0.76))
+        p.drawEllipse(QRectF(px * 0.14, px * 0.14, px * 0.72, px * 0.72))
+    elif state == "updating":
+        # Animated rotating spinner arc around center
+        c = px * 0.5
+        p.translate(c, c)
+        p.rotate(float(angle_deg) % 360.0)
+        p.translate(-c, -c)
+        r = QRectF(px * 0.16, px * 0.16, px * 0.68, px * 0.68)
+        # Subtle track ring
+        track_col = QColor(color_hex)
+        track_col.setAlpha(65)
+        p.setPen(QPen(track_col, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawEllipse(r)
+        # Bright sweeping arc + arrowhead
+        p.setPen(QPen(QColor(color_hex), 2.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawArc(r, 35 * 16, 220 * 16)
+        tip = QPointF(px * 0.79, px * 0.28)
+        p.drawLine(tip, QPointF(tip.x() - px * 0.17, tip.y() - px * 0.04))
+        p.drawLine(tip, QPointF(tip.x() + px * 0.02, tip.y() + px * 0.17))
+    else:
+        # Clean circular refresh arrows (idle)
+        r = QRectF(px * 0.18, px * 0.18, px * 0.64, px * 0.64)
+        p.drawArc(r, 35 * 16, 260 * 16)
+        tip = QPointF(px * 0.78, px * 0.28)
+        p.drawLine(tip, QPointF(tip.x() - px * 0.18, tip.y() - px * 0.04))
+        p.drawLine(tip, QPointF(tip.x() + px * 0.02, tip.y() + px * 0.18))
+    p.end()
+    return QIcon(pm)
 
 
 def _t(lang: str, zh: str, en: str) -> str:
@@ -388,7 +442,7 @@ def search_codex_all(
     except Exception:
         pass
 
-    # 3. Warframes & Weapons (战甲 / 武器)
+    # 3. Warframes, Weapons & Companions (战甲 / 武器 / 同伴)
     try:
         from src.gear_drop_data import GearDropRepository
 
@@ -402,14 +456,28 @@ def search_codex_all(
             if sc is None:
                 continue
             kind = str(getattr(g, "kind", "") or "").lower()
-            subview = "warframes" if kind == "warframe" else "weapons"
-            badge = ("战甲" if is_zh else "Frame") if subview == "warframes" else ("武器" if is_zh else "Weapon")
+            if kind == "warframe":
+                subview = "warframes"
+                badge = "战甲" if is_zh else "Frame"
+                sort_bucket = 2
+            elif kind == "companion":
+                subview = "companions"
+                badge = "同伴" if is_zh else "Companion"
+                sort_bucket = 4
+            elif kind == "arcane":
+                subview = "arcanes"
+                badge = "赋能" if is_zh else "Arcane"
+                sort_bucket = 5
+            else:
+                subview = "weapons"
+                badge = "武器" if is_zh else "Weapon"
+                sort_bucket = 3
             disp = (zh or en) if is_zh else (en or zh)
             sub = en if (is_zh and en and en != disp) else (zh if (not is_zh and zh and zh != disp) else "")
             scored.append(
                 (
                     sc,
-                    2 if subview == "warframes" else 3,
+                    sort_bucket,
                     disp.lower(),
                     {
                         "subview": subview,
@@ -778,6 +846,7 @@ class ResourceWikiTabWidget(QWidget):
 
     open_url_requested = pyqtSignal(str)
     open_market_item_requested = pyqtSignal(str)
+    open_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
 
     def __init__(
         self,
@@ -805,12 +874,18 @@ class ResourceWikiTabWidget(QWidget):
         self._mod_view: Optional[Any] = None
         self._warframe_view: Optional[Any] = None
         self._weapon_view: Optional[Any] = None
+        self._companion_view: Optional[Any] = None
+        self._arcane_view: Optional[Any] = None
         self._subview_placeholders: Dict[str, QWidget] = {}
         self._latest_worldstate_snapshot: Any = None
 
         self._hot_update_reset_timer = QTimer(self)
         self._hot_update_reset_timer.setSingleShot(True)
         self._hot_update_reset_timer.timeout.connect(self._reset_hot_update_btn)
+        self._hot_spin_angle: int = 0
+        self._hot_spin_timer = QTimer(self)
+        self._hot_spin_timer.setInterval(80)
+        self._hot_spin_timer.timeout.connect(self._on_hot_spin_tick)
         self._hot_mgr = HotDataManager.instance()
 
         # Shared cross-category Codex Omnibox suggestion popup (in-window child, never steals focus)
@@ -893,6 +968,24 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_weapons.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sub_weapons.clicked.connect(lambda: self._select_subview("weapons"))
         sub_row.addWidget(self._btn_sub_weapons)
+
+        self._btn_sub_companions = QPushButton("", self)
+        self._btn_sub_companions.setObjectName("CodexSubviewBtn")
+        self._btn_sub_companions.setCheckable(True)
+        self._btn_sub_companions.setChecked(False)
+        self._btn_sub_companions.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_sub_companions.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_companions.clicked.connect(lambda: self._select_subview("companions"))
+        sub_row.addWidget(self._btn_sub_companions)
+
+        self._btn_sub_arcanes = QPushButton("", self)
+        self._btn_sub_arcanes.setObjectName("CodexSubviewBtn")
+        self._btn_sub_arcanes.setCheckable(True)
+        self._btn_sub_arcanes.setChecked(False)
+        self._btn_sub_arcanes.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_sub_arcanes.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_arcanes.clicked.connect(lambda: self._select_subview("arcanes"))
+        sub_row.addWidget(self._btn_sub_arcanes)
 
         sub_row.addStretch(1)
 
@@ -1001,8 +1094,8 @@ class ResourceWikiTabWidget(QWidget):
         res_lay.addWidget(self._scroll, stretch=1)
         self._sub_stack.addWidget(self._resource_page)
 
-        # Subviews 1..3 (Mods / Warframes / Weapons) use lightweight placeholders until first visit
-        for _sk in ("mods", "warframes", "weapons"):
+        # Subviews 1..5 (Mods / Warframes / Weapons / Companions / Arcanes) use lightweight placeholders until first visit
+        for _sk in ("mods", "warframes", "weapons", "companions", "arcanes"):
             _ph = QWidget(self._sub_stack)
             _ph.setObjectName(f"CodexLazyPlaceholder_{_sk}")
             self._subview_placeholders[_sk] = _ph
@@ -1019,6 +1112,10 @@ class ResourceWikiTabWidget(QWidget):
             return self._warframe_view is not None
         if key == "weapons":
             return self._weapon_view is not None
+        if key == "companions":
+            return self._companion_view is not None
+        if key == "arcanes":
+            return self._arcane_view is not None
         return False
 
     def _ensure_subview_loaded(self, key: str) -> Optional[QWidget]:
@@ -1030,6 +1127,10 @@ class ResourceWikiTabWidget(QWidget):
             return self._warframe_view
         if key == "weapons" and self._weapon_view is not None:
             return self._weapon_view
+        if key == "companions" and self._companion_view is not None:
+            return self._companion_view
+        if key == "arcanes" and self._arcane_view is not None:
+            return self._arcane_view
 
         view: Optional[QWidget] = None
         if key == "mods":
@@ -1077,10 +1178,43 @@ class ResourceWikiTabWidget(QWidget):
             )
             wpv.open_url_requested.connect(self.open_url_requested.emit)
             wpv.open_market_item_requested.connect(self.open_market_item_requested.emit)
+            wpv.open_build_requested.connect(self.open_build_requested.emit)
             wpv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
             self._weapon_view = wpv
             self._attach_codex_omnibox(wpv._inp_search)
             view = wpv
+        elif key == "companions":
+            from src.gear_wiki_view import GearWikiViewWidget
+
+            cpv = GearWikiViewWidget(
+                kind="companion",
+                initial_lang=self._lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self._sub_stack,
+            )
+            cpv.open_url_requested.connect(self.open_url_requested.emit)
+            cpv.open_market_item_requested.connect(self.open_market_item_requested.emit)
+            cpv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+            self._companion_view = cpv
+            self._attach_codex_omnibox(cpv._inp_search)
+            view = cpv
+        elif key == "arcanes":
+            from src.gear_wiki_view import GearWikiViewWidget
+
+            acv = GearWikiViewWidget(
+                kind="arcane",
+                initial_lang=self._lang,
+                theme_colors=self._theme_colors,
+                font_px=self._font_px,
+                parent=self._sub_stack,
+            )
+            acv.open_url_requested.connect(self.open_url_requested.emit)
+            acv.open_market_item_requested.connect(self.open_market_item_requested.emit)
+            acv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+            self._arcane_view = acv
+            self._attach_codex_omnibox(acv._inp_search)
+            view = acv
         else:
             return None
 
@@ -1191,6 +1325,22 @@ class ResourceWikiTabWidget(QWidget):
             self._weapon_view._inp_search.blockSignals(False)
             if hasattr(self._weapon_view, "refresh_view"):
                 self._weapon_view.refresh_view(preserve_scroll=False)
+        elif subview == "companions" and self._companion_view is not None:
+            if hasattr(self._companion_view, "_select_filter"):
+                self._companion_view._select_filter("all")
+            self._companion_view._inp_search.blockSignals(True)
+            self._companion_view._inp_search.setText(q_text)
+            self._companion_view._inp_search.blockSignals(False)
+            if hasattr(self._companion_view, "refresh_view"):
+                self._companion_view.refresh_view(preserve_scroll=False)
+        elif subview == "arcanes" and self._arcane_view is not None:
+            if hasattr(self._arcane_view, "_select_filter"):
+                self._arcane_view._select_filter("all")
+            self._arcane_view._inp_search.blockSignals(True)
+            self._arcane_view._inp_search.setText(q_text)
+            self._arcane_view._inp_search.blockSignals(False)
+            if hasattr(self._arcane_view, "refresh_view"):
+                self._arcane_view.refresh_view(preserve_scroll=False)
 
     def _on_codex_omni_item_activated(self, item: Optional[QListWidgetItem]) -> None:
         if item is None:
@@ -1240,40 +1390,136 @@ class ResourceWikiTabWidget(QWidget):
         self._omni_timer.stop()
         self._omni_list.hide()
         IconManager.instance().hide_preview()
-        valid = {"resources": 0, "mods": 1, "warframes": 2, "weapons": 3}
+        valid = {"resources": 0, "mods": 1, "warframes": 2, "weapons": 3, "companions": 4, "arcanes": 5}
         target = key if key in valid else "resources"
         self._active_subview = target
         self._btn_sub_resources.setChecked(target == "resources")
         self._btn_sub_mods.setChecked(target == "mods")
         self._btn_sub_warframes.setChecked(target == "warframes")
         self._btn_sub_weapons.setChecked(target == "weapons")
+        self._btn_sub_companions.setChecked(target == "companions")
+        self._btn_sub_arcanes.setChecked(target == "arcanes")
         if target != "resources":
             self._ensure_subview_loaded(target)
         self._sub_stack.setCurrentIndex(valid[target])
+        self._sync_subnav_compact_mode()
+
+    def _subnav_button_specs(self) -> Tuple[Tuple[str, QPushButton, str], ...]:
+        return (
+            ("resources", self._btn_sub_resources, "loot"),
+            ("mods", self._btn_sub_mods, "mod"),
+            ("warframes", self._btn_sub_warframes, "warframe"),
+            ("weapons", self._btn_sub_weapons, "rifle"),
+            ("companions", self._btn_sub_companions, "sentinel"),
+            ("arcanes", self._btn_sub_arcanes, "arcane"),
+        )
+
+    def _sync_subnav_compact_mode(self) -> None:
+        """Auto-switch Codex subnav pills + Update button to crisp monochrome icons when width compresses text."""
+        if not hasattr(self, "_btn_sub_resources") or not hasattr(self, "_btn_hot_update"):
+            return
+        full_texts: Dict[str, str] = getattr(self, "_subnav_full_texts", {}) or {}
+        upd_text = str(getattr(self, "_hot_update_full_text", "") or _t(self._lang, "🔄 更新数据", "🔄 Update Data"))
+        upd_state = str(getattr(self, "_hot_update_state", "idle") or "idle")
+
+        # Measure total horizontal width required to display all 7 full-text buttons without clipping
+        fm = QFontMetrics(self._btn_sub_resources.font())
+        needed_w = 24  # layout margins + buffer
+        specs = self._subnav_button_specs()
+        for key, _btn, _ik in specs:
+            txt = full_texts.get(key, "")
+            needed_w += fm.horizontalAdvance(txt) + 30 + 6
+        fm_u = QFontMetrics(self._btn_hot_update.font())
+        needed_w += fm_u.horizontalAdvance(upd_text) + 28 + 10
+
+        avail_w = self.width()
+        compact = bool(self.isVisible() and avail_w > 0 and avail_w < needed_w)
+        self._subnav_compact = compact
+
+        accent_hex = self._theme_colors.get("accent", "#FFD54F")
+        text_hex = self._theme_colors.get("text", "#F0F4FC")
+        bg_hex = self._theme_colors.get("bg", "#141824")
+        sub_text = _blend_hex(text_hex, bg_hex, 0.15)
+        theme_k = f"codex_{bg_hex}_{accent_hex}"
+        mgr = IconManager.instance()
+
+        if compact:
+            for key, btn, icon_key in specs:
+                is_active = key == self._active_subview
+                tint = accent_hex if is_active else sub_text
+                ico = mgr.get_tinted_qicon(icon_key, size=16, color_hex=tint, theme_key=theme_k, active=is_active)
+                btn.setText("")
+                btn.setIcon(ico)
+                btn.setIconSize(QSize(16, 16))
+                btn.setToolTip(full_texts.get(key, ""))
+                btn.setProperty("compactIcon", True)
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
+
+            u_col = (
+                accent_hex
+                if upd_state == "updating"
+                else ("#4ADE80" if upd_state == "updated" else ("#F87171" if upd_state == "failed" else sub_text))
+            )
+            self._btn_hot_update.setText("")
+            self._btn_hot_update.setIcon(
+                _build_monochrome_update_icon(
+                    u_col,
+                    state=upd_state,
+                    size=16,
+                    angle_deg=float(getattr(self, "_hot_spin_angle", 0)),
+                )
+            )
+            self._btn_hot_update.setIconSize(QSize(16, 16))
+            self._btn_hot_update.setProperty("compactIcon", True)
+            self._btn_hot_update.style().unpolish(self._btn_hot_update)
+            self._btn_hot_update.style().polish(self._btn_hot_update)
+            if upd_state == "updating":
+                if not self._hot_spin_timer.isActive():
+                    self._hot_spin_timer.start()
+            elif self._hot_spin_timer.isActive():
+                self._hot_spin_timer.stop()
+        else:
+            if self._hot_spin_timer.isActive():
+                self._hot_spin_timer.stop()
+            for key, btn, _icon_key in specs:
+                btn.setIcon(QIcon())
+                btn.setText(full_texts.get(key, ""))
+                btn.setToolTip("")
+                btn.setProperty("compactIcon", False)
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
+
+            self._btn_hot_update.setIcon(QIcon())
+            self._btn_hot_update.setText(upd_text)
+            self._btn_hot_update.setProperty("compactIcon", False)
+            self._btn_hot_update.style().unpolish(self._btn_hot_update)
+            self._btn_hot_update.style().polish(self._btn_hot_update)
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._sync_subnav_compact_mode()
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._sync_subnav_compact_mode()
 
     def _update_subview_labels(self) -> None:
         res_cnt = len(self._entries)
         mod_cnt = self._mod_view.total_mod_count() if self._mod_view is not None else 0
         wf_cnt = self._warframe_view.total_gear_count() if self._warframe_view is not None else 0
         wp_cnt = self._weapon_view.total_gear_count() if self._weapon_view is not None else 0
-        self._btn_sub_resources.setText(
-            _t(self._lang, f"材料 ({res_cnt})", f"Resources ({res_cnt})")
-        )
-        self._btn_sub_mods.setText(
-            _t(self._lang, f"Mod 获取 ({mod_cnt})", f"Mod Drops ({mod_cnt})")
-            if mod_cnt > 0
-            else _t(self._lang, "Mod 获取", "Mod Drops")
-        )
-        self._btn_sub_warframes.setText(
-            _t(self._lang, f"战甲 ({wf_cnt})", f"Warframes ({wf_cnt})")
-            if wf_cnt > 0
-            else _t(self._lang, "战甲", "Warframes")
-        )
-        self._btn_sub_weapons.setText(
-            _t(self._lang, f"武器 ({wp_cnt})", f"Weapons ({wp_cnt})")
-            if wp_cnt > 0
-            else _t(self._lang, "武器", "Weapons")
-        )
+        cp_cnt = self._companion_view.total_gear_count() if self._companion_view is not None else 0
+        ac_cnt = self._arcane_view.total_gear_count() if self._arcane_view is not None else 0
+        self._subnav_full_texts = {
+            "resources": _t(self._lang, f"材料 ({res_cnt})", f"Resources ({res_cnt})"),
+            "mods": _t(self._lang, f"Mod ({mod_cnt})", f"Mods ({mod_cnt})") if mod_cnt > 0 else _t(self._lang, "Mod", "Mods"),
+            "warframes": _t(self._lang, f"战甲 ({wf_cnt})", f"Warframes ({wf_cnt})") if wf_cnt > 0 else _t(self._lang, "战甲", "Warframes"),
+            "weapons": _t(self._lang, f"武器 ({wp_cnt})", f"Weapons ({wp_cnt})") if wp_cnt > 0 else _t(self._lang, "武器", "Weapons"),
+            "companions": _t(self._lang, f"同伴 ({cp_cnt})", f"Companions ({cp_cnt})") if cp_cnt > 0 else _t(self._lang, "同伴", "Companions"),
+            "arcanes": _t(self._lang, f"赋能 ({ac_cnt})", f"Arcanes ({ac_cnt})") if ac_cnt > 0 else _t(self._lang, "赋能", "Arcanes"),
+        }
+        self._sync_subnav_compact_mode()
 
     def _populate_cards(self) -> None:
         # Cleanly clear any existing cards before populating
@@ -1414,6 +1660,8 @@ class ResourceWikiTabWidget(QWidget):
         self._omni_list.hide()
         if self._hot_update_reset_timer.isActive():
             self._hot_update_reset_timer.stop()
+        if self._hot_spin_timer.isActive():
+            self._hot_spin_timer.stop()
         for sig, slot in (
             (WishlistStore.instance().wishlist_changed, self._sync_all_wishlist_buttons),
             (self._hot_mgr.hot_update_state_changed, self._on_hot_update_state_changed),
@@ -1430,9 +1678,36 @@ class ResourceWikiTabWidget(QWidget):
             self._warframe_view.shutdown()
         if self._weapon_view is not None:
             self._weapon_view.shutdown()
+        if self._companion_view is not None:
+            self._companion_view.shutdown()
+        if self._arcane_view is not None:
+            self._arcane_view.shutdown()
+
+    def _on_hot_spin_tick(self) -> None:
+        if not hasattr(self, "_btn_hot_update"):
+            self._hot_spin_timer.stop()
+            return
+        upd_state = str(getattr(self, "_hot_update_state", "idle") or "idle")
+        if upd_state != "updating" or not getattr(self, "_subnav_compact", False):
+            self._hot_spin_timer.stop()
+            return
+        self._hot_spin_angle = (int(getattr(self, "_hot_spin_angle", 0)) + 30) % 360
+        accent_hex = self._theme_colors.get("accent", "#FFD54F")
+        self._btn_hot_update.setIcon(
+            _build_monochrome_update_icon(accent_hex, state="updating", size=16, angle_deg=float(self._hot_spin_angle))
+        )
 
     def _on_hot_update_clicked(self) -> None:
+        self._hot_update_reset_timer.stop()
+        self._btn_hot_update.setEnabled(False)
+        self._btn_hot_update.setToolTip(_t(self._lang, "正在更新图鉴数据...", "Updating Codex data..."))
+        self._set_hot_update_visual(_t(self._lang, "⏳ 更新中...", "⏳ Updating..."), "updating")
         self._hot_mgr.start_hot_update(["market", "mods", "gear"])
+
+    def _set_hot_update_visual(self, text: str, state: str) -> None:
+        self._hot_update_full_text = text
+        self._hot_update_state = state
+        self._sync_subnav_compact_mode()
 
     def _on_hot_update_state_changed(self, running: bool, _modules: list) -> None:
         if not hasattr(self, "_btn_hot_update"):
@@ -1440,11 +1715,11 @@ class ResourceWikiTabWidget(QWidget):
         if running:
             self._hot_update_reset_timer.stop()
             self._btn_hot_update.setEnabled(False)
-            self._btn_hot_update.setText(_t(self._lang, "⏳ 更新中...", "⏳ Updating..."))
+            self._set_hot_update_visual(_t(self._lang, "⏳ 更新中...", "⏳ Updating..."), "updating")
         else:
             self._btn_hot_update.setEnabled(True)
             if not self._hot_update_reset_timer.isActive():
-                self._btn_hot_update.setText(_t(self._lang, "🔄 更新数据", "🔄 Update Data"))
+                self._set_hot_update_visual(_t(self._lang, "🔄 更新数据", "🔄 Update Data"), "idle")
             self._refresh_hot_update_tooltip()
 
     def _on_hot_update_finished(self, res: dict) -> None:
@@ -1454,13 +1729,13 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_hot_update.setEnabled(True)
         self._refresh_hot_update_tooltip()
         if status in ("ok", "partial"):
-            self._btn_hot_update.setText(_t(self._lang, "✓ 已更新", "✓ Updated"))
+            self._set_hot_update_visual(_t(self._lang, "✓ 已更新", "✓ Updated"), "updated")
             self._hot_update_reset_timer.start(2500)
         elif status == "failed":
-            self._btn_hot_update.setText(_t(self._lang, "⚠ 更新失败", "⚠ Failed"))
+            self._set_hot_update_visual(_t(self._lang, "⚠ 更新失败", "⚠ Failed"), "failed")
             self._hot_update_reset_timer.start(3000)
         else:
-            self._btn_hot_update.setText(_t(self._lang, "🔄 更新数据", "🔄 Update Data"))
+            self._set_hot_update_visual(_t(self._lang, "🔄 更新数据", "🔄 Update Data"), "idle")
 
     def _on_data_hot_reloaded(self, updated_modules: list) -> None:
         mods_set = {str(m).lower() for m in (updated_modules or [])}
@@ -1472,6 +1747,10 @@ class ResourceWikiTabWidget(QWidget):
                 self._warframe_view.on_hot_reloaded()
             if self._weapon_view is not None:
                 self._weapon_view.on_hot_reloaded()
+            if self._companion_view is not None:
+                self._companion_view.on_hot_reloaded()
+            if self._arcane_view is not None:
+                self._arcane_view.on_hot_reloaded()
         if mods_set & {"mods", "gear", "market"}:
             self._update_subview_labels()
         self._refresh_hot_update_tooltip()
@@ -1481,10 +1760,10 @@ class ResourceWikiTabWidget(QWidget):
             return
         if self._hot_mgr.is_updating():
             self._btn_hot_update.setEnabled(False)
-            self._btn_hot_update.setText(_t(self._lang, "⏳ 更新中...", "⏳ Updating..."))
+            self._set_hot_update_visual(_t(self._lang, "⏳ 更新中...", "⏳ Updating..."), "updating")
         else:
             self._btn_hot_update.setEnabled(True)
-            self._btn_hot_update.setText(_t(self._lang, "🔄 更新数据", "🔄 Update Data"))
+            self._set_hot_update_visual(_t(self._lang, "🔄 更新数据", "🔄 Update Data"), "idle")
             self._refresh_hot_update_tooltip()
 
     def _refresh_hot_update_tooltip(self) -> None:
@@ -1509,6 +1788,10 @@ class ResourceWikiTabWidget(QWidget):
             self._warframe_view.set_language(self._lang)
         if self._weapon_view is not None:
             self._weapon_view.set_language(self._lang)
+        if self._companion_view is not None:
+            self._companion_view.set_language(self._lang)
+        if self._arcane_view is not None:
+            self._arcane_view.set_language(self._lang)
         self._apply_filter()
 
     def set_font_size(self, font_px: int) -> None:
@@ -1519,6 +1802,10 @@ class ResourceWikiTabWidget(QWidget):
             self._warframe_view.set_font_size(self._font_px)
         if self._weapon_view is not None:
             self._weapon_view.set_font_size(self._font_px)
+        if self._companion_view is not None:
+            self._companion_view.set_font_size(self._font_px)
+        if self._arcane_view is not None:
+            self._arcane_view.set_font_size(self._font_px)
         self._apply_theme()
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
@@ -1530,6 +1817,10 @@ class ResourceWikiTabWidget(QWidget):
                 self._warframe_view.set_theme_colors(self._theme_colors)
             if self._weapon_view is not None:
                 self._weapon_view.set_theme_colors(self._theme_colors)
+            if self._companion_view is not None:
+                self._companion_view.set_theme_colors(self._theme_colors)
+            if self._arcane_view is not None:
+                self._arcane_view.set_theme_colors(self._theme_colors)
             self._apply_theme()
 
     def _retranslate(self) -> None:
@@ -1538,8 +1829,8 @@ class ResourceWikiTabWidget(QWidget):
         self._inp_search.setPlaceholderText(
             _t(
                 self._lang,
-                "全图鉴搜索联想（材料 / Mod / 战甲 / 武器，中英文皆可，如：氩结晶、适应、Wisp）...",
-                "Search all Codex (Resources / Mods / Warframes / Weapons, e.g. Argon, Adaptation, Wisp)...",
+                "全图鉴搜索联想（材料 / Mod / 战甲 / 武器 / 同伴 / 赋能，如：氩结晶、充沛、铁甲狐帕菲拉）...",
+                "Search all Codex (Resources / Mods / Warframes / Weapons / Companions / Arcanes)...",
             )
         )
         self._btn_clear.setText(_t(self._lang, "重置", "Reset"))
@@ -1585,6 +1876,14 @@ class ResourceWikiTabWidget(QWidget):
                 padding: 4px 13px;
                 font-size: {sm_px}px;
                 font-weight: 600;
+            }}
+            QPushButton#CodexSubviewBtn[compactIcon="true"] {{
+                padding: 4px 8px;
+                min-width: 30px;
+            }}
+            QPushButton#ResourceClearBtn[compactIcon="true"] {{
+                padding: 4px 8px;
+                min-width: 30px;
             }}
             QPushButton#CodexSubviewBtn:hover {{
                 border: 1px solid {accent_hex};
@@ -1753,3 +2052,4 @@ class ResourceWikiTabWidget(QWidget):
             }}
             """
         )
+        self._sync_subnav_compact_mode()

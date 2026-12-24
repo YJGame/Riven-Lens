@@ -125,38 +125,47 @@ class TestTrayAndControlPanel(unittest.TestCase):
             on_fetch_wm=lambda: called.append("wm"),
             on_update_db=lambda: called.append("db"),
             on_quit=lambda: called.append("quit"),
+            on_open_optimizer=lambda: called.append("optimizer"),
             initial_ui_lang="zh_CN",
             toggle_hotkey="Alt+R",
             wm_hotkey="Ctrl+Shift+M",
         )
         try:
             actions = tray.menu.actions()
-            # 1 next-mode + 1 mode-submenu + 4 actions (panel, lock, wm, db) + 1 separator + 1 exit = 8 actions
-            self.assertEqual(len(actions), 8)
-            self.assertTrue(actions[6].isSeparator())
+            # 1 next-mode + 1 mode-submenu + 5 actions (panel, lock, wm, optimizer, db) + 1 separator + 1 exit = 9 actions
+            self.assertEqual(len(actions), 9)
+            self.assertTrue(actions[7].isSeparator())
 
-            texts = [a.text() for a in actions if not a.isSeparator()]
+            non_sep = [a for a in actions if not a.isSeparator()]
+            texts = [a.text() for a in non_sep]
             self.assertIn("Alt+R", texts[0])
             self.assertIn("工作模式", texts[1])
-            self.assertIn("控制面板", texts[2])
+            self.assertEqual(texts[2], "打开主控面板")
             self.assertIn("Ctrl+Alt+L", texts[3])
             self.assertIn("Ctrl+Shift+M", texts[4])
-            self.assertIn("数据库", texts[5])
-            self.assertIn("退出软件", texts[6])
-            # Strictly verify F10 is completely absent
-            for txt in texts:
-                self.assertNotIn("F10", txt)
+            self.assertEqual(texts[5], "本地配装器")
+            self.assertEqual(texts[6], "更新数据")
+            self.assertEqual(texts[7], "退出软件")
+            # Strictly verify F10 and legacy colorful Emoji are completely absent, and monochrome icons are bound
+            forbidden = ("F10", "🎯", "⚙", "🔒", "🔓", "⚡", "🧠", "🔄", "⟳", "✖", "▶")
+            for act in non_sep:
+                self.assertFalse(act.icon().isNull(), f"Missing monochrome icon on tray action: {act.text()}")
+                for tok in forbidden:
+                    self.assertNotIn(tok, act.text())
 
             # Refresh to running & English
             tray.refresh_state(ui_lang="en_US", monitoring=True, toggle_hotkey="F6", wm_hotkey="F7")
             en_texts = [a.text() for a in actions if not a.isSeparator()]
             self.assertIn("F6", en_texts[0])
             self.assertIn("Work Mode", en_texts[1])
-            self.assertIn("Control Panel", en_texts[2])
+            self.assertEqual(en_texts[2], "Open Control Panel")
             self.assertIn("Ctrl+Alt+L", en_texts[3])
-            self.assertIn("Exit Software", en_texts[6])
+            self.assertEqual(en_texts[5], "Local Builder")
+            self.assertEqual(en_texts[6], "Update Data")
+            self.assertEqual(en_texts[7], "Exit Software")
             for txt in en_texts:
-                self.assertNotIn("F10", txt)
+                for tok in forbidden:
+                    self.assertNotIn(tok, txt)
         finally:
             tray.hide()
 

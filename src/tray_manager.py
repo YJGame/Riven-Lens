@@ -18,6 +18,7 @@ from PyQt6.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPen, QP
 from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
 
 from src.i18n import I18N
+from src.icon_manager import IconManager
 from src.roi_manager import (
     MODE_CYCLE_ORDER,
     MODE_PAUSED,
@@ -73,6 +74,22 @@ def load_app_icon() -> QIcon:
             if not icon.isNull():
                 return icon
     return create_fallback_diamond_icon()
+
+
+def _create_monochrome_close_icon(color_hex: str, size: int = 16) -> QIcon:
+    """Draw a crisp monochrome 'X' exit icon in memory (zero disk cache)."""
+    pm = QPixmap(size, size)
+    pm.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pm)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    pen = QPen(QColor(color_hex), 1.8)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    painter.setPen(pen)
+    pad = max(3, size // 4)
+    painter.drawLine(pad, pad, size - pad, size - pad)
+    painter.drawLine(size - pad, pad, pad, size - pad)
+    painter.end()
+    return QIcon(pm)
 
 
 class TrayManager(QObject):
@@ -166,6 +183,7 @@ class TrayManager(QObject):
 
         self._tray.setContextMenu(self._menu)
         self._tray.activated.connect(self._on_tray_activated)
+        self._apply_monochrome_menu_icons()
 
         self.refresh_state(
             ui_lang=initial_ui_lang,
@@ -184,6 +202,45 @@ class TrayManager(QObject):
     @property
     def menu(self) -> QMenu:
         return self._menu
+
+    def _resolve_menu_tint_hex(self) -> str:
+        """Pick monochrome icon tint matching the current system menu palette (dark or light)."""
+        try:
+            col = self._menu.palette().windowText().color()
+            if col.isValid():
+                return col.name()
+        except Exception:
+            pass
+        return "#DCE2EC"
+
+    def _apply_monochrome_menu_icons(self) -> None:
+        """Apply unified monochrome icons from IconManager (in-memory Tint, zero disk cache)."""
+        tint = self._resolve_menu_tint_hex()
+        mgr = IconManager.instance()
+        sz = 16
+        icon_bindings = (
+            (self._act_toggle, "world_time"),
+            (self._mode_menu, "nav_worldstate"),
+            (self._act_panel, "nav_settings"),
+            (self._act_lock, "pol_vazarin"),
+            (self._act_wm, "nav_search"),
+            (self._act_update_db, "vendor_news"),
+        )
+        for target, key in icon_bindings:
+            try:
+                ico = mgr.get_tinted_qicon(key, size=sz, color_hex=tint, theme_key="tray")
+                if ico is not None and not ico.isNull():
+                    target.setIcon(ico)
+            except Exception:
+                pass
+        if self._act_optimizer is not None:
+            try:
+                ico = mgr.get_tinted_qicon("nav_codex", size=sz, color_hex=tint, theme_key="tray")
+                if ico is not None and not ico.isNull():
+                    self._act_optimizer.setIcon(ico)
+            except Exception:
+                pass
+        self._act_quit.setIcon(_create_monochrome_close_icon(tint, size=sz))
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:

@@ -401,6 +401,8 @@ def build_wfsim_url(
     kitgun_slot: Optional[str] = None,
     valence_element: Optional[str] = None,
     valence_bonus: Optional[float] = None,
+    use_riven: Optional[bool] = None,
+    evolutions: Optional[Sequence[str]] = None,
     origin: str = WFSIM_ORIGIN,
 ) -> WFSimLinkResult:
     """Build a WFSim v2 JSON (`0`/`1` prefix) share URL `https://wfsim.app/weapons/<id>?b=<code>`.
@@ -447,25 +449,28 @@ def build_wfsim_url(
         shape = "2+1" if has_neg else "2"
 
     base_mods, arcanes, build_label = _select_baseline_build(evaluation)
+    include_riven = bool(bonuses) if use_riven is None else bool(use_riven and bonuses)
     if custom_mods is not None:
-        base_mods = [str(m).strip() for m in custom_mods if str(m).strip()][:7]
+        max_slots = 7 if include_riven else 8
+        base_mods = [str(m).strip() for m in custom_mods if str(m).strip()][:max_slots]
         arcanes = [str(a).strip() for a in (custom_arcanes or []) if str(a).strip()]
         build_label = custom_build_label or "本地优化配装"
         slots9: List[object] = [[m] for m in base_mods]
-        while len(slots9) < 7:
+        while len(slots9) < max_slots:
             slots9.append(0)
-        slots9.append(["~0"] if bonuses else 0)
+        if include_riven:
+            slots9.append(["~0"])
         ex_id = (custom_exilus or "").strip()
         slots9.append([ex_id] if ex_id else 0)  # Slot #9 Exilus
     elif include_baseline_build:
         slots9 = [[m] for m in base_mods[:7]]
         while len(slots9) < 7:
             slots9.append(0)
-        slots9.append(["~0"] if bonuses else 0)
+        slots9.append(["~0"] if include_riven else 0)
         ex_id = (custom_exilus or "").strip()
         slots9.append([ex_id] if ex_id else 0)  # Slot #9 Exilus
     else:
-        slots9 = [["~0"] if bonuses else 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        slots9 = [["~0"] if include_riven else 0, 0, 0, 0, 0, 0, 0, 0, 0]
         arcanes = []
         build_label = "仅导入紫卡"
 
@@ -476,17 +481,25 @@ def build_wfsim_url(
     )
     rivens_field = (
         [[riven_title, shape, 8, "M", bonuses, malus]]
-        if bonuses
+        if include_riven
         else []
     )
 
+    # WFSim `importShare` iterates `(data.evos || []).forEach((id, i) => { if (id) ... id.startsWith(...) })`
+    # with 0-based `i` mapping to 1-based tier `i + 1` (so index 0 = Evo I, 1 = Evo II, ...).
+    # Every entry MUST be a string ("" for untouched tiers); passing integers crashes WFSim!
+    evo_payload: List[str] = []
+    if evolutions:
+        cleaned_evos = [x.strip() if isinstance(x, str) else "" for x in evolutions]
+        if any(cleaned_evos):
+            evo_payload = cleaned_evos
     payload: List[object] = [
         2,              # schema version
         weapon_id,      # WFSim weapon id
         "Riven Lens",   # build preset label
-        slots9,         # 9 slots (7 baseline mods + "~0" Riven + optional Exilus)
+        slots9,         # 9 slots (7-8 mods + optional "~0" Riven + optional Exilus)
         list(arcanes),  # baseline arcane
-        [],             # evolutions (let WFSim defaults apply)
+        evo_payload,    # evolutions (["", evo2_id, evo3_id, evo4_id, ...], or [] for WFSim default)
         rivens_field,   # custom Riven carrying exact stat IDs & roll factors
         0,              # scenario (untouched)
         0,              # measurement (untouched)

@@ -47,9 +47,8 @@ from src.tray_manager import load_app_icon
 
 WEAPON_CLASS_FILTERS: Tuple[str, ...] = (
     "all",
-    "rifle",
-    "shotgun",
-    "pistol",
+    "primary",
+    "secondary",
     "melee",
     "archgun",
     "companion",
@@ -558,8 +557,33 @@ class FavoriteStatsDialog(QDialog):
     def set_language(self, lang: str) -> None:
         self.retranslate_ui(lang)
 
+    def _attach_unified_menu_bucket(self, info: Dict[str, Any]) -> None:
+        """Align weapon category & subtype strictly with Build Optimizer's `WEAPON_MENU_GROUPS`."""
+        from src.build_optimizer import classify_weapon_menu_bucket
+
+        if info.get("is_companion") or info.get("weapon_class") == "companion":
+            r_cls = str(info.get("riven_class") or "rifle").strip().lower()
+            comp_sub = f"companion_{r_cls}" if r_cls in ("rifle", "shotgun", "pistol", "melee") else "companion_rifle"
+            info["menu_group"] = "companion"
+            info["menu_subcat"] = comp_sub
+            return
+        r_cls = str(info.get("riven_class") or info.get("weapon_class") or "rifle").strip().lower()
+        if r_cls == "archgun":
+            info["menu_group"] = "archgun"
+            info["menu_subcat"] = "archgun"
+            return
+        top_k, sub_k = classify_weapon_menu_bucket(
+            str(info.get("slug") or ""),
+            str(info.get("en_name") or ""),
+            r_cls,
+        )
+        info["menu_group"] = top_k
+        info["menu_subcat"] = sub_k
+
     def reload_weapons(self) -> None:
         self._weapons_cache = self._evaluator.list_weapons_for_picker(include_variants=False)
+        for info in self._weapons_cache:
+            self._attach_unified_menu_bucket(info)
         self._weapons_by_key = {w["weapon_key"]: w for w in self._weapons_cache}
         # Preserve visibility in "★ Saved" for any legacy saved weapon keys (e.g. previously saved variant)
         for saved_k in self._settings.favorite_weapon_stats.keys():
@@ -584,6 +608,7 @@ class FavoriteStatsDialog(QDialog):
                     "slug": str(raw_entry.get("slug") or "").strip(),
                     "legacy_saved_only": True,
                 }
+                self._attach_unified_menu_bucket(entry_info)
                 self._weapons_cache.append(entry_info)
                 self._weapons_by_key[saved_k] = entry_info
         self._refresh_filter_button_labels()
@@ -624,7 +649,33 @@ class FavoriteStatsDialog(QDialog):
 
     # ---- Page 0: Weapon Picker ----
 
-    def _subtype_label(self, subtype_key: str) -> str:
+    def _menu_group_label(self, group_key: str) -> str:
+        from src.build_optimizer import WEAPON_MENU_GROUPS
+
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        for gk, gzh, gen, _ in WEAPON_MENU_GROUPS:
+            if gk == group_key:
+                return gzh if is_zh else gen
+        if group_key == "archgun":
+            return "空战枪械" if is_zh else "Archgun"
+        if group_key == "companion":
+            return "同伴武器" if is_zh else "Companion"
+        return I18N.weapon_class(group_key, self._lang)
+
+    def _subtype_label(self, subtype_key: str, group_key: str = "") -> str:
+        if subtype_key == "all":
+            return I18N.t("panel.fav_subtype_all", self._lang)
+        from src.build_optimizer import WEAPON_MENU_GROUPS
+
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        for gk, _gzh, _gen, subs in WEAPON_MENU_GROUPS:
+            if group_key and gk != group_key:
+                continue
+            for sk, szh, sen in subs:
+                if sk == subtype_key:
+                    return szh if is_zh else sen
+        if subtype_key == "archgun":
+            return "空战枪械" if is_zh else "Archgun"
         return I18N.t(f"panel.fav_subtype_{subtype_key}", self._lang)
 
     def _weapons_matching_class(self, class_filter: str) -> List[Dict[str, Any]]:
@@ -638,7 +689,7 @@ class FavoriteStatsDialog(QDialog):
                 continue
             if info.get("legacy_saved_only"):
                 continue
-            if class_filter == "all" or info["weapon_class"] == class_filter:
+            if class_filter == "all" or info.get("menu_group") == class_filter:
                 out.append(info)
         return out
 
@@ -656,7 +707,7 @@ class FavoriteStatsDialog(QDialog):
                 lbl = I18N.t("panel.fav_filter_saved", self._lang, count=fav_count)
             else:
                 cnt = len(self._weapons_matching_class(fkey))
-                lbl = f"{I18N.weapon_class(fkey, self._lang)} ({cnt})"
+                lbl = f"{self._menu_group_label(fkey)} ({cnt})"
             self._cmb_class.addItem(lbl, fkey)
             if fkey == self._active_class_filter:
                 sel_idx = idx
@@ -671,13 +722,28 @@ class FavoriteStatsDialog(QDialog):
         self._refresh_subtype_combo()
 
     def _refresh_subtype_combo(self) -> None:
+        from src.build_optimizer import WEAPON_MENU_GROUPS
+
         pool = self._weapons_matching_class(self._active_class_filter)
         counts: Dict[str, int] = {}
         for info in pool:
-            for st in info.get("subtypes") or ():
-                counts[st] = counts.get(st, 0) + 1
+            sc = str(info.get("menu_subcat") or "")
+            if sc:
+                counts[sc] = counts.get(sc, 0) + 1
 
-        ordered = [st for st in SUBTYPE_DISPLAY_ORDER if counts.get(st, 0) > 0]
+        # Build canonical display order aligned with WEAPON_MENU_GROUPS
+        canon_order: List[str] = []
+        for gk, _gzh, _gen, subs in WEAPON_MENU_GROUPS:
+            if self._active_class_filter in ("primary", "secondary", "melee") and gk != self._active_class_filter:
+                continue
+            for sk, _szh, _sen in subs:
+                if sk not in canon_order:
+                    canon_order.append(sk)
+        for cs in ("companion_rifle", "companion_shotgun", "companion_pistol", "companion_melee", "archgun"):
+            if cs not in canon_order:
+                canon_order.append(cs)
+
+        ordered = [st for st in canon_order if counts.get(st, 0) > 0]
         for st in sorted(counts.keys()):
             if st not in ordered:
                 ordered.append(st)
@@ -689,8 +755,9 @@ class FavoriteStatsDialog(QDialog):
         self._cmb_subtype.clear()
         self._cmb_subtype.addItem(f"{self._subtype_label('all')} ({len(pool)})", "all")
         sel_idx = 0
+        g_ctx = self._active_class_filter if self._active_class_filter in ("primary", "secondary", "melee") else ""
         for idx, st in enumerate(ordered, start=1):
-            self._cmb_subtype.addItem(f"{self._subtype_label(st)} ({counts[st]})", st)
+            self._cmb_subtype.addItem(f"{self._subtype_label(st, g_ctx)} ({counts[st]})", st)
             if st == self._active_subtype_filter:
                 sel_idx = idx
         self._cmb_subtype.setCurrentIndex(sel_idx)
@@ -734,18 +801,11 @@ class FavoriteStatsDialog(QDialog):
             base = f"{zh}  ({en})" if en and en.lower() != zh.lower() else zh
         else:
             base = f"{en}  ({zh})" if en and en.lower() != zh.lower() else (en or zh)
-        cls_txt = I18N.weapon_class(info["weapon_class"], self._lang)
-        sub_tags: List[str] = []
-        if info.get("is_companion"):
-            riven_cls = str(info.get("riven_class") or "rifle")
-            sub_tags.append(I18N.weapon_class(riven_cls, self._lang))
-            trig = str(info.get("trigger") or "")
-            if trig:
-                sub_tags.append(self._subtype_label(trig))
-        else:
-            for st in (info.get("subtypes") or ())[:2]:
-                sub_tags.append(self._subtype_label(st))
-        meta_txt = f"{cls_txt} · {' / '.join(sub_tags)}" if sub_tags else cls_txt
+        grp_k = str(info.get("menu_group") or info.get("weapon_class") or "primary")
+        sub_k = str(info.get("menu_subcat") or "")
+        cls_txt = self._menu_group_label(grp_k)
+        sub_txt = self._subtype_label(sub_k, grp_k) if (sub_k and sub_k != grp_k) else ""
+        meta_txt = f"{cls_txt} · {sub_txt}" if sub_txt else cls_txt
         fav = self._settings.favorite_weapon_stats.get(info["weapon_key"])
         if fav:
             n_pos = len(fav.get("positives") or [])
@@ -767,7 +827,7 @@ class FavoriteStatsDialog(QDialog):
         for info in self._weapons_matching_class(self._active_class_filter):
             w_key = info["weapon_key"]
             if self._active_subtype_filter != "all":
-                if self._active_subtype_filter not in (info.get("subtypes") or ()):
+                if info.get("menu_subcat") != self._active_subtype_filter:
                     continue
 
             if query:
