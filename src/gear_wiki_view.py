@@ -128,6 +128,14 @@ def _clear_layout(layout: Any) -> None:
             _clear_layout(item.layout())
 
 
+def _tokenize_search_query(query: str) -> List[str]:
+    """Split search query into lowercase tokens, treating half/full-width parens as separators."""
+    norm = str(query or "").strip().lower()
+    for ch in ("(", ")", "（", "）", "[", "]", "【", "】"):
+        norm = norm.replace(ch, " ")
+    return [tok for tok in norm.split() if tok]
+
+
 def filter_gear_for_wiki(
     records: Sequence[GearRecord],
     *,
@@ -137,7 +145,7 @@ def filter_gear_for_wiki(
     """Filter and rank `GearRecord` list by category chip and CN/EN fuzzy query."""
     sf = str(source_filter or "all").strip().lower()
     q = str(query or "").strip().lower()
-    tokens = [tok for tok in q.split() if tok]
+    tokens = _tokenize_search_query(q)
 
     scored: List[Tuple[int, str, GearRecord]] = []
     for rec in records:
@@ -342,11 +350,11 @@ class GearAccordionCard(QFrame):
         in_wl = self._find_in_wishlist() is not None
         self._btn_wishlist.setText("♥" if in_wl else "♡")
         self._btn_wishlist.setStyleSheet(
-            "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 0px; font-size: 16px; font-weight: bold; }"
-            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; }"
+            "QPushButton#ResourceWishlistBtn { background-color: rgba(251, 113, 133, 0.14); color: #FB7185; border: 1px solid rgba(251, 113, 133, 0.65); border-radius: 6px; padding: 0px; font-size: 16px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: rgba(251, 113, 133, 0.24); border-color: #FB7185; }"
             if in_wl
-            else "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #94A3B8; border: 1px solid rgba(148,163,184,0.45); border-radius: 5px; padding: 0px; font-size: 16px; }"
-            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; color: #FDA4AF; border-color: #FB7185; }"
+            else "QPushButton#ResourceWishlistBtn { background-color: transparent; color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.40); border-radius: 6px; padding: 0px; font-size: 16px; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: rgba(251, 113, 133, 0.12); color: #FB7185; border-color: rgba(251, 113, 133, 0.65); }"
         )
         self._btn_wishlist.setToolTip(
             _t(self._lang, "已加入愿望单（点击移除）", "In Wishlist (click to remove)")
@@ -444,7 +452,7 @@ class GearAccordionCard(QFrame):
             btn_market.clicked.connect(lambda: self.open_market_requested.emit(self.record.wm_slug))
             act_row.addWidget(btn_market)
 
-        if self.record.kind == "weapon":
+        if self.record.kind in ("weapon", "warframe", "companion"):
             btn_build = QPushButton(_t(self._lang, "配装", "Build"), self._detail_frame)
             btn_build.setObjectName("ResourceWikiBtn")
             btn_build.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -626,6 +634,34 @@ class GearWikiViewWidget(QWidget):
 
     def _on_debounced_search(self) -> None:
         self._apply_filter_and_render(reset_page=True)
+
+    def refresh_view(self, *, preserve_scroll: bool = False) -> None:
+        """Immediately apply current search/filter state without waiting for debounce."""
+        self._search_timer.stop()
+        self._apply_filter_and_render(reset_page=not preserve_scroll)
+
+    def apply_external_search(self, query: str, *, expand_slug: str = "") -> None:
+        """Reset category filters, set search box text silently, and immediately filter."""
+        self._search_timer.stop()
+        self._selected_filter = "all"
+        self._selected_weapon_subcat = ""
+        for k, btn in self._filter_buttons.items():
+            btn.setChecked(k == "all")
+        self._refresh_filter_button_texts()
+        self._inp_search.blockSignals(True)
+        self._inp_search.setText(str(query or "").strip())
+        self._inp_search.blockSignals(False)
+        self._apply_filter_and_render(reset_page=True)
+        target_slug = str(expand_slug or "").strip().lower()
+        if target_slug:
+            for card in self._rendered_cards:
+                if card.record.slug.lower() == target_slug or card.record.name_en.lower() == target_slug:
+                    card.set_expanded(True)
+                    break
+
+    def visible_gear_slugs(self) -> List[str]:
+        """Return currently rendered gear slugs in display order."""
+        return [card.record.slug for card in self._rendered_cards]
 
     def _on_clear_clicked(self) -> None:
         self._search_timer.stop()
@@ -947,16 +983,22 @@ class GearWikiViewWidget(QWidget):
 
     def _apply_theme(self) -> None:
         bg_hex = self._theme_colors.get("bg", "#141824")
-        border_hex = self._theme_colors.get("border", "#2D3954")
         accent_hex = self._theme_colors.get("accent", "#FFD54F")
         text_hex = self._theme_colors.get("text", "#F0F4FC")
 
-        card_bg = _blend_hex(bg_hex, "#FFFFFF", 0.05)
-        card_hover = _blend_hex(bg_hex, "#FFFFFF", 0.09)
-        detail_bg = _blend_hex(bg_hex, "#000000", 0.16)
-        method_bg = _blend_hex(bg_hex, "#FFFFFF", 0.035)
-        input_bg = _blend_hex(bg_hex, "#000000", 0.22)
-        muted_text = _blend_hex(text_hex, bg_hex, 0.36)
+        c_bg = QColor(bg_hex)
+        is_light = (0.299 * c_bg.red() + 0.587 * c_bg.green() + 0.114 * c_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        card_bg = _blend_hex(bg_hex, elev, 0.045 if is_light else 0.075)
+        card_hover = _blend_hex(bg_hex, elev, 0.075 if is_light else 0.115)
+        card_pressed = _blend_hex(bg_hex, elev, 0.025 if is_light else 0.03)
+        detail_bg = _blend_hex(bg_hex, "#000000", 0.04 if is_light else 0.14)
+        method_bg = _blend_hex(bg_hex, elev, 0.025 if is_light else 0.035)
+        input_bg = _blend_hex(bg_hex, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
+        card_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
+        subtle_border = "rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)"
+        hover_border = _rgba_str(accent_hex, 0.65)
+        muted_text = _rgba_str(text_hex, 0.58)
         sub_text = _blend_hex(text_hex, bg_hex, 0.18)
         accent_fg = _contrast_text_hex(accent_hex)
 
@@ -968,49 +1010,53 @@ class GearWikiViewWidget(QWidget):
             f"""
             QWidget#ResourceListContainer {{ background: transparent; }}
             QScrollArea#ResourceScrollArea {{ background: transparent; border: none; }}
-            QFrame#ResourceTopCard {{ background: {card_bg}; border: 1px solid {border_hex}; border-radius: 8px; }}
+            QFrame#ResourceTopCard {{ background: {card_bg}; border: 1px solid {card_border}; border-radius: 8px; }}
             QLineEdit#ResourceSearchInput {{
-                background: {input_bg}; color: {text_hex}; border: 1px solid {border_hex};
-                border-radius: 6px; padding: 5px 8px; font-size: {base_px}px;
+                background: {input_bg}; color: {text_hex}; border: 1px solid {card_border};
+                border-radius: 6px; padding: 6px 10px; font-size: {base_px}px;
             }}
-            QLineEdit#ResourceSearchInput:focus {{ border: 1px solid {accent_hex}; }}
+            QLineEdit#ResourceSearchInput:focus {{ border: 1px solid {hover_border}; }}
             QPushButton#ResourceClearBtn {{
-                background: {card_hover}; color: {text_hex}; border: 1px solid {border_hex};
-                border-radius: 6px; padding: 5px 10px; font-size: {sm_px}px;
+                background: {card_hover}; color: {text_hex}; border: 1px solid {card_border};
+                border-radius: 6px; padding: 5px 12px; font-size: {sm_px}px; font-weight: 600;
             }}
-            QPushButton#ResourceClearBtn:hover {{ border: 1px solid {accent_hex}; color: {accent_hex}; }}
+            QPushButton#ResourceClearBtn:hover {{ border: 1px solid {hover_border}; color: {accent_hex}; }}
+            QPushButton#ResourceClearBtn:pressed {{ background: {card_pressed}; border-color: {accent_hex}; }}
             QLabel#ResourceCountLabel {{ color: {muted_text}; font-size: {sm_px}px; min-width: 58px; }}
             QPushButton#ResourceCatChip {{
-                background: {input_bg}; color: {sub_text}; border: 1px solid {border_hex};
-                border-radius: 6px; padding: 4px 6px; font-size: {xs_px}px; font-weight: 500;
+                background: {input_bg}; color: {sub_text}; border: 1px solid {card_border};
+                border-radius: 10px; padding: 4px 8px; font-size: {xs_px}px; font-weight: 500;
             }}
-            QPushButton#ResourceCatChip:hover {{ border: 1px solid {accent_hex}; color: {text_hex}; }}
+            QPushButton#ResourceCatChip:hover {{ background: {card_hover}; border: 1px solid {hover_border}; color: {text_hex}; }}
+            QPushButton#ResourceCatChip:pressed {{ background: {card_pressed}; }}
             QPushButton#ResourceCatChip:checked {{
                 background: {accent_hex}; color: {accent_fg}; border: 1px solid {accent_hex}; font-weight: 700;
             }}
-            QFrame#ResourceCard {{ background: {card_bg}; border: 1px solid {border_hex}; border-radius: 7px; }}
-            QFrame#ResourceCardHeader {{ background: transparent; border-radius: 7px; }}
+            QFrame#ResourceCard {{ background: {card_bg}; border: 1px solid {card_border}; border-radius: 8px; }}
+            QFrame#ResourceCard:hover {{ border-color: {hover_border}; }}
+            QFrame#ResourceCardHeader {{ background: transparent; border-radius: 8px; }}
             QFrame#ResourceCardHeader:hover {{ background: {card_hover}; }}
             QLabel#ResourceArrow {{ color: {accent_hex}; font-size: {xs_px}px; font-weight: 700; }}
             QLabel#ResourceNameZh {{ color: {text_hex}; font-size: {base_px}px; font-weight: 700; }}
             QLabel#ResourceNameEn {{ color: {muted_text}; font-size: {sm_px}px; }}
-            QLabel#ResourceCatBadge {{ font-size: {xs_px}px; }}
+            QLabel#ResourceCatBadge {{ font-size: {xs_px}px; border-radius: 10px; }}
             QPushButton#ResourceWikiBtn {{
                 background: {_rgba_str(accent_hex, 0.14)}; color: {accent_hex};
-                border: 1px solid {_rgba_str(accent_hex, 0.42)}; border-radius: 5px;
-                padding: 2px 8px; font-size: {xs_px}px; font-weight: 600;
+                border: 1px solid {_rgba_str(accent_hex, 0.42)}; border-radius: 6px;
+                padding: 3px 10px; font-size: {xs_px}px; font-weight: 600;
             }}
             QPushButton#ResourceWikiBtn:hover {{ background: {accent_hex}; color: {accent_fg}; }}
+            QPushButton#ResourceWikiBtn:pressed {{ background: {_rgba_str(accent_hex, 0.78)}; }}
             QFrame#ResourceDetailBox {{
-                background: {detail_bg}; border-top: 1px solid {border_hex};
-                border-bottom-left-radius: 7px; border-bottom-right-radius: 7px;
+                background: {detail_bg}; border-top: 1px solid {subtle_border};
+                border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;
             }}
             QFrame#ResourceMethodCard {{
-                background: {method_bg}; border: 1px solid {_rgba_str(border_hex, 0.75)}; border-radius: 6px;
+                background: {method_bg}; border: 1px solid {subtle_border}; border-radius: 8px;
             }}
             QLabel#ResourceMethodTitle {{ color: {text_hex}; font-size: {sm_px}px; font-weight: 700; }}
-            QLabel#ResourceMethodLoc {{ color: {accent_hex}; font-size: {xs_px}px; font-weight: 500; }}
-            QLabel#ResourceMethodTips {{ color: {sub_text}; font-size: {xs_px}px; }}
+            QLabel#ResourceMethodLoc {{ color: {accent_hex}; font-size: {xs_px}px; font-weight: 500; font-family: "Consolas", "Cascadia Mono", "Courier New", "Segoe UI", monospace; }}
+            QLabel#ResourceMethodTips {{ color: {muted_text}; font-size: {xs_px}px; }}
             QLabel#ResourceEmptyLabel {{ color: {muted_text}; font-size: {base_px}px; padding: 24px; }}
             """
         )

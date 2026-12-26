@@ -17,11 +17,13 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QMouseEvent
 from PyQt6.QtWidgets import (
+    QApplication,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -181,6 +183,14 @@ def primary_mod_source_badge(rec: ModRecord, lang: str = "zh_CN") -> Tuple[str, 
     return (rec.mod_type or "Mod", "#94A3B8")
 
 
+def _tokenize_mod_query(query: str) -> List[str]:
+    """Split search query into lowercase tokens, treating half/full-width parens as separators."""
+    norm = str(query or "").strip().lower()
+    for ch in ("(", ")", "（", "）", "[", "]", "【", "】"):
+        norm = norm.replace(ch, " ")
+    return [tok for tok in norm.split() if tok]
+
+
 def filter_mods_for_wiki(
     records: Sequence[ModRecord],
     *,
@@ -191,7 +201,7 @@ def filter_mods_for_wiki(
     """Filter and rank `ModRecord` list by source chip and CN/EN fuzzy query."""
     sf = str(source_filter or "all").strip().lower()
     q = str(query or "").strip().lower()
-    tokens = [tok for tok in q.split() if tok]
+    tokens = _tokenize_mod_query(q)
 
     scored: List[Tuple[int, int, int, str, ModRecord]] = []
     for rec in records:
@@ -278,6 +288,7 @@ class ModAccordionCard(QFrame):
     open_market_requested = pyqtSignal(str)
     open_url_requested = pyqtSignal(str)
     expanded_changed = pyqtSignal(str, bool)
+    copy_text_requested = pyqtSignal(str)
 
     def __init__(
         self,
@@ -373,6 +384,8 @@ class ModAccordionCard(QFrame):
         self._btn_wishlist.clicked.connect(self._on_wishlist_clicked)
         h_lay.addWidget(self._btn_wishlist)
 
+        self._header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._header.customContextMenuRequested.connect(self._on_header_context_menu)
         outer.addWidget(self._header)
 
         # Detail panel (lazy-constructed on first expand)
@@ -396,6 +409,26 @@ class ModAccordionCard(QFrame):
 
     def toggle_expanded(self) -> None:
         self.set_expanded(not self._expanded)
+
+    def _on_header_context_menu(self, pos) -> None:
+        from src.settings_manager import build_themed_menu_qss
+
+        menu = QMenu(self._header)
+        fpx = scale_ui_font_px(12, getattr(self, "_font_px", DEFAULT_OVERLAY_FONT_PX))
+        menu.setStyleSheet(build_themed_menu_qss(self._theme_colors, fpx))
+        if self.record.name_zh:
+            act_zh = menu.addAction(_t(self._lang, f"📋 复制中文名：{self.record.name_zh}", f"📋 Copy ZH: {self.record.name_zh}"))
+            act_zh.triggered.connect(lambda _c=False, t=self.record.name_zh: self.copy_text_requested.emit(t))
+        if self.record.name_en:
+            act_en = menu.addAction(_t(self._lang, f"📋 复制英文名：{self.record.name_en}", f"📋 Copy EN: {self.record.name_en}"))
+            act_en.triggered.connect(lambda _c=False, t=self.record.name_en: self.copy_text_requested.emit(t))
+        slug = str(getattr(self.record, "wm_slug", "") or "").strip()
+        if slug:
+            menu.addSeparator()
+            act_mk = menu.addAction(_t(self._lang, "💰 在市场查价", "💰 Check Market Price"))
+            act_mk.triggered.connect(lambda _c=False, s=slug: self.open_market_requested.emit(s))
+        menu.exec(self._header.mapToGlobal(pos))
+        menu.deleteLater()
 
     def set_expanded(self, expanded: bool) -> None:
         target = bool(expanded)
@@ -453,11 +486,11 @@ class ModAccordionCard(QFrame):
         in_wl = self._find_in_wishlist() is not None
         self._btn_wishlist.setText("♥" if in_wl else "♡")
         self._btn_wishlist.setStyleSheet(
-            "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 0px; font-size: 16px; font-weight: bold; }"
-            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; }"
+            "QPushButton#ResourceWishlistBtn { background-color: rgba(251, 113, 133, 0.14); color: #FB7185; border: 1px solid rgba(251, 113, 133, 0.65); border-radius: 6px; padding: 0px; font-size: 16px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: rgba(251, 113, 133, 0.24); border-color: #FB7185; }"
             if in_wl
-            else "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #94A3B8; border: 1px solid rgba(148,163,184,0.45); border-radius: 5px; padding: 0px; font-size: 16px; }"
-            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; color: #FDA4AF; border-color: #FB7185; }"
+            else "QPushButton#ResourceWishlistBtn { background-color: transparent; color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.40); border-radius: 6px; padding: 0px; font-size: 16px; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: rgba(251, 113, 133, 0.12); color: #FB7185; border-color: rgba(251, 113, 133, 0.65); }"
         )
         self._btn_wishlist.setToolTip(
             _t(self._lang, "已加入愿望单（点击移除）", "In Wishlist (click to remove)")
@@ -710,8 +743,8 @@ class ModWikiViewWidget(QWidget):
         self._top_frame.setObjectName("ResourceTopCard")
         self._top_frame.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         top_lay = QVBoxLayout(self._top_frame)
-        top_lay.setContentsMargins(10, 8, 10, 8)
-        top_lay.setSpacing(7)
+        top_lay.setContentsMargins(12, 10, 12, 10)
+        top_lay.setSpacing(8)
 
         search_row = QHBoxLayout()
         search_row.setSpacing(6)
@@ -771,7 +804,7 @@ class ModWikiViewWidget(QWidget):
         self._list_container.setObjectName("ResourceListContainer")
         self._list_lay = QVBoxLayout(self._list_container)
         self._list_lay.setContentsMargins(0, 0, 4, 8)
-        self._list_lay.setSpacing(6)
+        self._list_lay.setSpacing(8)
         self._list_lay.addStretch(1)
         self._scroll.setWidget(self._list_container)
         root.addWidget(self._scroll, stretch=1)
@@ -868,6 +901,32 @@ class ModWikiViewWidget(QWidget):
             btn.setChecked(k == self._source_filter)
         self._apply_filter(reset_limit=True, preserve_scroll=False)
 
+    def refresh_view(self, *, preserve_scroll: bool = False) -> None:
+        """Immediately apply current search/filter state without waiting for debounce."""
+        self._search_timer.stop()
+        self._apply_filter(reset_limit=not preserve_scroll, preserve_scroll=preserve_scroll)
+
+    def apply_external_search(self, query: str, *, expand_slug: str = "") -> None:
+        """Reset source filter, set search box text silently, and immediately filter."""
+        self._search_timer.stop()
+        self._source_filter = "all"
+        for k, btn in self._filter_buttons.items():
+            btn.setChecked(k == "all")
+        self._inp_search.blockSignals(True)
+        self._inp_search.setText(str(query or "").strip())
+        self._inp_search.blockSignals(False)
+        self._apply_filter(reset_limit=True, preserve_scroll=False)
+        target_slug = str(expand_slug or "").strip().lower()
+        if target_slug:
+            card = self._cards_by_slug.get(target_slug)
+            if card is None:
+                for c in self._cards_by_slug.values():
+                    if c.record.slug.lower() == target_slug or c.record.name_en.lower() == target_slug:
+                        card = c
+                        break
+            if card is not None:
+                card.set_expanded(True)
+
     def _on_card_expanded(self, slug: str, expanded: bool) -> None:
         if expanded:
             self._expanded_slugs.add(slug)
@@ -885,6 +944,24 @@ class ModWikiViewWidget(QWidget):
     def _on_load_more(self) -> None:
         self._render_limit += MOD_PAGE_SIZE
         self._apply_filter(reset_limit=False, preserve_scroll=True)
+
+    def _copy_with_feedback(self, text: str) -> None:
+        val = str(text or "").strip()
+        if not val:
+            return
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(val)
+        self._lbl_count.setText(_t(self._lang, f"✓ 已复制：{val}", f"✓ Copied: {val}"))
+        if not hasattr(self, "_copy_count_timer"):
+            self._copy_count_timer = QTimer(self)
+            self._copy_count_timer.setSingleShot(True)
+            self._copy_count_timer.timeout.connect(self._restore_count_text)
+        self._copy_count_timer.start(1600)
+
+    def _restore_count_text(self) -> None:
+        if hasattr(self, "_last_count_text"):
+            self._lbl_count.setText(self._last_count_text)
 
     def _apply_filter(self, *, reset_limit: bool = False, preserve_scroll: bool = True) -> None:
         saved_scroll = self._scroll.verticalScrollBar().value() if preserve_scroll else 0
@@ -914,6 +991,7 @@ class ModWikiViewWidget(QWidget):
                 if len(page_items) < shown_total
                 else (f"{shown_total}/{total}" if shown_total != total else f"{total} mods")
             )
+        self._last_count_text = self._lbl_count.text()
 
         self._cards_by_slug = {}
         self._list_container.setUpdatesEnabled(False)
@@ -939,6 +1017,16 @@ class ModWikiViewWidget(QWidget):
                 empty.setWordWrap(True)
                 empty.setMinimumHeight(140)
                 self._list_lay.addWidget(empty)
+                if total > 0:
+                    btn_clr = QPushButton(
+                        _t(self._lang, "✕ 清空筛选", "✕ Clear Filters"),
+                        self._list_container,
+                    )
+                    btn_clr.setObjectName("ResourceClearBtn")
+                    btn_clr.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_clr.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_clr.clicked.connect(self._on_clear_clicked)
+                    self._list_lay.addWidget(btn_clr, 0, Qt.AlignmentFlag.AlignHCenter)
                 self._list_lay.addStretch(1)
                 return
 
@@ -954,6 +1042,7 @@ class ModWikiViewWidget(QWidget):
                     parent=self._list_container,
                 )
                 card.open_market_requested.connect(self.open_market_item_requested.emit)
+                card.copy_text_requested.connect(self._copy_with_feedback)
                 card.open_url_requested.connect(self.open_url_requested.emit)
                 card.expanded_changed.connect(self._on_card_expanded)
                 self._list_lay.addWidget(card)

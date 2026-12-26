@@ -109,6 +109,8 @@ from src.weekly_vendors import (
     ValenceShopRotation,
     WeeklyVendorClaimStore,
     WorldstateTaskCompletionStore,
+    get_task_completions_path,
+    get_weekly_claims_path,
     build_weekly_vendor_items,
     compute_next_weekly_reset_utc,
     current_weekly_reset_key,
@@ -629,10 +631,12 @@ class WorldstateAlertDialog(QDialog):
         btn_row.addStretch(1)
         btn_cancel = QPushButton(_t(lang, "取消", "Cancel"))
         btn_cancel.setObjectName("SecondaryBtn")
+        btn_cancel.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_cancel.clicked.connect(self.reject)
         btn_row.addWidget(btn_cancel)
         btn_save = QPushButton(_t(lang, "保存设置", "Save"))
         btn_save.setObjectName("AccentBtn")
+        btn_save.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_save.clicked.connect(self.accept)
         btn_row.addWidget(btn_save)
         lay.addLayout(btn_row)
@@ -897,8 +901,8 @@ class WorldstateTabWidget(QWidget):
             from src.data_updater import get_data_dir
 
             alert_state_path = get_data_dir() / "worldstate_notified_alerts.json"
-            weekly_claims_path = get_data_dir() / "weekly_vendor_claims.json"
-            task_completions_path = get_data_dir() / DEFAULT_TASK_COMPLETIONS_FILENAME
+            weekly_claims_path = get_weekly_claims_path()
+            task_completions_path = get_task_completions_path()
         self._alert_evaluator = WorldstateAlertEvaluator(state_path=alert_state_path)
         self._weekly_claims = WeeklyVendorClaimStore(path=weekly_claims_path)
         self._task_completions = WorldstateTaskCompletionStore(path=task_completions_path)
@@ -1651,6 +1655,20 @@ class WorldstateTabWidget(QWidget):
         self._sync_nav_button_icons()
         self._render_current_view(preserve_scroll=False)
         self._scroll_area.verticalScrollBar().setValue(0)
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.last_subview_keys["worldstate"] = subview_key
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(subview_pair=("worldstate", subview_key))
+            except Exception:
+                pass
+
+    def apply_saved_habits(self, settings: Any) -> None:
+        self._habits_settings = settings
+        saved = (getattr(settings, "last_subview_keys", None) or {}).get("worldstate", "")
+        if saved in SUBVIEW_ORDER and saved != self._active_subview:
+            self.set_subview(saved)
 
     def refresh_now(self, force: bool = False, *, force_probe: bool = False) -> None:
         """Trigger an asynchronous WorldState fetch with built-in multi-source failover & anti-spam cooldown."""
@@ -1706,6 +1724,7 @@ class WorldstateTabWidget(QWidget):
 
         self._btn_refresh = QPushButton("")
         self._btn_refresh.setObjectName("SecondaryBtn")
+        self._btn_refresh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False, force_probe=True))
         tb_row1.addWidget(self._btn_refresh)
@@ -1715,12 +1734,14 @@ class WorldstateTabWidget(QWidget):
         tb_row2.setSpacing(8)
         self._btn_toggle_all = QPushButton("")
         self._btn_toggle_all.setObjectName("SecondaryBtn")
+        self._btn_toggle_all.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_toggle_all.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_toggle_all.clicked.connect(self.toggle_all_sections)
         tb_row2.addWidget(self._btn_toggle_all)
 
         self._btn_alerts_cfg = QPushButton("")
         self._btn_alerts_cfg.setObjectName("SecondaryBtn")
+        self._btn_alerts_cfg.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_alerts_cfg.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_alerts_cfg.clicked.connect(self._on_open_alerts_dialog)
         tb_row2.addWidget(self._btn_alerts_cfg)
@@ -1728,6 +1749,7 @@ class WorldstateTabWidget(QWidget):
         self._btn_mirror_cfg = QPushButton("")
         self._btn_mirror_cfg.setObjectName("SecondaryBtn")
         self._btn_mirror_cfg.setCheckable(True)
+        self._btn_mirror_cfg.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_mirror_cfg.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_mirror_cfg.toggled.connect(self._on_toggle_mirror_bar)
         tb_row2.addWidget(self._btn_mirror_cfg)
@@ -1748,11 +1770,13 @@ class WorldstateTabWidget(QWidget):
         m_lay.addWidget(self._inp_mirror, stretch=1)
         self._btn_mirror_save = QPushButton("")
         self._btn_mirror_save.setObjectName("AccentBtn")
+        self._btn_mirror_save.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_mirror_save.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_mirror_save.clicked.connect(self._on_save_mirror_clicked)
         m_lay.addWidget(self._btn_mirror_save)
         self._btn_mirror_clear = QPushButton("")
         self._btn_mirror_clear.setObjectName("SecondaryBtn")
+        self._btn_mirror_clear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_mirror_clear.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_mirror_clear.clicked.connect(self._on_clear_mirror_clicked)
         m_lay.addWidget(self._btn_mirror_clear)
@@ -1827,19 +1851,22 @@ class WorldstateTabWidget(QWidget):
         accent = c.get("accent", "#FFD166")
         text = c.get("text", "#F3ECFF")
 
-        surface = self._blend_hex(bg, "#FFFFFF", 0.055)
-        surface_alt = self._blend_hex(bg, border, 0.11)
-        surface_pressed = self._blend_hex(bg, "#000000", 0.16)
-        surface_inner = self._blend_hex(bg, text, 0.045)
-        border_soft = self._blend_hex(bg, border, 0.42)
-        border_dim = self._blend_hex(bg, border, 0.24)
+        qc_bg = QColor(bg)
+        is_light = (0.299 * qc_bg.red() + 0.587 * qc_bg.green() + 0.114 * qc_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        surface = self._blend_hex(bg, elev, 0.045 if is_light else 0.075)
+        surface_alt = self._blend_hex(bg, elev, 0.075 if is_light else 0.115)
+        surface_pressed = self._blend_hex(bg, elev, 0.025 if is_light else 0.03)
+        surface_inner = self._blend_hex(bg, elev, 0.035 if is_light else 0.048)
+        border_soft = self._rgba_str(accent, 0.65)
+        border_dim = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
         # 3-tier text hierarchy derived from theme text color
         text_tier2 = self._blend_hex(text, bg, 0.14)
-        muted = self._rgba_str(text, 0.60)
-        disabled_fg = self._rgba_str(text, 0.40)
-        disabled_bg = self._blend_hex(bg, "#FFFFFF", 0.04)
+        muted = self._rgba_str(text, 0.58)
+        disabled_fg = self._rgba_str(text, 0.38)
+        disabled_bg = self._blend_hex(bg, elev, 0.02)
         checked_fg = self._contrast_fg(accent)
-        highlight_bg = self._blend_hex(bg, accent, 0.14)
+        highlight_bg = self._blend_hex(bg, accent, 0.12)
         f10 = self._fpx(10)
         f11 = self._fpx(11)
         f12 = self._fpx(12)
@@ -1901,8 +1928,8 @@ class WorldstateTabWidget(QWidget):
                 background-color: {surface};
                 color: {text_tier2};
                 border: 1px solid {border_dim};
-                border-radius: 6px;
-                padding: 3px 8px;
+                border-radius: 10px;
+                padding: 3px 9px;
                 font-size: {f11}px;
                 font-weight: 600;
                 outline: none;
@@ -1910,15 +1937,16 @@ class WorldstateTabWidget(QWidget):
             QPushButton#WsFilterPill:hover {{
                 background-color: {surface_alt};
                 color: {text};
-                border-color: {accent};
+                border-color: {border_soft};
             }}
             QPushButton#WsFilterPill:pressed {{
                 background-color: {surface_pressed};
             }}
             QPushButton#WsFilterPill:checked {{
-                background-color: {border};
-                color: {self._contrast_fg(border)};
-                border: 1px solid {accent};
+                background-color: {self._rgba_str(accent, 0.18)};
+                color: {accent};
+                border: 1px solid {border_soft};
+                font-weight: bold;
             }}
             QPushButton#WsFilterPill:disabled {{
                 background-color: {disabled_bg};
@@ -2102,6 +2130,7 @@ class WorldstateTabWidget(QWidget):
                 color: {accent};
                 font-size: {f12}px;
                 font-weight: bold;
+                font-family: "Consolas", "Cascadia Mono", "Courier New", "Segoe UI", monospace;
                 background: transparent;
                 border: none;
             }}
@@ -3471,6 +3500,7 @@ class WorldstateTabWidget(QWidget):
                 jump_row.addStretch(1)
                 btn_go_inv = QPushButton(_t(lang, "前往入侵与警报 →", "Open Invasions & Alerts →"))
                 btn_go_inv.setObjectName("SecondaryBtn")
+                btn_go_inv.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_go_inv.clicked.connect(lambda: self.set_subview("invasions"))
                 jump_row.addWidget(btn_go_inv)
                 pin_lay.addLayout(jump_row)
@@ -3512,6 +3542,7 @@ class WorldstateTabWidget(QWidget):
                 row.addWidget(ttl, stretch=1)
                 btn_baro = QPushButton(_t(lang, "查看详情 →", "Details →"))
                 btn_baro.setObjectName("SecondaryBtn")
+                btn_baro.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_baro.clicked.connect(lambda: self.set_subview("baro_news"))
                 row.addWidget(btn_baro)
                 lay.addLayout(row)
@@ -3707,6 +3738,7 @@ class WorldstateTabWidget(QWidget):
                 for target_view, text_lbl in jump_items:
                     jb = QPushButton(text_lbl)
                     jb.setObjectName("WsJumpRow")
+                    jb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                     if target_view == "fissures" and has_fissure_icon:
                         px = max(16, self._fpx(16))
                         jb.setIcon(icon_mgr.get_tinted_qicon("void_fissure", size=px, color_hex=fissure_col))
@@ -3816,9 +3848,8 @@ class WorldstateTabWidget(QWidget):
                 mode_row.addWidget(b)
 
             mode_row.addStretch(1)
-            btn_reset = QPushButton("↺")
+            btn_reset = QPushButton(_t(lang, "↺ 重置", "↺ Reset"))
             btn_reset.setObjectName("SecondaryBtn")
-            btn_reset.setFixedWidth(30)
             btn_reset.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_reset.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_reset.setToolTip(_t(lang, "重置全部裂缝筛选条件", "Reset all fissure filters"))
@@ -3837,6 +3868,7 @@ class WorldstateTabWidget(QWidget):
                 _t(lang, "🔍 搜索节点 / 星系 / 任务 / 派系（如 捕获、虚空）…", "🔍 Search node, planet, mission...")
             )
             inp_search.textEdited.connect(self._on_fissure_search_edited)
+            self._inp_fissure_search = inp_search
             search_tier_row.addWidget(inp_search, stretch=1)
 
             cmb_tier = QComboBox()
@@ -3885,6 +3917,7 @@ class WorldstateTabWidget(QWidget):
                 )
             )
             m_btn.setObjectName("WsMiniLink")
+            m_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             m_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             m_btn.clicked.connect(lambda: self.toggle_section("fissure_missions"))
             m_hdr.addWidget(m_btn)
@@ -3892,6 +3925,7 @@ class WorldstateTabWidget(QWidget):
             if self._fissure_missions:
                 btn_clr_m = QPushButton(_t(lang, "清空任务", "Clear missions"))
                 btn_clr_m.setObjectName("WsMiniLink")
+                btn_clr_m.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_clr_m.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_clr_m.clicked.connect(self._clear_fissure_missions)
                 m_hdr.addWidget(btn_clr_m)
@@ -4036,6 +4070,13 @@ class WorldstateTabWidget(QWidget):
             empty.setWordWrap(True)
             empty.setObjectName("WsCardMeta")
             l.addWidget(empty)
+            if not hidden_fissures:
+                btn_rst = QPushButton(_t(lang, "↺ 清空筛选", "↺ Clear Filters"))
+                btn_rst.setObjectName("SecondaryBtn")
+                btn_rst.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_rst.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_rst.clicked.connect(self._reset_fissure_filters)
+                l.addWidget(btn_rst, 0, Qt.AlignmentFlag.AlignLeft)
             self._fissure_list_lay.addWidget(c)
             return
 
@@ -4224,6 +4265,29 @@ class WorldstateTabWidget(QWidget):
         self._emit_preferences()
         self._render_current_view()
 
+    def get_active_search_input(self) -> Optional[QLineEdit]:
+        """Return the visible search QLineEdit for the active Worldstate sub-view (Fissures or Baro)."""
+        for attr in ("_inp_fissure_search", "_inp_baro_search"):
+            w = getattr(self, attr, None)
+            if isinstance(w, QLineEdit):
+                try:
+                    if w.isVisible():
+                        return w
+                except RuntimeError:
+                    pass
+        return None
+
+    def clear_active_search(self) -> bool:
+        inp = self.get_active_search_input()
+        if inp is None or not inp.text().strip():
+            return False
+        inp.clear()
+        if inp is getattr(self, "_inp_fissure_search", None):
+            self._on_fissure_search_edited("")
+        elif inp is getattr(self, "_inp_baro_search", None):
+            self._on_baro_search_edited("")
+        return True
+
     def _reset_fissure_filters(self) -> None:
         self._fissure_mode = "all"
         self._fissure_tier = "all"
@@ -4327,9 +4391,11 @@ class WorldstateTabWidget(QWidget):
         act_row.setSpacing(6)
         btn_all = QPushButton(_t(lang, "✓ 全选", "✓ Select All"), panel)
         btn_all.setObjectName("WsIncursionMenuBtn")
+        btn_all.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_all.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_clear = QPushButton(_t(lang, "✕ 清空", "✕ Clear"), panel)
         btn_clear.setObjectName("WsIncursionMenuBtn")
+        btn_clear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
         act_row.addWidget(btn_all)
         act_row.addWidget(btn_clear)
@@ -4481,6 +4547,7 @@ class WorldstateTabWidget(QWidget):
                 )
             btn_filter = QPushButton(_t(lang, "筛选任务类型", "Filter Types"))
             btn_filter.setObjectName("WsTinyBtn")
+            btn_filter.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_filter.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_filter.clicked.connect(lambda _=False, b=btn_filter: self._open_sp_incursion_filter_menu(b))
             hdr.addWidget(btn_filter)
@@ -5388,7 +5455,7 @@ class WorldstateTabWidget(QWidget):
                 btn_up.setProperty("section_move_dir", -1)
                 btn_up.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_up.setCursor(Qt.CursorShape.PointingHandCursor)
-                btn_up.setFixedHeight(22)
+                btn_up.setMinimumHeight(max(22, self._fpx(12) + 10))
                 btn_up.setToolTip(_t(lang, "上移该区块", "Move section up"))
                 btn_up.setEnabled(_idx > 0)
                 btn_up.clicked.connect(lambda _c=False, sk=_sk, cur=_order: self.move_invasions_section(sk, -1, cur))
@@ -5400,7 +5467,7 @@ class WorldstateTabWidget(QWidget):
                 btn_dn.setProperty("section_move_dir", 1)
                 btn_dn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_dn.setCursor(Qt.CursorShape.PointingHandCursor)
-                btn_dn.setFixedHeight(22)
+                btn_dn.setMinimumHeight(max(22, self._fpx(12) + 10))
                 btn_dn.setToolTip(_t(lang, "下移该区块", "Move section down"))
                 btn_dn.setEnabled(_idx < total_secs - 1)
                 btn_dn.clicked.connect(lambda _c=False, sk=_sk, cur=_order: self.move_invasions_section(sk, 1, cur))
@@ -5544,7 +5611,7 @@ class WorldstateTabWidget(QWidget):
                     btn_hub_up.setProperty("bounty_move_dir", -1)
                     btn_hub_up.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                     btn_hub_up.setCursor(Qt.CursorShape.PointingHandCursor)
-                    btn_hub_up.setFixedHeight(22)
+                    btn_hub_up.setMinimumHeight(max(22, self._fpx(12) + 10))
                     btn_hub_up.setToolTip(_t(lang, "上移该赏金集团", "Move bounty hub up"))
                     btn_hub_up.setEnabled(syn_idx > 0)
                     btn_hub_up.clicked.connect(
@@ -5558,7 +5625,7 @@ class WorldstateTabWidget(QWidget):
                     btn_hub_dn.setProperty("bounty_move_dir", 1)
                     btn_hub_dn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                     btn_hub_dn.setCursor(Qt.CursorShape.PointingHandCursor)
-                    btn_hub_dn.setFixedHeight(22)
+                    btn_hub_dn.setMinimumHeight(max(22, self._fpx(12) + 10))
                     btn_hub_dn.setToolTip(_t(lang, "下移该赏金集团", "Move bounty hub down"))
                     btn_hub_dn.setEnabled(syn_idx < total_syns - 1)
                     btn_hub_dn.clicked.connect(
@@ -5665,7 +5732,7 @@ class WorldstateTabWidget(QWidget):
                 btn_up.setProperty("nw_section_move_dir", -1)
                 btn_up.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_up.setCursor(Qt.CursorShape.PointingHandCursor)
-                btn_up.setFixedHeight(22)
+                btn_up.setMinimumHeight(max(22, self._fpx(12) + 10))
                 btn_up.setToolTip(_t(lang, "上移该区块", "Move section up"))
                 btn_up.setEnabled(_idx > 0)
                 btn_up.clicked.connect(lambda _c=False, sk=_sk: self.move_nightwave_section(sk, -1))
@@ -5677,7 +5744,7 @@ class WorldstateTabWidget(QWidget):
                 btn_dn.setProperty("nw_section_move_dir", 1)
                 btn_dn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_dn.setCursor(Qt.CursorShape.PointingHandCursor)
-                btn_dn.setFixedHeight(22)
+                btn_dn.setMinimumHeight(max(22, self._fpx(12) + 10))
                 btn_dn.setToolTip(_t(lang, "下移该区块", "Move section down"))
                 btn_dn.setEnabled(_idx < total_nw_secs - 1)
                 btn_dn.clicked.connect(lambda _c=False, sk=_sk: self.move_nightwave_section(sk, 1))
@@ -5716,10 +5783,12 @@ class WorldstateTabWidget(QWidget):
 
             if vt.is_active and vt.inventory:
                 inp_baro = QLineEdit(self._baro_search)
+                inp_baro.setClearButtonEnabled(True)
                 inp_baro.setPlaceholderText(
                     _t(lang, "🔍 搜索奸商商品（支持中英文，如 持久力 / Primed / 棱晶）…", "🔍 Filter Baro inventory...")
                 )
                 inp_baro.textEdited.connect(self._on_baro_search_edited)
+                self._inp_baro_search = inp_baro
                 lay.addWidget(inp_baro)
 
                 ctrl_lay = QHBoxLayout()
@@ -6227,6 +6296,7 @@ class WorldstateTabWidget(QWidget):
 
             wl_btn = QPushButton("♥" if wl_item is not None else "♡", box)
             wl_btn.setFixedSize(22, 22)
+            wl_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             wl_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             wl_btn.setStyleSheet(
                 "QPushButton { background: transparent; border: none; color: #FB7185; font-size: 13px; font-weight: bold; }"
@@ -6422,6 +6492,13 @@ class WorldstateTabWidget(QWidget):
             empty = QLabel(_t(lang, "未找到匹配的奸商商品。", "No matching Baro items found."))
             empty.setObjectName("WsCardMeta")
             self._baro_items_lay.addWidget(empty)
+            if self._baro_search:
+                btn_clr = QPushButton(_t(lang, "✕ 清空筛选", "✕ Clear Filters"))
+                btn_clr.setObjectName("SecondaryBtn")
+                btn_clr.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_clr.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_clr.clicked.connect(self._clear_baro_search)
+                self._baro_items_lay.addWidget(btn_clr, 0, Qt.AlignmentFlag.AlignLeft)
             return
 
         cat_icons = {
@@ -6623,6 +6700,7 @@ class WorldstateTabWidget(QWidget):
             # Far right: wishlist heart + fixed-width compact "Mark as owned" checkbox button
             wl_btn = QPushButton("♥" if wl_match is not None else "♡")
             wl_btn.setFixedSize(20, 18)
+            wl_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             wl_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             wl_btn.setStyleSheet(
                 "QPushButton { background: transparent; border: none; color: #FB7185; font-size: 13px; font-weight: bold; padding: 0px; }"
@@ -6663,6 +6741,7 @@ class WorldstateTabWidget(QWidget):
 
             own_btn = QPushButton("✓" if is_owned else "")
             own_btn.setObjectName("WsBaroOwnedBtn")
+            own_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             own_btn.setProperty("baro_item_id", r["item_id"])
             own_btn.setProperty("baro_item_en", r["raw_en"])
             own_btn.setCheckable(True)
@@ -6732,6 +6811,7 @@ class WorldstateTabWidget(QWidget):
 
             hdr_btn = QPushButton(hdr_text)
             hdr_btn.setObjectName("WsBaroGroupToggleBtn")
+            hdr_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             hdr_btn.setProperty("baro_group_key", cat_key)
             hdr_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             hdr_btn.setStyleSheet(
@@ -6769,6 +6849,7 @@ class WorldstateTabWidget(QWidget):
                     )
                     exp_btn = QPushButton(toggle_lbl)
                     exp_btn.setObjectName("WsBaroExpandHiddenBtn")
+                    exp_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                     exp_btn.setProperty("baro_expand_group", cat_key)
                     exp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
                     exp_btn.setStyleSheet(expand_btn_style)
@@ -6805,3 +6886,8 @@ class WorldstateTabWidget(QWidget):
                 self._populate_baro_inventory(self._snapshot.void_trader.inventory)
             except RuntimeError:
                 self._baro_items_lay = None
+
+    def _clear_baro_search(self) -> None:
+        self._baro_search = ""
+        self._on_baro_search_edited("")
+        self._render_current_view(preserve_scroll=True)

@@ -1069,6 +1069,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         lang=initial_ui_lang,
     )
     build_optimizer_dialog = BuildOptimizerDialog(settings=settings, lang=initial_ui_lang)
+    player_build_dialogs: dict[str, object] = {"warframe": None, "companion": None}
     whisper_popup = WhisperPopupManager(
         lang=initial_ui_lang,
         font_size_px=settings.overlay_font_size,
@@ -1175,6 +1176,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         favorite_stats_dialog.set_theme_colors(settings.theme_colors)
         if build_optimizer_dialog is not None:
             build_optimizer_dialog.set_theme_colors(settings.theme_colors)
+        for _pbd in player_build_dialogs.values():
+            if _pbd is not None:
+                _pbd.apply_theme(settings.theme_colors)
         if not window.isVisible() and control_panel.isVisible():
             window.show_preview_card()
 
@@ -1196,6 +1200,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         favorite_stats_dialog.set_font_size(fpx)
         if build_optimizer_dialog is not None:
             build_optimizer_dialog.set_font_size(fpx)
+        for _pbd in player_build_dialogs.values():
+            if _pbd is not None:
+                _pbd.apply_theme(settings.theme_colors, font_px=fpx)
         if show_overlay_preview and not window.isVisible() and control_panel.isVisible():
             window.show_preview_card()
 
@@ -1828,6 +1835,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         favorite_stats_dialog.set_language(ui_lang)
         if build_optimizer_dialog is not None:
             build_optimizer_dialog.set_language(ui_lang)
+        for _pbd in player_build_dialogs.values():
+            if _pbd is not None:
+                _pbd.retranslate_ui(ui_lang)
         _sync_tray_and_panel()
         _debug_log(f"UI language mode changed -> mode={new_mode}, active_lang={ui_lang}")
         if ui_lang in ("zh_CN", "en_US"):
@@ -2291,8 +2301,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 else "Could not launch default browser; the link was copied to your clipboard."
             )
             control_panel.set_wm_error(msg)
-            if state["tray"] is not None:
-                state["tray"].show_message(I18N.t("app_title", ui_lang), msg)
+            whisper_popup.show_notification(
+                I18N.t("app_title", ui_lang),
+                msg,
+                category="warning",
+                duration_ms=6500,
+            )
+            _sync_esc_timer()
         return ok
 
     def handle_open_wm_browser(manual_weapon: str = "") -> None:
@@ -2428,14 +2443,26 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                     attrs=res.get("attribute_count", 0),
                 )
                 control_panel.set_db_updating(False, msg, is_error=False)
-                if source == "SystemTray" and state["tray"] is not None:
-                    state["tray"].show_message(I18N.t("app_title", cur_lang), msg)
+                if source == "SystemTray":
+                    whisper_popup.show_notification(
+                        I18N.t("app_title", cur_lang),
+                        msg,
+                        category="info",
+                        duration_ms=6000,
+                    )
+                    _sync_esc_timer()
             else:
                 err_txt = str(res.get("error") or status or "unknown")
                 msg = I18N.t("panel.db_done_fallback", cur_lang, err=err_txt)
                 control_panel.set_db_updating(False, msg, is_error=True)
-                if source == "SystemTray" and state["tray"] is not None:
-                    state["tray"].show_message(I18N.t("app_title", cur_lang), msg)
+                if source == "SystemTray":
+                    whisper_popup.show_notification(
+                        I18N.t("app_title", cur_lang),
+                        msg,
+                        category="warning",
+                        duration_ms=7000,
+                    )
+                    _sync_esc_timer()
 
             if state["tray"] is not None:
                 state["tray"].set_db_updating(False)
@@ -2828,16 +2855,89 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _schedule_settings_save()
         _debug_log(f"Favorite Arbitration nodes queued: {len(settings.arbitration_favorite_nodes)}")
 
+    def _open_panel_to_tab(tab_key: str) -> None:
+        open_control_panel()
+        control_panel.select_main_tab(tab_key)
+
     def handle_arbitration_fav_alert_triggered(title: str, detail: str, badge_text: str) -> None:
         if not settings.arbitration_fav_popup_enabled:
             return
-        whisper_popup.show_arbitration_alert(title, detail, badge_text=badge_text)
+        ui_lang = state["active_lang"]
+        view_lbl = "查看详情" if ui_lang in ("zh_CN", "zh_TW") else "View Details"
+        whisper_popup.show_arbitration_alert(
+            title,
+            detail,
+            badge_text=badge_text,
+            duration_ms=9000,
+            actions=[(view_lbl, lambda: _open_panel_to_tab("arbitration"))],
+        )
+        try:
+            from src.webhook_notifier import get_webhook_notifier
+
+            get_webhook_notifier().send_if_enabled(
+                settings,
+                title,
+                detail,
+                category="arbitration",
+                dedup_key=f"arbitration:{title}:{detail}",
+            )
+        except Exception:
+            pass
+        _sync_esc_timer()
         _debug_log(f"Favorite Arbitration popup alert shown: {title} | {detail}")
 
     def handle_market_target_alert_triggered(title: str, detail: str, badge_text: str) -> None:
-        whisper_popup.show_arbitration_alert(title, detail, badge_text=badge_text)
+        ui_lang = state["active_lang"]
+        view_lbl = "查看详情" if ui_lang in ("zh_CN", "zh_TW") else "View Details"
+        whisper_popup.show_notification(
+            title,
+            detail,
+            category="market_alert",
+            badge_text=badge_text,
+            duration_ms=9000,
+            actions=[(view_lbl, lambda: _open_panel_to_tab("market_price"))],
+        )
+        try:
+            from src.webhook_notifier import get_webhook_notifier
+
+            get_webhook_notifier().send_if_enabled(
+                settings,
+                title,
+                detail,
+                category="market_alert",
+                dedup_key=f"market_alert:{title}:{detail}",
+            )
+        except Exception:
+            pass
         AUDIO_CUE.play_rare_drop_cue()
+        _sync_esc_timer()
         _debug_log(f"Market watchlist target price alert shown: {title} | {detail}")
+
+    def handle_webhook_settings_changed(vals: dict) -> None:
+        from src.webhook_notifier import mask_webhook_url, normalize_webhook_provider
+
+        settings.webhook_enabled = bool(vals.get("webhook_enabled", settings.webhook_enabled))
+        settings.webhook_provider = normalize_webhook_provider(
+            vals.get("webhook_provider", settings.webhook_provider)
+        )
+        settings.webhook_url = str(vals.get("webhook_url", settings.webhook_url) or "").strip()
+        settings.webhook_notify_worldstate = bool(
+            vals.get("webhook_notify_worldstate", settings.webhook_notify_worldstate)
+        )
+        settings.webhook_notify_arbitration = bool(
+            vals.get("webhook_notify_arbitration", settings.webhook_notify_arbitration)
+        )
+        settings.webhook_notify_wishlist = bool(
+            vals.get("webhook_notify_wishlist", settings.webhook_notify_wishlist)
+        )
+        settings.webhook_notify_market = bool(
+            vals.get("webhook_notify_market", settings.webhook_notify_market)
+        )
+        save_user_settings(settings)
+        _debug_log(
+            f"Webhook settings saved: enabled={settings.webhook_enabled}, "
+            f"provider={settings.webhook_provider}, target={mask_webhook_url(settings.webhook_url)}"
+        )
 
     def handle_wm_ign_changed(ign: str) -> None:
         cleaned = str(ign or "").strip()
@@ -3098,8 +3198,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         if res.ok and res.path is not None:
             msg = I18N.t("panel.export_done_ok", ui_lang, path=str(res.path.name))
             control_panel.set_export_feedback(msg, is_error=False)
-            if state["tray"] is not None:
-                state["tray"].show_message(I18N.t("app_title", ui_lang), msg)
+            whisper_popup.show_notification(
+                I18N.t("app_title", ui_lang),
+                msg,
+                category="info",
+                duration_ms=6000,
+            )
+            _sync_esc_timer()
             _debug_log(f"Exported Riven showcase PNG ({res.width}x{res.height}) -> {res.path} [clipboard={res.copied_to_clipboard}, source={source}]")
         else:
             err_msg = f"导出失败：{res.error}"
@@ -3183,9 +3288,32 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         )
 
     def handle_worldstate_tray_alert(title: str, body: str) -> None:
-        if state["tray"] is not None:
-            state["tray"].show_message(title, body, duration_ms=5000)
-        _debug_log(f"Worldstate tray alert dispatched: {title} | {body}")
+        ui_lang = state["active_lang"]
+        view_lbl = "查看详情" if ui_lang in ("zh_CN", "zh_TW") else "View Details"
+        is_wishlist_hint = any(k in (title or "") for k in ("愿望单", "Wishlist", "♡"))
+        cat = "wishlist" if is_wishlist_hint else "worldstate"
+        target_tab = "wishlist" if is_wishlist_hint else "worldstate"
+        whisper_popup.show_notification(
+            title,
+            body,
+            category=cat,
+            duration_ms=8000,
+            actions=[(view_lbl, lambda t=target_tab: _open_panel_to_tab(t))],
+        )
+        try:
+            from src.webhook_notifier import get_webhook_notifier
+
+            get_webhook_notifier().send_if_enabled(
+                settings,
+                title,
+                body,
+                category=cat,
+                dedup_key=f"{cat}:{title}:{body}",
+            )
+        except Exception:
+            pass
+        _sync_esc_timer()
+        _debug_log(f"Worldstate popup alert dispatched [{cat}]: {title} | {body}")
 
     def handle_theme_changed(preset: str, colors: dict) -> None:
         settings.theme_preset = str(preset or "orokin_void")
@@ -3252,6 +3380,32 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _pause_mode_on_leaving_game("BuildOptimizerOpened:CodexWeapon")
         build_optimizer_dialog.show_practice_mode_for_weapon(name_en, name_zh)
         _debug_log(f"Opened build optimizer from Codex weapon: {name_zh or name_en} ({name_en})")
+
+    def _open_dedicated_player_build_dialog(kind: str, name_en: str, name_zh: str) -> None:
+        """Open a dedicated Warframe or Companion fixed-build dialog (separate from Weapon Build Optimizer)."""
+        from src.player_builds_dialog import PlayerBuildsDialog
+
+        _pause_mode_on_leaving_game(f"PlayerBuildOpened:{kind}")
+        dlg = player_build_dialogs.get(kind)
+        if dlg is None:
+            dlg = PlayerBuildsDialog(
+                kind=kind,
+                lang=state["active_lang"],
+                theme_colors=settings.theme_colors,
+                font_px=getattr(settings, "overlay_font_size", 13),
+            )
+            player_build_dialogs[kind] = dlg
+        else:
+            dlg.apply_theme(settings.theme_colors, font_px=getattr(settings, "overlay_font_size", 13))
+            dlg.retranslate_ui(state["active_lang"])
+        dlg.show_for_entity(name_en, name_zh)
+        _debug_log(f"Opened dedicated {kind} fixed-build dialog: {name_zh or name_en} ({name_en})")
+
+    def handle_open_warframe_build(name_en: str, name_zh: str) -> None:
+        _open_dedicated_player_build_dialog("warframe", name_en, name_zh)
+
+    def handle_open_companion_build(name_en: str, name_zh: str) -> None:
+        _open_dedicated_player_build_dialog("companion", name_en, name_zh)
 
     def handle_send_optimized_to_wfsim(ev_obj: object, riven_obj: object, opt_res: object) -> None:
         _pause_mode_on_leaving_game("WFSimOpened")
@@ -3430,10 +3584,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         hotkey_manager.unregister_all()
         if build_optimizer_dialog is not None:
             build_optimizer_dialog.hide()
+        for _pbd in player_build_dialogs.values():
+            if _pbd is not None:
+                _pbd.hide()
         favorite_stats_dialog.hide()
         user_manual_dialog.hide()
         control_panel.hide()
-        whisper_popup.dismiss()
+        whisper_popup.shutdown()
         prev_sw = state.get("snip_worker")
         if prev_sw is not None and hasattr(prev_sw, "cancel"):
             prev_sw.cancel()
@@ -3504,6 +3661,7 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.whisper_popup_changed.connect(handle_whisper_popup_changed)
     control_panel.squad_popup_changed.connect(handle_squad_popup_changed)
     control_panel.arbitration_fav_popup_changed.connect(handle_arbitration_fav_popup_changed)
+    control_panel.webhook_settings_changed.connect(handle_webhook_settings_changed)
     control_panel.arbitration_favorite_nodes_changed.connect(handle_arbitration_favorite_nodes_changed)
     control_panel.arbitration_fav_alert_triggered.connect(handle_arbitration_fav_alert_triggered)
     control_panel.market_target_alert_triggered.connect(handle_market_target_alert_triggered)
@@ -3557,6 +3715,8 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     control_panel.favorite_stats_requested.connect(open_favorite_stats_dialog)
     control_panel.open_build_optimizer_requested.connect(lambda: handle_open_build_optimizer("ControlPanel"))
     control_panel.open_weapon_build_requested.connect(handle_open_weapon_build)
+    control_panel.open_warframe_build_requested.connect(handle_open_warframe_build)
+    control_panel.open_companion_build_requested.connect(handle_open_companion_build)
     if build_optimizer_dialog is not None:
         build_optimizer_dialog.send_optimized_to_wfsim.connect(handle_send_optimized_to_wfsim)
         build_optimizer_dialog.send_riven_only_to_wfsim.connect(handle_send_riven_only_to_wfsim)
@@ -3574,13 +3734,14 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     def handle_first_minimize_to_tray() -> None:
         settings.tray_minimize_tip_shown = True
         save_user_settings(settings)
-        if state["tray"] is not None:
-            lang = state["active_lang"]
-            state["tray"].show_message(
-                I18N.t("panel.tray_minimized_title", lang),
-                I18N.t("panel.tray_minimized_body", lang, hotkey=settings.hotkey_open_panel),
-                duration_ms=4000,
-            )
+        lang = state["active_lang"]
+        whisper_popup.show_notification(
+            I18N.t("panel.tray_minimized_title", lang),
+            I18N.t("panel.tray_minimized_body", lang, hotkey=settings.hotkey_open_panel),
+            category="info",
+            duration_ms=6000,
+        )
+        _sync_esc_timer()
 
     def handle_factory_reset() -> None:
         preserved_favs = dict(settings.favorite_weapon_stats)

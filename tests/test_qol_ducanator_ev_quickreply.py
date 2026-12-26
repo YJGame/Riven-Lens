@@ -210,6 +210,26 @@ class TestQoLDucanatorEvQuickReply(unittest.TestCase):
                 duc_texts = " | ".join(lbl.text() for lbl in tab._list_container.findChildren(QLabel))
                 self.assertIn("12.5 杜/白", duc_texts)
                 self.assertIn("便宜金件", duc_texts)
+
+                # Verify right-click context menu on Ducanator cards copies CN / EN names & opens Market
+                from PyQt6.QtCore import Qt
+                from PyQt6.QtWidgets import QFrame
+
+                cards = tab._list_container.findChildren(QFrame, "RelicCard")
+                self.assertGreaterEqual(len(cards), 2)
+                self.assertEqual(cards[0].contextMenuPolicy(), Qt.ContextMenuPolicy.CustomContextMenu)
+                menu = tab.build_ducanator_context_menu("便宜金件", "Cheap Gold", "cheap_100d")
+                try:
+                    actions = [a for a in menu.actions() if not a.isSeparator()]
+                    self.assertEqual(len(actions), 3)
+                    actions[0].trigger()
+                    self.assertEqual(QApplication.clipboard().text(), "便宜金件")
+                    actions[1].trigger()
+                    self.assertEqual(QApplication.clipboard().text(), "Cheap Gold")
+                    actions[2].trigger()
+                    self.assertEqual(emitted, ["cheap_100d"])
+                finally:
+                    menu.deleteLater()
             finally:
                 PRIME_PRICE_STORE.load_records_in_memory(orig_items)
                 tab.shutdown()

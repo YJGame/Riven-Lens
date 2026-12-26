@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.capture import HeightAnchoredROI, ScreenRegion
 from src.data_updater import get_data_dir
+from src.io_utils import resolve_user_config_path
 
 DEFAULT_ROI_PROFILES_FILENAME = "roi_profiles.json"
 
@@ -243,7 +244,7 @@ class ModeStateMachine:
 
 
 def get_roi_profiles_path() -> Path:
-    return get_data_dir() / DEFAULT_ROI_PROFILES_FILENAME
+    return resolve_user_config_path(DEFAULT_ROI_PROFILES_FILENAME)
 
 
 class ROIManager:

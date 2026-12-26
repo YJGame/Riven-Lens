@@ -914,6 +914,8 @@ class FavoriteStatsDialog(QDialog):
             child = grid.takeAt(0)
             w = child.widget()
             if w is not None:
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
 
     def _render_stats_for_weapon(

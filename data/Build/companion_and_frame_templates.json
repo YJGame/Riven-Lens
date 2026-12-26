@@ -1,0 +1,2146 @@
+{
+  "schema_version": "1.1",
+  "game_patch_target": "2026-Q4",
+  "updated_at": "2026-12-25",
+  "frame_templates": [
+    {
+      "id": "brysko_jun_xv",
+      "frame": "Brysko",
+      "frame_zh": "卡牌男枪（幽都暗探）",
+      "name": "加特林左轮（主玩 4 技能显赫）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1tHmmznE2e",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "自带适应外皮机械狗「莱卡」，死亡后若狗存活可附身无敌拾取3个核心复活",
+        "2技能可直接复活莱卡",
+        "3技能最高90%贷款减伤（转为切割DoT）并为武器提供多重射击（对4技能左轮翻倍，最高400%）",
+        "4技能左轮次要扫射只锁强度不锁效率，配合赋能·枪炮倾泻弹丸"
+      ],
+      "helminth": "3技能移植：军需 (Munitions)",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "3红(技能强度)"
+      ],
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·枪炮",
+        "赋能·偏折"
+      ],
+      "mods": [
+        "持久力 Prime",
+        "瞬时坚毅",
+        "心志偏狭",
+        "川流不息 Prime",
+        "适应",
+        "均衡点",
+        "暗影 聚精会神",
+        "简化"
+      ],
+      "exalted_weapon": {
+        "name": "破核",
+        "arcane": "次要·失活",
+        "exilus": "稳定枪手 Prime",
+        "mods": [
+          "镀层 准确射手",
+          "冰风暴",
+          "瘟疫手枪",
+          "手枪元素师",
+          "腐蚀瞄具",
+          "黄蜂螫刺",
+          "痉挛 Prime",
+          "镀层 弹头扩散"
+        ],
+        "notes": "副手触发枪炮后请保证弹匣≥3发，小于3发会卡射速；极度缺蓝可将黄蜂和腐蚀改为切割+Tau融合撕裂元素。",
+        "name_en": "Corebreaker",
+        "notes_en": "Keep magazine >= 3 after triggering Arcane Pistoleer to avoid fire-rate stutter; if energy-starved, swap Hornet Strike & Corrosive Sight for Slash + Tau-fused elements."
+      },
+      "notes": "赋能·偏折直接消除3技能贷款切割DoT，配合适应达99%减伤；简化配合莱卡震撼连结将效率拉至160%。",
+      "required_synergies": [
+        {
+          "role": "必要联动同伴",
+          "ref_id": "brysko_laika",
+          "reason": "莱卡携带震撼连结配合战甲简化将效率拉至 160%，并与常规同伴同时触发双「守护者」刷盾。",
+          "role_en": "Required Companion",
+          "reason_en": "Laika with Seismic Bond + Streamline hits 160% Efficiency and enables double Guardian shield refresh."
+        }
+      ],
+      "name_en": "Gatling Revolver (Exalted 4 Focus)",
+      "helminth_en": "Helminth on 3: Energized Munitions",
+      "notes_en": "Arcane Deflection negates Ability 3 Slash DoT; with Adaptation reaches ~99% DR. Streamline + Laika Seismic Bond pushes Efficiency to 160%.",
+      "signature_mechanics_en": [
+        "Built-in Adaptive-Coat Hound 'Laika': on death, possess Laika invulnerably and collect 3 cores to revive",
+        "Ability 2 directly revives Laika",
+        "Ability 3 grants up to 90% deferred DR (as Slash DoT) + Multishot (doubled on Exalted 4 up to 400%)",
+        "Ability 4 secondary fan-fire snapshots Strength only (not Efficiency), pairing with Arcane Pistoleer"
+      ]
+    },
+    {
+      "id": "brysko_card",
+      "frame": "Brysko",
+      "frame_zh": "卡牌男枪（幽都暗探）",
+      "name": "卡牌大石榴（主玩 1 技能发牌）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1tHmmznE2e",
+      "updated_at": "2026-12-25",
+      "panel_stats": {
+        "strength": "288%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "145%"
+      },
+      "helminth": "3技能移植：战吼 (牛吼)",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "3红(技能强度)"
+      ],
+      "aura": "腐蚀投射",
+      "exilus": "冰冷跃动",
+      "arcanes": [
+        "赋能·热学",
+        "赋能·激励"
+      ],
+      "mods": [
+        "盲怒",
+        "持久力 Prime",
+        "执刑官 生命力",
+        "待补(截图被遮挡，预计为执刑官 川流不息)",
+        "天赋",
+        "均衡点",
+        "暗影 聚精会神",
+        "执刑官 延伸"
+      ],
+      "notes": "1技能固定发射7张视为投射物的闪电卡牌；赋能·热学叠满10球提供240%独立火/冰伤（不融合）；显赫左轮带次要·妨害叠15层触发赋能·激励。",
+      "required_synergies": [
+        {
+          "role": "自带联动同伴",
+          "ref_id": "brysko_laika",
+          "reason": "Brysko 自带适应性外皮机械狗，可同时触发双「守护者」刷盾。",
+          "role_en": "Built-in Companion",
+          "reason_en": "Brysko built-in Adaptive-Coat Hound enables dual Guardian shield refresh."
+        }
+      ],
+      "name_en": "Card Barrage (Ability 1 Focus)",
+      "helminth_en": "Helminth on 3: Roar",
+      "notes_en": "Ability 1 throws 7 projectile lightning cards; Arcane Hot Shot at 10 stacks grants +240% uncombined Heat/Cold; Exalted revolver with Secondary Encumber stacks 15x for Arcane Impetus."
+    },
+    {
+      "id": "brysko_xiao_hua",
+      "frame": "Brysko",
+      "frame_zh": "卡牌男枪（幽都暗探）",
+      "name": "全能融合流（发牌+同伴+偶发开枪）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1tHmmznE2e",
+      "updated_at": "2026-12-25",
+      "panel_stats": {
+        "strength": "274%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "145%"
+      },
+      "helminth": "2技能移植：滋养 (消化)",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "3红(技能强度)"
+      ],
+      "aura": "召唤师之怒",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·热学",
+        "赋能·枪炮"
+      ],
+      "mods": [
+        "盲怒",
+        "持久力 Prime",
+        "执刑官 生命力",
+        "执刑官 川流不息",
+        "适应",
+        "均衡点",
+        "聚精会神",
+        "执刑官 延伸"
+      ],
+      "notes": "光环召唤师之怒强化猎杀狗；滋养保障回蓝与病毒触发，同时与热学作用于1技能和显赫左轮。代价是莱卡死亡后无法用2技能秒拉。",
+      "required_synergies": [
+        {
+          "role": "自带联动同伴",
+          "ref_id": "brysko_laika",
+          "reason": "光环召唤师之怒强化猎杀狗；注意移植 2 技能后莱卡死亡无法秒拉。",
+          "role_en": "Built-in Companion",
+          "reason_en": "Summoner's Wrath empowers Hound; note Ability 2 is subsumed so Laika cannot be instant-revived."
+        }
+      ],
+      "name_en": "Hybrid All-Rounder (Cards + Companion + Gun)",
+      "helminth_en": "Helminth on 2: Nourish",
+      "notes_en": "Summoner's Wrath boosts Hound damage; Nourish covers energy & Viral for both Ability 1 and Exalted revolver. Trade-off: cannot instant-revive Laika via Ability 2."
+    },
+    {
+      "id": "gauss_tenacity_immortal",
+      "frame": "Gauss Prime",
+      "frame_zh": "迅电驰影（高斯）",
+      "name": "坚韧不死流（配置 B · 消化/丑三）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1mQ4u6kETV",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "2技能按敌人原始伤害（减伤前）的5%转蓝，享受滋养（消化）回蓝倍率",
+        "随机应变（240%蓝抵血）联动赋能·坚韧（单次受击限伤500），配合860护甲实现无限回蓝闭环",
+        "生命力+猎人肾上腺素+蜕化·重塑拦截毒/电/毒气等无法被2技能回蓝的伤害",
+        "特殊功能槽带翻筋斗作为「2技能断了」的警铃（正常开2自带免倒地）"
+      ],
+      "helminth": "推荐移植：滋养 (消化) 或 丑三减伤（无消化时需总减伤超过88%才可收支平衡）",
+      "archon_shards": [
+        "3蓝(护甲，凑至860)",
+        "1黄(开局能量)",
+        "1黄(施放速度)"
+      ],
+      "panel_stats": {
+        "strength": "199%",
+        "duration": "254%",
+        "efficiency": "45%",
+        "range": "34%",
+        "armor": "860"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "翻筋斗",
+      "arcanes": [
+        "赋能·坚韧",
+        "蜕化·重塑"
+      ],
+      "mods": [
+        "盲怒",
+        "持久力 Prime",
+        "川流不息 Prime",
+        "适应",
+        "心志偏狭",
+        "随机应变",
+        "猎人 肾上腺素",
+        "生命力"
+      ],
+      "notes": "不要携带替死集团卡（会在随机应变之前生效）；日常及科研基本无敌，极端高波（接近40波）需注意多段无法被2技能抵挡的伤害叠加。",
+      "required_synergies": [
+        {
+          "role": "必要联动同伴",
+          "ref_id": "panzer_vulpaphyla_gauss_tenacity",
+          "reason": "铁甲狐帕菲拉携带新猎人复元随时帮高斯回血，降低毒/电伤害导致的断蓝风险。",
+          "role_en": "Required Companion",
+          "reason_en": "Panzer Vulpaphyla with Hunter Recovery heals Gauss continuously, preventing energy drain under Toxin/Electric hits."
+        },
+        {
+          "role": "推荐配套副手",
+          "ref_id": "akarius_prime_corrosive_heat",
+          "reason": "消化自带病毒时推荐腐蚀火阿利乌双枪 Prime。",
+          "role_en": "Recommended Secondary",
+          "reason_en": "Corrosive + Heat Akarius Prime pairs cleanly when Nourish supplies Viral."
+        }
+      ],
+      "name_en": "Tenacity Immortal (Config B · Nourish)",
+      "helminth_en": "Recommended Helminth: Nourish (or Eclipse/DR; without Nourish, >88% total DR is needed to break even)",
+      "notes_en": "Do not equip Martyr Symbiosis (triggers before Quick Thinking). Practically immortal in Steel Path & EDA; watch out for multi-hit non-kinetic damage near wave 40.",
+      "signature_mechanics_en": [
+        "Kinetic Plating converts 5% of pre-DR incoming damage to Energy and scales with Nourish multiplier",
+        "Quick Thinking (240% energy-to-health) + Arcane Persistence (500 dmg cap/hit) + 860 Armor forms an infinite energy loop",
+        "Vitality + Hunter Adrenaline + Molt Reconstruct handles Toxin/Electric/Gas hits that bypass Kinetic Plating",
+        "Handspring in Exilus acts as an alert when Kinetic Plating expires (active 2 already grants knockdown immunity)"
+      ]
+    },
+    {
+      "id": "gauss_aegis_buff",
+      "frame": "Gauss Prime",
+      "frame_zh": "迅电驰影（高斯）",
+      "name": "神盾不死流（配置 C · 增伤/三集团）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1mQ4u6kETV",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "赋能·神盾激活一次后，本局护盾回复延迟减少上限拉升至100%（0秒延迟）",
+        "高斯被动每1%电量减少0.8%护盾延迟，配合快速充能+私法活力（-75%），仅需约32%电量即可盾饱涌动"
+      ],
+      "helminth": "若带紫卡弹效可缝真理等增伤；若缝3技能则2技能提供减伤+无限蓝，均衡点可换生命力/活力 Prime",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "其余随意"
+      ],
+      "panel_stats": {
+        "strength": "199%",
+        "duration": "254%",
+        "efficiency": "45%",
+        "range": "34%"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·神盾",
+        "赋能·专注"
+      ],
+      "mods": [
+        "盲怒",
+        "持久力 Prime",
+        "川流不息 Prime",
+        "热能传递",
+        "心志偏狭",
+        "快速充能",
+        "私法 活力",
+        "均衡点"
+      ],
+      "notes": "免疫不穿盾的任何伤害，但对穿盾毒元素或吸血伤害较难防住；注意首次触发神盾后才突破延迟上限。",
+      "required_synergies": [
+        {
+          "role": "推荐配套副手",
+          "ref_id": "akarius_prime_viral_elec",
+          "reason": "神盾流通用病毒电阿利乌双枪 Prime。",
+          "role_en": "Recommended Secondary",
+          "reason_en": "Viral + Electric Akarius Prime for general/Aegis play."
+        }
+      ],
+      "name_en": "Aegis Immortal (Config C · Weapon Buff)",
+      "helminth_en": "Subsume a damage buff if using Ammo Efficiency Riven; or keep Kinetic Plating for DR + infinite energy",
+      "notes_en": "Immune to all non-shield-bypassing damage, but watch out for Toxin/leech; requires first Aegis proc to unlock 0s delay.",
+      "signature_mechanics_en": [
+        "Once Arcane Aegis procs once, shield recharge delay reduction cap rises to 100% (0s delay)",
+        "Gauss passive (-0.8% delay per 1% battery) + Fast Deflection + Vigilante Vigor (-75%) hits instant shield recharge at ~32% battery"
+      ]
+    },
+    {
+      "id": "gauss_aegis_munitions",
+      "frame": "Gauss Prime",
+      "frame_zh": "迅电驰影（高斯）",
+      "name": "神盾不死流（配置 D · 经典军需高持续）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1mQ4u6kETV",
+      "updated_at": "2026-12-25",
+      "helminth": "推荐移植：军需（适合无弹效紫卡的炸逼武器）",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "其余随意"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "282%",
+        "efficiency": "100%",
+        "range": "34%"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·神盾",
+        "赋能·专注"
+      ],
+      "mods": [
+        "快速充能",
+        "持久力 Prime",
+        "川流不息 Prime",
+        "库娃的优雅",
+        "心志偏狭",
+        "活力 Prime",
+        "私法 活力",
+        "百折不挠"
+      ],
+      "notes": "卡位宽松，可按手感替换库娃的优雅、活力 Prime 等。",
+      "required_synergies": [
+        {
+          "role": "推荐配套副手",
+          "ref_id": "akarius_prime_viral_elec",
+          "reason": "军需神盾流通用病毒电阿利乌双枪 Prime。",
+          "role_en": "Recommended Secondary",
+          "reason_en": "Viral + Electric Akarius Prime for Munitions Aegis play."
+        }
+      ],
+      "name_en": "Aegis Immortal (Config D · Classic Munitions)",
+      "helminth_en": "Recommended Helminth: Energized Munitions (for AoE weapons without Ammo Efficiency Riven)",
+      "notes_en": "Flexible slots - Kavat's Grace and Primed Vigor can be swapped to taste."
+    },
+    {
+      "id": "kullervo_aoe_eq",
+      "frame": "Kullervo Prime",
+      "frame_zh": "刀锋囚徒（刀哥 Prime）",
+      "name": "防御车地图炮（AOE/EQ · 移植扶他）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1VLCozrEPi",
+      "updated_at": "2026-12-25",
+      "helminth": "推荐移植：扶他（Equinox，亮色能量色调加速与易伤）",
+      "panel_stats": {
+        "strength": "168%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "280%",
+        "health": "1205",
+        "armor": "725"
+      },
+      "aura": "献出力量",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "蜕化·升腾",
+        "赋能·黩武"
+      ],
+      "mods": [
+        "集中 聚精会神",
+        "预言 通灵",
+        "盲怒",
+        "待补(截图被遮挡，预计为延伸)",
+        "持久力 Prime",
+        "冷静与疯狂",
+        "过度延展",
+        "乌戈之怒"
+      ],
+      "notes": "配合扶他集团卡「冷静与疯狂」上易伤与加速；该加速可与加速娃叠加，传播半径受范围加成。",
+      "name_en": "Defense Map Nuke (AOE/EQ · Rest & Rage)",
+      "helminth_en": "Recommended Helminth: Rest & Rage (Day form for speed + damage vulnerability)",
+      "notes_en": "Calm & Frenzy spreads speed & damage vulnerability; speed stacks with Speed Nova and scales with Ability Range."
+    },
+    {
+      "id": "uriel_jade_demon_skill1",
+      "frame": "Uriel",
+      "frame_zh": "翠玉恶魔（Uriel）",
+      "name": "翠玉恶魔 · 集团一飞行火球（Skill 1）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1d9ykzGEMq",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "携带集团1「炼狱」飞行时每秒释放4个火球（拾取恶魔符文后增至12个），50米追踪并强触火大（半径不受范围影响）",
+        "战斗教条配合赋能·复仇者与隐匿狗触发赋能·影袭，吃满双爆加成（约45%暴率 / 5.2x爆伤）",
+        "火球直接命中每次为大招充能1%；移植3技能后恶魔符文武器增益锁100%，但对集团1增幅不受影响"
+      ],
+      "helminth": "推荐移植：翠玉技能（拍翠玉后开1起飞）；也可玩大变超人+集团1融合版（有弹效紫卡缝牛吼，无弹效缝军需）",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "1紫(均衡点)",
+        "2红(持续时间)"
+      ],
+      "panel_stats": {
+        "strength": "243%",
+        "duration": "185%",
+        "efficiency": "45%",
+        "range": "190%",
+        "health": "1332",
+        "shield": "666",
+        "armor": "105",
+        "energy": "427"
+      },
+      "aura": "战斗教条",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·复仇者",
+        "赋能·影袭"
+      ],
+      "mods": [
+        "川流不息 Prime",
+        "延伸",
+        "炼狱",
+        "持久力 Prime",
+        "预言 通灵",
+        "暗影 聚精会神",
+        "盲怒",
+        "执刑官 生命力"
+      ],
+      "notes": "纯技能不开枪，同伴带隐匿狗（核心猎人回血+电爪）；切勿带副手闪避速度并合卡或双雄跑酷速度，否则飞太快降低火球输出时间。",
+      "required_synergies": [
+        {
+          "role": "必要联动同伴",
+          "ref_id": "huras_kubrow_richang2",
+          "reason": "纯技能不开枪，隐匿狗全程隐身触发赋能·影袭吃满双爆加成（约 45% 暴率 / 5.2x 爆伤）。",
+          "role_en": "Required Companion",
+          "reason_en": "Huras Kubrow keeps invisibility up during pure-ability play to trigger Arcane Crepuscular (~45% CC / 5.2x CD)."
+        }
+      ],
+      "name_en": "Jade Demon · Augment 1 Fireball Flight (Skill 1)",
+      "helminth_en": "Recommended Helminth: Ophanim Eyes (cast then fly with Ability 1)",
+      "notes_en": "Pure ability playstyle (do not fire guns) with Huras Kubrow; avoid parkour/dodge speed mods or you fly past enemies too fast.",
+      "signature_mechanics_en": [
+        "Augment 1 launches 4 homing fireballs/sec while flying (12/sec with Demon Rune), 50m tracking with forced Heat proc",
+        "Combat Discipline + Arcane Avenger + Huras Kubrow (Arcane Crepuscular) maxes crit (~45% CC / 5.2x CD)",
+        "Direct fireball hits charge Ability 4 by 1% each; subsuming Ability 3 locks weapon buff at 100% without hurting Augment 1"
+      ]
+    },
+    {
+      "id": "mag_jade_xi",
+      "frame": "Mag Prime",
+      "frame_zh": "磁力（翠玉磁妹）",
+      "name": "翠玉磁妹（配置 Xi · 集团4聚怪点火）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1d9ykzGEMq",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "2技能吸引力场可将部分翠玉威力留在中心反复碰撞，瞬间叠出上百层火异常",
+        "不携带集团2，避免再次施放2技能时意外引爆已有吸引力场",
+        "同伴推荐阴影（泰瑟步枪配病毒电，通过双影分身上异常并顺手激活2技能）"
+      ],
+      "helminth": "移植：翠玉技能",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "3红(强度或持续皆可)"
+      ],
+      "panel_stats": {
+        "strength": "139%",
+        "duration": "145%",
+        "efficiency": "45%",
+        "range": "280%",
+        "health": "740",
+        "shield": "555",
+        "armor": "135",
+        "energy": "755"
+      },
+      "aura": "召唤师之怒",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·充沛",
+        "赋能·坚定"
+      ],
+      "mods": [
+        "预言 通灵",
+        "川流不息 Prime",
+        "过度延展",
+        "高压粉碎",
+        "延伸",
+        "执刑官 生命力",
+        "盲怒",
+        "均衡点"
+      ],
+      "notes": "开翠玉后往怪堆放2技能即可；若2技能未激活可补一发3技能顺便产碎片辅助输出。",
+      "name_en": "Jade Mag (Config Xi · Fracturing Crush)",
+      "helminth_en": "Helminth: Ophanim Eyes",
+      "notes_en": "Activate Ophanim Eyes and cast Magnetize on enemy groups; cast Polarize if needed to generate shards.",
+      "signature_mechanics_en": [
+        "Magnetize traps projectiles in the center, rapidly stacking hundreds of Heat procs",
+        "Omit Magnetized Discharge so recasting Ability 2 does not accidentally detonate active bubbles",
+        "Companion recommendation: Shade with Tazicor (Viral/Electric) + Duplex Bond to prime & trigger bubbles"
+      ]
+    },
+    {
+      "id": "inaros_jade_gunfu",
+      "frame": "Inaros Prime",
+      "frame_zh": "沙海怒涛（翠玉枪斗沙甲）",
+      "name": "翠玉枪斗沙甲（配置 Cui · 元素沙暴）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1d9ykzGEMq",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "强度拉至326%配合「元素沙暴」，无需绑定特定武器即可靠赋能与源力石同时挂病毒与腐蚀",
+        "开3拍翠玉后利用卡自动攻击技巧转2技能，形成自带聚怪的无敌枪架",
+        "推荐主手带灵化翁（+30%移速）或雷霆，副手带阿利乌双枪（病毒电，注意爆炸会消耗3技能护甲需及时补3）"
+      ],
+      "helminth": "移植：翠玉技能",
+      "archon_shards": [
+        "2绿(腐蚀层数上限)",
+        "1黄(开局能量)",
+        "2蓝(能量上限)"
+      ],
+      "panel_stats": {
+        "strength": "326%",
+        "duration": "128%",
+        "efficiency": "45%",
+        "range": "190%",
+        "health": "4830",
+        "shield": "0",
+        "armor": "240",
+        "energy": "412"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·电池",
+        "赋能·黩武"
+      ],
+      "mods": [
+        "瞬时坚毅",
+        "延伸",
+        "预言 通灵",
+        "执刑官 生命力",
+        "盲怒",
+        "持久力 Prime",
+        "均衡点",
+        "元素沙暴"
+      ],
+      "notes": "同伴经典配电气浮囊（武器配病毒，有紫卡上腐蚀）。",
+      "name_en": "Jade Gun-Fu Inaros (Config Cui · Elemental Sandstorm)",
+      "helminth_en": "Helminth: Ophanim Eyes",
+      "notes_en": "Pairs cleanly with Diriga (Viral weapon, add Corrosive with Riven).",
+      "signature_mechanics_en": [
+        "326% Strength + Elemental Sandstorm primes both Viral and Corrosive via Arcanes & Archon Shards without weapon lock-in",
+        "Cast Scarab Shell + Ophanim Eyes, then spin with Sandstorm as an invulnerable grouping turret",
+        "Primary: Incarnon Okina/Praedos (+30% sprint) or Torid; Secondary: Akarius Prime (Viral/Electric - refresh Ability 3 periodically)"
+      ]
+    },
+    {
+      "id": "atlas_sculpt_throw",
+      "frame": "Atlas Prime",
+      "frame_zh": "撼天刑者（雕塑投石流）",
+      "name": "雕塑投石流（配置 Throw · 轰隆石者）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV16Exg6cEwh",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "携带集团4「轰隆石者」变身，兼顾超宏护盾与左键发射3米半径投石",
+        "搭配赋能·雕塑解决蓝量问题，三暗影拉高生命与强度（提升集团4超宏厚度）",
+        "投石流高度依赖侵染触发，配套隐匿狗在不打破隐身的情况下触发领袖"
+      ],
+      "panel_stats": {
+        "strength": "276%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "100%",
+        "health": "1820",
+        "shield": "555",
+        "armor": "581",
+        "energy": "905"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·狂怒",
+        "赋能·雕塑"
+      ],
+      "mods": [
+        "轰隆石者",
+        "川流不息 Prime",
+        "暗影 聚精会神",
+        "暗影 生命力",
+        "暗影 纤维",
+        "均衡点",
+        "盲怒",
+        "持久力 Prime"
+      ],
+      "notes": "若暗影容量紧张可用0级纤维凑套装；开4期间不能跳跃，建议配合蜕皮加速跑图。",
+      "exalted_weapon_id": "landslide_fists_prime_throw",
+      "required_synergies": [
+        {
+          "role": "必要联动同伴",
+          "ref_id": "huras_kubrow_richang2",
+          "reason": "投石流高度依赖侵染触发，匿踪型库狛可在不打破隐身的情况下触发领袖并靠猎人复元回血。",
+          "role_en": "Required Companion",
+          "reason_en": "Huras Kubrow preserves stealth during ability throws while triggering Pack Leader & Hunter Recovery."
+        },
+        {
+          "role": "推荐挂异常武器",
+          "ref_id": "batoten_primer_riven",
+          "reason": "覆盖火焰、腐蚀、辐射、磁力、病毒多元素触发辅助增伤。",
+          "role_en": "Recommended Primer",
+          "reason_en": "Batoten primes Heat, Corrosive, Radiation, Magnetic, and Viral for Condition Overload."
+        }
+      ],
+      "name_en": "Sculpt Boulder Throw (Config Throw · Rumbled)",
+      "notes_en": "Use R0 Umbral Fiber if capacity is tight; cannot jump during Rumbled - pair with Molt/parkour tools for mobility.",
+      "signature_mechanics_en": [
+        "Rumbled augment grants Overguard and 3m-radius boulder throws on primary fire",
+        "Arcane energy sustain + 3x Umbral maximizes Health, Strength, and Rumbled Overguard",
+        "Boulder build relies heavily on Melee Influence; Huras Kubrow triggers Pack Leader without breaking stealth"
+      ]
+    },
+    {
+      "id": "vauban_sculpt_survive",
+      "frame": "Vauban Prime",
+      "frame_zh": "工程（雕塑手雷王）",
+      "name": "雕塑手雷王工程（配置 survive · 缝牛吼）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV16Exg6cEwh",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "1技能移植牛吼（战吼）增幅3技能手雷爆炸与异常伤害，下掉集团3",
+        "开局丢2技能触发赋能·雕塑大幅缓解耗蓝压力，再开牛吼接3技能炸场",
+        "3技能伤害随敌人等级缩放，高波依然有强劲输出"
+      ],
+      "helminth": "1技能移植：战吼（牛吼）",
+      "archon_shards": [
+        "建议含黄石(开局能量)"
+      ],
+      "panel_stats": {
+        "strength": "238%",
+        "duration": "158%",
+        "efficiency": "45%",
+        "range": "250%",
+        "health": "370",
+        "shield": "370",
+        "armor": "210",
+        "energy": "641"
+      },
+      "aura": "快速休整",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "暗影 聚精会神",
+        "持久力 Prime",
+        "均衡点",
+        "川流不息 Prime",
+        "延伸",
+        "瞬时坚毅",
+        "过度延展",
+        "盲怒"
+      ],
+      "notes": "即使有雕塑仍需拉高能量上限；同伴推荐隐身狗；3技能注意控制节奏及时续雕塑。",
+      "required_synergies": [
+        {
+          "role": "推荐联动同伴",
+          "ref_id": "huras_kubrow_richang2",
+          "reason": "释放技能不破隐，保障雕塑手雷王生存环境。",
+          "role_en": "Recommended Companion",
+          "reason_en": "Huras Kubrow maintains stealth during ability casts for safe nuking."
+        }
+      ],
+      "name_en": "Sculpt Grenade King (Config survive · Roar)",
+      "helminth_en": "Helminth on 1: Roar",
+      "notes_en": "Still needs high Energy Max; pair with Huras Kubrow and keep Arcane buff refreshed.",
+      "signature_mechanics_en": [
+        "Roar on 1 boosts Photon Strike & status damage; drop Photon Repeater",
+        "Cast Minelayer at start to trigger Arcane energy economy, then Roar + Photon Strike to nuke",
+        "Ability 3 scales with enemy level, staying lethal into high-wave Steel Path"
+      ]
+    },
+    {
+      "id": "uriel_sculpt_burn_nuke",
+      "frame": "Uriel",
+      "frame_zh": "恶魔甲（Uriel）",
+      "name": "雕塑蘑菇恶魔甲（配置 Burn Nuke · 大招流）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV16Exg6cEwh",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "基础能量仅150不带川流不息，改用2颗蓝色能量上限源力石 + 1颗紫色均衡点石头保证触发雕塑",
+        "移植蘑菇技能回蓝加强度并触发雕塑；配合高持续与赋能·专注，单次大招可持续约30秒",
+        "通过3技能快速攒能量，常见场上同时存在两个大招"
+      ],
+      "helminth": "移植：蘑菇技能（回蓝+强度）",
+      "archon_shards": [
+        "2蓝(能量上限)",
+        "1紫(均衡点)",
+        "2黄(施放速度)"
+      ],
+      "panel_stats": {
+        "strength": "183%",
+        "duration": "254%",
+        "efficiency": "45%",
+        "range": "199%",
+        "health": "1332",
+        "shield": "666",
+        "armor": "105",
+        "energy": "300"
+      },
+      "aura": "召唤师之怒",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·专注"
+      ],
+      "mods": [
+        "心志偏狭",
+        "延伸",
+        "过度延展",
+        "持久力 Prime",
+        "预言 通灵",
+        "暗影 聚精会神",
+        "盲怒",
+        "执刑官 生命力"
+      ],
+      "notes": "适合定点或生存任务；同伴推荐鹦鹉螺配冰松（三元素触发多种连结减冷却）。",
+      "name_en": "Sculpt Mushroom Nuke (Config Burn Nuke · Ult Focus)",
+      "helminth_en": "Helminth: Energy + Strength sustain ability",
+      "notes_en": "Great for stationary/Survival missions; pair with Nautilus + Verglas for bond cooldown reduction.",
+      "signature_mechanics_en": [
+        "Base 150 Energy drops Primed Flow for 2x Azure Energy Max shards + 1x Violet Equilibrium shard",
+        "High Duration + Arcane Concentration extends each Ability 4 to ~30 seconds",
+        "Ability 3 rapidly builds charge, often keeping two ultimates active simultaneously"
+      ]
+    },
+    {
+      "id": "yareli_sculpt_stroll",
+      "frame": "Yareli Prime",
+      "frame_zh": "水妹（新散步水妹）",
+      "name": "雕塑散步水妹（配置 E · 集团2+集团3+墨水甲）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV16Exg6cEwh",
+      "updated_at": "2026-12-25",
+      "signature_mechanics": [
+        "移植墨水甲减伤随时触发赋能·雕塑，将集团2「不渝珊瑚」滑板吐泡泡冷却压至0.5秒",
+        "滑板吐的泡泡与1技能泡泡易伤相乘，增伤极高",
+        "携带集团3「涌流之刃」发切割水刃，配合召唤师之怒与冰松传染连结辅助输出"
+      ],
+      "helminth": "移植：墨水甲减伤技能（同时保护守护）",
+      "archon_shards": [
+        "1黄(施放速度)",
+        "1黄(开局能量)",
+        "其余随意"
+      ],
+      "panel_stats": {
+        "strength": "183%",
+        "duration": "115%",
+        "efficiency": "45%",
+        "range": "190%",
+        "health": "370",
+        "shield": "650",
+        "armor": "105",
+        "energy": "898"
+      },
+      "aura": "召唤师之怒",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·专注"
+      ],
+      "mods": [
+        "盲怒",
+        "涌流之刃",
+        "暗影 聚精会神",
+        "均衡点",
+        "过度延展",
+        "适应",
+        "川流不息 Prime",
+        "不渝珊瑚"
+      ],
+      "notes": "滑板自带90%减伤配合适应极稳；注意在开滑板前先用墨水甲触发一次雕塑以锁住175%效率。",
+      "name_en": "Sculpt Stroll Yareli (Config E · Loyal Merulina + Surging Blades)",
+      "helminth_en": "Helminth: DR ability (also protects Sentinel/Companion)",
+      "notes_en": "Merulina 90% DR + Adaptation is rock solid; cast subsumed skill before mounting to snapshot 175% efficiency.",
+      "signature_mechanics_en": [
+        "Subsumed DR triggers Arcane efficiency lock, cutting Loyal Merulina bubble cooldown to 0.5s",
+        "Merulina bubbles multiply with Sea Snares damage vulnerability for huge scaling",
+        "Surging Blades throws Slash blades while Summoner's Wrath + Verglas Contagious Bond assist clear"
+      ]
+    },
+    {
+      "id": "khora_logistics_camp",
+      "frame": "Khora Prime",
+      "frame_zh": "猫甲（驯兽师）",
+      "name": "后勤支援（定点流）",
+      "name_en": "Dispensary Camp (Stationary)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：后勤支援",
+      "helminth_en": "Helminth: Dispensary",
+      "archon_shards": [
+        "1黄(施放速度)",
+        "1黄(开局能量)",
+        "3紫(近战暴击伤害)"
+      ],
+      "panel_stats": {
+        "strength": "155%",
+        "duration": "128%",
+        "efficiency": "100%",
+        "range": "145%",
+        "health": "930",
+        "shield": "465",
+        "armor": "345",
+        "energy": "641"
+      },
+      "aura": "钢铁充能",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·热火",
+        "赋能·热学"
+      ],
+      "mods": [
+        "持久力 Prime",
+        "川流不息 Prime",
+        "贪夺穹顶",
+        "瞬时坚毅",
+        "执刑官 生命力",
+        "均衡点",
+        "执刑官 延伸",
+        "蓄积长鞭"
+      ],
+      "exalted_weapon_id": "whipclaw_prime_influence",
+      "notes": "定点流，保持能量健康并触发热学赋能。",
+      "notes_en": "Stationary camping build: sustains energy and procs Arcane Thermodynamic.",
+      "required_synergies": [
+        {
+          "role": "自带显赫同伴",
+          "role_en": "Built-in Exalted Companion",
+          "ref_id": "venari_prime_general",
+          "reason": "Khora Prime 自带显赫猫薇娜丽 Prime。",
+          "reason_en": "Khora Prime built-in Exalted Kavat Venari Prime."
+        }
+      ]
+    },
+    {
+      "id": "khora_lycaths_hunt_exterminate",
+      "frame": "Khora Prime",
+      "frame_zh": "猫甲（驯兽师）",
+      "name": "卡莱斯之猎（歼灭流）",
+      "name_en": "Lycath's Hunt (Exterminate)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：卡莱斯之猎",
+      "helminth_en": "Helminth: Lycath's Hunt",
+      "archon_shards": [
+        "1黄(施放速度)",
+        "1黄(开局能量)",
+        "3紫(近战暴击伤害)"
+      ],
+      "panel_stats": {
+        "strength": "40%",
+        "duration": "179%",
+        "efficiency": "130%",
+        "range": "190%",
+        "health": "465",
+        "shield": "465",
+        "armor": "345",
+        "energy": "641"
+      },
+      "aura": "成长之力",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·热学",
+        "赋能·热火"
+      ],
+      "mods": [
+        "简化",
+        "执刑官 川流不息",
+        "贪夺穹顶",
+        "持久力 Prime",
+        "过度延展",
+        "预言 启示",
+        "均衡点",
+        "蓄积长鞭"
+      ],
+      "exalted_weapon_id": "whipclaw_prime_influence",
+      "notes": "歼灭流，增加补给球掉落、提升热学层数并保持能量健康。",
+      "notes_en": "Exterminate build: boosts orb drops, stacks Arcane Thermodynamic, and sustains energy.",
+      "required_synergies": [
+        {
+          "role": "自带显赫同伴",
+          "role_en": "Built-in Exalted Companion",
+          "ref_id": "venari_prime_general",
+          "reason": "Khora Prime 自带显赫猫薇娜丽 Prime。",
+          "reason_en": "Khora Prime built-in Exalted Kavat Venari Prime."
+        }
+      ]
+    },
+    {
+      "id": "hildryn_full_range_bomber",
+      "frame": "Hildryn Prime",
+      "frame_zh": "护盾姐（圣盾女武神）",
+      "name": "满范围轰炸机（配置 满范围显赫）",
+      "name_en": "Max-Range Bomber (Exalted 4)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：蜕皮",
+      "helminth_en": "Helminth: Molt",
+      "archon_shards": [
+        "5红(技能强度)"
+      ],
+      "panel_stats": {
+        "strength": "244%",
+        "duration": "100%",
+        "efficiency": "45%",
+        "range": "280%",
+        "health": "647",
+        "shield": "9380",
+        "armor": "315",
+        "energy": "0"
+      },
+      "aura": "空气动力",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·精湛",
+        "赋能·雕塑"
+      ],
+      "mods": [
+        "蓄能重划 Prime",
+        "过度延展",
+        "盲怒",
+        "活力 Prime",
+        "预言 通灵",
+        "延伸",
+        "神盾之风",
+        "聚精会神"
+      ],
+      "exalted_weapon_id": "balefire_charger_prime_elec",
+      "notes": "开3触发雕塑赋能，然后开4锁定效率即可开炸。",
+      "notes_en": "Cast Ability 3 to trigger Arcane Sculptor, then activate Aegis Storm (4) to snapshot efficiency and carpet-bomb.",
+      "required_synergies": [
+        {
+          "role": "配套同伴",
+          "role_en": "Paired Companion",
+          "ref_id": "raksa_kubrow_shield",
+          "reason": "防护型库狛回盾流，提供高额护盾续航。",
+          "reason_en": "Shield-restore Raksa Kubrow provides massive shield sustain."
+        }
+      ]
+    },
+    {
+      "id": "nova_speed_brightcap",
+      "frame": "Nova Prime",
+      "frame_zh": "超新星（加速娃）",
+      "name": "加速流（亮帽菇 · 高持续）",
+      "name_en": "Speedva (Brightbonnet · Max Duration)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：亮帽菇",
+      "helminth_en": "Helminth: Brightbonnet",
+      "archon_shards": [
+        "1黄(施放速度)",
+        "1黄(开局能量)",
+        "3红(持续时间)"
+      ],
+      "panel_stats": {
+        "strength": "223%",
+        "duration": "323%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "370",
+        "shield": "370",
+        "armor": "135",
+        "energy": "755"
+      },
+      "aura": "献出力量",
+      "exilus": "速度窜升",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·专注"
+      ],
+      "mods": [
+        "盲怒",
+        "持久力 Prime",
+        "聚精会神",
+        "预言 神密",
+        "川流不息 Prime",
+        "心志偏狭",
+        "天赋",
+        "预言 启示"
+      ],
+      "notes": "辅助帮怪物加速+增伤；高持续确保4技能扩散到最远。每次放4前先放亮帽菇触发雕塑和专注，并在3秒内放4技能吃满全部赋能。",
+      "notes_en": "Speeds up enemies with damage vulnerability; max Duration pushes Molecular Prime wave to maximum range. Cast Brightbonnet before Molecular Prime (within 3s) to snapshot both Arcane Sculptor and Arcane Concentration."
+    },
+    {
+      "id": "nova_steel_wood_banish",
+      "frame": "Nova Prime",
+      "frame_zh": "超新星（加速娃）",
+      "name": "钢木 · 自私自利流（配置 放逐）",
+      "name_en": "Steel Path Affinity · Selfish Banish",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：放逐",
+      "helminth_en": "Helminth: Banish",
+      "panel_stats": {
+        "strength": "70%",
+        "duration": "366%",
+        "efficiency": "130%",
+        "range": "34%",
+        "health": "499",
+        "shield": "370",
+        "armor": "135",
+        "energy": "265"
+      },
+      "aura": "献出力量",
+      "exilus": "协力窜升",
+      "arcanes": [
+        "赋能·充沛",
+        "蜕化·效能"
+      ],
+      "mods": [
+        "集中 聚精会神",
+        "持久力 Prime",
+        "速度窜升",
+        "百折不挠",
+        "混沌蛇主之恨",
+        "心志偏狭",
+        "简化",
+        "预言 启示"
+      ],
+      "notes": "水甲的时候放逐别人的船员；水武器的时候放逐自己的船员。因为经验分配机制为：自己船员击杀100%算战甲经验，别人船员击杀25%算战甲、75%算武器。",
+      "notes_en": "Banish teammates' On-Call Crew when leveling Warframes, or Banish your own Crew when leveling weapons: own Crew kills grant 100% Affinity to Warframe, while squadmates' Crew kills split 25% Warframe / 75% weapons."
+    },
+    {
+      "id": "titania_thermal_sunder_exterminate",
+      "frame": "Titania Prime",
+      "frame_zh": "蝶妹（仙女）",
+      "name": "歼灭清图流（配置 280热能抽离）",
+      "name_en": "Exterminate Nuke (280% Thermal Sunder)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：热能抽离",
+      "helminth_en": "Helminth: Thermal Sunder",
+      "archon_shards": [
+        "1黄(施放速度)",
+        "1黄(开局能量)",
+        "3红(技能强度)"
+      ],
+      "panel_stats": {
+        "strength": "115%",
+        "duration": "95%",
+        "efficiency": "160%",
+        "range": "280%",
+        "health": "930",
+        "shield": "370",
+        "armor": "135",
+        "energy": "265"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·激励",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "执刑官 聚精会神",
+        "持久力 Prime",
+        "执刑官 生命力",
+        "预言 通灵",
+        "过度延展",
+        "刀翼闪击",
+        "延伸",
+        "弹指瞬技"
+      ],
+      "exalted_weapon_id": "diwata_prime_afflictions",
+      "notes": "使用显赫近战的灾祸赋能叠出激励赋能（+强度和效率），即可边飞边拍手快速跑图清怪。弹指瞬技 3 级足够。",
+      "notes_en": "Stack Arcane Impetus (+Strength & Efficiency) via Diwata Prime's Melee Afflictions/Scourge, then fly and spam Thermal Sunder to clear fast. Rank 3 Fleeting Expertise is sufficient."
+    },
+    {
+      "id": "vauban_camp_control_logistics",
+      "frame": "Vauban Prime",
+      "frame_zh": "工程（手雷王）",
+      "name": "定点控制流（配置 后勤支援）",
+      "name_en": "Point-Control Camp (Dispensary)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：后勤支援",
+      "helminth_en": "Helminth: Dispensary",
+      "archon_shards": [
+        "2黄(施放速度)",
+        "1红(持续时间)",
+        "2紫(均衡点)"
+      ],
+      "panel_stats": {
+        "strength": "139%",
+        "duration": "185%",
+        "efficiency": "45%",
+        "range": "250%",
+        "health": "499",
+        "shield": "370",
+        "armor": "210",
+        "energy": "225"
+      },
+      "aura": "召唤师之怒",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·专注"
+      ],
+      "mods": [
+        "持久力 Prime",
+        "盲怒",
+        "永续力场",
+        "光子续能器",
+        "均衡点",
+        "延伸",
+        "过度延展",
+        "混沌蛇主之恨"
+      ],
+      "notes": "利用集团4（永续力场）可叠加的特性，最多可同时控制3个点位，持续时间长达5分钟；移植后勤支援保持能量。自带3技能还能打伤害，配合光环召唤师之怒可加大冰松（Ice Dax / 冰雪灵）的伤害。",
+      "notes_en": "Stacks Enduring Bastille duration (up to 5 minutes) to lock down up to 3 points simultaneously; Dispensary sustains energy. Photon Strike with Photon Repeater clears enemies while Summoner's Wrath boosts Sentinel/Verglas damage."
+    },
+    {
+      "id": "wisp_max_strength_fused",
+      "frame": "Wisp Prime",
+      "frame_zh": "花甲（太阳女神）",
+      "name": "三花极限强度流（配置 融合储能池）",
+      "name_en": "Max Strength Fused Reservoir",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：亮帽菇",
+      "helminth_en": "Helminth: Brightbonnet",
+      "archon_shards": [
+        "5红(技能强度)"
+      ],
+      "panel_stats": {
+        "strength": "470%",
+        "duration": "73%",
+        "efficiency": "45%",
+        "range": "100%",
+        "health": "1036",
+        "shield": "370",
+        "armor": "296",
+        "energy": "300"
+      },
+      "aura": "成长之力",
+      "exilus": "融合储能池",
+      "arcanes": [
+        "蜕化·活力",
+        "赋能·黩武"
+      ],
+      "mods": [
+        "盲怒",
+        "瞬时坚毅",
+        "能量转换",
+        "欺谋狼主之恨",
+        "预言 神密",
+        "暗影 纤维",
+        "暗影 生命力",
+        "暗影 聚精会神"
+      ],
+      "notes": "适当的猴戏能极大加强辅助能力；配合 Arbucep 在无外在加成情况下，能达到 161% 的急速尘埃。",
+      "notes_en": "Proper strength snapshotting massively amplifies support buffs; paired with Arbucep, Haste Mote reaches 161% without external squad buffs."
+    },
+    {
+      "id": "wisp_max_strength_single",
+      "frame": "Wisp Prime",
+      "frame_zh": "花甲（太阳女神）",
+      "name": "单花极限强度流（配置 亮蘑菇）",
+      "name_en": "Max Strength Single Reservoir (Brightbonnet)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：亮帽菇",
+      "helminth_en": "Helminth: Brightbonnet",
+      "archon_shards": [
+        "5红(技能强度)"
+      ],
+      "panel_stats": {
+        "strength": "455%",
+        "duration": "73%",
+        "efficiency": "45%",
+        "range": "100%",
+        "health": "1036",
+        "shield": "370",
+        "armor": "296",
+        "energy": "300"
+      },
+      "aura": "献出力量",
+      "exilus": "力量窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "蜕化·活力"
+      ],
+      "mods": [
+        "盲怒",
+        "瞬时坚毅",
+        "能量转换",
+        "欺谋狼主之恨",
+        "预言 神密",
+        "暗影 纤维",
+        "暗影 生命力",
+        "暗影 聚精会神"
+      ],
+      "notes": "适当的猴戏能极大加强辅助能力；配合 Arbucep 在无外在加成情况下，能达到 161% 的急速尘埃。",
+      "notes_en": "Proper strength snapshotting massively amplifies support buffs; paired with Arbucep, Haste Mote reaches 161% without external squad buffs."
+    },
+    {
+      "id": "banshee_nuke_brightcap",
+      "frame": "Banshee Prime",
+      "frame_zh": "女妖（声波/集团4）",
+      "name": "大范围清怪（配置 亮蘑菇）",
+      "name_en": "Max-Range Nuke (Brightbonnet)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：亮帽菇",
+      "helminth_en": "Helminth: Brightbonnet",
+      "archon_shards": [
+        "2黄(施放速度)",
+        "3红(持续时间)"
+      ],
+      "panel_stats": {
+        "strength": "139%",
+        "duration": "228%",
+        "efficiency": "45%",
+        "range": "280%",
+        "health": "370",
+        "shield": "370",
+        "armor": "135",
+        "energy": "265"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·专注"
+      ],
+      "mods": [
+        "持久力 Prime",
+        "盲怒",
+        "延伸",
+        "气体地震",
+        "集中 聚精会神",
+        "预言 通灵",
+        "百折不挠",
+        "过度延展"
+      ],
+      "notes": "先释放亮帽菇触发赋能·雕塑与赋能·专注，再使用集团4（气体地震）进行超大范围杀伤。",
+      "notes_en": "Cast Brightbonnet first to trigger Arcane Sculptor and Arcane Concentration, then unleash Augment 4 (Gaseous Quake) for massive map-wide clearing."
+    },
+    {
+      "id": "caliban_nourish_exterminate",
+      "frame": "Caliban Prime",
+      "frame_zh": "卡利班（卡利班 Prime）",
+      "name": "快速歼灭流（配置 消化滋养）",
+      "name_en": "Fast Exterminate (Nourish)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：消化滋养",
+      "helminth_en": "Helminth: Nourish",
+      "archon_shards": [
+        "1黄(施放速度)",
+        "1黄(开局能量)",
+        "3红(技能强度)"
+      ],
+      "panel_stats": {
+        "strength": "314%",
+        "duration": "128%",
+        "efficiency": "45%",
+        "range": "190%",
+        "health": "370",
+        "shield": "740",
+        "armor": "362",
+        "energy": "641"
+      },
+      "aura": "召唤师之怒",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·奇袭",
+        "赋能·神盾"
+      ],
+      "mods": [
+        "盲怒",
+        "瞬时坚毅",
+        "持久力 Prime",
+        "执刑官 延伸",
+        "川流不息 Prime",
+        "预言 通灵",
+        "刀锋迫击",
+        "欺谋狼主之恨"
+      ],
+      "notes": "召唤垂直使，使用1技能集团（刀锋迫击）可让垂直使进行强制炮击；移植消化滋养保持蓝量。",
+      "notes_en": "Summon Ortholysts and cast Ability 1 with Razor Mortar augment to command forced artillery barrages; Helminth Nourish sustains energy."
+    },
+    {
+      "id": "citrine_jade_star_turret",
+      "frame": "Citrine",
+      "frame_zh": "水晶（Citrine）",
+      "name": "歼灭炮台（配置 翠玉之星）",
+      "name_en": "Exterminate Turret (Jade Star / Prismatic Companion)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：翠玉之星",
+      "helminth_en": "Helminth: Ophanim Eyes",
+      "archon_shards": [
+        "2黄(施放速度)",
+        "1黄(开局能量)",
+        "2紫(均衡点)"
+      ],
+      "panel_stats": {
+        "strength": "145%",
+        "duration": "155%",
+        "efficiency": "130%",
+        "range": "175%",
+        "health": "1000",
+        "shield": "370",
+        "armor": "325",
+        "energy": "570"
+      },
+      "aura": "快速休整",
+      "exilus": "力量窜升",
+      "arcanes": [
+        "赋能·热学",
+        "赋能·激励"
+      ],
+      "mods": [
+        "执刑官 持久力",
+        "执刑官 聚精会神",
+        "棱彩同伴",
+        "执刑官 生命力",
+        "预言 通灵",
+        "川流不息 Prime",
+        "执刑官 延伸",
+        "简化"
+      ],
+      "notes": "开3和翠玉之星，然后边跑边释放1。",
+      "notes_en": "Activate Prismatic Gem (3, attached via Prismatic Companion) and Ophanim Eyes, then run through the map spamming Fractured Blast (1)."
+    },
+    {
+      "id": "dante_low_budget_overguard_support",
+      "frame": "Dante",
+      "frame_zh": "但丁（吟游诗人/书甲）",
+      "name": "低配群体辅助超宏（配置 亮蘑菇）",
+      "name_en": "Budget Squad Overguard Support (Brightbonnet)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：亮帽菇",
+      "helminth_en": "Helminth: Brightbonnet",
+      "panel_stats": {
+        "strength": "293%",
+        "duration": "73%",
+        "efficiency": "75%",
+        "range": "100%",
+        "health": "390",
+        "shield": "240",
+        "armor": "145",
+        "energy": "270"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·坚定"
+      ],
+      "mods": [
+        "集中 聚精会神",
+        "瞬时坚毅",
+        "天赋",
+        "简化",
+        "盲怒",
+        "能量枢纽",
+        "预言 神密",
+        "力量窜升"
+      ],
+      "notes": "无 Prime 卡低配版群体辅助超宏配卡（特殊功能槽无需解锁），兼顾高强度超宏与能量循环。",
+      "notes_en": "Budget zero-Primed-Mod squad Overguard support build (no Exilus adapter required), balancing high Ability Strength and energy sustain."
+    },
+    {
+      "id": "kullervo_aoe_snapshot",
+      "frame": "Kullervo Prime",
+      "frame_zh": "刀锋囚徒（刀哥 Prime）",
+      "name": "大范围杀伤（配置 A）",
+      "name_en": "Max-Range AoE Snapshot (Config A)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "无",
+      "helminth_en": "None",
+      "archon_shards": [
+        "1黄(施放速度)",
+        "1红(技能强度)",
+        "3红(持续时间)"
+      ],
+      "panel_stats": {
+        "strength": "154%",
+        "duration": "200%",
+        "efficiency": "75%",
+        "range": "280%",
+        "health": "1205",
+        "shield": "0",
+        "armor": "725",
+        "energy": "250"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "蜕化·升腾",
+        "赋能·专注"
+      ],
+      "mods": [
+        "盲怒",
+        "持久力 Prime",
+        "集中 聚精会神",
+        "过度延展",
+        "延伸",
+        "预言 通灵",
+        "简化",
+        "乌戈之怒"
+      ],
+      "notes": "集团1（乌戈之怒）可确保4技能持续时间；4技能具有快照特性。",
+      "notes_en": "Augment 1 (Wrath of Ukko) sustains Storm of Ukko (4) duration; Ability 4 snapshots Strength & buffs on cast."
+    },
+    {
+      "id": "sevagoth_dual_augment_brightcap",
+      "frame": "Sevagoth Prime",
+      "frame_zh": "幽暗战甲（死神）",
+      "name": "双集团满范围核爆（配置 亮蘑菇）",
+      "name_en": "Dual-Augment Max-Range Nuke (Brightbonnet)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：亮帽菇",
+      "helminth_en": "Helminth: Brightbonnet",
+      "archon_shards": [
+        "2黄(施放速度)",
+        "3红(技能强度)"
+      ],
+      "panel_stats": {
+        "strength": "239%",
+        "duration": "73%",
+        "efficiency": "45%",
+        "range": "280%",
+        "health": "370",
+        "shield": "370",
+        "armor": "185",
+        "energy": "641"
+      },
+      "aura": "快速休整",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "蜕化·升腾",
+        "赋能·雕塑"
+      ],
+      "mods": [
+        "盲怒",
+        "瞬时坚毅",
+        "延伸",
+        "过度延展",
+        "幽暗蔓延",
+        "暗影迷雾",
+        "川流不息 Prime",
+        "预言 通灵"
+      ],
+      "notes": "双集团（幽暗蔓延 + 暗影迷雾）满范围核爆流；先放亮帽菇触发赋能·雕塑与蜕化·升腾，再开1、2技能引爆清图。",
+      "notes_en": "Dual-augment (Dark Propagation + Shadow Haze) 280% Range nuke; cast Brightbonnet to trigger Arcane Sculptor, then combo Sow + Reap to chain-detonate rooms."
+    },
+    {
+      "id": "oberon_logistics_support",
+      "frame": "Oberon Prime",
+      "frame_zh": "奶爸（圣骑士 Prime）",
+      "name": "守护辅助流（配置 后勤支援）",
+      "name_en": "Guardian Support (Dispensary)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：后勤支援",
+      "helminth_en": "Helminth: Dispensary",
+      "archon_shards": [
+        "2黄(施放速度)",
+        "1紫(均衡点)",
+        "2红(技能强度)"
+      ],
+      "panel_stats": {
+        "strength": "190%",
+        "duration": "155%",
+        "efficiency": "100%",
+        "range": "145%",
+        "health": "465",
+        "shield": "370",
+        "armor": "562",
+        "energy": "434"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "力量窜升",
+      "arcanes": [
+        "赋能·电池",
+        "赋能·辐照"
+      ],
+      "mods": [
+        "持久力 Prime",
+        "执刑官 聚精会神",
+        "均衡点",
+        "延伸",
+        "凤凰新生",
+        "修复支援",
+        "欺谋狼主之恨",
+        "生命转换"
+      ],
+      "notes": "凤凰新生配合生命转换提供团队免死与高额护甲加成；移植后勤支援保障团队能量与补给，兼顾治疗、防倒地与辐照控场辅助。",
+      "notes_en": "Phoenix Renewal + Health Conversion deliver squad death-prevention and massive Armor (feeding Arcane Battery); Dispensary + Repair Dispensary sustain squad energy, orbs, and companions alongside Radiation CC via Arcane Universal Fallout."
+    },
+    {
+      "id": "nekros_greedy_pull_self_sustain",
+      "frame": "Nekros Prime",
+      "frame_zh": "摸尸（死灵 Prime）",
+      "name": "蓝摸（刷材料流 · 配置 吸引）",
+      "name_en": "Energy-Loop Nekros (Resource Farm · Greedy Pull)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：吸引",
+      "helminth_en": "Helminth: Pull",
+      "archon_shards": [
+        "5蓝(生命值)"
+      ],
+      "panel_stats": {
+        "strength": "40%",
+        "duration": "40%",
+        "efficiency": "175%",
+        "range": "280%",
+        "health": "1865",
+        "shield": "916",
+        "armor": "135",
+        "energy": "190"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "蜕化·重塑",
+        "赋能·转化"
+      ],
+      "mods": [
+        "预言 通灵",
+        "执刑官 生命力",
+        "延伸",
+        "弹指瞬技",
+        "狡诈窜升",
+        "过度延展",
+        "诡文枭主之恨",
+        "贪婪吸引"
+      ],
+      "notes": "蓝摸刷材料流，满范围满效率贪婪吸引；依靠「蜕化·重塑」与「赋能·转化」形成左脚踩右脚的闭环，实现生命与能量的互补循环。",
+      "notes_en": "Max-Range (280%) max-Efficiency (175%) Greedy Pull resource farmer; Molt Reconstruct + Arcane Transposition form a self-sustaining Health/Energy feedback loop."
+    },
+    {
+      "id": "gyre_jade_star_lazy_runner",
+      "frame": "Gyre Prime",
+      "frame_zh": "电妹（回旋舞者 Prime）",
+      "name": "懒人自动跑图流（配置 翠玉之星）",
+      "name_en": "Lazy Auto-Clear Runner (Ophanim Eyes)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "helminth": "移植：翠玉之星",
+      "helminth_en": "Helminth: Ophanim Eyes",
+      "archon_shards": [
+        "5紫(电击异常+技能伤害)"
+      ],
+      "panel_stats": {
+        "strength": "139%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "280%",
+        "health": "445",
+        "shield": "740",
+        "armor": "105",
+        "energy": "240"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·结果",
+        "赋能·雕塑"
+      ],
+      "mods": [
+        "执刑官 延伸",
+        "预言 通灵",
+        "盲怒",
+        "持久力 Prime",
+        "过度延展",
+        "集中 聚精会神",
+        "阴极电流",
+        "反弹链波"
+      ],
+      "notes": "懒人配卡，不用手动杀怪，技能一开自动打怪，玩家只要跑图就可以了。满范围双集团（阴极电流 + 反弹链波）联动翠玉之星持续挂电击异常，吃满5紫源力石的电击异常技能伤害加成，同时依靠赋能·雕塑缓解蓝耗。",
+      "notes_en": "Lazy auto-clear runner: activate abilities and just run through the map. 280% Range dual-augment (Cathode Current + Reverse Rotorswell) pairs with Ophanim Eyes and 5x Violet Shards (+Ability Damage vs Electric) while Arcane Sculptor eases energy cost."
+    }
+  ],
+  "companion_templates": [
+    {
+      "id": "brysko_laika",
+      "name": "莱卡（Brysko 自带机械狗）",
+      "trait": "适应性外皮",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1tHmmznE2e",
+      "updated_at": "2026-12-25",
+      "mods": [
+        "守护者",
+        "构造强化",
+        "重大连结",
+        "待补(截图被遮挡)",
+        "协同招股",
+        "动物本能 Prime",
+        "坚韧连结",
+        "震撼连结",
+        "回购审计"
+      ],
+      "notes": "配合战甲简化拉满效率并高频刷盾；狗爪建议配病毒/腐蚀/磁力/撕裂/火。与常规同伴可同时触发双「守护者」刷盾。",
+      "name_en": "Laika (Brysko Built-in Hound)",
+      "trait_en": "Adaptive Coat",
+      "notes_en": "Works with Streamline for high efficiency & rapid shield refresh; mod claws for Viral/Corrosive/Magnetic/Heat. Triggers dual Guardian with standard companion."
+    },
+    {
+      "id": "panzer_vulpaphyla_gauss_tenacity",
+      "name": "铁甲狐帕菲拉（坚韧高斯配套）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1mQ4u6kETV",
+      "updated_at": "2026-12-25",
+      "mods": [
+        "精算蓄能",
+        "疫病尖刺",
+        "猎人 复元",
+        "铁甲回溯",
+        "富足寻回者",
+        "强固连结",
+        "动物本能 Prime",
+        "技法 猛袭",
+        "坚韧连结",
+        "取回"
+      ],
+      "claws": {
+        "name": "铁甲利爪",
+        "stance": "刺杀姿势",
+        "mods": [
+          "咬碎",
+          "捶击",
+          "优胜劣汰",
+          "挥击",
+          "电击之爪",
+          "猎人 协力",
+          "免疫抵御",
+          "精准调控"
+        ],
+        "name_en": "Panzer Claws"
+      },
+      "notes": "配合新猎人复元随时帮高斯回血，减少极端毒/电伤害下的蓝量风险。",
+      "name_en": "Panzer Vulpaphyla (Gauss Tenacity Pair)",
+      "notes_en": "Hunter Recovery continuously heals Gauss, mitigating Toxin/Electric energy drain risks."
+    },
+    {
+      "id": "huras_kubrow_richang2",
+      "name": "匿踪型库狛（配置 RiChang2 · 隐匿狗）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV16Exg6cEwh",
+      "updated_at": "2026-12-25",
+      "mods": [
+        "动物本能 Prime",
+        "构造强化",
+        "猎人 复元",
+        "传染连结",
+        "双影连结",
+        "隐密追踪",
+        "坚韧连结",
+        "领袖 Prime",
+        "富足寻回者",
+        "取回"
+      ],
+      "notes": "技能流通用隐匿狗，释放技能不打破隐身，配合猎人复元回血。",
+      "name_en": "Huras Kubrow (Config RiChang2 · Stealth Dog)",
+      "notes_en": "Universal stealth companion for caster builds; casting abilities does not break Stalk invisibility."
+    },
+    {
+      "id": "venari_prime_general",
+      "name": "薇娜丽 Prime（通用显赫猫）",
+      "name_en": "Venari Prime (General Exalted Kavat)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "mods": [
+        "链接纤维",
+        "链接生命力",
+        "合成 纤维",
+        "磨锋之爪",
+        "动物本能 Prime",
+        "技法 猛袭",
+        "领袖 Prime",
+        "传染连结",
+        "重大连结",
+        "搜集"
+      ],
+      "claws": {
+        "name": "薇娜丽 Prime 利爪",
+        "name_en": "Venari Prime Claws",
+        "stance": "诡秘姿势",
+        "mods": [
+          "精准调控",
+          "灼热之爪",
+          "捶击",
+          "腐蚀嗜血",
+          "感知利爪",
+          "火焰腺体",
+          "牙齿毒液",
+          "猎人 协力"
+        ]
+      },
+      "notes": "通用显赫猫配卡，爪子配腐蚀 + 火焰 + 撕裂辅助传染连结。",
+      "notes_en": "General Exalted Kavat setup; claws modded for Corrosive + Heat + Slash to fuel Contagious Bond."
+    },
+    {
+      "id": "raksa_kubrow_shield",
+      "name": "防护型库狛（配置 回盾）",
+      "name_en": "Raksa Kubrow (Shield Sustain)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "mods": [
+        "动物本能 Prime",
+        "强固连结",
+        "富足寻回者",
+        "机甲 充能",
+        "空中连结",
+        "链接蓄能",
+        "急速偏斜",
+        "搜集",
+        "保护",
+        "取回"
+      ],
+      "notes": "回盾流防护型库狛，配合高护盾战甲续航。",
+      "notes_en": "Shield-restoring Raksa Kubrow tailored for high-shield Warframe sustain."
+    }
+  ],
+  "companion_riven_recommendations": [
+    {
+      "target": "终极机械狗（阿卡腾爪子）",
+      "source_author": "宕机_47",
+      "source_id": "BV1tHmmznE2e",
+      "recommended_stats": "2+1 紫卡：病毒（+280% 以上）+ 切割 + 负暴率（-100% 以内，未负完均可）",
+      "notes": "病毒省1槽、未负完的切割融合撕裂元素再省1槽，空出2槽位上斩铁（过50%吃坚韧连结）+ 异况超量。",
+      "target_en": "Sister Hound (Akaten)",
+      "recommended_stats_en": "2+1 Riven: Viral (+280%+) + Slash + Negative Crit Chance (within -100%)",
+      "notes_en": "Viral saves 1 slot, un-negated Slash saves another, freeing 2 slots for Galvanized Steel (50%+ for Tenacious Bond) + Condition Overload."
+    }
+  ],
+  "weapon_templates": [
+    {
+      "id": "akarius_prime_corrosive_heat",
+      "name": "阿利乌双枪 Prime（腐蚀火 · 配消化流）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1mQ4u6kETV",
+      "updated_at": "2026-12-25",
+      "arcane": "次要·失活",
+      "exilus": "手枪弹药转换 Prime",
+      "mods": [
+        "猛烈爆发 Prime",
+        "手枪元素师",
+        "黄蜂螫刺",
+        "瘟疫手枪",
+        "镀层 弹头扩散",
+        "痉挛 Prime",
+        "弱点专精 Prime",
+        "火焰装填 Prime"
+      ],
+      "notes": "消化自带病毒时推荐腐蚀火；紫卡推荐2+1弹药效率，有基伤换基伤，高实用可下掉装填。",
+      "name_en": "Akarius Prime (Corrosive + Heat · Nourish Pair)",
+      "notes_en": "Corrosive + Heat pairs with Nourish Viral; look for Ammo Efficiency Riven (replace base damage or reload)."
+    },
+    {
+      "id": "akarius_prime_viral_elec",
+      "name": "阿利乌双枪 Prime（病毒电 · 通用/神盾流）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV1mQ4u6kETV",
+      "updated_at": "2026-12-25",
+      "arcane": "次要·失活",
+      "exilus": "手枪弹药转换 Prime",
+      "mods": [
+        "猛烈爆发 Prime",
+        "手枪元素师",
+        "黄蜂螫刺",
+        "结霜侵蚀",
+        "镀层 弹头扩散",
+        "病原弹头",
+        "弱点专精 Prime",
+        "痉挛 Prime"
+      ],
+      "notes": "元素病毒电，手枪元素师兼顾装填与异常伤害。",
+      "name_en": "Akarius Prime (Viral + Electric · General / Aegis)",
+      "notes_en": "Viral + Electric setup; Pistol Elementalist covers both reload speed and status damage."
+    },
+    {
+      "id": "batoten_primer_riven",
+      "name": "巴托腾（配置 A · 多元素异况）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV16Exg6cEwh",
+      "updated_at": "2026-12-25",
+      "mods": [
+        "紫卡(巴托腾 Cori-visidex)",
+        "压迫点 Prime",
+        "剧毒灾害",
+        "聚焦氡气",
+        "蚀骨寒霜",
+        "爆裂刀刃",
+        "励磁加速",
+        "异况超量"
+      ],
+      "notes": "覆盖火焰、腐蚀、辐射、磁力、病毒多元素触发。",
+      "name_en": "Batoten (Config A · Multi-Element Primer)",
+      "notes_en": "Applies Heat, Corrosive, Radiation, Magnetic, and Viral statuses."
+    },
+    {
+      "id": "landslide_fists_prime_throw",
+      "name": "土石坍方 Prime（配置 Throw · 投石侵染）",
+      "source_author": "宕机_47",
+      "source_platform": "bilibili",
+      "source_id": "BV16Exg6cEwh",
+      "updated_at": "2026-12-25",
+      "arcane": "近战·侵染",
+      "stance": "土石坍方",
+      "mods": [
+        "镀层 斩铁",
+        "急进猛突",
+        "聚焦能量",
+        "电击触点",
+        "异况超量",
+        "镀层 元素师",
+        "创口溃烂",
+        "伏打电能"
+      ],
+      "notes": "三电Mod拉满投石流的电异常与侵染扩散概率。",
+      "name_en": "Landslide Fists Prime (Config Throw · Influence)",
+      "notes_en": "Triple Electric mods maximize Electric procs and Melee Influence spread."
+    },
+    {
+      "id": "whipclaw_prime_influence",
+      "name": "长鞭利爪 Prime（侵染-电）",
+      "name_en": "Whipclaw Prime (Influence - Electric)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "arcane": "近战·侵染",
+      "stance": "长鞭利爪",
+      "mods": [
+        "创口溃烂",
+        "急进猛突",
+        "镀层 斩铁",
+        "镀层 元素师",
+        "肉碾虫 巨颚",
+        "感知打击",
+        "腐蚀跨度",
+        "伏打电能"
+      ],
+      "notes": "长鞭利爪 Prime 侵染电伤流。",
+      "notes_en": "Whipclaw Prime Melee Influence Electric build."
+    },
+    {
+      "id": "balefire_charger_prime_elec",
+      "name": "野火充能者 Prime（显赫_电）",
+      "name_en": "Balefire Charger Prime (Exalted Electric)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "arcane": "次要·失活",
+      "mods": [
+        "胞绊 神枪手",
+        "胞绊 黄蜂螫刺",
+        "猛烈爆发 Prime",
+        "镀层 弹头扩散",
+        "弱点专精 Prime",
+        "致命洪流",
+        "重装火力",
+        "痉挛 Prime"
+      ],
+      "notes": "双胞绊套装触发额外加成，搭配次要·失活打高额电伤爆发。",
+      "notes_en": "Dual Kinbound set bonus paired with Secondary Enervate for heavy Electric AoE burst."
+    },
+    {
+      "id": "diwata_prime_afflictions",
+      "name": "仙女剑 Prime（配置 A · 灾祸叠层）",
+      "name_en": "Diwata Prime (Config A · Impetus Stacking)",
+      "source_author": "海鹰S型",
+      "source_platform": "local",
+      "source_id": "author_build",
+      "updated_at": "2026-12-25",
+      "arcane": "近战·灾祸",
+      "stance": "剃刀之翼",
+      "mods": [
+        "剑风 Prime",
+        "压迫点 Prime",
+        "急进猛突",
+        "重岩者 胸腔",
+        "励磁加速",
+        "狂暴 Prime",
+        "感知打击",
+        "腐蚀跨度"
+      ],
+      "notes": "配合战甲赋能·激励叠层，提供高额技能强度与效率。",
+      "notes_en": "Stacks status effects for Warframe Arcane Impetus to boost Ability Strength & Efficiency."
+    }
+  ],
+  "generic_archetypes": [
+    {
+      "id": "generic_shield_gate",
+      "name": "护盾门生存（通用思路）",
+      "source_author": "通用配卡参考",
+      "updated_at": "2026-12-25",
+      "helminth": "可选：滋养 / 战吼 / 护盾掠夺",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "3红(技能强度)"
+      ],
+      "aura": "快速休整",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·充沛",
+        "赋能·神盾"
+      ],
+      "mods": [
+        "催化护盾",
+        "翻滚防护",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "盲怒",
+        "延伸",
+        "均衡点",
+        "预言 启示"
+      ],
+      "signature_mechanics": [
+        "催化护盾将护盾上限压缩，配合快速休整与预言套装单次施法即可回满护盾并触发完整 1.33 秒无敌帧",
+        "翻滚防护提供 3 秒无敌与异常状态清除，用于处理毒伤/切割等穿盾风险"
+      ],
+      "notes": "适用于绝大多数有护盾战甲的钢铁之路与高波生存；无护盾战甲（如沙甲/蛆甲）请改用血甲减伤硬扛思路。",
+      "name_en": "Shield-Gating Survival (Generic)",
+      "source_author_en": "Generic Reference",
+      "helminth_en": "Optional: Nourish / Roar / Pillage",
+      "signature_mechanics_en": [
+        "Catalyzing Shields lowers max shields so Brief Respite + Augur set restores full shields in one cast for 1.33s invulnerability",
+        "Rolling Guard provides 3s invulnerability and status cleanse against Toxin/Slash threats"
+      ],
+      "notes_en": "Works on most shielded Warframes in Steel Path & endurance; shieldless frames (Inaros/Nidus) should use Health Tank instead."
+    },
+    {
+      "id": "generic_health_tank",
+      "name": "血甲减伤硬扛（通用思路）",
+      "source_author": "通用配卡参考",
+      "updated_at": "2026-12-25",
+      "helminth": "可选：幽暗 / 日蚀 / 滋养",
+      "archon_shards": [
+        "2蓝(护甲)",
+        "1黄(施放速度)",
+        "2红(技能强度)"
+      ],
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·保卫者",
+        "蜕化·重塑"
+      ],
+      "mods": [
+        "暗影 生命力",
+        "暗影 纤维",
+        "暗影 聚精会神",
+        "适应",
+        "持久力 Prime",
+        "川流不息 Prime",
+        "均衡点",
+        "猎人 肾上腺素"
+      ],
+      "signature_mechanics": [
+        "三暗影套装叠加高额生命、护甲与技能强度，配合适应提供最高 90% 抗性减伤",
+        "猎人 肾上腺素受击转蓝，配合蜕化·重塑或赋能·守护形成稳定续航闭环"
+      ],
+      "notes": "适用于高基础血甲或无盾战甲的日常钢铁、仲裁与科研任务；极高波（数千级以上）建议切换护盾门或隐身思路。",
+      "name_en": "Health & Armor Tank (Generic)",
+      "source_author_en": "Generic Reference",
+      "helminth_en": "Optional: Gloom / Eclipse / Nourish",
+      "signature_mechanics_en": [
+        "3-piece Umbral set stacks high Health, Armor, and Ability Strength alongside Adaptation (up to 90% DR)",
+        "Hunter Adrenaline converts health damage to Energy, pairing with Molt Reconstruct & Arcane Guardian for sustain"
+      ],
+      "notes_en": "Ideal for high base Health/Armor or shieldless frames in Steel Path, Arbitrations, and EDA."
+    },
+    {
+      "id": "generic_range_nuke",
+      "name": "范围核爆清图（通用思路）",
+      "source_author": "通用配卡参考",
+      "updated_at": "2026-12-25",
+      "helminth": "可选：战吼（牛吼） / 滋养",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "3红(技能强度)"
+      ],
+      "aura": "腐蚀投射",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "蜕化·升腾",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "过度延展",
+        "延伸",
+        "预言 通灵",
+        "盲怒",
+        "瞬时坚毅",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "均衡点"
+      ],
+      "signature_mechanics": [
+        "过度延展 + 延伸 + 预言 通灵 + 狡诈窜升将技能范围拉至 280%，最大化地图炮覆盖半径",
+        "盲怒 + 瞬时坚毅 + 蜕化·升腾补足过度延展损失的技能强度，均衡点配合充沛保证技能循环"
+      ],
+      "notes": "适用于范围输出或防御清图战甲；若需触发剥甲阈值，可按战甲特性微调强度与持续槽位。",
+      "name_en": "Max-Range Map Nuke (Generic)",
+      "source_author_en": "Generic Reference",
+      "helminth_en": "Optional: Roar / Nourish",
+      "signature_mechanics_en": [
+        "Overextended + Stretch + Augur Reach + Cunning Drift hits 280% Ability Range for maximum AoE coverage",
+        "Blind Rage + Transient Fortitude + Molt Augmented recover Strength while Equilibrium + Arcane Energize sustain casting"
+      ],
+      "notes_en": "Great for AoE nukers and Defense clearing; tune Strength/Duration if hitting armor-strip breakpoints."
+    },
+    {
+      "id": "generic_team_support",
+      "name": "团队辅助/增伤（通用思路）",
+      "source_author": "通用配卡参考",
+      "updated_at": "2026-12-25",
+      "helminth": "可选：战吼（牛吼） / 滋养",
+      "archon_shards": [
+        "1黄(开局能量)",
+        "1黄(施放速度)",
+        "3红(技能强度)"
+      ],
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "蜕化·升腾",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "盲怒",
+        "暗影 聚精会神",
+        "持久力 Prime",
+        "心志偏狭",
+        "川流不息 Prime",
+        "适应",
+        "均衡点",
+        "延伸"
+      ],
+      "signature_mechanics": [
+        "高强度与高持续兼顾团队增益倍率与 Buff 覆盖时间，减少频繁补技能的断档",
+        "适应 + 顶天立地 Prime 保障辅助战甲在联机高压环境下的稳定站场"
+      ],
+      "notes": "适用于团队增伤、回能、控场或保护型战甲；若技能强依赖范围覆盖队友，可将心志偏狭替换为百折不挠。",
+      "name_en": "Team Support & Buff (Generic)",
+      "source_author_en": "Generic Reference",
+      "helminth_en": "Optional: Roar / Nourish",
+      "signature_mechanics_en": [
+        "High Strength + High Duration maximizes buff potency and uptime with minimal recasting",
+        "Adaptation + Primed Sure Footed keep support frames stable in high-pressure squad play"
+      ],
+      "notes_en": "Fits team buff, energy, and protection frames; swap Narrow Minded for Constitution if squad Range is needed."
+    }
+  ]
+}

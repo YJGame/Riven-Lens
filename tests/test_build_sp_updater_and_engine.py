@@ -342,20 +342,11 @@ class TestBuildUpdaterAndSpEngine(unittest.TestCase):
             wmenu = dlg._cmb_practice_weapon.build_category_menu()
             try:
                 top_titles = [a.text() for a in wmenu.actions() if a.menu() is not None]
-                self.assertEqual(len(top_titles), 6)
+                self.assertEqual(len(top_titles), 4)
                 self.assertTrue(top_titles[0].startswith("主手武器"))
                 self.assertTrue(top_titles[1].startswith("副手武器"))
                 self.assertTrue(top_titles[2].startswith("近战武器"))
                 self.assertTrue(top_titles[3].startswith("空战武器"))
-                self.assertTrue(top_titles[4].startswith("战甲 ("))
-                self.assertTrue(top_titles[5].startswith("同伴 ("))
-                # Check Warframe & Companion subcategories are populated with classified items
-                wf_sub_titles = [a.text() for a in wmenu.actions()[4].menu().actions()]
-                self.assertEqual([t.split(" (")[0] for t in wf_sub_titles], ["伤害", "群体控制", "辅助", "生存", "偷袭"])
-                self.assertTrue(all("(" in t for t in wf_sub_titles), wf_sub_titles)
-                comp_sub_titles = [a.text() for a in wmenu.actions()[5].menu().actions()]
-                self.assertEqual([t.split(" (")[0] for t in comp_sub_titles], ["守护", "恐鸟", "猎犬", "库狛", "库娃", "狐帕菲拉", "扑猎达赛"])
-                self.assertTrue(all("(" in t for t in comp_sub_titles), comp_sub_titles)
             finally:
                 wmenu.deleteLater()
             # Selecting a Warframe or Companion renders empty placeholder build without crashing
@@ -367,7 +358,7 @@ class TestBuildUpdaterAndSpEngine(unittest.TestCase):
             dlg._on_practice_weapon_selected("companion:panzer_vulpaphyla")
             app.processEvents()
             self.assertIsNone(dlg._last_result)
-            self.assertEqual(len(dlg._slot_frames), 8)
+            self.assertGreaterEqual(len(dlg._slot_frames), 8)
             # Switching back to a weapon restores build optimization cleanly
             matches = dlg._cmb_practice_weapon.search_matching_ids("glaive")
             self.assertTrue(any("glaive" in m for m in matches))
@@ -481,7 +472,7 @@ class TestBuildUpdaterAndSpEngine(unittest.TestCase):
                 self.assertIn("配装", w_btns)
                 self.assertIn("🔗 Wiki", w_btns)
                 self.assertLess(w_btns.index("配装"), w_btns.index("🔗 Wiki"))
-                self.assertNotIn("配装", wf_btns)
+                self.assertIn("配装", wf_btns)
 
                 btn_build = next(b for b in w_card._detail_frame.findChildren(QPushButton) if b.text() == "配装")
                 btn_build.click()

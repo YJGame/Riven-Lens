@@ -804,6 +804,11 @@ class RelicAdaptiveCaptureWorker(QThread):
 
 _NON_RELIC_SCREEN_KEYWORDS: Tuple[str, ...] = (
     "虚空裂缝",
+    "选择遗物",
+    "可能获得的奖励",
+    "不装备遗物",
+    "升级遗物",
+    "装备以执行任务",
     "钢铁精华",
     "遗物内含",
     "午夜电波",
@@ -817,6 +822,11 @@ _NON_RELIC_SCREEN_KEYWORDS: Tuple[str, ...] = (
     "娜塔喀萨",
     "退出",
     "void fissure",
+    "select a relic",
+    "select relic",
+    "possible rewards",
+    "no relic",
+    "refine relic",
     "steel essence",
     "nightwave",
     "navigation",
@@ -850,6 +860,10 @@ _RELIC_HEADER_BLACKLIST: Tuple[str, ...] = (
     "arsenal",
     "虚空遗物管理",
     "void relic",
+    "选择遗物",
+    "select a relic",
+    "select relic",
+    "equip relic",
     "杜卡德",
     "ducat",
 )
@@ -858,7 +872,7 @@ _RELIC_HEADER_BLACKLIST: Tuple[str, ...] = (
 def is_valid_relic_header_texts(lines: Sequence[str]) -> bool:
     """Positive whitelist check for top-left Relic Reward screen header (visual trigger only).
 
-    Rejects Inventory / Foundry / Relic Management / Mission Progress / Star Chart screens even when
+    Rejects Inventory / Foundry / Relic Management / Select Relic / Mission Progress / Star Chart screens even when
     Prime parts sit inside the center Relic ROI box.
     """
     if not lines:
@@ -869,7 +883,7 @@ def is_valid_relic_header_texts(lines: Sequence[str]) -> bool:
     compact = "".join(joined.split())
     if any(bad in joined or bad in compact for bad in _RELIC_HEADER_BLACKLIST):
         return False
-    if any(tok in compact for tok in ("报酬", "选择奖励", "选择一份奖励", "选择遗物")):
+    if any(tok in compact for tok in ("报酬", "选择奖励", "选择一份奖励")):
         return True
     if ("fissure" in joined and "reward" in joined) or "select a reward" in joined or "select reward" in joined:
         return True

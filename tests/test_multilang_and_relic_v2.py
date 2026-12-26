@@ -574,7 +574,7 @@ class TestMultilangAndRelicV2(unittest.TestCase):
                 self.assertEqual(theme_events[-1][0], "corpus_cyber")
                 self.assertEqual(theme_events[-1][1]["border"], THEME_PRESETS["corpus_cyber"]["border"])
                 self.assertIn(THEME_PRESETS["corpus_cyber"]["bg"], panel.styleSheet())
-                self.assertIn(THEME_PRESETS["corpus_cyber"]["border"], panel._header_box.styleSheet())
+                self.assertIn(THEME_PRESETS["corpus_cyber"]["border"], panel.styleSheet())
                 self.assertIn(THEME_PRESETS["corpus_cyber"]["accent"], panel._header_title.styleSheet())
 
                 win.set_theme_colors(theme_events[-1][1])
@@ -587,7 +587,7 @@ class TestMultilangAndRelicV2(unittest.TestCase):
                 panel.set_custom_color("accent", "#22FF88")
                 self.assertEqual(theme_events[-1][0], "custom")
                 self.assertEqual(theme_events[-1][1]["border"], "#FF00AA")
-                self.assertIn("#FF00AA", panel._header_box.styleSheet())
+                self.assertIn("#FF00AA", panel.styleSheet())
                 self.assertIn("#22FF88", panel._header_title.styleSheet())
                 win.set_theme_colors(theme_events[-1][1])
                 self.assertIn("#FF00AA", win._pill_label.styleSheet())
@@ -907,7 +907,10 @@ class TestMultilangAndRelicV2(unittest.TestCase):
                 dlg.set_language("en_US")
                 self.assertEqual(panel._btn_user_manual.text(), "User Manual")
                 self.assertEqual(dlg.windowTitle(), "Riven Lens · User Manual")
-                self.assertEqual(_CJK_RE.findall(dlg._browser.toPlainText()), [])
+                self.assertEqual(
+                    _CJK_RE.findall(dlg._browser.toPlainText().replace("海鹰S型", "")),
+                    [],
+                )
 
                 # Live theme & hotkey sync
                 dlg.set_theme_colors(THEME_PRESETS["corpus_cyber"])

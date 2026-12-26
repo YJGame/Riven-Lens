@@ -401,6 +401,79 @@ class TestResourceWikiTabWidget(unittest.TestCase):
                 self.assertIsNone(cjk_re.search(m.location_en))
                 self.assertIsNone(cjk_re.search(m.tips_en))
 
+    def test_omnibox_enter_and_click_filters_all_subviews(self) -> None:
+        from PyQt6.QtCore import QEvent
+        from PyQt6.QtGui import QKeyEvent
+        from src.gear_drop_data import GearDropRepository
+        from src.mod_drop_data import ModDropRepository
+
+        gear_repo = GearDropRepository.instance()
+        if not gear_repo.list_gear():
+            gear_repo.load_cache()
+        mod_repo = ModDropRepository.instance()
+        if not mod_repo.list_mods():
+            mod_repo.load_cache()
+
+        codex = ResourceWikiTabWidget(initial_lang="zh_CN", data_path=_WIKI_JSON)
+        try:
+            # 1. From Resources -> type "Khora (猫甲)" and press Enter -> jumps to Warframes & filters strictly
+            codex._inp_search.setText("Khora (猫甲)")
+            ev = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+            handled = codex.eventFilter(codex._inp_search, ev)
+            self.assertTrue(handled)
+            self.assertEqual(codex._active_subview, "warframes")
+            self.assertFalse(codex._omni_list.isVisible())
+            self.assertIsNotNone(codex._warframe_view)
+            wf_slugs = codex._warframe_view.visible_gear_slugs()
+            self.assertGreaterEqual(len(wf_slugs), 1)
+            self.assertLessEqual(len(wf_slugs), 3, f"Expected filtered Khora entries, got {len(wf_slugs)}")
+            self.assertTrue(any("khora" in s for s in wf_slugs))
+
+            # 2. Pre-set a conflicting weapon filter ("melee"), then jump via Omnibox to a Primary weapon ("Torid")
+            codex._select_subview("weapons")
+            self.assertIsNotNone(codex._weapon_view)
+            codex._weapon_view._apply_weapon_slot_filter("melee", "")
+            codex._select_subview("resources")
+            codex._inp_search.setText("Torid")
+            ev2 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+            codex.eventFilter(codex._inp_search, ev2)
+            self.assertEqual(codex._active_subview, "weapons")
+            self.assertEqual(codex._weapon_view._selected_filter, "all")
+            wp_slugs = codex._weapon_view.visible_gear_slugs()
+            self.assertGreaterEqual(len(wp_slugs), 1)
+            self.assertLessEqual(len(wp_slugs), 5, f"Expected filtered Torid entries, got {len(wp_slugs)}")
+            self.assertTrue(any("torid" in s for s in wp_slugs))
+
+            # 3. Pre-set conflicting Mod source filter ("baro"), then jump via Omnibox to "Blind Rage"
+            codex._select_subview("mods")
+            self.assertIsNotNone(codex._mod_view)
+            codex._mod_view._select_source_filter("baro")
+            codex._select_subview("warframes")
+            codex._warframe_view._inp_search.setText("Blind Rage")
+            ev3 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+            codex.eventFilter(codex._warframe_view._inp_search, ev3)
+            self.assertEqual(codex._active_subview, "mods")
+            self.assertEqual(codex._mod_view._source_filter, "all")
+            mod_slugs = codex._mod_view.visible_mod_slugs()
+            self.assertGreaterEqual(len(mod_slugs), 1)
+            self.assertLessEqual(len(mod_slugs), 5, f"Expected filtered Blind Rage entries, got {len(mod_slugs)}")
+            self.assertTrue(any("blind_rage" in s for s in mod_slugs))
+
+            # 4. From Mods -> press Enter on a Resource ("氩结晶") -> jumps back to Resources & filters strictly
+            codex._select_category("开放世界")
+            codex._select_subview("mods")
+            codex._mod_view._inp_search.setText("氩结晶")
+            ev4 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+            codex.eventFilter(codex._mod_view._inp_search, ev4)
+            self.assertEqual(codex._active_subview, "resources")
+            self.assertEqual(codex._selected_category, "")
+            res_ids = codex.visible_resource_ids()
+            self.assertEqual(res_ids, ["argon_crystal"])
+            self.assertTrue(codex.card_for_id("argon_crystal").is_expanded())
+        finally:
+            codex.shutdown()
+            codex.deleteLater()
+
 
 if __name__ == "__main__":
     unittest.main()

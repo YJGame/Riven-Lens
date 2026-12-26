@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QMouseEvent, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
+    QApplication,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -27,6 +28,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -336,7 +338,10 @@ def filter_resources(
     cat = str(category or "").strip()
     if cat in ("全部", "All", "all"):
         cat = ""
-    tokens = [tok for tok in str(query or "").strip().lower().split() if tok]
+    norm = str(query or "").strip().lower()
+    for ch in ("(", ")", "（", "）", "[", "]", "【", "】"):
+        norm = norm.replace(ch, " ")
+    tokens = [tok for tok in norm.split() if tok]
 
     scored: List[Tuple[int, int, ResourceEntry]] = []
     for idx, entry in enumerate(entries):
@@ -545,6 +550,7 @@ class ResourceAccordionCard(QFrame):
 
     wiki_clicked = pyqtSignal(str)
     expanded_changed = pyqtSignal(str, bool)
+    copy_text_requested = pyqtSignal(str)
 
     def __init__(
         self,
@@ -571,6 +577,8 @@ class ResourceAccordionCard(QFrame):
         self._header = _ClickableHeaderFrame(self)
         self._header.setObjectName("ResourceCardHeader")
         self._header.clicked.connect(self.toggle_expanded)
+        self._header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._header.customContextMenuRequested.connect(self._on_header_context_menu)
 
         h_lay = QHBoxLayout(self._header)
         h_lay.setContentsMargins(10, 7, 10, 7)
@@ -644,6 +652,25 @@ class ResourceAccordionCard(QFrame):
     def toggle_expanded(self) -> None:
         self.set_expanded(not self._expanded)
 
+    def _on_header_context_menu(self, pos) -> None:
+        from src.settings_manager import build_themed_menu_qss
+
+        menu = QMenu(self._header)
+        parent_tab = self.parentWidget()
+        while parent_tab is not None and not hasattr(parent_tab, "_theme_colors"):
+            parent_tab = parent_tab.parentWidget()
+        colors = getattr(parent_tab, "_theme_colors", None) if parent_tab is not None else None
+        fpx = scale_ui_font_px(12, getattr(parent_tab, "_font_px", DEFAULT_OVERLAY_FONT_PX)) if parent_tab is not None else 12
+        menu.setStyleSheet(build_themed_menu_qss(colors, fpx))
+        if self.entry.name_zh:
+            act_zh = menu.addAction(_t(self._lang, f"📋 复制中文名：{self.entry.name_zh}", f"📋 Copy ZH: {self.entry.name_zh}"))
+            act_zh.triggered.connect(lambda _c=False, t=self.entry.name_zh: self.copy_text_requested.emit(t))
+        if self.entry.name_en:
+            act_en = menu.addAction(_t(self._lang, f"📋 复制英文名：{self.entry.name_en}", f"📋 Copy EN: {self.entry.name_en}"))
+            act_en.triggered.connect(lambda _c=False, t=self.entry.name_en: self.copy_text_requested.emit(t))
+        menu.exec(self._header.mapToGlobal(pos))
+        menu.deleteLater()
+
     def set_expanded(self, expanded: bool) -> None:
         target = bool(expanded)
         if target and not self._details_built:
@@ -684,11 +711,11 @@ class ResourceAccordionCard(QFrame):
         )
         self._btn_wishlist.setText("♥" if in_wl else "♡")
         self._btn_wishlist.setStyleSheet(
-            "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; padding: 0px; font-size: 16px; font-weight: bold; }"
-            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; }"
+            "QPushButton#ResourceWishlistBtn { background-color: rgba(251, 113, 133, 0.14); color: #FB7185; border: 1px solid rgba(251, 113, 133, 0.65); border-radius: 6px; padding: 0px; font-size: 16px; font-weight: bold; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: rgba(251, 113, 133, 0.24); border-color: #FB7185; }"
             if in_wl
-            else "QPushButton#ResourceWishlistBtn { background-color: #000000; color: #94A3B8; border: 1px solid rgba(148,163,184,0.45); border-radius: 5px; padding: 0px; font-size: 16px; }"
-            "QPushButton#ResourceWishlistBtn:hover { background-color: #1A1A1A; color: #FDA4AF; border-color: #FB7185; }"
+            else "QPushButton#ResourceWishlistBtn { background-color: transparent; color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.40); border-radius: 6px; padding: 0px; font-size: 16px; }"
+            "QPushButton#ResourceWishlistBtn:hover { background-color: rgba(251, 113, 133, 0.12); color: #FB7185; border-color: rgba(251, 113, 133, 0.65); }"
         )
         self._btn_wishlist.setToolTip(
             _t(self._lang, "已加入愿望单（点击移除）", "In Wishlist (click to remove)")
@@ -846,7 +873,9 @@ class ResourceWikiTabWidget(QWidget):
 
     open_url_requested = pyqtSignal(str)
     open_market_item_requested = pyqtSignal(str)
-    open_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
+    open_build_requested = pyqtSignal(str, str)  # (name_en, name_zh) — weapon
+    open_warframe_build_requested = pyqtSignal(str, str)  # (name_en, name_zh) — warframe
+    open_companion_build_requested = pyqtSignal(str, str)  # (name_en, name_zh) — companion
 
     def __init__(
         self,
@@ -928,10 +957,11 @@ class ResourceWikiTabWidget(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # 0. Subview Switcher Bar (材料 / Mod 获取)
-        sub_row = QHBoxLayout()
-        sub_row.setContentsMargins(0, 0, 0, 0)
-        sub_row.setSpacing(6)
+        # 0. Subview Switcher Bar (responsive 2-row 3x2 grid + right hot-update button)
+        sub_grid = QGridLayout()
+        sub_grid.setContentsMargins(0, 0, 0, 0)
+        sub_grid.setHorizontalSpacing(6)
+        sub_grid.setVerticalSpacing(5)
 
         self._btn_sub_resources = QPushButton("", self)
         self._btn_sub_resources.setObjectName("CodexSubviewBtn")
@@ -940,7 +970,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_resources.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_resources.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sub_resources.clicked.connect(lambda: self._select_subview("resources"))
-        sub_row.addWidget(self._btn_sub_resources)
+        sub_grid.addWidget(self._btn_sub_resources, 0, 0)
 
         self._btn_sub_mods = QPushButton("", self)
         self._btn_sub_mods.setObjectName("CodexSubviewBtn")
@@ -949,7 +979,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_mods.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_mods.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sub_mods.clicked.connect(lambda: self._select_subview("mods"))
-        sub_row.addWidget(self._btn_sub_mods)
+        sub_grid.addWidget(self._btn_sub_mods, 0, 1)
 
         self._btn_sub_warframes = QPushButton("", self)
         self._btn_sub_warframes.setObjectName("CodexSubviewBtn")
@@ -958,7 +988,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_warframes.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_warframes.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sub_warframes.clicked.connect(lambda: self._select_subview("warframes"))
-        sub_row.addWidget(self._btn_sub_warframes)
+        sub_grid.addWidget(self._btn_sub_warframes, 0, 2)
 
         self._btn_sub_weapons = QPushButton("", self)
         self._btn_sub_weapons.setObjectName("CodexSubviewBtn")
@@ -967,7 +997,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_weapons.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_weapons.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sub_weapons.clicked.connect(lambda: self._select_subview("weapons"))
-        sub_row.addWidget(self._btn_sub_weapons)
+        sub_grid.addWidget(self._btn_sub_weapons, 1, 0)
 
         self._btn_sub_companions = QPushButton("", self)
         self._btn_sub_companions.setObjectName("CodexSubviewBtn")
@@ -976,7 +1006,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_companions.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_companions.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sub_companions.clicked.connect(lambda: self._select_subview("companions"))
-        sub_row.addWidget(self._btn_sub_companions)
+        sub_grid.addWidget(self._btn_sub_companions, 1, 1)
 
         self._btn_sub_arcanes = QPushButton("", self)
         self._btn_sub_arcanes.setObjectName("CodexSubviewBtn")
@@ -985,18 +1015,19 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_arcanes.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_arcanes.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sub_arcanes.clicked.connect(lambda: self._select_subview("arcanes"))
-        sub_row.addWidget(self._btn_sub_arcanes)
-
-        sub_row.addStretch(1)
+        sub_grid.addWidget(self._btn_sub_arcanes, 1, 2)
 
         self._btn_hot_update = QPushButton("", self)
         self._btn_hot_update.setObjectName("ResourceClearBtn")
         self._btn_hot_update.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_hot_update.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_hot_update.clicked.connect(self._on_hot_update_clicked)
-        sub_row.addWidget(self._btn_hot_update)
+        sub_grid.addWidget(self._btn_hot_update, 0, 3, 2, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        sub_grid.setColumnStretch(0, 1)
+        sub_grid.setColumnStretch(1, 1)
+        sub_grid.setColumnStretch(2, 1)
 
-        root.addLayout(sub_row)
+        root.addLayout(sub_grid)
 
         # Stacked subviews
         self._sub_stack = QStackedWidget(self)
@@ -1082,6 +1113,14 @@ class ResourceWikiTabWidget(QWidget):
         self._lbl_empty.setVisible(False)
         self._list_lay.addWidget(self._lbl_empty)
 
+        self._btn_empty_clear = QPushButton("", self._list_container)
+        self._btn_empty_clear.setObjectName("ResourceClearBtn")
+        self._btn_empty_clear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_empty_clear.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_empty_clear.clicked.connect(self._on_clear_clicked)
+        self._btn_empty_clear.setVisible(False)
+        self._list_lay.addWidget(self._btn_empty_clear, 0, Qt.AlignmentFlag.AlignHCenter)
+
         self._cross_match_box = QWidget(self._list_container)
         self._cross_match_lay = QVBoxLayout(self._cross_match_box)
         self._cross_match_lay.setContentsMargins(16, 4, 16, 12)
@@ -1162,6 +1201,7 @@ class ResourceWikiTabWidget(QWidget):
             )
             wfv.open_url_requested.connect(self.open_url_requested.emit)
             wfv.open_market_item_requested.connect(self.open_market_item_requested.emit)
+            wfv.open_build_requested.connect(self.open_warframe_build_requested.emit)
             wfv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
             self._warframe_view = wfv
             self._attach_codex_omnibox(wfv._inp_search)
@@ -1195,6 +1235,7 @@ class ResourceWikiTabWidget(QWidget):
             )
             cpv.open_url_requested.connect(self.open_url_requested.emit)
             cpv.open_market_item_requested.connect(self.open_market_item_requested.emit)
+            cpv.open_build_requested.connect(self.open_companion_build_requested.emit)
             cpv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
             self._companion_view = cpv
             self._attach_codex_omnibox(cpv._inp_search)
@@ -1293,7 +1334,9 @@ class ResourceWikiTabWidget(QWidget):
 
         if subview == "resources":
             if self._selected_category:
-                self._select_category("")
+                self._selected_category = ""
+                for key, btn in self._category_buttons.items():
+                    btn.setChecked(key == "")
             self._inp_search.blockSignals(True)
             self._inp_search.setText(q_text)
             self._inp_search.blockSignals(False)
@@ -1301,46 +1344,22 @@ class ResourceWikiTabWidget(QWidget):
             card = self._cards_by_id.get(item_id)
             if card is not None and hasattr(card, "set_expanded"):
                 card.set_expanded(True)
-        elif subview == "mods" and self._mod_view is not None:
-            if hasattr(self._mod_view, "_select_source_filter"):
-                self._mod_view._select_source_filter("all")
-            self._mod_view._inp_search.blockSignals(True)
-            self._mod_view._inp_search.setText(q_text)
-            self._mod_view._inp_search.blockSignals(False)
-            if hasattr(self._mod_view, "refresh_view"):
-                self._mod_view.refresh_view(preserve_scroll=False)
-        elif subview == "warframes" and self._warframe_view is not None:
-            if hasattr(self._warframe_view, "_select_source_filter"):
-                self._warframe_view._select_source_filter("all")
-            self._warframe_view._inp_search.blockSignals(True)
-            self._warframe_view._inp_search.setText(q_text)
-            self._warframe_view._inp_search.blockSignals(False)
-            if hasattr(self._warframe_view, "refresh_view"):
-                self._warframe_view.refresh_view(preserve_scroll=False)
-        elif subview == "weapons" and self._weapon_view is not None:
-            if hasattr(self._weapon_view, "_select_source_filter"):
-                self._weapon_view._select_source_filter("all")
-            self._weapon_view._inp_search.blockSignals(True)
-            self._weapon_view._inp_search.setText(q_text)
-            self._weapon_view._inp_search.blockSignals(False)
-            if hasattr(self._weapon_view, "refresh_view"):
-                self._weapon_view.refresh_view(preserve_scroll=False)
-        elif subview == "companions" and self._companion_view is not None:
-            if hasattr(self._companion_view, "_select_filter"):
-                self._companion_view._select_filter("all")
-            self._companion_view._inp_search.blockSignals(True)
-            self._companion_view._inp_search.setText(q_text)
-            self._companion_view._inp_search.blockSignals(False)
-            if hasattr(self._companion_view, "refresh_view"):
-                self._companion_view.refresh_view(preserve_scroll=False)
-        elif subview == "arcanes" and self._arcane_view is not None:
-            if hasattr(self._arcane_view, "_select_filter"):
-                self._arcane_view._select_filter("all")
-            self._arcane_view._inp_search.blockSignals(True)
-            self._arcane_view._inp_search.setText(q_text)
-            self._arcane_view._inp_search.blockSignals(False)
-            if hasattr(self._arcane_view, "refresh_view"):
-                self._arcane_view.refresh_view(preserve_scroll=False)
+        else:
+            target_view = {
+                "mods": self._mod_view,
+                "warframes": self._warframe_view,
+                "weapons": self._weapon_view,
+                "companions": self._companion_view,
+                "arcanes": self._arcane_view,
+            }.get(subview)
+            if target_view is not None:
+                if hasattr(target_view, "apply_external_search"):
+                    target_view.apply_external_search(q_text, expand_slug=item_id)
+                elif hasattr(target_view, "refresh_view"):
+                    target_view._inp_search.blockSignals(True)
+                    target_view._inp_search.setText(q_text)
+                    target_view._inp_search.blockSignals(False)
+                    target_view.refresh_view(preserve_scroll=False)
 
     def _on_codex_omni_item_activated(self, item: Optional[QListWidgetItem]) -> None:
         if item is None:
@@ -1350,6 +1369,21 @@ class ResourceWikiTabWidget(QWidget):
             self._omni_list.hide()
             return
         self._activate_codex_row(row)
+
+    def _flush_active_subview_filter(self) -> None:
+        """Immediately apply filter on the currently active subview (bypassing debounce)."""
+        if self._active_subview == "resources":
+            self._apply_filter()
+            return
+        active_view = {
+            "mods": self._mod_view,
+            "warframes": self._warframe_view,
+            "weapons": self._weapon_view,
+            "companions": self._companion_view,
+            "arcanes": self._arcane_view,
+        }.get(self._active_subview)
+        if active_view is not None and hasattr(active_view, "refresh_view"):
+            active_view.refresh_view(preserve_scroll=False)
 
     def eventFilter(self, watched: Any, event: QEvent) -> bool:  # noqa: N802
         if isinstance(watched, QLineEdit):
@@ -1373,18 +1407,28 @@ class ResourceWikiTabWidget(QWidget):
                         self._omni_list.hide()
                         return True
                 elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    self._omni_timer.stop()
+                    self._omni_list.hide()
                     q = watched.text().strip()
                     if q:
                         hits = search_codex_all(q, self._entries, lang=self._lang, limit=4)
                         if hits and hits[0].get("subview") != self._active_subview:
                             self._activate_codex_row(hits[0])
                             return True
+                    self._flush_active_subview_filter()
+                    return True
             elif et == QEvent.Type.FocusIn:
                 if watched.text().strip():
                     self._schedule_codex_omnibox(watched)
             elif et == QEvent.Type.FocusOut:
                 QTimer.singleShot(140, self._hide_omni_if_unfocused)
         return super().eventFilter(watched, event)
+
+    def apply_saved_habits(self, settings: Any) -> None:
+        self._habits_settings = settings
+        saved = (getattr(settings, "last_subview_keys", None) or {}).get("resources", "")
+        if saved in ("resources", "mods", "warframes", "weapons", "companions", "arcanes") and saved != self._active_subview:
+            self._select_subview(saved)
 
     def _select_subview(self, key: str) -> None:
         self._omni_timer.stop()
@@ -1393,6 +1437,14 @@ class ResourceWikiTabWidget(QWidget):
         valid = {"resources": 0, "mods": 1, "warframes": 2, "weapons": 3, "companions": 4, "arcanes": 5}
         target = key if key in valid else "resources"
         self._active_subview = target
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.last_subview_keys["resources"] = target
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(subview_pair=("resources", target))
+            except Exception:
+                pass
         self._btn_sub_resources.setChecked(target == "resources")
         self._btn_sub_mods.setChecked(target == "mods")
         self._btn_sub_warframes.setChecked(target == "warframes")
@@ -1536,6 +1588,7 @@ class ResourceWikiTabWidget(QWidget):
         for entry in self._entries:
             card = ResourceAccordionCard(entry, lang=self._lang, parent=self._list_container)
             card.wiki_clicked.connect(self.open_url_requested.emit)
+            card.copy_text_requested.connect(self._copy_with_feedback)
             self._list_lay.insertWidget(insert_pos, card)
             insert_pos += 1
             self._card_order.append(card)
@@ -1578,6 +1631,10 @@ class ResourceWikiTabWidget(QWidget):
                     card.setVisible(False)
             has_results = len(matched) > 0
             self._lbl_empty.setVisible(not has_results)
+            self._btn_empty_clear.setText(_t(self._lang, "✕ 清空筛选", "✕ Clear Filters"))
+            self._btn_empty_clear.setVisible(
+                (not has_results) and (bool(query.strip()) or self._selected_category != "all")
+            )
             self._rebuild_cross_matches(query.strip() if not has_results else "")
         finally:
             self._list_container.setUpdatesEnabled(True)
@@ -1588,6 +1645,25 @@ class ResourceWikiTabWidget(QWidget):
             self._lbl_count.setText(f"{shown}/{total} 项" if shown != total else f"共 {total} 项")
         else:
             self._lbl_count.setText(f"{shown}/{total}" if shown != total else f"{total} items")
+        self._last_count_text = self._lbl_count.text()
+
+    def _copy_with_feedback(self, text: str) -> None:
+        val = str(text or "").strip()
+        if not val:
+            return
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(val)
+        self._lbl_count.setText(_t(self._lang, f"✓ 已复制：{val}", f"✓ Copied: {val}"))
+        if not hasattr(self, "_copy_count_timer"):
+            self._copy_count_timer = QTimer(self)
+            self._copy_count_timer.setSingleShot(True)
+            self._copy_count_timer.timeout.connect(self._restore_count_text)
+        self._copy_count_timer.start(1600)
+
+    def _restore_count_text(self) -> None:
+        if hasattr(self, "_last_count_text"):
+            self._lbl_count.setText(self._last_count_text)
 
     def visible_resource_ids(self) -> List[str]:
         """Return currently visible resource IDs in rendered layout order."""
@@ -1777,6 +1853,12 @@ class ResourceWikiTabWidget(QWidget):
         if self._mod_view is not None:
             self._mod_view.set_worldstate_snapshot(snapshot)
 
+    def get_active_search_input(self) -> Optional[QLineEdit]:
+        cur = self._sub_stack.currentWidget() if hasattr(self, "_sub_stack") else None
+        if cur is self._resource_page or cur is None:
+            return getattr(self, "_inp_search", None)
+        return getattr(cur, "_inp_search", None) or getattr(self, "_inp_search", None)
+
     def set_language(self, lang: str) -> None:
         self._lang = str(lang or "zh_CN")
         self._retranslate()
@@ -1853,13 +1935,21 @@ class ResourceWikiTabWidget(QWidget):
         accent_hex = self._theme_colors.get("accent", "#FFD54F")
         text_hex = self._theme_colors.get("text", "#F0F4FC")
 
-        card_bg = _blend_hex(bg_hex, "#FFFFFF", 0.05)
-        card_hover = _blend_hex(bg_hex, "#FFFFFF", 0.09)
-        detail_bg = _blend_hex(bg_hex, "#000000", 0.16)
-        method_bg = _blend_hex(bg_hex, "#FFFFFF", 0.035)
-        input_bg = _blend_hex(bg_hex, "#000000", 0.22)
-        muted_text = _blend_hex(text_hex, bg_hex, 0.36)
+        c_bg = QColor(bg_hex)
+        is_light = (0.299 * c_bg.red() + 0.587 * c_bg.green() + 0.114 * c_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        card_bg = _blend_hex(bg_hex, elev, 0.045 if is_light else 0.075)
+        card_hover = _blend_hex(bg_hex, elev, 0.075 if is_light else 0.115)
+        card_pressed = _blend_hex(bg_hex, elev, 0.025 if is_light else 0.03)
+        detail_bg = _blend_hex(bg_hex, "#000000" if not is_light else "#000000", 0.04 if is_light else 0.14)
+        method_bg = _blend_hex(bg_hex, elev, 0.025 if is_light else 0.035)
+        input_bg = _blend_hex(bg_hex, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
+        card_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
+        subtle_border = "rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)"
+        hover_border = _rgba_str(accent_hex, 0.65)
+        muted_text = _rgba_str(text_hex, 0.58)
         sub_text = _blend_hex(text_hex, bg_hex, 0.18)
+        disabled_fg = _rgba_str(text_hex, 0.38)
         accent_fg = _contrast_text_hex(accent_hex)
 
         base_px = scale_ui_font_px(13, self._font_px)
@@ -1871,9 +1961,9 @@ class ResourceWikiTabWidget(QWidget):
             QPushButton#CodexSubviewBtn {{
                 background: {card_bg};
                 color: {sub_text};
-                border: 1px solid {border_hex};
-                border-radius: 13px;
-                padding: 4px 13px;
+                border: 1px solid {card_border};
+                border-radius: 10px;
+                padding: 5px 13px;
                 font-size: {sm_px}px;
                 font-weight: 600;
             }}
@@ -1886,13 +1976,18 @@ class ResourceWikiTabWidget(QWidget):
                 min-width: 30px;
             }}
             QPushButton#CodexSubviewBtn:hover {{
-                border: 1px solid {accent_hex};
+                background: {card_hover};
+                border: 1px solid {hover_border};
                 color: {text_hex};
             }}
+            QPushButton#CodexSubviewBtn:pressed {{
+                background: {card_pressed};
+                border: 1px solid {accent_hex};
+            }}
             QPushButton#CodexSubviewBtn:checked {{
-                background: {_rgba_str(accent_hex, 0.22)};
+                background: {_rgba_str(accent_hex, 0.16)};
                 color: {accent_hex};
-                border: 1.5px solid {accent_hex};
+                border: 1px solid {hover_border};
                 font-weight: 700;
             }}
             QWidget#ResourceListContainer {{
@@ -1904,31 +1999,40 @@ class ResourceWikiTabWidget(QWidget):
             }}
             QFrame#ResourceTopCard {{
                 background: {card_bg};
-                border: 1px solid {border_hex};
+                border: 1px solid {card_border};
                 border-radius: 8px;
             }}
             QLineEdit#ResourceSearchInput {{
                 background: {input_bg};
                 color: {text_hex};
-                border: 1px solid {border_hex};
+                border: 1px solid {card_border};
                 border-radius: 6px;
-                padding: 5px 8px;
+                padding: 6px 10px;
                 font-size: {base_px}px;
             }}
             QLineEdit#ResourceSearchInput:focus {{
-                border: 1px solid {accent_hex};
+                border: 1px solid {hover_border};
             }}
             QPushButton#ResourceClearBtn {{
                 background: {card_hover};
                 color: {text_hex};
-                border: 1px solid {border_hex};
+                border: 1px solid {card_border};
                 border-radius: 6px;
-                padding: 5px 10px;
+                padding: 5px 12px;
                 font-size: {sm_px}px;
+                font-weight: 600;
             }}
             QPushButton#ResourceClearBtn:hover {{
-                border: 1px solid {accent_hex};
+                border: 1px solid {hover_border};
                 color: {accent_hex};
+            }}
+            QPushButton#ResourceClearBtn:pressed {{
+                background: {card_pressed};
+                border-color: {accent_hex};
+            }}
+            QPushButton#ResourceClearBtn:disabled {{
+                color: {disabled_fg};
+                border-color: {subtle_border};
             }}
             QLabel#ResourceCountLabel {{
                 color: {muted_text};
@@ -1938,15 +2042,19 @@ class ResourceWikiTabWidget(QWidget):
             QPushButton#ResourceCatChip {{
                 background: {input_bg};
                 color: {sub_text};
-                border: 1px solid {border_hex};
-                border-radius: 6px;
-                padding: 4px 6px;
+                border: 1px solid {card_border};
+                border-radius: 10px;
+                padding: 4px 8px;
                 font-size: {xs_px}px;
                 font-weight: 500;
             }}
             QPushButton#ResourceCatChip:hover {{
-                border: 1px solid {accent_hex};
+                background: {card_hover};
+                border: 1px solid {hover_border};
                 color: {text_hex};
+            }}
+            QPushButton#ResourceCatChip:pressed {{
+                background: {card_pressed};
             }}
             QPushButton#ResourceCatChip:checked {{
                 background: {accent_hex};
@@ -1956,12 +2064,15 @@ class ResourceWikiTabWidget(QWidget):
             }}
             QFrame#ResourceCard {{
                 background: {card_bg};
-                border: 1px solid {border_hex};
-                border-radius: 7px;
+                border: 1px solid {card_border};
+                border-radius: 8px;
+            }}
+            QFrame#ResourceCard:hover {{
+                border-color: {hover_border};
             }}
             QFrame#ResourceCardHeader {{
                 background: transparent;
-                border-radius: 7px;
+                border-radius: 8px;
             }}
             QFrame#ResourceCardHeader:hover {{
                 background: {card_hover};
@@ -1982,13 +2093,14 @@ class ResourceWikiTabWidget(QWidget):
             }}
             QLabel#ResourceCatBadge {{
                 font-size: {xs_px}px;
+                border-radius: 10px;
             }}
             QPushButton#ResourceWikiBtn {{
                 background: {_rgba_str(accent_hex, 0.14)};
                 color: {accent_hex};
                 border: 1px solid {_rgba_str(accent_hex, 0.42)};
-                border-radius: 5px;
-                padding: 2px 8px;
+                border-radius: 6px;
+                padding: 3px 10px;
                 font-size: {xs_px}px;
                 font-weight: 600;
             }}
@@ -1996,16 +2108,19 @@ class ResourceWikiTabWidget(QWidget):
                 background: {accent_hex};
                 color: {accent_fg};
             }}
+            QPushButton#ResourceWikiBtn:pressed {{
+                background: {_rgba_str(accent_hex, 0.78)};
+            }}
             QFrame#ResourceDetailBox {{
                 background: {detail_bg};
-                border-top: 1px solid {border_hex};
-                border-bottom-left-radius: 7px;
-                border-bottom-right-radius: 7px;
+                border-top: 1px solid {subtle_border};
+                border-bottom-left-radius: 8px;
+                border-bottom-right-radius: 8px;
             }}
             QFrame#ResourceMethodCard {{
                 background: {method_bg};
-                border: 1px solid {_rgba_str(border_hex, 0.75)};
-                border-radius: 6px;
+                border: 1px solid {subtle_border};
+                border-radius: 8px;
             }}
             QLabel#ResourceRankBadge {{
                 font-size: {xs_px}px;
@@ -2021,7 +2136,7 @@ class ResourceWikiTabWidget(QWidget):
                 font-weight: 500;
             }}
             QLabel#ResourceMethodTips {{
-                color: {sub_text};
+                color: {muted_text};
                 font-size: {xs_px}px;
             }}
             QLabel#ResourceEmptyLabel {{
@@ -2034,20 +2149,20 @@ class ResourceWikiTabWidget(QWidget):
         self._omni_list.setStyleSheet(
             f"""
             QListWidget#CodexOmniPopup {{
-                background: {bg_hex};
+                background: {card_bg};
                 color: {text_hex};
-                border: 1.5px solid {accent_hex};
-                border-radius: 7px;
-                padding: 3px;
+                border: 1px solid {hover_border};
+                border-radius: 8px;
+                padding: 4px;
                 font-size: {sm_px}px;
             }}
             QListWidget#CodexOmniPopup::item {{
-                padding: 4px 8px;
-                border-radius: 4px;
+                padding: 5px 8px;
+                border-radius: 6px;
             }}
             QListWidget#CodexOmniPopup::item:selected,
             QListWidget#CodexOmniPopup::item:hover {{
-                background: {_rgba_str(accent_hex, 0.22)};
+                background: {_rgba_str(accent_hex, 0.20)};
                 color: {text_hex};
             }}
             """

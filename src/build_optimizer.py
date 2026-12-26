@@ -1854,9 +1854,11 @@ def _get_companion_subtype_map() -> Dict[str, str]:
 
 
 def list_warframe_and_companion_menu_entries() -> List[WeaponVariantInfo]:
-    """Return categorized Warframe & Companion placeholder entries for the Local Builder dropdown."""
+    """Return categorized Warframe & Companion entries for the Local Builder dropdown."""
     out: List[WeaponVariantInfo] = []
+    known_wf_slugs: Set[str] = set()
     for slug, name_en, name_zh, _role in _WARFRAME_ROLE_ROSTER:
+        known_wf_slugs.add(slug)
         out.append(
             WeaponVariantInfo(
                 slug=f"warframe:{slug}",
@@ -1870,6 +1872,29 @@ def list_warframe_and_companion_menu_entries() -> List[WeaponVariantInfo]:
                 is_adversary=False,
             )
         )
+    # Include any newly added Warframes from `data/Build/` (e.g. Brysko, Uriel) not yet in static roster
+    try:
+        from src.player_builds_dialog import PlayerBuildRepository
+
+        for extra_slug, extra_en, extra_zh in PlayerBuildRepository.instance().list_distinct_frame_entities():
+            if extra_slug in known_wf_slugs:
+                continue
+            known_wf_slugs.add(extra_slug)
+            out.append(
+                WeaponVariantInfo(
+                    slug=f"warframe:{extra_slug}",
+                    name_zh=extra_zh,
+                    name_en=extra_en,
+                    weapon_class="warframe",
+                    crit_chance=0.0,
+                    crit_mult=1.0,
+                    status_chance=0.0,
+                    tier_rank=0,
+                    is_adversary=False,
+                )
+            )
+    except Exception:
+        pass
     try:
         from src.gear_drop_data import build_curated_companion_records
 
@@ -2093,6 +2118,8 @@ def categorize_weapons_for_menu(
 
     tree: List[Tuple[str, List[Tuple[str, List[WeaponVariantInfo]]]]] = []
     for top_key, top_zh, top_en, subs in WEAPON_MENU_GROUPS:
+        if top_key in ("warframe", "companion") and not any(buckets.get((top_key, sk)) for sk, _, _ in subs):
+            continue
         top_lbl = top_zh if is_zh else top_en
         sub_list: List[Tuple[str, List[WeaponVariantInfo]]] = []
         for sub_key, sub_zh, sub_en in subs:

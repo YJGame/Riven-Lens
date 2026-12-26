@@ -578,6 +578,7 @@ class ArbitrationTabWidget(QWidget):
 
         self._btn_refresh = QPushButton("")
         self._btn_refresh.setObjectName("SecondaryBtn")
+        self._btn_refresh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False))
         tb_lay.addWidget(self._btn_refresh)
@@ -626,16 +627,19 @@ class ArbitrationTabWidget(QWidget):
         accent = c.get("accent", "#FFD166")
         text = c.get("text", "#F3ECFF")
 
-        surface = self._blend_hex(bg, "#FFFFFF", 0.055)
-        surface_alt = self._blend_hex(bg, border, 0.10)
-        surface_pressed = self._blend_hex(bg, "#000000", 0.16)
-        border_soft = self._blend_hex(bg, border, 0.42)
-        border_dim = self._blend_hex(bg, border, 0.24)
+        qc_bg = QColor(bg)
+        is_light = (0.299 * qc_bg.red() + 0.587 * qc_bg.green() + 0.114 * qc_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        surface = self._blend_hex(bg, elev, 0.045 if is_light else 0.075)
+        surface_alt = self._blend_hex(bg, elev, 0.075 if is_light else 0.115)
+        surface_pressed = self._blend_hex(bg, elev, 0.025 if is_light else 0.03)
+        border_soft = self._rgba_str(accent, 0.65)
+        border_dim = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
         # 3-tier text contrast hierarchy derived from theme text color
         text_tier2 = self._blend_hex(text, bg, 0.14)
-        muted = self._rgba_str(text, 0.60)
-        disabled_fg = self._rgba_str(text, 0.40)
-        disabled_bg = self._blend_hex(bg, "#FFFFFF", 0.04)
+        muted = self._rgba_str(text, 0.58)
+        disabled_fg = self._rgba_str(text, 0.38)
+        disabled_bg = self._blend_hex(bg, elev, 0.02)
         f11 = self._fpx(11)
         f12 = self._fpx(12)
         f13 = self._fpx(13)
@@ -706,8 +710,8 @@ class ArbitrationTabWidget(QWidget):
             QPushButton#ArbFilterPill {{
                 background-color: {surface};
                 color: {text_tier2};
-                border: 1px solid {border_soft};
-                border-radius: 6px;
+                border: 1px solid {border_dim};
+                border-radius: 10px;
                 padding: 4px 10px;
                 font-size: {f11}px;
                 font-weight: 600;
@@ -716,15 +720,16 @@ class ArbitrationTabWidget(QWidget):
             QPushButton#ArbFilterPill:hover {{
                 background-color: {surface_alt};
                 color: {text};
-                border-color: {accent};
+                border-color: {border_soft};
             }}
             QPushButton#ArbFilterPill:pressed {{
                 background-color: {surface_pressed};
             }}
             QPushButton#ArbFilterPill:checked {{
-                background-color: {border};
-                color: {self._contrast_fg(border)};
-                border: 1px solid {accent};
+                background-color: {self._rgba_str(accent, 0.18)};
+                color: {accent};
+                border: 1px solid {border_soft};
+                font-weight: bold;
             }}
             QPushButton#ArbFilterPill:disabled {{
                 background-color: {disabled_bg};
@@ -1068,6 +1073,7 @@ class ArbitrationTabWidget(QWidget):
                 row = QHBoxLayout()
                 btn_retry = QPushButton(_t(lang, "🔄 立即重试", "🔄 Retry Now"))
                 btn_retry.setObjectName("AccentBtn")
+                btn_retry.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 btn_retry.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_retry.clicked.connect(lambda: self.refresh_now(force=True))
                 row.addWidget(btn_retry)
@@ -1227,6 +1233,7 @@ class ArbitrationTabWidget(QWidget):
             hb.setObjectName("ArbFilterPill")
             hb.setCheckable(True)
             hb.setChecked(self._upcoming_hours == hrs)
+            hb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             hb.setCursor(Qt.CursorShape.PointingHandCursor)
             hb.clicked.connect(lambda _c=False, h=hrs: self.set_upcoming_hours(h))
             hdr_row.addWidget(hb)
@@ -1248,6 +1255,7 @@ class ArbitrationTabWidget(QWidget):
             pb.setObjectName("ArbFilterPill")
             pb.setCheckable(True)
             pb.setChecked(self._tier_filter == fkey)
+            pb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             pb.setCursor(Qt.CursorShape.PointingHandCursor)
             pb.clicked.connect(lambda _c=False, k=fkey: self.set_tier_filter(k))
             filter_row.addWidget(pb)
@@ -1324,6 +1332,7 @@ class ArbitrationTabWidget(QWidget):
             _t(lang, f"{arrow} 📊 仲裁效率评级说明 (S / A / B / C / D)   [{hint}]", f"{arrow} 📊 Efficiency Tier Legend (S / A / B / C / D)   [{hint}]")
         )
         btn_leg.setObjectName("ArbLegendToggle")
+        btn_leg.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_leg.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_leg.clicked.connect(self._toggle_legend)
         self._body_lay.addWidget(btn_leg)

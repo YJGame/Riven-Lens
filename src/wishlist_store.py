@@ -25,7 +25,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from src.data_updater import get_data_dir, resolve_data_file
 from src.icon_manager import infer_item_category_key, normalize_wiki_title
-from src.io_utils import atomic_write_json
+from src.io_utils import atomic_write_json, resolve_user_config_path
 from src.settings_manager import load_user_settings, save_user_settings
 
 DEFAULT_WISHLIST_FILENAME = "wishlist.json"
@@ -886,11 +886,19 @@ class WishlistStore(QObject):
         parent: Optional[QObject] = None,
     ) -> None:
         super().__init__(parent)
-        self._path = Path(path) if path is not None else (get_data_dir() / DEFAULT_WISHLIST_FILENAME)
+        self._path = (
+            Path(path)
+            if path is not None
+            else resolve_user_config_path(DEFAULT_WISHLIST_FILENAME)
+        )
         self._legacy_watchlist_path = (
             Path(legacy_watchlist_path)
             if legacy_watchlist_path is not None
-            else (self._path.parent / LEGACY_MARKET_WATCHLIST_FILENAME)
+            else (
+                (self._path.parent / LEGACY_MARKET_WATCHLIST_FILENAME)
+                if path is not None
+                else resolve_user_config_path(LEGACY_MARKET_WATCHLIST_FILENAME)
+            )
         )
         self._settings_path = Path(settings_path) if settings_path is not None else None
         self._prime_prices_path = prime_prices_path

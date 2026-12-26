@@ -509,6 +509,7 @@ class MarketPriceTabWidget(QWidget):
 
         self._btn_search = QPushButton(self._search_frame)
         self._btn_search.setObjectName("MarketAccentBtn")
+        self._btn_search.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_search.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_search.clicked.connect(self._on_search_submitted)
         search_row.addWidget(self._btn_search)
@@ -530,7 +531,7 @@ class MarketPriceTabWidget(QWidget):
         self._history_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._history_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._history_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._history_scroll.setFixedHeight(40)
+        self._history_scroll.setMinimumHeight(38)
         self._history_container = QWidget()
         self._history_chips_lay = QHBoxLayout(self._history_container)
         self._history_chips_lay.setContentsMargins(0, 2, 0, 2)
@@ -654,12 +655,14 @@ class MarketPriceTabWidget(QWidget):
 
         self._btn_toggle_fav = QPushButton(self._active_result_widget)
         self._btn_toggle_fav.setObjectName("MarketBtn")
+        self._btn_toggle_fav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_toggle_fav.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_toggle_fav.clicked.connect(self._on_toggle_current_favorite)
         self._btn_toggle_fav.hide()
 
         self._btn_wishlist = QPushButton("♡", self._active_result_widget)
         self._btn_wishlist.setObjectName("MarketBtn")
+        self._btn_wishlist.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_wishlist.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_wishlist.clicked.connect(self._on_toggle_current_wishlist)
         title_row.addWidget(self._btn_wishlist)
@@ -667,12 +670,14 @@ class MarketPriceTabWidget(QWidget):
 
         self._btn_refresh_item = QPushButton(self._active_result_widget)
         self._btn_refresh_item.setObjectName("MarketBtn")
+        self._btn_refresh_item.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_refresh_item.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh_item.clicked.connect(self._on_refresh_current_item)
         title_row.addWidget(self._btn_refresh_item)
 
         self._btn_open_wm = QPushButton(self._active_result_widget)
         self._btn_open_wm.setObjectName("MarketBtn")
+        self._btn_open_wm.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_open_wm.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_open_wm.clicked.connect(self._on_open_current_wm)
         title_row.addWidget(self._btn_open_wm)
@@ -706,6 +711,7 @@ class MarketPriceTabWidget(QWidget):
         self._btn_side_sell.setObjectName("MarketSegBtn")
         self._btn_side_sell.setCheckable(True)
         self._btn_side_sell.setChecked(True)
+        self._btn_side_sell.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_side_sell.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_side_sell.clicked.connect(lambda: self._set_side("sell"))
         ctrl_row.addWidget(self._btn_side_sell)
@@ -713,6 +719,7 @@ class MarketPriceTabWidget(QWidget):
         self._btn_side_buy = QPushButton(self._active_result_widget)
         self._btn_side_buy.setObjectName("MarketSegBtn")
         self._btn_side_buy.setCheckable(True)
+        self._btn_side_buy.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_side_buy.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_side_buy.clicked.connect(lambda: self._set_side("buy"))
         ctrl_row.addWidget(self._btn_side_buy)
@@ -732,6 +739,7 @@ class MarketPriceTabWidget(QWidget):
         ):
             btn.setObjectName("MarketRankBtn")
             btn.setCheckable(True)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _checked=False, m=mode: self._set_rank_mode(m))
             rf_lay.addWidget(btn)
@@ -771,6 +779,9 @@ class MarketPriceTabWidget(QWidget):
         self._table.verticalHeader().setVisible(False)
         self._table.verticalHeader().setDefaultSectionSize(34)
         self._table.setShowGrid(False)
+        self._table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._table.customContextMenuRequested.connect(self._on_orders_table_context_menu)
+        self._rendered_table_orders: List[WMOrder] = []
         hdr = self._table.horizontalHeader()
         hdr.setHighlightSections(False)
         hdr.setSectionResizeMode(self._COL_PLAYER, QHeaderView.ResizeMode.Stretch)
@@ -796,7 +807,7 @@ class MarketPriceTabWidget(QWidget):
         self._prime_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._prime_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._prime_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._prime_scroll.setFixedHeight(40)
+        self._prime_scroll.setMinimumHeight(38)
         self._prime_container = QWidget()
         self._prime_chips_lay = QHBoxLayout(self._prime_container)
         self._prime_chips_lay.setContentsMargins(0, 2, 0, 2)
@@ -999,6 +1010,8 @@ class MarketPriceTabWidget(QWidget):
             volume_cache=self._volume_cache,
             parent=None,
         )
+        self._btn_search.setEnabled(False)
+        self._btn_refresh_item.setEnabled(False)
         worker.query_finished.connect(self._on_query_finished)
         self._query_worker = worker
         worker.start()
@@ -1024,6 +1037,8 @@ class MarketPriceTabWidget(QWidget):
     ) -> None:
         if generation != self._query_generation:
             return
+        self._btn_search.setEnabled(True)
+        self._btn_refresh_item.setEnabled(True)
         if self._current_entry is None or self._current_entry.slug != slug:
             return
 
@@ -1292,6 +1307,7 @@ class MarketPriceTabWidget(QWidget):
             top_n=self._order_display_limit,
         )
         self._table.setRowCount(len(top_orders))
+        self._rendered_table_orders = list(top_orders)
         for row_idx, order in enumerate(top_orders):
             # Col 0: Player IGN + colored locale pill badge
             ign_text = order.user_ingame_name or "-"
@@ -1320,6 +1336,7 @@ class MarketPriceTabWidget(QWidget):
             # Col 4: Copy Whisper button
             btn_w = QPushButton(_t(self._lang, "💬 复制密语", "💬 Whisper"))
             btn_w.setObjectName("MarketWhisperBtn")
+            btn_w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_w.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_w.clicked.connect(
                 lambda _checked=False, o=order, item=e: self._copy_whisper_for_order(item, o)
@@ -1342,11 +1359,86 @@ class MarketPriceTabWidget(QWidget):
             cb.setText(msg)
         self._show_toast(_t(self._lang, f"✓ 已复制密语 ({order.user_ingame_name})", f"✓ Copied whisper ({order.user_ingame_name})"))
 
+    def _copy_market_text(self, text: str) -> None:
+        val = str(text or "").strip()
+        if not val:
+            return
+        cb = QGuiApplication.clipboard()
+        if cb is not None:
+            cb.setText(val)
+        self._show_toast(_t(self._lang, f"✓ 已复制：{val}", f"✓ Copied: {val}"))
+
+    def _on_orders_table_context_menu(self, pos) -> None:
+        from PyQt6.QtWidgets import QMenu
+        from src.settings_manager import build_themed_menu_qss
+
+        e = self._current_entry
+        if e is None:
+            return
+        row_idx = self._table.rowAt(pos.y())
+        order = (
+            self._rendered_table_orders[row_idx]
+            if 0 <= row_idx < len(self._rendered_table_orders)
+            else None
+        )
+        menu = QMenu(self._table)
+        menu.setStyleSheet(
+            build_themed_menu_qss(
+                self._theme_colors,
+                scale_ui_font_px(12, self._font_px, min_px=10, max_px=20),
+            )
+        )
+        if e.zh_name:
+            act_zh = menu.addAction(_t(self._lang, f"📋 复制中文名：{e.zh_name}", f"📋 Copy ZH: {e.zh_name}"))
+            act_zh.triggered.connect(lambda _c=False, t=e.zh_name: self._copy_market_text(t))
+        if e.en_name:
+            act_en = menu.addAction(_t(self._lang, f"📋 复制英文名：{e.en_name}", f"📋 Copy EN: {e.en_name}"))
+            act_en.triggered.connect(lambda _c=False, t=e.en_name: self._copy_market_text(t))
+        if order is not None:
+            menu.addSeparator()
+            act_w = menu.addAction(_t(self._lang, f"💬 复制密语 ({order.user_ingame_name})", f"💬 Copy Whisper ({order.user_ingame_name})"))
+            act_w.triggered.connect(lambda _c=False, item=e, o=order: self._copy_whisper_for_order(item, o))
+        menu.addSeparator()
+        act_web = menu.addAction(_t(self._lang, "🌐 在浏览器打开 WM 页面", "🌐 Open on warframe.market"))
+        act_web.triggered.connect(self._on_open_current_wm)
+        menu.exec(self._table.viewport().mapToGlobal(pos))
+        menu.deleteLater()
+
+    def _on_watchlist_card_context_menu(self, card: QWidget, pos, fav) -> None:
+        from PyQt6.QtWidgets import QMenu
+        from src.settings_manager import build_themed_menu_qss
+
+        menu = QMenu(card)
+        menu.setStyleSheet(
+            build_themed_menu_qss(
+                self._theme_colors,
+                scale_ui_font_px(12, self._font_px, min_px=10, max_px=20),
+            )
+        )
+        if fav.name_zh:
+            act_zh = menu.addAction(_t(self._lang, f"📋 复制中文名：{fav.name_zh}", f"📋 Copy ZH: {fav.name_zh}"))
+            act_zh.triggered.connect(lambda _c=False, t=fav.name_zh: self._copy_market_text(t))
+        if fav.name_en:
+            act_en = menu.addAction(_t(self._lang, f"📋 复制英文名：{fav.name_en}", f"📋 Copy EN: {fav.name_en}"))
+            act_en.triggered.connect(lambda _c=False, t=fav.name_en: self._copy_market_text(t))
+        if fav.slug:
+            menu.addSeparator()
+            url = f"https://warframe.market/items/{fav.slug}"
+            act_web = menu.addAction(_t(self._lang, "🌐 在浏览器打开 WM 页面", "🌐 Open on warframe.market"))
+            act_web.triggered.connect(lambda _c=False, u=url: self.open_url_requested.emit(u))
+        menu.addSeparator()
+        act_rm = menu.addAction(_t(self._lang, "✕ 从盯盘移除", "✕ Remove from Watchlist"))
+        act_rm.triggered.connect(lambda _c=False, fid=fav.id: self._wishlist.remove_item(fid))
+        menu.exec(card.mapToGlobal(pos))
+        menu.deleteLater()
+
     def _rebuild_prime_chips(self) -> None:
         while self._prime_chips_lay.count() > 0:
             item = self._prime_chips_lay.takeAt(0)
             w = item.widget()
             if w is not None:
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
 
         if self._current_entry is None:
@@ -1362,6 +1454,7 @@ class MarketPriceTabWidget(QWidget):
             btn = QPushButton(zh_lbl if _is_zh(self._lang) else en_lbl)
             is_cur = rel_entry.slug == self._current_entry.slug
             btn.setObjectName("MarketPrimeChipActive" if is_cur else "MarketChipBtn")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(
                 lambda _checked=False, target=rel_entry: self.query_item(target, force_refresh=False)
@@ -1378,6 +1471,8 @@ class MarketPriceTabWidget(QWidget):
             item = self._history_chips_lay.takeAt(0)
             w = item.widget()
             if w is not None:
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
 
         history = self._wishlist.get_history()
@@ -1386,6 +1481,7 @@ class MarketPriceTabWidget(QWidget):
             label = h.zh_name if (_is_zh(self._lang) and h.zh_name) else h.en_name
             btn = QPushButton(label)
             btn.setObjectName("MarketChipBtn")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setToolTip(f"{h.zh_name} · {h.en_name}" if h.zh_name else h.en_name)
             btn.clicked.connect(
@@ -1463,6 +1559,25 @@ class MarketPriceTabWidget(QWidget):
     def _on_toggle_watchlist_expanded(self) -> None:
         self._watchlist_expanded = not self._watchlist_expanded
         self._sync_watchlist_visibility()
+        collapsed = not self._watchlist_expanded
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.market_watchlist_collapsed = collapsed
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(market_watchlist_collapsed=collapsed)
+            except Exception:
+                pass
+
+    def get_active_search_input(self) -> Optional[QLineEdit]:
+        return getattr(self, "_inp_search", None)
+
+    def apply_saved_habits(self, settings: Any) -> None:
+        self._habits_settings = settings
+        want_expanded = not bool(getattr(settings, "market_watchlist_collapsed", True))
+        if want_expanded != self._watchlist_expanded:
+            self._watchlist_expanded = want_expanded
+            self._sync_watchlist_visibility()
 
     def _rebuild_watchlist_cards(self) -> None:
         self._watchlist_container.setUpdatesEnabled(False)
@@ -1487,6 +1602,10 @@ class MarketPriceTabWidget(QWidget):
                 card = QFrame(self._watchlist_container)
                 card.setObjectName("MarketFavCardHit" if hit else "MarketFavCard")
                 card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                card.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                card.customContextMenuRequested.connect(
+                    lambda pos, c=card, f=fav: self._on_watchlist_card_context_menu(c, pos, f)
+                )
                 c_lay = QHBoxLayout(card)
                 c_lay.setContentsMargins(8, 4, 6, 4)
                 c_lay.setSpacing(6)
@@ -1769,20 +1888,36 @@ class MarketPriceTabWidget(QWidget):
         c_border = self._theme_colors.get("border", "#A876FF")
         c_accent = self._theme_colors.get("accent", "#FFD166")
         c_text = self._theme_colors.get("text", "#EFE4FF")
-        c_card = _blend_hex(c_bg, c_text, 0.05)
-        c_card_alt = _blend_hex(c_bg, c_text, 0.09)
-        c_btn_bg = _blend_hex(c_bg, c_border, 0.22)
+        qc_bg = QColor(c_bg)
+        is_light = (0.299 * qc_bg.red() + 0.587 * qc_bg.green() + 0.114 * qc_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        c_card = _blend_hex(c_bg, elev, 0.045 if is_light else 0.075)
+        c_card_alt = _blend_hex(c_bg, elev, 0.075 if is_light else 0.115)
+        c_card_hover = _blend_hex(c_bg, elev, 0.105 if is_light else 0.14)
+        c_card_pressed = _blend_hex(c_bg, elev, 0.025 if is_light else 0.03)
+        c_input_bg = _blend_hex(c_bg, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
+        c_btn_bg = c_card_alt
+        c_card_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
+        c_subtle_border = "rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)"
+        c_hover_border = _rgba_str(c_accent, 0.65)
+        c_muted = _rgba_str(c_text, 0.58)
         c_accent_fg = _contrast_text_hex(c_accent)
 
         fs_base = scale_ui_font_px(12, self._font_px, min_px=10, max_px=20)
         fs_sm = scale_ui_font_px(11, self._font_px, min_px=9, max_px=18)
         fs_title = scale_ui_font_px(14, self._font_px, min_px=11, max_px=22)
 
+        chip_scroll_h = max(38, fs_base + 26)
+        self._history_scroll.setMinimumHeight(chip_scroll_h)
+        self._history_scroll.setMaximumHeight(chip_scroll_h + 10)
+        self._prime_scroll.setMinimumHeight(chip_scroll_h)
+        self._prime_scroll.setMaximumHeight(chip_scroll_h + 10)
+
         self.setStyleSheet(
             f"""
             QFrame#MarketTopCard, QFrame#MarketResultCard {{
                 background-color: {c_card};
-                border: 1px solid {_rgba_str(c_border, 0.38)};
+                border: 1px solid {c_card_border};
                 border-radius: 8px;
             }}
             QWidget#MarketTransparentRow {{
@@ -1802,28 +1937,28 @@ class MarketPriceTabWidget(QWidget):
             }}
             QLabel#MarketSubtleLabel, QLabel#MarketEmptyHint {{
                 background: transparent;
-                color: {_rgba_str(c_text, 0.72)};
+                color: {c_muted};
                 font-size: {fs_sm}px;
             }}
             QLabel#MarketMetricPill {{
                 background-color: {c_card_alt};
-                border: 1px solid {_rgba_str(c_border, 0.30)};
-                border-radius: 6px;
+                border: 1px solid {c_subtle_border};
+                border-radius: 8px;
                 color: {c_text};
-                padding: 5px 8px;
+                padding: 5px 10px;
                 font-size: {fs_sm}px;
                 font-weight: 600;
             }}
             QLineEdit#MarketSearchInput {{
-                background-color: {c_bg};
+                background-color: {c_input_bg};
                 color: {c_text};
-                border: 1px solid {_rgba_str(c_border, 0.55)};
+                border: 1px solid {c_card_border};
                 border-radius: 6px;
-                padding: 5px 9px;
+                padding: 6px 10px;
                 font-size: {fs_base}px;
             }}
             QLineEdit#MarketSearchInput:focus {{
-                border-color: {c_accent};
+                border-color: {c_hover_border};
             }}
             QPushButton#MarketAccentBtn {{
                 background-color: {c_accent};
@@ -1834,15 +1969,27 @@ class MarketPriceTabWidget(QWidget):
                 font-size: {fs_base}px;
                 font-weight: 700;
             }}
+            QPushButton#MarketAccentBtn:hover {{
+                background-color: {_blend_hex(c_accent, "#FFFFFF" if c_accent_fg == "#0B0F19" else "#000000", 0.12)};
+            }}
+            QPushButton#MarketAccentBtn:pressed {{
+                background-color: {_blend_hex(c_accent, "#000000", 0.14)};
+            }}
             QPushButton#MarketBtn, QPushButton#MarketSegBtn, QPushButton#MarketRankBtn {{
                 background-color: {c_btn_bg};
                 color: {c_text};
-                border: 1px solid {_rgba_str(c_border, 0.45)};
+                border: 1px solid {c_card_border};
                 border-radius: 6px;
-                padding: 4px 10px;
+                padding: 5px 10px;
                 font-size: {fs_sm}px;
+                font-weight: 600;
             }}
             QPushButton#MarketBtn:hover, QPushButton#MarketSegBtn:hover, QPushButton#MarketRankBtn:hover {{
+                background-color: {c_card_hover};
+                border-color: {c_hover_border};
+            }}
+            QPushButton#MarketBtn:pressed, QPushButton#MarketSegBtn:pressed, QPushButton#MarketRankBtn:pressed {{
+                background-color: {c_card_pressed};
                 border-color: {c_accent};
             }}
             QPushButton#MarketSegBtn:checked, QPushButton#MarketRankBtn:checked {{
@@ -1854,20 +2001,24 @@ class MarketPriceTabWidget(QWidget):
             QPushButton#MarketChipBtn {{
                 background-color: {c_card_alt};
                 color: {c_text};
-                border: 1px solid {_rgba_str(c_border, 0.35)};
-                border-radius: 11px;
-                padding: 2px 9px;
+                border: 1px solid {c_card_border};
+                border-radius: 10px;
+                padding: 3px 10px;
                 font-size: {fs_sm}px;
             }}
             QPushButton#MarketChipBtn:hover {{
-                border-color: {c_accent};
+                background-color: {c_card_hover};
+                border-color: {c_hover_border};
+            }}
+            QPushButton#MarketChipBtn:pressed {{
+                background-color: {c_card_pressed};
             }}
             QPushButton#MarketPrimeChipActive {{
                 background-color: {c_accent};
                 color: {c_accent_fg};
                 border: 1px solid {c_accent};
-                border-radius: 11px;
-                padding: 2px 9px;
+                border-radius: 10px;
+                padding: 3px 10px;
                 font-size: {fs_sm}px;
                 font-weight: 700;
             }}
@@ -1875,10 +2026,10 @@ class MarketPriceTabWidget(QWidget):
                 height: 6px;
                 margin: 1px 40px;
                 border-radius: 3px;
-                background-color: {_rgba_str(c_border, 0.35)};
+                background-color: {c_card_border};
             }}
             QSplitter#MarketMainSplitter::handle:vertical:hover {{
-                background-color: {_rgba_str(c_accent, 0.85)};
+                background-color: {c_hover_border};
             }}
             QScrollArea#MarketChipScroll, QScrollArea#MarketWatchlistScroll {{
                 background: transparent;
@@ -1889,18 +2040,18 @@ class MarketPriceTabWidget(QWidget):
                 background: transparent;
             }}
             QScrollArea#MarketChipScroll QScrollBar:horizontal {{
-                background: {_rgba_str(c_card_alt, 0.55)};
-                height: 6px;
+                background: transparent;
+                height: 4px;
                 margin: 0px;
-                border-radius: 3px;
+                border-radius: 2px;
             }}
             QScrollArea#MarketChipScroll QScrollBar::handle:horizontal {{
-                background: {_rgba_str(c_border, 0.72)};
+                background: {_rgba_str(c_text, 0.22)};
                 min-width: 24px;
-                border-radius: 3px;
+                border-radius: 2px;
             }}
             QScrollArea#MarketChipScroll QScrollBar::handle:horizontal:hover {{
-                background: {_rgba_str(c_accent, 0.85)};
+                background: {_rgba_str(c_accent, 0.65)};
             }}
             QScrollArea#MarketChipScroll QScrollBar::add-line:horizontal,
             QScrollArea#MarketChipScroll QScrollBar::sub-line:horizontal {{
@@ -1915,13 +2066,16 @@ class MarketPriceTabWidget(QWidget):
             }}
             QFrame#MarketFavCard {{
                 background-color: {c_card_alt};
-                border: 1px solid {_rgba_str(c_border, 0.30)};
-                border-radius: 6px;
+                border: 1px solid {c_card_border};
+                border-radius: 8px;
+            }}
+            QFrame#MarketFavCard:hover {{
+                border-color: {c_hover_border};
             }}
             QFrame#MarketFavCardHit {{
-                background-color: rgba(34, 197, 94, 48);
-                border: 1px solid #22C55E;
-                border-radius: 6px;
+                background-color: rgba(34, 197, 94, 42);
+                border: 1px solid rgba(34, 197, 94, 0.65);
+                border-radius: 8px;
             }}
             QPushButton#MarketFavNameBtn {{
                 background: transparent;

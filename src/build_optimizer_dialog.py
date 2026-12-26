@@ -1373,8 +1373,11 @@ class BuildOptimizerDialog(QDialog):
         self._lbl_arcane.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
         self._lbl_arcane_none.setStyleSheet(f"color: {muted}; font-size: {fpx}px; background: transparent; border: none;")
         self._lbl_arcane_desc.setStyleSheet(f"color: {muted}; font-size: {small_px}px; background: transparent; border: none;")
+        _c_bg_q = QColor(bg)
+        _is_light_bg = (0.299 * _c_bg_q.red() + 0.587 * _c_bg_q.green() + 0.114 * _c_bg_q.blue()) / 255.0 >= 0.55
+        _amber_fg = "#92400E" if _is_light_bg else "#FDE68A"
         self._lbl_arcane_warn.setStyleSheet(
-            f"QLabel {{ color: #FDE68A; background-color: #2E1D08; border: 1px solid #F59E0B; border-radius: 6px; padding: 4px 8px; font-size: {small_px}px; font-weight: bold; }}"
+            f"QLabel {{ color: {_amber_fg}; background-color: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.55); border-radius: 6px; padding: 4px 8px; font-size: {small_px}px; font-weight: bold; }}"
         )
         self._lbl_practice_weapon.setStyleSheet(f"color: {accent}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
         self._cmb_practice_weapon.set_theme_colors(colors)
@@ -1509,21 +1512,41 @@ class BuildOptimizerDialog(QDialog):
         self.activateWindow()
 
     def show_practice_mode_for_weapon(self, name_en: str, name_zh: str = "") -> None:
-        """Open Practice Mode directly pre-selected to the matching weapon from Codex."""
-        from src.build_optimizer import _load_variant_families
+        """Open Practice Mode directly pre-selected to the matching Weapon, Warframe, or Companion from Codex."""
+        from src.build_optimizer import _load_variant_families, list_warframe_and_companion_menu_entries
 
         by_fam, slug_to_fam = _load_variant_families()
         en_l = " ".join((name_en or "").strip().split()).lower()
         zh_l = "".join((name_zh or "").strip().split()).lower()
+        en_base = " ".join(w for w in en_l.split() if w not in ("prime", "umbra")).strip()
+        zh_base = zh_l.replace("prime", "").replace("umbra", "").strip()
         slug_guess = en_l.replace(" ", "_").replace("-", "_").replace("'", "")
+        base_slug_guess = en_base.replace(" ", "_").replace("-", "_").replace("'", "")
 
         target_slug = ""
-        # 1. Exact slug or variant-family match
+        # 1. Exact slug or variant-family match (weapons)
         if slug_guess in slug_to_fam:
             fam_list = by_fam.get(slug_to_fam[slug_guess]) or []
             if fam_list:
                 target_slug = fam_list[0].slug
-        # 2. Match any variant by English or Chinese name
+        # 2. Match Warframe / Companion entries (exact or Prime-stripped base name)
+        if not target_slug:
+            wf_comp_entries = list_warframe_and_companion_menu_entries()
+            for entry in wf_comp_entries:
+                e_raw_slug = entry.slug.split(":", 1)[-1].lower()
+                e_en = " ".join((entry.name_en or "").strip().split()).lower()
+                e_zh = "".join((entry.name_zh or "").strip().split()).lower()
+                if (
+                    (slug_guess and slug_guess == e_raw_slug)
+                    or (base_slug_guess and base_slug_guess == e_raw_slug)
+                    or (en_l and en_l == e_en)
+                    or (en_base and en_base == e_en)
+                    or (zh_l and (zh_l == e_zh or zh_l in e_zh))
+                    or (zh_base and len(zh_base) >= 2 and zh_base in e_zh)
+                ):
+                    target_slug = entry.slug
+                    break
+        # 3. Match any weapon variant by English or Chinese name
         if not target_slug:
             for vlist in by_fam.values():
                 for v in vlist:
@@ -1534,7 +1557,7 @@ class BuildOptimizerDialog(QDialog):
                         break
                 if target_slug:
                     break
-        # 3. Substring fallback (e.g. base weapon name -> Prime / Kuva / Tenet / Coda family)
+        # 4. Substring fallback (e.g. base weapon name -> Prime / Kuva / Tenet / Coda family)
         if not target_slug and (en_l or zh_l):
             for vlist in by_fam.values():
                 for v in vlist:
@@ -1575,12 +1598,15 @@ class BuildOptimizerDialog(QDialog):
             )
             feat_rank = {s: i for i, s in enumerate(featured)}
             top_list.sort(key=lambda v: (feat_rank.get(v.slug, 999), v.name_zh))
-            top_list.extend(list_warframe_and_companion_menu_entries())
             self._practice_weapons = top_list
 
-        self._rebuild_practice_weapon_combo(preserve_slug=default_slug, trigger_load=False)
+        is_codex_non_weapon = str(default_slug or "").startswith(("warframe:", "companion:"))
+        self._rebuild_practice_weapon_combo(
+            preserve_slug="" if is_codex_non_weapon else default_slug,
+            trigger_load=False,
+        )
         self._practice_bar.show()
-        chosen_slug = self._cmb_practice_weapon.current_id() or default_slug
+        chosen_slug = str(default_slug) if is_codex_non_weapon else (self._cmb_practice_weapon.current_id() or default_slug)
         self._load_practice_weapon(str(chosen_slug))
         self.showNormal()
         self.raise_()
@@ -1630,6 +1656,10 @@ class BuildOptimizerDialog(QDialog):
 
     def _load_practice_weapon(self, slug: str) -> None:
         v = next((x for x in self._practice_weapons if x.slug == slug), None)
+        if v is None and str(slug or "").startswith(("warframe:", "companion:")):
+            from src.build_optimizer import list_warframe_and_companion_menu_entries
+
+            v = next((x for x in list_warframe_and_companion_menu_entries() if x.slug == slug), None)
         if v is None:
             # Allow direct loading of any specific variant selected via search (e.g. 'silva_aegis_prime')
             from src.build_optimizer import _load_variant_families
@@ -2298,10 +2328,14 @@ class BuildOptimizerDialog(QDialog):
 
         patch = info.get("game_patch") or "-"
         if outdated:
+            _bg_cur = (self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)).get("bg", "#120C20")
+            _q_bg = QColor(_bg_cur)
+            _light = (0.299 * _q_bg.red() + 0.587 * _q_bg.green() + 0.114 * _q_bg.blue()) / 255.0 >= 0.55
+            _warn_fg = "#92400E" if _light else "#FCD34D"
             self._btn_update_builds.setText("⚠ 更新配装库" if is_zh else "⚠ Update Builds")
             self._btn_update_builds.setStyleSheet(
-                f"QPushButton {{ background-color: #2E1D08; color: #FCD34D; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
-                "QPushButton:hover { background-color: #422A0C; }"
+                f"QPushButton {{ background-color: rgba(245, 158, 11, 0.14); color: {_warn_fg}; border: 1px solid rgba(245, 158, 11, 0.60); border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+                "QPushButton:hover { background-color: rgba(245, 158, 11, 0.24); border-color: #F59E0B; }"
             )
             tip = (
                 f"配装库版本 ({patch}) 落后于当前游戏版本，建议点击更新\n上次更新：{updated_str}"

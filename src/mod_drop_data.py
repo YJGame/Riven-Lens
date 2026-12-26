@@ -1350,6 +1350,21 @@ _EXCLUDED_MOD_NAMES_LOWER: Set[str] = {
     "sampleantiqueupgrade",
     "unfused artifact",
     "equilibrium (steam pinnacle pack)",
+    # Unreleased / datamined / ChinaFrame-only Primed Mods (never released on global build)
+    "primed blunderbuss",
+    "primed charged chamber",
+    "primed electrified barrel",
+    "primed fast deflection",
+    "primed streamline",
+    # Unreleased / deprecated legacy test Mods present in ExportUpgrades without live acquisition
+    "air martial",
+    "augmented sonar",
+    "cannonade",
+    "fizzbang flourish",
+    "harrowed hook",
+    "necramech stamina",
+    "resilient focus",
+    "soaring truth",
 }
 
 

@@ -251,6 +251,108 @@ class TestIOUtilsAndPublicExportClient(unittest.TestCase):
             self.assertIsNone(reloaded.find_item(slug="arcane_energize"))
             self.assertIsNotNone(reloaded.find_item(slug="wisp_prime_set"))
 
+    def test_user_config_dir_seamless_migration_and_no_overwrite(self) -> None:
+        """Personal configs migrate seamlessly from legacy data/ to %APPDATA%\\RivenLens without overwriting newer files."""
+        import os
+        from unittest import mock
+
+        from src.io_utils import get_user_config_dir, resolve_user_config_path
+        from src.roi_manager import get_roi_profiles_path
+        from src.settings_manager import get_settings_path
+        from src.weekly_vendors import get_task_completions_path, get_weekly_claims_path
+        from src.wishlist_store import WishlistStore
+
+        with tempfile.TemporaryDirectory() as td:
+            mock_appdata = Path(td) / "MockAppData"
+            legacy_data = Path(td) / "legacy_data"
+            legacy_data.mkdir(parents=True, exist_ok=True)
+
+            # Seed legacy personal config files in legacy_data/
+            legacy_settings = {"theme_preset": "crimson_kuva", "wm_ign": "LegacyTenno"}
+            (legacy_data / "user_settings.json").write_text(
+                json.dumps(legacy_settings, ensure_ascii=False), encoding="utf-8"
+            )
+            legacy_roi = {"1920x1080": {"single_riven": {"x": 10, "y": 20, "w": 300, "h": 400}}}
+            (legacy_data / "roi_profiles.json").write_text(
+                json.dumps(legacy_roi, ensure_ascii=False), encoding="utf-8"
+            )
+            legacy_claims = {"week_key": "2026-W52", "claimed_ids": ["teshin_umbra"]}
+            (legacy_data / "weekly_vendor_claims.json").write_text(
+                json.dumps(legacy_claims, ensure_ascii=False), encoding="utf-8"
+            )
+            legacy_tasks = {"entries": {"sortie_2026": "2026-12-26T00:00:00Z"}}
+            (legacy_data / "worldstate_completed_tasks.json").write_text(
+                json.dumps(legacy_tasks, ensure_ascii=False), encoding="utf-8"
+            )
+            legacy_wl = {
+                "schema_version": 1,
+                "legacy_market_migrated": False,
+                "items": [
+                    {
+                        "id": "wl_1",
+                        "item_type": "market_item",
+                        "slug": "torid_set",
+                        "name_en": "Torid",
+                        "name_zh": "托里德",
+                    }
+                ],
+            }
+            (legacy_data / "wishlist.json").write_text(
+                json.dumps(legacy_wl, ensure_ascii=False), encoding="utf-8"
+            )
+            legacy_mw = {
+                "version": 1,
+                "favorites": [
+                    {"slug": "arcane_energize", "en_name": "Arcane Energize", "zh_name": "赋能·充沛", "target_price": 400}
+                ],
+            }
+            (legacy_data / "market_watchlist.json").write_text(
+                json.dumps(legacy_mw, ensure_ascii=False), encoding="utf-8"
+            )
+
+            with (
+                mock.patch.dict(os.environ, {"APPDATA": str(mock_appdata)}, clear=False),
+                mock.patch("src.data_updater.get_data_dir", return_value=legacy_data),
+            ):
+                cfg_dir = get_user_config_dir()
+                self.assertEqual(cfg_dir, mock_appdata / "RivenLens")
+                self.assertTrue(cfg_dir.is_dir())
+
+                # 1. Smooth migration when target does not exist yet (and legacy file stays untouched)
+                p_settings = get_settings_path()
+                self.assertEqual(p_settings, cfg_dir / "user_settings.json")
+                self.assertEqual(json.loads(p_settings.read_text(encoding="utf-8")), legacy_settings)
+                self.assertTrue((legacy_data / "user_settings.json").is_file())
+
+                p_roi = get_roi_profiles_path()
+                self.assertEqual(p_roi, cfg_dir / "roi_profiles.json")
+                self.assertEqual(json.loads(p_roi.read_text(encoding="utf-8")), legacy_roi)
+
+                p_claims = get_weekly_claims_path()
+                self.assertEqual(p_claims, cfg_dir / "weekly_vendor_claims.json")
+                self.assertEqual(json.loads(p_claims.read_text(encoding="utf-8")), legacy_claims)
+
+                p_tasks = get_task_completions_path()
+                self.assertEqual(p_tasks, cfg_dir / "worldstate_completed_tasks.json")
+                self.assertEqual(json.loads(p_tasks.read_text(encoding="utf-8")), legacy_tasks)
+
+                wl_store = WishlistStore()
+                self.assertEqual(wl_store._path, cfg_dir / "wishlist.json")
+                self.assertEqual(wl_store._legacy_watchlist_path, cfg_dir / "market_watchlist.json")
+                self.assertIsNotNone(wl_store.find_item(slug="torid_set"))
+                self.assertIsNotNone(wl_store.find_item(slug="arcane_energize"))
+
+                # 2. Never overwrite an existing newer config in %APPDATA%\RivenLens with legacy data/
+                newer_settings = {"theme_preset": "jade_shadows", "wm_ign": "NewerTenno"}
+                p_settings.write_text(json.dumps(newer_settings, ensure_ascii=False), encoding="utf-8")
+                (legacy_data / "user_settings.json").write_text(
+                    json.dumps({"theme_preset": "stale_old", "wm_ign": "StaleOld"}),
+                    encoding="utf-8",
+                )
+                resolved_again = resolve_user_config_path("user_settings.json", legacy_dir=legacy_data)
+                self.assertEqual(resolved_again, p_settings)
+                self.assertEqual(json.loads(resolved_again.read_text(encoding="utf-8")), newer_settings)
+
 
 if __name__ == "__main__":
     unittest.main()

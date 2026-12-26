@@ -17,10 +17,15 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from src.data_updater import get_data_dir
+from src.io_utils import resolve_user_config_path
 
 WIKI_API_URL = "https://wiki.warframe.com/api.php"
 WIKI_FETCH_TIMEOUT_SEC = 8
 DEFAULT_WEEKLY_CLAIMS_FILENAME = "weekly_vendor_claims.json"
+
+
+def get_weekly_claims_path() -> Path:
+    return resolve_user_config_path(DEFAULT_WEEKLY_CLAIMS_FILENAME)
 
 # Deterministic official rotation epochs (UTC)
 WEEKLY_RESET_EPOCH_UTC = datetime(2015, 12, 21, 0, 0, 0, tzinfo=timezone.utc)   # Monday 00:00 UTC (7d)
@@ -1634,6 +1639,10 @@ class WeeklyVendorClaimStore:
 
 
 DEFAULT_TASK_COMPLETIONS_FILENAME = "worldstate_completed_tasks.json"
+
+
+def get_task_completions_path() -> Path:
+    return resolve_user_config_path(DEFAULT_TASK_COMPLETIONS_FILENAME)
 
 
 class WorldstateTaskCompletionStore:

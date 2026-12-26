@@ -1096,6 +1096,7 @@ def _get_weapon_en_to_zh() -> Dict[str, str]:
 
 _WM_ITEM_EN_TO_ZH_CACHE: Optional[Dict[str, str]] = None
 _BARO_CATALOG_CACHE: Optional[Dict[str, Any]] = None
+_CODEX_ITEM_EN_TO_ZH_CACHE: Optional[Dict[str, str]] = None
 
 BARO_CATEGORY_ORDER: Tuple[str, ...] = ("mod", "weapon", "utility", "cosmetic")
 BARO_CATEGORY_LABELS: Dict[str, Tuple[str, str]] = {
@@ -1237,6 +1238,42 @@ def _get_baro_catalog() -> Dict[str, Any]:
     return loaded
 
 
+def _get_codex_item_en_to_zh() -> Dict[str, str]:
+    """Lazy-load official ZH names from Codex repositories (`ModDropRepository` + `GearDropRepository`)."""
+    global _CODEX_ITEM_EN_TO_ZH_CACHE
+    if _CODEX_ITEM_EN_TO_ZH_CACHE is not None:
+        return _CODEX_ITEM_EN_TO_ZH_CACHE
+    mapping: Dict[str, str] = {}
+    try:
+        from src.mod_drop_data import ModDropRepository
+
+        mrepo = ModDropRepository.instance()
+        if not mrepo.list_mods():
+            mrepo.load_cache()
+        for rec in mrepo.list_mods():
+            en = (rec.name_en or "").strip().lower()
+            zh = (rec.name_zh or "").strip()
+            if en and zh:
+                mapping.setdefault(en, zh)
+    except Exception:
+        pass
+    try:
+        from src.gear_drop_data import GearDropRepository
+
+        grepo = GearDropRepository.instance()
+        if not grepo.list_gear():
+            grepo.load_cache()
+        for rec in grepo.list_gear():
+            en = (rec.name_en or "").strip().lower()
+            zh = (rec.name_zh or "").strip()
+            if en and zh:
+                mapping.setdefault(en, zh)
+    except Exception:
+        pass
+    _CODEX_ITEM_EN_TO_ZH_CACHE = mapping
+    return mapping
+
+
 def localize_baro_item_name(raw: str, lang: str = "zh_CN") -> str:
     """Resolve official ZH (or cleaned EN) display name for a Baro Ki'Teer inventory item."""
     txt = (raw or "").strip()
@@ -1244,17 +1281,24 @@ def localize_baro_item_name(raw: str, lang: str = "zh_CN") -> str:
         return txt
     low = txt.lower()
     cat = _get_baro_catalog()
+    en_ov = cat.get("en_overrides")
+    canonical_en = str(en_ov[low]).strip() if (isinstance(en_ov, dict) and low in en_ov) else txt
     if lang not in ("zh_CN", "zh_TW"):
-        en_ov = cat.get("en_overrides")
-        if isinstance(en_ov, dict) and low in en_ov:
-            return str(en_ov[low])
-        return txt
+        return canonical_en
 
+    # 1. Prioritize Codex official ZH names (Mods & Gear/Weapons) for 100% consistency with 资料图鉴
+    codex_map = _get_codex_item_en_to_zh()
+    for probe in (canonical_en.lower(), low):
+        codex_hit = codex_map.get(probe)
+        if codex_hit:
+            return codex_hit
+
+    # 2. Static Baro catalog ZH overrides (cosmetics, decorations, beacons, etc.)
     zh_ov = cat.get("zh_overrides")
     if isinstance(zh_ov, dict) and low in zh_ov:
         return str(zh_ov[low])
 
-    # Relics such as "Neo O1 Relic (Intact)" -> "后纪 O1 遗物"
+    # 3. Relics such as "Neo O1 Relic (Intact)" -> "中纪 O1 遗物"
     m_rel = _BARO_RELIC_RE.match(txt)
     if m_rel:
         era_en = m_rel.group(1).capitalize()
@@ -1262,12 +1306,12 @@ def localize_baro_item_name(raw: str, lang: str = "zh_CN") -> str:
         era_zh = TIER_ZH.get(era_en, era_en)
         return f"{era_zh} {code} 遗物"
 
-    # Reuse local Warframe.market official ZH dictionary (covers all tradable Primed Mods, Mods & Weapons)
-    wm_hit = _get_wm_item_en_to_zh().get(low)
+    # 4. Fallback to local Warframe.market official ZH dictionary
+    wm_hit = _get_wm_item_en_to_zh().get(canonical_en.lower()) or _get_wm_item_en_to_zh().get(low)
     if wm_hit:
         return wm_hit.replace("·", " ")
 
-    return localize_item_name(txt, lang)
+    return localize_item_name(canonical_en, lang)
 
 
 def classify_baro_item(raw_en: str, zh_name: str = "") -> str:

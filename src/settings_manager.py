@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.data_updater import get_data_dir
+from src.io_utils import resolve_user_config_path
 
 DEFAULT_SETTINGS_FILENAME = "user_settings.json"
 MIN_OVERLAY_FONT_PX = 10
@@ -379,7 +380,7 @@ def normalize_tab_order(value: Any, allowed: Tuple[str, ...]) -> List[str]:
 
 
 def get_settings_path() -> Path:
-    return get_data_dir() / DEFAULT_SETTINGS_FILENAME
+    return resolve_user_config_path(DEFAULT_SETTINGS_FILENAME)
 
 
 @dataclass
@@ -452,6 +453,22 @@ class UserSettings:
     baro_owned_items: List[str] = field(default_factory=list)
     baro_hide_owned: bool = True
     market_watchlist_splitter_sizes: Optional[List[int]] = None
+    last_main_tab_key: str = ""
+    last_subview_keys: Dict[str, str] = field(default_factory=dict)
+    market_watchlist_collapsed: bool = True
+    relic_sort_mode: str = "default"
+    relic_status_filter: str = "all"
+    relic_tier_filter: str = "all"
+    my_orders_side_filter: str = "sell"
+    my_orders_sort_key: str = "name"
+    my_orders_sort_asc: bool = True
+    webhook_enabled: bool = False
+    webhook_provider: str = "none"
+    webhook_url: str = ""
+    webhook_notify_worldstate: bool = True
+    webhook_notify_arbitration: bool = True
+    webhook_notify_wishlist: bool = False
+    webhook_notify_market: bool = False
 
     def __post_init__(self) -> None:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
@@ -504,6 +521,35 @@ class UserSettings:
                 self.market_watchlist_splitter_sizes = None
         else:
             self.market_watchlist_splitter_sizes = None
+        self.last_main_tab_key = str(self.last_main_tab_key or "").strip()
+        if isinstance(self.last_subview_keys, dict):
+            self.last_subview_keys = {
+                str(k).strip(): str(v).strip()
+                for k, v in self.last_subview_keys.items()
+                if str(k).strip() and str(v).strip()
+            }
+        else:
+            self.last_subview_keys = {}
+        self.market_watchlist_collapsed = bool(self.market_watchlist_collapsed)
+        if self.relic_sort_mode not in ("default", "ev_rad", "ev_intact", "ev_gain", "ev_ducats"):
+            self.relic_sort_mode = "default"
+        if self.relic_status_filter not in ("all", "active", "resurgence", "tau_legends", "railjack", "baro", "vaulted"):
+            self.relic_status_filter = "all"
+        if self.relic_tier_filter not in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Vanguard"):
+            self.relic_tier_filter = "all"
+        if self.my_orders_side_filter not in ("sell", "buy", "riven", "lich"):
+            self.my_orders_side_filter = "sell"
+        if self.my_orders_sort_key not in ("name", "price", "quantity", "diff", "volume_48h"):
+            self.my_orders_sort_key = "name"
+        self.my_orders_sort_asc = bool(self.my_orders_sort_asc)
+        self.webhook_enabled = bool(self.webhook_enabled)
+        _wp = str(self.webhook_provider or "none").strip().lower()
+        self.webhook_provider = _wp if _wp in ("none", "bark", "ntfy", "serverchan", "pushplus", "custom_json") else "none"
+        self.webhook_url = str(self.webhook_url or "").strip()
+        self.webhook_notify_worldstate = bool(self.webhook_notify_worldstate)
+        self.webhook_notify_arbitration = bool(self.webhook_notify_arbitration)
+        self.webhook_notify_wishlist = bool(self.webhook_notify_wishlist)
+        self.webhook_notify_market = bool(self.webhook_notify_market)
         # Keep legacy `overlay_pos_x_ratio`/`overlay_pos_y_ratio` synchronized with `riven_pos`
         if self.riven_pos is None and self.overlay_pos_x_ratio is not None and self.overlay_pos_y_ratio is not None:
             self.riven_pos = [round(float(self.overlay_pos_x_ratio), 5), round(float(self.overlay_pos_y_ratio), 5)]
@@ -708,6 +754,26 @@ class UserSettings:
             baro_owned_items=_parse_baro_owned_items(raw.get("baro_owned_items")),
             baro_hide_owned=bool(raw.get("baro_hide_owned", True)),
             market_watchlist_splitter_sizes=raw.get("market_watchlist_splitter_sizes"),
+            last_main_tab_key=str(raw.get("last_main_tab_key", "") or "").strip(),
+            last_subview_keys=(
+                dict(raw.get("last_subview_keys"))
+                if isinstance(raw.get("last_subview_keys"), dict)
+                else {}
+            ),
+            market_watchlist_collapsed=bool(raw.get("market_watchlist_collapsed", True)),
+            relic_sort_mode=str(raw.get("relic_sort_mode", "default") or "default"),
+            relic_status_filter=str(raw.get("relic_status_filter", "all") or "all"),
+            relic_tier_filter=str(raw.get("relic_tier_filter", "all") or "all"),
+            my_orders_side_filter=str(raw.get("my_orders_side_filter", "sell") or "sell"),
+            my_orders_sort_key=str(raw.get("my_orders_sort_key", "name") or "name"),
+            my_orders_sort_asc=bool(raw.get("my_orders_sort_asc", True)),
+            webhook_enabled=bool(raw.get("webhook_enabled", False)),
+            webhook_provider=str(raw.get("webhook_provider", "none") or "none"),
+            webhook_url=str(raw.get("webhook_url", "") or "").strip(),
+            webhook_notify_worldstate=bool(raw.get("webhook_notify_worldstate", True)),
+            webhook_notify_arbitration=bool(raw.get("webhook_notify_arbitration", True)),
+            webhook_notify_wishlist=bool(raw.get("webhook_notify_wishlist", False)),
+            webhook_notify_market=bool(raw.get("webhook_notify_market", False)),
         )
 
 
@@ -765,3 +831,97 @@ def save_user_settings(settings: UserSettings, path: Optional[str | Path] = None
             except OSError:
                 pass
     return target
+
+
+def update_ui_habit_fields(path: Optional[str | Path] = None, **kwargs: Any) -> None:
+    """Best-effort atomic patch of lightweight UI habit fields in `user_settings.json`."""
+    try:
+        s = load_user_settings(path=path)
+        changed = False
+        for k, v in kwargs.items():
+            if k == "subview_pair" and isinstance(v, tuple) and len(v) == 2:
+                scope, sv = str(v[0]).strip(), str(v[1]).strip()
+                if scope and sv and s.last_subview_keys.get(scope) != sv:
+                    s.last_subview_keys[scope] = sv
+                    changed = True
+            elif hasattr(s, k) and getattr(s, k) != v:
+                setattr(s, k, v)
+                changed = True
+        if changed:
+            save_user_settings(s, path=path)
+    except Exception:
+        pass
+
+
+def build_themed_menu_qss(
+    theme_colors: Optional[Dict[str, str]] = None,
+    font_px: int = 12,
+) -> str:
+    """Build consistent 5-state QMenu QSS (dark/light adaptive, explicit item text color).
+
+    Explicitly sets `color` and `background-color: transparent` on `QMenu::item` so
+    Windows Qt6 native styles never render invisible black-on-dark menu text.
+    """
+    colors = theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+    bg = str(colors.get("bg", "#120C20") or "#120C20")
+    accent = str(colors.get("accent", colors.get("border", "#A876FF")) or "#A876FF")
+    text = str(colors.get("text", "#F3ECFF") or "#F3ECFF")
+
+    def _hex_to_rgb(h: str, fallback: Tuple[int, int, int] = (18, 12, 32)) -> Tuple[int, int, int]:
+        s = str(h or "").strip().lstrip("#")
+        if len(s) == 3:
+            s = "".join(ch * 2 for ch in s)
+        if len(s) != 6:
+            return fallback
+        try:
+            return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+        except ValueError:
+            return fallback
+
+    br, bg_g, bb = _hex_to_rgb(bg, (18, 12, 32))
+    ar, ag, ab = _hex_to_rgb(accent, (168, 118, 255))
+    tr, tg, tb = _hex_to_rgb(text, (243, 236, 255))
+
+    is_light = (0.299 * br + 0.587 * bg_g + 0.114 * bb) / 255.0 >= 0.55
+    if is_light:
+        # Subtle L1/L2 surface for light themes
+        mr = max(0, int(round(br * 0.97)))
+        mg = max(0, int(round(bg_g * 0.97)))
+        mb = max(0, int(round(bb * 0.97)))
+    else:
+        # L2 lifted surface for dark themes
+        mr = min(255, int(round(br + (255 - br) * 0.09)))
+        mg = min(255, int(round(bg_g + (255 - bg_g) * 0.09)))
+        mb = min(255, int(round(bb + (255 - bb) * 0.09)))
+
+    menu_bg = f"#{mr:02X}{mg:02X}{mb:02X}"
+    menu_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
+    sep_color = "rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)"
+    hover_bg = f"rgba({ar}, {ag}, {ab}, 0.22)"
+    pressed_bg = f"rgba({ar}, {ag}, {ab}, 0.34)"
+    disabled_fg = f"rgba({tr}, {tg}, {tb}, 0.40)"
+    fpx = max(10, min(22, int(font_px or 12)))
+
+    return (
+        f"QMenu {{"
+        f" background-color: {menu_bg}; color: {text};"
+        f" border: 1px solid {menu_border}; border-radius: 8px;"
+        f" padding: 4px; font-size: {fpx}px;"
+        f" }}"
+        f"QMenu::item {{"
+        f" color: {text}; background-color: transparent;"
+        f" padding: 6px 14px; border-radius: 4px;"
+        f" }}"
+        f"QMenu::item:selected {{"
+        f" background-color: {hover_bg}; color: {text};"
+        f" }}"
+        f"QMenu::item:pressed {{"
+        f" background-color: {pressed_bg}; color: {text};"
+        f" }}"
+        f"QMenu::item:disabled {{"
+        f" color: {disabled_fg}; background-color: transparent;"
+        f" }}"
+        f"QMenu::separator {{"
+        f" height: 1px; background-color: {sep_color}; margin: 4px 8px;"
+        f" }}"
+    )

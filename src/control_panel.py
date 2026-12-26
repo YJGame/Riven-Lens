@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Optional
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, QSize, QStringListModel, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QMoveEvent, QPixmap, QResizeEvent, QShowEvent, QWheelEvent
+from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QKeySequence, QMoveEvent, QPixmap, QResizeEvent, QShortcut, QShowEvent, QWheelEvent
 from PyQt6.QtWidgets import (
     QCheckBox,
     QColorDialog,
@@ -92,6 +92,7 @@ from src.settings_manager import (
     THEME_PRESETS,
     VALID_EE_LOG_DELAYS_MS,
     UserSettings,
+    build_themed_menu_qss,
     clamp_overlay_font_size,
     normalize_ee_log_delay_ms,
     normalize_hex_color,
@@ -465,6 +466,7 @@ class RivenControlPanel(QWidget):
     whisper_popup_changed = pyqtSignal(bool)
     squad_popup_changed = pyqtSignal(bool)
     arbitration_fav_popup_changed = pyqtSignal(bool)
+    webhook_settings_changed = pyqtSignal(dict)
     arbitration_favorite_nodes_changed = pyqtSignal(list)
     arbitration_fav_alert_triggered = pyqtSignal(str, str, str)
     wm_ign_changed = pyqtSignal(str)
@@ -483,6 +485,8 @@ class RivenControlPanel(QWidget):
     favorite_stats_requested = pyqtSignal()
     open_build_optimizer_requested = pyqtSignal()
     open_weapon_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
+    open_warframe_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
+    open_companion_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
     relaunch_admin_requested = pyqtSignal()
     preview_overlay_requested = pyqtSignal()
     factory_reset_requested = pyqtSignal()
@@ -553,6 +557,10 @@ class RivenControlPanel(QWidget):
         _cp_t3 = _time.perf_counter()
         self.retranslate_ui(initial_ui_lang)
         self._apply_initial_geometry(settings.panel_geometry)
+        self._init_done = True
+        saved_tab = str(getattr(settings, "last_main_tab_key", "") or "").strip()
+        if saved_tab and saved_tab in self._main_tab_widgets:
+            self.select_main_tab(saved_tab)
         _cp_t4 = _time.perf_counter()
         print(
             f"[StartupTiming] control_panel.__init__       | "
@@ -607,30 +615,40 @@ class RivenControlPanel(QWidget):
         accent = colors.get("accent", "#FFD166")
         text = colors.get("text", "#F3ECFF")
 
-        surface = self._blend_hex(bg, "#FFFFFF", 0.055)
-        surface_hdr = self._blend_hex(bg, border, 0.12)
-        surface_inner = self._blend_hex(bg, text, 0.045)
-        input_bg = self._blend_hex(bg, "#000000", 0.22)
-        focus_bg = self._blend_hex(bg, border, 0.12)
-        border_soft = self._blend_hex(bg, border, 0.45)
-        border_dim = self._blend_hex(bg, border, 0.24)
+        # 3-tier luminance ladder (canvas -> elevated card -> hover/active) adaptive to dark & light themes
+        _bg_col = QColor(bg)
+        _is_light = (0.299 * _bg_col.red() + 0.587 * _bg_col.green() + 0.114 * _bg_col.blue()) / 255.0 >= 0.55
+        _elev_target = "#000000" if _is_light else "#FFFFFF"
+        surface = self._blend_hex(bg, _elev_target, 0.045 if _is_light else 0.08)
+        surface_hover = self._blend_hex(bg, _elev_target, 0.085 if _is_light else 0.125)
+        surface_hdr = self._blend_hex(bg, _elev_target, 0.06 if _is_light else 0.10)
+        surface_inner = self._blend_hex(bg, _elev_target, 0.035 if _is_light else 0.055)
+        input_bg = self._blend_hex(bg, "#FFFFFF" if _is_light else "#000000", 0.35 if _is_light else 0.22)
+        focus_bg = self._blend_hex(bg, accent, 0.08)
+        card_border = "rgba(0, 0, 0, 0.14)" if _is_light else "rgba(255, 255, 255, 0.14)"
+        control_border = "rgba(0, 0, 0, 0.18)" if _is_light else "rgba(255, 255, 255, 0.18)"
+        card_border_subtle = "rgba(0, 0, 0, 0.10)" if _is_light else "rgba(255, 255, 255, 0.10)"
+        sep_line = "rgba(0, 0, 0, 0.08)" if _is_light else "rgba(255, 255, 255, 0.08)"
+        hover_border = self._rgba_str(accent, 0.65)
+        border_soft = self._blend_hex(bg, border, 0.36)
+        border_dim = card_border
         # 3-tier text contrast hierarchy derived dynamically from theme colors
-        text_tier2 = self._blend_hex(text, bg, 0.14)
-        text_tier3 = self._rgba_str(text, 0.60)
+        text_tier2 = self._blend_hex(text, bg, 0.16)
+        text_tier3 = self._rgba_str(text, 0.58)
         muted_text = text_tier3
-        title_text = self._blend_hex(text, accent, 0.25)
+        title_text = self._blend_hex(text, accent, 0.22)
 
-        btn_bg = self._blend_hex(bg, border, 0.68)
-        btn_hover = self._blend_hex(bg, border, 0.85)
-        btn_pressed = self._blend_hex(bg, border, 0.50)
+        btn_bg = self._blend_hex(bg, border, 0.62)
+        btn_hover = self._blend_hex(bg, border, 0.78)
+        btn_pressed = self._blend_hex(bg, border, 0.46)
         btn_fg = self._contrast_text_hex(btn_bg)
 
-        sec_bg = self._blend_hex(bg, border, 0.18)
-        sec_hover = self._blend_hex(bg, border, 0.30)
-        sec_pressed = self._blend_hex(bg, border, 0.11)
-        accent_btn_bg = self._blend_hex(bg, accent, 0.24)
-        accent_btn_hover = self._blend_hex(bg, accent, 0.38)
-        accent_btn_pressed = self._blend_hex(bg, accent, 0.15)
+        sec_bg = surface_hover
+        sec_hover = self._blend_hex(bg, _elev_target, 0.10 if _is_light else 0.13)
+        sec_pressed = surface
+        accent_btn_bg = self._blend_hex(bg, accent, 0.20)
+        accent_btn_hover = self._blend_hex(bg, accent, 0.32)
+        accent_btn_pressed = self._blend_hex(bg, accent, 0.14)
         from src.dummy_proof import compute_contrast_ratio
 
         drag_checked_bg = accent
@@ -675,38 +693,38 @@ class RivenControlPanel(QWidget):
             }}
             QGroupBox {{
                 background-color: {surface};
-                border: 1px solid {border_dim};
+                border: 1px solid {card_border};
                 border-radius: 8px;
                 margin-top: 12px;
-                padding: 12px;
+                padding: 10px 12px;
                 font-size: {f13}px;
                 font-weight: bold;
                 color: {title_text};
             }}
             QFrame#CollapseBodyCard {{
                 background-color: {surface};
-                border: 1px solid {border_dim};
+                border: 1px solid {card_border};
                 border-radius: 8px;
             }}
             QFrame#SubCollapseBodyCard {{
                 background-color: {surface_inner};
-                border: 1px solid {border_dim};
-                border-radius: 7px;
+                border: 1px solid {control_border};
+                border-radius: 8px;
             }}
             QPushButton#SubCollapseSectionBtn {{
                 background-color: {surface_inner};
                 color: {title_text};
-                border: 1px solid {border_dim};
-                border-radius: 7px;
-                padding: 6px 10px;
+                border: 1px solid {control_border};
+                border-radius: 6px;
+                padding: 7px 12px;
                 font-size: {f12}px;
                 font-weight: 600;
                 text-align: left;
                 outline: none;
             }}
             QPushButton#SubCollapseSectionBtn:hover {{
-                background-color: {sec_bg};
-                border-color: {border_soft};
+                background-color: {surface_hover};
+                border-color: {hover_border};
                 color: {accent};
             }}
             QPushButton#SubCollapseSectionBtn:pressed {{
@@ -721,17 +739,17 @@ class RivenControlPanel(QWidget):
             QPushButton#CollapseSectionBtn {{
                 background-color: {surface};
                 color: {title_text};
-                border: 1px solid {border_dim};
+                border: 1px solid {card_border};
                 border-radius: 8px;
-                padding: 8px 12px;
+                padding: 9px 12px;
                 font-size: {f12}px;
                 font-weight: 600;
                 text-align: left;
                 outline: none;
             }}
             QPushButton#CollapseSectionBtn:hover {{
-                background-color: {sec_bg};
-                border-color: {border_soft};
+                background-color: {surface_hover};
+                border-color: {hover_border};
                 color: {accent};
             }}
             QPushButton#CollapseSectionBtn:pressed {{
@@ -741,12 +759,12 @@ class RivenControlPanel(QWidget):
             QPushButton#CollapseSectionBtn:disabled {{
                 background-color: {disabled_bg};
                 color: {disabled_fg};
-                border-color: {border_dim};
+                border-color: {card_border_subtle};
             }}
             QPushButton#DropdownIconBtn {{
                 background-color: {sec_bg};
                 color: {text};
-                border: 1px solid {border_soft};
+                border: 1px solid {control_border};
                 border-radius: 6px;
                 padding: 4px 0px;
                 font-size: {f13}px;
@@ -756,7 +774,7 @@ class RivenControlPanel(QWidget):
             }}
             QPushButton#DropdownIconBtn:hover {{
                 background-color: {sec_hover};
-                border-color: {accent};
+                border-color: {hover_border};
             }}
             QPushButton#DropdownIconBtn:pressed {{
                 background-color: {sec_pressed};
@@ -802,25 +820,25 @@ class RivenControlPanel(QWidget):
             QLineEdit, QSpinBox {{
                 background-color: {input_bg};
                 color: {accent};
-                border: 1.5px solid {border_soft};
+                border: 1px solid {control_border};
                 border-radius: 6px;
                 padding: 5px 10px;
                 font-size: {f13}px;
                 font-weight: 600;
             }}
             QLineEdit:focus, QSpinBox:focus {{
-                border: 1.5px solid {accent};
+                border: 1px solid {hover_border};
                 background-color: {focus_bg};
             }}
             QLineEdit:disabled, QSpinBox:disabled {{
                 background-color: {disabled_bg};
                 color: {disabled_fg};
-                border-color: {border_dim};
+                border-color: {card_border_subtle};
             }}
             QComboBox {{
                 background-color: {input_bg};
                 color: {text};
-                border: 1.5px solid {border_soft};
+                border: 1px solid {control_border};
                 border-radius: 6px;
                 padding: 5px 10px;
                 min-width: 150px;
@@ -828,8 +846,8 @@ class RivenControlPanel(QWidget):
                 outline: none;
             }}
             QComboBox:hover {{
-                border-color: {accent};
-                background-color: {focus_bg};
+                border-color: {hover_border};
+                background-color: {surface_hover};
             }}
             QComboBox:disabled {{
                 background-color: {disabled_bg};
@@ -874,12 +892,13 @@ class RivenControlPanel(QWidget):
             QPushButton#SecondaryBtn {{
                 background-color: {sec_bg};
                 color: {text};
-                border: 1px solid {border_soft};
+                border: 1px solid {control_border};
+                border-radius: 6px;
                 outline: none;
             }}
             QPushButton#SecondaryBtn:hover {{
                 background-color: {sec_hover};
-                border-color: {accent};
+                border-color: {hover_border};
             }}
             QPushButton#SecondaryBtn:pressed {{
                 background-color: {sec_pressed};
@@ -1016,33 +1035,33 @@ class RivenControlPanel(QWidget):
                 border-radius: 4px;
             }}
             QTabWidget#MainTabs::pane {{
-                border: 1px solid {border_dim};
+                border: 1px solid {card_border};
                 border-radius: 8px;
                 background-color: {bg};
                 top: -1px;
-                padding: 4px;
+                padding: 6px;
             }}
             QTabWidget#MainTabs > QTabBar::tab {{
                 background-color: {surface};
                 color: {text_tier3};
-                border: 1px solid {border_dim};
+                border: 1px solid {card_border};
                 border-bottom: none;
                 border-top-left-radius: 6px;
                 border-top-right-radius: 6px;
-                padding: 7px 14px;
-                margin-right: 4px;
-                font-size: {f13}px;
+                padding: 6px 8px;
+                margin-right: 1px;
+                font-size: {f12}px;
                 font-weight: 600;
                 outline: none;
             }}
             QTabWidget#MainTabs[compactTabs="true"] > QTabBar::tab {{
-                padding: 6px 10px;
-                min-width: 28px;
+                padding: 5px 7px;
+                min-width: 24px;
             }}
             QTabWidget#MainTabs > QTabBar::tab:hover {{
-                background-color: {sec_hover};
+                background-color: {surface_hover};
                 color: {text};
-                border-color: {border_soft};
+                border-color: {hover_border};
             }}
             QTabWidget#MainTabs > QTabBar::tab:pressed {{
                 background-color: {sec_pressed};
@@ -1050,10 +1069,11 @@ class RivenControlPanel(QWidget):
             QTabWidget#MainTabs > QTabBar::tab:selected {{
                 background-color: {surface_hdr};
                 color: {accent};
-                border: 1px solid {border};
+                border: 1px solid {hover_border};
                 border-bottom: 2px solid {accent};
             }}
             """
+            + build_themed_menu_qss(colors, f12)
         )
 
         for tab_w in self._iter_loaded_tabs():
@@ -1065,7 +1085,7 @@ class RivenControlPanel(QWidget):
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
-                f"QFrame#PanelHeaderBar {{ background-color: {surface_hdr}; border: 1px solid {border}; border-radius: 8px; }}"
+                f"QFrame#PanelHeaderBar {{ background-color: {surface_hdr}; border: 1px solid {card_border}; border-radius: 8px; }}"
             )
         if hasattr(self, "_header_title"):
             title_px = self._fpx(16)
@@ -1079,9 +1099,9 @@ class RivenControlPanel(QWidget):
         if hasattr(self, "_btn_header_manual"):
             self._btn_header_manual.setStyleSheet(
                 f"QPushButton {{ padding: 0px; font-weight: bold; font-size: 14px; "
-                f"color: {text}; background-color: {sec_bg}; border: 1px solid {border}; "
+                f"color: {text}; background-color: {sec_bg}; border: 1px solid {control_border}; "
                 f"border-radius: 6px; text-align: center; }} "
-                f"QPushButton:hover {{ background-color: {sec_hover}; color: {accent}; border-color: {accent}; }}"
+                f"QPushButton:hover {{ background-color: {sec_hover}; color: {accent}; border-color: {hover_border}; }}"
             )
         if hasattr(self, "_btn_weapon_dropdown"):
             dd_w = max(38, f13 * 2 + 12)
@@ -1098,11 +1118,26 @@ class RivenControlPanel(QWidget):
         if hasattr(self, "_inp_hk_lock"):
             self._inp_hk_lock.setStyleSheet(readonly_css)
         if hasattr(self, "_sep_data"):
-            self._sep_data.setStyleSheet(f"background-color: {border_dim}; max-height: 1px;")
+            self._sep_data.setStyleSheet(f"border: none; background-color: {sep_line}; max-height: 1px; min-height: 1px; margin: 2px 0;")
         if hasattr(self, "_sep_pref_1"):
-            self._sep_pref_1.setStyleSheet(f"background-color: {border_dim}; max-height: 1px; margin: 4px 0;")
+            self._sep_pref_1.setStyleSheet(f"border: none; background-color: {sep_line}; max-height: 1px; min-height: 1px; margin: 4px 0;")
+        if hasattr(self, "_sep_audio_inner"):
+            self._sep_audio_inner.setStyleSheet(f"border: none; background-color: {sep_line}; max-height: 1px; min-height: 1px; margin: 2px 0;")
         if hasattr(self, "_lbl_db_info"):
             self._lbl_db_info.setStyleSheet(f"color: {muted_text};")
+        amber_fg = "#92400E" if _is_light else "#FDE68A"
+        if hasattr(self, "_lbl_no_detect_hint"):
+            self._lbl_no_detect_hint.setStyleSheet(
+                f"QLabel {{ color: {amber_fg}; background-color: rgba(245, 158, 11, 0.14); "
+                "border: 1px solid rgba(245, 158, 11, 0.55); border-radius: 7px; padding: 6px 10px; }"
+            )
+        if hasattr(self, "_admin_banner"):
+            self._admin_banner.setStyleSheet(
+                "QFrame#AdminWarnBanner { background-color: rgba(245, 158, 11, 0.14); "
+                "border: 1px solid rgba(245, 158, 11, 0.55); border-radius: 8px; }"
+            )
+        if hasattr(self, "_lbl_admin_warn"):
+            self._lbl_admin_warn.setStyleSheet(f"color: {amber_fg}; background: transparent; border: none;")
         if hasattr(self, "_weapon_completer"):
             popup = self._weapon_completer.popup()
             if popup is not None:
@@ -1164,6 +1199,7 @@ class RivenControlPanel(QWidget):
         self._header_status.hide()
 
         self._btn_quick_toggle = QPushButton("")
+        self._btn_quick_toggle.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_quick_toggle.clicked.connect(self.toggle_monitor_requested.emit)
         self._btn_quick_toggle.hide()
 
@@ -1181,12 +1217,14 @@ class RivenControlPanel(QWidget):
 
         self._btn_preview_overlay = QPushButton("")
         self._btn_preview_overlay.setObjectName("SecondaryBtn")
+        self._btn_preview_overlay.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_preview_overlay.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_preview_overlay.clicked.connect(self.preview_overlay_requested.emit)
         hdr_lay.addWidget(self._btn_preview_overlay)
 
         self._btn_header_manual = QPushButton("?")
         self._btn_header_manual.setObjectName("SecondaryBtn")
+        self._btn_header_manual.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_header_manual.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_header_manual.setText("?")
         self._btn_header_manual.setFixedSize(30, 28)
@@ -1211,6 +1249,7 @@ class RivenControlPanel(QWidget):
         ver_lay.addWidget(self._lbl_latest_update, stretch=1)
         self._btn_open_release = QPushButton("")
         self._btn_open_release.setObjectName("AccentBtn")
+        self._btn_open_release.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_open_release.clicked.connect(lambda: self.open_release_page_requested.emit(self._latest_release_url))
         self._btn_open_release.hide()
         ver_lay.addWidget(self._btn_open_release)
@@ -1222,7 +1261,7 @@ class RivenControlPanel(QWidget):
         self._lbl_no_detect_hint.setObjectName("PanelHint11")
         self._lbl_no_detect_hint.setWordWrap(True)
         self._lbl_no_detect_hint.setStyleSheet(
-            "QLabel { color: #FDE68A; background-color: #2B1F0A; border: 1px solid #F59E0B; "
+            "QLabel { color: #FDE68A; background-color: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.55); "
             "border-radius: 7px; padding: 6px 10px; }"
         )
         self._lbl_no_detect_hint.hide()
@@ -1245,7 +1284,7 @@ class RivenControlPanel(QWidget):
         self._admin_banner = QFrame()
         self._admin_banner.setObjectName("AdminWarnBanner")
         self._admin_banner.setStyleSheet(
-            "QFrame#AdminWarnBanner { background-color: #2B1F0A; border: 1px solid #F59E0B; border-radius: 8px; }"
+            "QFrame#AdminWarnBanner { background-color: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.55); border-radius: 8px; }"
         )
         adm_lay = QHBoxLayout(self._admin_banner)
         adm_lay.setContentsMargins(10, 6, 10, 6)
@@ -1258,6 +1297,7 @@ class RivenControlPanel(QWidget):
         adm_lay.addWidget(self._lbl_admin_warn, stretch=1)
         self._btn_relaunch_admin = QPushButton("")
         self._btn_relaunch_admin.setObjectName("AccentBtn")
+        self._btn_relaunch_admin.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_relaunch_admin.clicked.connect(self.relaunch_admin_requested.emit)
         adm_lay.addWidget(self._btn_relaunch_admin)
         import sys as _sys
@@ -1373,6 +1413,15 @@ class RivenControlPanel(QWidget):
         self._main_tabs.currentChanged.connect(self._on_main_tab_changed)
         root.addWidget(self._main_tabs, stretch=1)
 
+        # Panel-local UX shortcuts: Ctrl+F focuses active tab search, Esc progressively closes/clears
+        self._sc_focus_search = QShortcut(QKeySequence("Ctrl+F"), self)
+        self._sc_focus_search.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._sc_focus_search.activated.connect(self.focus_active_search)
+
+        self._sc_escape = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
+        self._sc_escape.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._sc_escape.activated.connect(self.handle_escape_shortcut)
+
         # Low-priority background warmup for enabled alert monitors when their tabs are not first
         self._bg_alert_warmup_timer = QTimer(self)
         self._bg_alert_warmup_timer.setSingleShot(True)
@@ -1408,6 +1457,7 @@ class RivenControlPanel(QWidget):
 
         self._btn_weapon_dropdown = QPushButton("▾")
         self._btn_weapon_dropdown.setObjectName("DropdownIconBtn")
+        self._btn_weapon_dropdown.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_weapon_dropdown.setFixedWidth(38)
         self._btn_weapon_dropdown.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_weapon_dropdown.clicked.connect(self._on_weapon_dropdown_clicked)
@@ -1415,6 +1465,7 @@ class RivenControlPanel(QWidget):
 
         self._btn_fetch_wm = QPushButton("")
         self._btn_fetch_wm.setObjectName("AccentBtn")
+        self._btn_fetch_wm.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_fetch_wm.clicked.connect(self._on_fetch_wm_clicked)
         wm_row.addWidget(self._btn_fetch_wm)
         data_lay.addLayout(wm_row)
@@ -1439,16 +1490,19 @@ class RivenControlPanel(QWidget):
         wm_link_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_favorite_stats = QPushButton("")
         self._btn_favorite_stats.setObjectName("AccentBtn")
+        self._btn_favorite_stats.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_favorite_stats.clicked.connect(self.favorite_stats_requested.emit)
         wm_link_row.addWidget(self._btn_favorite_stats)
 
         self._btn_open_wm_browser = QPushButton("")
         self._btn_open_wm_browser.setObjectName("SecondaryBtn")
+        self._btn_open_wm_browser.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_open_wm_browser.clicked.connect(self._on_open_wm_browser_clicked)
         wm_link_row.addWidget(self._btn_open_wm_browser)
 
         self._btn_listing_copy = QPushButton("")
         self._btn_listing_copy.setObjectName("SecondaryBtn")
+        self._btn_listing_copy.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_listing_copy.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_listing_copy.clicked.connect(self.open_listing_copy_requested.emit)
         wm_link_row.addWidget(self._btn_listing_copy)
@@ -1457,6 +1511,7 @@ class RivenControlPanel(QWidget):
         wfsim_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_build_optimizer = QPushButton("")
         self._btn_build_optimizer.setObjectName("AccentBtn")
+        self._btn_build_optimizer.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_build_optimizer.clicked.connect(self.open_build_optimizer_requested.emit)
         wfsim_row.addWidget(self._btn_build_optimizer)
         data_lay.addLayout(wfsim_row)
@@ -1482,6 +1537,7 @@ class RivenControlPanel(QWidget):
         db_row.addWidget(self._lbl_db_info, stretch=1)
 
         self._btn_update_db = QPushButton("")
+        self._btn_update_db.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_update_db.clicked.connect(self.db_update_requested.emit)
         db_row.addWidget(self._btn_update_db)
         data_lay.addLayout(db_row)
@@ -1545,6 +1601,7 @@ class RivenControlPanel(QWidget):
 
         self._btn_whisper_test = QPushButton("")
         self._btn_whisper_test.setObjectName("SecondaryBtn")
+        self._btn_whisper_test.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_whisper_test.clicked.connect(self.whisper_test_requested.emit)
         whisper_row.addWidget(self._btn_whisper_test)
         pref_lay.addLayout(whisper_row)
@@ -1580,6 +1637,7 @@ class RivenControlPanel(QWidget):
 
         self._btn_goto_my_orders_ign = QPushButton("")
         self._btn_goto_my_orders_ign.setObjectName("SecondaryBtn")
+        self._btn_goto_my_orders_ign.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_goto_my_orders_ign.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_goto_my_orders_ign.clicked.connect(self._on_wm_ign_editing_finished)
         ign_lay.addWidget(self._btn_goto_my_orders_ign)
@@ -1600,6 +1658,7 @@ class RivenControlPanel(QWidget):
         macos_perm_btn_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_macos_perm_screen = QPushButton("")
         self._btn_macos_perm_screen.setObjectName("SecondaryBtn")
+        self._btn_macos_perm_screen.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_macos_perm_screen.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_macos_perm_screen.clicked.connect(
             lambda: self._on_macos_perm_shortcut_clicked("screen_recording")
@@ -1608,6 +1667,7 @@ class RivenControlPanel(QWidget):
 
         self._btn_macos_perm_accessibility = QPushButton("")
         self._btn_macos_perm_accessibility.setObjectName("SecondaryBtn")
+        self._btn_macos_perm_accessibility.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_macos_perm_accessibility.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_macos_perm_accessibility.clicked.connect(
             lambda: self._on_macos_perm_shortcut_clicked("accessibility")
@@ -1616,6 +1676,7 @@ class RivenControlPanel(QWidget):
 
         self._btn_macos_perm_input = QPushButton("")
         self._btn_macos_perm_input.setObjectName("SecondaryBtn")
+        self._btn_macos_perm_input.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_macos_perm_input.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_macos_perm_input.clicked.connect(
             lambda: self._on_macos_perm_shortcut_clicked("input_monitoring")
@@ -1637,16 +1698,19 @@ class RivenControlPanel(QWidget):
         self._btn_lock_hotkeys = QPushButton("")
         self._btn_lock_hotkeys.setObjectName("SecondaryBtn")
         self._btn_lock_hotkeys.setCheckable(True)
+        self._btn_lock_hotkeys.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_lock_hotkeys.clicked.connect(self.hotkey_lock_toggled.emit)
         self._btn_lock_hotkeys.hide()
 
         self._btn_export_card = QPushButton("")
         self._btn_export_card.setObjectName("AccentBtn")
+        self._btn_export_card.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_export_card.clicked.connect(self.export_card_requested.emit)
         self._btn_export_card.hide()
 
         self._btn_user_manual = QPushButton("")
         self._btn_user_manual.setObjectName("SecondaryBtn")
+        self._btn_user_manual.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_user_manual.clicked.connect(self._on_legacy_user_manual_clicked)
         self._btn_user_manual.hide()
 
@@ -1742,11 +1806,13 @@ class RivenControlPanel(QWidget):
 
         hk_btn_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_apply_hk = QPushButton("")
+        self._btn_apply_hk.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_apply_hk.clicked.connect(self._on_apply_hotkeys_clicked)
         hk_btn_row.addWidget(self._btn_apply_hk)
 
         self._btn_reset_hk = QPushButton("")
         self._btn_reset_hk.setObjectName("SecondaryBtn")
+        self._btn_reset_hk.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_reset_hk.clicked.connect(self._on_reset_hotkeys_clicked)
         hk_btn_row.addWidget(self._btn_reset_hk)
         hk_outer.addLayout(hk_btn_row)
@@ -1779,17 +1845,20 @@ class RivenControlPanel(QWidget):
         pos_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_calibrate_roi = QPushButton("")
         self._btn_calibrate_roi.setObjectName("AccentBtn")
+        self._btn_calibrate_roi.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_calibrate_roi.clicked.connect(self.calibrate_regions_requested.emit)
         pos_row.addWidget(self._btn_calibrate_roi)
 
         self._btn_drag_unlock = QPushButton("")
         self._btn_drag_unlock.setObjectName("DragToggleBtn")
         self._btn_drag_unlock.setCheckable(True)
+        self._btn_drag_unlock.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_drag_unlock.toggled.connect(self._on_drag_unlock_toggled)
         pos_row.addWidget(self._btn_drag_unlock)
 
         self._btn_reset_pos = QPushButton("")
         self._btn_reset_pos.setObjectName("SecondaryBtn")
+        self._btn_reset_pos.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_reset_pos.clicked.connect(self._on_reset_pos_clicked)
         pos_row.addWidget(self._btn_reset_pos)
         adv_lay.addLayout(pos_row)
@@ -1948,6 +2017,23 @@ class RivenControlPanel(QWidget):
         self._audio_body.hide()
         adv_lay.addWidget(self._audio_body)
 
+        # Sub Dropdown (Collapsed by Default): Mobile Push Notifications (Webhook)
+        self._webhook_expanded = False
+        self._btn_toggle_webhook = _WrappingSectionButton("")
+        self._btn_toggle_webhook.setObjectName("SubCollapseSectionBtn")
+        self._btn_toggle_webhook.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_toggle_webhook.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_webhook.clicked.connect(self._toggle_webhook_section)
+        adv_lay.addWidget(self._btn_toggle_webhook)
+
+        from src.webhook_notifier import create_webhook_settings_panel
+
+        self._webhook_panel = create_webhook_settings_panel(self._settings, parent=self._advanced_body)
+        self._webhook_panel.setObjectName("SubCollapseBodyCard")
+        self._webhook_panel.settings_updated.connect(self._on_webhook_settings_updated)
+        self._webhook_panel.hide()
+        adv_lay.addWidget(self._webhook_panel)
+
         # Font size slider + spinbox row (10px ~ 24px, default 13px)
         font_row = QHBoxLayout()
         font_row.setSpacing(10)
@@ -1990,6 +2076,7 @@ class RivenControlPanel(QWidget):
 
         self._btn_reset_theme = QPushButton("")
         self._btn_reset_theme.setObjectName("SecondaryBtn")
+        self._btn_reset_theme.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_reset_theme.clicked.connect(self._on_reset_theme_clicked)
         theme_row.addWidget(self._btn_reset_theme)
         adv_lay.addLayout(theme_row)
@@ -1998,6 +2085,7 @@ class RivenControlPanel(QWidget):
         for ckey in THEME_COLOR_KEYS:
             btn = QPushButton("")
             btn.setObjectName("SecondaryBtn")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _chk=False, k=ckey: self._on_pick_color_clicked(k))
             self._color_btns[ckey] = btn
@@ -2034,6 +2122,7 @@ class RivenControlPanel(QWidget):
         reset_all_row.setSpacing(8)
         self._btn_factory_reset = QPushButton("")
         self._btn_factory_reset.setObjectName("SecondaryBtn")
+        self._btn_factory_reset.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_factory_reset.clicked.connect(self._on_factory_reset_clicked)
         reset_all_row.addWidget(self._btn_factory_reset)
         reset_all_row.addStretch(1)
@@ -2675,6 +2764,8 @@ class RivenControlPanel(QWidget):
         self._btn_reset_whisper_sound.setText(I18N.t("panel.audio_reset_btn", lang))
         self._lbl_whisper_vol.setText(I18N.t("panel.audio_volume_lbl", lang))
         self.set_custom_whisper_sound_display(getattr(self._settings, "custom_whisper_sound_path", ""))
+        if hasattr(self, "_webhook_panel"):
+            self._webhook_panel.retranslate(lang)
 
         # Clear transient feedback banners when switching languages so stale old-language text never lingers
         if not self._db_busy:
@@ -2736,6 +2827,17 @@ class RivenControlPanel(QWidget):
         self._audio_body.setVisible(self._audio_expanded)
         self._refresh_collapsible_headers()
 
+    def _toggle_webhook_section(self) -> None:
+        self._webhook_expanded = not self._webhook_expanded
+        self._webhook_panel.setVisible(self._webhook_expanded)
+        self._refresh_collapsible_headers()
+
+    def _on_webhook_settings_updated(self, vals: dict) -> None:
+        for k, v in vals.items():
+            if hasattr(self._settings, k):
+                setattr(self._settings, k, v)
+        self.webhook_settings_changed.emit(dict(vals))
+
     def _refresh_collapsible_headers(self) -> None:
         lang = self._ui_lang
         if hasattr(self, "_btn_toggle_hotkeys"):
@@ -2754,6 +2856,12 @@ class RivenControlPanel(QWidget):
         if hasattr(self, "_btn_toggle_audio"):
             key = "panel.audio_sub_expanded" if self._audio_expanded else "panel.audio_sub_collapsed"
             self._btn_toggle_audio.setText(I18N.t(key, lang))
+        if hasattr(self, "_btn_toggle_webhook"):
+            is_zh = lang in ("zh_CN", "zh_TW")
+            arrow = "▾" if self._webhook_expanded else "▸"
+            self._btn_toggle_webhook.setText(
+                f"{arrow} 📱 手机通知推送（Webhook）" if is_zh else f"{arrow} 📱 Mobile Push (Webhook)"
+            )
 
     def _refresh_admin_warn_text(self) -> None:
         if not hasattr(self, "_lbl_admin_warn"):
@@ -3014,7 +3122,7 @@ class RivenControlPanel(QWidget):
         super().resizeEvent(event)
         w = self.width()
         if w > 0:
-            want_compact = w < 760
+            want_compact = w < 800
             if want_compact != bool(getattr(self, "_compact_main_tabs", False)):
                 self._compact_main_tabs = want_compact
                 self._refresh_main_tab_titles()
@@ -3286,6 +3394,10 @@ class RivenControlPanel(QWidget):
             rw.open_market_item_requested.connect(self._jump_to_market_item)
             if hasattr(rw, "open_build_requested"):
                 rw.open_build_requested.connect(self.open_weapon_build_requested.emit)
+            if hasattr(rw, "open_warframe_build_requested"):
+                rw.open_warframe_build_requested.connect(self.open_warframe_build_requested.emit)
+            if hasattr(rw, "open_companion_build_requested"):
+                rw.open_companion_build_requested.connect(self.open_companion_build_requested.emit)
             if self._latest_worldstate_snapshot is not None and hasattr(rw, "set_worldstate_snapshot"):
                 rw.set_worldstate_snapshot(self._latest_worldstate_snapshot)
             real_w = rw
@@ -3293,6 +3405,11 @@ class RivenControlPanel(QWidget):
             return None
 
         self._tab_instances[tab_key] = real_w
+        if hasattr(real_w, "apply_saved_habits"):
+            try:
+                real_w.apply_saved_habits(self._settings)
+            except Exception:
+                pass
         old_w = self._main_tab_widgets.get(tab_key)
         self._main_tab_widgets[tab_key] = real_w
 
@@ -3350,6 +3467,24 @@ class RivenControlPanel(QWidget):
     def _resource_wiki_tab(self):
         return self._ensure_tab_loaded("resource_wiki")
 
+    def select_main_tab(self, tab_key: str) -> bool:
+        """Switch the main QTabWidget to `tab_key` (loading lazy tabs if needed)."""
+        if not hasattr(self, "_main_tabs") or not hasattr(self, "_main_tab_widgets"):
+            return False
+        key = str(tab_key or "").strip()
+        if key not in self._main_tab_widgets:
+            return False
+        if key != "settings":
+            self._ensure_tab_loaded(key)
+        w = self._main_tab_widgets.get(key)
+        if w is None:
+            return False
+        idx = self._main_tabs.indexOf(w)
+        if idx < 0:
+            return False
+        self._main_tabs.setCurrentIndex(idx)
+        return True
+
     def _on_wishlist_baro_owned_sync(self, baro_key: str, owned: bool) -> None:
         key = str(baro_key or "").strip()
         if not key:
@@ -3390,6 +3525,98 @@ class RivenControlPanel(QWidget):
                 if hasattr(rel, "focus_relic"):
                     rel.focus_relic(relic_name)
 
+    def _resolve_active_search_input(self) -> Optional[QLineEdit]:
+        """Return the primary visible search QLineEdit for the currently active main tab."""
+        if not hasattr(self, "_main_tabs"):
+            return None
+        cur_w = self._main_tabs.currentWidget()
+        if cur_w is None:
+            return None
+        if hasattr(cur_w, "get_active_search_input"):
+            try:
+                inp = cur_w.get_active_search_input()
+                if isinstance(inp, QLineEdit) and not inp.isReadOnly():
+                    return inp
+            except Exception:
+                pass
+        for child in cur_w.findChildren(QLineEdit):
+            if isinstance(child, HotkeyInput) or child.isReadOnly():
+                continue
+            if child.isVisible():
+                return child
+        return None
+
+    def focus_active_search(self) -> bool:
+        """Ctrl+F handler: focus and selectAll() on the current visible tab's search QLineEdit."""
+        from PyQt6.QtWidgets import QApplication
+
+        fw = QApplication.focusWidget()
+        if isinstance(fw, HotkeyInput):
+            return False
+        inp = self._resolve_active_search_input()
+        if inp is None:
+            return False
+        inp.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        inp.selectAll()
+        return True
+
+    def handle_escape_shortcut(self) -> bool:
+        """Esc handler: close popups/completers first -> clear focused non-empty search -> default."""
+        from PyQt6.QtWidgets import QApplication
+
+        fw = QApplication.focusWidget()
+        if isinstance(fw, HotkeyInput):
+            return False
+
+        # 1. Close active popup widget (QMenu, ModDetailPopup, QCompleter popup, etc.)
+        active_popup = QApplication.activePopupWidget()
+        if active_popup is not None:
+            active_popup.close()
+            return True
+
+        # 1b. Close tab-specific custom popup (e.g. Wishlist omnibox popup)
+        cur_w = self._main_tabs.currentWidget() if hasattr(self, "_main_tabs") else None
+        if cur_w is not None and hasattr(cur_w, "close_active_popup"):
+            try:
+                if cur_w.close_active_popup():
+                    return True
+            except Exception:
+                pass
+
+        # 1c. Hide visible QCompleter popup on focused or active search input
+        active_inp = self._resolve_active_search_input()
+        for candidate in (fw, active_inp):
+            if isinstance(candidate, QLineEdit):
+                comp = candidate.completer()
+                if comp is not None:
+                    pop = comp.popup()
+                    if pop is not None and pop.isVisible():
+                        pop.hide()
+                        return True
+
+        # 2. If search input has focus (or active search input is focused) and non-empty, clear & restore list
+        target_inp: Optional[QLineEdit] = None
+        if isinstance(fw, QLineEdit) and not fw.isReadOnly():
+            target_inp = fw
+        elif active_inp is not None and active_inp.hasFocus():
+            target_inp = active_inp
+
+        if target_inp is not None and target_inp.text().strip():
+            if cur_w is not None and hasattr(cur_w, "clear_active_search"):
+                try:
+                    if cur_w.clear_active_search():
+                        return True
+                except Exception:
+                    pass
+            target_inp.clear()
+            try:
+                target_inp.textEdited.emit("")
+            except Exception:
+                pass
+            return True
+
+        return False
+
     def _on_main_tab_changed(self, index: int) -> None:
         try:
             from src.icon_manager import IconManager
@@ -3408,6 +3635,14 @@ class RivenControlPanel(QWidget):
                 if hasattr(tab_w, "deactivate_tab"):
                     tab_w.deactivate_tab()
         self._refresh_main_tab_titles()
+        if getattr(self, "_init_done", False) and cur_key:
+            self._settings.last_main_tab_key = cur_key
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(last_main_tab_key=cur_key)
+            except Exception:
+                pass
 
     def _on_worldstate_prefs_changed(self, mirror_url: str, fissure_filters: dict) -> None:
         self._settings.worldstate_mirror_url = str(mirror_url or "").strip()

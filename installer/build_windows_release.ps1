@@ -3,10 +3,18 @@
 #   2. release\裂罅透镜_Windows_绿色版.zip  (Clean portable ZIP, friendly to WeChat/QQ/Discord/Email)
 #   3. release\裂罅透镜_Setup_v3.0.0.exe    (Full Inno Setup Wizard, auto-built if ISCC.exe is installed)
 
+param(
+    [string]$DistSrc = ""
+)
+
 $ErrorActionPreference = "Stop"
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$DistSrc = Join-Path $Root "dist\裂罅透镜"
+if ([string]::IsNullOrWhiteSpace($DistSrc)) {
+    $DistSrc = Join-Path $Root "dist\裂罅透镜"
+} elseif (-not [System.IO.Path]::IsPathRooted($DistSrc)) {
+    $DistSrc = Join-Path $Root $DistSrc
+}
 $StageRoot = Join-Path $Root "build\_win_release_stage"
 $StageApp = Join-Path $StageRoot "裂罅透镜"
 $ReleaseDir = Join-Path $Root "release"

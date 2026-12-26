@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -654,13 +655,18 @@ class _OmniboxPopup(QFrame):
 
     def apply_theme(self, theme_colors: Dict[str, str], font_px: int) -> None:
         bg = theme_colors["bg"]
-        border = theme_colors["border"]
         accent = theme_colors["accent"]
         text = theme_colors["text"]
-        popup_bg = _blend_hex(bg, "#000000", 0.14)
-        hover_bg = _rgba_str(accent, 0.16)
-        sel_bg = _rgba_str(accent, 0.26)
+        c_bg = QColor(bg)
+        is_light = (0.299 * c_bg.red() + 0.587 * c_bg.green() + 0.114 * c_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        popup_bg = _blend_hex(bg, elev, 0.035 if is_light else 0.055)
+        hover_bg = _rgba_str(accent, 0.14)
+        sel_bg = _rgba_str(accent, 0.24)
+        hover_border = _rgba_str(accent, 0.45)
         accent_fg = _contrast_text_hex(accent)
+        accent_hover = _blend_hex(accent, "#FFFFFF" if accent_fg == "#0B0F19" else "#000000", 0.12)
+        accent_pressed = _blend_hex(accent, "#000000", 0.14)
         f11 = scale_ui_font_px(11, font_px)
         f12 = scale_ui_font_px(12, font_px)
         self._row_height = max(34, scale_ui_font_px(36, font_px))
@@ -669,7 +675,7 @@ class _OmniboxPopup(QFrame):
             f"""
             QFrame#WishlistOmniboxPopup {{
                 background-color: {popup_bg};
-                border: 1.5px solid {_rgba_str(accent, 0.72)};
+                border: 1px solid {hover_border};
                 border-radius: 8px;
             }}
             QListWidget#WishlistOmniboxList {{
@@ -680,7 +686,7 @@ class _OmniboxPopup(QFrame):
                 font-size: {f12}px;
             }}
             QListWidget#WishlistOmniboxList::item {{
-                border-radius: 5px;
+                border-radius: 6px;
                 padding: 0px;
                 margin: 1px 0px;
             }}
@@ -694,13 +700,16 @@ class _OmniboxPopup(QFrame):
                 background-color: {accent};
                 color: {accent_fg};
                 border: none;
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 2px 9px;
                 font-size: {f11}px;
                 font-weight: bold;
             }}
             QPushButton#OmniboxAddBtn:hover {{
-                opacity: 0.9;
+                background-color: {accent_hover};
+            }}
+            QPushButton#OmniboxAddBtn:pressed {{
+                background-color: {accent_pressed};
             }}
             """
         )
@@ -932,6 +941,7 @@ class WishlistTabWidget(QWidget):
         self._btn_archived = QPushButton(self._top_card)
         self._btn_archived.setObjectName("WishlistToggleBtn")
         self._btn_archived.setCheckable(True)
+        self._btn_archived.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_archived.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_archived.toggled.connect(self._on_toggle_archived)
         ctrl_row.addWidget(self._btn_archived)
@@ -946,11 +956,19 @@ class WishlistTabWidget(QWidget):
             btn.setObjectName("WishlistChipBtn")
             btn.setCheckable(True)
             btn.setChecked(key == "all")
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _chk=False, k=key: self._set_filter(k))
             chip_row.addWidget(btn)
             self._filter_btns[key] = btn
         chip_row.addStretch(1)
+        self._lbl_copy_toast = QLabel("", self._top_card)
+        self._lbl_copy_toast.setObjectName("WishlistMeta")
+        self._lbl_copy_toast.hide()
+        chip_row.addWidget(self._lbl_copy_toast)
+        self._copy_toast_timer = QTimer(self)
+        self._copy_toast_timer.setSingleShot(True)
+        self._copy_toast_timer.timeout.connect(self._lbl_copy_toast.hide)
         top_lay.addLayout(chip_row)
         root.addWidget(self._top_card)
 
@@ -1005,6 +1023,15 @@ class WishlistTabWidget(QWidget):
         )
         self._btn_archived.setText("📦" if self._compact_toolbar else _t(lang, "已归档", "Archived"))
         self._btn_archived.setToolTip(_t(lang, "切换查看已归档愿望", "Toggle archived wishlist items"))
+
+    def get_active_search_input(self) -> Optional[QLineEdit]:
+        return getattr(self, "_inp_search", None)
+
+    def close_active_popup(self) -> bool:
+        if hasattr(self, "_omnibox_popup") and self._omnibox_popup.isVisible():
+            self._hide_omnibox_popup()
+            return True
+        return False
 
     def set_language(self, lang: str) -> None:
         self._lang = str(lang or "zh_CN")
@@ -1249,13 +1276,21 @@ class WishlistTabWidget(QWidget):
 
     def _apply_styles(self) -> None:
         bg = self._theme_colors["bg"]
-        border = self._theme_colors["border"]
         accent = self._theme_colors["accent"]
         text = self._theme_colors["text"]
-        card_bg = _blend_hex(bg, "#FFFFFF", 0.05)
-        card_hover = _blend_hex(bg, "#FFFFFF", 0.09)
-        sub_text = _blend_hex(text, bg, 0.35)
+        c_bg = QColor(bg)
+        is_light = (0.299 * c_bg.red() + 0.587 * c_bg.green() + 0.114 * c_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        card_bg = _blend_hex(bg, elev, 0.045 if is_light else 0.075)
+        card_hover = _blend_hex(bg, elev, 0.075 if is_light else 0.115)
+        card_pressed = _blend_hex(bg, elev, 0.025 if is_light else 0.03)
+        input_bg = _blend_hex(bg, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
+        card_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
+        hover_border = _rgba_str(accent, 0.65)
+        sub_text = _rgba_str(text, 0.58)
         accent_fg = _contrast_text_hex(accent)
+        accent_hover = _blend_hex(accent, "#FFFFFF" if accent_fg == "#0B0F19" else "#000000", 0.12)
+        accent_pressed = _blend_hex(accent, "#000000", 0.14)
         f11 = self._fpx(11)
         f12 = self._fpx(12)
         f13 = self._fpx(13)
@@ -1266,70 +1301,84 @@ class WishlistTabWidget(QWidget):
             QScrollArea#WishlistScroll {{ background: transparent; border: none; }}
             QFrame#WishlistTopCard {{
                 background-color: {card_bg};
-                border: 1px solid {_rgba_str(border, 0.40)};
+                border: 1px solid {card_border};
                 border-radius: 8px;
             }}
             QFrame#WishlistActionCard {{
                 background-color: rgba(16, 185, 129, 0.10);
-                border: 1.5px solid rgba(52, 211, 153, 0.65);
+                border: 1px solid rgba(52, 211, 153, 0.48);
                 border-radius: 8px;
             }}
             QLabel#WishlistActionTitle {{
-                color: #6EE7B7; font-size: {f13}px; font-weight: bold; background: transparent;
+                color: {"#047857" if is_light else "#6EE7B7"}; font-size: {f13}px; font-weight: bold; background: transparent;
             }}
             QFrame#WishlistItemCard {{
                 background-color: {card_bg};
-                border: 1px solid {_rgba_str(border, 0.35)};
+                border: 1px solid {card_border};
                 border-radius: 8px;
             }}
             QFrame#WishlistItemCard:hover {{
                 background-color: {card_hover};
-                border-color: {_rgba_str(accent, 0.65)};
+                border-color: {hover_border};
             }}
             QLineEdit#WishlistSearchInput {{
-                background-color: {_blend_hex(bg, '#000000', 0.25)};
-                color: {text}; border: 1px solid {_rgba_str(border, 0.45)};
-                border-radius: 6px; padding: 5px 9px; font-size: {f12}px;
+                background-color: {input_bg};
+                color: {text}; border: 1px solid {card_border};
+                border-radius: 6px; padding: 6px 10px; font-size: {f12}px;
+            }}
+            QLineEdit#WishlistSearchInput:focus {{
+                border-color: {hover_border};
             }}
             QSpinBox, QComboBox {{
-                background-color: {_blend_hex(bg, '#000000', 0.25)};
-                color: {text}; border: 1px solid {_rgba_str(border, 0.55)};
-                border-radius: 5px; padding: 3px 7px; font-size: {f11}px;
+                background-color: {input_bg};
+                color: {text}; border: 1px solid {card_border};
+                border-radius: 6px; padding: 3px 8px; font-size: {f11}px;
             }}
-            QSpinBox:focus, QComboBox:focus {{
-                border-color: {accent};
+            QSpinBox:focus, QComboBox:focus, QComboBox:hover {{
+                border-color: {hover_border};
             }}
             QComboBox QAbstractItemView {{
-                background-color: {_blend_hex(bg, '#000000', 0.12)};
-                color: {text}; selection-background-color: {_rgba_str(accent, 0.28)};
-                border: 1px solid {_rgba_str(border, 0.55)};
+                background-color: {card_bg};
+                color: {text}; selection-background-color: {_rgba_str(accent, 0.24)};
+                border: 1px solid {hover_border};
+                border-radius: 6px;
             }}
             QPushButton#WishlistPrimaryBtn {{
                 background-color: {accent}; color: {accent_fg};
                 border: none; border-radius: 6px; padding: 5px 12px;
                 font-size: {f12}px; font-weight: bold;
             }}
-            QPushButton#WishlistPrimaryBtn:hover {{ opacity: 0.9; }}
+            QPushButton#WishlistPrimaryBtn:hover {{ background-color: {accent_hover}; }}
+            QPushButton#WishlistPrimaryBtn:pressed {{ background-color: {accent_pressed}; }}
             QPushButton#WishlistToggleBtn, QPushButton#WishlistSmallBtn {{
-                background-color: {_rgba_str(border, 0.14)};
-                color: {text}; border: 1px solid {_rgba_str(border, 0.45)};
-                border-radius: 5px; padding: 4px 9px; font-size: {f11}px;
+                background-color: {card_hover};
+                color: {text}; border: 1px solid {card_border};
+                border-radius: 6px; padding: 5px 10px; font-size: {f11}px; font-weight: 600;
+            }}
+            QPushButton#WishlistToggleBtn:hover, QPushButton#WishlistSmallBtn:hover {{
+                border-color: {hover_border}; background-color: {_blend_hex(bg, elev, 0.095 if is_light else 0.12)};
+            }}
+            QPushButton#WishlistToggleBtn:pressed, QPushButton#WishlistSmallBtn:pressed {{
+                background-color: {card_pressed}; border-color: {accent};
             }}
             QPushButton#WishlistToggleBtn:checked {{
-                background-color: {_rgba_str(accent, 0.25)};
-                border-color: {accent}; color: {accent}; font-weight: bold;
-            }}
-            QPushButton#WishlistSmallBtn:hover {{
-                border-color: {accent}; background-color: {_rgba_str(accent, 0.20)};
+                background-color: {_rgba_str(accent, 0.18)};
+                border-color: {hover_border}; color: {accent}; font-weight: bold;
             }}
             QPushButton#WishlistChipBtn {{
                 background-color: transparent; color: {sub_text};
-                border: 1px solid {_rgba_str(border, 0.35)};
-                border-radius: 12px; padding: 3px 9px; font-size: {f11}px;
+                border: 1px solid {card_border};
+                border-radius: 10px; padding: 3px 9px; font-size: {f11}px;
+            }}
+            QPushButton#WishlistChipBtn:hover {{
+                background-color: {card_hover}; color: {text}; border-color: {hover_border};
+            }}
+            QPushButton#WishlistChipBtn:pressed {{
+                background-color: {card_pressed};
             }}
             QPushButton#WishlistChipBtn:checked {{
-                background-color: {_rgba_str(accent, 0.22)};
-                color: {accent}; border-color: {accent}; font-weight: bold;
+                background-color: {_rgba_str(accent, 0.18)};
+                color: {accent}; border-color: {hover_border}; font-weight: bold;
             }}
             QLabel#WishlistItemTitle {{
                 color: {text}; font-size: {f13}px; font-weight: bold; background: transparent;
@@ -1350,6 +1399,44 @@ class WishlistTabWidget(QWidget):
         for k, btn in self._filter_btns.items():
             btn.setChecked(k == key)
         self.refresh_view()
+
+    def _reset_filters(self) -> None:
+        self._active_filter = "all"
+        self._show_archived = False
+        self._btn_archived.setChecked(False)
+        for k, btn in self._filter_btns.items():
+            btn.setChecked(k == "all")
+        self.refresh_view()
+
+    def _copy_wishlist_text(self, text: str) -> None:
+        val = str(text or "").strip()
+        if not val:
+            return
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(val)
+        self._lbl_copy_toast.setText(_t(self._lang, f"✓ 已复制：{val}", f"✓ Copied: {val}"))
+        self._lbl_copy_toast.show()
+        self._copy_toast_timer.start(1600)
+
+    def _on_wishlist_card_context_menu(self, card: QWidget, pos, it: WishlistItem) -> None:
+        from src.settings_manager import build_themed_menu_qss
+
+        lang = self._lang
+        menu = QMenu(card)
+        menu.setStyleSheet(build_themed_menu_qss(self._theme_colors, self._fpx(12)))
+        if it.name_zh:
+            act_zh = menu.addAction(_t(lang, f"📋 复制中文名：{it.name_zh}", f"📋 Copy ZH: {it.name_zh}"))
+            act_zh.triggered.connect(lambda _c=False, t=it.name_zh: self._copy_wishlist_text(t))
+        if it.name_en:
+            act_en = menu.addAction(_t(lang, f"📋 复制英文名：{it.name_en}", f"📋 Copy EN: {it.name_en}"))
+            act_en.triggered.connect(lambda _c=False, t=it.name_en: self._copy_wishlist_text(t))
+        if it.slug:
+            menu.addSeparator()
+            act_mk = menu.addAction(_t(lang, "💰 立即市场查价", "💰 Check Market Price"))
+            act_mk.triggered.connect(lambda _c=False, s=it.slug: self.open_market_item_requested.emit(s))
+        menu.exec(card.mapToGlobal(pos))
+        menu.deleteLater()
 
     def _on_toggle_archived(self, checked: bool) -> None:
         self._show_archived = bool(checked)
@@ -1464,6 +1551,16 @@ class WishlistTabWidget(QWidget):
                 empty.setWordWrap(True)
                 self._list_lay.addStretch(1)
                 self._list_lay.addWidget(empty)
+                if self._active_filter != "all" or self._show_archived:
+                    btn_reset = QPushButton(
+                        _t(lang, "✕ 清空筛选", "✕ Clear Filters"),
+                        self._list_container,
+                    )
+                    btn_reset.setObjectName("WishlistSmallBtn")
+                    btn_reset.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_reset.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_reset.clicked.connect(self._reset_filters)
+                    self._list_lay.addWidget(btn_reset, 0, Qt.AlignmentFlag.AlignHCenter)
                 self._list_lay.addStretch(1)
                 return
 
@@ -1558,6 +1655,10 @@ class WishlistTabWidget(QWidget):
         outer = QVBoxLayout(card)
         outer.setContentsMargins(10, 8, 10, 8)
         outer.setSpacing(6)
+        card.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        card.customContextMenuRequested.connect(
+            lambda pos, c=card, item=it: self._on_wishlist_card_context_menu(c, pos, item)
+        )
 
         # Top row: Icon + Name + Type Badge + Status + Quick Actions
         top = QHBoxLayout()
@@ -2050,6 +2151,7 @@ class WishlistTabWidget(QWidget):
                 if ev.button() == Qt.MouseButton.LeftButton:
                     self.open_relic_requested.emit(rn)
 
+            row.setCursor(Qt.CursorShape.PointingHandCursor)
             row.mousePressEvent = _jump  # type: ignore[method-assign]
             lay.addWidget(row)
 

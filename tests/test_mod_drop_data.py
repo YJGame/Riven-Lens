@@ -708,6 +708,53 @@ class TestModDropDataAndWishlistIntegration(unittest.TestCase):
             self.assertEqual(drain, 16)
             self.assertIn("Sentient", lookup_mod_stats_text(name_en, exp_zh, "zh_CN"))
 
+    def test_unreleased_primed_and_legacy_phantom_mods_are_excluded(self) -> None:
+        """Unreleased / ChinaFrame-only Primed Mods (e.g. Primed Blunderbuss) must never appear in codex or optimizer."""
+        from src.build_optimizer import get_mod_pool, reload_optimizer_catalog
+        from src.mod_drop_data import _is_excluded_mod_name
+
+        unreleased = (
+            "Primed Blunderbuss",
+            "Primed Charged Chamber",
+            "Primed Electrified Barrel",
+            "Primed Fast Deflection",
+            "Primed Streamline",
+            "Air Martial",
+            "Augmented Sonar",
+            "Cannonade",
+            "Fizzbang Flourish",
+            "Harrowed Hook",
+            "Necramech Stamina",
+            "Resilient Focus",
+            "Soaring Truth",
+        )
+        for name in unreleased:
+            self.assertTrue(_is_excluded_mod_name(name), f"{name} must be excluded")
+
+        # Legitimate non-tradable login/quest Mods must remain allowed
+        for legit in (
+            "Primed Fury",
+            "Primed Vigor",
+            "Primed Shred",
+            "Primed Sure Footed",
+            "Mentor's Legacy",
+            "Umbral Intensify",
+            "Sacrificial Steel",
+        ):
+            self.assertFalse(_is_excluded_mod_name(legit), f"{legit} must NOT be excluded")
+
+        reload_optimizer_catalog()
+        repo = ModDropRepository.instance()
+        repo.reload()
+        drop_names = {r.name_en.lower() for r in repo.list_mods()}
+        for name in unreleased:
+            self.assertNotIn(name.lower(), drop_names)
+
+        for wcls in ("rifle", "shotgun", "pistol", "melee", "archgun"):
+            pool_names = {m.name_en.lower() for m in get_mod_pool(wcls)}
+            for name in unreleased:
+                self.assertNotIn(name.lower(), pool_names)
+
 
 if __name__ == "__main__":
     unittest.main()

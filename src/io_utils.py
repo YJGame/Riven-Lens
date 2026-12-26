@@ -12,6 +12,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import sys
 import tempfile
 import time
 import urllib.error
@@ -205,3 +206,93 @@ def atomic_write_json(
                     tmp_path.unlink()
             except OSError:
                 pass
+
+
+def get_user_config_dir() -> Path:
+    """Return the persistent per-user config directory (survives upgrades / dist wipes).
+
+    - Windows: `%APPDATA%\\RivenLens`
+    - Non-Windows: `$XDG_CONFIG_HOME/riven_lens` or `~/.config/riven_lens`
+    """
+    if os.name == "nt" or sys.platform == "win32":
+        appdata = (os.environ.get("APPDATA") or "").strip()
+        base = Path(appdata) if appdata else (Path.home() / "AppData" / "Roaming")
+        cfg_dir = base / "RivenLens"
+    else:
+        xdg = (os.environ.get("XDG_CONFIG_HOME") or "").strip()
+        base = Path(xdg) if xdg else (Path.home() / ".config")
+        cfg_dir = base / "riven_lens"
+    try:
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return cfg_dir
+
+
+def resolve_user_config_path(
+    filename: str,
+    *,
+    legacy_dir: Optional[str | Path] = None,
+) -> Path:
+    """Resolve a personal config file in `get_user_config_dir()`, migrating once from legacy `data/`.
+
+    Migration rules:
+      - If `<user_config_dir>/<filename>` does NOT exist and `<legacy_dir>/<filename>` exists,
+        atomically copy the legacy file into `<user_config_dir>/<filename>` (keeping the old file
+        intact as a fallback backup).
+      - If `<user_config_dir>/<filename>` already exists, return it directly without ever
+        overwriting it with the legacy file.
+    """
+    clean_name = str(filename or "").strip()
+    if not clean_name:
+        raise ValueError("filename must be non-empty")
+    cfg_dir = get_user_config_dir()
+    target = cfg_dir / clean_name
+    if target.exists():
+        return target
+
+    if legacy_dir is not None:
+        old_dir = Path(legacy_dir)
+    else:
+        from src.data_updater import get_data_dir
+
+        old_dir = get_data_dir()
+    legacy_path = old_dir / clean_name
+
+    if legacy_path.is_file():
+        try:
+            if legacy_path.resolve() == target.resolve():
+                return target
+        except OSError:
+            pass
+        tmp_path: Optional[Path] = None
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            raw_bytes = legacy_path.read_bytes()
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                dir=str(target.parent),
+                prefix=f".{target.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as fp:
+                tmp_path = Path(fp.name)
+                fp.write(raw_bytes)
+                fp.flush()
+                try:
+                    os.fsync(fp.fileno())
+                except OSError:
+                    pass
+            os.replace(str(tmp_path), str(target))
+            tmp_path = None
+        except OSError:
+            pass
+        finally:
+            if tmp_path is not None:
+                try:
+                    if tmp_path.exists():
+                        tmp_path.unlink()
+                except OSError:
+                    pass
+
+    return target

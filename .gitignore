@@ -7,7 +7,7 @@ venv/
 env/
 
 # Build & release artifacts (published via GitHub Releases instead of Git history)
-build/
+/build/
 dist/
 dist_latest/
 dist_linux/
@@ -38,6 +38,8 @@ assets/Faction/
 assets/Faction.zip
 assets/Polarity/
 配装/
+战甲配装/
+武器配装/
 data/audit_builds_last.json
 *.log
 

@@ -760,6 +760,87 @@ class TestTrayAndControlPanel(unittest.TestCase):
                     panel.shutdown()
                     panel.close()
 
+    def test_unified_notification_toast_categories_stacking_actions_and_no_tray_showmessage(self) -> None:
+        from pathlib import Path
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QPushButton
+        from src.companion_overlays import WhisperPopupManager
+
+        # 1. Verify main.py no longer calls Windows native tray show_message / showMessage
+        main_src = Path("main.py").read_text(encoding="utf-8")
+        self.assertNotIn("show_message(", main_src)
+        self.assertNotIn("showMessage(", main_src)
+
+        # 2. Verify all unified notification categories create, stack, support optional actions, and clean up
+        mgr = WhisperPopupManager(lang="zh_CN", auto_hide_ms=10000)
+        clicked_actions: list[str] = []
+        try:
+            p_whisper = mgr.show_whisper("TraderOne", raw_message="wtb riven 200p")
+            p_squad = mgr.show_squad_event("invite_received", "SquadLead")
+            p_arb = mgr.show_arbitration_alert(
+                "Casta (谷神星 · 防御)",
+                "S 级高效率仲裁已开始",
+                actions=[("查看详情", lambda: clicked_actions.append("arb"))],
+            )
+            p_ws = mgr.show_notification(
+                "奥罗金催化剂蓝图入侵",
+                "塞德娜 · Grineer vs Corpus",
+                category="worldstate",
+                actions=[("查看详情", lambda: clicked_actions.append("ws"))],
+            )
+            p_wish = mgr.show_notification(
+                "Wisp Prime 蓝图",
+                "当前最低价 15p ≤ 目标 20p",
+                category="wishlist",
+            )
+            self._app.processEvents()
+
+            popups = [p_whisper, p_squad, p_arb, p_ws, p_wish]
+            self.assertTrue(all(p is not None and p.isVisible() for p in popups))
+            self.assertEqual(len(mgr.active_popups), 5)
+
+            # Non-focus-stealing window flag + NoFocus on all buttons
+            for p in popups:
+                assert p is not None
+                self.assertTrue(bool(p.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus))
+                for btn in p.findChildren(QPushButton):
+                    self.assertEqual(btn.focusPolicy(), Qt.FocusPolicy.NoFocus)
+
+            # Verify category modes & semantic badge colors
+            assert p_arb is not None and p_ws is not None and p_wish is not None
+            self.assertEqual(p_arb.current_mode, "arbitration_fav")
+            self.assertIn("#10B981", p_arb._card.styleSheet())
+            self.assertEqual(p_ws.current_mode, "worldstate")
+            self.assertIn("#A78BFA", p_ws._card.styleSheet())
+            self.assertEqual(p_wish.current_mode, "wishlist")
+            self.assertIn("#F59E0B", p_wish._card.styleSheet())
+
+            # Optional action bar: shown when actions passed, hidden when empty
+            self.assertTrue(p_ws._custom_action_row.isVisible())
+            self.assertEqual(len(p_ws._custom_action_btns), 1)
+            p_ws._custom_action_btns[0].click()
+            self.assertEqual(clicked_actions, ["ws"])
+            self.assertFalse(p_wish._custom_action_row.isVisible())
+
+            # Vertical stacking: zero overlap among all 5 active notifications
+            rects = [p.geometry() for p in popups if p is not None]
+            for i in range(len(rects)):
+                for j in range(i + 1, len(rects)):
+                    self.assertFalse(
+                        rects[i].intersects(rects[j]),
+                        f"Toast {i} {rects[i].getRect()} overlapped toast {j} {rects[j].getRect()}",
+                    )
+
+            # Dismiss one middle notification and verify stack reflows
+            p_arb.dismiss()
+            self._app.processEvents()
+            self.assertEqual(len(mgr.active_popups), 4)
+        finally:
+            mgr.shutdown()
+            self._app.processEvents()
+            self.assertEqual(len(mgr.active_popups), 0)
+            self.assertFalse(mgr.isVisible())
+
 
 if __name__ == "__main__":
     unittest.main()

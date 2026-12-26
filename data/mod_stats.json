@@ -685,8 +685,8 @@
       "drain": 11
     },
     "stretch": {
-      "zh": "+82.5% 技能范围",
-      "en": "+82.5% Ability Range",
+      "zh": "+45% 技能范围",
+      "en": "+45% Ability Range",
       "pol": "naramon",
       "drain": 9
     },
@@ -9108,14 +9108,6 @@
       "compat_en": "Archgun",
       "compat_zh": "曲翼枪械"
     },
-    "primed electrified barrel": {
-      "zh": "+187% 电击伤害",
-      "en": "+187% Electricity",
-      "pol": "naramon",
-      "drain": 14,
-      "compat_en": "Archgun",
-      "compat_zh": "曲翼枪械"
-    },
     "primed polar magazine": {
       "zh": "+187% 冰冻伤害",
       "en": "+187% Cold",
@@ -9123,42 +9115,6 @@
       "drain": 14,
       "compat_en": "Archgun",
       "compat_zh": "曲翼枪械"
-    },
-    "fizzbang flourish": {
-      "zh": "当完成一项超越 200 点的技巧便会烛发烟花。",
-      "en": "Fireworks trigger when completing a trick over 200 points.",
-      "pol": "vazarin",
-      "drain": 7
-    },
-    "necramech stamina": {
-      "zh": "-60% 冲刺效率",
-      "en": "-60% Sprint Efficiency",
-      "pol": "vazarin",
-      "drain": 11
-    },
-    "cannonade": {
-      "zh": "+30% 爆炸率（谨慎使用）",
-      "en": "+30% Chance to Explode (Use with Caution)",
-      "pol": "madurai",
-      "drain": 9
-    },
-    "air martial": {
-      "zh": "当装备近战武器时，处于空中时锁定 +5 米内的目标。 · -100% 导引伤害",
-      "en": "With Melee equipped, lock onto targets within +5m while Airborne · -100% Channeling Damage",
-      "pol": "madurai",
-      "drain": 13
-    },
-    "harrowed hook": {
-      "zh": "当装备近战武器的时候，非导引模式下击中敌人会减缓敌人速度和禁止其跳跃持续 +2 秒。",
-      "en": "With Melee Weapon equipped, unchanneled hits slow target and disable jump for +2s.",
-      "pol": "naramon",
-      "drain": 13
-    },
-    "primed charged chamber": {
-      "zh": "弹匣中第一发子弹 +110% 伤害",
-      "en": "+110% Damage on first shot in Magazine",
-      "pol": "madurai",
-      "drain": 16
     },
     "helminth ferocity": {
       "zh": "+120% 处决伤害",
@@ -9177,20 +9133,6 @@
       "en": "+132% Fire Rate · x1.3 Damage to Sentients",
       "pol": "umbra",
       "drain": 16
-    },
-    "primed blunderbuss": {
-      "zh": "+165% 暴击几率",
-      "en": "+165% Critical Chance",
-      "pol": "madurai",
-      "drain": 16
-    },
-    "soaring truth": {
-      "zh": "+200% 暴击几率 · +1 '纯净'",
-      "en": "+200% Critical Chance · +1 'Purity'",
-      "pol": "vazarin",
-      "drain": 7,
-      "compat_en": "Ballistica",
-      "compat_zh": "布里斯提卡"
     },
     "transmute core": {
       "zh": "无须消耗现金并确保得到的 MOD 极性。",
@@ -9211,24 +9153,6 @@
       "en": "+20% Slide · -20% Friction",
       "pol": "naramon",
       "drain": 9
-    },
-    "primed streamline": {
-      "zh": "+55% 技能效率",
-      "en": "+55% Ability Efficiency",
-      "pol": "naramon",
-      "drain": 14
-    },
-    "primed fast deflection": {
-      "zh": "+165% 护盾恢复 · -55% 护盾恢复延迟",
-      "en": "+165% Shield Recharge · -55% Shield Recharge Delay",
-      "pol": "vazarin",
-      "drain": 16
-    },
-    "resilient focus": {
-      "zh": "+20% 眩晕中的伤害抗性",
-      "en": "+20% Damage Resistance on Stun",
-      "pol": "vazarin",
-      "drain": 7
     },
     "affinity spike": {
       "zh": "Kills from Melee Attacks grant 45% more Melee Affinity.",
@@ -9625,10 +9549,6 @@
     "rising blast": {
       "zh": "Increases Void Blast Damage by 200% and it can now be charged to deal additional damage.",
       "en": "Increases Void Blast Damage by 200% and it can now be charged to deal additional damage."
-    },
-    "sampleantiqueupgrade": {
-      "zh": "+30,000 HEAL RATE",
-      "en": "+30,000 HEAL RATE"
     },
     "scourging warheads": {
       "zh": "+76.5% chance for Ordnance to ignore enemy Shields",

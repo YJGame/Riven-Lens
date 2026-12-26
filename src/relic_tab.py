@@ -19,15 +19,17 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QPoint, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -220,6 +222,7 @@ class RelicTabWidget(QWidget):
         self._btn_wl_only = QPushButton(self._top_card)
         self._btn_wl_only.setObjectName("RelicToggleBtn")
         self._btn_wl_only.setCheckable(True)
+        self._btn_wl_only.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_wl_only.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_wl_only.toggled.connect(self._on_toggle_wishlist_only)
         r1.addWidget(self._btn_wl_only)
@@ -254,11 +257,14 @@ class RelicTabWidget(QWidget):
         rf_lay.setContentsMargins(0, 0, 0, 0)
         rf_lay.setSpacing(6)
 
-        # Status Filter Chips
-        r_status = QHBoxLayout()
-        r_status.setSpacing(4)
+        # Status Filter Chips (responsive 2-row grid: 4 + 3 so EN/large-font never overflows)
+        r_status = QGridLayout()
+        r_status.setContentsMargins(0, 0, 0, 0)
+        r_status.setHorizontalSpacing(4)
+        r_status.setVerticalSpacing(4)
         self._status_btns: Dict[str, QPushButton] = {}
-        for key in ("all", "active", "resurgence", "tau_legends", "railjack", "baro", "vaulted"):
+        status_keys = ("all", "active", "resurgence", "tau_legends", "railjack", "baro", "vaulted")
+        for idx, key in enumerate(status_keys):
             btn = QPushButton(self._relic_filters_wrap)
             btn.setObjectName("RelicChipBtn")
             btn.setCheckable(True)
@@ -266,16 +272,19 @@ class RelicTabWidget(QWidget):
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _c=False, k=key: self._set_status_filter(k))
-            r_status.addWidget(btn)
+            r_status.addWidget(btn, idx // 4, idx % 4)
             self._status_btns[key] = btn
-        r_status.addStretch(1)
+        r_status.setColumnStretch(4, 1)
         rf_lay.addLayout(r_status)
 
-        # Tier Filter Chips + Sort + Status Label
-        r_tier = QHBoxLayout()
-        r_tier.setSpacing(4)
+        # Tier Filter Chips (responsive 2-row grid: 4 + 3) + Sort & Status Row
+        r_tier = QGridLayout()
+        r_tier.setContentsMargins(0, 0, 0, 0)
+        r_tier.setHorizontalSpacing(4)
+        r_tier.setVerticalSpacing(4)
         self._tier_btns: Dict[str, QPushButton] = {}
-        for key in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Vanguard"):
+        tier_keys = ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Vanguard")
+        for idx, key in enumerate(tier_keys):
             btn = QPushButton(self._relic_filters_wrap)
             btn.setObjectName("RelicChipBtn")
             btn.setCheckable(True)
@@ -283,9 +292,14 @@ class RelicTabWidget(QWidget):
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _c=False, k=key: self._set_tier_filter(k))
-            r_tier.addWidget(btn)
+            r_tier.addWidget(btn, idx // 4, idx % 4)
             self._tier_btns[key] = btn
-        r_tier.addStretch(1)
+        r_tier.setColumnStretch(4, 1)
+        rf_lay.addLayout(r_tier)
+
+        r_sort = QHBoxLayout()
+        r_sort.setContentsMargins(0, 0, 0, 0)
+        r_sort.setSpacing(6)
         self._cmb_sort = QComboBox(self._relic_filters_wrap)
         self._cmb_sort.setObjectName("RelicSortCombo")
         self._cmb_sort.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -295,12 +309,13 @@ class RelicTabWidget(QWidget):
         self._cmb_sort.addItem("", "ev_gain")
         self._cmb_sort.addItem("", "ev_ducats")
         self._cmb_sort.currentIndexChanged.connect(self._on_sort_changed)
-        r_tier.addWidget(self._cmb_sort)
+        r_sort.addWidget(self._cmb_sort)
 
         self._lbl_status = QLabel("", self._relic_filters_wrap)
         self._lbl_status.setObjectName("RelicMeta")
-        r_tier.addWidget(self._lbl_status)
-        rf_lay.addLayout(r_tier)
+        r_sort.addWidget(self._lbl_status)
+        r_sort.addStretch(1)
+        rf_lay.addLayout(r_sort)
         top_lay.addWidget(self._relic_filters_wrap)
 
         root.addWidget(self._top_card)
@@ -397,9 +412,18 @@ class RelicTabWidget(QWidget):
         border = self._theme_colors["border"]
         accent = self._theme_colors["accent"]
         text = self._theme_colors["text"]
-        card_bg = _blend_hex(bg, "#FFFFFF", 0.05)
-        card_hover = _blend_hex(bg, "#FFFFFF", 0.09)
-        sub_text = _blend_hex(text, bg, 0.35)
+        c_bg = QColor(bg)
+        is_light = (0.299 * c_bg.red() + 0.587 * c_bg.green() + 0.114 * c_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        card_bg = _blend_hex(bg, elev, 0.045 if is_light else 0.075)
+        card_hover = _blend_hex(bg, elev, 0.075 if is_light else 0.115)
+        card_pressed = _blend_hex(bg, elev, 0.025 if is_light else 0.03)
+        detail_bg = _blend_hex(bg, "#000000", 0.04 if is_light else 0.16)
+        input_bg = _blend_hex(bg, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
+        card_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
+        subtle_border = "rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)"
+        hover_border = _rgba_str(accent, 0.65)
+        sub_text = _rgba_str(text, 0.58)
         f11 = self._fpx(11)
         f12 = self._fpx(12)
         f13 = self._fpx(13)
@@ -410,69 +434,86 @@ class RelicTabWidget(QWidget):
             QScrollArea#RelicScroll {{ background: transparent; border: none; }}
             QFrame#RelicTopCard {{
                 background-color: {card_bg};
-                border: 1px solid {_rgba_str(border, 0.40)};
+                border: 1px solid {card_border};
                 border-radius: 8px;
             }}
             QFrame#RelicCard {{
                 background-color: {card_bg};
-                border: 1px solid {_rgba_str(border, 0.35)};
+                border: 1px solid {card_border};
                 border-radius: 8px;
             }}
             QFrame#RelicCard:hover {{
                 background-color: {card_hover};
-                border-color: {_rgba_str(accent, 0.65)};
+                border-color: {hover_border};
             }}
             QFrame#RelicDetailPanel {{
-                background-color: {_blend_hex(bg, '#000000', 0.22)};
-                border-top: 1px solid {_rgba_str(border, 0.30)};
-                border-bottom-left-radius: 7px;
-                border-bottom-right-radius: 7px;
+                background-color: {detail_bg};
+                border-top: 1px solid {subtle_border};
+                border-bottom-left-radius: 8px;
+                border-bottom-right-radius: 8px;
             }}
             QLineEdit#RelicSearchInput {{
-                background-color: {_blend_hex(bg, '#000000', 0.25)};
-                color: {text}; border: 1px solid {_rgba_str(border, 0.45)};
-                border-radius: 6px; padding: 5px 9px; font-size: {f12}px;
+                background-color: {input_bg};
+                color: {text}; border: 1px solid {card_border};
+                border-radius: 6px; padding: 6px 10px; font-size: {f12}px;
+            }}
+            QLineEdit#RelicSearchInput:focus {{
+                border-color: {hover_border};
             }}
             QPushButton#RelicToggleBtn, QPushButton#RelicSmallBtn {{
-                background-color: {_rgba_str(border, 0.14)};
-                color: {text}; border: 1px solid {_rgba_str(border, 0.45)};
-                border-radius: 5px; padding: 4px 9px; font-size: {f11}px;
+                background-color: {card_hover};
+                color: {text}; border: 1px solid {card_border};
+                border-radius: 6px; padding: 5px 10px; font-size: {f11}px; font-weight: 600;
+            }}
+            QPushButton#RelicToggleBtn:hover, QPushButton#RelicSmallBtn:hover {{
+                border-color: {hover_border}; background-color: {_blend_hex(bg, elev, 0.095 if is_light else 0.12)};
+            }}
+            QPushButton#RelicToggleBtn:pressed, QPushButton#RelicSmallBtn:pressed {{
+                background-color: {card_pressed}; border-color: {accent};
             }}
             QPushButton#RelicToggleBtn:checked {{
-                background-color: rgba(245, 197, 66, 0.22);
-                border-color: #F5C542; color: #F5C542; font-weight: bold;
-            }}
-            QPushButton#RelicSmallBtn:hover {{
-                border-color: {accent}; background-color: {_rgba_str(accent, 0.20)};
+                background-color: rgba(245, 197, 66, 0.20);
+                border-color: rgba(245, 197, 66, 0.55); color: {"#B45309" if is_light else "#F5C542"}; font-weight: bold;
             }}
             QComboBox#RelicSortCombo {{
-                background-color: {_rgba_str(border, 0.14)};
-                color: {text}; border: 1px solid {_rgba_str(border, 0.45)};
-                border-radius: 5px; padding: 2px 8px; font-size: {f11}px;
+                background-color: {input_bg};
+                color: {text}; border: 1px solid {card_border};
+                border-radius: 6px; padding: 4px 10px; font-size: {f11}px;
             }}
             QComboBox#RelicSortCombo:hover {{
-                border-color: {accent};
+                border-color: {hover_border}; background-color: {card_hover};
             }}
             QComboBox#RelicSortCombo QAbstractItemView {{
-                background-color: {bg}; color: {text};
-                border: 1px solid {border};
-                selection-background-color: {_rgba_str(accent, 0.25)};
+                background-color: {card_bg}; color: {text};
+                border: 1px solid {hover_border};
+                border-radius: 6px;
+                selection-background-color: {_rgba_str(accent, 0.22)};
                 selection-color: {text};
             }}
             QPushButton#RelicChipBtn {{
                 background-color: transparent; color: {sub_text};
-                border: 1px solid {_rgba_str(border, 0.35)};
-                border-radius: 12px; padding: 2px 8px; font-size: {f11}px;
+                border: 1px solid {card_border};
+                border-radius: 10px; padding: 3px 9px; font-size: {f11}px;
+            }}
+            QPushButton#RelicChipBtn:hover {{
+                background-color: {card_hover}; color: {text}; border-color: {hover_border};
+            }}
+            QPushButton#RelicChipBtn:pressed {{
+                background-color: {card_pressed};
             }}
             QPushButton#RelicChipBtn:checked {{
-                background-color: {_rgba_str(accent, 0.22)};
-                color: {accent}; border-color: {accent}; font-weight: bold;
+                background-color: {_rgba_str(accent, 0.18)};
+                color: {accent}; border-color: {hover_border}; font-weight: bold;
             }}
             QLabel#RelicTitle {{
                 color: {text}; font-size: {f13}px; font-weight: bold; background: transparent;
             }}
             QLabel#RelicMeta {{
                 color: {sub_text}; font-size: {f11}px; background: transparent;
+            }}
+            QLabel#RelicNum {{
+                color: {sub_text}; font-size: {f11}px; background: transparent;
+                font-family: "Consolas", "Cascadia Mono", "Courier New", "Segoe UI", monospace;
             }}
             QLabel#RelicSubHeader {{
                 color: {accent}; font-size: {f12}px; font-weight: bold; background: transparent;
@@ -508,13 +549,13 @@ class RelicTabWidget(QWidget):
         if tracked:
             weight = " font-weight: bold;" if bold else ""
             btn.setStyleSheet(
-                f"QPushButton {{ background-color: #000000; padding: 0px; color: #FB7185; border: 1px solid #FB7185; border-radius: 5px; font-size: 16px;{weight} }}"
-                "QPushButton:hover { background-color: #1A1A1A; }"
+                f"QPushButton {{ background-color: rgba(251, 113, 133, 0.14); padding: 0px; color: #FB7185; border: 1px solid rgba(251, 113, 133, 0.65); border-radius: 6px; font-size: 16px;{weight} }}"
+                "QPushButton:hover { background-color: rgba(251, 113, 133, 0.24); border-color: #FB7185; }"
             )
         else:
             btn.setStyleSheet(
-                "QPushButton { background-color: #000000; padding: 0px; color: #94A3B8; border: 1px solid rgba(148,163,184,0.45); border-radius: 5px; font-size: 16px; }"
-                "QPushButton:hover { background-color: #1A1A1A; color: #FDA4AF; border-color: #FB7185; }"
+                "QPushButton { background-color: transparent; padding: 0px; color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.40); border-radius: 6px; font-size: 16px; }"
+                "QPushButton:hover { background-color: rgba(251, 113, 133, 0.12); color: #FB7185; border-color: rgba(251, 113, 133, 0.65); }"
             )
 
     def _apply_relic_wl_badge(
@@ -771,12 +812,42 @@ class RelicTabWidget(QWidget):
         for k, btn in self._status_btns.items():
             btn.setChecked(k == key)
         self._reset_and_render()
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.relic_status_filter = key
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(relic_status_filter=key)
+            except Exception:
+                pass
 
     def _set_tier_filter(self, key: str) -> None:
         self._tier_filter = key
         for k, btn in self._tier_btns.items():
             btn.setChecked(k == key)
         self._reset_and_render()
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.relic_tier_filter = key
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(relic_tier_filter=key)
+            except Exception:
+                pass
+
+    def _reset_all_filters(self) -> None:
+        self._status_filter = "all"
+        self._tier_filter = "all"
+        self._wishlist_only = False
+        self._btn_wl_only.setChecked(False)
+        for k, btn in self._status_btns.items():
+            btn.setChecked(k == "all")
+        for k, btn in self._tier_btns.items():
+            btn.setChecked(k == "all")
+        if self._inp_search.text():
+            self._inp_search.clear()
+        else:
+            self._reset_and_render()
 
     def _on_toggle_wishlist_only(self, checked: bool) -> None:
         self._wishlist_only = bool(checked)
@@ -833,11 +904,115 @@ class RelicTabWidget(QWidget):
             self._retranslate_static()
         self._display_limit = _PAGE_BATCH_SIZE
         self.refresh_view(preserve_scroll=False)
+        if getattr(self, "_habits_settings", None) is not None:
+            sv = "ducanator" if self._ducanator_mode else "relics"
+            self._habits_settings.last_subview_keys["relics"] = sv
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(subview_pair=("relics", sv))
+            except Exception:
+                pass
 
     def _on_sort_changed(self, _index: int) -> None:
         self._sort_mode = str(self._cmb_sort.currentData() or "default")
         self._display_limit = _PAGE_BATCH_SIZE
         self.refresh_view(preserve_scroll=False)
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.relic_sort_mode = self._sort_mode
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(relic_sort_mode=self._sort_mode)
+            except Exception:
+                pass
+
+    def get_active_search_input(self) -> Optional[QLineEdit]:
+        return getattr(self, "_inp_search", None)
+
+    def apply_saved_habits(self, settings: Any) -> None:
+        self._habits_settings = settings
+        st = str(getattr(settings, "relic_status_filter", "all") or "all")
+        if st in self._status_btns and st != self._status_filter:
+            self._status_filter = st
+            for k, btn in self._status_btns.items():
+                btn.setChecked(k == st)
+        tr = str(getattr(settings, "relic_tier_filter", "all") or "all")
+        if tr in self._tier_btns and tr != self._tier_filter:
+            self._tier_filter = tr
+            for k, btn in self._tier_btns.items():
+                btn.setChecked(k == tr)
+        sm = str(getattr(settings, "relic_sort_mode", "default") or "default")
+        idx = self._cmb_sort.findData(sm)
+        if idx >= 0:
+            self._cmb_sort.blockSignals(True)
+            self._cmb_sort.setCurrentIndex(idx)
+            self._cmb_sort.blockSignals(False)
+            self._sort_mode = sm
+        saved_sv = (getattr(settings, "last_subview_keys", None) or {}).get("relics", "")
+        if saved_sv == "ducanator" and not self._ducanator_mode:
+            self._btn_ducanator.blockSignals(True)
+            self._btn_ducanator.setChecked(True)
+            self._btn_ducanator.blockSignals(False)
+            self._on_toggle_ducanator(True)
+        else:
+            self.refresh_view(preserve_scroll=False)
+
+    def _copy_ducanator_name(self, text: str) -> None:
+        val = (text or "").strip()
+        if not val:
+            return
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(val)
+        prev = self._lbl_status.text()
+        copied_msg = _t(self._lang, f"已复制：{val}", f"Copied: {val}")
+        self._lbl_status.setText(copied_msg)
+
+        def _restore() -> None:
+            if self._lbl_status.text() == copied_msg:
+                self._lbl_status.setText(prev)
+
+        QTimer.singleShot(1800, _restore)
+
+    def build_ducanator_context_menu(self, zh_name: str, en_name: str, slug: str = "") -> QMenu:
+        """Build themed right-click context menu for a Ducanator row (copy CN/EN name + open Market)."""
+        lang = self._lang
+        is_zh = lang in ("zh_CN", "zh_TW")
+        from src.settings_manager import build_themed_menu_qss
+
+        menu = QMenu(self)
+        colors = getattr(self, "_theme_colors", None) or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        sm_px = scale_ui_font_px(12, getattr(self, "_font_px", DEFAULT_OVERLAY_FONT_PX))
+        menu.setStyleSheet(build_themed_menu_qss(colors, sm_px))
+
+        primary = (zh_name if is_zh else en_name) or zh_name or en_name
+        secondary = (en_name if is_zh else zh_name) or ""
+        if primary:
+            act_pri = menu.addAction(_t(lang, f"复制名称：{primary}", f"Copy Name: {primary}"))
+            act_pri.triggered.connect(lambda _c=False, t=primary: self._copy_ducanator_name(t))
+        if secondary and secondary != primary:
+            act_sec = menu.addAction(_t(lang, f"复制英文名：{secondary}", f"Copy Chinese Name: {secondary}"))
+            act_sec.triggered.connect(lambda _c=False, t=secondary: self._copy_ducanator_name(t))
+        if slug:
+            menu.addSeparator()
+            act_mkt = menu.addAction(_t(lang, "打开市场查价", "Open Market Price"))
+            act_mkt.triggered.connect(lambda _c=False, sl=slug: self.open_market_item_requested.emit(sl))
+        return menu
+
+    def _show_ducanator_context_menu(
+        self,
+        anchor: QWidget,
+        pos: QPoint,
+        zh_name: str,
+        en_name: str,
+        slug: str = "",
+    ) -> None:
+        menu = self.build_ducanator_context_menu(zh_name, en_name, slug)
+        try:
+            menu.exec(anchor.mapToGlobal(pos))
+        finally:
+            menu.deleteLater()
 
     def _render_ducanator_view(self, query: str) -> None:
         """Render instant Top 40 Ducats-per-Platinum ranking from local `PRIME_PRICE_STORE`."""
@@ -878,24 +1053,40 @@ class RelicTabWidget(QWidget):
                 empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 empty.setContentsMargins(12, 32, 12, 32)
                 self._list_lay.addWidget(empty)
+                if self._inp_search.text().strip():
+                    btn_clr = QPushButton(_t(lang, "✕ 清空筛选", "✕ Clear Filters"), self._list_container)
+                    btn_clr.setObjectName("RelicChipBtn")
+                    btn_clr.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    btn_clr.setCursor(Qt.CursorShape.PointingHandCursor)
+                    btn_clr.clicked.connect(self._reset_all_filters)
+                    self._list_lay.addWidget(btn_clr, 0, Qt.AlignmentFlag.AlignHCenter)
                 self._list_lay.addStretch(1)
                 return
 
             for idx, (ratio, it) in enumerate(top_rows, start=1):
                 card = QFrame(self._list_container)
                 card.setObjectName("RelicCard")
+                card.setCursor(Qt.CursorShape.PointingHandCursor)
+                card.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                card.customContextMenuRequested.connect(
+                    lambda pos, w=card, zh=(it.zh_name or ""), en=(it.en_name or ""), sl=(it.slug or ""): (
+                        self._show_ducanator_context_menu(w, pos, zh, en, sl)
+                    )
+                )
                 rl = QHBoxLayout(card)
                 rl.setContentsMargins(10, 6, 10, 6)
                 rl.setSpacing(8)
 
                 rk = QLabel(f"#{idx}", card)
-                rk.setObjectName("RelicMeta")
-                rk.setFixedWidth(28)
+                rk.setObjectName("RelicNum")
+                rk.setFixedWidth(30)
+                rk.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 rl.addWidget(rk)
 
                 disp = it.zh_name if lang in ("zh_CN", "zh_TW") else (it.en_name or it.zh_name)
                 nm = QLabel(disp, card)
                 nm.setObjectName("RelicTitle")
+                nm.setToolTip(_t(lang, "右键可复制物品名称", "Right-click to copy item name"))
                 rl.addWidget(nm, stretch=1)
 
                 if is_evergreen_prime_junk(it.en_name, it.zh_name, it.slug):
@@ -918,7 +1109,8 @@ class RelicTabWidget(QWidget):
                 rl.addWidget(ratio_lbl)
 
                 d_lbl = QLabel(f"{it.ducats}", card)
-                d_lbl.setObjectName("RelicMeta")
+                d_lbl.setObjectName("RelicNum")
+                d_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 rl.addWidget(d_lbl)
                 if not ducat_pm.isNull():
                     di = QLabel(card)
@@ -927,7 +1119,8 @@ class RelicTabWidget(QWidget):
                     rl.addWidget(di)
 
                 p_lbl = QLabel(f"{int(round(it.plat_price))}", card)
-                p_lbl.setObjectName("RelicMeta")
+                p_lbl.setObjectName("RelicNum")
+                p_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 rl.addWidget(p_lbl)
                 if not plat_pm.isNull():
                     pi = QLabel(card)
@@ -1019,6 +1212,20 @@ class RelicTabWidget(QWidget):
                 empty.setWordWrap(True)
                 self._list_lay.addStretch(1)
                 self._list_lay.addWidget(empty)
+                btn_guide = QPushButton(
+                    _t(lang, "🔄 立即重试", "🔄 Retry Now")
+                    if total_count == 0
+                    else _t(lang, "✕ 清空筛选", "✕ Clear Filters"),
+                    self._list_container,
+                )
+                btn_guide.setObjectName("RelicChipBtn")
+                btn_guide.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_guide.setCursor(Qt.CursorShape.PointingHandCursor)
+                if total_count == 0:
+                    btn_guide.clicked.connect(self._on_refresh_clicked)
+                else:
+                    btn_guide.clicked.connect(self._reset_all_filters)
+                self._list_lay.addWidget(btn_guide, 0, Qt.AlignmentFlag.AlignHCenter)
                 self._list_lay.addStretch(1)
                 return
 
@@ -1368,7 +1575,10 @@ class RelicTabWidget(QWidget):
             duc_lay.addStretch(1)
             if d.ducats > 0:
                 duc_num = QLabel(f"{d.ducats}", duc_box)
-                duc_num.setStyleSheet(f"color: #F5C542; font-size: {self._fpx(11)}px; font-weight: bold; background: transparent;")
+                duc_num.setStyleSheet(
+                    f'color: #F5C542; font-size: {self._fpx(11)}px; font-weight: bold; '
+                    f'font-family: "Consolas", "Cascadia Mono", "Courier New", "Segoe UI", monospace; background: transparent;'
+                )
                 duc_lay.addWidget(duc_num)
                 duc_ic = QLabel(duc_box)
                 duc_ic.setPixmap(ducat_pm)
@@ -1389,7 +1599,10 @@ class RelicTabWidget(QWidget):
             if avg_p is not None and avg_p > 0:
                 price_txt = _t(lang, f"7天均价 {avg_p:.1f}", f"7d Avg {avg_p:.1f}")
                 plat_num = QLabel(price_txt, price_box)
-                plat_num.setStyleSheet(f"color: #38BDF8; font-size: {self._fpx(11)}px; font-weight: bold; background: transparent;")
+                plat_num.setStyleSheet(
+                    f'color: #38BDF8; font-size: {self._fpx(11)}px; font-weight: bold; '
+                    f'font-family: "Consolas", "Cascadia Mono", "Courier New", "Segoe UI", monospace; background: transparent;'
+                )
                 plat_num.setToolTip(_t(lang, "Warframe.market 7天交易平均价", "Warframe.market 7-day average price"))
                 price_lay.addWidget(plat_num)
                 plat_ic = QLabel(price_box)

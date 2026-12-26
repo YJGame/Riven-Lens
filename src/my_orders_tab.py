@@ -557,6 +557,7 @@ class MyOrdersTabWidget(QWidget):
             self._orders_gen += 1
             self._orders_fetching = False
             self._btn_refresh_orders.setEnabled(True)
+            self._btn_apply_ign.setEnabled(True)
             self._cancel_market_queue()
             self._orders = []
             self._orders_loaded_once = False
@@ -622,6 +623,32 @@ class MyOrdersTabWidget(QWidget):
         self._rebuild_table()
         if otype in ("sell", "buy") and self._tab_active and self._auto_fetch and self._orders:
             self._start_market_queue(force_refresh_prices=False, only_if_missing=True)
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.my_orders_side_filter = otype
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(my_orders_side_filter=otype)
+            except Exception:
+                pass
+
+    def get_active_search_input(self) -> Optional[QLineEdit]:
+        return getattr(self, "_inp_search", None)
+
+    def apply_saved_habits(self, settings: Any) -> None:
+        self._habits_settings = settings
+        side = str(getattr(settings, "my_orders_side_filter", "sell") or "sell")
+        if side in ("sell", "buy", "riven", "lich") and side != self._order_type_filter:
+            self._order_type_filter = side
+            self._sync_filter_buttons()
+            self._sync_sort_combo_items()
+        sk = str(getattr(settings, "my_orders_sort_key", "name") or "name")
+        if sk in ("name", "price", "quantity", "diff", "volume_48h"):
+            self._sort_key = sk
+        self._sort_desc = not bool(getattr(settings, "my_orders_sort_asc", True))
+        self._sync_sort_controls()
+        self._update_headers()
+        self._rebuild_table()
 
     def set_visible_only(self, visible_only: bool) -> None:
         val = bool(visible_only)
@@ -756,6 +783,7 @@ class MyOrdersTabWidget(QWidget):
         self._orders_gen += 1
         gen = self._orders_gen
         self._btn_refresh_orders.setEnabled(False)
+        self._btn_apply_ign.setEnabled(False)
         self._spinner.show()
         self._spinner.start()
         self._update_status_line()
@@ -819,24 +847,28 @@ class MyOrdersTabWidget(QWidget):
 
         self._btn_apply_ign = QPushButton("")
         self._btn_apply_ign.setObjectName("SecondaryBtn")
+        self._btn_apply_ign.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_apply_ign.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_apply_ign.clicked.connect(self._on_ign_apply_clicked)
         self._btn_apply_ign.hide()
 
         self._btn_jump_settings = QPushButton("")
         self._btn_jump_settings.setObjectName("SecondaryBtn")
+        self._btn_jump_settings.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_jump_settings.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_jump_settings.clicked.connect(self.jump_to_settings_requested.emit)
         row1.addWidget(self._btn_jump_settings)
 
         self._btn_refresh_orders = QPushButton("")
         self._btn_refresh_orders.setObjectName("AccentBtn")
+        self._btn_refresh_orders.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_refresh_orders.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh_orders.clicked.connect(lambda: self.refresh_orders(force=True))
         row1.addWidget(self._btn_refresh_orders)
 
         self._btn_refresh_prices = QPushButton("")
         self._btn_refresh_prices.setObjectName("SecondaryBtn")
+        self._btn_refresh_prices.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_refresh_prices.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh_prices.clicked.connect(lambda: self.refresh_market_prices(force=True))
         row1.addWidget(self._btn_refresh_prices)
@@ -869,6 +901,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_sell.setObjectName("OrdersSideBtn")
         self._btn_side_sell.setCheckable(True)
         self._btn_side_sell.setChecked(True)
+        self._btn_side_sell.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_side_sell.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_side_sell.clicked.connect(lambda: self.set_order_type_filter("sell"))
         row2.addWidget(self._btn_side_sell)
@@ -877,6 +910,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_buy.setObjectName("OrdersSideBtn")
         self._btn_side_buy.setCheckable(True)
         self._btn_side_buy.setChecked(False)
+        self._btn_side_buy.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_side_buy.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_side_buy.clicked.connect(lambda: self.set_order_type_filter("buy"))
         row2.addWidget(self._btn_side_buy)
@@ -885,6 +919,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_riven.setObjectName("OrdersSideBtn")
         self._btn_side_riven.setCheckable(True)
         self._btn_side_riven.setChecked(False)
+        self._btn_side_riven.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_side_riven.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_side_riven.clicked.connect(lambda: self.set_order_type_filter("riven"))
         row2.addWidget(self._btn_side_riven)
@@ -893,6 +928,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_lich.setObjectName("OrdersSideBtn")
         self._btn_side_lich.setCheckable(True)
         self._btn_side_lich.setChecked(False)
+        self._btn_side_lich.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_side_lich.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_side_lich.clicked.connect(lambda: self.set_order_type_filter("lich"))
         row2.addWidget(self._btn_side_lich)
@@ -927,6 +963,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_sort_dir = QPushButton("↑")
         self._btn_sort_dir.setObjectName("SecondaryBtn")
         self._btn_sort_dir.setFixedWidth(34)
+        self._btn_sort_dir.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sort_dir.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_sort_dir.clicked.connect(self._on_toggle_sort_dir)
         row2.addWidget(self._btn_sort_dir)
@@ -957,6 +994,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_filter_high = QPushButton("")
         self._btn_filter_high.setObjectName("OrdersHighFilterPill")
         self._btn_filter_high.setCheckable(True)
+        self._btn_filter_high.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_filter_high.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_filter_high.clicked.connect(self._on_filter_high_clicked)
         self._btn_filter_high.hide()
@@ -965,6 +1003,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_filter_low = QPushButton("")
         self._btn_filter_low.setObjectName("OrdersLowFilterPill")
         self._btn_filter_low.setCheckable(True)
+        self._btn_filter_low.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_filter_low.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_filter_low.clicked.connect(self._on_filter_low_clicked)
         self._btn_filter_low.hide()
@@ -994,6 +1033,14 @@ class MyOrdersTabWidget(QWidget):
         self._lbl_empty_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._lbl_empty_sub.setWordWrap(True)
         empty_lay.addWidget(self._lbl_empty_sub)
+        self._btn_empty_action = QPushButton("")
+        self._btn_empty_action.setObjectName("AccentBtn")
+        self._btn_empty_action.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_empty_action.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_empty_action.clicked.connect(self._on_empty_action_clicked)
+        self._btn_empty_action.hide()
+        self._empty_action_kind: str = ""
+        empty_lay.addWidget(self._btn_empty_action, 0, Qt.AlignmentFlag.AlignHCenter)
         empty_lay.addStretch(1)
         self._empty_frame.hide()
         root.addWidget(self._empty_frame, stretch=1)
@@ -1036,20 +1083,23 @@ class MyOrdersTabWidget(QWidget):
         accent = colors.get("accent", "#FFD166")
         text = colors.get("text", "#F3ECFF")
 
-        surface = _blend_hex(bg, "#FFFFFF", 0.06)
-        surface_alt = _blend_hex(bg, "#FFFFFF", 0.03)
-        surface_hdr = _blend_hex(bg, border, 0.16)
-        surface_pressed = _blend_hex(bg, "#000000", 0.16)
-        border_soft = _blend_hex(bg, border, 0.45)
-        border_dim = _blend_hex(bg, border, 0.28)
+        qc_bg = QColor(bg)
+        is_light = (0.299 * qc_bg.red() + 0.587 * qc_bg.green() + 0.114 * qc_bg.blue()) / 255.0 >= 0.55
+        elev = "#000000" if is_light else "#FFFFFF"
+        surface = _blend_hex(bg, elev, 0.045 if is_light else 0.075)
+        surface_alt = _blend_hex(bg, elev, 0.035 if is_light else 0.045)
+        surface_hdr = _blend_hex(bg, elev, 0.065 if is_light else 0.095)
+        surface_pressed = _blend_hex(bg, elev, 0.02 if is_light else 0.025)
+        border_soft = _rgba_str(accent, 0.65)
+        border_dim = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
         # 3-tier text contrast hierarchy derived from theme text color
         text_tier2 = _blend_hex(text, bg, 0.14)
-        muted = _rgba_str(text, 0.60)
-        disabled_fg = _rgba_str(text, 0.40)
-        disabled_bg = _blend_hex(bg, "#FFFFFF", 0.04)
-        accent_bg = _blend_hex(bg, accent, 0.24)
+        muted = _rgba_str(text, 0.58)
+        disabled_fg = _rgba_str(text, 0.38)
+        disabled_bg = _blend_hex(bg, elev, 0.02)
+        accent_bg = _blend_hex(bg, accent, 0.20)
         accent_fg = _contrast_text_hex(accent)
-        hover_bg = _blend_hex(bg, border, 0.22)
+        hover_bg = _blend_hex(bg, elev, 0.065 if is_light else 0.088)
 
         f13 = self._fpx(13)
         f12 = self._fpx(12)
@@ -1130,7 +1180,7 @@ class MyOrdersTabWidget(QWidget):
                 background-color: rgba(251, 146, 60, 26);
                 color: #FDBA74;
                 border: 1px solid rgba(251, 146, 60, 120);
-                border-radius: 4px;
+                border-radius: 10px;
                 padding: 2px 10px;
                 font-size: {f11}px;
                 font-weight: bold;
@@ -1159,7 +1209,7 @@ class MyOrdersTabWidget(QWidget):
                 background-color: rgba(244, 63, 94, 28);
                 color: #FDA4AF;
                 border: 1px solid rgba(244, 63, 94, 130);
-                border-radius: 4px;
+                border-radius: 10px;
                 padding: 2px 10px;
                 font-size: {f11}px;
                 font-weight: bold;
@@ -2208,20 +2258,34 @@ class MyOrdersTabWidget(QWidget):
         if self._orders_fetch_status == "rate_limited":
             self._lbl_empty_title.setText(_t(lang, "WM 接口触发限流保护（HTTP 429）", "WM API Rate-Limited (HTTP 429)"))
             self._lbl_empty_sub.setText(_t(lang, "请等待十几秒后再点击「刷新挂单」。", "Please wait ~15 seconds before refreshing again."))
+            self._empty_action_kind = "retry"
+            self._btn_empty_action.setText(_t(lang, "🔄 立即重试", "🔄 Retry Now"))
+            self._btn_empty_action.show()
             return
         if self._orders_fetch_status == "error":
             self._lbl_empty_title.setText(_t(lang, "网络连接超时或请求失败", "Network Timeout or Request Error"))
             self._lbl_empty_sub.setText(_t(lang, "请检查网络连接后点击「刷新挂单」重试。", "Check your connection and click Orders to retry."))
+            self._empty_action_kind = "retry"
+            self._btn_empty_action.setText(_t(lang, "🔄 立即重试", "🔄 Retry Now"))
+            self._btn_empty_action.show()
             return
         if self._deviation_filter in ("high", "low"):
             lbl = _t(lang, "偏高", "High") if self._deviation_filter == "high" else _t(lang, "偏低", "Low")
             self._lbl_empty_title.setText(_t(lang, f"当前筛选条件下没有{lbl}挂单", f"No {lbl}-priced orders match current filters"))
             self._lbl_empty_sub.setText(_t(lang, "再次点击汇总栏中的筛选胶囊可恢复显示全部挂单。", "Click the active filter pill again to restore all orders."))
+            self._empty_action_kind = "clear"
+            self._btn_empty_action.setText(_t(lang, "✕ 清空筛选", "✕ Clear Filters"))
+            self._btn_empty_action.show()
             return
         if self._search_text:
             self._lbl_empty_title.setText(_t(lang, f"未找到匹配「{self._search_text}」的挂单", f"No orders matching '{self._search_text}'"))
             self._lbl_empty_sub.setText(_t(lang, "可清空搜索框或切换上方分类标签。", "Clear search or switch category tabs."))
+            self._empty_action_kind = "clear"
+            self._btn_empty_action.setText(_t(lang, "✕ 清空筛选", "✕ Clear Filters"))
+            self._btn_empty_action.show()
             return
+        self._empty_action_kind = ""
+        self._btn_empty_action.hide()
         if self._order_type_filter == "riven":
             self._lbl_empty_title.setText(_t(lang, "当前没有紫卡拍卖", "No active Riven auctions"))
             self._lbl_empty_sub.setText(
@@ -2413,6 +2477,7 @@ class MyOrdersTabWidget(QWidget):
             best_p = int(m.best_price)
             btn_best = QPushButton(f"{best_label} {best_p}")
             btn_best.setObjectName("MarketPriceChip")
+            btn_best.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_best.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_best.setToolTip(
                 _t(
@@ -2437,6 +2502,7 @@ class MyOrdersTabWidget(QWidget):
             chip_txt = "-1" if is_sell else "+1"
             btn_step = QPushButton(chip_txt)
             btn_step.setObjectName("MarketUndercutChip")
+            btn_step.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_step.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_step.setToolTip(
                 _t(
@@ -2587,6 +2653,7 @@ class MyOrdersTabWidget(QWidget):
             parent=self,
         )
         worker.slug_synced.connect(self._on_queue_slug_synced)
+        self._btn_refresh_prices.setEnabled(False)
         worker.volume_synced.connect(self._on_queue_volume_synced)
         worker.progress_updated.connect(self._on_queue_progress)
         worker.queue_finished.connect(self._on_queue_finished)
@@ -2633,6 +2700,7 @@ class MyOrdersTabWidget(QWidget):
             return
         self._orders_fetching = False
         self._btn_refresh_orders.setEnabled(True)
+        self._btn_apply_ign.setEnabled(True)
         self._orders_fetch_status = status
 
         if status == "ok" and isinstance(orders_obj, list):
@@ -2745,6 +2813,7 @@ class MyOrdersTabWidget(QWidget):
             self._queue_rate_limited = True
         self._queue_worker = None
         self._queue_paused_notice = False
+        self._btn_refresh_prices.setEnabled(True)
         self._update_status_line()
         if self._is_auction_mode():
             return
@@ -2758,6 +2827,7 @@ class MyOrdersTabWidget(QWidget):
     def _cleanup_queue_worker(self, worker: WMMarketQueueWorker) -> None:
         if worker is self._queue_worker:
             self._queue_worker = None
+            self._btn_refresh_prices.setEnabled(True)
         if worker in self._retired_queue_workers:
             self._retired_queue_workers.remove(worker)
         worker.deleteLater()
@@ -2775,6 +2845,7 @@ class MyOrdersTabWidget(QWidget):
             self._orders_gen += 1
             self._orders_fetching = False
             self._btn_refresh_orders.setEnabled(True)
+            self._btn_apply_ign.setEnabled(True)
             self._cancel_market_queue()
             self._orders = []
             self._orders_loaded_once = False
@@ -2798,6 +2869,18 @@ class MyOrdersTabWidget(QWidget):
         self._visible_only = bool(checked)
         self._rebuild_table()
 
+    def _on_empty_action_clicked(self) -> None:
+        if self._empty_action_kind == "retry":
+            self.refresh_orders(force=True)
+        elif self._empty_action_kind == "clear":
+            self._deviation_filter = "all"
+            self._btn_filter_high.setChecked(False)
+            self._btn_filter_low.setChecked(False)
+            if self._inp_search.text():
+                self._inp_search.clear()
+            else:
+                self._rebuild_table()
+
     def _on_filter_high_clicked(self, checked: bool) -> None:
         self.set_deviation_filter("high" if checked else "all")
 
@@ -2816,11 +2899,31 @@ class MyOrdersTabWidget(QWidget):
             self._sort_desc = key in ("volume_48h", "price", "quantity", "diff")
             self._sync_sort_controls()
             self._rebuild_table()
+            if getattr(self, "_habits_settings", None) is not None:
+                self._habits_settings.my_orders_sort_key = self._sort_key
+                self._habits_settings.my_orders_sort_asc = not self._sort_desc
+                try:
+                    from src.settings_manager import update_ui_habit_fields
+
+                    update_ui_habit_fields(
+                        my_orders_sort_key=self._sort_key,
+                        my_orders_sort_asc=not self._sort_desc,
+                    )
+                except Exception:
+                    pass
 
     def _on_toggle_sort_dir(self) -> None:
         self._sort_desc = not self._sort_desc
         self._sync_sort_controls()
         self._rebuild_table()
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.my_orders_sort_asc = not self._sort_desc
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(my_orders_sort_asc=not self._sort_desc)
+            except Exception:
+                pass
 
     def _on_header_clicked(self, logical_index: int) -> None:
         if self._is_auction_mode() and logical_index == self._COL_MARKET:
@@ -2861,8 +2964,11 @@ class MyOrdersTabWidget(QWidget):
             if not (0 <= row < len(self._rendered_auctions)):
                 return None
             aview = self._rendered_auctions[row]
+            from src.settings_manager import build_themed_menu_qss
+
             menu = QMenu(self)
             menu.setObjectName("MyOrdersContextMenu")
+            menu.setStyleSheet(build_themed_menu_qss(self._theme_colors, self._fpx(12)))
             act_copy = QAction(_t(lang, "复制交易文本", "Copy Trade Text"), menu)
             act_copy.triggered.connect(lambda _=False, v=aview: self._copy_auction_trade_text(v))
             menu.addAction(act_copy)
@@ -2877,8 +2983,11 @@ class MyOrdersTabWidget(QWidget):
             return None
         view = self._rendered_rows[row]
 
+        from src.settings_manager import build_themed_menu_qss
+
         menu = QMenu(self)
         menu.setObjectName("MyOrdersContextMenu")
+        menu.setStyleSheet(build_themed_menu_qss(self._theme_colors, self._fpx(12)))
         act_copy_en = QAction(_t(lang, f"复制英文名：{view.en_name}", f"Copy EN: {view.en_name}"), menu)
         act_copy_en.triggered.connect(lambda _=False, v=view: self._copy_item_name(v, prefer_zh=False))
         menu.addAction(act_copy_en)
@@ -2960,6 +3069,7 @@ class MyOrdersTabWidget(QWidget):
             parent=self,
         )
         worker.slug_synced.connect(self._on_queue_slug_synced)
+        self._btn_refresh_prices.setEnabled(False)
         worker.volume_synced.connect(self._on_queue_volume_synced)
         worker.progress_updated.connect(self._on_queue_progress)
         worker.queue_finished.connect(self._on_queue_finished)

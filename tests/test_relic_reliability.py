@@ -600,7 +600,7 @@ class TestRelicReliability(unittest.TestCase):
         self.assertEqual(detected, [2])
 
     def test_visual_watcher_rejects_inventory_header_and_allows_fissure_reward_header(self) -> None:
-        from src.ocr_worker import is_valid_relic_header_texts
+        from src.ocr_worker import has_non_relic_screen_keywords, is_valid_relic_header_texts
 
         _ensure_qapp()
         # Direct header validator checks
@@ -608,6 +608,11 @@ class TestRelicReliability(unittest.TestCase):
         self.assertFalse(is_valid_relic_header_texts(["Inventory"]))
         self.assertFalse(is_valid_relic_header_texts([]))
         self.assertFalse(is_valid_relic_header_texts(["虚空裂缝", "遗物内含"]))
+        self.assertFalse(is_valid_relic_header_texts(["虚空裂缝 / 选择遗物"]))
+        self.assertFalse(is_valid_relic_header_texts(["虚空裂缝", "选择遗物"]))
+        self.assertFalse(is_valid_relic_header_texts(["VOID FISSURE / SELECT A RELIC"]))
+        self.assertFalse(is_valid_relic_header_texts(["SELECT RELIC"]))
+        self.assertTrue(has_non_relic_screen_keywords(["中纪 C10 遗物 - 可能获得的奖励"]))
         self.assertTrue(is_valid_relic_header_texts(["虚空裂缝 / 报酬"]))
         self.assertTrue(is_valid_relic_header_texts(["VOID FISSURE", "REWARDS"]))
 

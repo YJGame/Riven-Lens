@@ -2180,9 +2180,13 @@ class WhisperPopupWindow(QWidget):
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
         self._auto_hide_ms = max(2000, int(auto_hide_ms))
         self._managed: bool = bool(managed)
-        self._mode: str = "whisper"  # "whisper" | "invite_received" | "player_joined" | "dojo_joined"
+        self._mode: str = "whisper"  # "whisper" | "invite_received" | "player_joined" | "dojo_joined" | "arbitration_fav" | "worldstate" | "market_alert" | "wishlist" | "info" | "system" | "warning" | "error"
         self._current_player: str = ""
         self._current_time_str: str = ""
+        self._custom_badge: str = ""
+        self._custom_detail: str = ""
+        self._custom_actions: List[Tuple[str, Callable[[], None]]] = []
+        self._active_duration_ms: Optional[int] = None
         self._raw_message: str = ""
         self._parsed_trade: Optional[object] = None
         self._price_check: Optional[object] = None
@@ -2370,6 +2374,16 @@ class WhisperPopupWindow(QWidget):
         qr_row.addWidget(self._btn_qr_ty, stretch=1)
         lay.addWidget(self._quick_reply_row)
 
+        # Optional lightweight action bar for general notifications (auto-hidden when empty)
+        self._custom_action_row = QWidget(self._card)
+        self._custom_action_row.setStyleSheet("background: transparent; border: none;")
+        self._custom_action_lay = QHBoxLayout(self._custom_action_row)
+        self._custom_action_lay.setContentsMargins(0, 2, 0, 0)
+        self._custom_action_lay.setSpacing(6)
+        self._custom_action_btns: List[QPushButton] = []
+        self._custom_action_row.hide()
+        lay.addWidget(self._custom_action_row)
+
         outer.addWidget(self._card)
 
     def _apply_theme(self) -> None:
@@ -2391,28 +2405,58 @@ class WhisperPopupWindow(QWidget):
             self._price_check is not None
             and getattr(self._price_check, "status", "") == "mismatch"
         )
-        card_border = "#EF4444" if is_tamper else accent
-        badge_bg = "#EF4444" if is_tamper else (
-            "#38BDF8" if self._mode in ("invite_received", "player_joined", "dojo_joined") else accent
-        )
-        badge_fg = "#FFFFFF" if is_tamper else "#0B0F19"
+        bg_qcol = QColor(self._theme_colors["bg"])
+        is_light = (
+            0.299 * bg_qcol.red() + 0.587 * bg_qcol.green() + 0.114 * bg_qcol.blue()
+        ) / 255.0 >= 0.55
+        if is_tamper:
+            badge_bg, badge_fg = "#EF4444", "#FFFFFF"
+            card_border = "#EF4444"
+        elif self._mode in ("invite_received", "player_joined", "dojo_joined"):
+            badge_bg, badge_fg = "#38BDF8", "#0B0F19"
+            card_border = "#38BDF8"
+        elif self._mode == "arbitration_fav":
+            badge_bg, badge_fg = "#10B981", "#0B0F19"
+            card_border = "#10B981"
+        elif self._mode == "worldstate":
+            badge_bg, badge_fg = "#A78BFA", "#0B0F19"
+            card_border = "#A78BFA"
+        elif self._mode in ("market_alert", "wishlist"):
+            badge_bg, badge_fg = "#F59E0B", "#0B0F19"
+            card_border = "#F59E0B"
+        elif self._mode in ("warning", "error"):
+            badge_bg, badge_fg = "#F87171", "#FFFFFF"
+            card_border = "#F87171"
+        elif self._mode in ("info", "system"):
+            badge_bg, badge_fg = "#60A5FA", "#0B0F19"
+            card_border = "#60A5FA"
+        else:
+            badge_bg, badge_fg = accent, "#0B0F19"
+            card_border = accent
+
+        muted_time = "rgba(15, 23, 42, 0.58)" if is_light else "#94A3B8"
+        hint_color = "rgba(15, 23, 42, 0.78)" if is_light else "#CBD5E1"
+        btn_fill = "rgba(0, 0, 0, 0.06)" if is_light else "rgba(255, 255, 255, 0.08)"
+        btn_border = "rgba(0, 0, 0, 0.16)" if is_light else "rgba(255, 255, 255, 0.16)"
+        btn_pressed = "rgba(0, 0, 0, 0.12)" if is_light else "rgba(255, 255, 255, 0.04)"
+        close_hover = "#0F172A" if is_light else "#FFFFFF"
 
         self._card.setStyleSheet(
             f"""
             QFrame#WhisperPopupCard {{
                 background-color: {bg};
-                border: 2px solid {card_border};
+                border: 1.5px solid {card_border};
                 border-radius: 12px;
             }}
             QLabel#WhisperBadge {{
                 background-color: {badge_bg};
                 color: {badge_fg};
-                border-radius: 5px;
-                padding: 2px 8px;
+                border-radius: 10px;
+                padding: 2px 9px;
                 font-weight: bold;
             }}
             QLabel#WhisperTime {{
-                color: #94A3B8;
+                color: {muted_time};
                 background: transparent;
             }}
             QLabel#WhisperPlayer {{
@@ -2420,8 +2464,8 @@ class WhisperPopupWindow(QWidget):
                 background: transparent;
             }}
             QFrame#WhisperTradeBox {{
-                background-color: rgba(255, 255, 255, 14);
-                border: 1px solid {border};
+                background-color: {btn_fill};
+                border: 1px solid {btn_border};
                 border-radius: 8px;
             }}
             QLabel#WhisperTradeItemZh {{
@@ -2429,7 +2473,7 @@ class WhisperPopupWindow(QWidget):
                 background: transparent;
             }}
             QLabel#WhisperTradeItemEn {{
-                color: #94A3B8;
+                color: {muted_time};
                 background: transparent;
             }}
             QLabel#WhisperTradePrice {{
@@ -2437,13 +2481,13 @@ class WhisperPopupWindow(QWidget):
                 background: transparent;
             }}
             QLabel#WhisperRankRef {{
-                color: #CBD5E1;
+                color: {hint_color};
                 background: transparent;
                 padding-left: 2px;
             }}
             QLabel#WhisperMessage {{
                 color: {text};
-                background-color: rgba(255, 255, 255, 10);
+                background-color: {btn_fill};
                 border-radius: 6px;
                 padding: 4px 8px;
             }}
@@ -2455,29 +2499,37 @@ class WhisperPopupWindow(QWidget):
                 padding: 3px 8px;
             }}
             QLabel#WhisperHint {{
-                color: #CBD5E1;
+                color: {hint_color};
                 background: transparent;
             }}
             QPushButton#WhisperActionBtn {{
-                background-color: rgba(255, 255, 255, 16);
+                background-color: {btn_fill};
                 color: {text};
-                border: 1px solid {border};
+                border: 1px solid {btn_border};
                 border-radius: 6px;
                 padding: 4px 10px;
                 font-weight: 600;
+                outline: none;
             }}
             QPushButton#WhisperActionBtn:hover {{
                 background-color: {border};
+                border-color: {card_border};
                 color: #FFFFFF;
+            }}
+            QPushButton#WhisperActionBtn:pressed {{
+                background-color: {btn_pressed};
             }}
             QPushButton#WhisperCloseBtn {{
                 background: transparent;
-                color: #94A3B8;
+                color: {muted_time};
                 border: none;
+                border-radius: 6px;
                 font-weight: bold;
+                outline: none;
             }}
             QPushButton#WhisperCloseBtn:hover {{
-                color: #FFFFFF;
+                color: {close_hover};
+                background-color: {btn_fill};
             }}
             """
         )
@@ -2496,6 +2548,8 @@ class WhisperPopupWindow(QWidget):
         self._btn_copy_inv.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
         for qb in (self._btn_qr_busy, self._btn_qr_inv, self._btn_qr_ty):
             qb.setFont(_make_px_font(fam, small_px, QFont.Weight.DemiBold))
+        for cb_btn in self._custom_action_btns:
+            cb_btn.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
         self._apply_price_check_style()
 
     def _apply_price_check_style(self) -> None:
@@ -2552,7 +2606,7 @@ class WhisperPopupWindow(QWidget):
         self._btn_qr_ty.setText("🙏 谢谢交易" if is_zh else "🙏 Ty gl")
         self._btn_qr_ty.setToolTip("/w <player> ty, have a great day!")
 
-        # 1. Squad / Dojo notification mode
+        # 1. Non-whisper notification modes (Squad / Dojo / Arbitration / Worldstate / Market / Wishlist / Info)
         if self._mode != "whisper":
             self._quick_reply_row.hide()
             self._trade_box.hide()
@@ -2570,16 +2624,8 @@ class WhisperPopupWindow(QWidget):
                 self._action_row.show()
                 self._btn_copy_w.show()
                 self._btn_copy_inv.show()
-            elif self._mode == "arbitration_fav":
-                badge_txt = getattr(self, "_custom_badge", "") or (
-                    "★ 喜爱仲裁提醒" if is_zh else "★ Favorite Arbitration"
-                )
-                detail_txt = getattr(self, "_custom_detail", "") or ""
-                self._badge_lbl.setText(badge_txt)
-                self._hint_lbl.setText(detail_txt)
-                self._action_row.hide()
-                self._btn_copy_w.hide()
-                self._btn_copy_inv.hide()
+                self._custom_action_row.hide()
+                self._hint_lbl.show()
             elif self._mode == "dojo_joined":
                 self._badge_lbl.setText("⛩ 访客进入道场" if is_zh else "⛩ Visitor in Dojo")
                 self._hint_lbl.setText(
@@ -2590,7 +2636,9 @@ class WhisperPopupWindow(QWidget):
                 self._action_row.show()
                 self._btn_copy_w.show()
                 self._btn_copy_inv.show()
-            else:
+                self._custom_action_row.hide()
+                self._hint_lbl.show()
+            elif self._mode == "player_joined":
                 # Pure informational Squad Join toast — no copy buttons or copy interaction
                 self._badge_lbl.setText("👥 玩家加入小队" if is_zh else "👥 Joined Squad")
                 self._hint_lbl.setText(
@@ -2601,10 +2649,33 @@ class WhisperPopupWindow(QWidget):
                 self._action_row.hide()
                 self._btn_copy_w.hide()
                 self._btn_copy_inv.hide()
-            self._hint_lbl.show()
+                self._custom_action_row.hide()
+                self._hint_lbl.show()
+            else:
+                default_badges = {
+                    "arbitration_fav": ("★ 喜爱仲裁提醒", "★ Favorite Arbitration"),
+                    "worldstate": ("🌐 世界状态提醒", "🌐 Worldstate Alert"),
+                    "market_alert": ("🔔 盯盘到价提醒", "🔔 Market Price Alert"),
+                    "wishlist": ("♡ 愿望单提醒", "♡ Wishlist Alert"),
+                    "warning": ("⚠ 提示", "⚠ Notice"),
+                    "error": ("⚠ 异常提醒", "⚠ Alert"),
+                    "info": ("ℹ 系统提示", "ℹ Notification"),
+                    "system": ("ℹ 系统提示", "ℹ Notification"),
+                }
+                zh_def, en_def = default_badges.get(self._mode, ("ℹ 系统提示", "ℹ Notification"))
+                badge_txt = self._custom_badge or (zh_def if is_zh else en_def)
+                detail_txt = self._custom_detail or ""
+                self._badge_lbl.setText(badge_txt)
+                self._hint_lbl.setText(detail_txt)
+                self._hint_lbl.setVisible(bool(detail_txt))
+                self._action_row.hide()
+                self._btn_copy_w.hide()
+                self._btn_copy_inv.hide()
+                self._custom_action_row.setVisible(bool(self._custom_action_btns))
             return
 
         # 2. Trade / Whisper mode
+        self._custom_action_row.hide()
         self._action_row.show()
         self._btn_copy_w.show()
         self._btn_copy_inv.show()
@@ -2747,8 +2818,38 @@ class WhisperPopupWindow(QWidget):
                 self._price_check is not None
                 and getattr(self._price_check, "status", "") == "mismatch"
             )
-            dur = max(self._auto_hide_ms, 15000) if is_tamper else self._auto_hide_ms
+            base_dur = self._active_duration_ms if self._active_duration_ms is not None else self._auto_hide_ms
+            dur = max(base_dur, 15000) if is_tamper else max(2000, int(base_dur))
             self._hide_timer.start(dur)
+
+    def _rebuild_custom_actions(self, actions: Sequence[Tuple[str, Callable[[], None]]]) -> None:
+        self._custom_action_row.setUpdatesEnabled(False)
+        try:
+            for old_btn in self._custom_action_btns:
+                old_btn.hide()
+                self._custom_action_lay.removeWidget(old_btn)
+                old_btn.setParent(None)
+                old_btn.deleteLater()
+            self._custom_action_btns.clear()
+            self._custom_actions = []
+            fam = _ui_font_family(self._lang)
+            meta_px = max(10, self._font_size_px - 1)
+            for label, cb in list(actions)[:2]:
+                clean_lbl = str(label or "").strip()
+                if not clean_lbl or not callable(cb):
+                    continue
+                self._custom_actions.append((clean_lbl, cb))
+                btn = QPushButton(clean_lbl, self._custom_action_row)
+                btn.setObjectName("WhisperActionBtn")
+                btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn.setFont(_make_px_font(fam, meta_px, QFont.Weight.DemiBold))
+                btn.clicked.connect(lambda _checked=False, _cb=cb: _cb())
+                self._custom_action_lay.addWidget(btn, stretch=1)
+                self._custom_action_btns.append(btn)
+            self._custom_action_row.setVisible(bool(self._custom_action_btns))
+        finally:
+            self._custom_action_row.setUpdatesEnabled(True)
 
     def show_whisper(
         self,
@@ -2765,6 +2866,8 @@ class WhisperPopupWindow(QWidget):
         if not cleaned:
             return
         self._mode = "whisper"
+        self._active_duration_ms = None
+        self._rebuild_custom_actions(())
         self._current_player = cleaned
         self._current_time_str = timestamp_str or datetime.now().strftime("%H:%M:%S")
         self._raw_message = (raw_message or "").strip()
@@ -2788,19 +2891,39 @@ class WhisperPopupWindow(QWidget):
             self._position_bottom_right()
         return True
 
-    def show_arbitration_alert(
+    def show_notification(
         self,
         title: str,
-        detail: str,
+        detail: str = "",
         *,
+        category: str = "info",
         badge_text: str = "",
+        duration_ms: Optional[int] = None,
+        actions: Sequence[Tuple[str, Callable[[], None]]] = (),
         timestamp_str: Optional[str] = None,
     ) -> None:
-        """Display a non-focus-stealing bottom-right desktop popup for a favorite Arbitration."""
+        """Display a unified dark-themed non-focus-stealing bottom-right notification toast."""
         cleaned_title = (title or "").strip()
         if not cleaned_title:
             return
-        self._mode = "arbitration_fav"
+        cat = (category or "info").strip().lower()
+        valid_cats = {
+            "arbitration_fav",
+            "worldstate",
+            "market_alert",
+            "wishlist",
+            "info",
+            "system",
+            "warning",
+            "error",
+        }
+        self._mode = cat if cat in valid_cats else "info"
+        if duration_ms is not None:
+            self._active_duration_ms = max(2000, int(duration_ms))
+        elif self._mode in ("arbitration_fav", "worldstate", "market_alert", "wishlist"):
+            self._active_duration_ms = 8000
+        else:
+            self._active_duration_ms = 6500
         self._current_player = cleaned_title
         self._custom_badge = (badge_text or "").strip()
         self._custom_detail = (detail or "").strip()
@@ -2810,7 +2933,29 @@ class WhisperPopupWindow(QWidget):
         self._price_check = None
         self._slang_notes = []
         self._verify_request_id = 0
+        self._rebuild_custom_actions(actions)
         self._present_popup()
+
+    def show_arbitration_alert(
+        self,
+        title: str,
+        detail: str,
+        *,
+        badge_text: str = "",
+        duration_ms: Optional[int] = None,
+        actions: Sequence[Tuple[str, Callable[[], None]]] = (),
+        timestamp_str: Optional[str] = None,
+    ) -> None:
+        """Display a non-focus-stealing bottom-right desktop popup for a favorite Arbitration."""
+        self.show_notification(
+            title,
+            detail,
+            category="arbitration_fav",
+            badge_text=badge_text,
+            duration_ms=duration_ms,
+            actions=actions,
+            timestamp_str=timestamp_str,
+        )
 
     def show_squad_event(
         self,
@@ -2824,6 +2969,8 @@ class WhisperPopupWindow(QWidget):
         if not cleaned:
             return
         self._mode = kind if kind in ("invite_received", "player_joined", "dojo_joined") else "player_joined"
+        self._active_duration_ms = None
+        self._rebuild_custom_actions(())
         self._current_player = cleaned
         self._current_time_str = timestamp_str or datetime.now().strftime("%H:%M:%S")
         self._raw_message = ""
@@ -2892,7 +3039,8 @@ class WhisperPopupWindow(QWidget):
     def leaveEvent(self, event: QEvent) -> None:  # noqa: N802
         self._hovered = False
         if self.isVisible():
-            self._hide_timer.start(min(4000, self._auto_hide_ms))
+            base_dur = self._active_duration_ms if self._active_duration_ms is not None else self._auto_hide_ms
+            self._hide_timer.start(min(4000, max(2000, int(base_dur))))
         super().leaveEvent(event)
 
 
@@ -3048,26 +3196,53 @@ class WhisperPopupManager:
         self._relayout_stack()
         return pop
 
+    def show_notification(
+        self,
+        title: str,
+        detail: str = "",
+        *,
+        category: str = "info",
+        badge_text: str = "",
+        duration_ms: Optional[int] = None,
+        actions: Sequence[Tuple[str, Callable[[], None]]] = (),
+        timestamp_str: Optional[str] = None,
+    ) -> Optional[WhisperPopupWindow]:
+        """Display any unified notification toast stacked in the bottom-right corner."""
+        cleaned_title = (title or "").strip()
+        if not cleaned_title:
+            return None
+        pop = self._spawn_popup()
+        pop.show_notification(
+            cleaned_title,
+            detail,
+            category=category,
+            badge_text=badge_text,
+            duration_ms=duration_ms,
+            actions=actions,
+            timestamp_str=timestamp_str,
+        )
+        self._relayout_stack()
+        return pop
+
     def show_arbitration_alert(
         self,
         title: str,
         detail: str,
         *,
         badge_text: str = "",
+        duration_ms: Optional[int] = None,
+        actions: Sequence[Tuple[str, Callable[[], None]]] = (),
         timestamp_str: Optional[str] = None,
     ) -> Optional[WhisperPopupWindow]:
-        cleaned_title = (title or "").strip()
-        if not cleaned_title:
-            return None
-        pop = self._spawn_popup()
-        pop.show_arbitration_alert(
-            cleaned_title,
+        return self.show_notification(
+            title,
             detail,
+            category="arbitration_fav",
             badge_text=badge_text,
+            duration_ms=duration_ms,
+            actions=actions,
             timestamp_str=timestamp_str,
         )
-        self._relayout_stack()
-        return pop
 
     def show_squad_event(
         self,
@@ -3084,7 +3259,7 @@ class WhisperPopupManager:
         for existing in reversed(self._active_popups):
             if not existing.isVisible():
                 continue
-            ex_player = (getattr(existing, "_player_name", "") or "").strip().lower()
+            ex_player = (existing.current_player or "").strip().lower()
             ex_mode = getattr(existing, "_mode", "")
             if ex_player == target_low and (
                 ex_mode == kind or (ex_mode in join_modes and kind in join_modes)
@@ -3132,7 +3307,12 @@ class WhisperPopupManager:
             except Exception:
                 pass
             pop.dismiss()
+            pop.setParent(None)
             pop.deleteLater()
+
+    def shutdown(self) -> None:
+        """Cleanly dismiss and release all active toast popups on app exit."""
+        self.dismiss()
 
 
 class SnipPricePopupWindow(QWidget):
