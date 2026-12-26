@@ -16,6 +16,149 @@ const ROUTES = ["worldstate", "builds", "codex", "relics", "manual"];
 
 const FISSURE_SORT_STORAGE_KEY = "rl_fissure_sort";
 const VALID_FISSURE_SORTS = ["tier", "expiry_asc", "expiry_desc", "mission"];
+const THEME_STORAGE_KEY = "riven_lens_theme";
+const LANG_STORAGE_KEY = "riven_lens_lang";
+const VALID_THEMES = [
+  "orokin_prime",
+  "orokin_void",
+  "corpus_cyber",
+  "kuva_crimson",
+  "jade_emerald",
+  "obsidian_minimal",
+  "paper_brutal",
+];
+
+const THEME_LABELS = {
+  "zh-CN": {
+    orokin_prime: "奥罗金尊金",
+    orokin_void: "虚空紫金",
+    corpus_cyber: "科普斯赛博",
+    kuva_crimson: "赤毒绯红",
+    jade_emerald: "翡翠幽绿",
+    obsidian_minimal: "黑曜极简",
+    paper_brutal: "复古纸刊",
+  },
+  "en-US": {
+    orokin_prime: "Orokin Prime",
+    orokin_void: "Orokin Void",
+    corpus_cyber: "Corpus Cyber",
+    kuva_crimson: "Kuva Crimson",
+    jade_emerald: "Jade Emerald",
+    obsidian_minimal: "Obsidian Minimal",
+    paper_brutal: "Paper Brutal",
+  },
+};
+
+const I18N = {
+  "zh-CN": {
+    nav_worldstate: "实时世界状态",
+    nav_builds: "玩家固定配卡库",
+    nav_codex: "资料图鉴",
+    nav_relics: "遗物速查",
+    nav_manual: "用户手册",
+    btn_download_desktop: "⬇ 桌面端 v3.0",
+    btn_display_settings: "⚙ 显示设置 ▾",
+    btn_refresh: "↻ 重新读取",
+    pop_layout_title: "自定义显示与排版顺序",
+    preset_all: "全部显示",
+    preset_farm: "刷图精简",
+    preset_weekly: "周常查缺",
+    preset_reset: "重置默认排版",
+    sec_cycles: "🌍 世界时间循环",
+    sec_arbitration: "⚖️ 仲裁任务与排期",
+    sec_weeklies: "📅 本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）",
+    sec_fissures: "⚡ 当前虚空裂缝",
+    sec_invasions: "⚔️ 入侵任务",
+    sec_bounties: "🎯 开放世界与集团赏金",
+    sec_nightwave: "📻 午夜电波",
+    sec_baro: "🪙 虚空商人 (Baro Ki'Teer)",
+    sec_resurgence: "✨ Prime 重生 (瓦奇娅)",
+    fissure_all: "全部",
+    fissure_normal: "普通星图",
+    fissure_steel: "钢铁之路",
+    fissure_storm: "九重天虚空风暴",
+    sort_tier: "按纪元分组（默认）",
+    sort_asc: "剩余时间：少 → 多",
+    sort_desc: "剩余时间：多 → 少",
+    sort_mission: "按任务类型",
+    mod_cycles: "🌍 世界时间循环",
+    mod_arbitration: "⚖️ 当前仲裁 & 排期",
+    mod_weeklies: "📅 本周周常",
+    mod_fissures: "⚡ 虚空裂缝",
+    mod_invasions: "⚔️ 入侵任务",
+    mod_bounties: "🎯 赏金任务",
+    mod_nightwave: "📻 午夜电波",
+    mod_baro: "🪙 虚空商人 (Baro)",
+    mod_resurgence: "✨ Prime 重生 (瓦奇娅)",
+  },
+  "en-US": {
+    nav_worldstate: "Worldstate",
+    nav_builds: "Player Builds",
+    nav_codex: "Codex",
+    nav_relics: "Relics",
+    nav_manual: "Manual",
+    btn_download_desktop: "⬇ Desktop v3.0",
+    btn_display_settings: "⚙ Layout ▾",
+    btn_refresh: "↻ Refresh",
+    pop_layout_title: "Customize Modules & Order",
+    preset_all: "Show All",
+    preset_farm: "Farm Focus",
+    preset_weekly: "Weeklies",
+    preset_reset: "Reset Layout",
+    sec_cycles: "🌍 World Cycles",
+    sec_arbitration: "⚖️ Arbitration & Schedule",
+    sec_weeklies: "📅 Weeklies (Sortie / Archon / Circuit / Archimedea)",
+    sec_fissures: "⚡ Void Fissures",
+    sec_invasions: "⚔️ Invasions",
+    sec_bounties: "🎯 Open-World & Syndicate Bounties",
+    sec_nightwave: "📻 Nightwave",
+    sec_baro: "🪙 Void Trader (Baro Ki'Teer)",
+    sec_resurgence: "✨ Prime Resurgence (Varzia)",
+    fissure_all: "All",
+    fissure_normal: "Normal",
+    fissure_steel: "Steel Path",
+    fissure_storm: "Void Storm",
+    sort_tier: "Group by Tier (Default)",
+    sort_asc: "Time Left: Low → High",
+    sort_desc: "Time Left: High → Low",
+    sort_mission: "Group by Mission",
+    mod_cycles: "🌍 World Cycles",
+    mod_arbitration: "⚖️ Arbitration & Schedule",
+    mod_weeklies: "📅 Weeklies",
+    mod_fissures: "⚡ Void Fissures",
+    mod_invasions: "⚔️ Invasions",
+    mod_bounties: "🎯 Bounties",
+    mod_nightwave: "📻 Nightwave",
+    mod_baro: "🪙 Void Trader (Baro)",
+    mod_resurgence: "✨ Prime Resurgence",
+  },
+};
+
+function loadSavedTheme() {
+  try {
+    const v = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (v && VALID_THEMES.includes(v)) return v;
+  } catch {}
+  return "orokin_prime";
+}
+
+function loadSavedLang() {
+  try {
+    const v = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (v === "en-US" || v === "zh-CN") return v;
+  } catch {}
+  return "zh-CN";
+}
+
+function t(key) {
+  const dict = I18N[state.lang] || I18N["zh-CN"];
+  return dict[key] || I18N["zh-CN"][key] || key;
+}
+
+function isEn() {
+  return state.lang === "en-US";
+}
+
 const WS_LAYOUT_STORAGE_KEY = "riven_lens_ws_layout";
 const WS_SECTIONS_LEGACY_KEY = "riven_lens_ws_sections";
 const DEFAULT_WS_ORDER = [
@@ -123,6 +266,8 @@ const _initialWsLayout = loadSavedWsLayout();
 
 const state = {
   route: "worldstate",
+  theme: loadSavedTheme(),
+  lang: loadSavedLang(),
   wsData: null,
   baroCatalog: null,
   wsFissureMode: "all",
@@ -614,6 +759,48 @@ const WS_CARD_ID_MAP = {
   resurgence: "wsResurgenceCard",
 };
 
+function applyTheme(themeId) {
+  const valid = VALID_THEMES.includes(themeId) ? themeId : "orokin_prime";
+  state.theme = valid;
+  document.documentElement.dataset.theme = valid;
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, valid);
+  } catch {}
+  const sel = document.getElementById("theme-select");
+  if (sel && sel.value !== valid) sel.value = valid;
+}
+
+function applyLanguage(lang) {
+  state.lang = lang === "en-US" ? "en-US" : "zh-CN";
+  document.documentElement.lang = state.lang;
+  try {
+    window.localStorage.setItem(LANG_STORAGE_KEY, state.lang);
+  } catch {}
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key) el.textContent = t(key);
+  });
+
+  const themeSel = document.getElementById("theme-select");
+  if (themeSel) {
+    const labels = THEME_LABELS[state.lang] || THEME_LABELS["zh-CN"];
+    themeSel.querySelectorAll("option").forEach((opt) => {
+      if (labels[opt.value]) opt.textContent = labels[opt.value];
+    });
+  }
+
+  const langBtn = document.getElementById("lang-toggle");
+  if (langBtn) langBtn.textContent = isEn() ? "中文" : "EN";
+
+  // 立即重绘当前视图（零重复 fetch，保留倒计时）
+  if (state.wsData) renderWorldstate();
+  else applyWsLayout();
+  if (state.buildsLoaded && state.route === "builds") renderBuilds();
+  if (state.route === "codex" && state.codexFiltered.length) renderCodex();
+  if (state.relicsLoaded && state.route === "relics") renderRelics();
+}
+
 function renderWsSettingsList() {
   const listEl = document.getElementById("wsSettingsList");
   if (!listEl) return;
@@ -623,15 +810,16 @@ function renderWsSettingsList() {
       const checked = state.wsSections[key] ? " checked" : "";
       const upDisabled = idx === 0 ? " disabled" : "";
       const downDisabled = idx === ord.length - 1 ? " disabled" : "";
+      const label = t(`mod_${key}`) || WS_MODULE_LABELS[key] || key;
       return `
         <div class="ws-check-row">
           <label class="ws-check-item">
             <input type="checkbox" data-ws-sec="${esc(key)}"${checked} />
-            <span>${esc(WS_MODULE_LABELS[key] || key)}</span>
+            <span>${esc(label)}</span>
           </label>
           <span class="ws-move-btns">
-            <button type="button" class="ws-move-btn" data-ws-move="${esc(key)}" data-dir="-1" title="上移"${upDisabled}>↑</button>
-            <button type="button" class="ws-move-btn" data-ws-move="${esc(key)}" data-dir="1" title="下移"${downDisabled}>↓</button>
+            <button type="button" class="ws-move-btn" data-ws-move="${esc(key)}" data-dir="-1" title="↑"${upDisabled}>↑</button>
+            <button type="button" class="ws-move-btn" data-ws-move="${esc(key)}" data-dir="1" title="↓"${downDisabled}>↓</button>
           </span>
         </div>
       `;
@@ -921,8 +1109,8 @@ function renderGroupedTraderItems(items, groupsMeta, classifyFn, renderPriceFn) 
   const buckets = new Map(groupsMeta.map((g) => [g.key, []]));
   for (const it of items) {
     const rawEn = it.name || it.item || "";
-    const displayName = it.name_zh || localizeBaroItem(rawEn);
-    const key = classifyFn(it, displayName);
+    const displayName = isEn() ? (it.name || it.name_zh || localizeBaroItem(rawEn)) : (it.name_zh || localizeBaroItem(rawEn));
+    const key = classifyFn(it, it.name_zh || displayName);
     const bucket = buckets.get(key) || buckets.get(groupsMeta[groupsMeta.length - 1].key);
     bucket.push({ it, rawEn, displayName });
   }
@@ -1297,9 +1485,9 @@ function renderFissureItemCard(f, showTierBadge = false) {
         <span class="countdown" data-target="${esc(f.expiry || "")}">--:--</span>
       </div>
       <div class="fissure-node">
-        ${esc(localizeNodeLabel(f.node || ""))} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
-        ${isSteel ? ` <span class="badge" style="color:#fca5a5;border-color:rgba(248,113,113,0.4)">钢铁</span>` : ""}
-        ${isStorm ? ` <span class="badge badge-accent">九重天</span>` : ""}
+        ${esc(isEn() ? (f.node || "") : localizeNodeLabel(f.node || ""))} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
+        ${isSteel ? ` <span class="badge badge-steel">${isEn() ? "Steel Path" : "钢铁"}</span>` : ""}
+        ${isStorm ? ` <span class="badge badge-accent">${isEn() ? "Void Storm" : "九重天"}</span>` : ""}
       </div>
     </div>
   `;
@@ -1704,8 +1892,8 @@ function renderBuildCard(item) {
     <article class="build-card">
       <div class="build-head">
         <div>
-          <div class="build-subject">${esc(item.subject)}</div>
-          <h3 class="build-name">${esc(r.name || item.subject)}</h3>
+          <div class="build-subject">${esc(isEn() && item.subjectEn ? item.subjectEn : item.subject)}</div>
+          <h3 class="build-name">${esc((isEn() && r.name_en) || r.name || item.subject)}</h3>
         </div>
         <span class="badge badge-gold">${esc(BUILD_CAT_LABEL[item.cat] || item.subLabel)}</span>
       </div>
@@ -1731,7 +1919,7 @@ function renderBuildCard(item) {
       ${operatorExtra}
       ${exaltedHtml}
       ${mechHtml}
-      ${r.notes ? `<div class="build-notes">${esc(r.notes)}</div>` : ""}
+      ${(isEn() && r.notes_en) || r.notes ? `<div class="build-notes">${esc((isEn() && r.notes_en) || r.notes)}</div>` : ""}
     </article>
   `;
 }
@@ -2117,8 +2305,8 @@ function renderRelicCard(r) {
     <article class="relic-card">
       <div class="relic-head">
         <div>
-          <h3 class="relic-title">${esc(r.zh || r.en)}</h3>
-          <div class="relic-en">${esc(r.en || "")}</div>
+          <h3 class="relic-title">${esc(isEn() ? (r.en || r.zh) : (r.zh || r.en))}</h3>
+          <div class="relic-en">${esc(isEn() ? (r.zh || "") : (r.en || ""))}</div>
         </div>
         <span class="status-badge ${stMeta.cls}">${stMeta.label}</span>
       </div>
@@ -2188,6 +2376,15 @@ function setRoute(route) {
 function bindEvents() {
   window.addEventListener("hashchange", () => {
     setRoute(parseRouteFromHash());
+  });
+
+  // 0. 顶栏主题与语言切换
+  document.getElementById("theme-select")?.addEventListener("change", (e) => {
+    applyTheme(e.target.value);
+  });
+
+  document.getElementById("lang-toggle")?.addEventListener("click", () => {
+    applyLanguage(isEn() ? "zh-CN" : "en-US");
   });
 
   // 1. 世界状态控件
@@ -2543,7 +2740,9 @@ function bindEvents() {
 }
 
 function init() {
+  applyTheme(state.theme);
   bindEvents();
+  applyLanguage(state.lang);
   loadWorldstate();
   setRoute(parseRouteFromHash());
   tickCountdowns();

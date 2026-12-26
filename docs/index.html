@@ -22,29 +22,39 @@
       <nav class="main-nav" id="mainNav" aria-label="主导航">
         <a href="#worldstate" class="nav-link" data-route="worldstate">
           <span class="nav-icon" aria-hidden="true">🌌</span>
-          <span class="nav-label">实时世界状态</span>
+          <span class="nav-label" data-i18n="nav_worldstate">实时世界状态</span>
         </a>
         <a href="#builds" class="nav-link" data-route="builds">
           <span class="nav-icon" aria-hidden="true">🛡️</span>
-          <span class="nav-label">玩家固定配卡库</span>
+          <span class="nav-label" data-i18n="nav_builds">玩家固定配卡库</span>
         </a>
         <a href="#codex" class="nav-link" data-route="codex">
           <span class="nav-icon" aria-hidden="true">📖</span>
-          <span class="nav-label">资料图鉴</span>
+          <span class="nav-label" data-i18n="nav_codex">资料图鉴</span>
         </a>
         <a href="#relics" class="nav-link" data-route="relics">
           <span class="nav-icon" aria-hidden="true">💎</span>
-          <span class="nav-label">遗物速查</span>
+          <span class="nav-label" data-i18n="nav_relics">遗物速查</span>
         </a>
         <a href="#manual" class="nav-link" data-route="manual">
           <span class="nav-icon" aria-hidden="true">📘</span>
-          <span class="nav-label">用户手册</span>
+          <span class="nav-label" data-i18n="nav_manual">用户手册</span>
         </a>
       </nav>
 
       <div class="header-actions">
+        <select id="theme-select" class="select-field select-compact" aria-label="配色方案" title="切换配色方案">
+          <option value="orokin_prime">奥罗金尊金</option>
+          <option value="orokin_void">虚空紫金</option>
+          <option value="corpus_cyber">科普斯赛博</option>
+          <option value="kuva_crimson">赤毒绯红</option>
+          <option value="jade_emerald">翡翠幽绿</option>
+          <option value="obsidian_minimal">黑曜极简</option>
+          <option value="paper_brutal">复古纸刊</option>
+        </select>
+        <button type="button" id="lang-toggle" class="btn btn-secondary btn-sm" title="Switch Language / 切换语言">EN</button>
         <a class="repo-link" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">
-          <span>⬇ 桌面端 v3.0</span>
+          <span data-i18n="btn_download_desktop">⬇ 桌面端 v3.0</span>
         </a>
       </div>
     </div>
@@ -55,25 +65,25 @@
     <section id="view-worldstate" class="view-section" hidden>
       <div class="section-head">
         <div>
-          <h1 class="section-title">实时世界状态</h1>
+          <h1 class="section-title" data-i18n="nav_worldstate">实时世界状态</h1>
           <p class="section-desc" id="wsMetaLine">正在读取 ./worldstate.json ...</p>
         </div>
         <div class="head-controls">
           <span class="pill pill-mono" id="wsClockBadge">--:--:-- UTC</span>
           <div class="ws-settings-wrap" id="wsSettingsWrap">
-            <button type="button" class="btn btn-secondary" id="btnWsSettings" aria-expanded="false" aria-controls="wsSettingsMenu">⚙ 显示设置 ▾</button>
+            <button type="button" class="btn btn-secondary" id="btnWsSettings" aria-expanded="false" aria-controls="wsSettingsMenu" data-i18n="btn_display_settings">⚙ 显示设置 ▾</button>
             <div class="ws-settings-popover" id="wsSettingsMenu" hidden>
-              <div class="ws-pop-title">自定义显示与排版顺序</div>
+              <div class="ws-pop-title" data-i18n="pop_layout_title">自定义显示与排版顺序</div>
               <div class="ws-pop-checks" id="wsSettingsList"></div>
               <div class="ws-pop-presets">
-                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="all">全部显示</button>
-                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="farm">刷图精简</button>
-                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="weekly">周常查缺</button>
-                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="reset">重置默认排版</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="all" data-i18n="preset_all">全部显示</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="farm" data-i18n="preset_farm">刷图精简</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="weekly" data-i18n="preset_weekly">周常查缺</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="reset" data-i18n="preset_reset">重置默认排版</button>
               </div>
             </div>
           </div>
-          <button type="button" class="btn btn-secondary" id="btnRefreshWs">↻ 重新读取</button>
+          <button type="button" class="btn btn-secondary" id="btnRefreshWs" data-i18n="btn_refresh">↻ 重新读取</button>
         </div>
       </div>
 
@@ -94,7 +104,7 @@
         <!-- 0. 世界时间循环 -->
         <article class="card ws-card ws-card-full" id="wsCyclesCard" data-ws-card="cycles">
           <div class="card-header">
-            <h2 class="card-title">🌍 世界时间循环</h2>
+            <h2 class="card-title" data-i18n="sec_cycles">🌍 世界时间循环</h2>
             <div class="card-header-right">
               <span class="badge" id="wsCyclesBadge">6 大地区实时同步</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -106,7 +116,7 @@
         <!-- 1. 仲裁与后续排期 -->
         <article class="card ws-card ws-card-arby" id="wsArbyCard" data-ws-card="arbitration">
           <div class="card-header">
-            <h2 class="card-title">⚖️ 仲裁任务与排期</h2>
+            <h2 class="card-title" data-i18n="sec_arbitration">⚖️ 仲裁任务与排期</h2>
             <div class="card-header-right">
               <span class="badge badge-accent" id="wsArbyTimer">--:--</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -118,7 +128,7 @@
         <!-- 2. 本周周常 -->
         <article class="card ws-card ws-card-weekly" id="wsWeeklyCard" data-ws-card="weeklies">
           <div class="card-header">
-            <h2 class="card-title">📅 本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）</h2>
+            <h2 class="card-title" data-i18n="sec_weeklies">📅 本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）</h2>
             <div class="card-header-right">
               <span class="badge" id="wsWeeklyBadge">实时倒计时</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -130,22 +140,22 @@
         <!-- 3. 虚空裂缝 -->
         <article class="card ws-card ws-card-full" id="wsFissuresCard" data-ws-card="fissures">
           <div class="card-header">
-            <h2 class="card-title">⚡ 当前虚空裂缝</h2>
+            <h2 class="card-title" data-i18n="sec_fissures">⚡ 当前虚空裂缝</h2>
             <div class="fissure-controls">
               <div class="chip-row" id="wsFissureModeChips">
-                <button type="button" class="chip active" data-ws-mode="all">全部</button>
-                <button type="button" class="chip" data-ws-mode="normal">普通星图</button>
-                <button type="button" class="chip" data-ws-mode="steel">钢铁之路</button>
-                <button type="button" class="chip" data-ws-mode="storm">九重天虚空风暴</button>
+                <button type="button" class="chip active" data-ws-mode="all" data-i18n="fissure_all">全部</button>
+                <button type="button" class="chip" data-ws-mode="normal" data-i18n="fissure_normal">普通星图</button>
+                <button type="button" class="chip" data-ws-mode="steel" data-i18n="fissure_steel">钢铁之路</button>
+                <button type="button" class="chip" data-ws-mode="storm" data-i18n="fissure_storm">九重天虚空风暴</button>
               </div>
               <select id="wsFissureTypeSelect" class="select-field select-compact" aria-label="按任务类型筛选">
                 <option value="">全部任务</option>
               </select>
               <select id="wsFissureSortSelect" class="select-field select-compact" aria-label="虚空裂缝排序方式">
-                <option value="tier">按纪元分组（默认）</option>
-                <option value="expiry_asc">剩余时间：少 → 多</option>
-                <option value="expiry_desc">剩余时间：多 → 少</option>
-                <option value="mission">按任务类型</option>
+                <option value="tier" data-i18n="sort_tier">按纪元分组（默认）</option>
+                <option value="expiry_asc" data-i18n="sort_asc">剩余时间：少 → 多</option>
+                <option value="expiry_desc" data-i18n="sort_desc">剩余时间：多 → 少</option>
+                <option value="mission" data-i18n="sort_mission">按任务类型</option>
               </select>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
             </div>
@@ -156,7 +166,7 @@
         <!-- 4. 入侵任务 -->
         <article class="card ws-card ws-card-full" id="wsInvasionsCard" data-ws-card="invasions">
           <div class="card-header">
-            <h2 class="card-title">⚔️ 入侵任务</h2>
+            <h2 class="card-title" data-i18n="sec_invasions">⚔️ 入侵任务</h2>
             <div class="card-header-right">
               <span class="badge" id="wsInvasionsCount">0 项进行中</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -168,7 +178,7 @@
         <!-- 5. 赏金任务 -->
         <article class="card ws-card ws-card-full" id="wsBountiesCard" data-ws-card="bounties">
           <div class="card-header">
-            <h2 class="card-title">🎯 开放世界与集团赏金</h2>
+            <h2 class="card-title" data-i18n="sec_bounties">🎯 开放世界与集团赏金</h2>
             <div class="card-header-right">
               <span class="badge" id="wsBountiesTimer">--:--</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -180,7 +190,7 @@
         <!-- 6. 午夜电波 -->
         <article class="card ws-card ws-card-full" id="wsNightwaveCard" data-ws-card="nightwave">
           <div class="card-header">
-            <h2 class="card-title" id="wsNightwaveTitle">📻 午夜电波</h2>
+            <h2 class="card-title" id="wsNightwaveTitle" data-i18n="sec_nightwave">📻 午夜电波</h2>
             <div class="card-header-right">
               <span class="badge badge-gold" id="wsNightwaveCount">0 项挑战</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -192,7 +202,7 @@
         <!-- 7. 虚空商人 (Baro) -->
         <article class="card ws-card ws-card-full" id="wsBaroCard" data-ws-card="baro">
           <div class="card-header">
-            <h2 class="card-title">🪙 虚空商人 (Baro Ki'Teer)</h2>
+            <h2 class="card-title" data-i18n="sec_baro">🪙 虚空商人 (Baro Ki'Teer)</h2>
             <div class="card-header-right">
               <span class="badge badge-gold" id="wsBaroStatus">待同步</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -204,7 +214,7 @@
         <!-- 8. Prime 重生 (瓦奇娅) -->
         <article class="card ws-card ws-card-full" id="wsResurgenceCard" data-ws-card="resurgence">
           <div class="card-header">
-            <h2 class="card-title">✨ Prime 重生 (瓦奇娅)</h2>
+            <h2 class="card-title" data-i18n="sec_resurgence">✨ Prime 重生 (瓦奇娅)</h2>
             <div class="card-header-right">
               <span class="badge badge-gold" id="wsResurgenceStatus">待同步</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
