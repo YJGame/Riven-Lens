@@ -415,18 +415,61 @@ const BARO_INTERNAL_ZH = {
   PlushyNecraLoid: "洛德机甲玩偶",
 };
 
+const WARFRAME_CIRCUIT_ZH = {
+  Excalibur: "Excalibur (圣剑)",
+  Trinity: "Trinity (奶妈)",
+  Ember: "Ember (火鸡)",
+  Loki: "Loki (洛基)",
+  Mag: "Mag (磁力)",
+  Rhino: "Rhino (犀牛)",
+  Ash: "Ash (灰烬)",
+  Frost: "Frost (冰队)",
+  Nyx: "Nyx (灵能)",
+  Saryn: "Saryn (毒妈)",
+  Vauban: "Vauban (工程)",
+  Nova: "Nova (诺娃)",
+  Nekros: "Nekros (摸尸)",
+  Valkyr: "Valkyr (瓦尔基里)",
+  Oberon: "Oberon (奥伯)",
+  Hydroid: "Hydroid (水男)",
+  Mirage: "Mirage (小丑)",
+  Limbo: "Limbo (灵薄狱)",
+  Mesa: "Mesa (女枪)",
+  Chroma: "Chroma (龙甲)",
+  Atlas: "Atlas (土甲)",
+  Ivara: "Ivara (弓妹)",
+  Inaros: "Inaros (沙甲)",
+  Titania: "Titania (蝶妹)",
+  Nidus: "Nidus (蛆甲)",
+  Octavia: "Octavia (音妈)",
+  Harrow: "Harrow (主教)",
+  Gara: "Gara (玻璃甲)",
+  Khora: "Khora (猫甲)",
+  Revenant: "Revenant (不死鸟)",
+  Garuda: "Garuda (血妈)",
+  Baruuk: "Baruuk (武僧)",
+  Hildryn: "Hildryn (盾姐)",
+};
+
+const EXTRA_ARCH_VAR_ZH = {
+  InfectedWounds: { name_zh: "感染创伤", desc_zh: "每次受到伤害时，都会陷入毒素异常状态。" },
+  "Infected Wounds": { name_zh: "感染创伤", desc_zh: "每次受到伤害时，都会陷入毒素异常状态。" },
+  DullBlades: { name_zh: "钝化之刃", desc_zh: "近战连击获取几率降低 50%。" },
+  "Dull Blades": { name_zh: "钝化之刃", desc_zh: "近战连击获取几率降低 50%。" },
+};
+
 const DUVIRI_NORMAL_WEEKS = [
-  ["Excalibur", "Trinity", "Ember"],
-  ["Loki", "Mag", "Rhino"],
-  ["Ash", "Frost", "Nyx"],
-  ["Saryn", "Vauban", "Nova"],
-  ["Nekros", "Valkyr", "Oberon"],
-  ["Hydroid", "Mirage", "Limbo"],
-  ["Mesa", "Chroma", "Atlas"],
-  ["Ivara", "Inaros", "Titania"],
-  ["Nidus", "Octavia", "Harrow"],
-  ["Gara", "Khora", "Revenant"],
-  ["Garuda", "Baruuk", "Hildryn"],
+  ["Excalibur (圣剑)", "Trinity (奶妈)", "Ember (火鸡)"],
+  ["Loki (洛基)", "Mag (磁力)", "Rhino (犀牛)"],
+  ["Ash (灰烬)", "Frost (冰队)", "Nyx (灵能)"],
+  ["Saryn (毒妈)", "Vauban (工程)", "Nova (诺娃)"],
+  ["Nekros (摸尸)", "Valkyr (瓦尔基里)", "Oberon (奥伯)"],
+  ["Hydroid (水男)", "Mirage (小丑)", "Limbo (灵薄狱)"],
+  ["Mesa (女枪)", "Chroma (龙甲)", "Atlas (土甲)"],
+  ["Ivara (弓妹)", "Inaros (沙甲)", "Titania (蝶妹)"],
+  ["Nidus (蛆甲)", "Octavia (音妈)", "Harrow (主教)"],
+  ["Gara (玻璃甲)", "Khora (猫甲)", "Revenant (不死鸟)"],
+  ["Garuda (血妈)", "Baruuk (武僧)", "Hildryn (盾姐)"],
 ];
 
 const DUVIRI_SP_WEEKS = [
@@ -1102,7 +1145,13 @@ function renderArchimedeaBox(fallbackTitle, data) {
   const varsHtml =
     varsList.length > 0
       ? `<div class="tag-list" style="margin-top:8px">${varsList
-          .map((v) => `<span class="mini-tag" title="${esc(v.desc_zh || v.description || "")}">${esc(v.name_zh || v.name || "")}</span>`)
+          .map((v) => {
+            const rawName = v.name_zh || v.name || "";
+            const mapped = EXTRA_ARCH_VAR_ZH[rawName];
+            const dispName = mapped ? mapped.name_zh : rawName;
+            const dispDesc = v.desc_zh || v.description || (mapped ? mapped.desc_zh : "");
+            return `<span class="mini-tag" title="${esc(dispDesc)}">${esc(dispName)}</span>`;
+          })
           .join("")}</div>`
       : "";
 
@@ -1154,12 +1203,15 @@ function renderWeeklyCard(d) {
     (Array.isArray(circuit.steel_path) && circuit.steel_path.length > 0);
   const effCircuit = hasCircuitData ? circuit : computeFallbackCircuit();
 
-  const circuitNormal = Array.isArray(effCircuit.normal) && effCircuit.normal.length
-    ? effCircuit.normal.join(" / ")
-    : "暂无数据";
-  const circuitSp = Array.isArray(effCircuit.steel_path) && effCircuit.steel_path.length
-    ? effCircuit.steel_path.join(" / ")
-    : "暂无数据";
+  const normList = Array.isArray(effCircuit.normal)
+    ? effCircuit.normal.map((w) => WARFRAME_CIRCUIT_ZH[w] || w)
+    : [];
+  const spList = Array.isArray(effCircuit.steel_path) ? effCircuit.steel_path : [];
+
+  const renderCircuitChips = (arr) =>
+    arr.length
+      ? arr.map((x) => `<span class="mini-tag">${esc(x)}</span>`).join("")
+      : `<span style="color:var(--text-muted);font-size:12px">暂无数据</span>`;
 
   bodyEl.innerHTML = `
     <div class="weekly-grid">
@@ -1184,14 +1236,14 @@ function renderWeeklyCard(d) {
           <span class="weekly-box-title">🌀 双衍王境 · 无尽回廊</span>
           <span class="countdown" data-target="${esc(effCircuit.expiry || "")}">--:--</span>
         </div>
-        <div class="ws-kv-list" style="margin-top:4px">
-          <div class="ws-kv-row">
-            <span class="ws-kv-label">普通战甲</span>
-            <span class="ws-kv-val">${esc(circuitNormal)}</span>
+        <div class="circuit-groups">
+          <div class="circuit-group">
+            <div class="circuit-label">普通战甲</div>
+            <div class="circuit-chips">${renderCircuitChips(normList)}</div>
           </div>
-          <div class="ws-kv-row">
-            <span class="ws-kv-label">钢铁灵化</span>
-            <span class="ws-kv-val">${esc(circuitSp)}</span>
+          <div class="circuit-group">
+            <div class="circuit-label">钢铁灵化</div>
+            <div class="circuit-chips">${renderCircuitChips(spList)}</div>
           </div>
         </div>
       </div>
