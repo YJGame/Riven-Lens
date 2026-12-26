@@ -73,6 +73,7 @@ THEME_PRESET_ORDER = (
     "kuva_crimson",
     "jade_emerald",
     "obsidian_minimal",
+    "paper_brutal",
 )
 THEME_PRESETS: Dict[str, Dict[str, str]] = {
     "orokin_void": {
@@ -111,6 +112,12 @@ THEME_PRESETS: Dict[str, Dict[str, str]] = {
         "accent": "#F8FAFC",
         "text": "#F1F5F9",
     },
+    "paper_brutal": {
+        "bg": "#F7F3EC",
+        "border": "#181818",
+        "accent": "#D62828",
+        "text": "#181818",
+    },
 }
 
 _HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -135,6 +142,21 @@ def resolve_theme_colors(
         return dict(base)
     src = custom_colors if isinstance(custom_colors, dict) else {}
     return {k: normalize_hex_color(src.get(k), base[k]) for k in THEME_COLOR_KEYS}
+
+
+def is_paper_brutal_theme(
+    colors: Optional[Dict[str, Any]] = None,
+    preset: Optional[str] = None,
+) -> bool:
+    """Return True when the active theme is the Neo-Brutalist `paper_brutal` preset."""
+    if str(preset or "").strip() == "paper_brutal":
+        return True
+    if not isinstance(colors, dict):
+        return False
+    bg = str(colors.get("bg") or "").strip().upper()
+    accent = str(colors.get("accent") or "").strip().upper()
+    text = str(colors.get("text") or "").strip().upper()
+    return bg == "#F7F3EC" and accent == "#D62828" and text == "#181818"
 
 
 def hex_to_rgba(hex_color: str, alpha: int = 232) -> str:

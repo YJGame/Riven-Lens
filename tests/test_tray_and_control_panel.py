@@ -842,5 +842,241 @@ class TestTrayAndControlPanel(unittest.TestCase):
             self.assertFalse(mgr.isVisible())
 
 
+class TestMainTabFadeAnimation(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._app = QApplication.instance() or QApplication([])
+
+    def test_main_tab_switch_fade_animation_and_cleanup(self) -> None:
+        import time
+        from PyQt6.QtCore import (
+            QAbstractAnimation,
+            QEasingCurve,
+            QParallelAnimationGroup,
+            QPoint,
+            QPropertyAnimation,
+        )
+        from PyQt6.QtWidgets import QGraphicsOpacityEffect
+
+        panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
+        try:
+            # Cold start: no animation running, no lingering opacity effect, tabBar remains NoFocus
+            self.assertEqual(panel._main_tabs.tabBar().focusPolicy(), Qt.FocusPolicy.NoFocus)
+            self.assertIsNone(panel._tab_fade_anim)
+            self.assertIsNone(panel._main_tabs.currentWidget().graphicsEffect())
+
+            # Rightward switch (0 -> relic_idx) -> parallel OutCubic fade (0.15->1.0) + slide (+14px->0)
+            relic_idx = panel._main_tabs.indexOf(panel._main_tab_widgets["relic"])
+            self.assertGreater(relic_idx, 0)
+            panel._main_tabs.setCurrentIndex(relic_idx)
+            relic_w = panel._main_tab_widgets["relic"]
+
+            grp1 = panel._tab_fade_anim
+            self.assertIsInstance(grp1, QParallelAnimationGroup)
+            assert isinstance(grp1, QParallelAnimationGroup)
+            self.assertEqual(grp1.animationCount(), 2)
+            self.assertEqual(grp1.state(), QAbstractAnimation.State.Running)
+            self.assertIsInstance(relic_w.graphicsEffect(), QGraphicsOpacityEffect)
+
+            op1 = grp1.animationAt(0)
+            pos1 = grp1.animationAt(1)
+            self.assertIsInstance(op1, QPropertyAnimation)
+            self.assertIsInstance(pos1, QPropertyAnimation)
+            assert isinstance(op1, QPropertyAnimation) and isinstance(pos1, QPropertyAnimation)
+            self.assertGreaterEqual(op1.duration(), 190)
+            self.assertLessEqual(op1.duration(), 220)
+            self.assertAlmostEqual(float(op1.startValue()), 0.15, places=2)
+            self.assertAlmostEqual(float(op1.endValue()), 1.0, places=2)
+            self.assertEqual(op1.easingCurve().type(), QEasingCurve.Type.OutCubic)
+            self.assertEqual(pos1.startValue(), QPoint(14, 0))
+            self.assertEqual(pos1.endValue(), QPoint(0, 0))
+            self.assertEqual(pos1.easingCurve().type(), QEasingCurve.Type.OutCubic)
+
+            # Rapid leftward switch (relic_idx -> wiki_idx < relic_idx) -> stops grp1, resets relic pos & effect, slides -14px->0
+            wiki_idx = panel._main_tabs.indexOf(panel._main_tab_widgets["resource_wiki"])
+            self.assertGreaterEqual(wiki_idx, 0)
+            self.assertLess(wiki_idx, relic_idx)
+            panel._main_tabs.setCurrentIndex(wiki_idx)
+            wiki_w = panel._main_tab_widgets["resource_wiki"]
+
+            self.assertIsNone(relic_w.graphicsEffect())
+            self.assertEqual(relic_w.pos(), QPoint(0, 0))
+            grp2 = panel._tab_fade_anim
+            self.assertIsInstance(grp2, QParallelAnimationGroup)
+            self.assertIsNot(grp2, grp1)
+            assert isinstance(grp2, QParallelAnimationGroup)
+            pos2 = grp2.animationAt(1)
+            assert isinstance(pos2, QPropertyAnimation)
+            self.assertEqual(pos2.startValue(), QPoint(-14, 0))
+            self.assertEqual(pos2.endValue(), QPoint(0, 0))
+            self.assertIsInstance(wiki_w.graphicsEffect(), QGraphicsOpacityEffect)
+
+            # Wait for animation to complete -> pos must be (0, 0) and effect uninstalled immediately
+            deadline = time.monotonic() + 1.0
+            while panel._tab_fade_anim is not None and time.monotonic() < deadline:
+                self._app.processEvents()
+                time.sleep(0.015)
+            self._app.processEvents()
+
+            self.assertIsNone(panel._tab_fade_anim)
+            self.assertIsNone(panel._tab_fade_target)
+            self.assertIsNone(wiki_w.graphicsEffect())
+            self.assertEqual(wiki_w.pos(), QPoint(0, 0))
+        finally:
+            panel.shutdown()
+            panel.close()
+
+    def test_paper_brutal_theme_registration_qss_badges_and_icons(self) -> None:
+        from src.i18n import I18N
+        from src.settings_manager import (
+            THEME_PRESET_ORDER,
+            THEME_PRESETS,
+            is_paper_brutal_theme,
+            resolve_theme_colors,
+        )
+
+        self.assertIn("paper_brutal", THEME_PRESET_ORDER)
+        self.assertIn("paper_brutal", THEME_PRESETS)
+        pb = resolve_theme_colors("paper_brutal")
+        self.assertEqual(pb["bg"], "#F7F3EC")
+        self.assertEqual(pb["border"], "#181818")
+        self.assertEqual(pb["accent"], "#D62828")
+        self.assertEqual(pb["text"], "#181818")
+        self.assertTrue(is_paper_brutal_theme(pb))
+        self.assertEqual(I18N.t("panel.theme_preset_paper_brutal", "zh_CN"), "复古纸刊")
+
+        panel = RivenControlPanel(
+            settings=UserSettings(theme_preset="paper_brutal"),
+            initial_ui_lang="zh_CN",
+        )
+        try:
+            qss = panel.styleSheet()
+            self.assertIn("#F7F3EC", qss)
+            self.assertIn("#D62828", qss)
+            self.assertIn("border-right: 4px solid #181818", qss)
+            self.assertIn("border-bottom: 4px solid #181818", qss)
+            self.assertIn("background-color: transparent;", qss)
+            for forbidden in ("box-shadow", "transition", "var("):
+                self.assertNotIn(forbidden, qss)
+
+            # Verify tabs render crisp icons & retain NoFocus
+            self.assertEqual(panel._main_tabs.tabBar().focusPolicy(), Qt.FocusPolicy.NoFocus)
+            for i in range(panel._main_tabs.count()):
+                self.assertFalse(panel._main_tabs.tabIcon(i).isNull())
+
+            # Load worldstate, relic, and resource_wiki under paper_brutal
+            ws = panel._ensure_tab_loaded("worldstate")
+            rel = panel._ensure_tab_loaded("relic")
+            wiki = panel._ensure_tab_loaded("resource_wiki")
+            assert ws is not None and rel is not None and wiki is not None
+            for tab_w in (ws, rel, wiki):
+                tq = tab_w.styleSheet()
+                self.assertIn("border-right: 4px solid #181818", tq)
+                for forbidden in ("box-shadow", "transition", "var("):
+                    self.assertNotIn(forbidden, tq)
+
+            # Verify square editorial badges in worldstate & relic
+            ws_badge = ws._make_badge("钢铁", "#5C1D24", "#FCA5A5")
+            self.assertIn("border: 1px solid #181818", ws_badge.styleSheet())
+            self.assertIn("border-radius: 2px", ws_badge.styleSheet())
+            rel_badge = rel._make_badge("在库", "#10B981")
+            self.assertIn("border: 1px solid #181818", rel_badge.styleSheet())
+            self.assertIn("border-radius: 2px", rel_badge.styleSheet())
+
+            # Switching back to dark preset removes Neo-Brutalist hard shadow cleanly
+            idx_dark = panel._cmb_theme_preset.findData("orokin_void")
+            self.assertGreaterEqual(idx_dark, 0)
+            panel._cmb_theme_preset.setCurrentIndex(idx_dark)
+            self.assertNotIn("border-right: 4px solid #181818", panel.styleSheet())
+        finally:
+            panel.shutdown()
+            panel.close()
+
+    def test_dropdown_popup_and_collapsible_animations_and_cleanup(self) -> None:
+        import time
+        from PyQt6.QtCore import (
+            QAbstractAnimation,
+            QEasingCurve,
+            QParallelAnimationGroup,
+            QPropertyAnimation,
+        )
+        from PyQt6.QtWidgets import QGraphicsOpacityEffect
+
+        panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
+        try:
+            # 1. Collapsible dropdown section reveal animation (fade 0.15->1.0 + drop-in -10px->0)
+            panel._toggle_hotkeys_section()
+            self.assertTrue(panel._hotkeys_expanded)
+            key = id(panel._hotkeys_body)
+            self.assertIn(key, panel._dropdown_anims)
+            grp, target, end_pos = panel._dropdown_anims[key]
+            self.assertIs(target, panel._hotkeys_body)
+            self.assertIsInstance(grp, QParallelAnimationGroup)
+            self.assertEqual(grp.animationCount(), 2)
+            self.assertEqual(grp.state(), QAbstractAnimation.State.Running)
+            self.assertIsInstance(panel._hotkeys_body.graphicsEffect(), QGraphicsOpacityEffect)
+            op_a = grp.animationAt(0)
+            pos_a = grp.animationAt(1)
+            assert isinstance(op_a, QPropertyAnimation) and isinstance(pos_a, QPropertyAnimation)
+            self.assertEqual(op_a.easingCurve().type(), QEasingCurve.Type.OutCubic)
+            self.assertEqual(pos_a.easingCurve().type(), QEasingCurve.Type.OutCubic)
+            self.assertAlmostEqual(float(op_a.startValue()), 0.15, places=2)
+            self.assertEqual(pos_a.startValue().y(), end_pos.y() - 10)
+            self.assertEqual(pos_a.endValue(), end_pos)
+
+            # Wait for completion -> effect uninstalled and pos restored
+            deadline = time.monotonic() + 1.0
+            while key in panel._dropdown_anims and time.monotonic() < deadline:
+                self._app.processEvents()
+                time.sleep(0.015)
+            self._app.processEvents()
+            self.assertNotIn(key, panel._dropdown_anims)
+            self.assertIsNone(panel._hotkeys_body.graphicsEffect())
+            self.assertEqual(panel._hotkeys_body.pos(), end_pos)
+
+            # Rapid toggle expand -> collapse stops animation immediately and strips effect
+            panel._toggle_advanced_section()
+            adv_key = id(panel._advanced_body)
+            self.assertIn(adv_key, panel._dropdown_anims)
+            panel._toggle_advanced_section()
+            self.assertNotIn(adv_key, panel._dropdown_anims)
+            self.assertIsNone(panel._advanced_body.graphicsEffect())
+
+            # 2. QComboBox dropdown popup window animation + hidePopup cleanup
+            panel._cmb_theme_preset.showPopup()
+            self._app.processEvents()
+            popup_grp = panel._cmb_theme_preset._popup_anim
+            self.assertIsInstance(popup_grp, QParallelAnimationGroup)
+            assert isinstance(popup_grp, QParallelAnimationGroup)
+            self.assertEqual(popup_grp.animationCount(), 2)
+            panel._cmb_theme_preset.hidePopup()
+            self.assertIsNone(panel._cmb_theme_preset._popup_anim)
+            popup_win = panel._cmb_theme_preset.view().window()
+            if popup_win is not None and popup_win is not panel.window():
+                self.assertAlmostEqual(popup_win.windowOpacity(), 1.0, places=2)
+
+            # 3. Expandable content card (ResourceAccordionCard) reveal animation + cleanup
+            wiki = panel._ensure_tab_loaded("resource_wiki")
+            assert wiki is not None and len(wiki._card_order) > 0
+            card = wiki._card_order[0]
+            card.set_expanded(True)
+            self.assertTrue(card.is_expanded())
+            state = getattr(card._detail_box, "_ui_reveal_state", None)
+            self.assertIsNotNone(state)
+            self.assertIsInstance(card._detail_box.graphicsEffect(), QGraphicsOpacityEffect)
+            deadline2 = time.monotonic() + 1.0
+            while getattr(card._detail_box, "_ui_reveal_state", None) is not None and time.monotonic() < deadline2:
+                self._app.processEvents()
+                time.sleep(0.015)
+            self._app.processEvents()
+            self.assertIsNone(getattr(card._detail_box, "_ui_reveal_state", None))
+            self.assertIsNone(card._detail_box.graphicsEffect())
+            card.set_expanded(False)
+            self.assertIsNone(card._detail_box.graphicsEffect())
+        finally:
+            panel.shutdown()
+            panel.close()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -26,6 +26,7 @@ jobs:
           import gzip
           import json
           import os
+          import re
           import shutil
           import subprocess
           import time
@@ -38,6 +39,7 @@ jobs:
               "https://oracle.browse.wf/worldState.min.json",
               "https://api.warframe.com/cdn/worldState.php",
           ]
+          PUBLIC_EXPORT_BASE = "https://browse.wf/warframe-public-export-plus/"
           BROWSER_UA = (
               "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -54,6 +56,11 @@ jobs:
               if "gzip" in str(encoding or "").lower() or raw_bytes[:2] == b"\x1f\x8b":
                   raw_bytes = gzip.decompress(raw_bytes)
               return json.loads(raw_bytes.decode("utf-8"))
+
+          def fetch_single_json(url, timeout=15):
+              req = urllib.request.Request(url, headers=HEADERS)
+              with urllib.request.urlopen(req, timeout=timeout) as resp:
+                  return decode_body(resp.read(), resp.headers.get("Content-Encoding", ""))
 
           def fetch_via_curl(url, timeout=15):
               curl_bin = shutil.which("curl")
@@ -90,7 +97,6 @@ jobs:
           def fetch_json(urls, timeout=15):
               errors = []
               for url in urls:
-                  # 优先标准 urllib
                   try:
                       req = urllib.request.Request(url, headers=HEADERS)
                       with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -111,7 +117,6 @@ jobs:
                       print(f"[FAIL] {msg}", flush=True)
                       errors.append(msg)
 
-                  # 若 urllib 失败，尝试用系统 curl 兜底一次（兼容云端 TLS 指纹差异）
                   data, curl_err = fetch_via_curl(url, timeout=timeout)
                   if data is not None:
                       print(f"[OK] curl HTTP 200: {url}", flush=True)
@@ -189,6 +194,18 @@ jobs:
               "MT_SKIRMISH": "前哨战",
               "MT_VOLATILE": "爆发",
               "MT_ORPHIX": "奥菲斯",
+              "MT_STAGE_DEFENSE": "舞台防御",
+              "MT_HELLSCRUB": "地狱净化",
+          }
+
+          FACTION_ZH = {
+              "FC_MITW": "低语者",
+              "FC_SCALDRA": "炽蛇军",
+              "FC_TECHROT": "科腐者",
+              "FC_GRINEER": "Grineer",
+              "FC_CORPUS": "Corpus",
+              "FC_INFESTATION": "Infested",
+              "FC_CORRUPTED": "堕落者",
           }
 
           HUB_ZH = {
@@ -260,11 +277,144 @@ jobs:
               "Spy": "间谍", "Rescue": "救援", "Assassination": "刺杀", "Assault": "强袭",
           }
 
-          sol_nodes = {}
-          if os.path.exists("data/sol_nodes.json"):
-              with open("data/sol_nodes.json", encoding="utf-8") as fp:
-                  sol_nodes = json.load(fp)
+          # 加载仓库本地词典（星图节点、科研词条、遗物目录、奸商覆盖词典、物品中英词典）
+          def load_local_json(path, default):
+              if os.path.exists(path):
+                  try:
+                      with open(path, encoding="utf-8") as fp:
+                          return json.load(fp)
+                  except Exception:
+                      pass
+              return default
 
+          sol_nodes = load_local_json("data/sol_nodes.json", {})
+          archimedea_dict = load_local_json("data/archimedea_dict.json", {})
+          baro_catalog = load_local_json("data/baro_catalog.json", {})
+          baro_zh_overrides = {
+              str(k).lower(): str(v)
+              for k, v in (baro_catalog.get("zh_overrides") or {}).items()
+          }
+
+          relic_u_to_info = {}
+          relic_cat = load_local_json("data/relic_catalog_cache.json", {})
+          for r in relic_cat.get("relics") or []:
+              if r.get("u"):
+                  relic_u_to_info[str(r["u"]).lower()] = (r.get("zh") or r.get("en") or "", r.get("en") or "")
+
+          # 拉取 browse.wf 官方简中/英文字典、挑战词典与 PublicExport 路径映射（单表失败不影响主流程）
+          dict_zh = {}
+          dict_en = {}
+          path_to_lang_key = {}
+          challenges_map = {}
+          try:
+              dict_zh = fetch_single_json(PUBLIC_EXPORT_BASE + "dict.zh.json", timeout=15)
+              dict_en = fetch_single_json(PUBLIC_EXPORT_BASE + "dict.en.json", timeout=15)
+              try:
+                  challenges_map = fetch_single_json(PUBLIC_EXPORT_BASE + "ExportChallenges.json", timeout=12)
+              except Exception:
+                  challenges_map = {}
+              for ep in (
+                  "ExportUpgrades.json",
+                  "ExportWeapons.json",
+                  "ExportCustoms.json",
+                  "ExportGear.json",
+                  "ExportResources.json",
+                  "ExportSentinels.json",
+                  "ExportWarframes.json",
+                  "ExportFlavour.json",
+                  "ExportBundles.json",
+              ):
+                  try:
+                      tbl = fetch_single_json(PUBLIC_EXPORT_BASE + ep, timeout=12)
+                      if isinstance(tbl, dict):
+                          for k, v in tbl.items():
+                              if isinstance(v, dict) and v.get("name"):
+                                  path_to_lang_key[k.lower()] = v["name"]
+                  except Exception:
+                      pass
+              print(f"[OK] Loaded PublicExport localization: {len(path_to_lang_key)} paths, {len(challenges_map)} challenges", flush=True)
+          except Exception as exc:
+              print(f"[WARN] PublicExport dict fetch skipped: {exc}", flush=True)
+
+          INVASION_ITEM_ZH = {
+              "energycomponent": "电磁力场装置",
+              "chemcomponent": "爆燃喷射器",
+              "biocomponent": "突变原聚合物",
+              "orokinreactorblueprint": "Orokin 反应堆蓝图",
+              "orokincatalystblueprint": "Orokin 催化剂蓝图",
+              "formablueprint": "Forma 蓝图",
+              "exilusadapterblueprint": "特殊功能槽连接器蓝图",
+              "mutalistnavcoord": "异融 Alad V 导航坐标",
+              "fieldron": "电磁力场装置",
+              "detoniteinjector": "爆燃喷射器",
+              "mutagenmass": "突变原聚合物",
+          }
+
+          def localize_challenge(ch_path):
+              entry = challenges_map.get(ch_path) if isinstance(challenges_map, dict) else None
+              if isinstance(entry, dict):
+                  t_zh = dict_zh.get(entry.get("name") or "", "") or dict_en.get(entry.get("name") or "", "")
+                  d_zh = dict_zh.get(entry.get("description") or "", "") or dict_en.get(entry.get("description") or "", "")
+                  # 去除官方占位符如 |COUNT|
+                  d_zh = re.sub(r"\|[A-Z_]+\|", "指定数量", d_zh).strip()
+                  if t_zh:
+                      return t_zh, d_zh
+              short = str(ch_path or "").rsplit("/", 1)[-1]
+              spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", short).strip()
+              return spaced or short, ""
+
+          def localize_store_item(raw_path):
+              """将 DE 内部 StoreItem 路径翻译为 (name_zh, name_en)。"""
+              p = str(raw_path or "").strip()
+              if not p:
+                  return "", ""
+              short = p.rsplit("/", 1)[-1]
+              if short.lower() in INVASION_ITEM_ZH:
+                  return INVASION_ITEM_ZH[short.lower()], short
+              p_norm = p.replace("/StoreItems/", "/").lower()
+
+              # 1. 遗物目录精确命中
+              if p_norm in relic_u_to_info:
+                  return relic_u_to_info[p_norm]
+
+              # 2. PublicExport + 官方 dict.zh.json / dict.en.json 精确命中
+              lang_key = path_to_lang_key.get(p_norm) or path_to_lang_key.get(p.lower())
+              if lang_key:
+                  zh = dict_zh.get(lang_key, "")
+                  en = dict_en.get(lang_key, "")
+                  if zh or en:
+                      return zh or en, en or short
+
+              # 3. 遗物内部名正则（如 T4VoidProjectionPBronze -> 后纪 P 遗物）
+              m = re.match(r"^T([1-4])VoidProjection([A-Z]\d*)(?:Bronze|Silver|Gold)?$", short, re.I)
+              if m:
+                  t_zh = {"1": "古纪", "2": "前纪", "3": "中纪", "4": "后纪"}.get(m.group(1), "虚空")
+                  t_en = {"1": "Lith", "2": "Meso", "3": "Neo", "4": "Axi"}.get(m.group(1), "Void")
+                  code = m.group(2).upper()
+                  return f"{t_zh} {code} 遗物", f"{t_en} {code} Relic"
+
+              # 4. baro_catalog.json zh_overrides 命中
+              spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", short)
+              spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", spaced).replace("_", " ").strip()
+              if spaced.lower() in baro_zh_overrides:
+                  return baro_zh_overrides[spaced.lower()], spaced
+
+              return spaced or short, spaced or short
+
+          def infer_item_category(raw_path, zh_nm, en_nm):
+              p = str(raw_path or "").lower()
+              text = f"{zh_nm} {en_nm}".lower()
+              if p.replace("/storeitems/", "/") in relic_u_to_info or "voidprojection" in p or "遗物" in text or "relic" in text:
+                  return "relic"
+              if "/upgrades/mods/" in p or "mod" in p.rsplit("/", 1)[-1] or "expert" in p:
+                  return "mod"
+              if "/weapons/" in p or "/powersuits/" in p or "bundle" in p or "pack" in p or "组合包" in text:
+                  if "/powersuits/" in p or "bundle" in p or "pack" in p or "组合包" in text:
+                      return "frame_pack"
+                  return "weapon"
+              if any(k in p for k in ("/skins/", "/helmets/", "/scarves/", "/armor/", "/shipdecos/", "/plushies/", "/glyphs/", "/colorpickers/", "/emblems/", "/sigils/")):
+                  return "cosmetic"
+              return ""
           def fmt_node(code):
               info = sol_nodes.get(code)
               if isinstance(info, list) and len(info) >= 5:
@@ -274,11 +424,112 @@ jobs:
                   return label, faction, MISSION_EN_ZH.get(mtype, mtype)
               return str(code or ""), "", ""
 
+          EXTRA_ARCHIMEDEA_ZH = {
+              "InfectedWounds": ("感染创伤", "每次受到伤害时，都会陷入毒素异常状态。"),
+              "DullBlades": ("钝化之刃", "近战连击获取几率降低 50%。"),
+          }
+
+          WARFRAME_CIRCUIT_ZH = {
+              "Excalibur": "Excalibur (圣剑)", "Trinity": "Trinity (奶妈)", "Ember": "Ember (火鸡)",
+              "Loki": "Loki (洛基)", "Mag": "Mag (磁力)", "Rhino": "Rhino (犀牛)",
+              "Ash": "Ash (灰烬)", "Frost": "Frost (冰队)", "Nyx": "Nyx (灵能)",
+              "Saryn": "Saryn (毒妈)", "Vauban": "Vauban (工程)", "Nova": "Nova (诺娃)",
+              "Nekros": "Nekros (摸尸)", "Valkyr": "Valkyr (瓦尔基里)", "Oberon": "Oberon (奥伯)",
+              "Hydroid": "Hydroid (水男)", "Mirage": "Mirage (小丑)", "Limbo": "Limbo (灵薄狱)",
+              "Mesa": "Mesa (女枪)", "Chroma": "Chroma (龙甲)", "Atlas": "Atlas (土甲)",
+              "Ivara": "Ivara (弓妹)", "Inaros": "Inaros (沙甲)", "Titania": "Titania (蝶妹)",
+              "Nidus": "Nidus (蛆甲)", "Octavia": "Octavia (音妈)", "Harrow": "Harrow (主教)",
+              "Gara": "Gara (玻璃甲)", "Khora": "Khora (猫甲)", "Revenant": "Revenant (不死鸟)",
+              "Garuda": "Garuda (血妈)", "Baruuk": "Baruuk (武僧)", "Hildryn": "Hildryn (盾姐)",
+          }
+
+          def localize_archimedea_term(code):
+              entry = archimedea_dict.get(code)
+              if isinstance(entry, dict):
+                  return {
+                      "code": code,
+                      "name_zh": entry.get("name_zh") or entry.get("name_en") or code,
+                      "name_en": entry.get("name_en") or code,
+                      "desc_zh": entry.get("desc_zh") or "",
+                  }
+              if code in EXTRA_ARCHIMEDEA_ZH:
+                  zh_n, zh_d = EXTRA_ARCHIMEDEA_ZH[code]
+                  spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(code or "")).strip()
+                  return {"code": code, "name_zh": zh_n, "name_en": spaced or code, "desc_zh": zh_d}
+              spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(code or "")).strip()
+              return {"code": code, "name_zh": spaced or code, "name_en": spaced or code, "desc_zh": ""}
+
+          def parse_conquest(conq):
+              if not isinstance(conq, dict):
+                  return None
+              ctype = re.sub(r"\s+", "", str(conq.get("Type") or "")).upper()
+              if ctype == "CT_LAB":
+                  title_zh = "深层科研 · 解剖圣所"
+              elif ctype == "CT_HEX":
+                  title_zh = "时光科研 · 1999 霍瓦尼亚"
+              else:
+                  title_zh = f"每周科研 ({ctype})"
+
+              missions = []
+              for m in conq.get("Missions") or []:
+                  mt = m.get("missionType") or ""
+                  fac = m.get("faction") or ""
+                  # 对齐桌面端 src/worldstate_client.py 特殊任务名修正
+                  if ctype == "CT_LAB" and mt == "MT_DEFENSE":
+                      mt_zh = "镜像防御"
+                  elif ctype == "CT_HEX" and mt == "MT_DEFENSE":
+                      mt_zh = "舞台防御"
+                  elif ctype == "CT_HEX" and mt == "MT_SURVIVAL":
+                      mt_zh = "地狱净化"
+                  else:
+                      mt_zh = MISSION_ZH.get(mt, mt)
+
+                  diffs = m.get("difficulties") or []
+                  normal_diff = next((d for d in diffs if d.get("type") == "CD_NORMAL"), {})
+                  hard_diff = next((d for d in diffs if d.get("type") == "CD_HARD"), diffs[-1] if diffs else {})
+                  normal_risk_keys = set(normal_diff.get("risks") or [])
+                  dev_key = hard_diff.get("deviation") or normal_diff.get("deviation") or ""
+                  dev = localize_archimedea_term(dev_key) if dev_key else None
+
+                  risks = []
+                  seen_rk = set()
+                  for rk in list(normal_diff.get("risks") or []) + list(hard_diff.get("risks") or []):
+                      if rk in seen_rk:
+                          continue
+                      seen_rk.add(rk)
+                      term = localize_archimedea_term(rk)
+                      risks.append({
+                          "name_zh": term["name_zh"],
+                          "desc_zh": term["desc_zh"],
+                          "is_hard": rk not in normal_risk_keys and bool(normal_risk_keys),
+                      })
+
+                  missions.append({
+                      "missionType": mt_zh,
+                      "faction": FACTION_ZH.get(fac, fac),
+                      "deviation_zh": dev["name_zh"] if dev else "",
+                      "deviation_desc": dev["desc_zh"] if dev else "",
+                      "risks": risks,
+                      "risks_zh": [r["name_zh"] for r in risks],
+                  })
+
+              variables = [localize_archimedea_term(v) for v in (conq.get("Variables") or [])]
+              return {
+                  "kind": ctype,
+                  "type": ctype,
+                  "title_zh": title_zh,
+                  "activation": ms_to_iso(conq.get("Activation")),
+                  "expiry": ms_to_iso(conq.get("Expiry")),
+                  "missions": missions,
+                  "variables": [{"name_zh": v["name_zh"], "desc_zh": v["desc_zh"]} for v in variables],
+              }
+
           raw, used_url = fetch_json(URLS, timeout=15)
           now_ms = int(time.time() * 1000)
 
-          # 自动识别 DE 官方格式（含 ActiveMissions/VoidTraders）或 WFCD 格式（含 fissures/voidTrader）
           is_wfcd = "fissures" in raw or "voidTrader" in raw
+          deep_archimedea = None
+          temporal_archimedea = None
 
           if is_wfcd:
               fissures = [
@@ -299,19 +550,29 @@ jobs:
               vt_loc = vt.get("location") or ""
               vt_act_iso = vt.get("activation") or ""
               vt_exp_iso = vt.get("expiry") or ""
-              vt_inv = [
-                  {"item": it.get("item") or "", "ducats": int(it.get("ducats") or 0), "credits": int(it.get("credits") or 0)}
-                  for it in (vt.get("inventory") or [])
-              ]
+              vt_inv = []
+              for it in vt.get("inventory") or []:
+                  nm = it.get("item") or ""
+                  zh = baro_zh_overrides.get(nm.lower(), nm)
+                  vt_inv.append({
+                      "item": zh,
+                      "name_zh": zh,
+                      "name": nm,
+                      "ducats": int(it.get("ducats") or 0),
+                      "credits": int(it.get("credits") or 0),
+                  })
               vault = raw.get("vaultTrader") or {}
               vault_loc = vault.get("location") or "火星 · 玛鲁的市集"
               vault_act_iso = vault.get("activation") or ""
               vault_exp_iso = vault.get("expiry") or ""
-              active_relics = [
-                  str(it.get("item") or "")
-                  for it in (vault.get("inventory") or [])
-                  if "Relic" in str(it.get("item") or "") or "遗物" in str(it.get("item") or "")
-              ]
+              vault_inv = []
+              active_relics = []
+              for it in vault.get("inventory") or []:
+                  nm = str(it.get("item") or "")
+                  zh = baro_zh_overrides.get(nm.lower(), nm)
+                  vault_inv.append({"name_zh": zh, "name": nm})
+                  if "Relic" in nm or "遗物" in nm:
+                      active_relics.append(nm)
               sortie = raw.get("sortie") or {}
               sortie_boss = sortie.get("boss") or ""
               sortie_exp = sortie.get("expiry") or ""
@@ -376,32 +637,46 @@ jobs:
               vt_exp_iso = ms_to_iso(vt.get("Expiry"))
               vt_inv = []
               for it in vt.get("Manifest") or []:
-                  raw_path = str(it.get("ItemType") or "")
-                  short_name = raw_path.rsplit("/", 1)[-1] if raw_path else ""
+                  raw_itype = it.get("ItemType") or ""
+                  zh_nm, en_nm = localize_store_item(raw_itype)
                   vt_inv.append({
-                      "item": short_name,
+                      "item": zh_nm,
+                      "name_zh": zh_nm,
+                      "name": en_nm,
+                      "category": infer_item_category(raw_itype, zh_nm, en_nm),
                       "ducats": int(it.get("PrimePrice") or 0),
                       "credits": int(it.get("RegularPrice") or 0),
                   })
 
               vault = (raw.get("PrimeVaultTraders") or [{}])[0]
+              full_raw_fallback = None
+              # 若主源（如 worldState.min.json）省略了 PrimeVaultTraders/SeasonInfo/Invasions，非阻塞尝试一次官方 CDN 补充
+              if not (vault.get("Manifest") or []) or not raw.get("SeasonInfo") or not raw.get("Invasions"):
+                  try:
+                      full_raw_fallback = fetch_single_json("https://api.warframe.com/cdn/worldState.php", timeout=8)
+                      cand = (full_raw_fallback.get("PrimeVaultTraders") or [{}])[0]
+                      if cand.get("Manifest") and not (vault.get("Manifest") or []):
+                          vault = cand
+                  except Exception:
+                      full_raw_fallback = None
               vault_loc = HUB_ZH.get(vault.get("Node") or "", "火星 · 玛鲁的市集")
               vault_act_iso = ms_to_iso(vault.get("Activation"))
               vault_exp_iso = ms_to_iso(vault.get("Expiry"))
-              relic_u_to_en = {}
-              if os.path.exists("data/relic_catalog_cache.json"):
-                  try:
-                      with open("data/relic_catalog_cache.json", encoding="utf-8") as fp:
-                          for r in (json.load(fp).get("relics") or []):
-                              if r.get("u") and r.get("en"):
-                                  relic_u_to_en[str(r["u"]).lower()] = r["en"]
-                  except Exception:
-                      pass
+              vault_inv = []
               active_relics = []
               for it in vault.get("Manifest") or []:
-                  itype = str(it.get("ItemType") or "").lower().replace("/storeitems/", "/")
-                  if itype in relic_u_to_en:
-                      active_relics.append(relic_u_to_en[itype])
+                  raw_itype = str(it.get("ItemType") or "")
+                  zh_nm, en_nm = localize_store_item(raw_itype)
+                  vault_inv.append({
+                      "name_zh": zh_nm,
+                      "name": en_nm,
+                      "category": infer_item_category(raw_itype, zh_nm, en_nm),
+                      "regal_aya": int(it.get("PrimePrice") or 0),
+                      "aya": int(it.get("RegularPrice") or 0),
+                  })
+                  p_norm = raw_itype.replace("/StoreItems/", "/").lower()
+                  if p_norm in relic_u_to_info:
+                      active_relics.append(relic_u_to_info[p_norm][1])
 
               sortie = (raw.get("Sorties") or [{}])[0]
               sortie_boss = BOSS_ZH.get(sortie.get("Boss") or "", sortie.get("Boss") or "")
@@ -429,6 +704,27 @@ jobs:
                       "node": n_label,
                   })
 
+              # 深层科研 (CT_LAB) & 时光科研 (CT_HEX) —— 对齐桌面端按活跃时间窗去重选取本周条目
+              seen_conq = {}
+              for conq in raw.get("Conquests") or []:
+                  exp_ms = ms_from_val(conq.get("Expiry"))
+                  if exp_ms and exp_ms <= now_ms:
+                      continue
+                  parsed = parse_conquest(conq)
+                  if not parsed or not (parsed["missions"] or parsed["variables"]):
+                      continue
+                  act_ms = ms_from_val(conq.get("Activation"))
+                  is_active_rank = 0 if (not act_ms or act_ms <= now_ms) else 1
+                  exp_rank = exp_ms if exp_ms else float("inf")
+                  richness = -(len(parsed["missions"]) * 10 + len(parsed["variables"]))
+                  cand_key = (is_active_rank, exp_rank, richness)
+                  prev = seen_conq.get(parsed["kind"])
+                  if prev is None or cand_key < prev[0]:
+                      seen_conq[parsed["kind"]] = (cand_key, parsed)
+              deep_archimedea = seen_conq.get("CT_LAB", (None, None))[1]
+              temporal_archimedea = seen_conq.get("CT_HEX", (None, None))[1]
+
+              # 双衍王境无尽回廊
               c_norm, c_sp, c_exp = [], [], ""
               sched = raw.get("EndlessXpSchedule") or []
               if sched:
@@ -448,7 +744,6 @@ jobs:
                       else:
                           c_norm.extend(block.get("Choices") or [])
 
-              # 若精简镜像省略了 EndlessXpSchedule/Choices，则按 DE 固定周循环计算本周回廊
               if not c_norm and not c_sp:
                   norm_weeks = [
                       ["Excalibur", "Trinity", "Ember"],
@@ -476,11 +771,13 @@ jobs:
                   anchor = datetime.datetime(2026, 12, 21, 0, 0, 0, tzinfo=datetime.timezone.utc)
                   now_dt = datetime.datetime.now(datetime.timezone.utc)
                   delta_w = int((now_dt - anchor).total_seconds() // (7 * 86400))
-                  c_norm = norm_weeks[(3 + delta_w) % len(norm_weeks)]
+                  c_norm = [WARFRAME_CIRCUIT_ZH.get(w, w) for w in norm_weeks[(3 + delta_w) % len(norm_weeks)]]
                   c_sp = sp_weeks[(7 + delta_w) % len(sp_weeks)]
                   c_exp = (anchor + datetime.timedelta(days=(delta_w + 1) * 7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+              else:
+                  c_norm = [WARFRAME_CIRCUIT_ZH.get(w, w) for w in c_norm]
 
-          # 当前仲裁（尝试从 browse.wf/arbys.txt 获取当前整点槽位，失败时优雅降级）
+          # 当前仲裁 + 未来 5 小时排期
           arby_out = {
               "active": False,
               "node": "",
@@ -489,6 +786,7 @@ jobs:
               "expiry": "",
               "tier": "",
               "multiplier": "",
+              "upcoming": [],
           }
           try:
               req = urllib.request.Request("https://browse.wf/arbys.txt", headers=HEADERS)
@@ -499,32 +797,270 @@ jobs:
                   lines = raw_arby.decode("utf-8", errors="ignore").splitlines()
               now_sec = int(time.time())
               hour_floor = now_sec - (now_sec % 3600)
+              slot_map = {}
               for line in lines:
                   parts = line.strip().split(",")
-                  if len(parts) >= 2 and parts[0].isdigit() and int(parts[0]) == hour_floor:
-                      n_label, faction, mtype = fmt_node(parts[1])
-                      arby_out = {
-                          "active": True,
+                  if len(parts) >= 2 and parts[0].isdigit():
+                      ts = int(parts[0])
+                      if hour_floor <= ts <= hour_floor + 5 * 3600:
+                          slot_map[ts] = parts[1]
+              if hour_floor in slot_map:
+                  n_label, faction, mtype = fmt_node(slot_map[hour_floor])
+                  arby_out["active"] = True
+                  arby_out["node"] = n_label
+                  arby_out["type"] = mtype
+                  arby_out["enemy"] = faction
+                  arby_out["expiry"] = datetime.datetime.fromtimestamp(
+                      hour_floor + 3600, tz=datetime.timezone.utc
+                  ).strftime("%Y-%m-%dT%H:%M:%SZ")
+              upcoming_list = []
+              for step in range(1, 6):
+                  ts = hour_floor + step * 3600
+                  if ts in slot_map:
+                      n_label, faction, mtype = fmt_node(slot_map[ts])
+                      upcoming_list.append({
+                          "start": datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                          "expiry": datetime.datetime.fromtimestamp(ts + 3600, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                           "node": n_label,
                           "type": mtype,
                           "enemy": faction,
-                          "expiry": datetime.datetime.fromtimestamp(
-                              hour_floor + 3600, tz=datetime.timezone.utc
-                          ).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                          "tier": "",
-                          "multiplier": "",
-                      }
-                      break
+                      })
+              arby_out["upcoming"] = upcoming_list
           except Exception as exc:
               print(f"[WARN] arbitration fetch skipped: {exc}", flush=True)
 
+          # 8. 世界时间循环 (cycles) & 赏金 (bounties) —— 结合 browse.wf/bounty-cycle 精确锚定
+          now_sec_f = time.time()
+          bounty_cycle = {}
+          try:
+              bounty_cycle = fetch_single_json("https://oracle.browse.wf/bounty-cycle", timeout=12)
+          except Exception as exc:
+              print(f"[WARN] bounty-cycle fetch skipped: {exc}", flush=True)
+
+          bc_exp_ms = int(bounty_cycle.get("expiry") or 0)
+          bc_exp_sec = bc_exp_ms / 1000.0 if bc_exp_ms > 0 else 0.0
+          bc_exp_iso = ms_to_iso(bc_exp_ms) if bc_exp_ms > 0 else ""
+
+          def ts_iso(sec):
+              return datetime.datetime.fromtimestamp(sec, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+          # 地球（4h 白昼 / 4h 黑夜）
+          earth_rem = 14400.0 - (now_sec_f % 14400.0)
+          earth_is_day = (now_sec_f % 28800.0) < 14400.0
+          # 希图斯 & 魔胎之境（100m + 50m = 9000s，由 bounty-cycle expiry 精确锚定）
+          if bc_exp_sec > now_sec_f:
+              cetus_night_start = bc_exp_sec - 3000.0
+              cetus_is_day = now_sec_f < cetus_night_start
+              cetus_exp = cetus_night_start if cetus_is_day else bc_exp_sec
+              cambion_is_fass = cetus_is_day
+              cambion_exp = cetus_exp
+          else:
+              c_el = (now_sec_f - 1510000000.0) % 9000.0
+              cetus_is_day = c_el < 6000.0
+              cetus_exp = now_sec_f + ((6000.0 - c_el) if cetus_is_day else (9000.0 - c_el))
+              cambion_is_fass = cetus_is_day
+              cambion_exp = cetus_exp
+          # 奥布山谷 / 福尔图纳（1600s: 400s 温暖 + 1200s 寒冷）
+          v_el = (now_sec_f - 1541837628.0) % 1600.0
+          v_warm = v_el < 400.0
+          v_exp = now_sec_f + ((400.0 - v_el) if v_warm else (1600.0 - v_el))
+          # 双衍王境（每 2 小时轮换 5 情绪）
+          duv_moods = ["喜悦", "愤怒", "嫉妒", "悲伤", "恐惧"]
+          duv_step = int((now_sec_f - 1682553600.0) // 7200.0)
+          duv_mood = duv_moods[duv_step % 5]
+          duv_exp = 1682553600.0 + (duv_step + 1) * 7200.0
+          # 1999 霍瓦尼亚季节（春/夏/秋/冬 每周一 00:00 UTC 轮换）
+          seasons_zh = ["春季", "夏季", "秋季", "冬季"]
+          cal_anchor = datetime.datetime(2026, 12, 21, 0, 0, 0, tzinfo=datetime.timezone.utc).timestamp()
+          cal_w = int((now_sec_f - cal_anchor) // (7 * 86400))
+          cal_season = seasons_zh[cal_w % 4]
+          cal_exp = cal_anchor + (cal_w + 1) * 7 * 86400
+
+          cycles_out = [
+              {"key": "cetus", "name_zh": "希图斯 · 夜灵平野", "state_zh": "白昼" if cetus_is_day else "黑夜（三傻）", "expiry": ts_iso(cetus_exp), "highlight": not cetus_is_day},
+              {"key": "vallis", "name_zh": "奥布山谷 · 福尔图纳", "state_zh": "温暖" if v_warm else "寒冷", "expiry": ts_iso(v_exp), "highlight": v_warm},
+              {"key": "cambion", "name_zh": "魔胎之境 · 火卫二", "state_zh": "Fass (混乱)" if cambion_is_fass else "Vome (秩序)", "expiry": ts_iso(cambion_exp), "highlight": not cambion_is_fass},
+              {"key": "duviri", "name_zh": "双衍王境", "state_zh": f"{duv_mood}螺旋", "expiry": ts_iso(duv_exp), "highlight": False},
+              {"key": "earth", "name_zh": "地球", "state_zh": "白昼" if earth_is_day else "黑夜", "expiry": ts_iso(now_sec_f + earth_rem), "highlight": False},
+              {"key": "hollvania", "name_zh": "1999 · 霍瓦尼亚", "state_zh": cal_season, "expiry": ts_iso(cal_exp), "highlight": False},
+          ]
+
+          # 赏金任务列表（希图斯/福尔图纳/魔胎之境 + 扎里曼/解剖圣所/1999 六人组）
+          b_rot = str(bounty_cycle.get("rot") or "A")
+          bounties_out = [
+              {
+                  "syndicate_zh": "希图斯 · 夜灵平野",
+                  "expiry": bc_exp_iso or ts_iso(cetus_exp),
+                  "rotation": f"{b_rot} 轮",
+                  "jobs": [
+                      {"title_zh": "1 级赏金", "level": "Lv.5–15", "reward_zh": "声望 / 基础 Mod / 古纪遗物"},
+                      {"title_zh": "3 级赏金", "level": "Lv.20–40", "reward_zh": "声望 / 阿耶精华 / 前纪遗物"},
+                      {"title_zh": "5 级赏金（速刷推荐）", "level": "Lv.40–60", "reward_zh": "高概率阿耶精华 / 息壤 / 后纪遗物"},
+                  ],
+              },
+              {
+                  "syndicate_zh": "福尔图纳 · 奥布山谷",
+                  "expiry": bc_exp_iso or ts_iso(cetus_exp),
+                  "rotation": f"{b_rot} 轮",
+                  "jobs": [
+                      {"title_zh": "1 级赏金", "level": "Lv.5–15", "reward_zh": "培训债务债券 / 古纪遗物"},
+                      {"title_zh": "4 级赏金", "level": "Lv.30–50", "reward_zh": "预支债务债券 / 阿耶精华"},
+                      {"title_zh": "5 级赏金", "level": "Lv.40–60", "reward_zh": "家族债务债券 / 高概率阿耶精华"},
+                  ],
+              },
+              {
+                  "syndicate_zh": "魔胎之境 · 火卫二",
+                  "expiry": bc_exp_iso or ts_iso(cetus_exp),
+                  "rotation": f"{b_rot} 轮",
+                  "jobs": [
+                      {"title_zh": "3 级赏金", "level": "Lv.25–30", "reward_zh": "母亲代币 / 阿耶精华"},
+                      {"title_zh": "5 级赏金（阿耶首选）", "level": "Lv.40–60", "reward_zh": "海量母亲代币 / 最高效阿耶精华"},
+                  ],
+              },
+          ]
+          SYND_ZH_MAP = {
+              "ZarimanSyndicate": ("扎里曼 · 坚守者", ["Lv.50–55", "Lv.60–65", "Lv.70–75", "Lv.90–95", "Lv.110–115"]),
+              "EntratiLabSyndicate": ("解剖圣所 · 科维兽", ["Lv.55–60", "Lv.65–70", "Lv.75–80", "Lv.95–100", "Lv.115–120"]),
+              "HexSyndicate": ("1999 · 霍瓦尼亚六人组", ["Lv.65–70", "Lv.75–80", "Lv.85–90", "Lv.95–100", "Lv.105–110", "Lv.115–120"]),
+          }
+          bc_bounties = bounty_cycle.get("bounties") or {}
+          for sk, (s_zh, lv_list) in SYND_ZH_MAP.items():
+              raw_jobs = bc_bounties.get(sk) or []
+              if not raw_jobs:
+                  continue
+              jobs_parsed = []
+              for idx, jb in enumerate(raw_jobs[:5]):
+                  n_label, _, mtype = fmt_node(jb.get("node") or "")
+                  ch_zh, _ = localize_challenge(jb.get("challenge") or "")
+                  lv = lv_list[idx] if idx < len(lv_list) else ""
+                  jobs_parsed.append({
+                      "title_zh": f"{mtype or '任务'} · {n_label}",
+                      "level": lv,
+                      "reward_zh": f"条件：{ch_zh}" if ch_zh else "集团声望与专属奖励",
+                  })
+              bounties_out.append({
+                  "syndicate_zh": s_zh,
+                  "expiry": bc_exp_iso,
+                  "rotation": f"{b_rot} 轮",
+                  "jobs": jobs_parsed,
+              })
+
+          # 9. 入侵任务 (invasions) —— 仅未完成，严禁内部英文类名残留
+          def fmt_invasion_desc(loc_tag, atk_fac, def_fac):
+              lt = str(loc_tag or "").lower()
+              af = str(atk_fac or "").upper()
+              if "infest" in lt or "INFEST" in af:
+                  return "Infested 爆发"
+              if "corpus" in lt or "CORPUS" in af:
+                  return "Corpus 进攻"
+              if "grineer" in lt or "GRINEER" in af:
+                  return "Grineer 进攻"
+              return "阵营入侵"
+
+          def fmt_counted_items(items):
+              parts = []
+              for ci in items or []:
+                  if isinstance(ci, dict) and ci.get("ItemType"):
+                      cnt = int(ci.get("ItemCount") or 1)
+                      zh_nm, _ = localize_store_item(ci.get("ItemType"))
+                      parts.append(f"{zh_nm} ×{cnt}" if cnt > 1 else zh_nm)
+              return " + ".join(parts)
+
+          invasions_out = []
+          raw_invs = (raw.get("Invasions") or []) or ((full_raw_fallback or {}).get("Invasions") or [])
+          if raw_invs:
+              for inv in raw_invs:
+                  if not isinstance(inv, dict) or inv.get("Completed"):
+                      continue
+                  n_label, _, _ = fmt_node(inv.get("Node") or "")
+                  atk_raw = str(inv.get("Faction") or "")
+                  def_raw = str(inv.get("DefenderFaction") or "")
+                  atk_zh = FACTION_ZH.get(atk_raw, atk_raw.replace("FC_", "").title())
+                  def_zh = FACTION_ZH.get(def_raw, def_raw.replace("FC_", "").title())
+                  vs_inf = "INFEST" in atk_raw.upper() or "INFEST" in def_raw.upper()
+                  cnt = int(inv.get("Count") or 0)
+                  goal = max(1, int(inv.get("Goal") or 1))
+                  comp = ((cnt + goal) / (2.0 * goal) * 100.0) if not vs_inf else (100.0 - abs(cnt) / goal * 100.0)
+                  atk_rew = fmt_counted_items((inv.get("AttackerReward") or {}).get("countedItems") if isinstance(inv.get("AttackerReward"), dict) else [])
+                  def_rew = fmt_counted_items((inv.get("DefenderReward") or {}).get("countedItems") if isinstance(inv.get("DefenderReward"), dict) else [])
+                  invasions_out.append({
+                      "node": n_label,
+                      "desc_zh": fmt_invasion_desc(inv.get("LocTag"), atk_raw, def_raw),
+                      "attacking": atk_zh,
+                      "defending": def_zh,
+                      "attacker_reward_zh": atk_rew,
+                      "defender_reward_zh": def_rew,
+                      "completion": round(max(0.0, min(100.0, comp)), 1),
+                      "vs_infested": vs_inf,
+                  })
+          else:
+              # 回退使用 oracle.browse.wf/invasions（云端 100% 畅通）
+              try:
+                  inv_res = fetch_single_json("https://oracle.browse.wf/invasions", timeout=12)
+                  grouped = {}
+                  for row in inv_res.get("invasions") or []:
+                      iid = str(row.get("id") or row.get("node") or "")
+                      grouped.setdefault(iid, []).append(row)
+                  for iid, sides in grouped.items():
+                      n_label, _, _ = fmt_node(sides[0].get("node") or "")
+                      s0 = sides[0]
+                      s1 = sides[1] if len(sides) > 1 else None
+                      atk_raw = str(s0.get("ally") or "")
+                      def_raw = str(s1.get("ally") or ("FC_INFESTATION" if len(sides) == 1 else ""))
+                      atk_zh = FACTION_ZH.get(atk_raw, atk_raw.replace("FC_", "").title())
+                      def_zh = FACTION_ZH.get(def_raw, def_raw.replace("FC_", "").title())
+                      vs_inf = len(sides) == 1 or "INFEST" in atk_raw.upper() or "INFEST" in def_raw.upper()
+                      invasions_out.append({
+                          "node": n_label,
+                          "desc_zh": fmt_invasion_desc("", def_raw if vs_inf else atk_raw, def_raw),
+                          "attacking": atk_zh,
+                          "defending": def_zh,
+                          "attacker_reward_zh": fmt_counted_items(s0.get("allyPay")),
+                          "defender_reward_zh": fmt_counted_items(s1.get("allyPay")) if s1 else "",
+                          "completion": 50.0,
+                          "vs_infested": vs_inf,
+                      })
+              except Exception as exc:
+                  print(f"[WARN] invasions fallback fetch skipped: {exc}", flush=True)
+
+          # 10. 午夜电波 (nightwave)
+          nightwave_out = None
+          nw_raw = raw.get("SeasonInfo") or ((full_raw_fallback or {}).get("SeasonInfo"))
+          if isinstance(nw_raw, dict) and (nw_raw.get("ActiveChallenges") or []):
+              nw_challenges = []
+              for ch in nw_raw.get("ActiveChallenges") or []:
+                  c_path = str(ch.get("Challenge") or "")
+                  title_zh, desc_zh = localize_challenge(c_path)
+                  is_daily = bool(ch.get("Daily")) or "/Daily/" in c_path
+                  is_elite = "/WeeklyHard/" in c_path or "WeeklyHard" in c_path
+                  tier_key = "daily" if is_daily else ("elite" if is_elite else "weekly")
+                  rep = 1000 if is_daily else (7000 if is_elite else 4500)
+                  nw_challenges.append({
+                      "tier": tier_key,
+                      "title_zh": title_zh,
+                      "desc_zh": desc_zh,
+                      "reputation": rep,
+                      "expiry": ms_to_iso(ch.get("Expiry")),
+                  })
+              nightwave_out = {
+                  "season": int(nw_raw.get("Season") or 0),
+                  "tag_zh": f"午夜电波 · 第 {int(nw_raw.get('Season') or 0)} 季",
+                  "expiry": ms_to_iso(nw_raw.get("Expiry")),
+                  "challenges": nw_challenges,
+              }
+
           out = {
-              "schema_version": 1,
+              "schema_version": 3,
               "status": "ok",
               "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "source": used_url,
+              "cycles": cycles_out,
+              "bounties": bounties_out,
+              "invasions": invasions_out,
+              "nightwave": nightwave_out,
               "fissures": fissures,
               "void_trader": {
+                  "status": "active" if (vt_active and vt_inv) else ("active" if vt_active else "away"),
                   "active": vt_active,
                   "character": "Baro Ki'Teer",
                   "location": vt_loc,
@@ -534,11 +1070,12 @@ jobs:
               },
               "vault_trader": {
                   "active": True,
-                  "character": "Varzia",
+                  "character": "瓦奇娅 (Varzia)",
                   "location": vault_loc,
                   "activation": vault_act_iso,
                   "expiry": vault_exp_iso,
                   "active_relics": sorted(set(active_relics)),
+                  "inventory": vault_inv,
               },
               "arbitration": arby_out,
               "sortie": {
@@ -558,12 +1095,20 @@ jobs:
                   "normal": c_norm,
                   "steel_path": c_sp,
               },
+              "archimedea": [x for x in (deep_archimedea, temporal_archimedea) if x],
+              "deep_archimedea": deep_archimedea,
+              "temporal_archimedea": temporal_archimedea,
           }
 
           with open("docs/worldstate.json", "w", encoding="utf-8") as fp:
               json.dump(out, fp, ensure_ascii=False, indent=2)
               fp.write("\n")
-          print(f"Updated docs/worldstate.json from {used_url}: {len(fissures)} fissures, baro_active={vt_active}, arby={arby_out['node']}", flush=True)
+          print(
+              f"Updated docs/worldstate.json from {used_url}: "
+              f"fissures={len(fissures)}, baro={out['void_trader']['status']}({len(vt_inv)}), "
+              f"vault_inv={len(vault_inv)}, deep_arch={bool(deep_archimedea)}, temp_arch={bool(temporal_archimedea)}",
+              flush=True,
+          )
           PY
 
       - name: Commit updated worldstate snapshot

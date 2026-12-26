@@ -671,28 +671,6 @@ class SingleRivenCardWidget(QFrame):
 
         header.addLayout(title_col, stretch=1)
 
-        btn_list_copy = QPushButton("📤 上架复制" if lang in ("zh_CN", "zh_TW") else "📤 List Copy")
-        btn_list_copy.setObjectName("CardListingCopyBtn")
-        btn_list_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_list_copy.setFont(_make_px_font(font_fam, max(9, tag_px), QFont.Weight.DemiBold))
-        btn_list_copy.setStyleSheet(
-            f"""
-            QPushButton#CardListingCopyBtn {{
-                color: {self._theme['accent']};
-                background-color: {hex_to_rgba(self._theme['bg'], 190)};
-                border: 1px solid {hex_to_rgba(self._theme['accent'], 175)};
-                border-radius: 5px;
-                padding: 2px 6px;
-            }}
-            QPushButton#CardListingCopyBtn:hover {{
-                background-color: {hex_to_rgba(self._theme['accent'], 65)};
-                color: {self._theme['text']};
-            }}
-            """
-        )
-        btn_list_copy.clicked.connect(lambda _=False, c=card: self.listing_copy_requested.emit(c))
-        header.addWidget(btn_list_copy, alignment=Qt.AlignmentFlag.AlignTop)
-
         layout.addLayout(header)
 
         # Matched Incarnon / special archetype banner

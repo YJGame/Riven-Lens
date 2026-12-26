@@ -653,12 +653,20 @@ class _ManualAccordionCard(QFrame):
         return self._expanded
 
     def set_expanded(self, expanded: bool, *, notify: bool = False) -> None:
-        self._expanded = bool(expanded)
+        from src.ui_animations import animate_widget_reveal, stop_widget_reveal
+
+        target = bool(expanded)
+        changed = self._expanded != target
+        self._expanded = target
         arrow = "▾" if self._expanded else "▸"
         self._btn_header.setText(f"{arrow}  {self._title}")
+        if not self._expanded:
+            stop_widget_reveal(self._body_wrap)
         self._body_wrap.setVisible(self._expanded)
         if self._expanded:
             self._body_view.sync_height()
+            if notify and changed:
+                animate_widget_reveal(self._body_wrap)
         if notify and callable(self._on_toggled):
             self._on_toggled(self._index, self._expanded)
 

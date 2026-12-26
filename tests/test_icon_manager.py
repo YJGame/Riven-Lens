@@ -638,6 +638,61 @@ class TestIconManagerPhase15(unittest.TestCase):
         icon_cache_dir = Path(__file__).resolve().parent.parent / "data" / "icon_cache"
         self.assertFalse(icon_cache_dir.exists(), "Zero-disk-cache invariant violated: data/icon_cache/ created")
 
+    def test_light_and_paper_brutal_theme_dark_tint_for_codex_and_relic_icons(self) -> None:
+        from src.icon_manager import resolve_theme_icon_tint
+        from src.settings_manager import resolve_theme_colors
+
+        paper = resolve_theme_colors("paper_brutal")
+        white = {"bg": "#FFFFFF", "text": "#1E293B", "accent": "#7C3AED", "border": "#7C3AED"}
+        dark = resolve_theme_colors("neon_amethyst")
+
+        # Monochrome codex icons tint to dark charcoal on paper_brutal & white, untouched on dark
+        self.assertEqual(resolve_theme_icon_tint("warframe", paper), ("#181818", "paper_brutal"))
+        self.assertEqual(resolve_theme_icon_tint("mod", white), ("#374151", "light"))
+        self.assertEqual(resolve_theme_icon_tint("warframe", dark), ("", "dark"))
+
+        # Relic era icons tint to distinct high-contrast dark semantic colors on light themes
+        self.assertEqual(resolve_theme_icon_tint("relic_lith", paper), ("#92400E", "paper_brutal"))
+        self.assertEqual(resolve_theme_icon_tint("relic_meso", white), ("#0369A1", "light"))
+        self.assertEqual(resolve_theme_icon_tint("relic_neo", paper), ("#3730A3", "paper_brutal"))
+        self.assertEqual(resolve_theme_icon_tint("relic_axi", paper), ("#A16207", "paper_brutal"))
+        self.assertEqual(resolve_theme_icon_tint("relic_lith", dark), ("", "dark"))
+
+        # Colorful currency icons (ducats/aya/forma) keep original palette on light themes
+        self.assertEqual(resolve_theme_icon_tint("ducats", paper)[0], "")
+
+        # Verify pixel luminance on paper_brutal is actually dark (< 0.30) vs bright (> 0.70) on dark theme
+        mgr = IconManager.instance()
+        pm_paper = mgr.get_tinted_pixmap("warframe", size=18, theme_colors=paper)
+        pm_dark = mgr.get_tinted_pixmap("warframe", size=18, theme_colors=dark)
+        self.assertFalse(pm_paper.isNull())
+        self.assertFalse(pm_dark.isNull())
+
+        def _avg_lum(pm) -> float:
+            img = pm.toImage().convertToFormat(QImage.Format.Format_ARGB32)
+            vals = []
+            for y in range(img.height()):
+                for x in range(img.width()):
+                    c = img.pixelColor(x, y)
+                    if c.alpha() > 40:
+                        vals.append((0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()) / 255.0)
+            return sum(vals) / len(vals) if vals else 1.0
+
+        self.assertLess(_avg_lum(pm_paper), 0.25)
+        self.assertGreater(_avg_lum(pm_dark), 0.70)
+
+        # ClickableTextIcon dynamically updates both slot border & pixmap tint on set_theme_colors()
+        ic = mgr.create_clickable_icon("mod", "Blind Rage", size=20, theme_colors=dark)
+        try:
+            self.assertGreater(_avg_lum(ic.pixmap()), 0.70)
+            ic.set_theme_colors(paper)
+            self.assertLess(_avg_lum(ic.pixmap()), 0.25)
+            self.assertIn("rgba(24, 24, 24, 0.18)", ic.styleSheet())
+        finally:
+            ic.hide()
+            ic.setParent(None)
+            ic.deleteLater()
+
 
 if __name__ == "__main__":
     unittest.main()

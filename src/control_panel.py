@@ -19,7 +19,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PyQt6.QtCore import QEvent, QPoint, QRect, QSize, QStringListModel, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import (
+    QEasingCurve,
+    QEvent,
+    QParallelAnimationGroup,
+    QPoint,
+    QPropertyAnimation,
+    QRect,
+    QSize,
+    QStringListModel,
+    Qt,
+    QTimer,
+    pyqtSignal,
+)
 from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QKeySequence, QMoveEvent, QPixmap, QResizeEvent, QShortcut, QShowEvent, QWheelEvent
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -29,6 +41,7 @@ from PyQt6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QFrame,
+    QGraphicsOpacityEffect,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -94,6 +107,7 @@ from src.settings_manager import (
     UserSettings,
     build_themed_menu_qss,
     clamp_overlay_font_size,
+    is_paper_brutal_theme,
     normalize_ee_log_delay_ms,
     normalize_hex_color,
     normalize_tab_order,
@@ -172,11 +186,117 @@ class _NoWheelSpinBox(QSpinBox):
         event.ignore()
 
 
+def _stop_popup_dropdown_animation(owner: QWidget, popup: Optional[QWidget] = None) -> None:
+    """Safely stop an in-flight dropdown popup animation and restore full opacity."""
+    anim = getattr(owner, "_popup_anim", None)
+    end_pos = getattr(owner, "_popup_anim_end_pos", None)
+    target = popup or getattr(owner, "_popup_anim_target", None)
+    owner._popup_anim = None  # type: ignore[attr-defined]
+    owner._popup_anim_target = None  # type: ignore[attr-defined]
+    owner._popup_anim_end_pos = None  # type: ignore[attr-defined]
+    if anim is not None:
+        try:
+            anim.stop()
+        except RuntimeError:
+            pass
+        try:
+            anim.deleteLater()
+        except RuntimeError:
+            pass
+    if target is not None:
+        try:
+            target.setWindowOpacity(1.0)
+            if isinstance(end_pos, QPoint):
+                target.move(end_pos)
+        except RuntimeError:
+            pass
+
+
+def _animate_popup_dropdown(
+    popup: Optional[QWidget],
+    owner: QWidget,
+    *,
+    duration_ms: int = 190,
+    start_opacity: float = 0.15,
+    slide_px: int = 10,
+) -> Optional[QParallelAnimationGroup]:
+    """Animate a top-level dropdown popup with OutCubic fade (0.15->1.0) + vertical drop-in (-10px->0)."""
+    _stop_popup_dropdown_animation(owner, popup)
+    if popup is None:
+        return None
+    try:
+        end_pos = QPoint(popup.pos())
+        start_pos = QPoint(end_pos.x(), end_pos.y() - int(slide_px))
+        popup.setWindowOpacity(float(start_opacity))
+        popup.move(start_pos)
+    except RuntimeError:
+        return None
+
+    group = QParallelAnimationGroup(owner)
+
+    anim_op = QPropertyAnimation(popup, b"windowOpacity", group)
+    anim_op.setDuration(int(duration_ms))
+    anim_op.setStartValue(float(start_opacity))
+    anim_op.setEndValue(1.0)
+    anim_op.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+    anim_pos = QPropertyAnimation(popup, b"pos", group)
+    anim_pos.setDuration(int(duration_ms))
+    anim_pos.setStartValue(start_pos)
+    anim_pos.setEndValue(end_pos)
+    anim_pos.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+    group.addAnimation(anim_op)
+    group.addAnimation(anim_pos)
+
+    owner._popup_anim = group  # type: ignore[attr-defined]
+    owner._popup_anim_target = popup  # type: ignore[attr-defined]
+    owner._popup_anim_end_pos = end_pos  # type: ignore[attr-defined]
+
+    def _on_finished() -> None:
+        if getattr(owner, "_popup_anim", None) is group:
+            owner._popup_anim = None  # type: ignore[attr-defined]
+            owner._popup_anim_target = None  # type: ignore[attr-defined]
+            owner._popup_anim_end_pos = None  # type: ignore[attr-defined]
+        try:
+            popup.setWindowOpacity(1.0)
+            popup.move(end_pos)
+        except RuntimeError:
+            pass
+        try:
+            group.deleteLater()
+        except RuntimeError:
+            pass
+
+    group.finished.connect(_on_finished)
+    group.start()
+    return group
+
+
 class _NoWheelComboBox(QComboBox):
-    """QComboBox that ignores mouse-wheel events inside scrollable settings panels."""
+    """QComboBox that ignores mouse-wheel events and animates its dropdown popup smoothly."""
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._popup_anim: Optional[QParallelAnimationGroup] = None
+        self._popup_anim_target: Optional[QWidget] = None
+        self._popup_anim_end_pos: Optional[QPoint] = None
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
         event.ignore()
+
+    def showPopup(self) -> None:  # noqa: N802
+        super().showPopup()
+        view = self.view()
+        popup = view.window() if view is not None else None
+        if popup is not None and popup is not self.window():
+            _animate_popup_dropdown(popup, self, duration_ms=190, start_opacity=0.15, slide_px=10)
+
+    def hidePopup(self) -> None:  # noqa: N802
+        view = self.view()
+        popup = view.window() if view is not None else None
+        _stop_popup_dropdown_animation(self, popup if popup is not self.window() else None)
+        super().hidePopup()
 
 
 class _FlowLayout(QLayout):
@@ -537,6 +657,11 @@ class RivenControlPanel(QWidget):
         self._color_btns: dict[str, QPushButton] = {}
         self._geometry_tracking_ready = False
         self._last_saved_geometry: Optional[tuple[int, int, int, int]] = None
+        self._tab_fade_anim: Optional[QParallelAnimationGroup] = None
+        self._tab_fade_target: Optional[QWidget] = None
+        self._last_main_tab_idx: int = 0
+        self._suppress_tab_fade: bool = False
+        self._dropdown_anims: dict[int, tuple[QParallelAnimationGroup, QWidget, QPoint]] = {}
 
         self._geo_save_timer = QTimer(self)
         self._geo_save_timer.setSingleShot(True)
@@ -560,7 +685,13 @@ class RivenControlPanel(QWidget):
         self._init_done = True
         saved_tab = str(getattr(settings, "last_main_tab_key", "") or "").strip()
         if saved_tab and saved_tab in self._main_tab_widgets:
-            self.select_main_tab(saved_tab)
+            self._suppress_tab_fade = True
+            try:
+                self.select_main_tab(saved_tab)
+            finally:
+                self._suppress_tab_fade = False
+        if hasattr(self, "_main_tabs"):
+            self._last_main_tab_idx = self._main_tabs.currentIndex()
         _cp_t4 = _time.perf_counter()
         print(
             f"[StartupTiming] control_panel.__init__       | "
@@ -618,37 +749,75 @@ class RivenControlPanel(QWidget):
         # 3-tier luminance ladder (canvas -> elevated card -> hover/active) adaptive to dark & light themes
         _bg_col = QColor(bg)
         _is_light = (0.299 * _bg_col.red() + 0.587 * _bg_col.green() + 0.114 * _bg_col.blue()) / 255.0 >= 0.55
+        _is_brutal = is_paper_brutal_theme(colors, getattr(self, "_theme_preset", None))
         _elev_target = "#000000" if _is_light else "#FFFFFF"
-        surface = self._blend_hex(bg, _elev_target, 0.045 if _is_light else 0.08)
-        surface_hover = self._blend_hex(bg, _elev_target, 0.085 if _is_light else 0.125)
-        surface_hdr = self._blend_hex(bg, _elev_target, 0.06 if _is_light else 0.10)
-        surface_inner = self._blend_hex(bg, _elev_target, 0.035 if _is_light else 0.055)
-        input_bg = self._blend_hex(bg, "#FFFFFF" if _is_light else "#000000", 0.35 if _is_light else 0.22)
-        focus_bg = self._blend_hex(bg, accent, 0.08)
-        card_border = "rgba(0, 0, 0, 0.14)" if _is_light else "rgba(255, 255, 255, 0.14)"
-        control_border = "rgba(0, 0, 0, 0.18)" if _is_light else "rgba(255, 255, 255, 0.18)"
-        card_border_subtle = "rgba(0, 0, 0, 0.10)" if _is_light else "rgba(255, 255, 255, 0.10)"
-        sep_line = "rgba(0, 0, 0, 0.08)" if _is_light else "rgba(255, 255, 255, 0.08)"
-        hover_border = self._rgba_str(accent, 0.65)
-        border_soft = self._blend_hex(bg, border, 0.36)
+        surface = "#FFFFFF" if _is_brutal else self._blend_hex(bg, _elev_target, 0.045 if _is_light else 0.08)
+        surface_hover = "#FBF8F3" if _is_brutal else self._blend_hex(bg, _elev_target, 0.085 if _is_light else 0.125)
+        surface_hdr = "#FFFFFF" if _is_brutal else self._blend_hex(bg, _elev_target, 0.06 if _is_light else 0.10)
+        surface_inner = "#F7F3EC" if _is_brutal else self._blend_hex(bg, _elev_target, 0.035 if _is_light else 0.055)
+        input_bg = "#FFFFFF" if _is_brutal else self._blend_hex(bg, "#FFFFFF" if _is_light else "#000000", 0.35 if _is_light else 0.22)
+        focus_bg = "#FFFFFF" if _is_brutal else self._blend_hex(bg, accent, 0.08)
+        card_border = "#181818" if _is_brutal else ("rgba(0, 0, 0, 0.14)" if _is_light else "rgba(255, 255, 255, 0.14)")
+        control_border = "#181818" if _is_brutal else ("rgba(0, 0, 0, 0.18)" if _is_light else "rgba(255, 255, 255, 0.18)")
+        card_border_subtle = "rgba(24, 24, 24, 0.28)" if _is_brutal else ("rgba(0, 0, 0, 0.10)" if _is_light else "rgba(255, 255, 255, 0.10)")
+        sep_line = "rgba(24, 24, 24, 0.20)" if _is_brutal else ("rgba(0, 0, 0, 0.08)" if _is_light else "rgba(255, 255, 255, 0.08)")
+        hover_border = accent if _is_brutal else self._rgba_str(accent, 0.65)
+        border_soft = "#181818" if _is_brutal else self._blend_hex(bg, border, 0.36)
         border_dim = card_border
         # 3-tier text contrast hierarchy derived dynamically from theme colors
-        text_tier2 = self._blend_hex(text, bg, 0.16)
-        text_tier3 = self._rgba_str(text, 0.58)
+        text_tier2 = "#181818" if _is_brutal else self._blend_hex(text, bg, 0.16)
+        text_tier3 = "rgba(24, 24, 24, 0.58)" if _is_brutal else self._rgba_str(text, 0.58)
         muted_text = text_tier3
-        title_text = self._blend_hex(text, accent, 0.22)
+        title_text = "#181818" if _is_brutal else self._blend_hex(text, accent, 0.22)
 
-        btn_bg = self._blend_hex(bg, border, 0.62)
-        btn_hover = self._blend_hex(bg, border, 0.78)
-        btn_pressed = self._blend_hex(bg, border, 0.46)
-        btn_fg = self._contrast_text_hex(btn_bg)
+        btn_bg = accent if _is_brutal else self._blend_hex(bg, border, 0.62)
+        btn_hover = "#B91C1C" if _is_brutal else self._blend_hex(bg, border, 0.78)
+        btn_pressed = "#991B1B" if _is_brutal else self._blend_hex(bg, border, 0.46)
+        btn_fg = "#FFFFFF" if _is_brutal else self._contrast_text_hex(btn_bg)
 
-        sec_bg = surface_hover
-        sec_hover = self._blend_hex(bg, _elev_target, 0.10 if _is_light else 0.13)
-        sec_pressed = surface
-        accent_btn_bg = self._blend_hex(bg, accent, 0.20)
-        accent_btn_hover = self._blend_hex(bg, accent, 0.32)
-        accent_btn_pressed = self._blend_hex(bg, accent, 0.14)
+        sec_bg = "#FFFFFF" if _is_brutal else surface_hover
+        sec_hover = "#F7F3EC" if _is_brutal else self._blend_hex(bg, _elev_target, 0.10 if _is_light else 0.13)
+        sec_pressed = "#EDE6DA" if _is_brutal else surface
+        accent_btn_bg = "#FFFFFF" if _is_brutal else self._blend_hex(bg, accent, 0.20)
+        accent_btn_hover = "#FEE2E2" if _is_brutal else self._blend_hex(bg, accent, 0.32)
+        accent_btn_pressed = "#FECACA" if _is_brutal else self._blend_hex(bg, accent, 0.14)
+        # Neo-Brutalist border tokens (pure Qt QSS hard shadow, zero box-shadow)
+        brutal_card_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if _is_brutal
+            else f"border: 1px solid {card_border}; border-radius: 8px;"
+        )
+        brutal_btn_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if _is_brutal
+            else f"border: 1px solid {border}; border-radius: 6px;"
+        )
+        brutal_sec_btn_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if _is_brutal
+            else f"border: 1px solid {control_border}; border-radius: 6px;"
+        )
+        brutal_input_css = (
+            "border: 2px solid #181818; border-radius: 2px;"
+            if _is_brutal
+            else f"border: 1px solid {control_border}; border-radius: 6px;"
+        )
+        input_fg = text if _is_brutal else accent
+        tab_rad = "2px" if _is_brutal else "6px"
+        tab_pane_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if _is_brutal
+            else f"border: 1px solid {card_border}; border-radius: 8px;"
+        )
+        tab_unsel_border = "2px solid #181818" if _is_brutal else f"1px solid {card_border}"
+        tab_sel_bg = accent if _is_brutal else surface_hdr
+        tab_sel_fg = "#FFFFFF" if _is_brutal else accent
+        tab_sel_border = "2px solid #181818" if _is_brutal else f"1px solid {hover_border}"
+        tab_sel_bottom = "none" if _is_brutal else f"2px solid {accent}"
         from src.dummy_proof import compute_contrast_ratio
 
         drag_checked_bg = accent
@@ -673,6 +842,9 @@ class RivenControlPanel(QWidget):
                 font-family: "Microsoft YaHei UI", "Segoe UI";
                 font-size: {f13}px;
             }}
+            QLabel {{
+                background-color: transparent;
+            }}
             QToolTip {{
                 background-color: {surface_hdr};
                 color: {text};
@@ -693,8 +865,7 @@ class RivenControlPanel(QWidget):
             }}
             QGroupBox {{
                 background-color: {surface};
-                border: 1px solid {card_border};
-                border-radius: 8px;
+                {brutal_card_css}
                 margin-top: 12px;
                 padding: 10px 12px;
                 font-size: {f13}px;
@@ -703,19 +874,18 @@ class RivenControlPanel(QWidget):
             }}
             QFrame#CollapseBodyCard {{
                 background-color: {surface};
-                border: 1px solid {card_border};
-                border-radius: 8px;
+                {brutal_card_css}
             }}
             QFrame#SubCollapseBodyCard {{
                 background-color: {surface_inner};
                 border: 1px solid {control_border};
-                border-radius: 8px;
+                border-radius: {"2px" if _is_brutal else "8px"};
             }}
             QPushButton#SubCollapseSectionBtn {{
                 background-color: {surface_inner};
                 color: {title_text};
-                border: 1px solid {control_border};
-                border-radius: 6px;
+                border: {"2px solid #181818" if _is_brutal else f"1px solid {control_border}"};
+                border-radius: {"2px" if _is_brutal else "6px"};
                 padding: 7px 12px;
                 font-size: {f12}px;
                 font-weight: 600;
@@ -739,8 +909,7 @@ class RivenControlPanel(QWidget):
             QPushButton#CollapseSectionBtn {{
                 background-color: {surface};
                 color: {title_text};
-                border: 1px solid {card_border};
-                border-radius: 8px;
+                {brutal_card_css}
                 padding: 9px 12px;
                 font-size: {f12}px;
                 font-weight: 600;
@@ -819,15 +988,14 @@ class RivenControlPanel(QWidget):
             }}
             QLineEdit, QSpinBox {{
                 background-color: {input_bg};
-                color: {accent};
-                border: 1px solid {control_border};
-                border-radius: 6px;
+                color: {input_fg};
+                {brutal_input_css}
                 padding: 5px 10px;
                 font-size: {f13}px;
                 font-weight: 600;
             }}
             QLineEdit:focus, QSpinBox:focus {{
-                border: 1px solid {hover_border};
+                border: {"2px solid " + accent if _is_brutal else "1px solid " + hover_border};
                 background-color: {focus_bg};
             }}
             QLineEdit:disabled, QSpinBox:disabled {{
@@ -838,8 +1006,7 @@ class RivenControlPanel(QWidget):
             QComboBox {{
                 background-color: {input_bg};
                 color: {text};
-                border: 1px solid {control_border};
-                border-radius: 6px;
+                {brutal_input_css}
                 padding: 5px 10px;
                 min-width: 150px;
                 font-size: {f13}px;
@@ -870,8 +1037,7 @@ class RivenControlPanel(QWidget):
             QPushButton {{
                 background-color: {btn_bg};
                 color: {btn_fg};
-                border: 1px solid {border};
-                border-radius: 6px;
+                {brutal_btn_css}
                 padding: 6px 14px;
                 font-size: {f13}px;
                 font-weight: bold;
@@ -879,7 +1045,7 @@ class RivenControlPanel(QWidget):
             }}
             QPushButton:hover {{
                 background-color: {btn_hover};
-                border-color: {accent};
+                border-color: {"#181818" if _is_brutal else accent};
             }}
             QPushButton:pressed {{
                 background-color: {btn_pressed};
@@ -892,8 +1058,7 @@ class RivenControlPanel(QWidget):
             QPushButton#SecondaryBtn {{
                 background-color: {sec_bg};
                 color: {text};
-                border: 1px solid {control_border};
-                border-radius: 6px;
+                {brutal_sec_btn_css}
                 outline: none;
             }}
             QPushButton#SecondaryBtn:hover {{
@@ -1035,24 +1200,26 @@ class RivenControlPanel(QWidget):
                 border-radius: 4px;
             }}
             QTabWidget#MainTabs::pane {{
-                border: 1px solid {card_border};
-                border-radius: 8px;
+                {tab_pane_css}
                 background-color: {bg};
                 top: -1px;
                 padding: 6px;
             }}
             QTabWidget#MainTabs > QTabBar::tab {{
                 background-color: {surface};
-                color: {text_tier3};
-                border: 1px solid {card_border};
+                color: {text if _is_brutal else text_tier3};
+                border: {tab_unsel_border};
                 border-bottom: none;
-                border-top-left-radius: 6px;
-                border-top-right-radius: 6px;
+                border-top-left-radius: {tab_rad};
+                border-top-right-radius: {tab_rad};
                 padding: 6px 8px;
                 margin-right: 1px;
                 font-size: {f12}px;
                 font-weight: 600;
                 outline: none;
+            }}
+            QTabWidget#MainTabs[shortTabs="true"] > QTabBar::tab {{
+                padding: 6px 7px;
             }}
             QTabWidget#MainTabs[compactTabs="true"] > QTabBar::tab {{
                 padding: 5px 7px;
@@ -1060,17 +1227,17 @@ class RivenControlPanel(QWidget):
             }}
             QTabWidget#MainTabs > QTabBar::tab:hover {{
                 background-color: {surface_hover};
-                color: {text};
-                border-color: {hover_border};
+                color: {accent if _is_brutal else text};
+                border-color: {"#181818" if _is_brutal else hover_border};
             }}
             QTabWidget#MainTabs > QTabBar::tab:pressed {{
                 background-color: {sec_pressed};
             }}
             QTabWidget#MainTabs > QTabBar::tab:selected {{
-                background-color: {surface_hdr};
-                color: {accent};
-                border: 1px solid {hover_border};
-                border-bottom: 2px solid {accent};
+                background-color: {tab_sel_bg};
+                color: {tab_sel_fg};
+                border: {tab_sel_border};
+                border-bottom: {tab_sel_bottom};
             }}
             """
             + build_themed_menu_qss(colors, f12)
@@ -1085,7 +1252,7 @@ class RivenControlPanel(QWidget):
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
-                f"QFrame#PanelHeaderBar {{ background-color: {surface_hdr}; border: 1px solid {card_border}; border-radius: 8px; }}"
+                f"QFrame#PanelHeaderBar {{ background-color: {surface_hdr}; {brutal_card_css} }}"
             )
         if hasattr(self, "_header_title"):
             title_px = self._fpx(16)
@@ -1203,7 +1370,7 @@ class RivenControlPanel(QWidget):
         self._btn_quick_toggle.clicked.connect(self.toggle_monitor_requested.emit)
         self._btn_quick_toggle.hide()
 
-        self._cmb_mode = QComboBox()
+        self._cmb_mode = _NoWheelComboBox()
         self._cmb_mode.setObjectName("HeaderModeCombo")
         self._cmb_mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self._cmb_mode.setMinimumContentsLength(6)
@@ -2812,24 +2979,134 @@ class RivenControlPanel(QWidget):
             self._latest_release_url = release_url
         self._refresh_latest_update_ui()
 
+    _DROPDOWN_ANIM_DURATION_MS: int = 190
+    _DROPDOWN_START_OPACITY: float = 0.15
+    _DROPDOWN_SLIDE_OFFSET_PX: int = 10
+
+    def _stop_dropdown_animation(self, target: Optional[QWidget] = None) -> None:
+        """Stop in-flight collapsible dropdown animation(s), reset pos, and strip opacity effect."""
+        anims = getattr(self, "_dropdown_anims", None)
+        if not anims:
+            return
+        keys = [id(target)] if target is not None else list(anims.keys())
+        for key in keys:
+            entry = anims.pop(key, None)
+            if entry is None:
+                continue
+            group, widget, end_pos = entry
+            try:
+                group.stop()
+            except RuntimeError:
+                pass
+            try:
+                group.deleteLater()
+            except RuntimeError:
+                pass
+            try:
+                widget.move(end_pos)
+            except RuntimeError:
+                pass
+            try:
+                if widget.graphicsEffect() is not None:
+                    widget.setGraphicsEffect(None)
+            except RuntimeError:
+                pass
+
+    def _animate_dropdown_reveal(self, target: Optional[QWidget]) -> None:
+        """Play a 190ms OutCubic parallel fade (0.15->1.0) + vertical drop-in (-10px->0) on a collapsible dropdown."""
+        if target is None:
+            return
+        self._stop_dropdown_animation(target)
+        if not getattr(self, "_init_done", False):
+            return
+
+        parent = target.parentWidget()
+        if parent is not None and parent.layout() is not None:
+            parent.layout().activate()
+
+        end_pos = QPoint(target.pos())
+        start_pos = QPoint(end_pos.x(), end_pos.y() - self._DROPDOWN_SLIDE_OFFSET_PX)
+
+        effect = QGraphicsOpacityEffect(target)
+        effect.setOpacity(self._DROPDOWN_START_OPACITY)
+        target.setGraphicsEffect(effect)
+        target.move(start_pos)
+
+        group = QParallelAnimationGroup(self)
+
+        anim_op = QPropertyAnimation(effect, b"opacity", group)
+        anim_op.setDuration(self._DROPDOWN_ANIM_DURATION_MS)
+        anim_op.setStartValue(self._DROPDOWN_START_OPACITY)
+        anim_op.setEndValue(1.0)
+        anim_op.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        anim_pos = QPropertyAnimation(target, b"pos", group)
+        anim_pos.setDuration(self._DROPDOWN_ANIM_DURATION_MS)
+        anim_pos.setStartValue(start_pos)
+        anim_pos.setEndValue(end_pos)
+        anim_pos.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        group.addAnimation(anim_op)
+        group.addAnimation(anim_pos)
+
+        key = id(target)
+        self._dropdown_anims[key] = (group, target, end_pos)
+
+        def _on_finished() -> None:
+            cur = self._dropdown_anims.get(key)
+            if cur is not None and cur[0] is group:
+                self._dropdown_anims.pop(key, None)
+            try:
+                target.move(end_pos)
+            except RuntimeError:
+                pass
+            try:
+                if target.graphicsEffect() is effect:
+                    target.setGraphicsEffect(None)
+            except RuntimeError:
+                pass
+            try:
+                group.deleteLater()
+            except RuntimeError:
+                pass
+
+        group.finished.connect(_on_finished)
+        group.start()
+
     def _toggle_hotkeys_section(self) -> None:
         self._hotkeys_expanded = not self._hotkeys_expanded
+        if not self._hotkeys_expanded:
+            self._stop_dropdown_animation(self._hotkeys_body)
         self._hotkeys_body.setVisible(self._hotkeys_expanded)
+        if self._hotkeys_expanded:
+            self._animate_dropdown_reveal(self._hotkeys_body)
         self._refresh_collapsible_headers()
 
     def _toggle_advanced_section(self) -> None:
         self._advanced_expanded = not self._advanced_expanded
+        if not self._advanced_expanded:
+            self._stop_dropdown_animation(self._advanced_body)
         self._advanced_body.setVisible(self._advanced_expanded)
+        if self._advanced_expanded:
+            self._animate_dropdown_reveal(self._advanced_body)
         self._refresh_collapsible_headers()
 
     def _toggle_audio_section(self) -> None:
         self._audio_expanded = not self._audio_expanded
+        if not self._audio_expanded:
+            self._stop_dropdown_animation(self._audio_body)
         self._audio_body.setVisible(self._audio_expanded)
+        if self._audio_expanded:
+            self._animate_dropdown_reveal(self._audio_body)
         self._refresh_collapsible_headers()
 
     def _toggle_webhook_section(self) -> None:
         self._webhook_expanded = not self._webhook_expanded
+        if not self._webhook_expanded:
+            self._stop_dropdown_animation(self._webhook_panel)
         self._webhook_panel.setVisible(self._webhook_expanded)
+        if self._webhook_expanded:
+            self._animate_dropdown_reveal(self._webhook_panel)
         self._refresh_collapsible_headers()
 
     def _on_webhook_settings_updated(self, vals: dict) -> None:
@@ -3034,12 +3311,36 @@ class RivenControlPanel(QWidget):
         if not hasattr(self, "_main_tabs") or not hasattr(self, "_main_tab_widgets"):
             return
         lang = self._ui_lang
-        compact = bool(getattr(self, "_compact_main_tabs", False))
+        tab_mode = str(getattr(self, "_main_tab_mode", "") or "")
+        if tab_mode not in ("full", "short", "icon"):
+            tab_mode = "icon" if bool(getattr(self, "_compact_main_tabs", False)) else "full"
+        compact = tab_mode == "icon"
+        short_mode = tab_mode == "short"
         drag_tip = (
             "按住鼠标左键拖动可调整标签位置"
             if lang in ("zh_CN", "zh_TW")
             else "Hold and drag to reorder tabs"
         )
+        short_labels_zh = {
+            "settings": "设置",
+            "worldstate": "世界",
+            "arbitration": "仲裁",
+            "my_orders": "挂单",
+            "market_price": "查价",
+            "resource_wiki": "图鉴",
+            "wishlist": "愿望",
+            "relic": "遗物",
+        }
+        short_labels_en = {
+            "settings": "Set",
+            "worldstate": "World",
+            "arbitration": "Arbi",
+            "my_orders": "Orders",
+            "market_price": "Market",
+            "resource_wiki": "Codex",
+            "wishlist": "Wish",
+            "relic": "Relic",
+        }
         icon_fallbacks = {
             "settings": "⚙",
             "worldstate": "⏳",
@@ -3071,14 +3372,17 @@ class RivenControlPanel(QWidget):
         bg_lum = (0.299 * bg_col.red() + 0.587 * bg_col.green() + 0.114 * bg_col.blue()) if bg_col.isValid() else 20.0
         tab_text_col = str(theme_colors.get("text") or "#E6EDF3")
         tab_accent_col = str(theme_colors.get("accent") or tab_text_col)
-        # All 8 top-level tabs share one unified tint pipeline: monochrome unselected -> theme accent when selected
-        unselected_col = "#FFFFFF" if bg_lum < 140.0 else tab_text_col
+        # All 8 top-level tabs share one unified tint pipeline: monochrome unselected -> theme accent (or crisp white on red for paper_brutal) when selected
+        is_brutal = is_paper_brutal_theme(theme_colors, theme_preset)
+        unselected_col = "#181818" if is_brutal else ("#FFFFFF" if bg_lum < 140.0 else tab_text_col)
+        active_col = "#FFFFFF" if is_brutal else tab_accent_col
         cur_idx = self._main_tabs.currentIndex()
         # Unified crisp icon size across all 8 top-level monochrome tabs
         icon_px = max(16, min(22, self._fpx(17) if hasattr(self, "_fpx") else 17))
         self._main_tabs.setIconSize(QSize(icon_px, icon_px))
-        if self._main_tabs.property("compactTabs") != compact:
+        if self._main_tabs.property("compactTabs") != compact or self._main_tabs.property("shortTabs") != short_mode:
             self._main_tabs.setProperty("compactTabs", compact)
+            self._main_tabs.setProperty("shortTabs", short_mode)
             self._main_tabs.style().unpolish(self._main_tabs)
             self._main_tabs.style().polish(self._main_tabs)
 
@@ -3089,9 +3393,9 @@ class RivenControlPanel(QWidget):
             full_title = I18N.t(self._main_tab_i18n_keys[tab_key], lang)
             icon_key = static_tab_icons.get(tab_key)
             has_qicon = False
-            if icon_key and icon_mgr is not None and icon_mgr.get_static_icon_path(icon_key) is not None:
+            if not short_mode and icon_key and icon_mgr is not None and icon_mgr.get_static_icon_path(icon_key) is not None:
                 is_active = idx == cur_idx
-                tint_col = tab_accent_col if is_active else unselected_col
+                tint_col = active_col if is_active else unselected_col
                 qicon = icon_mgr.get_tinted_qicon(
                     icon_key,
                     size=icon_px,
@@ -3106,13 +3410,17 @@ class RivenControlPanel(QWidget):
                 self._main_tabs.setTabIcon(idx, QIcon())
 
             parts = full_title.strip().split(" ", 1)
-            stripped_title = parts[1].strip() if (has_qicon and len(parts) == 2 and len(parts[0]) <= 3) else full_title
+            stripped_title = parts[1].strip() if (len(parts) == 2 and len(parts[0]) <= 3) else full_title
             if compact:
                 if has_qicon:
                     self._main_tabs.setTabText(idx, "")
                 else:
                     icon_only = parts[0] if (parts and len(parts[0]) <= 3) else icon_fallbacks.get(tab_key, full_title[:2])
                     self._main_tabs.setTabText(idx, icon_only)
+                self._main_tabs.setTabToolTip(idx, f"{stripped_title} · {drag_tip}")
+            elif short_mode:
+                smap = short_labels_zh if lang in ("zh_CN", "zh_TW") else short_labels_en
+                self._main_tabs.setTabText(idx, smap.get(tab_key, stripped_title[:2]))
                 self._main_tabs.setTabToolTip(idx, f"{stripped_title} · {drag_tip}")
             else:
                 self._main_tabs.setTabText(idx, stripped_title)
@@ -3122,9 +3430,15 @@ class RivenControlPanel(QWidget):
         super().resizeEvent(event)
         w = self.width()
         if w > 0:
-            want_compact = w < 800
-            if want_compact != bool(getattr(self, "_compact_main_tabs", False)):
-                self._compact_main_tabs = want_compact
+            if w < 440:
+                want_mode = "icon"
+            elif w < 760:
+                want_mode = "short"
+            else:
+                want_mode = "full"
+            if want_mode != getattr(self, "_main_tab_mode", ""):
+                self._main_tab_mode = want_mode
+                self._compact_main_tabs = want_mode == "icon"
                 self._refresh_main_tab_titles()
         if self._geometry_tracking_ready and self.isVisible():
             self._geo_save_timer.start()
@@ -3617,13 +3931,109 @@ class RivenControlPanel(QWidget):
 
         return False
 
+    _TAB_FADE_DURATION_MS: int = 200
+    _TAB_FADE_START_OPACITY: float = 0.15
+    _TAB_SLIDE_OFFSET_PX: int = 14
+
+    def _stop_tab_fade_animation(self) -> None:
+        """Safely stop any in-flight tab transition, reset pos to (0, 0), and strip opacity effect."""
+        anim = getattr(self, "_tab_fade_anim", None)
+        target = getattr(self, "_tab_fade_target", None)
+        self._tab_fade_anim = None
+        self._tab_fade_target = None
+        if anim is not None:
+            try:
+                anim.stop()
+            except RuntimeError:
+                pass
+            try:
+                anim.deleteLater()
+            except RuntimeError:
+                pass
+        if target is not None:
+            try:
+                target.move(0, 0)
+            except RuntimeError:
+                pass
+            try:
+                if target.graphicsEffect() is not None:
+                    target.setGraphicsEffect(None)
+            except RuntimeError:
+                pass
+
+    def _animate_tab_fade_in(self, target: Optional[QWidget], *, direction: int = 0) -> None:
+        """Play a 200ms OutCubic parallel fade (0.15->1.0) + directional micro-slide (±14px->0) and clean up on finish."""
+        self._stop_tab_fade_animation()
+        if (
+            target is None
+            or not getattr(self, "_init_done", False)
+            or getattr(self, "_suppress_tab_fade", False)
+            or getattr(self, "_reordering_main_tabs", False)
+        ):
+            return
+
+        effect = QGraphicsOpacityEffect(target)
+        effect.setOpacity(self._TAB_FADE_START_OPACITY)
+        target.setGraphicsEffect(effect)
+
+        offset_x = self._TAB_SLIDE_OFFSET_PX if direction > 0 else (-self._TAB_SLIDE_OFFSET_PX if direction < 0 else 0)
+        start_pos = QPoint(offset_x, 0)
+        end_pos = QPoint(0, 0)
+        target.move(start_pos)
+
+        group = QParallelAnimationGroup(self)
+
+        anim_opacity = QPropertyAnimation(effect, b"opacity", group)
+        anim_opacity.setDuration(self._TAB_FADE_DURATION_MS)
+        anim_opacity.setStartValue(self._TAB_FADE_START_OPACITY)
+        anim_opacity.setEndValue(1.0)
+        anim_opacity.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        anim_pos = QPropertyAnimation(target, b"pos", group)
+        anim_pos.setDuration(self._TAB_FADE_DURATION_MS)
+        anim_pos.setStartValue(start_pos)
+        anim_pos.setEndValue(end_pos)
+        anim_pos.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        group.addAnimation(anim_opacity)
+        group.addAnimation(anim_pos)
+
+        self._tab_fade_anim = group
+        self._tab_fade_target = target
+
+        def _on_finished() -> None:
+            if self._tab_fade_anim is group:
+                self._tab_fade_anim = None
+            if self._tab_fade_target is target:
+                self._tab_fade_target = None
+            try:
+                target.move(0, 0)
+            except RuntimeError:
+                pass
+            try:
+                if target.graphicsEffect() is effect:
+                    target.setGraphicsEffect(None)
+            except RuntimeError:
+                pass
+            try:
+                group.deleteLater()
+            except RuntimeError:
+                pass
+
+        group.finished.connect(_on_finished)
+        group.start()
+
     def _on_main_tab_changed(self, index: int) -> None:
+        new_idx = int(index)
+        prev_idx = int(getattr(self, "_last_main_tab_idx", 0))
+        self._last_main_tab_idx = new_idx
+        slide_dir = 1 if new_idx > prev_idx else (-1 if new_idx < prev_idx else 0)
         try:
             from src.icon_manager import IconManager
             IconManager.instance().hide_preview()
         except Exception:
             pass
-        cur_w = self._main_tabs.widget(int(index)) if hasattr(self, "_main_tabs") else None
+        cur_w = self._main_tabs.widget(new_idx) if hasattr(self, "_main_tabs") else None
         cur_key = self._tab_key_for_widget(cur_w)
         if cur_key and cur_key != "settings" and not self.is_tab_loaded(cur_key):
             cur_w = self._ensure_tab_loaded(cur_key)
@@ -3643,6 +4053,7 @@ class RivenControlPanel(QWidget):
                 update_ui_habit_fields(last_main_tab_key=cur_key)
             except Exception:
                 pass
+        self._animate_tab_fade_in(cur_w, direction=slide_dir)
 
     def _on_worldstate_prefs_changed(self, mirror_url: str, fissure_filters: dict) -> None:
         self._settings.worldstate_mirror_url = str(mirror_url or "").strip()
@@ -3697,12 +4108,16 @@ class RivenControlPanel(QWidget):
 
     def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
         super().hideEvent(event)
+        self._stop_tab_fade_animation()
+        self._stop_dropdown_animation()
         for tab_w in self._iter_loaded_tabs():
             if hasattr(tab_w, "deactivate_tab"):
                 tab_w.deactivate_tab()
 
     def shutdown(self) -> None:
         """Stop all background timers and detach/wait child workers cleanly before app exit."""
+        self._stop_tab_fade_animation()
+        self._stop_dropdown_animation()
         if hasattr(self, "_bg_alert_warmup_timer") and self._bg_alert_warmup_timer.isActive():
             self._bg_alert_warmup_timer.stop()
         if self._geo_save_timer.isActive():
@@ -4012,6 +4427,15 @@ class RivenControlPanel(QWidget):
             if y + menu_sz.height() > avail.bottom() - 4:
                 btn_top = self._btn_weapon_dropdown.mapToGlobal(QPoint(0, 0))
                 y = max(avail.top() + 4, btn_top.y() - menu_sz.height() - 2)
+        menu.aboutToShow.connect(
+            lambda m=menu: QTimer.singleShot(
+                0,
+                lambda: _animate_popup_dropdown(m, m, duration_ms=190, start_opacity=0.15, slide_px=10)
+                if m.isVisible()
+                else None,
+            )
+        )
+        menu.aboutToHide.connect(lambda m=menu: _stop_popup_dropdown_animation(m, m))
         menu.exec(QPoint(x, y))
         self._active_weapon_lookup_menu = None
         if self._weapon_completer.completionCount() == 0 and prefix:

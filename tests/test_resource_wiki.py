@@ -474,6 +474,99 @@ class TestResourceWikiTabWidget(unittest.TestCase):
             codex.shutdown()
             codex.deleteLater()
 
+    def test_mod_source_badge_never_shows_mod_type_and_detail_shows_polarity_and_type(self) -> None:
+        from PyQt6.QtWidgets import QLabel
+        from src.mod_drop_data import ModDropSource, ModRecord
+        from src.mod_wiki_view import (
+            ModAccordionCard,
+            format_mod_type_label,
+            primary_mod_source_badge,
+        )
+        from src.ocr_worker import QThreadRetainer
+        from src.settings_manager import resolve_theme_colors
+        from src.wishlist_store import WishlistStore
+
+        # 1. Special source (Amalgam) must show 特殊获取 / Special, never Secondary Mod
+        rec_amalgam = ModRecord(
+            name_en="Amalgam Barrel Diffusion",
+            name_zh="并合 弹头扩散",
+            slug="amalgam_barrel_diffusion",
+            mod_type="Secondary Mod",
+            sources=[
+                ModDropSource(
+                    group="special",
+                    location_en="Orb Vallis · Thermia Fractures Event Milestone",
+                    location_zh="金星奥布山谷 · 热美亚裂缝活动（25/50/75/100 积分奖励）",
+                    chance=100.0,
+                )
+            ],
+        )
+        b_zh, _ = primary_mod_source_badge(rec_amalgam, "zh_CN")
+        b_en, _ = primary_mod_source_badge(rec_amalgam, "en_US")
+        self.assertEqual(b_zh, "特殊获取")
+        self.assertEqual(b_en, "Special")
+        self.assertNotIn("Mod", b_zh)
+
+        # 2. Boss drop (Eidolon Hydrolyst) must show Boss 掉落 / Boss Drop
+        rec_boss = ModRecord(
+            name_en="Maim",
+            name_zh="致残枪弹",
+            slug="maim",
+            mod_type="Secondary Mod",
+            sources=[
+                ModDropSource(group="special", location_en="Eidolon Hydrolyst", location_zh="夜灵水力使")
+            ],
+        )
+        self.assertEqual(primary_mod_source_badge(rec_boss, "zh_CN")[0], "Boss 掉落")
+        self.assertEqual(primary_mod_source_badge(rec_boss, "en_US")[0], "Boss Drop")
+
+        # 3. Unknown source (empty sources) must show 未知来源 / Unknown Source, never mod_type
+        rec_empty = ModRecord(
+            name_en="Unknown Test Mod",
+            name_zh="未知测试 Mod",
+            slug="unknown_test_mod",
+            mod_type="Shotgun Mod",
+            sources=[],
+        )
+        self.assertEqual(primary_mod_source_badge(rec_empty, "zh_CN")[0], "未知来源")
+        self.assertEqual(primary_mod_source_badge(rec_empty, "en_US")[0], "Unknown Source")
+
+        # 4. Equipment type mapping
+        self.assertEqual(format_mod_type_label("Secondary Mod", "zh_CN"), "次要武器")
+        self.assertEqual(format_mod_type_label("Primary Mod", "zh_CN"), "主要武器")
+        self.assertEqual(format_mod_type_label("Shotgun Mod", "zh_CN"), "霰弹枪")
+        self.assertEqual(format_mod_type_label("Melee Mod", "zh_CN"), "近战武器")
+        self.assertEqual(format_mod_type_label("Warframe Mod", "zh_CN"), "战甲")
+        self.assertEqual(format_mod_type_label("Companion Mod", "zh_CN"), "同伴")
+
+        # 5. Expanded ModAccordionCard displays polarity icon + localized equipment type under white & paper themes
+        store = WishlistStore()
+        retainer = QThreadRetainer()
+        for theme_colors in (
+            {"bg": "#FFFFFF", "text": "#1E293B", "accent": "#7C3AED", "border": "#7C3AED", "good": "#16A34A", "bad": "#DC2626"},
+            resolve_theme_colors("复古纸刊"),
+        ):
+            card = ModAccordionCard(
+                rec_amalgam,
+                store=store,
+                retainer=retainer,
+                lang="zh_CN",
+                theme_colors=theme_colors,
+            )
+            try:
+                self.assertEqual(card._lbl_badge.text(), "特殊获取")
+                card.set_expanded(True)
+                type_lbl = card.findChild(QLabel, "ModTypeLabel")
+                self.assertIsNotNone(type_lbl)
+                self.assertEqual(type_lbl.text(), "次要武器")
+                pol_lbl = card.findChild(QLabel, "ModPolarityIconLabel")
+                self.assertIsNotNone(pol_lbl)
+                self.assertFalse(pol_lbl.pixmap().isNull())
+            finally:
+                card.hide()
+                card.setParent(None)
+                card.deleteLater()
+
 
 if __name__ == "__main__":
     unittest.main()

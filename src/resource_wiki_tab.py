@@ -44,6 +44,7 @@ from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
     clamp_overlay_font_size,
+    is_paper_brutal_theme,
     resolve_theme_colors,
     scale_ui_font_px,
 )
@@ -557,11 +558,13 @@ class ResourceAccordionCard(QFrame):
         entry: ResourceEntry,
         *,
         lang: str = "zh_CN",
+        theme_colors: Optional[Dict[str, str]] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self.entry = entry
         self._lang = lang
+        self._theme_colors: Dict[str, str] = dict(theme_colors or {})
         self._expanded = False
         self._details_built = False
         self._method_label_refs: List[Tuple[ResourceMethod, QLabel, Optional[QLabel], Optional[QLabel]]] = []
@@ -672,6 +675,8 @@ class ResourceAccordionCard(QFrame):
         menu.deleteLater()
 
     def set_expanded(self, expanded: bool) -> None:
+        from src.ui_animations import animate_widget_reveal, stop_widget_reveal
+
         target = bool(expanded)
         if target and not self._details_built:
             self._build_details()
@@ -679,7 +684,11 @@ class ResourceAccordionCard(QFrame):
             return
         self._expanded = target
         self._lbl_arrow.setText("▼" if self._expanded else "▶")
+        if not self._expanded:
+            stop_widget_reveal(self._detail_box)
         self._detail_box.setVisible(self._expanded)
+        if self._expanded:
+            animate_widget_reveal(self._detail_box)
         self.expanded_changed.emit(self.entry.id, self._expanded)
 
     def _on_wiki_clicked(self) -> None:
@@ -738,11 +747,18 @@ class ResourceAccordionCard(QFrame):
             self._lbl_name_en.setVisible(True)
             self._lbl_category.setText(CATEGORY_EN_MAP.get(self.entry.category, self.entry.category))
         cat_hex = CATEGORY_ACCENT_HEX.get(self.entry.category, "#8FA4C8")
-        self._lbl_category.setStyleSheet(
-            f"background: {_rgba_str(cat_hex, 0.16)}; color: {cat_hex}; "
-            f"border: 1px solid {_rgba_str(cat_hex, 0.42)}; border-radius: 9px; "
-            f"padding: 1px 7px; font-weight: 600;"
-        )
+        if is_paper_brutal_theme(self._theme_colors):
+            self._lbl_category.setStyleSheet(
+                f"background: {_rgba_str(cat_hex, 0.18)}; color: #181818; "
+                "border: 1px solid #181818; border-radius: 2px; "
+                "padding: 1px 7px; font-weight: 700;"
+            )
+        else:
+            self._lbl_category.setStyleSheet(
+                f"background: {_rgba_str(cat_hex, 0.16)}; color: {cat_hex}; "
+                f"border: 1px solid {_rgba_str(cat_hex, 0.42)}; border-radius: 9px; "
+                f"padding: 1px 7px; font-weight: 600;"
+            )
         self._refresh_detail_texts()
 
     def _method_text(self, m: ResourceMethod) -> Tuple[str, str, str]:
@@ -957,7 +973,7 @@ class ResourceWikiTabWidget(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # 0. Subview Switcher Bar (responsive 2-row 3x2 grid + right hot-update button)
+        # 0. Subview Switcher Bar (locked-height 3x2 grid + right hot-update button, stretch=0)
         sub_grid = QGridLayout()
         sub_grid.setContentsMargins(0, 0, 0, 0)
         sub_grid.setHorizontalSpacing(6)
@@ -969,6 +985,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_resources.setChecked(True)
         self._btn_sub_resources.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_resources.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_resources.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._btn_sub_resources.clicked.connect(lambda: self._select_subview("resources"))
         sub_grid.addWidget(self._btn_sub_resources, 0, 0)
 
@@ -978,6 +995,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_mods.setChecked(False)
         self._btn_sub_mods.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_mods.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_mods.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._btn_sub_mods.clicked.connect(lambda: self._select_subview("mods"))
         sub_grid.addWidget(self._btn_sub_mods, 0, 1)
 
@@ -987,6 +1005,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_warframes.setChecked(False)
         self._btn_sub_warframes.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_warframes.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_warframes.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._btn_sub_warframes.clicked.connect(lambda: self._select_subview("warframes"))
         sub_grid.addWidget(self._btn_sub_warframes, 0, 2)
 
@@ -996,6 +1015,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_weapons.setChecked(False)
         self._btn_sub_weapons.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_weapons.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_weapons.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._btn_sub_weapons.clicked.connect(lambda: self._select_subview("weapons"))
         sub_grid.addWidget(self._btn_sub_weapons, 1, 0)
 
@@ -1005,6 +1025,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_companions.setChecked(False)
         self._btn_sub_companions.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_companions.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_companions.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._btn_sub_companions.clicked.connect(lambda: self._select_subview("companions"))
         sub_grid.addWidget(self._btn_sub_companions, 1, 1)
 
@@ -1014,6 +1035,7 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_sub_arcanes.setChecked(False)
         self._btn_sub_arcanes.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_sub_arcanes.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_sub_arcanes.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._btn_sub_arcanes.clicked.connect(lambda: self._select_subview("arcanes"))
         sub_grid.addWidget(self._btn_sub_arcanes, 1, 2)
 
@@ -1021,13 +1043,14 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_hot_update.setObjectName("ResourceClearBtn")
         self._btn_hot_update.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_hot_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_hot_update.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn_hot_update.clicked.connect(self._on_hot_update_clicked)
         sub_grid.addWidget(self._btn_hot_update, 0, 3, 2, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         sub_grid.setColumnStretch(0, 1)
         sub_grid.setColumnStretch(1, 1)
         sub_grid.setColumnStretch(2, 1)
 
-        root.addLayout(sub_grid)
+        root.addLayout(sub_grid, stretch=0)
 
         # Stacked subviews
         self._sub_stack = QStackedWidget(self)
@@ -1467,47 +1490,92 @@ class ResourceWikiTabWidget(QWidget):
         )
 
     def _sync_subnav_compact_mode(self) -> None:
-        """Auto-switch Codex subnav pills + Update button to crisp monochrome icons when width compresses text."""
+        """Adapt 3x2 Codex subnav pills + Update button across wide / narrow / ultra-narrow widths without clipping."""
         if not hasattr(self, "_btn_sub_resources") or not hasattr(self, "_btn_hot_update"):
             return
         full_texts: Dict[str, str] = getattr(self, "_subnav_full_texts", {}) or {}
+        short_texts: Dict[str, str] = getattr(self, "_subnav_short_texts", {}) or {}
         upd_text = str(getattr(self, "_hot_update_full_text", "") or _t(self._lang, "🔄 更新数据", "🔄 Update Data"))
         upd_state = str(getattr(self, "_hot_update_state", "idle") or "idle")
 
-        # Measure total horizontal width required to display all 7 full-text buttons without clipping
         fm = QFontMetrics(self._btn_sub_resources.font())
-        needed_w = 24  # layout margins + buffer
+        min_btn_h = max(28, fm.height() + 12)
         specs = self._subnav_button_specs()
-        for key, _btn, _ik in specs:
-            txt = full_texts.get(key, "")
-            needed_w += fm.horizontalAdvance(txt) + 30 + 6
+        for _k, btn, _ik in specs:
+            btn.setMinimumHeight(min_btn_h)
+        self._btn_hot_update.setMinimumHeight(min_btn_h)
+
+        # Measure real 3-column grid width (max of top/bottom row per column) + right update button
+        col_pairs = (("resources", "weapons"), ("mods", "companions"), ("warframes", "arcanes"))
         fm_u = QFontMetrics(self._btn_hot_update.font())
-        needed_w += fm_u.horizontalAdvance(upd_text) + 28 + 10
+        upd_full_w = fm_u.horizontalAdvance(upd_text) + 28 + 8
+        upd_icon_w = 34 + 8
+
+        full_3col_w = 24 + sum(
+            max(fm.horizontalAdvance(full_texts.get(a, "")), fm.horizontalAdvance(full_texts.get(b, ""))) + 24 + 6
+            for a, b in col_pairs
+        )
+        short_3col_w = 24 + sum(
+            max(fm.horizontalAdvance(short_texts.get(a, "")), fm.horizontalAdvance(short_texts.get(b, ""))) + 16 + 6
+            for a, b in col_pairs
+        )
 
         avail_w = self.width()
-        compact = bool(self.isVisible() and avail_w > 0 and avail_w < needed_w)
-        self._subnav_compact = compact
+        use_upd_icon = bool(self.isVisible() and avail_w > 0 and avail_w < (full_3col_w + upd_full_w))
+        upd_need = upd_icon_w if use_upd_icon else upd_full_w
+
+        if self.isVisible() and avail_w > 0 and avail_w < (short_3col_w + upd_icon_w):
+            nav_mode = "icon"
+            use_upd_icon = True
+        elif self.isVisible() and avail_w > 0 and avail_w < (full_3col_w + upd_need):
+            nav_mode = "short"
+        else:
+            nav_mode = "full"
+
+        self._subnav_compact = nav_mode == "icon"
 
         accent_hex = self._theme_colors.get("accent", "#FFD54F")
         text_hex = self._theme_colors.get("text", "#F0F4FC")
         bg_hex = self._theme_colors.get("bg", "#141824")
-        sub_text = _blend_hex(text_hex, bg_hex, 0.15)
+        is_brutal = is_paper_brutal_theme(self._theme_colors)
+        sub_text = "#181818" if is_brutal else _blend_hex(text_hex, bg_hex, 0.15)
+        active_tint = "#FFFFFF" if is_brutal else accent_hex
         theme_k = f"codex_{bg_hex}_{accent_hex}"
         mgr = IconManager.instance()
 
-        if compact:
+        if nav_mode == "icon":
             for key, btn, icon_key in specs:
                 is_active = key == self._active_subview
-                tint = accent_hex if is_active else sub_text
+                tint = active_tint if is_active else sub_text
                 ico = mgr.get_tinted_qicon(icon_key, size=16, color_hex=tint, theme_key=theme_k, active=is_active)
                 btn.setText("")
                 btn.setIcon(ico)
                 btn.setIconSize(QSize(16, 16))
-                btn.setToolTip(full_texts.get(key, ""))
+                btn.setToolTip(full_texts.get(key, short_texts.get(key, "")))
                 btn.setProperty("compactIcon", True)
+                btn.setProperty("compactText", False)
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
+        elif nav_mode == "short":
+            for key, btn, _icon_key in specs:
+                btn.setIcon(QIcon())
+                btn.setText(short_texts.get(key, full_texts.get(key, "")))
+                btn.setToolTip(full_texts.get(key, ""))
+                btn.setProperty("compactIcon", False)
+                btn.setProperty("compactText", True)
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
+        else:
+            for key, btn, _icon_key in specs:
+                btn.setIcon(QIcon())
+                btn.setText(full_texts.get(key, ""))
+                btn.setToolTip(full_texts.get(key, ""))
+                btn.setProperty("compactIcon", False)
+                btn.setProperty("compactText", False)
                 btn.style().unpolish(btn)
                 btn.style().polish(btn)
 
+        if use_upd_icon:
             u_col = (
                 accent_hex
                 if upd_state == "updating"
@@ -1534,14 +1602,6 @@ class ResourceWikiTabWidget(QWidget):
         else:
             if self._hot_spin_timer.isActive():
                 self._hot_spin_timer.stop()
-            for key, btn, _icon_key in specs:
-                btn.setIcon(QIcon())
-                btn.setText(full_texts.get(key, ""))
-                btn.setToolTip("")
-                btn.setProperty("compactIcon", False)
-                btn.style().unpolish(btn)
-                btn.style().polish(btn)
-
             self._btn_hot_update.setIcon(QIcon())
             self._btn_hot_update.setText(upd_text)
             self._btn_hot_update.setProperty("compactIcon", False)
@@ -1571,6 +1631,14 @@ class ResourceWikiTabWidget(QWidget):
             "companions": _t(self._lang, f"同伴 ({cp_cnt})", f"Companions ({cp_cnt})") if cp_cnt > 0 else _t(self._lang, "同伴", "Companions"),
             "arcanes": _t(self._lang, f"赋能 ({ac_cnt})", f"Arcanes ({ac_cnt})") if ac_cnt > 0 else _t(self._lang, "赋能", "Arcanes"),
         }
+        self._subnav_short_texts = {
+            "resources": _t(self._lang, "材料", "Res."),
+            "mods": _t(self._lang, "Mod", "Mods"),
+            "warframes": _t(self._lang, "战甲", "Frames"),
+            "weapons": _t(self._lang, "武器", "Weapons"),
+            "companions": _t(self._lang, "同伴", "Comp."),
+            "arcanes": _t(self._lang, "赋能", "Arcanes"),
+        }
         self._sync_subnav_compact_mode()
 
     def _populate_cards(self) -> None:
@@ -1586,7 +1654,12 @@ class ResourceWikiTabWidget(QWidget):
         # Insert cards right before the empty label and trailing stretch
         insert_pos = 0
         for entry in self._entries:
-            card = ResourceAccordionCard(entry, lang=self._lang, parent=self._list_container)
+            card = ResourceAccordionCard(
+                entry,
+                lang=self._lang,
+                theme_colors=self._theme_colors,
+                parent=self._list_container,
+            )
             card.wiki_clicked.connect(self.open_url_requested.emit)
             card.copy_text_requested.connect(self._copy_with_feedback)
             self._list_lay.insertWidget(insert_pos, card)
@@ -1892,7 +1965,14 @@ class ResourceWikiTabWidget(QWidget):
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         if isinstance(colors, dict) and colors:
+            from src.icon_manager import ClickableTextIcon
+
             self._theme_colors = dict(colors)
+            for card in getattr(self, "_card_order", ()):
+                card._theme_colors = dict(self._theme_colors)
+                card.set_language(self._lang)
+                for ic in card.findChildren(ClickableTextIcon):
+                    ic.set_theme_colors(self._theme_colors)
             if self._mod_view is not None:
                 self._mod_view.set_theme_colors(self._theme_colors)
             if self._warframe_view is not None:
@@ -1937,20 +2017,44 @@ class ResourceWikiTabWidget(QWidget):
 
         c_bg = QColor(bg_hex)
         is_light = (0.299 * c_bg.red() + 0.587 * c_bg.green() + 0.114 * c_bg.blue()) / 255.0 >= 0.55
+        is_brutal = is_paper_brutal_theme(self._theme_colors)
         elev = "#000000" if is_light else "#FFFFFF"
-        card_bg = _blend_hex(bg_hex, elev, 0.045 if is_light else 0.075)
-        card_hover = _blend_hex(bg_hex, elev, 0.075 if is_light else 0.115)
-        card_pressed = _blend_hex(bg_hex, elev, 0.025 if is_light else 0.03)
-        detail_bg = _blend_hex(bg_hex, "#000000" if not is_light else "#000000", 0.04 if is_light else 0.14)
-        method_bg = _blend_hex(bg_hex, elev, 0.025 if is_light else 0.035)
-        input_bg = _blend_hex(bg_hex, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
-        card_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
-        subtle_border = "rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)"
-        hover_border = _rgba_str(accent_hex, 0.65)
-        muted_text = _rgba_str(text_hex, 0.58)
-        sub_text = _blend_hex(text_hex, bg_hex, 0.18)
+        card_bg = "#FFFFFF" if is_brutal else _blend_hex(bg_hex, elev, 0.045 if is_light else 0.075)
+        card_hover = "#FBF8F3" if is_brutal else _blend_hex(bg_hex, elev, 0.075 if is_light else 0.115)
+        card_pressed = "#EDE6DA" if is_brutal else _blend_hex(bg_hex, elev, 0.025 if is_light else 0.03)
+        detail_bg = "#F7F3EC" if is_brutal else _blend_hex(bg_hex, "#000000" if not is_light else "#000000", 0.04 if is_light else 0.14)
+        method_bg = "#FFFFFF" if is_brutal else _blend_hex(bg_hex, elev, 0.025 if is_light else 0.035)
+        input_bg = "#FFFFFF" if is_brutal else _blend_hex(bg_hex, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
+        card_border = "#181818" if is_brutal else ("rgba(0, 0, 0, 0.12)" if is_light else "rgba(255, 255, 255, 0.14)")
+        subtle_border = "rgba(24, 24, 24, 0.25)" if is_brutal else ("rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)")
+        hover_border = accent_hex if is_brutal else _rgba_str(accent_hex, 0.65)
+        muted_text = "rgba(24, 24, 24, 0.58)" if is_brutal else _rgba_str(text_hex, 0.58)
+        sub_text = "#181818" if is_brutal else _blend_hex(text_hex, bg_hex, 0.18)
         disabled_fg = _rgba_str(text_hex, 0.38)
-        accent_fg = _contrast_text_hex(accent_hex)
+        accent_fg = "#FFFFFF" if is_brutal else _contrast_text_hex(accent_hex)
+        brutal_card_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {card_border}; border-radius: 8px;"
+        )
+        brutal_btn_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {card_border}; border-radius: 6px;"
+        )
+        brutal_sub_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {card_border}; border-radius: 10px;"
+        )
+        chip_rad = "2px" if is_brutal else "10px"
+        badge_rad = "2px" if is_brutal else "10px"
+        sub_chk_bg = accent_hex if is_brutal else _rgba_str(accent_hex, 0.16)
+        sub_chk_fg = "#FFFFFF" if is_brutal else accent_hex
+        sub_chk_bd = "#181818" if is_brutal else hover_border
 
         base_px = scale_ui_font_px(13, self._font_px)
         sm_px = scale_ui_font_px(12, self._font_px)
@@ -1961,14 +2065,16 @@ class ResourceWikiTabWidget(QWidget):
             QPushButton#CodexSubviewBtn {{
                 background: {card_bg};
                 color: {sub_text};
-                border: 1px solid {card_border};
-                border-radius: 10px;
-                padding: 5px 13px;
+                {brutal_sub_css}
+                padding: 5px 10px;
                 font-size: {sm_px}px;
                 font-weight: 600;
             }}
+            QPushButton#CodexSubviewBtn[compactText="true"] {{
+                padding: 4px 6px;
+            }}
             QPushButton#CodexSubviewBtn[compactIcon="true"] {{
-                padding: 4px 8px;
+                padding: 4px 6px;
                 min-width: 30px;
             }}
             QPushButton#ResourceClearBtn[compactIcon="true"] {{
@@ -1977,17 +2083,17 @@ class ResourceWikiTabWidget(QWidget):
             }}
             QPushButton#CodexSubviewBtn:hover {{
                 background: {card_hover};
-                border: 1px solid {hover_border};
-                color: {text_hex};
+                border-color: {"#181818" if is_brutal else hover_border};
+                color: {accent_hex if is_brutal else text_hex};
             }}
             QPushButton#CodexSubviewBtn:pressed {{
                 background: {card_pressed};
-                border: 1px solid {accent_hex};
+                border-color: {accent_hex};
             }}
             QPushButton#CodexSubviewBtn:checked {{
-                background: {_rgba_str(accent_hex, 0.16)};
-                color: {accent_hex};
-                border: 1px solid {hover_border};
+                background: {sub_chk_bg};
+                color: {sub_chk_fg};
+                border-color: {sub_chk_bd};
                 font-weight: 700;
             }}
             QWidget#ResourceListContainer {{
@@ -1999,25 +2105,23 @@ class ResourceWikiTabWidget(QWidget):
             }}
             QFrame#ResourceTopCard {{
                 background: {card_bg};
-                border: 1px solid {card_border};
-                border-radius: 8px;
+                {brutal_card_css}
             }}
             QLineEdit#ResourceSearchInput {{
                 background: {input_bg};
                 color: {text_hex};
-                border: 1px solid {card_border};
-                border-radius: 6px;
+                border: {"2px solid #181818" if is_brutal else f"1px solid {card_border}"};
+                border-radius: {"2px" if is_brutal else "6px"};
                 padding: 6px 10px;
                 font-size: {base_px}px;
             }}
             QLineEdit#ResourceSearchInput:focus {{
-                border: 1px solid {hover_border};
+                border: {"2px solid " + accent_hex if is_brutal else "1px solid " + hover_border};
             }}
             QPushButton#ResourceClearBtn {{
-                background: {card_hover};
+                background: {"#FFFFFF" if is_brutal else card_hover};
                 color: {text_hex};
-                border: 1px solid {card_border};
-                border-radius: 6px;
+                {brutal_btn_css}
                 padding: 5px 12px;
                 font-size: {sm_px}px;
                 font-weight: 600;
@@ -2035,6 +2139,8 @@ class ResourceWikiTabWidget(QWidget):
                 border-color: {subtle_border};
             }}
             QLabel#ResourceCountLabel {{
+                background: transparent;
+                border: none;
                 color: {muted_text};
                 font-size: {sm_px}px;
                 min-width: 58px;
@@ -2043,7 +2149,7 @@ class ResourceWikiTabWidget(QWidget):
                 background: {input_bg};
                 color: {sub_text};
                 border: 1px solid {card_border};
-                border-radius: 10px;
+                border-radius: {chip_rad};
                 padding: 4px 8px;
                 font-size: {xs_px}px;
                 font-weight: 500;
@@ -2059,41 +2165,46 @@ class ResourceWikiTabWidget(QWidget):
             QPushButton#ResourceCatChip:checked {{
                 background: {accent_hex};
                 color: {accent_fg};
-                border: 1px solid {accent_hex};
+                border: 1px solid {"#181818" if is_brutal else accent_hex};
                 font-weight: 700;
             }}
             QFrame#ResourceCard {{
                 background: {card_bg};
-                border: 1px solid {card_border};
-                border-radius: 8px;
+                {brutal_card_css}
             }}
             QFrame#ResourceCard:hover {{
-                border-color: {hover_border};
+                border-color: {"#181818" if is_brutal else hover_border};
             }}
             QFrame#ResourceCardHeader {{
                 background: transparent;
-                border-radius: 8px;
+                border-radius: {"2px" if is_brutal else "8px"};
             }}
             QFrame#ResourceCardHeader:hover {{
                 background: {card_hover};
             }}
             QLabel#ResourceArrow {{
+                background: transparent;
+                border: none;
                 color: {accent_hex};
                 font-size: {xs_px}px;
                 font-weight: 700;
             }}
             QLabel#ResourceNameZh {{
+                background: transparent;
+                border: none;
                 color: {text_hex};
                 font-size: {base_px}px;
                 font-weight: 700;
             }}
             QLabel#ResourceNameEn {{
+                background: transparent;
+                border: none;
                 color: {muted_text};
                 font-size: {sm_px}px;
             }}
             QLabel#ResourceCatBadge {{
                 font-size: {xs_px}px;
-                border-radius: 10px;
+                border-radius: {badge_rad};
             }}
             QPushButton#ResourceWikiBtn {{
                 background: {_rgba_str(accent_hex, 0.14)};
@@ -2126,20 +2237,28 @@ class ResourceWikiTabWidget(QWidget):
                 font-size: {xs_px}px;
             }}
             QLabel#ResourceMethodTitle {{
+                background: transparent;
+                border: none;
                 color: {text_hex};
                 font-size: {sm_px}px;
                 font-weight: 700;
             }}
             QLabel#ResourceMethodLoc {{
+                background: transparent;
+                border: none;
                 color: {accent_hex};
                 font-size: {xs_px}px;
                 font-weight: 500;
             }}
             QLabel#ResourceMethodTips {{
+                background: transparent;
+                border: none;
                 color: {muted_text};
                 font-size: {xs_px}px;
             }}
             QLabel#ResourceEmptyLabel {{
+                background: transparent;
+                border: none;
                 color: {muted_text};
                 font-size: {base_px}px;
                 padding: 24px;

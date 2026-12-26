@@ -41,7 +41,7 @@ from PyQt6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from src.data_updater import get_data_dir, resolve_icon_category as _base_resolve_icon_category
 from src.ocr_worker import QThreadRetainer
-from src.settings_manager import DEFAULT_THEME_PRESET, resolve_theme_colors
+from src.settings_manager import DEFAULT_THEME_PRESET, is_paper_brutal_theme, resolve_theme_colors
 
 WM_ASSET_BASE_URL = "https://warframe.market/static/assets/"
 WFCD_CDN_BASE_URL = "https://cdn.warframestat.us/img/"
@@ -752,6 +752,84 @@ class ItemImagePreviewPopup(QFrame):
         super().keyPressEvent(event)
 
 
+_LIGHT_THEME_MONO_ICONS = frozenset(
+    {
+        "amp",
+        "arcane",
+        "archwing",
+        "blueprint",
+        "bow",
+        "companion",
+        "cosmetic",
+        "default",
+        "loot",
+        "melee",
+        "mod",
+        "modular",
+        "nav_arbitration",
+        "nav_codex",
+        "nav_orders",
+        "nav_relic",
+        "nav_search",
+        "nav_settings",
+        "nav_wishlist",
+        "nav_worldstate",
+        "operator",
+        "pistol",
+        "primary",
+        "rifle",
+        "sentinel",
+        "shotgun",
+        "vendor_news",
+        "void_fissure",
+        "warframe",
+        "world_time",
+        "ws_invasions",
+        "ws_weekly",
+    }
+)
+
+_LIGHT_THEME_RELIC_TINTS: Dict[str, str] = {
+    "relic_lith": "#92400E",
+    "relic_meso": "#0369A1",
+    "relic_neo": "#3730A3",
+    "relic_axi": "#A16207",
+    "relic_requiem": "#9F1239",
+}
+
+
+def _is_light_theme_colors(theme_colors: Optional[Dict[str, str]]) -> bool:
+    if not isinstance(theme_colors, dict) or not theme_colors:
+        return False
+    if is_paper_brutal_theme(theme_colors):
+        return True
+    bg_c = QColor(theme_colors.get("bg", "#120C20"))
+    return (0.299 * bg_c.red() + 0.587 * bg_c.green() + 0.114 * bg_c.blue()) / 255.0 >= 0.55
+
+
+def resolve_theme_icon_tint(
+    category_key: str,
+    theme_colors: Optional[Dict[str, str]],
+) -> Tuple[str, str]:
+    """Return `(color_hex, theme_key)` for tinting monochrome/relic icons on light themes.
+
+    Dark themes return `("", "dark")` to preserve original bright silhouettes.
+    """
+    if not _is_light_theme_colors(theme_colors):
+        return "", "dark"
+    raw = str(category_key or "").strip().lower()
+    if raw.endswith(".png"):
+        raw = raw[:-4]
+    canon = _TEXT_ICON_ALIASES.get(raw, raw)
+    is_paper = is_paper_brutal_theme(theme_colors)
+    t_key = "paper_brutal" if is_paper else "light"
+    if canon in _LIGHT_THEME_RELIC_TINTS:
+        return _LIGHT_THEME_RELIC_TINTS[canon], t_key
+    if canon in _LIGHT_THEME_MONO_ICONS or raw in _LIGHT_THEME_MONO_ICONS or canon.startswith("polarities/"):
+        return ("#181818" if is_paper else "#374151"), t_key
+    return "", t_key
+
+
 class ClickableTextIcon(QLabel):
     """Compact 20x20 static Text Icon that opens HD preview strictly on left-click (never on hover)."""
 
@@ -795,25 +873,67 @@ class ClickableTextIcon(QLabel):
         self.setFixedSize(self._size, self._size)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet(
-            "QLabel#ClickableTextIcon {"
-            " background-color: rgba(255, 255, 255, 0.06);"
-            " border: 1px solid rgba(255, 255, 255, 0.08);"
-            " border-radius: 4px;"
-            " padding: 1px;"
-            "}"
-            "QLabel#ClickableTextIcon:hover {"
-            " background-color: rgba(255, 255, 255, 0.14);"
-            " border: 1px solid rgba(255, 255, 255, 0.24);"
-            "}"
-        )
+        self._apply_slot_style()
         self._refresh_visual()
 
+    def _apply_slot_style(self) -> None:
+        is_paper = is_paper_brutal_theme(self._theme_colors)
+        is_light = _is_light_theme_colors(self._theme_colors)
+        if is_paper:
+            self.setStyleSheet(
+                "QLabel#ClickableTextIcon {"
+                " background-color: transparent;"
+                " border: 1px solid rgba(24, 24, 24, 0.18);"
+                " border-radius: 2px;"
+                " padding: 1px;"
+                "}"
+                "QLabel#ClickableTextIcon:hover {"
+                " background-color: rgba(24, 24, 24, 0.08);"
+                " border: 1px solid #181818;"
+                "}"
+            )
+        elif is_light:
+            self.setStyleSheet(
+                "QLabel#ClickableTextIcon {"
+                " background-color: rgba(0, 0, 0, 0.03);"
+                " border: 1px solid rgba(24, 24, 24, 0.18);"
+                " border-radius: 4px;"
+                " padding: 1px;"
+                "}"
+                "QLabel#ClickableTextIcon:hover {"
+                " background-color: rgba(0, 0, 0, 0.08);"
+                " border: 1px solid rgba(24, 24, 24, 0.34);"
+                "}"
+            )
+        else:
+            self.setStyleSheet(
+                "QLabel#ClickableTextIcon {"
+                " background-color: rgba(255, 255, 255, 0.06);"
+                " border: 1px solid rgba(255, 255, 255, 0.08);"
+                " border-radius: 4px;"
+                " padding: 1px;"
+                "}"
+                "QLabel#ClickableTextIcon:hover {"
+                " background-color: rgba(255, 255, 255, 0.14);"
+                " border: 1px solid rgba(255, 255, 255, 0.24);"
+                "}"
+            )
+
     def _refresh_visual(self) -> None:
-        pm = self._manager.get_text_icon(self._category_key, size=max(12, self._size - 2))
+        pm = self._manager.get_tinted_pixmap(
+            self._category_key,
+            size=max(12, self._size - 2),
+            theme_colors=self._theme_colors,
+        )
         self.setPixmap(pm)
         tip = "点击预览大图" if self._lang in ("zh_CN", "zh_TW") else "Click to preview image"
         self.setToolTip(tip)
+
+    def set_theme_colors(self, theme_colors: Optional[Dict[str, str]]) -> None:
+        if isinstance(theme_colors, dict) and theme_colors:
+            self._theme_colors = dict(theme_colors)
+            self._apply_slot_style()
+            self._refresh_visual()
 
     def update_item(
         self,
@@ -843,6 +963,7 @@ class ClickableTextIcon(QLabel):
             self._lang = lang
         if theme_colors is not None:
             self._theme_colors = dict(theme_colors)
+            self._apply_slot_style()
         self._refresh_visual()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
@@ -1102,6 +1223,35 @@ class IconManager(QObject):
             self._tinted_icon_cache[cache_key] = qicon
         return qicon
 
+    def get_tinted_pixmap(
+        self,
+        category_key: str,
+        size: int = DEFAULT_TEXT_ICON_SIZE,
+        color_hex: Optional[str] = None,
+        *,
+        theme_colors: Optional[Dict[str, str]] = None,
+        theme_key: str = "",
+        active: bool = False,
+    ) -> QPixmap:
+        """Return an in-memory theme-adapted QPixmap (dark tint on light/paper themes for monochrome & relic icons)."""
+        sz = max(12, int(size))
+        eff_color = str(color_hex or "").strip()
+        eff_theme = str(theme_key or "").strip()
+        if not eff_color and theme_colors is not None:
+            eff_color, auto_theme = resolve_theme_icon_tint(category_key, theme_colors)
+            if not eff_theme:
+                eff_theme = auto_theme
+        if not eff_color:
+            return self.get_text_icon(category_key, size=sz)
+        qicon = self.get_tinted_qicon(
+            category_key,
+            size=sz,
+            color_hex=eff_color,
+            theme_key=eff_theme,
+            active=active,
+        )
+        return self.get_text_icon(category_key, size=sz) if qicon.isNull() else qicon.pixmap(sz, sz)
+
     def get_polarity_qicon(
         self,
         polarity: Optional[str],
@@ -1148,6 +1298,7 @@ class IconManager(QObject):
         *,
         size: int = DEFAULT_TEXT_ICON_SIZE,
         tooltip: str = "",
+        color_hex: Optional[str] = None,
         parent: Optional[QWidget] = None,
     ) -> QLabel:
         """Create a lightweight non-clickable static Text Icon label (for currencies, eras, rewards)."""
@@ -1155,7 +1306,13 @@ class IconManager(QObject):
         lbl = QLabel(parent)
         lbl.setFixedSize(sz, sz)
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setPixmap(self.get_text_icon(category_key, size=sz))
+        lbl.setStyleSheet("background: transparent; border: none;")
+        if color_hex:
+            qicon = self.get_tinted_qicon(category_key, size=sz, color_hex=color_hex)
+            pm = qicon.pixmap(sz, sz) if not qicon.isNull() else self.get_text_icon(category_key, size=sz)
+            lbl.setPixmap(pm)
+        else:
+            lbl.setPixmap(self.get_text_icon(category_key, size=sz))
         if tooltip:
             lbl.setToolTip(tooltip)
         return lbl

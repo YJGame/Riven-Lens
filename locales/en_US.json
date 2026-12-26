@@ -330,6 +330,7 @@
     "theme_preset_kuva_crimson": "Kuva Crimson",
     "theme_preset_jade_emerald": "Jade Emerald",
     "theme_preset_obsidian_minimal": "Obsidian Minimal",
+    "theme_preset_paper_brutal": "Paper Brutal",
     "theme_preset_custom": "Custom Colors",
     "tray_close_tip": "",
     "admin_warn_text": "⚠ Not running as Admin: if Warframe runs elevated, in-game {toggle} hotkeys may be blocked",

@@ -337,15 +337,10 @@ class TestWMAuctionsAndListingHelper(unittest.TestCase):
         self.assertEqual(urls, [WM_AUCTION_CREATE_WEB_URL])
         dlg.close()
 
-        # SingleRivenCardWidget exposes compact `📤 上架复制` button wired to signal
+        # Click-through SingleRivenCardWidget must NOT render an unclickable listing copy button
         cw = SingleRivenCardWidget(card, lang="zh_CN")
-        emitted: List[Any] = []
-        cw.listing_copy_requested.connect(emitted.append)
-        btns = [b for b in cw.findChildren(QPushButton) if "上架复制" in b.text()]
-        self.assertEqual(len(btns), 1)
-        btns[0].click()
-        self.assertEqual(len(emitted), 1)
-        self.assertIs(emitted[0], card)
+        btns = [b for b in cw.findChildren(QPushButton) if "上架复制" in b.text() or "List Copy" in b.text()]
+        self.assertEqual(len(btns), 0)
         cw.close()
 
 

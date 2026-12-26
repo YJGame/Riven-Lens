@@ -55,6 +55,7 @@ from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
     clamp_overlay_font_size,
+    is_paper_brutal_theme,
     resolve_theme_colors,
     scale_ui_font_px,
 )
@@ -252,7 +253,8 @@ class RelicTabWidget(QWidget):
 
         # Relic-only filter rows (auto-hidden when viewing Ducanator ranking)
         self._relic_filters_wrap = QWidget(self._top_card)
-        self._relic_filters_wrap.setStyleSheet("background: transparent; border: none;")
+        self._relic_filters_wrap.setObjectName("RelicFiltersWrap")
+        self._relic_filters_wrap.setStyleSheet("QWidget#RelicFiltersWrap { background: transparent; border: none; }")
         rf_lay = QVBoxLayout(self._relic_filters_wrap)
         rf_lay.setContentsMargins(0, 0, 0, 0)
         rf_lay.setSpacing(6)
@@ -414,16 +416,40 @@ class RelicTabWidget(QWidget):
         text = self._theme_colors["text"]
         c_bg = QColor(bg)
         is_light = (0.299 * c_bg.red() + 0.587 * c_bg.green() + 0.114 * c_bg.blue()) / 255.0 >= 0.55
+        is_brutal = is_paper_brutal_theme(self._theme_colors)
         elev = "#000000" if is_light else "#FFFFFF"
-        card_bg = _blend_hex(bg, elev, 0.045 if is_light else 0.075)
-        card_hover = _blend_hex(bg, elev, 0.075 if is_light else 0.115)
-        card_pressed = _blend_hex(bg, elev, 0.025 if is_light else 0.03)
-        detail_bg = _blend_hex(bg, "#000000", 0.04 if is_light else 0.16)
-        input_bg = _blend_hex(bg, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
-        card_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
-        subtle_border = "rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)"
-        hover_border = _rgba_str(accent, 0.65)
-        sub_text = _rgba_str(text, 0.58)
+        card_bg = "#FFFFFF" if is_brutal else _blend_hex(bg, elev, 0.045 if is_light else 0.075)
+        card_hover = "#FBF8F3" if is_brutal else _blend_hex(bg, elev, 0.075 if is_light else 0.115)
+        card_pressed = "#EDE6DA" if is_brutal else _blend_hex(bg, elev, 0.025 if is_light else 0.03)
+        detail_bg = "#F7F3EC" if is_brutal else _blend_hex(bg, "#000000", 0.04 if is_light else 0.16)
+        input_bg = "#FFFFFF" if is_brutal else _blend_hex(bg, "#FFFFFF" if is_light else "#000000", 0.35 if is_light else 0.22)
+        card_border = "#181818" if is_brutal else ("rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)")
+        subtle_border = "rgba(24, 24, 24, 0.25)" if is_brutal else ("rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)")
+        hover_border = accent if is_brutal else _rgba_str(accent, 0.65)
+        sub_text = "rgba(24, 24, 24, 0.58)" if is_brutal else _rgba_str(text, 0.58)
+        brutal_card_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {card_border}; border-radius: 8px;"
+        )
+        brutal_btn_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {card_border}; border-radius: 6px;"
+        )
+        brutal_input_css = (
+            "border: 2px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {card_border}; border-radius: 6px;"
+        )
+        chip_rad = "2px" if is_brutal else "10px"
+        chip_bg = "#FFFFFF" if is_brutal else "transparent"
+        chip_fg = "#181818" if is_brutal else sub_text
+        chip_chk_bg = accent if is_brutal else _rgba_str(accent, 0.18)
+        chip_chk_fg = "#FFFFFF" if is_brutal else accent
+        chip_chk_bd = "#181818" if is_brutal else hover_border
         f11 = self._fpx(11)
         f12 = self._fpx(12)
         f13 = self._fpx(13)
@@ -431,54 +457,53 @@ class RelicTabWidget(QWidget):
         self.setStyleSheet(
             f"""
             QWidget#RelicListContainer {{ background: transparent; }}
+            QWidget#RelicListContainer QLabel {{ background: transparent; border: none; }}
             QScrollArea#RelicScroll {{ background: transparent; border: none; }}
             QFrame#RelicTopCard {{
                 background-color: {card_bg};
-                border: 1px solid {card_border};
-                border-radius: 8px;
+                {brutal_card_css}
             }}
             QFrame#RelicCard {{
                 background-color: {card_bg};
-                border: 1px solid {card_border};
-                border-radius: 8px;
+                {brutal_card_css}
             }}
             QFrame#RelicCard:hover {{
                 background-color: {card_hover};
-                border-color: {hover_border};
+                border-color: {"#181818" if is_brutal else hover_border};
             }}
             QFrame#RelicDetailPanel {{
                 background-color: {detail_bg};
                 border-top: 1px solid {subtle_border};
-                border-bottom-left-radius: 8px;
-                border-bottom-right-radius: 8px;
+                border-bottom-left-radius: {"2px" if is_brutal else "8px"};
+                border-bottom-right-radius: {"2px" if is_brutal else "8px"};
             }}
             QLineEdit#RelicSearchInput {{
                 background-color: {input_bg};
-                color: {text}; border: 1px solid {card_border};
-                border-radius: 6px; padding: 6px 10px; font-size: {f12}px;
+                color: {text}; {brutal_input_css}
+                padding: 6px 10px; font-size: {f12}px;
             }}
             QLineEdit#RelicSearchInput:focus {{
                 border-color: {hover_border};
             }}
             QPushButton#RelicToggleBtn, QPushButton#RelicSmallBtn {{
-                background-color: {card_hover};
-                color: {text}; border: 1px solid {card_border};
-                border-radius: 6px; padding: 5px 10px; font-size: {f11}px; font-weight: 600;
+                background-color: {"#FFFFFF" if is_brutal else card_hover};
+                color: {text}; {brutal_btn_css}
+                padding: 5px 10px; font-size: {f11}px; font-weight: 600;
             }}
             QPushButton#RelicToggleBtn:hover, QPushButton#RelicSmallBtn:hover {{
-                border-color: {hover_border}; background-color: {_blend_hex(bg, elev, 0.095 if is_light else 0.12)};
+                border-color: {"#181818" if is_brutal else hover_border}; background-color: {card_hover if is_brutal else _blend_hex(bg, elev, 0.095 if is_light else 0.12)};
             }}
             QPushButton#RelicToggleBtn:pressed, QPushButton#RelicSmallBtn:pressed {{
                 background-color: {card_pressed}; border-color: {accent};
             }}
             QPushButton#RelicToggleBtn:checked {{
-                background-color: rgba(245, 197, 66, 0.20);
-                border-color: rgba(245, 197, 66, 0.55); color: {"#B45309" if is_light else "#F5C542"}; font-weight: bold;
+                background-color: {accent if is_brutal else "rgba(245, 197, 66, 0.20)"};
+                border-color: {"#181818" if is_brutal else "rgba(245, 197, 66, 0.55)"}; color: {"#FFFFFF" if is_brutal else ("#B45309" if is_light else "#F5C542")}; font-weight: bold;
             }}
             QComboBox#RelicSortCombo {{
                 background-color: {input_bg};
-                color: {text}; border: 1px solid {card_border};
-                border-radius: 6px; padding: 4px 10px; font-size: {f11}px;
+                color: {text}; {brutal_input_css}
+                padding: 4px 10px; font-size: {f11}px;
             }}
             QComboBox#RelicSortCombo:hover {{
                 border-color: {hover_border}; background-color: {card_hover};
@@ -486,14 +511,14 @@ class RelicTabWidget(QWidget):
             QComboBox#RelicSortCombo QAbstractItemView {{
                 background-color: {card_bg}; color: {text};
                 border: 1px solid {hover_border};
-                border-radius: 6px;
+                border-radius: {"2px" if is_brutal else "6px"};
                 selection-background-color: {_rgba_str(accent, 0.22)};
                 selection-color: {text};
             }}
             QPushButton#RelicChipBtn {{
-                background-color: transparent; color: {sub_text};
+                background-color: {chip_bg}; color: {chip_fg};
                 border: 1px solid {card_border};
-                border-radius: 10px; padding: 3px 9px; font-size: {f11}px;
+                border-radius: {chip_rad}; padding: 3px 9px; font-size: {f11}px;
             }}
             QPushButton#RelicChipBtn:hover {{
                 background-color: {card_hover}; color: {text}; border-color: {hover_border};
@@ -502,21 +527,21 @@ class RelicTabWidget(QWidget):
                 background-color: {card_pressed};
             }}
             QPushButton#RelicChipBtn:checked {{
-                background-color: {_rgba_str(accent, 0.18)};
-                color: {accent}; border-color: {hover_border}; font-weight: bold;
+                background-color: {chip_chk_bg};
+                color: {chip_chk_fg}; border-color: {chip_chk_bd}; font-weight: bold;
             }}
             QLabel#RelicTitle {{
-                color: {text}; font-size: {f13}px; font-weight: bold; background: transparent;
+                color: {text}; font-size: {f13}px; font-weight: bold; background: transparent; border: none;
             }}
             QLabel#RelicMeta {{
-                color: {sub_text}; font-size: {f11}px; background: transparent;
+                color: {sub_text}; font-size: {f11}px; background: transparent; border: none;
             }}
             QLabel#RelicNum {{
-                color: {sub_text}; font-size: {f11}px; background: transparent;
+                color: {sub_text}; font-size: {f11}px; background: transparent; border: none;
                 font-family: "Consolas", "Cascadia Mono", "Courier New", "Segoe UI", monospace;
             }}
             QLabel#RelicSubHeader {{
-                color: {accent}; font-size: {f12}px; font-weight: bold; background: transparent;
+                color: {accent}; font-size: {f12}px; font-weight: bold; background: transparent; border: none;
             }}
             """
         )
@@ -881,11 +906,18 @@ class RelicTabWidget(QWidget):
 
     def _make_badge(self, text: str, color_hex: str, parent: Optional[QWidget] = None) -> QLabel:
         lbl = QLabel(text, parent)
-        lbl.setStyleSheet(
-            f"QLabel {{ background-color: {_rgba_str(color_hex, 0.18)}; "
-            f"color: {color_hex}; border: 1px solid {_rgba_str(color_hex, 0.55)}; "
-            f"border-radius: 4px; padding: 1px 6px; font-size: {self._fpx(10)}px; font-weight: bold; }}"
-        )
+        if is_paper_brutal_theme(getattr(self, "_theme_colors", None)):
+            lbl.setStyleSheet(
+                f"QLabel {{ background-color: {_rgba_str(color_hex, 0.18)}; "
+                f"color: #181818; border: 1px solid #181818; "
+                f"border-radius: 2px; padding: 1px 6px; font-size: {self._fpx(10)}px; font-weight: bold; }}"
+            )
+        else:
+            lbl.setStyleSheet(
+                f"QLabel {{ background-color: {_rgba_str(color_hex, 0.18)}; "
+                f"color: {color_hex}; border: 1px solid {_rgba_str(color_hex, 0.55)}; "
+                f"border-radius: 4px; padding: 1px 6px; font-size: {self._fpx(10)}px; font-weight: bold; }}"
+            )
         lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         return lbl
 
@@ -1298,8 +1330,10 @@ class RelicTabWidget(QWidget):
     def _toggle_relic_expand(self, slug: str) -> None:
         if slug in self._expanded_slugs:
             self._expanded_slugs.remove(slug)
+            self._just_expanded_slug = ""
         else:
             self._expanded_slugs.add(slug)
+            self._just_expanded_slug = slug
         self.refresh_view()
 
     def _toggle_relic_wishlist(self, rec: RelicRecord) -> None:
@@ -1457,6 +1491,11 @@ class RelicTabWidget(QWidget):
         if is_exp:
             detail_panel, drop_rows_meta = self._build_detail_panel(rec, missing_keys, card)
             outer.addWidget(detail_panel)
+            if getattr(self, "_just_expanded_slug", "") == rec.slug:
+                self._just_expanded_slug = ""
+                from src.ui_animations import animate_widget_reveal
+
+                animate_widget_reveal(detail_panel)
 
         self._rendered_cards.append(
             {

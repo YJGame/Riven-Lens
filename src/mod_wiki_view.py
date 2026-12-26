@@ -31,7 +31,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from src.icon_manager import IconManager
+from src.icon_manager import IconManager, get_polarity_default_color
 from src.mod_drop_data import (
     MOD_GROUP_META,
     MOD_GROUP_ORDER,
@@ -45,6 +45,7 @@ from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
     clamp_overlay_font_size,
+    is_paper_brutal_theme,
     resolve_theme_colors,
     scale_ui_font_px,
 )
@@ -95,11 +96,133 @@ _BOUNTY_SYNDICATE_KWS = (
     "双衍王境",
     "魔胎之境",
     "中枢西马里斯",
+    "中枢西玛里斯",
+    "钢铁防线",
+    "中枢苏达",
+    "佩兰数列",
+    "血色面纱",
+    "新世间",
+    "卡尔驻军",
+    "奇珀",
+    "火卫二 · 儿子",
+    "火卫二 · 殁世械灵",
+    "steel meridian",
+    "cephalon suda",
+    "perrin sequence",
+    "red veil",
+    "new loka",
+    "kahl",
+    "chipper",
+    "deimos · son",
+    "acrithis",
+    "little duck",
     "nightwave",
     "午夜电波",
     "tau",
     "佩里塔",
 )
+
+_BOSS_DROP_KWS = (
+    "eidolon",
+    "夜灵",
+    "ropalolyst",
+    "蝠力使",
+    "assassination",
+    "刺杀",
+    "kuva lich",
+    "赤毒玄骸",
+    "sister of parvos",
+    "帕尔沃斯的姐妹",
+    "profit-taker",
+    "exploiter",
+    "archon hunt",
+    "执刑官猎杀",
+)
+
+_MOD_TYPE_LABELS: Dict[str, Tuple[str, str]] = {
+    "primary mod": ("主要武器", "Primary"),
+    "primary": ("主要武器", "Primary"),
+    "rifle mod": ("步枪", "Rifle"),
+    "rifle": ("步枪", "Rifle"),
+    "shotgun mod": ("霰弹枪", "Shotgun"),
+    "shotgun": ("霰弹枪", "Shotgun"),
+    "sniper mod": ("狙击枪", "Sniper"),
+    "sniper": ("狙击枪", "Sniper"),
+    "bow mod": ("弓箭", "Bow"),
+    "bow": ("弓箭", "Bow"),
+    "secondary mod": ("次要武器", "Secondary"),
+    "secondary": ("次要武器", "Secondary"),
+    "pistol mod": ("次要武器", "Secondary"),
+    "pistol": ("次要武器", "Secondary"),
+    "melee mod": ("近战武器", "Melee"),
+    "melee": ("近战武器", "Melee"),
+    "stance mod": ("近战架势", "Melee Stance"),
+    "stance": ("近战架势", "Melee Stance"),
+    "posture mod": ("野兽架势", "Beast Posture"),
+    "posture": ("野兽架势", "Beast Posture"),
+    "warframe mod": ("战甲", "Warframe"),
+    "warframe": ("战甲", "Warframe"),
+    "companion mod": ("同伴", "Companion"),
+    "companion": ("同伴", "Companion"),
+    "sentinel": ("同伴", "Companion"),
+    "sentinel mod": ("同伴", "Companion"),
+    "beast": ("同伴", "Companion"),
+    "beast mod": ("同伴", "Companion"),
+    "archwing mod": ("曲翼", "Archwing"),
+    "archwing": ("曲翼", "Archwing"),
+    "arch-gun mod": ("曲翼枪械", "Archgun"),
+    "archgun mod": ("曲翼枪械", "Archgun"),
+    "archgun": ("曲翼枪械", "Archgun"),
+    "arch-melee mod": ("曲翼近战", "Archmelee"),
+    "archmelee mod": ("曲翼近战", "Archmelee"),
+    "archmelee": ("曲翼近战", "Archmelee"),
+    "necramech mod": ("殁世机甲", "Necramech"),
+    "necramech": ("殁世机甲", "Necramech"),
+    "parazon mod": ("灭骸之刃", "Parazon"),
+    "parazon": ("灭骸之刃", "Parazon"),
+    "plexus mod": ("航道星舰", "Railjack Plexus"),
+    "plexus": ("航道星舰", "Railjack Plexus"),
+    "k-drive mod": ("K式悬浮板", "K-Drive"),
+    "k-drive": ("K式悬浮板", "K-Drive"),
+    "tektolyst artifact mod": ("特克托利斯特遗物", "Tektolyst Artifact"),
+    "mod": ("通用", "General"),
+}
+
+
+def format_mod_type_label(mod_type: str, lang: str = "zh_CN") -> str:
+    """Map raw Mod equipment type (`Secondary Mod`, `Primary Mod`, etc.) to concise ZH/EN label."""
+    raw = str(mod_type or "").strip()
+    if not raw:
+        return ""
+    hit = _MOD_TYPE_LABELS.get(raw.lower())
+    if hit:
+        return _t(lang, hit[0], hit[1])
+    low = raw.lower()
+    if "shotgun" in low:
+        return _t(lang, "霰弹枪", "Shotgun")
+    if "sniper" in low:
+        return _t(lang, "狙击枪", "Sniper")
+    if "bow" in low:
+        return _t(lang, "弓箭", "Bow")
+    if "rifle" in low or "primary" in low:
+        return _t(lang, "主要武器", "Primary")
+    if "pistol" in low or "secondary" in low:
+        return _t(lang, "次要武器", "Secondary")
+    if "arch-gun" in low or "archgun" in low:
+        return _t(lang, "曲翼枪械", "Archgun")
+    if "arch-melee" in low or "archmelee" in low:
+        return _t(lang, "曲翼近战", "Archmelee")
+    if "archwing" in low:
+        return _t(lang, "曲翼", "Archwing")
+    if "stance" in low:
+        return _t(lang, "近战架势", "Melee Stance")
+    if "melee" in low:
+        return _t(lang, "近战武器", "Melee")
+    if "warframe" in low:
+        return _t(lang, "战甲", "Warframe")
+    if "companion" in low or "sentinel" in low or "beast" in low:
+        return _t(lang, "同伴", "Companion")
+    return raw
 
 
 def _is_zh(lang: str) -> bool:
@@ -151,15 +274,23 @@ def classify_mod_source_tags(rec: ModRecord) -> Set[str]:
 
     for s in rec.sources:
         hay = f"{s.location_en} {s.location_zh} {s.note_en} {s.note_zh}".lower()
-        if "baro" in hay or "虚空商人" in hay or "void trader" in hay:
+        is_baro_src = "baro" in hay or "虚空商人" in hay or "void trader" in hay
+        is_arb_src = "arbitration" in hay or "仲裁" in hay
+        if is_baro_src:
             tags.add("baro")
-        if "arbitration" in hay or "仲裁" in hay:
+        if is_arb_src:
             tags.add("arbitration")
         if "orokin vault" in hay or "derelict vault" in hay or "龙钥" in hay or "奥罗金宝库" in hay or "4k" in hay:
             tags.add("vault")
         if "nightmare" in hay or "噩梦" in hay:
             tags.add("nightmare")
-        if any(kw in hay for kw in _BOUNTY_SYNDICATE_KWS):
+        if any(kw in hay for kw in _BOUNTY_SYNDICATE_KWS) or (
+            ("arbiters of hexis" in hay or "均衡仲裁者" in hay) and not is_arb_src
+        ):
+            tags.add("bounty_syndicate")
+        if any(kw in hay for kw in _BOSS_DROP_KWS):
+            tags.add("boss")
+        if s.group == "shop" and not is_baro_src and not is_arb_src:
             tags.add("bounty_syndicate")
         if s.group in ("mission", "enemy"):
             tags.add("mission_enemy")
@@ -167,20 +298,26 @@ def classify_mod_source_tags(rec: ModRecord) -> Set[str]:
 
 
 def primary_mod_source_badge(rec: ModRecord, lang: str = "zh_CN") -> Tuple[str, str]:
-    """Pick a concise primary source badge `(label, color_hex)` for the collapsed Mod row."""
+    """Pick a concise primary source badge `(label, color_hex)` for the collapsed Mod row.
+
+    Never falls back to `rec.mod_type` (equipment category belongs in the expanded detail header).
+    """
     tags = classify_mod_source_tags(rec)
     priority: Tuple[Tuple[str, str, str, str], ...] = (
         ("baro", "奸商", "Baro", "#F5C542"),
         ("arbitration", "仲裁", "Arbitration", "#38BDF8"),
         ("vault", "龙钥宝库", "Orokin Vault", "#C084FC"),
         ("nightmare", "噩梦", "Nightmare", "#FB7185"),
+        ("boss", "Boss 掉落", "Boss Drop", "#F97316"),
         ("bounty_syndicate", "赏金/声望", "Bounty/Syndicate", "#34D399"),
         ("mission_enemy", "星图/敌人", "Mission/Enemy", "#60A5FA"),
     )
     for key, zh, en, color in priority:
         if key in tags:
             return (_t(lang, zh, en), color)
-    return (rec.mod_type or "Mod", "#94A3B8")
+    if rec.sources:
+        return (_t(lang, "特殊获取", "Special"), "#A78BFA")
+    return (_t(lang, "未知来源", "Unknown Source"), "#94A3B8")
 
 
 def _tokenize_mod_query(query: str) -> List[str]:
@@ -353,20 +490,29 @@ class ModAccordionCard(QFrame):
 
         self._lbl_name_zh = QLabel("", self._header)
         self._lbl_name_zh.setObjectName("ResourceNameZh")
+        self._lbl_name_zh.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        self._lbl_name_zh.setMinimumWidth(0)
         h_lay.addWidget(self._lbl_name_zh)
 
         self._lbl_name_en = QLabel("", self._header)
         self._lbl_name_en.setObjectName("ResourceNameEn")
-        h_lay.addWidget(self._lbl_name_en)
-
-        h_lay.addStretch(1)
+        self._lbl_name_en.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._lbl_name_en.setMinimumWidth(0)
+        h_lay.addWidget(self._lbl_name_en, stretch=1)
 
         if self._baro_live:
+            _bg_c = QColor((self._theme_colors or {}).get("bg", "#120C20"))
+            _is_light = (0.299 * _bg_c.red() + 0.587 * _bg_c.green() + 0.114 * _bg_c.blue()) / 255.0 >= 0.55
+            _is_brutal = is_paper_brutal_theme(self._theme_colors)
+            _live_fg = "#B91C1C" if _is_brutal else ("#C2410C" if _is_light else "#FB923C")
+            _live_bg = "#FEE2E2" if _is_brutal else ("rgba(234, 88, 12, 0.12)" if _is_light else "rgba(251, 146, 60, 0.20)")
+            _live_bd = "#181818" if _is_brutal else ("rgba(234, 88, 12, 0.45)" if _is_light else "rgba(251, 146, 60, 0.60)")
+            _live_rad = "2px" if _is_brutal else "9px"
             lbl_live = QLabel(_t(self._lang, "🔥 奸商在售", "🔥 Baro Live"), self._header)
             lbl_live.setObjectName("ResourceCatBadge")
             lbl_live.setStyleSheet(
-                "background: rgba(251, 146, 60, 0.20); color: #FB923C; "
-                "border: 1px solid rgba(251, 146, 60, 0.60); border-radius: 9px; "
+                f"background: {_live_bg}; color: {_live_fg}; "
+                f"border: 1px solid {_live_bd}; border-radius: {_live_rad}; "
                 "padding: 1px 7px; font-weight: 700;"
             )
             h_lay.addWidget(lbl_live)
@@ -431,6 +577,8 @@ class ModAccordionCard(QFrame):
         menu.deleteLater()
 
     def set_expanded(self, expanded: bool) -> None:
+        from src.ui_animations import animate_widget_reveal, stop_widget_reveal
+
         target = bool(expanded)
         if target and not self._details_built:
             self._build_details()
@@ -438,27 +586,53 @@ class ModAccordionCard(QFrame):
             return
         self._expanded = target
         self._lbl_arrow.setText("▼" if self._expanded else "▶")
+        if not self._expanded:
+            stop_widget_reveal(self._detail_box)
         self._detail_box.setVisible(self._expanded)
+        if self._expanded:
+            animate_widget_reveal(self._detail_box)
         self.expanded_changed.emit(self.record.slug, self._expanded)
 
     def _apply_header_text(self) -> None:
+        h_lay = self._header.layout()
         if _is_zh(self._lang):
             self._lbl_name_zh.setText(self.record.name_zh or self.record.name_en)
             self._lbl_name_en.setText(self.record.name_en)
-            self._lbl_name_en.setVisible(
-                bool(self.record.name_en) and self.record.name_en.lower() != self.record.name_zh.lower()
-            )
+            show_en = bool(self.record.name_en) and self.record.name_en.lower() != self.record.name_zh.lower()
+            self._lbl_name_en.setVisible(show_en)
+            if show_en:
+                self._lbl_name_zh.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+                self._lbl_name_en.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+                if isinstance(h_lay, QHBoxLayout):
+                    h_lay.setStretchFactor(self._lbl_name_zh, 0)
+                    h_lay.setStretchFactor(self._lbl_name_en, 1)
+            else:
+                self._lbl_name_zh.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+                if isinstance(h_lay, QHBoxLayout):
+                    h_lay.setStretchFactor(self._lbl_name_zh, 1)
+                    h_lay.setStretchFactor(self._lbl_name_en, 0)
         else:
             self._lbl_name_zh.setText(self.record.name_en or self.record.name_zh)
             self._lbl_name_en.setText("")
             self._lbl_name_en.setVisible(False)
+            self._lbl_name_zh.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            if isinstance(h_lay, QHBoxLayout):
+                h_lay.setStretchFactor(self._lbl_name_zh, 1)
+                h_lay.setStretchFactor(self._lbl_name_en, 0)
         b_txt, b_hex = primary_mod_source_badge(self.record, self._lang)
         self._lbl_badge.setText(b_txt)
-        self._lbl_badge.setStyleSheet(
-            f"background: {_rgba_str(b_hex, 0.16)}; color: {b_hex}; "
-            f"border: 1px solid {_rgba_str(b_hex, 0.45)}; border-radius: 9px; "
-            f"padding: 1px 7px; font-weight: 600;"
-        )
+        if is_paper_brutal_theme(self._theme_colors):
+            self._lbl_badge.setStyleSheet(
+                f"background: {_rgba_str(b_hex, 0.18)}; color: #181818; "
+                "border: 1px solid #181818; border-radius: 2px; "
+                "padding: 1px 7px; font-weight: 700;"
+            )
+        else:
+            self._lbl_badge.setStyleSheet(
+                f"background: {_rgba_str(b_hex, 0.16)}; color: {b_hex}; "
+                f"border: 1px solid {_rgba_str(b_hex, 0.45)}; border-radius: 9px; "
+                f"padding: 1px 7px; font-weight: 600;"
+            )
 
     def _find_in_wishlist(self) -> Any:
         slug = self.record.wm_slug if (self.record.tradable and self.record.wm_slug) else ""
@@ -519,7 +693,12 @@ class ModAccordionCard(QFrame):
             stats_text = ""
             pol_key = ""
             compat_label = ""
-        if stats_text:
+        type_label = format_mod_type_label(self.record.mod_type, lang)
+        if stats_text or pol_key or type_label or compat_label:
+            _bg_c2 = QColor((self._theme_colors or {}).get("bg", "#120C20"))
+            _is_light2 = (0.299 * _bg_c2.red() + 0.587 * _bg_c2.green() + 0.114 * _bg_c2.blue()) / 255.0 >= 0.55
+            _is_paper = is_paper_brutal_theme(self._theme_colors)
+
             st_frame = QFrame(self._detail_box)
             st_frame.setObjectName("ResourceMethodCard")
             st_lay = QVBoxLayout(st_frame)
@@ -529,8 +708,9 @@ class ModAccordionCard(QFrame):
             st_hdr_row = QHBoxLayout()
             st_hdr_row.setContentsMargins(0, 0, 0, 0)
             st_hdr_row.setSpacing(6)
+            _hdr_fg = "#181818" if _is_paper else ("#0369A1" if _is_light2 else "#38BDF8")
             st_hdr = QLabel(_t(lang, "属性", "Stats"), st_frame)
-            st_hdr.setStyleSheet("color: #38BDF8; font-weight: 700; background: transparent;")
+            st_hdr.setStyleSheet(f"color: {_hdr_fg}; font-weight: 700; background: transparent; border: none;")
             st_hdr_row.addWidget(st_hdr)
 
             if pol_key:
@@ -538,7 +718,12 @@ class ModAccordionCard(QFrame):
 
                 canon_pol = normalize_polarity_key(pol_key)
                 if canon_pol:
-                    pol_pm = IconManager.instance().get_polarity_pixmap(canon_pol, size=18)
+                    pol_color = (
+                        "#181818"
+                        if _is_paper
+                        else ("#1E293B" if _is_light2 else get_polarity_default_color(canon_pol))
+                    )
+                    pol_pm = IconManager.instance().get_polarity_pixmap(canon_pol, size=18, color_hex=pol_color)
                     if not pol_pm.isNull():
                         pol_lbl = QLabel(st_frame)
                         pol_lbl.setObjectName("ModPolarityIconLabel")
@@ -551,23 +736,48 @@ class ModAccordionCard(QFrame):
                         )
                         st_hdr_row.addWidget(pol_lbl)
 
+            if type_label:
+                type_lbl = QLabel(type_label, st_frame)
+                type_lbl.setObjectName("ModTypeLabel")
+                if _is_paper:
+                    type_lbl.setStyleSheet(
+                        "background: rgba(24, 24, 24, 0.08); color: #181818; "
+                        "border: 1px solid #181818; border-radius: 2px; "
+                        "padding: 1px 7px; font-weight: 700;"
+                    )
+                elif _is_light2:
+                    type_lbl.setStyleSheet(
+                        "background: rgba(15, 23, 42, 0.06); color: #334155; "
+                        "border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 8px; "
+                        "padding: 1px 7px; font-weight: 600;"
+                    )
+                else:
+                    type_lbl.setStyleSheet(
+                        "background: rgba(148, 163, 184, 0.14); color: #CBD5E1; "
+                        "border: 1px solid rgba(148, 163, 184, 0.30); border-radius: 8px; "
+                        "padding: 1px 7px; font-weight: 600;"
+                    )
+                st_hdr_row.addWidget(type_lbl)
+
             if compat_label:
+                _compat_fg = "#B45309" if (_is_light2 or _is_paper) else "#FCD34D"
                 compat_lbl = QLabel(
                     _t(lang, f"（{compat_label} 专属MOD）", f"({compat_label} Exclusive Mod)"),
                     st_frame,
                 )
                 compat_lbl.setObjectName("ModCompatWeaponLabel")
-                compat_lbl.setStyleSheet("color: #FCD34D; font-weight: 700; background: transparent;")
+                compat_lbl.setStyleSheet(f"color: {_compat_fg}; font-weight: 700; background: transparent; border: none;")
                 st_hdr_row.addWidget(compat_lbl)
 
             st_hdr_row.addStretch(1)
 
             st_lay.addLayout(st_hdr_row)
-            st_val = QLabel(stats_text, st_frame)
-            st_val.setObjectName("ResourceMethodTips")
-            st_val.setWordWrap(True)
-            st_val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            st_lay.addWidget(st_val)
+            if stats_text:
+                st_val = QLabel(stats_text, st_frame)
+                st_val.setObjectName("ResourceMethodTips")
+                st_val.setWordWrap(True)
+                st_val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                st_lay.addWidget(st_val)
             self._detail_lay.addWidget(st_frame)
 
         grouped = self.record.grouped_sources(baro_live=self._baro_live)
@@ -752,6 +962,7 @@ class ModWikiViewWidget(QWidget):
         self._inp_search = QLineEdit(self._top_frame)
         self._inp_search.setObjectName("ResourceSearchInput")
         self._inp_search.setClearButtonEnabled(True)
+        self._inp_search.setMinimumWidth(80)
         self._search_timer = QTimer(self)
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(150)
@@ -763,12 +974,14 @@ class ModWikiViewWidget(QWidget):
         self._btn_clear.setObjectName("ResourceClearBtn")
         self._btn_clear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_clear.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn_clear.clicked.connect(self._on_clear_clicked)
         search_row.addWidget(self._btn_clear)
 
         self._lbl_count = QLabel("", self._top_frame)
         self._lbl_count.setObjectName("ResourceCountLabel")
         self._lbl_count.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._lbl_count.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         search_row.addWidget(self._lbl_count)
 
         top_lay.addLayout(search_row)
@@ -778,13 +991,16 @@ class ModWikiViewWidget(QWidget):
         chip_grid.setContentsMargins(0, 0, 0, 0)
         chip_grid.setHorizontalSpacing(5)
         chip_grid.setVerticalSpacing(5)
-        for idx, (key, _zh, _en, _hex) in enumerate(MOD_SOURCE_FILTERS):
+        for idx, (key, zh, en, _hex) in enumerate(MOD_SOURCE_FILTERS):
             btn = QPushButton("", self._top_frame)
             btn.setObjectName("ResourceCatChip")
             btn.setCheckable(True)
             btn.setChecked(key == "all")
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            btn.setMinimumHeight(24)
+            btn.setToolTip(_t(self._lang, zh, en))
             btn.clicked.connect(lambda _c=False, k=key: self._select_source_filter(k))
             self._filter_buttons[key] = btn
             chip_grid.addWidget(btn, idx // 4, idx % 4)
@@ -866,9 +1082,14 @@ class ModWikiViewWidget(QWidget):
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         if isinstance(colors, dict) and colors:
+            from src.icon_manager import ClickableTextIcon
+
             self._theme_colors = dict(colors)
             if self.isVisible():
                 self._apply_filter(reset_limit=False, preserve_scroll=True)
+            else:
+                for ic in self.findChildren(ClickableTextIcon):
+                    ic.set_theme_colors(self._theme_colors)
 
     def _retranslate(self) -> None:
         self._inp_search.setPlaceholderText(
