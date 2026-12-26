@@ -1,0 +1,160 @@
+name: Update Worldstate Snapshot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-worldstate
+  cancel-in-progress: true
+
+jobs:
+  sync-worldstate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch PC worldstate and write docs/worldstate.json
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import urllib.request
+
+          URL = "https://api.warframestat.us/pc/?language=zh"
+          req = urllib.request.Request(
+              URL,
+              headers={"User-Agent": "Riven-Lens-Pages/1.0 (+https://github.com/YJGame/Riven-Lens)"},
+          )
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              raw = json.loads(resp.read().decode("utf-8"))
+
+          def extract_circuit(duviri_choices):
+              normal, sp = [], []
+              for block in duviri_choices or []:
+                  cat = str(block.get("category") or "").lower()
+                  choices = list(block.get("choices") or [])
+                  if "hard" in cat or "steel" in cat:
+                      sp.extend(choices)
+                  else:
+                      normal.extend(choices)
+              return normal, sp
+
+          vt = raw.get("voidTrader") or {}
+          vault = raw.get("vaultTrader") or {}
+          arby = raw.get("arbitration") or {}
+          sortie = raw.get("sortie") or {}
+          archon = raw.get("archonHunt") or {}
+          duviri = raw.get("duviriCycle") or {}
+          c_norm, c_sp = extract_circuit(duviri.get("choices"))
+
+          active_relics = []
+          for it in vault.get("inventory") or []:
+              name = str(it.get("item") or "")
+              if "Relic" in name or "遗物" in name:
+                  active_relics.append(name)
+
+          out = {
+              "schema_version": 1,
+              "status": "ok",
+              "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "source": "api.warframestat.us/pc",
+              "fissures": [
+                  {
+                      "tier": f.get("tier") or "",
+                      "node": f.get("node") or "",
+                      "missionType": f.get("missionType") or "",
+                      "enemy": f.get("enemy") or "",
+                      "expiry": f.get("expiry") or "",
+                      "isHard": bool(f.get("isHard")),
+                      "isStorm": bool(f.get("isStorm")),
+                  }
+                  for f in (raw.get("fissures") or [])
+                  if f.get("active", True)
+              ],
+              "void_trader": {
+                  "active": bool(vt.get("active")),
+                  "character": vt.get("character") or "Baro Ki'Teer",
+                  "location": vt.get("location") or "",
+                  "activation": vt.get("activation") or "",
+                  "expiry": vt.get("expiry") or "",
+                  "inventory": [
+                      {
+                          "item": it.get("item") or "",
+                          "ducats": it.get("ducats") or 0,
+                          "credits": it.get("credits") or 0,
+                      }
+                      for it in (vt.get("inventory") or [])
+                  ],
+              },
+              "vault_trader": {
+                  "active": bool(vault.get("active")),
+                  "character": vault.get("character") or "Varzia",
+                  "location": vault.get("location") or "Maroo's Bazaar",
+                  "activation": vault.get("activation") or "",
+                  "expiry": vault.get("expiry") or "",
+                  "active_relics": active_relics,
+              },
+              "arbitration": {
+                  "active": bool(arby.get("node")),
+                  "node": arby.get("node") or "",
+                  "type": arby.get("type") or "",
+                  "enemy": arby.get("enemy") or "",
+                  "expiry": arby.get("expiry") or "",
+                  "tier": "",
+                  "multiplier": "",
+              },
+              "sortie": {
+                  "boss": sortie.get("boss") or "",
+                  "faction": sortie.get("faction") or "",
+                  "expiry": sortie.get("expiry") or "",
+                  "variants": [
+                      {
+                          "missionType": v.get("missionType") or "",
+                          "node": v.get("node") or "",
+                          "modifier": v.get("modifier") or "",
+                      }
+                      for v in (sortie.get("variants") or [])
+                  ],
+              },
+              "archon_hunt": {
+                  "boss": archon.get("boss") or "",
+                  "faction": archon.get("faction") or "",
+                  "expiry": archon.get("expiry") or "",
+                  "missions": [
+                      {
+                          "type": m.get("type") or "",
+                          "node": m.get("node") or "",
+                      }
+                      for m in (archon.get("missions") or [])
+                  ],
+              },
+              "duviri_circuit": {
+                  "expiry": duviri.get("expiry") or "",
+                  "normal": c_norm,
+                  "steel_path": c_sp,
+              },
+          }
+
+          with open("docs/worldstate.json", "w", encoding="utf-8") as fp:
+              json.dump(out, fp, ensure_ascii=False, indent=2)
+              fp.write("\n")
+          print("Updated docs/worldstate.json with", len(out["fissures"]), "fissures")
+          PY
+
+      - name: Commit updated worldstate snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet docs/worldstate.json; then
+            git add docs/worldstate.json
+            git commit -m "chore(pages): update docs/worldstate.json snapshot"
+            git push
+          else
+            echo "No changes in docs/worldstate.json"
+          fi
