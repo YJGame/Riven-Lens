@@ -6,7 +6,7 @@
   <title>裂罅透镜 (Riven Lens) · 信息整合门户</title>
   <meta name="description" content="裂罅透镜 (Riven Lens) 零后端静态信息整合门户：实时世界状态、玩家固定配卡库、资料图鉴、遗物速查与桌面端 v3.0 使用手册。" />
   <meta name="color-scheme" content="dark" />
-  <link rel="stylesheet" href="./style.css?v=20261226b" />
+  <link rel="stylesheet" href="./style.css?v=20261226c" />
 </head>
 <body>
   <header class="site-header">
@@ -21,23 +21,23 @@
 
       <nav class="main-nav" id="mainNav" aria-label="主导航">
         <a href="#worldstate" class="nav-link" data-route="worldstate">
-          <span class="nav-icon" aria-hidden="true">🌌</span>
+          <span class="ui-mask-icon" data-mask-icon="nav_worldstate.png" aria-hidden="true"></span>
           <span class="nav-label" data-i18n="nav_worldstate">实时世界状态</span>
         </a>
         <a href="#builds" class="nav-link" data-route="builds">
-          <span class="nav-icon" aria-hidden="true">🛡️</span>
+          <span class="ui-mask-icon" data-mask-icon="warframe.png" aria-hidden="true"></span>
           <span class="nav-label" data-i18n="nav_builds">玩家固定配卡库</span>
         </a>
         <a href="#codex" class="nav-link" data-route="codex">
-          <span class="nav-icon" aria-hidden="true">📖</span>
+          <span class="ui-mask-icon" data-mask-icon="nav_codex.png" aria-hidden="true"></span>
           <span class="nav-label" data-i18n="nav_codex">资料图鉴</span>
         </a>
         <a href="#relics" class="nav-link" data-route="relics">
-          <span class="nav-icon" aria-hidden="true">💎</span>
+          <span class="ui-mask-icon" data-mask-icon="nav_relic.png" aria-hidden="true"></span>
           <span class="nav-label" data-i18n="nav_relics">遗物速查</span>
         </a>
         <a href="#manual" class="nav-link" data-route="manual">
-          <span class="nav-icon" aria-hidden="true">📘</span>
+          <span class="ui-mask-icon" data-mask-icon="loot.png" aria-hidden="true"></span>
           <span class="nav-label" data-i18n="nav_manual">用户手册</span>
         </a>
       </nav>
@@ -104,7 +104,7 @@
         <!-- 0. 世界时间循环 -->
         <article class="card ws-card ws-card-full" id="wsCyclesCard" data-ws-card="cycles">
           <div class="card-header">
-            <h2 class="card-title" data-i18n="sec_cycles">🌍 世界时间循环</h2>
+            <h2 class="card-title icon-inline"><span class="ui-mask-icon" data-mask-icon="world_time.png" aria-hidden="true"></span><span data-i18n="sec_cycles">世界时间循环</span></h2>
             <div class="card-header-right">
               <span class="badge" id="wsCyclesBadge">6 大地区实时同步</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -116,7 +116,7 @@
         <!-- 1. 仲裁与后续排期 -->
         <article class="card ws-card ws-card-arby" id="wsArbyCard" data-ws-card="arbitration">
           <div class="card-header">
-            <h2 class="card-title" data-i18n="sec_arbitration">⚖️ 仲裁任务与排期</h2>
+            <h2 class="card-title icon-inline"><span class="ui-mask-icon" data-mask-icon="nav_arbitration.png" aria-hidden="true"></span><span data-i18n="sec_arbitration">仲裁任务与排期</span></h2>
             <div class="card-header-right">
               <span class="badge badge-accent" id="wsArbyTimer">--:--</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -128,7 +128,7 @@
         <!-- 2. 本周周常 -->
         <article class="card ws-card ws-card-weekly" id="wsWeeklyCard" data-ws-card="weeklies">
           <div class="card-header">
-            <h2 class="card-title" data-i18n="sec_weeklies">📅 本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）</h2>
+            <h2 class="card-title icon-inline"><span class="ui-mask-icon" data-mask-icon="ws_weekly.png" aria-hidden="true"></span><span data-i18n="sec_weeklies">本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）</span></h2>
             <div class="card-header-right">
               <span class="badge" id="wsWeeklyBadge">实时倒计时</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -140,7 +140,7 @@
         <!-- 3. 虚空裂缝 -->
         <article class="card ws-card ws-card-full" id="wsFissuresCard" data-ws-card="fissures">
           <div class="card-header">
-            <h2 class="card-title" data-i18n="sec_fissures">⚡ 当前虚空裂缝</h2>
+            <h2 class="card-title icon-inline"><span class="ui-mask-icon" data-mask-icon="void_fissure.png" aria-hidden="true"></span><span data-i18n="sec_fissures">当前虚空裂缝</span></h2>
             <div class="fissure-controls">
               <div class="chip-row" id="wsFissureModeChips">
                 <button type="button" class="chip active" data-ws-mode="all" data-i18n="fissure_all">全部</button>
@@ -166,7 +166,7 @@
         <!-- 4. 入侵任务 -->
         <article class="card ws-card ws-card-full" id="wsInvasionsCard" data-ws-card="invasions">
           <div class="card-header">
-            <h2 class="card-title" data-i18n="sec_invasions">⚔️ 入侵任务</h2>
+            <h2 class="card-title icon-inline"><span class="ui-mask-icon" data-mask-icon="ws_invasions.png" aria-hidden="true"></span><span data-i18n="sec_invasions">入侵任务</span></h2>
             <div class="card-header-right">
               <span class="badge" id="wsInvasionsCount">0 项进行中</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -178,7 +178,7 @@
         <!-- 5. 赏金任务 -->
         <article class="card ws-card ws-card-full" id="wsBountiesCard" data-ws-card="bounties">
           <div class="card-header">
-            <h2 class="card-title" data-i18n="sec_bounties">🎯 开放世界与集团赏金</h2>
+            <h2 class="card-title icon-inline"><span class="ui-mask-icon" data-mask-icon="loot.png" aria-hidden="true"></span><span data-i18n="sec_bounties">开放世界与集团赏金</span></h2>
             <div class="card-header-right">
               <span class="badge" id="wsBountiesTimer">--:--</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -190,7 +190,7 @@
         <!-- 6. 午夜电波 -->
         <article class="card ws-card ws-card-full" id="wsNightwaveCard" data-ws-card="nightwave">
           <div class="card-header">
-            <h2 class="card-title" id="wsNightwaveTitle" data-i18n="sec_nightwave">📻 午夜电波</h2>
+            <h2 class="card-title icon-inline"><span class="ui-mask-icon" data-mask-icon="vendor_news.png" aria-hidden="true"></span><span id="wsNightwaveTitle" data-i18n="sec_nightwave">午夜电波</span></h2>
             <div class="card-header-right">
               <span class="badge badge-gold" id="wsNightwaveCount">0 项挑战</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -202,7 +202,7 @@
         <!-- 7. 虚空商人 (Baro) -->
         <article class="card ws-card ws-card-full" id="wsBaroCard" data-ws-card="baro">
           <div class="card-header">
-            <h2 class="card-title" data-i18n="sec_baro">🪙 虚空商人 (Baro Ki'Teer)</h2>
+            <h2 class="card-title icon-inline"><img class="ui-icon" data-color-icon="ducats.png" alt="" /><span data-i18n="sec_baro">虚空商人 (Baro Ki'Teer)</span></h2>
             <div class="card-header-right">
               <span class="badge badge-gold" id="wsBaroStatus">待同步</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -214,7 +214,7 @@
         <!-- 8. Prime 重生 (瓦奇娅) -->
         <article class="card ws-card ws-card-full" id="wsResurgenceCard" data-ws-card="resurgence">
           <div class="card-header">
-            <h2 class="card-title" data-i18n="sec_resurgence">✨ Prime 重生 (瓦奇娅)</h2>
+            <h2 class="card-title icon-inline"><img class="ui-icon" data-color-icon="aya.png" alt="" /><span data-i18n="sec_resurgence">Prime 重生 (瓦奇娅)</span></h2>
             <div class="card-header-right">
               <span class="badge badge-gold" id="wsResurgenceStatus">待同步</span>
               <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
@@ -496,6 +496,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="./app.js?v=20261226b"></script>
+  <script type="module" src="./app.js?v=20261226c"></script>
 </body>
 </html>

@@ -12,6 +12,100 @@ const IS_LOCAL =
   window.location.hostname === "127.0.0.1" ||
   window.location.hostname === "::1";
 
+const ICON_BASE = IS_LOCAL ? "../data/icons/" : `${REPO_CDN_BASE}data/icons/`;
+const WS_ICON_BASE = IS_LOCAL ? "../assets/icons/worldstate/" : `${REPO_CDN_BASE}assets/icons/worldstate/`;
+
+function maskIconHtml(file, small = false) {
+  const cls = small ? "ui-mask-icon ui-mask-icon-sm" : "ui-mask-icon";
+  return `<span class="${cls}" style="--icon-url:url('${ICON_BASE}${file}')" aria-hidden="true"></span>`;
+}
+
+function colorIconHtml(file, small = false, alt = "") {
+  const cls = small ? "ui-icon ui-icon-sm" : "ui-icon";
+  return `<img class="${cls}" src="${ICON_BASE}${file}" alt="${esc(alt)}" loading="lazy" />`;
+}
+
+function wsColorIconHtml(file, small = false, alt = "") {
+  const cls = small ? "ui-icon ui-icon-sm" : "ui-icon";
+  return `<img class="${cls}" src="${WS_ICON_BASE}${file}" alt="${esc(alt)}" loading="lazy" />`;
+}
+
+function hydrateStaticIcons() {
+  document.querySelectorAll("[data-mask-icon]").forEach((el) => {
+    const f = el.getAttribute("data-mask-icon");
+    if (f) el.style.setProperty("--icon-url", `url('${ICON_BASE}${f}')`);
+  });
+  document.querySelectorAll("[data-color-icon]").forEach((el) => {
+    const f = el.getAttribute("data-color-icon");
+    if (f) el.setAttribute("src", `${ICON_BASE}${f}`);
+  });
+}
+
+const RELIC_TIER_ICON = {
+  Lith: "relic_lith.png",
+  Meso: "relic_meso.png",
+  Neo: "relic_neo.png",
+  Axi: "relic_axi.png",
+  Requiem: "relic_requiem.png",
+};
+
+const POLARITY_ICON_FILES = new Set([
+  "madurai",
+  "naramon",
+  "penjaga",
+  "umbra",
+  "unairu",
+  "vazarin",
+  "zenurik",
+]);
+
+const MOD_CAT_CANON = {
+  "warframe mod": ["战甲 Mod", "Warframe Mod"],
+  "primary mod": ["主武器 Mod", "Primary Mod"],
+  primary: ["主武器 Mod", "Primary Mod"],
+  "rifle mod": ["步枪 Mod", "Rifle Mod"],
+  "shotgun mod": ["霰弹枪 Mod", "Shotgun Mod"],
+  "secondary mod": ["副武器 Mod", "Secondary Mod"],
+  secondary: ["副武器 Mod", "Secondary Mod"],
+  "melee mod": ["近战 Mod", "Melee Mod"],
+  "stance mod": ["架势 Mod", "Stance Mod"],
+  stance: ["架势 Mod", "Stance Mod"],
+  "aura mod": ["光环 Mod", "Aura Mod"],
+  "companion mod": ["同伴 Mod", "Companion Mod"],
+  "sentinel mod": ["守护 Mod", "Sentinel Mod"],
+  sentinel: ["守护 Mod", "Sentinel Mod"],
+  "archwing mod": ["曲翼 Mod", "Archwing Mod"],
+  "arch-gun mod": ["曲翼枪械 Mod", "Arch-Gun Mod"],
+  "arch-melee mod": ["曲翼近战 Mod", "Arch-Melee Mod"],
+  "necramech mod": ["殁世机甲 Mod", "Necramech Mod"],
+  "parazon mod": ["灭骸之刃 Mod", "Parazon Mod"],
+  "plexus mod": ["舰融 Mod", "Plexus Mod"],
+  "k-drive mod": ["K式悬浮板 Mod", "K-Drive Mod"],
+  "posture mod": ["爪姿 Mod", "Posture Mod"],
+  "beast claws mod": ["野兽利爪 Mod", "Beast Claws Mod"],
+  mod: ["通用 Mod", "General Mod"],
+};
+
+const RARITY_ZH = {
+  Common: "普通",
+  Uncommon: "罕见",
+  Rare: "稀有",
+  Legendary: "传奇",
+};
+
+function getModCategoryLabel(tp) {
+  const key = String(tp || "").trim().toLowerCase();
+  const pair = MOD_CAT_CANON[key];
+  if (pair) return isEn() ? pair[1] : pair[0];
+  return tp || (isEn() ? "Mod" : "通用 Mod");
+}
+
+function getModCategoryKey(tp) {
+  const key = String(tp || "").trim().toLowerCase();
+  const pair = MOD_CAT_CANON[key];
+  return pair ? pair[1] : String(tp || "Mod").trim();
+}
+
 const ROUTES = ["worldstate", "builds", "codex", "relics", "manual"];
 
 const FISSURE_SORT_STORAGE_KEY = "rl_fissure_sort";
@@ -64,15 +158,15 @@ const I18N = {
     preset_farm: "刷图精简",
     preset_weekly: "周常查缺",
     preset_reset: "重置默认排版",
-    sec_cycles: "🌍 世界时间循环",
-    sec_arbitration: "⚖️ 仲裁任务与排期",
-    sec_weeklies: "📅 本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）",
-    sec_fissures: "⚡ 当前虚空裂缝",
-    sec_invasions: "⚔️ 入侵任务",
-    sec_bounties: "🎯 开放世界与集团赏金",
-    sec_nightwave: "📻 午夜电波",
-    sec_baro: "🪙 虚空商人 (Baro Ki'Teer)",
-    sec_resurgence: "✨ Prime 重生 (瓦奇娅)",
+    sec_cycles: "世界时间循环",
+    sec_arbitration: "仲裁任务与排期",
+    sec_weeklies: "本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）",
+    sec_fissures: "当前虚空裂缝",
+    sec_invasions: "入侵任务",
+    sec_bounties: "开放世界与集团赏金",
+    sec_nightwave: "午夜电波",
+    sec_baro: "虚空商人 (Baro Ki'Teer)",
+    sec_resurgence: "Prime 重生 (瓦奇娅)",
     fissure_all: "全部",
     fissure_normal: "普通星图",
     fissure_steel: "钢铁之路",
@@ -105,15 +199,15 @@ const I18N = {
     preset_farm: "Farm Focus",
     preset_weekly: "Weeklies",
     preset_reset: "Reset Layout",
-    sec_cycles: "🌍 World Cycles",
-    sec_arbitration: "⚖️ Arbitration & Schedule",
-    sec_weeklies: "📅 Weeklies (Sortie / Archon / Circuit / Archimedea)",
-    sec_fissures: "⚡ Void Fissures",
-    sec_invasions: "⚔️ Invasions",
-    sec_bounties: "🎯 Open-World & Syndicate Bounties",
-    sec_nightwave: "📻 Nightwave",
-    sec_baro: "🪙 Void Trader (Baro Ki'Teer)",
-    sec_resurgence: "✨ Prime Resurgence (Varzia)",
+    sec_cycles: "World Cycles",
+    sec_arbitration: "Arbitration & Schedule",
+    sec_weeklies: "Weeklies (Sortie / Archon / Circuit / Archimedea)",
+    sec_fissures: "Void Fissures",
+    sec_invasions: "Invasions",
+    sec_bounties: "Open-World & Syndicate Bounties",
+    sec_nightwave: "Nightwave",
+    sec_baro: "Void Trader (Baro Ki'Teer)",
+    sec_resurgence: "Prime Resurgence (Varzia)",
     fissure_all: "All",
     fissure_normal: "Normal",
     fissure_steel: "Steel Path",
@@ -797,7 +891,10 @@ function applyLanguage(lang) {
   if (state.wsData) renderWorldstate();
   else applyWsLayout();
   if (state.buildsLoaded && state.route === "builds") renderBuilds();
-  if (state.route === "codex" && state.codexFiltered.length) renderCodex();
+  if (state.route === "codex" && state.codexFiltered.length) {
+    populateCodexTags();
+    renderCodex();
+  }
   if (state.relicsLoaded && state.route === "relics") renderRelics();
 }
 
@@ -915,17 +1012,22 @@ function renderCyclesCard(d) {
     return;
   }
   bodyEl.innerHTML = `<div class="cycles-grid">${list
-    .map(
-      (c) => `
+    .map((c) => {
+      let stateIcon = "";
+      if (c.key === "vallis") {
+        const isWarm = String(c.state_zh || "").includes("温暖");
+        stateIcon = wsColorIconHtml(isWarm ? "vallis_warm.png" : "vallis_cold.png", true);
+      }
+      return `
       <div class="cycle-tile ${c.highlight ? "is-highlight" : ""}">
         <span class="cycle-name">${esc(c.name_zh || c.key)}</span>
         <div class="cycle-row">
-          <span class="cycle-state">${esc(c.state_zh || "")}</span>
+          <span class="cycle-state icon-inline">${stateIcon}<span>${esc(c.state_zh || "")}</span></span>
           <span class="countdown" data-target="${esc(c.expiry || "")}">--:--</span>
         </div>
       </div>
-    `
-    )
+    `;
+    })
     .join("")}</div>`;
 }
 
@@ -1173,6 +1275,7 @@ function renderGroupedTraderItems(items, groupsMeta, classifyFn, renderPriceFn) 
         <details class="cat-group"${openAttr}>
           <summary class="cat-summary">
             <span class="cat-summary-left">
+              ${g.icon ? maskIconHtml(g.icon, true) : ""}
               <span>${esc(g.label)}</span>
               <span class="badge mono">${list.length}</span>
             </span>
@@ -1180,10 +1283,10 @@ function renderGroupedTraderItems(items, groupsMeta, classifyFn, renderPriceFn) 
           <div class="trader-items-grid">
             ${list
               .map(({ it, rawEn, displayName }) => {
-                const priceText = renderPriceFn(it);
+                const priceHtml = renderPriceFn(it);
                 return `<div class="trader-item">
                   <span class="trader-item-name" title="${esc(displayName)}${rawEn && rawEn !== displayName ? ` (${esc(rawEn)})` : ""}">${esc(displayName)}</span>
-                  ${priceText ? `<span class="trader-item-price mono">${esc(priceText)}</span>` : ""}
+                  ${priceHtml ? `<span class="trader-item-price mono icon-inline">${priceHtml}</span>` : ""}
                 </div>`;
               })
               .join("")}
@@ -1213,17 +1316,19 @@ function renderBaroCard(d) {
   const baroLabel = baroActive ? "离开倒计时" : "抵达倒计时";
 
   const BARO_GROUPS = [
-    { key: "mod", label: "⚡ Prime / Mod", defaultOpen: true },
-    { key: "weapon", label: "⚔️ 武器", defaultOpen: true },
-    { key: "relic", label: "💎 遗物", defaultOpen: true },
-    { key: "cosmetic", label: "🎨 外观 / 装饰 / 其他", defaultOpen: false },
+    { key: "mod", label: isEn() ? "Prime / Mods" : "Prime / Mod", icon: "mod.png", defaultOpen: true },
+    { key: "weapon", label: isEn() ? "Weapons" : "武器", icon: "rifle.png", defaultOpen: true },
+    { key: "relic", label: isEn() ? "Relics" : "遗物", icon: "nav_relic.png", defaultOpen: true },
+    { key: "cosmetic", label: isEn() ? "Cosmetics / Misc" : "外观 / 装饰 / 其他", icon: "cosmetic.png", defaultOpen: false },
   ];
 
   let invHtml = "";
   if (invList.length > 0) {
     invHtml = renderGroupedTraderItems(invList, BARO_GROUPS, classifyBaroItem, (it) => {
       const cr = formatCreditsShort(it.credits);
-      return `${it.ducats ?? 0}D${cr ? ` · ${cr}` : ""}`;
+      const ducatPart = `${esc(it.ducats ?? 0)}${colorIconHtml("ducats.png", true, "D")}`;
+      const crPart = cr ? ` · ${esc(cr)}${colorIconHtml("credits.png", true, "cr")}` : "";
+      return `${ducatPart}${crPart}`;
     });
   } else if (!baroActive || vt.status === "away") {
     invHtml = `<div class="notice-card" style="margin:10px 0 0;padding:10px 12px">
@@ -1252,16 +1357,20 @@ function renderResurgenceCard(d) {
   statusEl.textContent = vaultInv.length > 0 ? `在售 (${vaultInv.length}项)` : "常驻玛鲁市集";
 
   const VARZIA_GROUPS = [
-    { key: "frame_pack", label: "🛡️ 战甲 / 礼包", defaultOpen: true },
-    { key: "weapon", label: "⚔️ 武器 / 部件", defaultOpen: true },
-    { key: "relic", label: "💎 遗物", defaultOpen: true },
-    { key: "cosmetic", label: "🎨 外观 / 其他", defaultOpen: false },
+    { key: "frame_pack", label: isEn() ? "Warframes / Packs" : "战甲 / 礼包", icon: "warframe.png", defaultOpen: true },
+    { key: "weapon", label: isEn() ? "Weapons / Parts" : "武器 / 部件", icon: "rifle.png", defaultOpen: true },
+    { key: "relic", label: isEn() ? "Relics" : "遗物", icon: "nav_relic.png", defaultOpen: true },
+    { key: "cosmetic", label: isEn() ? "Cosmetics / Misc" : "外观 / 其他", icon: "cosmetic.png", defaultOpen: false },
   ];
 
   const listHtml =
     vaultInv.length > 0
       ? renderGroupedTraderItems(vaultInv, VARZIA_GROUPS, classifyVarziaItem, (it) =>
-          it.regal_aya ? `${it.regal_aya} 御品` : it.aya ? `${it.aya} 阿耶` : ""
+          it.regal_aya
+            ? `${esc(it.regal_aya)}${colorIconHtml("aya.png", true, "Aya")}`
+            : it.aya
+              ? `${esc(it.aya)}${colorIconHtml("aya.png", true, "Aya")}`
+              : ""
         )
       : `<div class="notice-card" style="margin:10px 0 0;padding:10px 12px">
           <div class="notice-body">✨ 瓦奇娅常驻火星玛鲁市集，可前往「遗物速查」视图筛选 Prime 重生遗物。</div>
@@ -1620,9 +1729,11 @@ function renderFissuresCard(d) {
     .map((tier) => {
       const list = groups.get(tier).sort((a, b) => getExpMs(a) - getExpMs(b));
       const label = TIER_ZH_MAP[tier] || tier;
+      const tierIcon = RELIC_TIER_ICON[tier] ? maskIconHtml(RELIC_TIER_ICON[tier], true) : "";
       return `
         <div>
           <h3 class="fissure-tier-title">
+            ${tierIcon}
             <span>${esc(label)}</span>
             <span class="badge mono">${list.length}</span>
           </h3>
@@ -2032,22 +2143,27 @@ function getCurrentCodexSource() {
 function populateCodexTags() {
   const sel = document.getElementById("codexTagSelect");
   const src = getCurrentCodexSource();
-  const tags = new Set();
+  const tagMap = new Map();
 
   for (const item of src) {
-    if (state.codexSub === "resources" && item.category) tags.add(item.category);
-    else if (state.codexSub === "mods" && item.tp) tags.add(item.tp);
-    else if ((state.codexSub === "warframes" || state.codexSub === "weapons") && item.primary_source_zh) {
-      tags.add(item.primary_source_zh);
+    if (state.codexSub === "resources" && item.category) {
+      tagMap.set(item.category, item.category);
+    } else if (state.codexSub === "mods" && item.tp) {
+      const canonKey = getModCategoryKey(item.tp);
+      tagMap.set(canonKey, getModCategoryLabel(item.tp));
+    } else if ((state.codexSub === "warframes" || state.codexSub === "weapons") && item.primary_source_zh) {
+      tagMap.set(item.primary_source_zh, item.primary_source_zh);
     }
   }
 
+  const allLabel = isEn() ? `All Categories (${tagMap.size})` : `全部分类 (${tagMap.size})`;
   sel.innerHTML =
-    `<option value="">全部分类 (${tags.size})</option>` +
-    [...tags]
-      .sort((a, b) => a.localeCompare(b, "zh-CN"))
-      .map((t) => `<option value="${esc(t)}">${esc(t)}</option>`)
+    `<option value="">${esc(allLabel)}</option>` +
+    [...tagMap.entries()]
+      .sort((a, b) => a[1].localeCompare(b[1], "zh-CN"))
+      .map(([val, label]) => `<option value="${esc(val)}">${esc(label)}</option>`)
       .join("");
+  sel.value = state.codexTag;
 }
 
 function applyCodexFilters(resetLimit = true) {
@@ -2073,12 +2189,13 @@ function applyCodexFilters(resetLimit = true) {
     }
 
     if (state.codexSub === "mods") {
-      if (tag && item.tp !== tag) return false;
+      if (tag && getModCategoryKey(item.tp) !== tag) return false;
       if (q) {
         const blob = [
           item.zh,
           item.en,
           item.tp,
+          getModCategoryLabel(item.tp),
           item.rar,
           ...(item.sr || []).slice(0, 8).map((s) => `${s.zh || ""} ${s.en || ""}`),
         ].join(" ");
@@ -2162,18 +2279,22 @@ function renderResourceCard(item) {
 
 function renderModCard(item) {
   const sources = (item.sr || []).slice(0, 4);
+  const catLabel = getModCategoryLabel(item.tp);
+  const rarLabel = isEn() ? (item.rar || "") : (RARITY_ZH[item.rar] || item.rar || "");
+  const polKey = String(item.pol || "").toLowerCase();
+  const polIcon = POLARITY_ICON_FILES.has(polKey) ? maskIconHtml(`polarities/pol_${polKey}.png`, true) : "";
   return `
     <article class="codex-card">
       <div class="codex-head">
         <div>
-          <h3 class="codex-name">${esc(item.zh || item.en)}</h3>
-          <div class="codex-en">${esc(item.en || "")}</div>
+          <h3 class="codex-name">${esc(isEn() ? (item.en || item.zh) : (item.zh || item.en))}</h3>
+          <div class="codex-en">${esc(isEn() ? (item.zh || "") : (item.en || ""))}</div>
         </div>
-        <span class="badge badge-gold">${esc(item.tp || "Mod")}</span>
+        <span class="badge badge-gold">${esc(catLabel)}</span>
       </div>
       <div class="tag-list">
-        ${item.rar ? `<span class="mini-tag">稀有度：${esc(item.rar)}</span>` : ""}
-        ${item.pol ? `<span class="mini-tag">极性：${esc(item.pol)}</span>` : ""}
+        ${rarLabel ? `<span class="mini-tag">${isEn() ? "Rarity" : "稀有度"}：${esc(rarLabel)}</span>` : ""}
+        ${item.pol ? `<span class="mini-tag icon-inline">${polIcon}<span>${isEn() ? "Polarity" : "极性"}：${esc(item.pol)}</span></span>` : ""}
       </div>
       <div class="drop-list">
         ${
@@ -2356,13 +2477,17 @@ function renderRelicCard(r) {
   const srcHint = topSrc
     ? `推荐刷点：${topSrc.pz || topSrc.pe || ""}-${topSrc.nz || topSrc.ne || ""} (${topSrc.mz || topSrc.me || ""}${topSrc.rot ? ` ${topSrc.rot}轮` : ""})`
     : stMeta.label;
-  const radText = `H [${r.en}] Radshare 1/4`;
+  const radText = isEn()
+    ? `H [${r.en || r.zh}] Radshare 1/4`
+    : `开 [${r.zh || r.en}] 光辉 4=1`;
+  const radBtnLabel = isEn() ? "Copy Radshare" : "复制 Radshare 喊话";
+  const tierIcon = RELIC_TIER_ICON[r.t] ? maskIconHtml(RELIC_TIER_ICON[r.t], true) : "";
 
   return `
     <article class="relic-card">
       <div class="relic-head">
         <div>
-          <h3 class="relic-title">${esc(isEn() ? (r.en || r.zh) : (r.zh || r.en))}</h3>
+          <h3 class="relic-title icon-inline">${tierIcon}<span>${esc(isEn() ? (r.en || r.zh) : (r.zh || r.en))}</span></h3>
           <div class="relic-en">${esc(isEn() ? (r.zh || "") : (r.en || ""))}</div>
         </div>
         <span class="status-badge ${stMeta.cls}">${stMeta.label}</span>
@@ -2372,17 +2497,17 @@ function renderRelicCard(r) {
         ${drops
           .map((d) => {
             const rar = d.rarity || "Common";
-            const ducatStr = d.ducats ? `${d.ducats}D` : "";
+            const ducatHtml = d.ducats ? `<span class="icon-inline" style="color:var(--gold-bright)">${esc(d.ducats)}${colorIconHtml("ducats.png", true, "D")}</span>` : "";
             const chanceStr =
               d.intact !== undefined && d.radiant !== undefined
                 ? `${d.intact}% / ${d.radiant}%`
                 : "";
             return `
               <div class="relic-drop-row rar-${esc(rar)}">
-                <span class="rar-text-${esc(rar)}">${esc(d.zh || d.en)}</span>
+                <span class="rar-text-${esc(rar)}">${esc(isEn() ? (d.en || d.zh) : (d.zh || d.en))}</span>
                 <span class="relic-drop-meta">
                   ${chanceStr ? `<span title="完整 / 光辉概率">${esc(chanceStr)}</span>` : ""}
-                  ${ducatStr ? `<span style="color:var(--gold-bright)">${esc(ducatStr)}</span>` : ""}
+                  ${ducatHtml}
                 </span>
               </div>
             `;
@@ -2393,7 +2518,7 @@ function renderRelicCard(r) {
       <div class="relic-foot">
         <span class="relic-src-note" title="${esc(srcHint)}">${esc(srcHint)}</span>
         <button type="button" class="btn btn-secondary btn-sm btn-radshare" data-rad="${esc(radText)}">
-          复制 Radshare 喊话
+          ${esc(radBtnLabel)}
         </button>
       </div>
     </article>
@@ -2783,11 +2908,12 @@ function bindEvents() {
     if (!text) return;
     const ok = await copyText(text);
     if (ok) {
-      btn.textContent = "✓ 已复制";
+      const origLabel = btn.textContent;
+      btn.textContent = isEn() ? "✓ Copied" : "✓ 已复制";
       btn.classList.add("btn-copied");
-      showToast(`已复制：${text}`);
+      showToast(`${isEn() ? "Copied: " : "已复制："}${text}`);
       setTimeout(() => {
-        btn.textContent = "复制 Radshare 喊话";
+        btn.textContent = origLabel;
         btn.classList.remove("btn-copied");
       }, 2000);
     } else {
@@ -2798,6 +2924,7 @@ function bindEvents() {
 
 function init() {
   applyTheme(state.theme);
+  hydrateStaticIcons();
   bindEvents();
   applyLanguage(state.lang);
   loadWorldstate();

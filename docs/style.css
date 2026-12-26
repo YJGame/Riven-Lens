@@ -309,6 +309,51 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- 复用仓库静态图标（彩色实体 + 单色 mask-image 自适应主题） ---------- */
+.ui-icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.ui-icon-sm {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+
+.ui-mask-icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-image: var(--icon-url);
+  mask-image: var(--icon-url);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+.ui-mask-icon-sm {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+
+.icon-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 /* ---------- 顶部导航 ---------- */
 .site-header {
   position: sticky;
