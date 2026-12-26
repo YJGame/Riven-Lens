@@ -1,27 +1,9 @@
 {
   "schema_version": 2,
   "status": "ok",
-  "updated_at": "2026-12-26T19:34:00Z",
+  "updated_at": "2026-12-26T19:56:07Z",
   "source": "https://oracle.browse.wf/worldState.min.json",
   "fissures": [
-    {
-      "tier": "Axi",
-      "node": "Narcissus (冥王星)",
-      "missionType": "歼灭",
-      "enemy": "Corpus",
-      "expiry": "2026-12-26T19:42:34Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Axi",
-      "node": "Naeglar (阋神星)",
-      "missionType": "清巢",
-      "enemy": "Infested",
-      "expiry": "2026-12-26T19:40:35Z",
-      "isHard": true,
-      "isStorm": false
-    },
     {
       "tier": "Axi",
       "node": "神王塔 (虚空)",
@@ -59,29 +41,11 @@
       "isStorm": false
     },
     {
-      "tier": "Requiem",
-      "node": "Koro (赤毒要塞)",
-      "missionType": "强袭",
-      "enemy": "Grineer",
-      "expiry": "2026-12-26T19:39:19Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
       "tier": "Neo",
       "node": "Stephano (天王星)",
       "missionType": "防御",
       "enemy": "Grineer",
       "expiry": "2026-12-26T20:15:03Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Neo",
-      "node": "Larissa (海王星)",
-      "missionType": "移动防御",
-      "enemy": "Corpus",
-      "expiry": "2026-12-26T19:53:24Z",
       "isHard": false,
       "isStorm": false
     },
@@ -141,19 +105,19 @@
     },
     {
       "tier": "Meso",
-      "node": "Shklovsky (火卫一)",
-      "missionType": "间谍",
-      "enemy": "Corpus",
-      "expiry": "2026-12-26T20:37:19Z",
+      "node": "Enceladus (土星)",
+      "missionType": "破坏",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T20:46:34Z",
       "isHard": false,
       "isStorm": false
     },
     {
       "tier": "Meso",
-      "node": "Enceladus (土星)",
-      "missionType": "破坏",
-      "enemy": "Grineer",
-      "expiry": "2026-12-26T20:46:34Z",
+      "node": "Shklovsky (火卫一)",
+      "missionType": "间谍",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T20:37:19Z",
       "isHard": false,
       "isStorm": false
     },
@@ -257,71 +221,44 @@
       "isStorm": false
     },
     {
-      "tier": "Meso",
-      "node": "CrewBattleNode501",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T19:50:03Z",
+      "tier": "Axi",
+      "node": "光理塔 (虚空)",
+      "missionType": "拦截",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-26T21:11:01Z",
       "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Lith",
-      "node": "CrewBattleNode515",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T19:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Neo",
-      "node": "CrewBattleNode516",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T19:50:03Z",
-      "isHard": false,
-      "isStorm": true
+      "isStorm": false
     },
     {
       "tier": "Axi",
-      "node": "CrewBattleNode527",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T19:50:03Z",
+      "node": "Xini (阋神星)",
+      "missionType": "拦截",
+      "enemy": "Infested",
+      "expiry": "2026-12-26T21:29:53Z",
       "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Lith",
-      "node": "CrewBattleNode518",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T19:50:03Z",
-      "isHard": false,
-      "isStorm": true
+      "isStorm": false
     },
     {
       "tier": "Axi",
-      "node": "CrewBattleNode550",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T19:50:03Z",
+      "node": "Palus (冥王星)",
+      "missionType": "生存",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T21:01:04Z",
       "isHard": false,
-      "isStorm": true
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "守护神塔 (虚空)",
+      "missionType": "破坏",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-26T21:37:52Z",
+      "isHard": true,
+      "isStorm": false
     },
     {
       "tier": "Lith",
       "node": "CrewBattleNode522",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T20:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Lith",
-      "node": "CrewBattleNode512",
       "missionType": "九重天虚空风暴",
       "enemy": "",
       "expiry": "2026-12-26T20:50:03Z",
@@ -338,8 +275,8 @@
       "isStorm": true
     },
     {
-      "tier": "Axi",
-      "node": "CrewBattleNode553",
+      "tier": "Lith",
+      "node": "CrewBattleNode512",
       "missionType": "九重天虚空风暴",
       "enemy": "",
       "expiry": "2026-12-26T20:50:03Z",
@@ -363,6 +300,15 @@
       "expiry": "2026-12-26T20:50:03Z",
       "isHard": false,
       "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode553",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T20:50:03Z",
+      "isHard": false,
+      "isStorm": true
     }
   ],
   "void_trader": {
@@ -377,6 +323,7 @@
         "item": "尼迪纳冬至肩甲",
         "name_zh": "尼迪纳冬至肩甲",
         "name": "Nidina Armor Solstice Shoulder Plate",
+        "category": "cosmetic",
         "ducats": 275,
         "credits": 200000
       },
@@ -384,6 +331,7 @@
         "item": "Ki'Teer 冬至披饰",
         "name_zh": "Ki'Teer 冬至披饰",
         "name": "Ki'Teer Solstice Syandana",
+        "category": "cosmetic",
         "ducats": 425,
         "credits": 200000
       },
@@ -391,6 +339,7 @@
         "item": "沙漠鳐鱼玩偶",
         "name_zh": "沙漠鳐鱼玩偶",
         "name": "Desert Skate Floof",
+        "category": "cosmetic",
         "ducats": 125,
         "credits": 100000
       },
@@ -398,6 +347,7 @@
         "item": "\"混乱\"玩偶",
         "name_zh": "\"混乱\"玩偶",
         "name": "FASS FLOOF",
+        "category": "cosmetic",
         "ducats": 150,
         "credits": 125000
       },
@@ -405,6 +355,7 @@
         "item": "\"秩序\"玩偶",
         "name_zh": "\"秩序\"玩偶",
         "name": "VOME FLOOF",
+        "category": "cosmetic",
         "ducats": 150,
         "credits": 125000
       },
@@ -412,6 +363,7 @@
         "item": "Baro Ki'Teer 玩偶",
         "name_zh": "Baro Ki'Teer 玩偶",
         "name": "Baro Ki'Teer Floof",
+        "category": "cosmetic",
         "ducats": 100,
         "credits": 125000
       },
@@ -419,6 +371,7 @@
         "item": "Inaros 玩偶",
         "name_zh": "Inaros 玩偶",
         "name": "Inaros Floof",
+        "category": "cosmetic",
         "ducats": 120,
         "credits": 90000
       },
@@ -426,6 +379,7 @@
         "item": "殁世械灵玩偶",
         "name_zh": "殁世械灵玩偶",
         "name": "Necraloid Floof",
+        "category": "cosmetic",
         "ducats": 140,
         "credits": 130000
       },
@@ -433,6 +387,7 @@
         "item": "毁灭 Grineer Prime",
         "name_zh": "毁灭 Grineer Prime",
         "name": "Primed Smite Grineer",
+        "category": "mod",
         "ducats": 350,
         "credits": 140000
       },
@@ -440,6 +395,7 @@
         "item": "剑风 Prime",
         "name_zh": "剑风 Prime",
         "name": "Primed Reach",
+        "category": "mod",
         "ducats": 300,
         "credits": 220000
       },
@@ -447,6 +403,7 @@
         "item": "手枪精通 Prime",
         "name_zh": "手枪精通 Prime",
         "name": "Primed Pistol Gambit",
+        "category": "mod",
         "ducats": 400,
         "credits": 220000
       },
@@ -454,6 +411,7 @@
         "item": "手枪弹药转换 Prime",
         "name_zh": "手枪弹药转换 Prime",
         "name": "Primed Pistol Ammo Mutation",
+        "category": "mod",
         "ducats": 400,
         "credits": 140000
       },
@@ -461,6 +419,7 @@
         "item": "驱逐 Infested Prime",
         "name_zh": "驱逐 Infested Prime",
         "name": "Primed Expel Infested",
+        "category": "mod",
         "ducats": 350,
         "credits": 140000
       },
@@ -468,6 +427,7 @@
         "item": "驱逐 Grineer Prime",
         "name_zh": "驱逐 Grineer Prime",
         "name": "Primed Expel Grineer",
+        "category": "mod",
         "ducats": 350,
         "credits": 140000
       },
@@ -475,6 +435,7 @@
         "item": "致残枪弹",
         "name_zh": "致残枪弹",
         "name": "Maim",
+        "category": "mod",
         "ducats": 375,
         "credits": 150000
       },
@@ -482,6 +443,7 @@
         "item": "抵近射击 Prime",
         "name_zh": "抵近射击 Prime",
         "name": "Primed Point Blank",
+        "category": "mod",
         "ducats": 300,
         "credits": 110000
       },
@@ -489,6 +451,7 @@
         "item": "爆发装填 Prime",
         "name_zh": "爆发装填 Prime",
         "name": "Primed Fast Hands",
+        "category": "mod",
         "ducats": 375,
         "credits": 120000
       },
@@ -496,6 +459,7 @@
         "item": "步枪弹药转换 Prime",
         "name_zh": "步枪弹药转换 Prime",
         "name": "Primed Rifle Ammo Mutation",
+        "category": "mod",
         "ducats": 400,
         "credits": 140000
       },
@@ -503,6 +467,7 @@
         "item": "电冲弹药",
         "name_zh": "电冲弹药",
         "name": "Shell Shock",
+        "category": "mod",
         "ducats": 300,
         "credits": 150000
       },
@@ -510,6 +475,7 @@
         "item": "充电弹头 Prime",
         "name_zh": "充电弹头 Prime",
         "name": "Primed Charged Shell",
+        "category": "mod",
         "ducats": 350,
         "credits": 200000
       },
@@ -517,6 +483,7 @@
         "item": "急冻控场 Prime",
         "name_zh": "急冻控场 Prime",
         "name": "Primed Chilling Grasp",
+        "category": "mod",
         "ducats": 350,
         "credits": 125000
       },
@@ -524,6 +491,7 @@
         "item": "棱晶 朔月女神披饰",
         "name_zh": "棱晶 朔月女神披饰",
         "name": "Prisma Hecate Syandana",
+        "category": "cosmetic",
         "ducats": 250,
         "credits": 300000
       },
@@ -531,6 +499,7 @@
         "item": "后纪 A2 遗物",
         "name_zh": "后纪 A2 遗物",
         "name": "Axi A2 Relic",
+        "category": "relic",
         "ducats": 50,
         "credits": 45000
       },
@@ -538,6 +507,7 @@
         "item": "灭亡 Grineer Prime",
         "name_zh": "灭亡 Grineer Prime",
         "name": "Primed Bane of Grineer",
+        "category": "mod",
         "ducats": 400,
         "credits": 140000
       },
@@ -545,6 +515,7 @@
         "item": "棱晶·马谢特砍刀",
         "name_zh": "棱晶·马谢特砍刀",
         "name": "Prisma Machete",
+        "category": "weapon",
         "ducats": 400,
         "credits": 200000
       },
@@ -552,6 +523,7 @@
         "item": "驱逐奥罗金 Prime",
         "name_zh": "驱逐奥罗金 Prime",
         "name": "Primed Expel Orokin",
+        "category": "mod",
         "ducats": 350,
         "credits": 140000
       },
@@ -559,6 +531,7 @@
         "item": "Lotus 幻纹",
         "name_zh": "Lotus 幻纹",
         "name": "Lotus Ephemera",
+        "category": "cosmetic",
         "ducats": 250,
         "credits": 450000
       },
@@ -566,6 +539,7 @@
         "item": "冷冻光束步枪·破坏者",
         "name_zh": "冷冻光束步枪·破坏者",
         "name": "Glaxion Vandal",
+        "category": "weapon",
         "ducats": 475,
         "credits": 250000
       },
@@ -573,6 +547,7 @@
         "item": "净化奥罗金 Prime",
         "name_zh": "净化奥罗金 Prime",
         "name": "Primed Cleanse Orokin",
+        "category": "mod",
         "ducats": 350,
         "credits": 140000
       },
@@ -580,6 +555,7 @@
         "item": "Xaku Prex 卡牌",
         "name_zh": "Xaku Prex 卡牌",
         "name": "Xaku Prex",
+        "category": "cosmetic",
         "ducats": 75,
         "credits": 100000
       },
@@ -587,6 +563,7 @@
         "item": "曲翼可动式模型",
         "name_zh": "曲翼可动式模型",
         "name": "Archwing Articula",
+        "category": "cosmetic",
         "ducats": 100,
         "credits": 330000
       },
@@ -594,6 +571,7 @@
         "item": "Ki'Teer 恐鸟宠物外观",
         "name_zh": "Ki'Teer 恐鸟宠物外观",
         "name": "Ki'Teer Moa Pet Skin",
+        "category": "cosmetic",
         "ducats": 500,
         "credits": 325000
       },
@@ -601,6 +579,7 @@
         "item": "熔铸肩甲",
         "name_zh": "熔铸肩甲",
         "name": "Mulciber Shoulder Plate",
+        "category": "cosmetic",
         "ducats": 315,
         "credits": 215000
       },
@@ -608,6 +587,7 @@
         "item": "熔铸膝甲",
         "name_zh": "熔铸膝甲",
         "name": "Mulciber Knee Plate",
+        "category": "cosmetic",
         "ducats": 300,
         "credits": 200000
       },
@@ -615,6 +595,7 @@
         "item": "熔铸胸甲",
         "name_zh": "熔铸胸甲",
         "name": "Mulciber Chest Plate",
+        "category": "cosmetic",
         "ducats": 325,
         "credits": 250000
       },
@@ -622,6 +603,7 @@
         "item": "双剑浮萍外观",
         "name_zh": "双剑浮萍外观",
         "name": "Dual Sword Lemnas Skin",
+        "category": "weapon",
         "ducats": 350,
         "credits": 300000
       },
@@ -629,6 +611,7 @@
         "item": "虚空商人",
         "name_zh": "虚空商人",
         "name": "Colour Picker Kiteer Item B",
+        "category": "",
         "ducats": 200,
         "credits": 250000
       },
@@ -636,6 +619,7 @@
         "item": "Ordis 具象化雕像",
         "name_zh": "Ordis 具象化雕像",
         "name": "Ordis Reified Statue",
+        "category": "cosmetic",
         "ducats": 350,
         "credits": 275000
       },
@@ -643,6 +627,7 @@
         "item": "陌生人的头罩",
         "name_zh": "陌生人的头罩",
         "name": "The Stranger's Hood",
+        "category": "cosmetic",
         "ducats": 550,
         "credits": 500000
       },
@@ -650,6 +635,7 @@
         "item": "Ki'Teer 尊崇幻纹",
         "name_zh": "Ki'Teer 尊崇幻纹",
         "name": "Ki'Teer Reverence Ephemera",
+        "category": "cosmetic",
         "ducats": 250,
         "credits": 350000
       },
@@ -657,6 +643,7 @@
         "item": "「蒙面者的经纬仪号」船员套服袖件",
         "name_zh": "「蒙面者的经纬仪号」船员套服袖件",
         "name": "Masker's Theodolite Crewsuit Sleeves",
+        "category": "cosmetic",
         "ducats": 300,
         "credits": 275000
       },
@@ -664,6 +651,7 @@
         "item": "棱晶·楞次弓",
         "name_zh": "棱晶·楞次弓",
         "name": "Prisma Lenz",
+        "category": "weapon",
         "ducats": 575,
         "credits": 200000
       },
@@ -671,6 +659,7 @@
         "item": "致命效率 Prime",
         "name_zh": "致命效率 Prime",
         "name": "Primed Deadly Efficiency",
+        "category": "mod",
         "ducats": 375,
         "credits": 300000
       },
@@ -678,6 +667,7 @@
         "item": "棱晶 Lotus 烈焰纹章",
         "name_zh": "棱晶 Lotus 烈焰纹章",
         "name": "Prisma Lotus Flame Sigil",
+        "category": "cosmetic",
         "ducats": 55,
         "credits": 60000
       },
@@ -685,6 +675,7 @@
         "item": "《Jade 之影》登录音乐",
         "name_zh": "《Jade 之影》登录音乐",
         "name": "Jade Shadows Login Music",
+        "category": "",
         "ducats": 150,
         "credits": 170000
       },
@@ -692,6 +683,7 @@
         "item": "《惊惧之心》登录音乐",
         "name_zh": "《惊惧之心》登录音乐",
         "name": "Heart of Deimos Login Music",
+        "category": "",
         "ducats": 155,
         "credits": 160000
       },
@@ -699,6 +691,7 @@
         "item": "Koumei 掷骰浮印",
         "name_zh": "Koumei 掷骰浮印",
         "name": "Koumei Dice Glyph",
+        "category": "",
         "ducats": 80,
         "credits": 55000
       },
@@ -706,6 +699,7 @@
         "item": "棱晶·特拉",
         "name_zh": "棱晶·特拉",
         "name": "Prisma Tetra",
+        "category": "weapon",
         "ducats": 400,
         "credits": 50000
       },
@@ -713,6 +707,7 @@
         "item": "Inaros 古墓场景",
         "name_zh": "Inaros 古墓场景",
         "name": "Inaros Tomb Scene",
+        "category": "",
         "ducats": 325,
         "credits": 175000
       },
@@ -720,6 +715,7 @@
         "item": "Grustrag 三霸信标",
         "name_zh": "Grustrag 三霸信标",
         "name": "Grustrag Three Beacon",
+        "category": "",
         "ducats": 200,
         "credits": 125000
       },
@@ -727,6 +723,7 @@
         "item": "兽之印记",
         "name_zh": "兽之印记",
         "name": "Mark of the Beast",
+        "category": "mod",
         "ducats": 300,
         "credits": 115000
       },
@@ -734,6 +731,7 @@
         "item": "Ki'Teer 大气耳饰",
         "name_zh": "Ki'Teer 大气耳饰",
         "name": "Ki'Teer Atmos Earpiece",
+        "category": "cosmetic",
         "ducats": 500,
         "credits": 400000
       },
@@ -741,6 +739,7 @@
         "item": "Ki'Teer 守护面具",
         "name_zh": "Ki'Teer 守护面具",
         "name": "Ki'Teer Sentinel Mask",
+        "category": "cosmetic",
         "ducats": 500,
         "credits": 200000
       },
@@ -748,6 +747,7 @@
         "item": "金工火神·亡魂",
         "name_zh": "金工火神·亡魂",
         "name": "Vulkar Wraith",
+        "category": "weapon",
         "ducats": 450,
         "credits": 300000
       },
@@ -755,6 +755,7 @@
         "item": "家宅披饰",
         "name_zh": "家宅披饰",
         "name": "Domus Syandana",
+        "category": "cosmetic",
         "ducats": 600,
         "credits": 400000
       },
@@ -762,6 +763,7 @@
         "item": "Colour Picker Twitch B Item A",
         "name_zh": "Colour Picker Twitch B Item A",
         "name": "Colour Picker Twitch B Item A",
+        "category": "",
         "ducats": 220,
         "credits": 220000
       },
@@ -769,6 +771,7 @@
         "item": "棱晶·双子小精灵",
         "name_zh": "棱晶·双子小精灵",
         "name": "Prisma Twin Gremlins",
+        "category": "weapon",
         "ducats": 500,
         "credits": 220000
       },
@@ -776,6 +779,7 @@
         "item": "后纪 A5 遗物",
         "name_zh": "后纪 A5 遗物",
         "name": "Axi A5 Relic",
+        "category": "relic",
         "ducats": 125,
         "credits": 55000
       },
@@ -783,6 +787,7 @@
         "item": "伊格尼斯夏至外观",
         "name_zh": "伊格尼斯夏至外观",
         "name": "Ignis Towsun Skin",
+        "category": "cosmetic",
         "ducats": 300,
         "credits": 300000
       },
@@ -790,6 +795,7 @@
         "item": "棱晶 拉特昂肩甲",
         "name_zh": "棱晶 拉特昂肩甲",
         "name": "Prisma Latron Shoulder Plate",
+        "category": "cosmetic",
         "ducats": 325,
         "credits": 220000
       },
@@ -797,6 +803,7 @@
         "item": "棱晶 拉特昂胸甲",
         "name_zh": "棱晶 拉特昂胸甲",
         "name": "Prisma Latron Chest Plate",
+        "category": "cosmetic",
         "ducats": 275,
         "credits": 200000
       },
@@ -804,6 +811,7 @@
         "item": "棱晶 拉特昂腿甲",
         "name_zh": "棱晶 拉特昂腿甲",
         "name": "Prisma Latron Leg Plate",
+        "category": "cosmetic",
         "ducats": 300,
         "credits": 175000
       },
@@ -811,6 +819,7 @@
         "item": "棱晶 Lotus 徽章",
         "name_zh": "棱晶 Lotus 徽章",
         "name": "Prisma Lotus Emblem",
+        "category": "cosmetic",
         "ducats": 80,
         "credits": 50000
       },
@@ -818,6 +827,7 @@
         "item": "Umbra 基座",
         "name_zh": "Umbra 基座",
         "name": "Pedestal Umbra",
+        "category": "cosmetic",
         "ducats": 0,
         "credits": 1000000
       },
@@ -825,6 +835,7 @@
         "item": "火卫二重岩者 Prex 卡牌",
         "name_zh": "火卫二重岩者 Prex 卡牌",
         "name": "Deimos Saxum Prex",
+        "category": "cosmetic",
         "ducats": 75,
         "credits": 100000
       },
@@ -832,6 +843,7 @@
         "item": "「10—0 班」海报",
         "name_zh": "「10—0 班」海报",
         "name": "Class Of Ten Zero Poster",
+        "category": "cosmetic",
         "ducats": 90,
         "credits": 120000
       },
@@ -839,6 +851,7 @@
         "item": "Gara 不朽外观",
         "name_zh": "Gara 不朽外观",
         "name": "Gara Immortal Skin",
+        "category": "cosmetic",
         "ducats": 550,
         "credits": 100000
       },
@@ -846,6 +859,7 @@
         "item": "「蒙面者的经纬仪号」船员套服",
         "name_zh": "「蒙面者的经纬仪号」船员套服",
         "name": "Masker's Theodolite Crewsuit",
+        "category": "cosmetic",
         "ducats": 300,
         "credits": 275000
       },
@@ -853,6 +867,7 @@
         "item": "死亡角斗场展示图",
         "name_zh": "死亡角斗场展示图",
         "name": "Rathuum Display",
+        "category": "cosmetic",
         "ducats": 90,
         "credits": 125000
       },
@@ -860,6 +875,7 @@
         "item": "虚空天使浮印",
         "name_zh": "虚空天使浮印",
         "name": "Avatar Image Void Angel Baro",
+        "category": "",
         "ducats": 80,
         "credits": 50000
       },
@@ -867,6 +883,7 @@
         "item": "毁灭低语者 Prime",
         "name_zh": "毁灭低语者 Prime",
         "name": "Primed Smite The Murmur",
+        "category": "mod",
         "ducats": 375,
         "credits": 130000
       },
@@ -874,6 +891,7 @@
         "item": "燃烧弹头 Prime",
         "name_zh": "燃烧弹头 Prime",
         "name": "Primed Combustion Rounds",
+        "category": "mod",
         "ducats": 390,
         "credits": 210000
       },
@@ -881,6 +899,7 @@
         "item": "Inaros 之沙 蓝图",
         "name_zh": "Inaros 之沙 蓝图",
         "name": "Mummy Quest Key Blueprint",
+        "category": "",
         "ducats": 100,
         "credits": 25000
       },
@@ -888,6 +907,7 @@
         "item": "仙子之径幻纹",
         "name_zh": "仙子之径幻纹",
         "name": "Fae Path Ephemera",
+        "category": "cosmetic",
         "ducats": 15,
         "credits": 1000
       },
@@ -895,6 +915,7 @@
         "item": "虚空余货（奸商盲盒）",
         "name_zh": "虚空余货（奸商盲盒）",
         "name": "Baro Treasure Box",
+        "category": "frame_pack",
         "ducats": 0,
         "credits": 50000
       }
@@ -918,126 +939,147 @@
       {
         "name_zh": "Sevagoth Prime 组合包",
         "name": "MPVSevagothPrimeSinglePack",
+        "category": "frame_pack",
         "regal_aya": 6,
         "aya": 0
       },
       {
         "name_zh": "Sevagoth 和 Hydroid Prime 双重组合包",
         "name": "MPVSevagothHydroidPrimeDualPack",
+        "category": "frame_pack",
         "regal_aya": 10,
         "aya": 0
       },
       {
         "name_zh": "Hydroid Prime 组合包",
         "name": "Hydroid Prime Pack",
+        "category": "frame_pack",
         "regal_aya": 6,
         "aya": 0
       },
       {
         "name_zh": "Sevagoth Prime",
         "name": "Sevagoth Prime",
+        "category": "frame_pack",
         "regal_aya": 3,
         "aya": 0
       },
       {
         "name_zh": "葬铭 Prime",
         "name": "Epitaph Prime",
+        "category": "weapon",
         "regal_aya": 2,
         "aya": 0
       },
       {
         "name_zh": "鹦鹉螺 Prime",
         "name": "Nautilus Prime",
+        "category": "",
         "regal_aya": 2,
         "aya": 0
       },
       {
         "name_zh": "船长 Prime 头环",
         "name": "Maginav Prime Signa",
+        "category": "cosmetic",
         "regal_aya": 2,
         "aya": 0
       },
       {
         "name_zh": "星航 Prime 守护配件",
         "name": "MPVNavicPrimeSentAccessories",
+        "category": "frame_pack",
         "regal_aya": 1,
         "aya": 0
       },
       {
         "name_zh": "Hydroid Prime 摇头娃娃",
         "name": "Noggle Statue - Hydroid Prime",
+        "category": "cosmetic",
         "regal_aya": 1,
         "aya": 0
       },
       {
         "name_zh": "Sevagoth Prime 摇头娃娃",
         "name": "Noggle Statue - Sevagoth Prime",
+        "category": "cosmetic",
         "regal_aya": 1,
         "aya": 0
       },
       {
         "name_zh": "Hydroid Prime",
         "name": "Hydroid Prime",
+        "category": "frame_pack",
         "regal_aya": 3,
         "aya": 0
       },
       {
         "name_zh": "斜帆 Prime 护甲套装",
         "name": "Spritsail Prime Armor Set",
+        "category": "frame_pack",
         "regal_aya": 2,
         "aya": 0
       },
       {
         "name_zh": "沙丁 Prime 坠饰",
         "name": "Sardin Prime Sugatra",
+        "category": "cosmetic",
         "regal_aya": 1,
         "aya": 0
       },
       {
         "name_zh": "海波斯库拉对剑 Prime",
         "name": "Nami Skyla Prime",
+        "category": "weapon",
         "regal_aya": 2,
         "aya": 0
       },
       {
         "name_zh": "布里斯提卡 Prime",
         "name": "Ballistica Prime",
+        "category": "weapon",
         "regal_aya": 2,
         "aya": 0
       },
       {
         "name_zh": "古纪 S20 遗物",
         "name": "Lith S20 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
         "name_zh": "前纪 E8 遗物",
         "name": "Meso E8 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
         "name_zh": "中纪 N25 遗物",
         "name": "Neo N25 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
         "name_zh": "中纪 H5 遗物",
         "name": "Neo H5 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
         "name_zh": "后纪 B10 遗物",
         "name": "Axi B10 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
         "name_zh": "后纪 N14 遗物",
         "name": "Axi N14 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       }
@@ -1050,7 +1092,44 @@
     "enemy": "Grineer",
     "expiry": "2026-12-26T20:00:00Z",
     "tier": "",
-    "multiplier": ""
+    "multiplier": "",
+    "upcoming": [
+      {
+        "start": "2026-12-26T20:00:00Z",
+        "expiry": "2026-12-26T21:00:00Z",
+        "node": "Terrorem (火卫二)",
+        "type": "生存",
+        "enemy": "Infested"
+      },
+      {
+        "start": "2026-12-26T21:00:00Z",
+        "expiry": "2026-12-26T22:00:00Z",
+        "node": "Romula (金星)",
+        "type": "Dark Sector Defense",
+        "enemy": "Infested"
+      },
+      {
+        "start": "2026-12-26T22:00:00Z",
+        "expiry": "2026-12-26T23:00:00Z",
+        "node": "Valefor (欧罗巴)",
+        "type": "挖掘",
+        "enemy": "Corpus"
+      },
+      {
+        "start": "2026-12-26T23:00:00Z",
+        "expiry": "2026-12-27T00:00:00Z",
+        "node": "Hieracon (冥王星)",
+        "type": "Dark Sector Excavation",
+        "enemy": "Infested"
+      },
+      {
+        "start": "2026-12-27T00:00:00Z",
+        "expiry": "2026-12-27T01:00:00Z",
+        "node": "Seimeni (谷神星)",
+        "type": "Dark Sector Defense",
+        "enemy": "Infested"
+      }
+    ]
   },
   "sortie": {
     "boss": "Lech Kril 中尉",
@@ -1108,8 +1187,199 @@
       "暗杀者 (Sicarus)"
     ]
   },
+  "archimedea": [
+    {
+      "kind": "CT_LAB",
+      "type": "CT_LAB",
+      "title_zh": "深层科研 · 解剖圣所",
+      "activation": "2026-12-21T00:00:00Z",
+      "expiry": "2026-12-28T00:00:00Z",
+      "missions": [
+        {
+          "missionType": "中断",
+          "faction": "低语者",
+          "deviation_zh": "暴食贪囤",
+          "deviation_desc": "所有贪囤断肢都是卓越者。",
+          "risks": [
+            {
+              "name_zh": "吸血界影",
+              "desc_zh": "行动缓慢且不死的双衍王境界影，能从过于接近的友军身上吸取生命和能量。",
+              "is_hard": false
+            },
+            {
+              "name_zh": "短视弹药",
+              "desc_zh": "玩家距离敌人 15 米以内时，敌人才会受到伤害。",
+              "is_hard": true
+            }
+          ],
+          "risks_zh": [
+            "吸血界影",
+            "短视弹药"
+          ]
+        },
+        {
+          "missionType": "镜像防御",
+          "faction": "低语者",
+          "deviation_zh": "侵蚀感官",
+          "deviation_desc": "魔耳和魔瞳随着时间逐渐受损，收集所需的荧音浮印可暂停损伤并对它们进行部分修复。",
+          "risks": [
+            {
+              "name_zh": "指挥型重型炮兵",
+              "desc_zh": "暴戾重型炮兵装备的武器对超宏防护和殁世机甲造成 5 倍的伤害。",
+              "is_hard": false
+            },
+            {
+              "name_zh": "魅惑电犬",
+              "desc_zh": "重击电犬的冲锋攻击会制造磁力奇点，拉扯玩家并造成磁力异常状态。",
+              "is_hard": true
+            }
+          ],
+          "risks_zh": [
+            "指挥型重型炮兵",
+            "魅惑电犬"
+          ]
+        },
+        {
+          "missionType": "歼灭",
+          "faction": "低语者",
+          "deviation_zh": "裂缝激增",
+          "deviation_desc": "裂缝在任务中形成，使得敌人的等级每 10 秒提升 1 级。消灭它们以防止等级增加。",
+          "risks": [
+            {
+              "name_zh": "易爆潜能",
+              "desc_zh": "爆裂断肢取代蹒跚断肢。",
+              "is_hard": false
+            },
+            {
+              "name_zh": "坚不可摧",
+              "desc_zh": "可能会出现守护者卓越者敌人，包括守护者卓越者殁世机甲。",
+              "is_hard": true
+            }
+          ],
+          "risks_zh": [
+            "易爆潜能",
+            "坚不可摧"
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "name_zh": "二次伤害",
+          "desc_zh": "每次受到伤害时，获得 1 层 穿刺异常状态。"
+        },
+        {
+          "name_zh": "无法治愈",
+          "desc_zh": "拾取无法提供治疗，并且无法拾取生命球。"
+        },
+        {
+          "name_zh": "过敏受体",
+          "desc_zh": "负面异常状态的持续时间增加到三倍"
+        },
+        {
+          "name_zh": "能量枯竭",
+          "desc_zh": "周围 10 米范围内的所有敌人使你每秒丢失 2 能量。"
+        }
+      ]
+    },
+    {
+      "kind": "CT_HEX",
+      "type": "CT_HEX",
+      "title_zh": "时光科研 · 1999 霍瓦尼亚",
+      "activation": "2026-12-21T00:00:00Z",
+      "expiry": "2026-12-28T00:00:00Z",
+      "missions": [
+        {
+          "missionType": "地狱净化",
+          "faction": "炽蛇军",
+          "deviation_zh": "孢子增殖",
+          "deviation_desc": "地狱净化器附近会出现科腐者肿瘤，每个活跃的肿瘤都会增加维生系统衰减的速度。",
+          "risks": [
+            {
+              "name_zh": "重装作战",
+              "desc_zh": "敌人受到的非重型武器伤害减少 95%。敌人会掉落重型弹药包，重型武器召回时间减少至 5 秒。",
+              "is_hard": false
+            },
+            {
+              "name_zh": "墙壁之外",
+              "desc_zh": "低语者敌人加入炽蛇军和科腐者阵营。",
+              "is_hard": true
+            }
+          ],
+          "risks_zh": [
+            "重装作战",
+            "墙壁之外"
+          ]
+        },
+        {
+          "missionType": "传承种收割",
+          "faction": "科腐者",
+          "deviation_zh": "平行进化",
+          "deviation_desc": "随着传承种进化，其他在场敌人也将获得新技能。",
+          "risks": [
+            {
+              "name_zh": "自爆虫群",
+              "desc_zh": "在任务过程中，科腐者自爆虫会从阴影中蜂拥而出。",
+              "is_hard": false
+            },
+            {
+              "name_zh": "牵连",
+              "desc_zh": "被击杀敌人 4 米范围内的友军， 移动速度和跑酷速度会降低。",
+              "is_hard": true
+            }
+          ],
+          "risks_zh": [
+            "自爆虫群",
+            "牵连"
+          ]
+        },
+        {
+          "missionType": "舞台防御",
+          "faction": "炽蛇军",
+          "deviation_zh": "自爆虫浆",
+          "deviation_desc": "敌人死亡时掉落的自爆虫会立即冲向弗莱尔。",
+          "risks": [
+            {
+              "name_zh": "翠玉之灵",
+              "desc_zh": "翠玉之灵徘徊在该区域。如果玩家靠近，它们就会追逐玩家并转变为翠玉光束。",
+              "is_hard": false
+            },
+            {
+              "name_zh": "气球嘉年华",
+              "desc_zh": "炽蛇军前哨气球数量更多，攻击和移动速度更快。",
+              "is_hard": true
+            }
+          ],
+          "risks_zh": [
+            "翠玉之灵",
+            "气球嘉年华"
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "name_zh": "Infected Wounds",
+          "desc_zh": ""
+        },
+        {
+          "name_zh": "Dull Blades",
+          "desc_zh": ""
+        },
+        {
+          "name_zh": "能量缩减",
+          "desc_zh": "最大能量值减少 75%"
+        },
+        {
+          "name_zh": "弹药亏空",
+          "desc_zh": "通过掉落和道具恢复的弹药减少 75%。"
+        }
+      ]
+    }
+  ],
   "deep_archimedea": {
+    "kind": "CT_LAB",
     "type": "CT_LAB",
+    "title_zh": "深层科研 · 解剖圣所",
+    "activation": "2026-12-21T00:00:00Z",
     "expiry": "2026-12-28T00:00:00Z",
     "missions": [
       {
@@ -1117,16 +1387,40 @@
         "faction": "低语者",
         "deviation_zh": "暴食贪囤",
         "deviation_desc": "所有贪囤断肢都是卓越者。",
+        "risks": [
+          {
+            "name_zh": "吸血界影",
+            "desc_zh": "行动缓慢且不死的双衍王境界影，能从过于接近的友军身上吸取生命和能量。",
+            "is_hard": false
+          },
+          {
+            "name_zh": "短视弹药",
+            "desc_zh": "玩家距离敌人 15 米以内时，敌人才会受到伤害。",
+            "is_hard": true
+          }
+        ],
         "risks_zh": [
           "吸血界影",
           "短视弹药"
         ]
       },
       {
-        "missionType": "防御",
+        "missionType": "镜像防御",
         "faction": "低语者",
         "deviation_zh": "侵蚀感官",
         "deviation_desc": "魔耳和魔瞳随着时间逐渐受损，收集所需的荧音浮印可暂停损伤并对它们进行部分修复。",
+        "risks": [
+          {
+            "name_zh": "指挥型重型炮兵",
+            "desc_zh": "暴戾重型炮兵装备的武器对超宏防护和殁世机甲造成 5 倍的伤害。",
+            "is_hard": false
+          },
+          {
+            "name_zh": "魅惑电犬",
+            "desc_zh": "重击电犬的冲锋攻击会制造磁力奇点，拉扯玩家并造成磁力异常状态。",
+            "is_hard": true
+          }
+        ],
         "risks_zh": [
           "指挥型重型炮兵",
           "魅惑电犬"
@@ -1137,6 +1431,18 @@
         "faction": "低语者",
         "deviation_zh": "裂缝激增",
         "deviation_desc": "裂缝在任务中形成，使得敌人的等级每 10 秒提升 1 级。消灭它们以防止等级增加。",
+        "risks": [
+          {
+            "name_zh": "易爆潜能",
+            "desc_zh": "爆裂断肢取代蹒跚断肢。",
+            "is_hard": false
+          },
+          {
+            "name_zh": "坚不可摧",
+            "desc_zh": "可能会出现守护者卓越者敌人，包括守护者卓越者殁世机甲。",
+            "is_hard": true
+          }
+        ],
         "risks_zh": [
           "易爆潜能",
           "坚不可摧"
@@ -1163,14 +1469,29 @@
     ]
   },
   "temporal_archimedea": {
+    "kind": "CT_HEX",
     "type": "CT_HEX",
+    "title_zh": "时光科研 · 1999 霍瓦尼亚",
+    "activation": "2026-12-21T00:00:00Z",
     "expiry": "2026-12-28T00:00:00Z",
     "missions": [
       {
-        "missionType": "生存",
+        "missionType": "地狱净化",
         "faction": "炽蛇军",
         "deviation_zh": "孢子增殖",
         "deviation_desc": "地狱净化器附近会出现科腐者肿瘤，每个活跃的肿瘤都会增加维生系统衰减的速度。",
+        "risks": [
+          {
+            "name_zh": "重装作战",
+            "desc_zh": "敌人受到的非重型武器伤害减少 95%。敌人会掉落重型弹药包，重型武器召回时间减少至 5 秒。",
+            "is_hard": false
+          },
+          {
+            "name_zh": "墙壁之外",
+            "desc_zh": "低语者敌人加入炽蛇军和科腐者阵营。",
+            "is_hard": true
+          }
+        ],
         "risks_zh": [
           "重装作战",
           "墙壁之外"
@@ -1181,16 +1502,40 @@
         "faction": "科腐者",
         "deviation_zh": "平行进化",
         "deviation_desc": "随着传承种进化，其他在场敌人也将获得新技能。",
+        "risks": [
+          {
+            "name_zh": "自爆虫群",
+            "desc_zh": "在任务过程中，科腐者自爆虫会从阴影中蜂拥而出。",
+            "is_hard": false
+          },
+          {
+            "name_zh": "牵连",
+            "desc_zh": "被击杀敌人 4 米范围内的友军， 移动速度和跑酷速度会降低。",
+            "is_hard": true
+          }
+        ],
         "risks_zh": [
           "自爆虫群",
           "牵连"
         ]
       },
       {
-        "missionType": "防御",
+        "missionType": "舞台防御",
         "faction": "炽蛇军",
         "deviation_zh": "自爆虫浆",
         "deviation_desc": "敌人死亡时掉落的自爆虫会立即冲向弗莱尔。",
+        "risks": [
+          {
+            "name_zh": "翠玉之灵",
+            "desc_zh": "翠玉之灵徘徊在该区域。如果玩家靠近，它们就会追逐玩家并转变为翠玉光束。",
+            "is_hard": false
+          },
+          {
+            "name_zh": "气球嘉年华",
+            "desc_zh": "炽蛇军前哨气球数量更多，攻击和移动速度更快。",
+            "is_hard": true
+          }
+        ],
         "risks_zh": [
           "翠玉之灵",
           "气球嘉年华"

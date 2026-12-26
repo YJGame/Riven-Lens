@@ -508,13 +508,85 @@ kbd {
 /* ---------- 1. 实时世界状态 ---------- */
 .ws-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(310px, 380px) minmax(0, 1fr);
   gap: 14px;
+  align-items: start;
 }
 
 .ws-card-wide,
 .ws-card-full {
   grid-column: 1 / -1;
+}
+
+.arby-current-box {
+  background: rgba(245, 197, 66, 0.08);
+  border: 1px solid rgba(245, 197, 66, 0.32);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.arby-current-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.arby-current-node {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.arby-current-meta {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.arby-upcoming-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin: 8px 0 6px;
+}
+
+.arby-upcoming-list {
+  display: grid;
+  gap: 5px;
+}
+
+.arby-upcoming-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  background: var(--bg-elevated);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.arby-up-time {
+  color: var(--gold);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.arby-up-node {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.arby-up-type {
+  color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .ws-kv-list {
@@ -642,10 +714,72 @@ kbd {
   color: var(--text-muted);
 }
 
-.trader-items-grid {
-  margin-top: 10px;
+.trader-summary-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 8px;
+}
+
+.trader-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 8px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.cat-group {
+  margin-top: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.015);
+  padding: 8px 10px;
+}
+
+.cat-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold);
+  user-select: none;
+}
+
+.cat-summary::-webkit-details-marker {
+  display: none;
+}
+
+.cat-summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--gold-bright);
+  transition: transform 0.14s ease;
+}
+
+.cat-group[open] > .cat-summary::before {
+  transform: rotate(90deg);
+}
+
+.cat-summary-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trader-items-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 8px;
 }
 

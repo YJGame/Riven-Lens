@@ -73,26 +73,17 @@
       </div>
 
       <div class="ws-grid">
-        <!-- 虚空商人 / Prime 重生 -->
-        <article class="card ws-card" id="wsTraderCard">
+        <!-- 顶部速览行（左）：仲裁与后续排期 -->
+        <article class="card ws-card ws-card-arby" id="wsArbyCard">
           <div class="card-header">
-            <h2 class="card-title">🪙 虚空商人 &amp; 瓦奇娅</h2>
-            <span class="badge badge-gold" id="wsTraderStatus">待同步</span>
-          </div>
-          <div class="card-body" id="wsTraderBody"></div>
-        </article>
-
-        <!-- 仲裁 -->
-        <article class="card ws-card" id="wsArbyCard">
-          <div class="card-header">
-            <h2 class="card-title">⚖️ 当前仲裁任务</h2>
+            <h2 class="card-title">⚖️ 仲裁任务与排期</h2>
             <span class="badge badge-accent" id="wsArbyTimer">--:--</span>
           </div>
           <div class="card-body" id="wsArbyBody"></div>
         </article>
 
-        <!-- 本周周常 -->
-        <article class="card ws-card ws-card-wide" id="wsWeeklyCard">
+        <!-- 顶部速览行（右）：本周周常 -->
+        <article class="card ws-card ws-card-weekly" id="wsWeeklyCard">
           <div class="card-header">
             <h2 class="card-title">📅 本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）</h2>
             <span class="badge" id="wsWeeklyBadge">实时倒计时</span>
@@ -100,7 +91,16 @@
           <div class="card-body" id="wsWeeklyBody"></div>
         </article>
 
-        <!-- 虚空裂缝 -->
+        <!-- 全宽通栏：虚空商人 & 瓦奇娅重生 -->
+        <article class="card ws-card ws-card-full" id="wsTraderCard">
+          <div class="card-header">
+            <h2 class="card-title">🪙 虚空商人 &amp; 瓦奇娅重生</h2>
+            <span class="badge badge-gold" id="wsTraderStatus">待同步</span>
+          </div>
+          <div class="card-body" id="wsTraderBody"></div>
+        </article>
+
+        <!-- 全宽通栏：虚空裂缝 -->
         <article class="card ws-card ws-card-full" id="wsFissuresCard">
           <div class="card-header">
             <h2 class="card-title">⚡ 当前虚空裂缝</h2>

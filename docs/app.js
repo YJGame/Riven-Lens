@@ -226,8 +226,11 @@ const PLANET_ZH_MAP = {
 
 const MISSION_EN_TO_ZH = {
   Excavation: "挖掘",
+  "Dark Sector Excavation": "黑暗地带挖掘",
   Survival: "生存",
+  "Dark Sector Survival": "黑暗地带生存",
   Defense: "防御",
+  "Dark Sector Defense": "黑暗地带防御",
   "Mobile Defense": "移动防御",
   Interception: "拦截",
   Disruption: "中断",
@@ -458,6 +461,95 @@ function formatCreditsShort(credits) {
   return String(n);
 }
 
+function formatLocalHHMM(iso) {
+  if (!iso) return "--:--";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "--:--";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
+function classifyBaroItem(it, displayName) {
+  const cat = String(it.category || "").toLowerCase();
+  const en = String(it.name || it.item || "").toLowerCase();
+  const zh = String(displayName || "");
+  const text = `${zh} ${en}`.toLowerCase();
+  const ov = state.baroCatalog?.category_overrides?.[en] || "";
+
+  if (cat === "relic" || /遗物|\brelic\b|voidprojection/i.test(text)) return "relic";
+  if (cat === "mod" || ov === "mod" || /\bprimed\b|prime$|弹药|精通|剑风|毁灭|驱逐|抵近|上膛|装填|震击|电流|电能|压迫点|重创|暴击|触发|歧视/i.test(text)) {
+    if (!/棱晶|护甲|披饰|玩偶|组合包|蓝图|基座|浮印|外观|皮肤|纹章|饰物|头盔/i.test(zh)) {
+      return "mod";
+    }
+  }
+  if (cat === "cosmetic" || ov === "cosmetic" || /玩偶|披饰|护甲|肩甲|胸甲|腿甲|头盔|外观|皮肤|浮印|纹章|徽章|基座|饰物|色板|装饰|场景|摆件|syandana|armor|floof|skin|glyph|sigil|emblem|pedestal|noggle|ephemera|sugatra|palette/i.test(text)) {
+    return "cosmetic";
+  }
+  if (cat === "weapon" || ov === "weapon" || /棱晶|亡魂|破坏者|玛谢特|砍刀|步枪|手枪|霰弹|狙击|近战|双枪|弓|锤|矛|剑|刀|斧|棍|枪|炮|鞭|爪|prisma|vandal|wraith|mara|viper|machete|ignis|opticor|supra|veritux|grakata|gorgon|skana|angstrum/i.test(text)) {
+    return "weapon";
+  }
+  return "cosmetic";
+}
+
+function classifyVarziaItem(it, displayName) {
+  const cat = String(it.category || "").toLowerCase();
+  const en = String(it.name || it.item || "").toLowerCase();
+  const zh = String(displayName || "");
+  const text = `${zh} ${en}`.toLowerCase();
+
+  if (cat === "relic" || /遗物|\brelic\b|voidprojection/i.test(text)) return "relic";
+  if (cat === "frame_pack" || /组合包|礼包|双重|\bpack\b|\bbundle\b/i.test(text)) return "frame_pack";
+  if (cat === "cosmetic" || /披饰|护甲|肩甲|胸甲|腿甲|外观|皮肤|浮印|纹章|饰物|装饰|幻纹|坠饰|syandana|armor|skin|glyph|sigil|ephemera|sugatra|extract|noggle/i.test(text)) {
+    return "cosmetic";
+  }
+  if (cat === "weapon" || /葬铭|鹦鹉螺|步枪|手枪|霰弹|近战|双枪|枪|炮|剑|刀|锤|弓|蓝图|部件|epitaph|nautilus|nami|ballistica|soma|vectis|galatine|tigris|nikana|akstiletto|spira/i.test(text)) {
+    return "weapon";
+  }
+  // 单独战甲 Prime（如 Sevagoth Prime / Hydroid Prime）归入战甲 / 礼包
+  if (/prime$/i.test(en.trim()) || /Prime$/.test(zh.trim())) return "frame_pack";
+  return "cosmetic";
+}
+
+function renderGroupedTraderItems(items, groupsMeta, classifyFn, renderPriceFn) {
+  const buckets = new Map(groupsMeta.map((g) => [g.key, []]));
+  for (const it of items) {
+    const rawEn = it.name || it.item || "";
+    const displayName = it.name_zh || localizeBaroItem(rawEn);
+    const key = classifyFn(it, displayName);
+    const bucket = buckets.get(key) || buckets.get(groupsMeta[groupsMeta.length - 1].key);
+    bucket.push({ it, rawEn, displayName });
+  }
+
+  return groupsMeta
+    .map((g) => {
+      const list = buckets.get(g.key) || [];
+      if (list.length === 0) return "";
+      const openAttr = g.defaultOpen ? " open" : "";
+      return `
+        <details class="cat-group"${openAttr}>
+          <summary class="cat-summary">
+            <span class="cat-summary-left">
+              <span>${esc(g.label)}</span>
+              <span class="badge mono">${list.length}</span>
+            </span>
+          </summary>
+          <div class="trader-items-grid">
+            ${list
+              .map(({ it, rawEn, displayName }) => {
+                const priceText = renderPriceFn(it);
+                return `<div class="trader-item">
+                  <span class="trader-item-name" title="${esc(displayName)}${rawEn && rawEn !== displayName ? ` (${esc(rawEn)})` : ""}">${esc(displayName)}</span>
+                  ${priceText ? `<span class="trader-item-price mono">${esc(priceText)}</span>` : ""}
+                </div>`;
+              })
+              .join("")}
+          </div>
+        </details>
+      `;
+    })
+    .join("");
+}
+
 function renderTraderCard(d) {
   const statusEl = document.getElementById("wsTraderStatus");
   const bodyEl = document.getElementById("wsTraderBody");
@@ -466,7 +558,7 @@ function renderTraderCard(d) {
 
   if (!vt.activation && !vt.expiry && !vault.expiry && !(Array.isArray(vt.inventory) && vt.inventory.length)) {
     statusEl.textContent = "待同步";
-    bodyEl.innerHTML = `<div class="ws-kv-list"><div class="ws-kv-row"><span class="ws-kv-label">虚空商人 Baro Ki'Teer</span><span class="ws-kv-val">暂无快照数据</span></div><div class="ws-kv-row"><span class="ws-kv-label">瓦奇娅 · Prime 重生</span><span class="ws-kv-val">暂无快照数据</span></div></div>`;
+    bodyEl.innerHTML = `<div class="trader-summary-bar"><div class="ws-kv-row"><span class="ws-kv-label">虚空商人 Baro Ki'Teer</span><span class="ws-kv-val">暂无快照数据</span></div><div class="ws-kv-row"><span class="ws-kv-label">瓦奇娅 · Prime 重生</span><span class="ws-kv-val">暂无快照数据</span></div></div>`;
     return;
   }
 
@@ -477,49 +569,54 @@ function renderTraderCard(d) {
   const baroTargetTime = baroActive ? vt.expiry : vt.activation;
   const baroLabel = baroActive ? "离开倒计时" : "抵达倒计时";
 
+  const BARO_GROUPS = [
+    { key: "mod", label: "⚡ Prime / Mod", defaultOpen: true },
+    { key: "weapon", label: "⚔️ 武器", defaultOpen: true },
+    { key: "relic", label: "💎 遗物", defaultOpen: true },
+    { key: "cosmetic", label: "🎨 外观 / 装饰 / 其他", defaultOpen: false },
+  ];
+
   let invHtml = "";
   if (invList.length > 0) {
-    invHtml = `<div class="trader-items-grid">${invList
-      .map((it) => {
-        const rawEn = it.name || it.item || "";
-        const displayName = it.name_zh || localizeBaroItem(rawEn);
+    invHtml = `
+      <div class="trader-section-head">
+        <span>🪙 虚空商人（Baro Ki'Teer）在售清单</span>
+        <span class="badge mono">${invList.length} 项</span>
+      </div>
+      ${renderGroupedTraderItems(invList, BARO_GROUPS, classifyBaroItem, (it) => {
         const cr = formatCreditsShort(it.credits);
-        const priceText = `${it.ducats ?? 0}D${cr ? ` · ${cr}` : ""}`;
-        return `<div class="trader-item">
-          <span class="trader-item-name" title="${esc(displayName)}${rawEn && rawEn !== displayName ? ` (${esc(rawEn)})` : ""}">${esc(displayName)}</span>
-          <span class="trader-item-price mono">${esc(priceText)}</span>
-        </div>`;
-      })
-      .join("")}</div>`;
+        return `${it.ducats ?? 0}D${cr ? ` · ${cr}` : ""}`;
+      })}
+    `;
   } else if (!baroActive || vt.status === "away") {
     invHtml = `<div class="notice-card" style="margin:10px 0 0;padding:10px 12px">
       <div class="notice-body">⏳ 虚空商人暂未抵达中继站，商品将在抵达后刷新。</div>
     </div>`;
   }
 
-  // Prime 重生（瓦奇娅）在售清单（优先展示 name_zh）
+  const VARZIA_GROUPS = [
+    { key: "frame_pack", label: "🛡️ 战甲 / 礼包", defaultOpen: true },
+    { key: "weapon", label: "⚔️ 武器 / 部件", defaultOpen: true },
+    { key: "relic", label: "💎 遗物", defaultOpen: true },
+    { key: "cosmetic", label: "🎨 外观 / 其他", defaultOpen: false },
+  ];
+
   const vaultInv = Array.isArray(vault.inventory) ? vault.inventory : [];
   const vaultHtml =
     vaultInv.length > 0
-      ? `<div style="margin-top:12px">
-          <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px">✨ 瓦奇娅 · Prime 重生在售（${vaultInv.length} 项）</div>
-          <div class="trader-items-grid">${vaultInv
-            .slice(0, 24)
-            .map((it) => {
-              const rawEn = it.name || it.item || "";
-              const displayName = it.name_zh || localizeBaroItem(rawEn);
-              const cost = it.regal_aya ? `${it.regal_aya} 御品` : it.aya ? `${it.aya} 阿耶` : "";
-              return `<div class="trader-item">
-                <span class="trader-item-name" title="${esc(displayName)}${rawEn && rawEn !== displayName ? ` (${esc(rawEn)})` : ""}">${esc(displayName)}</span>
-                ${cost ? `<span class="trader-item-price mono">${esc(cost)}</span>` : ""}
-              </div>`;
-            })
-            .join("")}</div>
-        </div>`
+      ? `
+        <div class="trader-section-head">
+          <span>✨ 瓦奇娅 · Prime 重生在售清单</span>
+          <span class="badge mono">${vaultInv.length} 项</span>
+        </div>
+        ${renderGroupedTraderItems(vaultInv, VARZIA_GROUPS, classifyVarziaItem, (it) =>
+          it.regal_aya ? `${it.regal_aya} 御品` : it.aya ? `${it.aya} 阿耶` : ""
+        )}
+      `
       : "";
 
   bodyEl.innerHTML = `
-    <div class="ws-kv-list">
+    <div class="trader-summary-bar">
       <div class="ws-kv-row">
         <span class="ws-kv-label">虚空商人（${esc(vt.location || "中继站")}）</span>
         <span class="ws-kv-val">
@@ -547,8 +644,9 @@ function renderArbyCard(d) {
   const timerEl = document.getElementById("wsArbyTimer");
   const bodyEl = document.getElementById("wsArbyBody");
   const a = d.arbitration || {};
+  const upcoming = Array.isArray(a.upcoming) ? a.upcoming : [];
 
-  if (!a.node && !a.type) {
+  if (!a.node && !a.type && upcoming.length === 0) {
     timerEl.textContent = "--:--";
     timerEl.removeAttribute("data-target");
     bodyEl.innerHTML = `<div class="ws-kv-list"><div class="ws-kv-row"><span class="ws-kv-label">当前节点</span><span class="ws-kv-val">暂无仲裁快照数据</span></div></div>`;
@@ -563,50 +661,93 @@ function renderArbyCard(d) {
     timerEl.removeAttribute("data-target");
   }
 
+  const upcomingHtml =
+    upcoming.length > 0
+      ? `
+        <div class="arby-upcoming-title">📅 即将到来（未来 ${upcoming.length} 小时排期）</div>
+        <div class="arby-upcoming-list">
+          ${upcoming
+            .map(
+              (u) => `
+            <div class="arby-upcoming-row">
+              <span class="arby-up-time mono">${esc(formatLocalHHMM(u.start))}</span>
+              <span class="arby-up-node" title="${esc(localizeNodeLabel(u.node || ""))}">${esc(localizeNodeLabel(u.node || "未知"))}</span>
+              <span class="arby-up-type">${esc(localizeMissionType(u.type || ""))} · ${esc(u.enemy || "")}</span>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      `
+      : "";
+
   bodyEl.innerHTML = `
-    <div class="ws-kv-list">
-      <div class="ws-kv-row">
-        <span class="ws-kv-label">任务节点</span>
-        <span class="ws-kv-val">${esc(localizeNodeLabel(a.node || "未知"))}</span>
+    <div class="arby-current-box">
+      <div class="arby-current-head">
+        <span class="arby-current-node">${esc(localizeNodeLabel(a.node || "未知"))}</span>
+        <span class="badge badge-gold">进行中</span>
       </div>
-      <div class="ws-kv-row">
-        <span class="ws-kv-label">任务类型 / 派系</span>
-        <span class="ws-kv-val">${esc(localizeMissionType(a.type || "未知"))} · ${esc(a.enemy || "未知")}</span>
-      </div>
-      <div class="ws-kv-row">
-        <span class="ws-kv-label">效率评级 / 倍率</span>
-        <span class="ws-kv-val mono" style="color:var(--gold-bright)">${esc(a.tier || "-")} ${esc(a.multiplier || "")}</span>
+      <div class="arby-current-meta">
+        ${esc(localizeMissionType(a.type || "未知"))} · ${esc(a.enemy || "未知")}
+        ${a.tier ? ` · <span class="mono" style="color:var(--gold-bright)">${esc(a.tier)} ${esc(a.multiplier || "")}</span>` : ""}
       </div>
     </div>
+    ${upcomingHtml}
   `;
 }
 
-function renderArchimedeaBox(title, data) {
-  if (!data || !Array.isArray(data.missions) || data.missions.length === 0) return "";
+function renderArchimedeaBox(fallbackTitle, data) {
+  if (!data || !Array.isArray(data.missions) || data.missions.length === 0) {
+    return `
+      <div class="weekly-box">
+        <div class="weekly-box-head">
+          <span class="weekly-box-title">${esc(fallbackTitle)}</span>
+          <span class="badge">待同步</span>
+        </div>
+        <p class="section-desc">当前快照未包含该科研字段（请确保 GitHub Actions 使用最新版 update-worldstate.yml）。</p>
+      </div>
+    `;
+  }
+  const boxTitle = data.title_zh
+    ? `${data.kind === "CT_HEX" ? "⏳" : "🔬"} ${data.title_zh}`
+    : fallbackTitle;
+
   const missionsHtml = `<ol class="weekly-items">${data.missions
     .map((m) => {
       const dev = m.deviation_zh
         ? ` · <span style="color:var(--gold-bright)" title="${esc(m.deviation_desc || "")}">${esc(m.deviation_zh)}</span>`
         : "";
-      const risks =
-        Array.isArray(m.risks_zh) && m.risks_zh.length
-          ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">风险：${esc(m.risks_zh.join(" / "))}</div>`
-          : "";
-      return `<li><strong>${esc(m.missionType || "")}</strong>${m.faction ? ` (${esc(m.faction)})` : ""}${dev}${risks}</li>`;
+      let risksHtml = "";
+      if (Array.isArray(m.risks) && m.risks.length) {
+        risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">风险：${m.risks
+          .map((r) => {
+            const tag = r.is_hard ? `<span style="color:#fca5a5" title="${esc(r.desc_zh || "")}">[精英]${esc(r.name_zh)}</span>` : `<span title="${esc(r.desc_zh || "")}">${esc(r.name_zh)}</span>`;
+            return tag;
+          })
+          .join(" / ")}</div>`;
+      } else if (Array.isArray(m.risks_zh) && m.risks_zh.length) {
+        risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">风险：${esc(m.risks_zh.join(" / "))}</div>`;
+      }
+      return `<li><strong>${esc(m.missionType || "")}</strong>${m.faction ? ` (${esc(m.faction)})` : ""}${dev}${risksHtml}</li>`;
     })
     .join("")}</ol>`;
 
+  const varsList = Array.isArray(data.variables)
+    ? data.variables
+    : Array.isArray(data.personal_modifiers)
+      ? data.personal_modifiers
+      : [];
   const varsHtml =
-    Array.isArray(data.variables) && data.variables.length
-      ? `<div class="tag-list" style="margin-top:8px">${data.variables
-          .map((v) => `<span class="mini-tag" title="${esc(v.desc_zh || "")}">${esc(v.name_zh || "")}</span>`)
+    varsList.length > 0
+      ? `<div class="tag-list" style="margin-top:8px">${varsList
+          .map((v) => `<span class="mini-tag" title="${esc(v.desc_zh || v.description || "")}">${esc(v.name_zh || v.name || "")}</span>`)
           .join("")}</div>`
       : "";
 
   return `
     <div class="weekly-box">
       <div class="weekly-box-head">
-        <span class="weekly-box-title">${esc(title)}</span>
+        <span class="weekly-box-title">${esc(boxTitle)}</span>
         <span class="countdown" data-target="${esc(data.expiry || "")}">--:--</span>
       </div>
       ${missionsHtml}
@@ -620,8 +761,17 @@ function renderWeeklyCard(d) {
   const sortie = d.sortie || {};
   const archon = d.archon_hunt || {};
   const circuit = d.duviri_circuit || {};
-  const deepArch = d.deep_archimedea || null;
-  const tempArch = d.temporal_archimedea || null;
+  const archList = Array.isArray(d.archimedea) ? d.archimedea : [];
+  const deepArch =
+    d.deep_archimedea ||
+    d.deepArchimedea ||
+    archList.find((x) => x.kind === "CT_LAB" || x.type === "CT_LAB") ||
+    null;
+  const tempArch =
+    d.temporal_archimedea ||
+    d.temporalArchimedea ||
+    archList.find((x) => x.kind === "CT_HEX" || x.type === "CT_HEX") ||
+    null;
 
   const renderMissionList = (items) => {
     if (!Array.isArray(items) || items.length === 0) {
