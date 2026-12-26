@@ -1,18 +1,331 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "status": "ok",
-  "updated_at": "2026-12-26T19:56:07Z",
+  "updated_at": "2026-12-26T20:08:35Z",
   "source": "https://oracle.browse.wf/worldState.min.json",
-  "fissures": [
+  "cycles": [
     {
-      "tier": "Axi",
-      "node": "神王塔 (虚空)",
-      "missionType": "歼灭",
-      "enemy": "Corrupted",
-      "expiry": "2026-12-26T19:56:37Z",
-      "isHard": true,
-      "isStorm": false
+      "key": "cetus",
+      "name_zh": "希图斯 · 夜灵平野",
+      "state_zh": "白昼",
+      "expiry": "2026-12-26T20:10:43Z",
+      "highlight": false
     },
+    {
+      "key": "vallis",
+      "name_zh": "奥布山谷 · 福尔图纳",
+      "state_zh": "寒冷",
+      "expiry": "2026-12-26T20:13:48Z",
+      "highlight": false
+    },
+    {
+      "key": "cambion",
+      "name_zh": "魔胎之境 · 火卫二",
+      "state_zh": "Fass (混乱)",
+      "expiry": "2026-12-26T20:10:43Z",
+      "highlight": false
+    },
+    {
+      "key": "duviri",
+      "name_zh": "双衍王境",
+      "state_zh": "悲伤螺旋",
+      "expiry": "2026-12-26T22:00:00Z",
+      "highlight": false
+    },
+    {
+      "key": "earth",
+      "name_zh": "地球",
+      "state_zh": "黑夜",
+      "expiry": "2026-12-27T00:00:00Z",
+      "highlight": false
+    },
+    {
+      "key": "hollvania",
+      "name_zh": "1999 · 霍瓦尼亚",
+      "state_zh": "春季",
+      "expiry": "2026-12-28T00:00:00Z",
+      "highlight": false
+    }
+  ],
+  "bounties": [
+    {
+      "syndicate_zh": "希图斯 · 夜灵平野",
+      "expiry": "2026-12-26T21:00:43Z",
+      "rotation": "B 轮",
+      "jobs": [
+        {
+          "title_zh": "1 级赏金",
+          "level": "Lv.5–15",
+          "reward_zh": "声望 / 基础 Mod / 古纪遗物"
+        },
+        {
+          "title_zh": "3 级赏金",
+          "level": "Lv.20–40",
+          "reward_zh": "声望 / 阿耶精华 / 前纪遗物"
+        },
+        {
+          "title_zh": "5 级赏金（速刷推荐）",
+          "level": "Lv.40–60",
+          "reward_zh": "高概率阿耶精华 / 息壤 / 后纪遗物"
+        }
+      ]
+    },
+    {
+      "syndicate_zh": "福尔图纳 · 奥布山谷",
+      "expiry": "2026-12-26T21:00:43Z",
+      "rotation": "B 轮",
+      "jobs": [
+        {
+          "title_zh": "1 级赏金",
+          "level": "Lv.5–15",
+          "reward_zh": "培训债务债券 / 古纪遗物"
+        },
+        {
+          "title_zh": "4 级赏金",
+          "level": "Lv.30–50",
+          "reward_zh": "预支债务债券 / 阿耶精华"
+        },
+        {
+          "title_zh": "5 级赏金",
+          "level": "Lv.40–60",
+          "reward_zh": "家族债务债券 / 高概率阿耶精华"
+        }
+      ]
+    },
+    {
+      "syndicate_zh": "魔胎之境 · 火卫二",
+      "expiry": "2026-12-26T21:00:43Z",
+      "rotation": "B 轮",
+      "jobs": [
+        {
+          "title_zh": "3 级赏金",
+          "level": "Lv.25–30",
+          "reward_zh": "母亲代币 / 阿耶精华"
+        },
+        {
+          "title_zh": "5 级赏金（阿耶首选）",
+          "level": "Lv.40–60",
+          "reward_zh": "海量母亲代币 / 最高效阿耶精华"
+        }
+      ]
+    },
+    {
+      "syndicate_zh": "扎里曼 · 坚守者",
+      "expiry": "2026-12-26T21:00:43Z",
+      "rotation": "B 轮",
+      "jobs": [
+        {
+          "title_zh": "歼灭 · 哈拉科防线 (扎里曼)",
+          "level": "Lv.50–55",
+          "reward_zh": "条件：窃取新力量"
+        },
+        {
+          "title_zh": "虚空洪流 · 永视弧域 (扎里曼)",
+          "level": "Lv.60–65",
+          "reward_zh": "条件：给梅利卡加油打气"
+        },
+        {
+          "title_zh": "Void Armageddon · 奥金工场 (扎里曼)",
+          "level": "Lv.70–75",
+          "reward_zh": "条件：保护我们的抑制装置"
+        },
+        {
+          "title_zh": "移动防御 · 翠径 (扎里曼)",
+          "level": "Lv.90–95",
+          "reward_zh": "条件：保护控制台护盾"
+        },
+        {
+          "title_zh": "虚空覆涌 · 涂沃主厅 (扎里曼)",
+          "level": "Lv.110–115",
+          "reward_zh": "条件：唤醒与驱逐"
+        }
+      ]
+    },
+    {
+      "syndicate_zh": "解剖圣所 · 科维兽",
+      "expiry": "2026-12-26T21:00:43Z",
+      "rotation": "B 轮",
+      "jobs": [
+        {
+          "title_zh": "Mirror Defense · 墓垒 (火卫二)",
+          "level": "Lv.55–60",
+          "reward_zh": "条件：寂静无声"
+        },
+        {
+          "title_zh": "歼灭 · 孽杀 (火卫二)",
+          "level": "Lv.65–70",
+          "reward_zh": "条件：虚空狂潮"
+        },
+        {
+          "title_zh": "刺杀 · 恶涌 (火卫二)",
+          "level": "Lv.75–80",
+          "reward_zh": "条件：大人物"
+        },
+        {
+          "title_zh": "生存 · 不灭之地 (火卫二)",
+          "level": "Lv.95–100",
+          "reward_zh": "条件：破坏能手"
+        },
+        {
+          "title_zh": "中断 · 卫城区 (火卫二)",
+          "level": "Lv.115–120",
+          "reward_zh": "条件：忠诚的殁世机甲"
+        }
+      ]
+    },
+    {
+      "syndicate_zh": "1999 · 霍瓦尼亚六人组",
+      "expiry": "2026-12-26T21:00:43Z",
+      "rotation": "B 轮",
+      "jobs": [
+        {
+          "title_zh": "任务 · 歼灭：炽蛇军 (Höllvania)",
+          "level": "Lv.65–70",
+          "reward_zh": "条件：高危物品"
+        },
+        {
+          "title_zh": "任务 · 刺杀：H-09 坦克 (Höllvania)",
+          "level": "Lv.75–80",
+          "reward_zh": "条件：摧毁掩护"
+        },
+        {
+          "title_zh": "任务 · 地狱净化：炽蛇军 (Höllvania)",
+          "level": "Lv.85–90",
+          "reward_zh": "条件：爆破残骸"
+        },
+        {
+          "title_zh": "任务 · 至日广场 (Höllvania)",
+          "level": "Lv.95–100",
+          "reward_zh": "条件：天降正义"
+        },
+        {
+          "title_zh": "任务 · 传承种收割 (Höllvania)",
+          "level": "Lv.105–110",
+          "reward_zh": "条件：噪音污染"
+        }
+      ]
+    }
+  ],
+  "invasions": [
+    {
+      "node": "Bode (谷神星)",
+      "desc_zh": "Corpus 进攻",
+      "attacking": "Corpus",
+      "defending": "Grineer",
+      "attacker_reward_zh": "电磁力场装置 ×3",
+      "defender_reward_zh": "爆燃喷射器 ×3",
+      "completion": 56.4,
+      "vs_infested": false
+    },
+    {
+      "node": "Bode (谷神星)",
+      "desc_zh": "Corpus 进攻",
+      "attacking": "Corpus",
+      "defending": "Grineer",
+      "attacker_reward_zh": "电磁力场装置 ×3",
+      "defender_reward_zh": "爆燃喷射器 ×3",
+      "completion": 50.0,
+      "vs_infested": false
+    },
+    {
+      "node": "Linea (金星)",
+      "desc_zh": "Infested 爆发",
+      "attacking": "Infested",
+      "defending": "Corpus",
+      "attacker_reward_zh": "",
+      "defender_reward_zh": "电磁力场装置 ×3",
+      "completion": 87.2,
+      "vs_infested": true
+    },
+    {
+      "node": "Tessera (金星)",
+      "desc_zh": "Infested 爆发",
+      "attacking": "Infested",
+      "defending": "Corpus",
+      "attacker_reward_zh": "",
+      "defender_reward_zh": "电磁力场装置 ×3",
+      "completion": 99.6,
+      "vs_infested": true
+    }
+  ],
+  "nightwave": {
+    "season": 18,
+    "tag_zh": "午夜电波 · 第 18 季",
+    "expiry": "2027-03-08T00:00:00Z",
+    "challenges": [
+      {
+        "tier": "daily",
+        "title_zh": "小兵大功",
+        "desc_zh": "",
+        "reputation": 1000,
+        "expiry": "2026-12-27T00:00:00Z"
+      },
+      {
+        "tier": "daily",
+        "title_zh": "疯狂散毒",
+        "desc_zh": "",
+        "reputation": 1000,
+        "expiry": "2026-12-28T00:00:00Z"
+      },
+      {
+        "tier": "daily",
+        "title_zh": "二重身",
+        "desc_zh": "",
+        "reputation": 1000,
+        "expiry": "2026-12-29T00:00:00Z"
+      },
+      {
+        "tier": "weekly",
+        "title_zh": "任务完成 XX",
+        "desc_zh": "",
+        "reputation": 4500,
+        "expiry": "2026-12-28T00:00:00Z"
+      },
+      {
+        "tier": "weekly",
+        "title_zh": "卓越歼灭者 XX",
+        "desc_zh": "",
+        "reputation": 4500,
+        "expiry": "2026-12-28T00:00:00Z"
+      },
+      {
+        "tier": "weekly",
+        "title_zh": "这不是警告射击 XX",
+        "desc_zh": "",
+        "reputation": 4500,
+        "expiry": "2026-12-28T00:00:00Z"
+      },
+      {
+        "tier": "weekly",
+        "title_zh": "弓箭进攻",
+        "desc_zh": "",
+        "reputation": 4500,
+        "expiry": "2026-12-28T00:00:00Z"
+      },
+      {
+        "tier": "weekly",
+        "title_zh": "巨牙重击",
+        "desc_zh": "",
+        "reputation": 4500,
+        "expiry": "2026-12-28T00:00:00Z"
+      },
+      {
+        "tier": "elite",
+        "title_zh": "杀戮",
+        "desc_zh": "",
+        "reputation": 7000,
+        "expiry": "2026-12-28T00:00:00Z"
+      },
+      {
+        "tier": "elite",
+        "title_zh": "突击行家",
+        "desc_zh": "",
+        "reputation": 7000,
+        "expiry": "2026-12-28T00:00:00Z"
+      }
+    ]
+  },
+  "fissures": [
     {
       "tier": "Omnia",
       "node": "虚空覆涌 (Fornax)",
@@ -32,30 +345,12 @@
       "isStorm": false
     },
     {
-      "tier": "Requiem",
-      "node": "Garus (赤毒要塞)",
-      "missionType": "救援",
-      "enemy": "Grineer",
-      "expiry": "2026-12-26T20:01:26Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
       "tier": "Neo",
       "node": "Stephano (天王星)",
       "missionType": "防御",
       "enemy": "Grineer",
       "expiry": "2026-12-26T20:15:03Z",
       "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Lith",
-      "node": "Gaia (地球)",
-      "missionType": "拦截",
-      "enemy": "Grineer",
-      "expiry": "2026-12-26T20:01:11Z",
-      "isHard": true,
       "isStorm": false
     },
     {
@@ -73,15 +368,6 @@
       "missionType": "防御",
       "enemy": "Sentient",
       "expiry": "2026-12-26T20:35:00Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Lith",
-      "node": "战皇区 (火星)",
-      "missionType": "挖掘",
-      "enemy": "Grineer",
-      "expiry": "2026-12-26T20:05:24Z",
       "isHard": false,
       "isStorm": false
     },
@@ -105,19 +391,19 @@
     },
     {
       "tier": "Meso",
-      "node": "Enceladus (土星)",
-      "missionType": "破坏",
-      "enemy": "Grineer",
-      "expiry": "2026-12-26T20:46:34Z",
+      "node": "Shklovsky (火卫一)",
+      "missionType": "间谍",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T20:37:19Z",
       "isHard": false,
       "isStorm": false
     },
     {
       "tier": "Meso",
-      "node": "Shklovsky (火卫一)",
-      "missionType": "间谍",
-      "enemy": "Corpus",
-      "expiry": "2026-12-26T20:37:19Z",
+      "node": "Enceladus (土星)",
+      "missionType": "破坏",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T20:46:34Z",
       "isHard": false,
       "isStorm": false
     },
@@ -222,19 +508,19 @@
     },
     {
       "tier": "Axi",
-      "node": "光理塔 (虚空)",
+      "node": "Xini (阋神星)",
       "missionType": "拦截",
-      "enemy": "Corrupted",
-      "expiry": "2026-12-26T21:11:01Z",
+      "enemy": "Infested",
+      "expiry": "2026-12-26T21:29:53Z",
       "isHard": false,
       "isStorm": false
     },
     {
       "tier": "Axi",
-      "node": "Xini (阋神星)",
+      "node": "光理塔 (虚空)",
       "missionType": "拦截",
-      "enemy": "Infested",
-      "expiry": "2026-12-26T21:29:53Z",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-26T21:11:01Z",
       "isHard": false,
       "isStorm": false
     },
@@ -254,6 +540,24 @@
       "enemy": "Corrupted",
       "expiry": "2026-12-26T21:37:52Z",
       "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Requiem",
+      "node": "Pago (赤毒要塞)",
+      "missionType": "间谍",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T20:57:24Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Requiem",
+      "node": "Nabuk (赤毒要塞)",
+      "missionType": "防御",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T21:12:00Z",
+      "isHard": false,
       "isStorm": false
     },
     {
@@ -1087,20 +1391,13 @@
   },
   "arbitration": {
     "active": true,
-    "node": "Stöfler (月球)",
-    "type": "防御",
-    "enemy": "Grineer",
-    "expiry": "2026-12-26T20:00:00Z",
+    "node": "Terrorem (火卫二)",
+    "type": "生存",
+    "enemy": "Infested",
+    "expiry": "2026-12-26T21:00:00Z",
     "tier": "",
     "multiplier": "",
     "upcoming": [
-      {
-        "start": "2026-12-26T20:00:00Z",
-        "expiry": "2026-12-26T21:00:00Z",
-        "node": "Terrorem (火卫二)",
-        "type": "生存",
-        "enemy": "Infested"
-      },
       {
         "start": "2026-12-26T21:00:00Z",
         "expiry": "2026-12-26T22:00:00Z",
@@ -1128,6 +1425,13 @@
         "node": "Seimeni (谷神星)",
         "type": "Dark Sector Defense",
         "enemy": "Infested"
+      },
+      {
+        "start": "2026-12-27T01:00:00Z",
+        "expiry": "2026-12-27T02:00:00Z",
+        "node": "Kappa (赛德娜)",
+        "type": "中断",
+        "enemy": "Grineer"
       }
     ]
   },

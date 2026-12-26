@@ -60,6 +60,19 @@
         </div>
         <div class="head-controls">
           <span class="pill pill-mono" id="wsClockBadge">--:--:-- UTC</span>
+          <div class="ws-settings-wrap" id="wsSettingsWrap">
+            <button type="button" class="btn btn-secondary" id="btnWsSettings" aria-expanded="false" aria-controls="wsSettingsMenu">⚙ 显示设置 ▾</button>
+            <div class="ws-settings-popover" id="wsSettingsMenu" hidden>
+              <div class="ws-pop-title">自定义显示与排版顺序</div>
+              <div class="ws-pop-checks" id="wsSettingsList"></div>
+              <div class="ws-pop-presets">
+                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="all">全部显示</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="farm">刷图精简</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="weekly">周常查缺</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ws-preset="reset">重置默认排版</button>
+              </div>
+            </div>
+          </div>
           <button type="button" class="btn btn-secondary" id="btnRefreshWs">↻ 重新读取</button>
         </div>
       </div>
@@ -72,46 +85,132 @@
         </p>
       </div>
 
-      <div class="ws-grid">
-        <!-- 顶部速览行（左）：仲裁与后续排期 -->
-        <article class="card ws-card ws-card-arby" id="wsArbyCard">
+      <div id="wsAllHiddenNotice" class="notice-card" hidden>
+        <div class="notice-title">🙈 已隐藏全部模块</div>
+        <p class="notice-body">已隐藏全部模块，点击右上角「显示设置 ▾」重新开启需要查看的板块。</p>
+      </div>
+
+      <div class="ws-grid" id="wsGrid">
+        <!-- 0. 世界时间循环 -->
+        <article class="card ws-card ws-card-full" id="wsCyclesCard" data-ws-card="cycles">
+          <div class="card-header">
+            <h2 class="card-title">🌍 世界时间循环</h2>
+            <div class="card-header-right">
+              <span class="badge" id="wsCyclesBadge">6 大地区实时同步</span>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
+            </div>
+          </div>
+          <div class="card-body" id="wsCyclesBody"></div>
+        </article>
+
+        <!-- 1. 仲裁与后续排期 -->
+        <article class="card ws-card ws-card-arby" id="wsArbyCard" data-ws-card="arbitration">
           <div class="card-header">
             <h2 class="card-title">⚖️ 仲裁任务与排期</h2>
-            <span class="badge badge-accent" id="wsArbyTimer">--:--</span>
+            <div class="card-header-right">
+              <span class="badge badge-accent" id="wsArbyTimer">--:--</span>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
+            </div>
           </div>
           <div class="card-body" id="wsArbyBody"></div>
         </article>
 
-        <!-- 顶部速览行（右）：本周周常 -->
-        <article class="card ws-card ws-card-weekly" id="wsWeeklyCard">
+        <!-- 2. 本周周常 -->
+        <article class="card ws-card ws-card-weekly" id="wsWeeklyCard" data-ws-card="weeklies">
           <div class="card-header">
             <h2 class="card-title">📅 本周周常（突击 / 执刑官 / 无尽回廊 / 深层与时光科研）</h2>
-            <span class="badge" id="wsWeeklyBadge">实时倒计时</span>
+            <div class="card-header-right">
+              <span class="badge" id="wsWeeklyBadge">实时倒计时</span>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
+            </div>
           </div>
           <div class="card-body" id="wsWeeklyBody"></div>
         </article>
 
-        <!-- 全宽通栏：虚空商人 & 瓦奇娅重生 -->
-        <article class="card ws-card ws-card-full" id="wsTraderCard">
-          <div class="card-header">
-            <h2 class="card-title">🪙 虚空商人 &amp; 瓦奇娅重生</h2>
-            <span class="badge badge-gold" id="wsTraderStatus">待同步</span>
-          </div>
-          <div class="card-body" id="wsTraderBody"></div>
-        </article>
-
-        <!-- 全宽通栏：虚空裂缝 -->
-        <article class="card ws-card ws-card-full" id="wsFissuresCard">
+        <!-- 3. 虚空裂缝 -->
+        <article class="card ws-card ws-card-full" id="wsFissuresCard" data-ws-card="fissures">
           <div class="card-header">
             <h2 class="card-title">⚡ 当前虚空裂缝</h2>
-            <div class="chip-row" id="wsFissureModeChips">
-              <button type="button" class="chip active" data-ws-mode="all">全部</button>
-              <button type="button" class="chip" data-ws-mode="normal">普通星图</button>
-              <button type="button" class="chip" data-ws-mode="steel">钢铁之路</button>
-              <button type="button" class="chip" data-ws-mode="storm">九重天虚空风暴</button>
+            <div class="fissure-controls">
+              <div class="chip-row" id="wsFissureModeChips">
+                <button type="button" class="chip active" data-ws-mode="all">全部</button>
+                <button type="button" class="chip" data-ws-mode="normal">普通星图</button>
+                <button type="button" class="chip" data-ws-mode="steel">钢铁之路</button>
+                <button type="button" class="chip" data-ws-mode="storm">九重天虚空风暴</button>
+              </div>
+              <select id="wsFissureTypeSelect" class="select-field select-compact" aria-label="按任务类型筛选">
+                <option value="">全部任务</option>
+              </select>
+              <select id="wsFissureSortSelect" class="select-field select-compact" aria-label="虚空裂缝排序方式">
+                <option value="tier">按纪元分组（默认）</option>
+                <option value="expiry_asc">剩余时间：少 → 多</option>
+                <option value="expiry_desc">剩余时间：多 → 少</option>
+                <option value="mission">按任务类型</option>
+              </select>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
             </div>
           </div>
           <div class="card-body" id="wsFissuresBody"></div>
+        </article>
+
+        <!-- 4. 入侵任务 -->
+        <article class="card ws-card ws-card-full" id="wsInvasionsCard" data-ws-card="invasions">
+          <div class="card-header">
+            <h2 class="card-title">⚔️ 入侵任务</h2>
+            <div class="card-header-right">
+              <span class="badge" id="wsInvasionsCount">0 项进行中</span>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
+            </div>
+          </div>
+          <div class="card-body" id="wsInvasionsBody"></div>
+        </article>
+
+        <!-- 5. 赏金任务 -->
+        <article class="card ws-card ws-card-full" id="wsBountiesCard" data-ws-card="bounties">
+          <div class="card-header">
+            <h2 class="card-title">🎯 开放世界与集团赏金</h2>
+            <div class="card-header-right">
+              <span class="badge" id="wsBountiesTimer">--:--</span>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
+            </div>
+          </div>
+          <div class="card-body" id="wsBountiesBody"></div>
+        </article>
+
+        <!-- 6. 午夜电波 -->
+        <article class="card ws-card ws-card-full" id="wsNightwaveCard" data-ws-card="nightwave">
+          <div class="card-header">
+            <h2 class="card-title" id="wsNightwaveTitle">📻 午夜电波</h2>
+            <div class="card-header-right">
+              <span class="badge badge-gold" id="wsNightwaveCount">0 项挑战</span>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
+            </div>
+          </div>
+          <div class="card-body" id="wsNightwaveBody"></div>
+        </article>
+
+        <!-- 7. 虚空商人 (Baro) -->
+        <article class="card ws-card ws-card-full" id="wsBaroCard" data-ws-card="baro">
+          <div class="card-header">
+            <h2 class="card-title">🪙 虚空商人 (Baro Ki'Teer)</h2>
+            <div class="card-header-right">
+              <span class="badge badge-gold" id="wsBaroStatus">待同步</span>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
+            </div>
+          </div>
+          <div class="card-body" id="wsBaroBody"></div>
+        </article>
+
+        <!-- 8. Prime 重生 (瓦奇娅) -->
+        <article class="card ws-card ws-card-full" id="wsResurgenceCard" data-ws-card="resurgence">
+          <div class="card-header">
+            <h2 class="card-title">✨ Prime 重生 (瓦奇娅)</h2>
+            <div class="card-header-right">
+              <span class="badge badge-gold" id="wsResurgenceStatus">待同步</span>
+              <span class="drag-handle" title="拖动调整排版顺序" aria-label="拖动调整排版顺序">⠿</span>
+            </div>
+          </div>
+          <div class="card-body" id="wsResurgenceBody"></div>
         </article>
       </div>
     </section>

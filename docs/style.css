@@ -506,6 +506,313 @@ kbd {
 }
 
 /* ---------- 1. 实时世界状态 ---------- */
+.ws-settings-wrap {
+  position: relative;
+}
+
+.ws-settings-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  width: 310px;
+  background: var(--bg-surface);
+  border: 1px solid var(--gold-border-hover);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.ws-pop-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  margin-bottom: 8px;
+}
+
+.ws-pop-checks {
+  display: grid;
+  gap: 5px;
+}
+
+.ws-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: var(--radius-sm);
+}
+
+.ws-check-row:hover {
+  background: var(--bg-elevated);
+}
+
+.ws-check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  cursor: pointer;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ws-check-item input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ws-move-btns {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.ws-move-btn {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 1px solid var(--gold-border);
+  background: var(--bg-input);
+  color: var(--gold-bright);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ws-move-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: rgba(245, 197, 66, 0.16);
+}
+
+.ws-move-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.ws-pop-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ws-pop-presets .btn {
+  flex: 1 1 auto;
+}
+
+.card-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.drag-handle {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: grab;
+  font-size: 15px;
+  line-height: 1;
+  user-select: none;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.drag-handle:hover {
+  color: var(--gold-bright);
+  background: rgba(245, 197, 66, 0.14);
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.ws-card.is-dragging {
+  opacity: 0.48;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.ws-card.drag-over-top {
+  box-shadow: inset 0 3px 0 0 var(--gold);
+}
+
+.ws-card.drag-over-bottom {
+  box-shadow: inset 0 -3px 0 0 var(--gold);
+}
+
+/* 世界时间循环紧凑网格 */
+.cycles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.cycle-tile {
+  background: var(--bg-elevated);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cycle-tile.is-highlight {
+  border-color: rgba(245, 197, 66, 0.45);
+  background: rgba(245, 197, 66, 0.08);
+}
+
+.cycle-name {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cycle-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cycle-state {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cycle-tile.is-highlight .cycle-state {
+  color: var(--gold-bright);
+}
+
+/* 入侵任务网格与双色进度条 */
+.invasions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 10px;
+}
+
+.inv-card {
+  background: var(--bg-elevated);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.inv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inv-node {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.inv-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  display: flex;
+}
+
+.inv-bar-atk {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.inv-bar-def {
+  height: 100%;
+  flex: 1;
+}
+
+.fac-grineer { background: #ef4444; }
+.fac-corpus { background: #38bdf8; }
+.fac-infested { background: #22c55e; }
+.fac-other { background: var(--gold); }
+
+.inv-rewards {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.inv-rew-side {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 赏金 & 午夜电波网格 */
+.bounties-grid,
+.nw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.bounty-job-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 12px;
+}
+
+.bounty-job-row:last-child {
+  border-bottom: none;
+}
+
+.nw-item {
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.nw-item:last-child {
+  border-bottom: none;
+}
+
+.nw-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.nw-item-desc {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
 .ws-grid {
   display: grid;
   grid-template-columns: minmax(310px, 380px) minmax(0, 1fr);
@@ -514,7 +821,8 @@ kbd {
 }
 
 .ws-card-wide,
-.ws-card-full {
+.ws-card-full,
+.ws-solo-full {
   grid-column: 1 / -1;
 }
 
@@ -659,6 +967,26 @@ kbd {
 
 .weekly-items li + li {
   margin-top: 4px;
+}
+
+.fissure-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.select-compact {
+  flex: 0 0 auto;
+  min-width: 118px;
+  padding: 5px 10px;
+  font-size: 12px;
+  border-color: var(--gold-border);
+  background: var(--bg-elevated);
+}
+
+.select-compact:hover {
+  border-color: var(--gold-border-hover);
 }
 
 .fissure-groups {

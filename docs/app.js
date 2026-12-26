@@ -14,11 +14,122 @@ const IS_LOCAL =
 
 const ROUTES = ["worldstate", "builds", "codex", "relics", "manual"];
 
+const FISSURE_SORT_STORAGE_KEY = "rl_fissure_sort";
+const VALID_FISSURE_SORTS = ["tier", "expiry_asc", "expiry_desc", "mission"];
+const WS_LAYOUT_STORAGE_KEY = "riven_lens_ws_layout";
+const WS_SECTIONS_LEGACY_KEY = "riven_lens_ws_sections";
+const DEFAULT_WS_ORDER = [
+  "cycles",
+  "arbitration",
+  "weeklies",
+  "fissures",
+  "invasions",
+  "bounties",
+  "nightwave",
+  "baro",
+  "resurgence",
+];
+const DEFAULT_WS_SECTIONS = {
+  cycles: true,
+  arbitration: true,
+  weeklies: true,
+  fissures: true,
+  invasions: true,
+  bounties: true,
+  nightwave: true,
+  baro: true,
+  resurgence: true,
+};
+const WS_MODULE_LABELS = {
+  cycles: "🌍 世界时间循环",
+  arbitration: "⚖️ 当前仲裁 & 排期",
+  weeklies: "📅 本周周常",
+  fissures: "⚡ 虚空裂缝",
+  invasions: "⚔️ 入侵任务",
+  bounties: "🎯 赏金任务",
+  nightwave: "📻 午夜电波",
+  baro: "🪙 虚空商人 (Baro)",
+  resurgence: "✨ Prime 重生 (瓦奇娅)",
+};
+
+function normalizeWsOrder(arr) {
+  const out = [];
+  if (Array.isArray(arr)) {
+    for (const k of arr) {
+      if (DEFAULT_WS_ORDER.includes(k) && !out.includes(k)) out.push(k);
+    }
+  }
+  for (const k of DEFAULT_WS_ORDER) {
+    if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+function loadSavedWsLayout() {
+  const sections = { ...DEFAULT_WS_SECTIONS };
+  let order = [...DEFAULT_WS_ORDER];
+  try {
+    const rawNew = window.localStorage.getItem(WS_LAYOUT_STORAGE_KEY);
+    if (rawNew) {
+      const parsed = JSON.parse(rawNew);
+      if (parsed && typeof parsed === "object") {
+        if (Array.isArray(parsed.order)) order = normalizeWsOrder(parsed.order);
+        if (parsed.sections && typeof parsed.sections === "object") {
+          for (const k of DEFAULT_WS_ORDER) {
+            if (typeof parsed.sections[k] === "boolean") sections[k] = parsed.sections[k];
+          }
+        }
+        return { order, sections };
+      }
+    }
+    // 兼容读取旧版仅显隐配置键名
+    const rawOld = window.localStorage.getItem(WS_SECTIONS_LEGACY_KEY);
+    if (rawOld) {
+      const parsed = JSON.parse(rawOld);
+      if (parsed && typeof parsed === "object") {
+        for (const k of DEFAULT_WS_ORDER) {
+          if (typeof parsed[k] === "boolean") sections[k] = parsed[k];
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { order, sections };
+}
+
+function saveWsLayout() {
+  try {
+    window.localStorage.setItem(
+      WS_LAYOUT_STORAGE_KEY,
+      JSON.stringify({ order: state.wsOrder, sections: state.wsSections })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadSavedFissureSort() {
+  try {
+    const saved = window.localStorage.getItem(FISSURE_SORT_STORAGE_KEY);
+    if (saved && VALID_FISSURE_SORTS.includes(saved)) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return "tier";
+}
+
+const _initialWsLayout = loadSavedWsLayout();
+
 const state = {
   route: "worldstate",
   wsData: null,
   baroCatalog: null,
   wsFissureMode: "all",
+  wsFissureType: "",
+  wsFissureSort: loadSavedFissureSort(),
+  wsOrder: _initialWsLayout.order,
+  wsSections: _initialWsLayout.sections,
   resurgenceRelicSet: new Set(),
 
   buildsLoaded: false,
@@ -405,7 +516,11 @@ async function loadWorldstate() {
       fetchRepoJson("data/baro_catalog.json")
         .then((bc) => {
           state.baroCatalog = bc;
-          if (state.wsData) renderTraderCard(state.wsData);
+          if (state.wsData) {
+            renderBaroCard(state.wsData);
+            renderResurgenceCard(state.wsData);
+            applyWsLayout();
+          }
         })
         .catch(() => {});
     }
@@ -444,12 +559,261 @@ async function loadWorldstate() {
   }
 }
 
+const WS_CARD_ID_MAP = {
+  cycles: "wsCyclesCard",
+  arbitration: "wsArbyCard",
+  weeklies: "wsWeeklyCard",
+  fissures: "wsFissuresCard",
+  invasions: "wsInvasionsCard",
+  bounties: "wsBountiesCard",
+  nightwave: "wsNightwaveCard",
+  baro: "wsBaroCard",
+  resurgence: "wsResurgenceCard",
+};
+
+function renderWsSettingsList() {
+  const listEl = document.getElementById("wsSettingsList");
+  if (!listEl) return;
+  const ord = state.wsOrder;
+  listEl.innerHTML = ord
+    .map((key, idx) => {
+      const checked = state.wsSections[key] ? " checked" : "";
+      const upDisabled = idx === 0 ? " disabled" : "";
+      const downDisabled = idx === ord.length - 1 ? " disabled" : "";
+      return `
+        <div class="ws-check-row">
+          <label class="ws-check-item">
+            <input type="checkbox" data-ws-sec="${esc(key)}"${checked} />
+            <span>${esc(WS_MODULE_LABELS[key] || key)}</span>
+          </label>
+          <span class="ws-move-btns">
+            <button type="button" class="ws-move-btn" data-ws-move="${esc(key)}" data-dir="-1" title="上移"${upDisabled}>↑</button>
+            <button type="button" class="ws-move-btn" data-ws-move="${esc(key)}" data-dir="1" title="下移"${downDisabled}>↓</button>
+          </span>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function applyWsLayout() {
+  const grid = document.getElementById("wsGrid");
+  const s = state.wsSections;
+  const ord = state.wsOrder;
+
+  if (grid) {
+    for (const key of ord) {
+      const el = document.getElementById(WS_CARD_ID_MAP[key]);
+      if (el) {
+        el.hidden = !s[key];
+        grid.appendChild(el);
+      }
+    }
+  }
+
+  // 当 arbitration 与 weeklies 相邻且都可见时并排双栏；否则各自全宽避免右侧留白
+  const arbyCard = document.getElementById("wsArbyCard");
+  const weeklyCard = document.getElementById("wsWeeklyCard");
+  const visibleOrder = ord.filter((k) => s[k]);
+  const arbyIdx = visibleOrder.indexOf("arbitration");
+  const weeklyIdx = visibleOrder.indexOf("weeklies");
+  const sideBySide = arbyIdx !== -1 && weeklyIdx !== -1 && Math.abs(arbyIdx - weeklyIdx) === 1;
+  if (arbyCard) arbyCard.classList.toggle("ws-solo-full", !sideBySide);
+  if (weeklyCard) weeklyCard.classList.toggle("ws-solo-full", !sideBySide);
+
+  const allHiddenNotice = document.getElementById("wsAllHiddenNotice");
+  if (allHiddenNotice) allHiddenNotice.hidden = visibleOrder.length > 0;
+
+  renderWsSettingsList();
+}
+
+function renderCyclesCard(d) {
+  const bodyEl = document.getElementById("wsCyclesBody");
+  const list = Array.isArray(d.cycles) ? d.cycles : [];
+  if (!list.length) {
+    bodyEl.innerHTML = `<div class="empty-state">暂无世界时间循环快照。</div>`;
+    return;
+  }
+  bodyEl.innerHTML = `<div class="cycles-grid">${list
+    .map(
+      (c) => `
+      <div class="cycle-tile ${c.highlight ? "is-highlight" : ""}">
+        <span class="cycle-name">${esc(c.name_zh || c.key)}</span>
+        <div class="cycle-row">
+          <span class="cycle-state">${esc(c.state_zh || "")}</span>
+          <span class="countdown" data-target="${esc(c.expiry || "")}">--:--</span>
+        </div>
+      </div>
+    `
+    )
+    .join("")}</div>`;
+}
+
+function getFactionBarClass(name) {
+  const s = String(name || "").toLowerCase();
+  if (s.includes("grineer")) return "fac-grineer";
+  if (s.includes("corpus")) return "fac-corpus";
+  if (s.includes("infest")) return "fac-infested";
+  return "fac-other";
+}
+
+function renderInvasionsCard(d) {
+  const countEl = document.getElementById("wsInvasionsCount");
+  const bodyEl = document.getElementById("wsInvasionsBody");
+  const list = Array.isArray(d.invasions) ? d.invasions : [];
+  countEl.textContent = `${list.length} 项进行中`;
+
+  if (!list.length) {
+    bodyEl.innerHTML = `<div class="empty-state">当前暂无进行中的入侵任务。</div>`;
+    return;
+  }
+
+  bodyEl.innerHTML = `<div class="invasions-grid">${list
+    .map((inv) => {
+      const pct = Number.isFinite(Number(inv.completion)) ? Number(inv.completion) : 50;
+      const atkCls = getFactionBarClass(inv.attacking);
+      const defCls = getFactionBarClass(inv.defending);
+      const atkRew = inv.attacker_reward_zh || (inv.vs_infested ? "无奖励" : "进攻方");
+      const defRew = inv.defender_reward_zh || "防守方";
+      return `
+        <div class="inv-card">
+          <div class="inv-head">
+            <span class="inv-node">${esc(localizeNodeLabel(inv.node || ""))}</span>
+            <span class="badge mono">${esc(inv.desc_zh || "阵营入侵")} · ${pct.toFixed(1)}%</span>
+          </div>
+          <div class="inv-bar-track" title="${esc(inv.attacking)} vs ${esc(inv.defending)}">
+            <div class="inv-bar-atk ${atkCls}" style="width:${Math.max(2, Math.min(98, pct))}%"></div>
+            <div class="inv-bar-def ${defCls}"></div>
+          </div>
+          <div class="inv-rewards">
+            <span class="inv-rew-side" title="${esc(inv.attacking)}: ${esc(atkRew)}">${esc(inv.attacking)}：<strong>${esc(atkRew)}</strong></span>
+            <span class="inv-rew-side" style="text-align:right" title="${esc(inv.defending)}: ${esc(defRew)}">${esc(inv.defending)}：<strong>${esc(defRew)}</strong></span>
+          </div>
+        </div>
+      `;
+    })
+    .join("")}</div>`;
+}
+
+function renderBountiesCard(d) {
+  const timerEl = document.getElementById("wsBountiesTimer");
+  const bodyEl = document.getElementById("wsBountiesBody");
+  const list = Array.isArray(d.bounties) ? d.bounties : [];
+
+  if (!list.length) {
+    timerEl.textContent = "--:--";
+    timerEl.removeAttribute("data-target");
+    bodyEl.innerHTML = `<div class="empty-state">暂无赏金快照数据。</div>`;
+    return;
+  }
+
+  const firstExp = list.find((b) => b.expiry)?.expiry || "";
+  if (firstExp) {
+    timerEl.setAttribute("data-target", firstExp);
+    timerEl.classList.add("countdown");
+  } else {
+    timerEl.textContent = "同步中";
+  }
+
+  bodyEl.innerHTML = `<div class="bounties-grid">${list
+    .map(
+      (b) => `
+      <div class="weekly-box">
+        <div class="weekly-box-head">
+          <span class="weekly-box-title">${esc(b.syndicate_zh || "")}</span>
+          <span class="badge mono">${esc(b.rotation || "")}</span>
+        </div>
+        <div>
+          ${(b.jobs || [])
+            .map(
+              (j) => `
+            <div class="bounty-job-row">
+              <div style="min-width:0">
+                <div style="font-weight:600;color:var(--text-primary)">${esc(j.title_zh || "")}</div>
+                <div style="color:var(--text-muted);font-size:11.5px">${esc(j.reward_zh || "")}</div>
+              </div>
+              ${j.level ? `<span class="badge mono" style="flex-shrink:0">${esc(j.level)}</span>` : ""}
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      </div>
+    `
+    )
+    .join("")}</div>`;
+}
+
+function renderNightwaveCard(d) {
+  const titleEl = document.getElementById("wsNightwaveTitle");
+  const countEl = document.getElementById("wsNightwaveCount");
+  const bodyEl = document.getElementById("wsNightwaveBody");
+  const nw = d.nightwave || null;
+  const list = Array.isArray(nw?.challenges) ? nw.challenges : [];
+
+  titleEl.textContent = nw?.tag_zh ? `📻 ${nw.tag_zh}` : "📻 午夜电波";
+  countEl.textContent = `${list.length} 项挑战`;
+
+  if (!list.length) {
+    bodyEl.innerHTML = `<div class="empty-state">暂无午夜电波挑战快照。</div>`;
+    return;
+  }
+
+  const buckets = { daily: [], weekly: [], elite: [] };
+  for (const ch of list) {
+    const k = buckets[ch.tier] ? ch.tier : "weekly";
+    buckets[k].push(ch);
+  }
+
+  const sections = [
+    { key: "daily", label: "☀️ 每日挑战 (+1,000)" },
+    { key: "weekly", label: "📆 每周挑战 (+4,500)" },
+    { key: "elite", label: "🔥 精英每周 (+7,000)" },
+  ];
+
+  bodyEl.innerHTML = `<div class="nw-grid">${sections
+    .map((sec) => {
+      const arr = buckets[sec.key];
+      if (!arr.length) return "";
+      return `
+        <div class="weekly-box">
+          <div class="weekly-box-head">
+            <span class="weekly-box-title">${esc(sec.label)}</span>
+            <span class="badge mono">${arr.length}</span>
+          </div>
+          <div>
+            ${arr
+              .map(
+                (ch) => `
+              <div class="nw-item">
+                <div class="nw-item-top">
+                  <strong style="color:var(--text-primary)">${esc(ch.title_zh || "")}</strong>
+                  <span class="badge badge-gold mono">+${esc(ch.reputation)}</span>
+                </div>
+                ${ch.desc_zh ? `<div class="nw-item-desc">${esc(ch.desc_zh)}</div>` : ""}
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    })
+    .join("")}</div>`;
+}
+
 function renderWorldstate() {
   const d = state.wsData || {};
-  renderTraderCard(d);
+  renderCyclesCard(d);
+  renderInvasionsCard(d);
+  renderBountiesCard(d);
+  renderNightwaveCard(d);
+  renderBaroCard(d);
+  renderResurgenceCard(d);
   renderArbyCard(d);
   renderWeeklyCard(d);
   renderFissuresCard(d);
+  applyWsLayout();
   tickCountdowns();
 }
 
@@ -550,21 +914,20 @@ function renderGroupedTraderItems(items, groupsMeta, classifyFn, renderPriceFn) 
     .join("");
 }
 
-function renderTraderCard(d) {
-  const statusEl = document.getElementById("wsTraderStatus");
-  const bodyEl = document.getElementById("wsTraderBody");
+function renderBaroCard(d) {
+  const statusEl = document.getElementById("wsBaroStatus");
+  const bodyEl = document.getElementById("wsBaroBody");
   const vt = d.void_trader || {};
-  const vault = d.vault_trader || {};
 
-  if (!vt.activation && !vt.expiry && !vault.expiry && !(Array.isArray(vt.inventory) && vt.inventory.length)) {
+  if (!vt.activation && !vt.expiry && !(Array.isArray(vt.inventory) && vt.inventory.length)) {
     statusEl.textContent = "待同步";
-    bodyEl.innerHTML = `<div class="trader-summary-bar"><div class="ws-kv-row"><span class="ws-kv-label">虚空商人 Baro Ki'Teer</span><span class="ws-kv-val">暂无快照数据</span></div><div class="ws-kv-row"><span class="ws-kv-label">瓦奇娅 · Prime 重生</span><span class="ws-kv-val">暂无快照数据</span></div></div>`;
+    bodyEl.innerHTML = `<div class="ws-kv-row"><span class="ws-kv-label">虚空商人 Baro Ki'Teer</span><span class="ws-kv-val">暂无快照数据</span></div>`;
     return;
   }
 
   const invList = Array.isArray(vt.inventory) ? vt.inventory : [];
   const baroActive = vt.status ? vt.status === "active" : Boolean(vt.active);
-  statusEl.textContent = baroActive ? `奸商已抵达 (${invList.length}件)` : "奸商巡航中";
+  statusEl.textContent = baroActive ? `已抵达 (${invList.length}件)` : "巡航中";
 
   const baroTargetTime = baroActive ? vt.expiry : vt.activation;
   const baroLabel = baroActive ? "离开倒计时" : "抵达倒计时";
@@ -578,21 +941,35 @@ function renderTraderCard(d) {
 
   let invHtml = "";
   if (invList.length > 0) {
-    invHtml = `
-      <div class="trader-section-head">
-        <span>🪙 虚空商人（Baro Ki'Teer）在售清单</span>
-        <span class="badge mono">${invList.length} 项</span>
-      </div>
-      ${renderGroupedTraderItems(invList, BARO_GROUPS, classifyBaroItem, (it) => {
-        const cr = formatCreditsShort(it.credits);
-        return `${it.ducats ?? 0}D${cr ? ` · ${cr}` : ""}`;
-      })}
-    `;
+    invHtml = renderGroupedTraderItems(invList, BARO_GROUPS, classifyBaroItem, (it) => {
+      const cr = formatCreditsShort(it.credits);
+      return `${it.ducats ?? 0}D${cr ? ` · ${cr}` : ""}`;
+    });
   } else if (!baroActive || vt.status === "away") {
     invHtml = `<div class="notice-card" style="margin:10px 0 0;padding:10px 12px">
       <div class="notice-body">⏳ 虚空商人暂未抵达中继站，商品将在抵达后刷新。</div>
     </div>`;
   }
+
+  bodyEl.innerHTML = `
+    <div class="ws-kv-row">
+      <span class="ws-kv-label">当前位置：${esc(vt.location || "中继站")}</span>
+      <span class="ws-kv-val">
+        ${baroLabel}：
+        <span class="countdown" data-target="${esc(baroTargetTime || "")}">--:--</span>
+      </span>
+    </div>
+    ${invHtml}
+  `;
+}
+
+function renderResurgenceCard(d) {
+  const statusEl = document.getElementById("wsResurgenceStatus");
+  const bodyEl = document.getElementById("wsResurgenceBody");
+  const vault = d.vault_trader || {};
+  const vaultInv = Array.isArray(vault.inventory) ? vault.inventory : [];
+
+  statusEl.textContent = vaultInv.length > 0 ? `在售 (${vaultInv.length}项)` : "常驻玛鲁市集";
 
   const VARZIA_GROUPS = [
     { key: "frame_pack", label: "🛡️ 战甲 / 礼包", defaultOpen: true },
@@ -601,42 +978,27 @@ function renderTraderCard(d) {
     { key: "cosmetic", label: "🎨 外观 / 其他", defaultOpen: false },
   ];
 
-  const vaultInv = Array.isArray(vault.inventory) ? vault.inventory : [];
-  const vaultHtml =
+  const listHtml =
     vaultInv.length > 0
-      ? `
-        <div class="trader-section-head">
-          <span>✨ 瓦奇娅 · Prime 重生在售清单</span>
-          <span class="badge mono">${vaultInv.length} 项</span>
-        </div>
-        ${renderGroupedTraderItems(vaultInv, VARZIA_GROUPS, classifyVarziaItem, (it) =>
+      ? renderGroupedTraderItems(vaultInv, VARZIA_GROUPS, classifyVarziaItem, (it) =>
           it.regal_aya ? `${it.regal_aya} 御品` : it.aya ? `${it.aya} 阿耶` : ""
-        )}
-      `
-      : "";
+        )
+      : `<div class="notice-card" style="margin:10px 0 0;padding:10px 12px">
+          <div class="notice-body">✨ 瓦奇娅常驻火星玛鲁市集，可前往「遗物速查」视图筛选 Prime 重生遗物。</div>
+        </div>`;
 
   bodyEl.innerHTML = `
-    <div class="trader-summary-bar">
-      <div class="ws-kv-row">
-        <span class="ws-kv-label">虚空商人（${esc(vt.location || "中继站")}）</span>
-        <span class="ws-kv-val">
-          ${baroLabel}：
-          <span class="countdown" data-target="${esc(baroTargetTime || "")}">--:--</span>
-        </span>
-      </div>
-      <div class="ws-kv-row">
-        <span class="ws-kv-label">瓦奇娅 · Prime 重生（${esc(vault.location || "火星 · 玛鲁的市集")}）</span>
-        <span class="ws-kv-val">
-          ${
-            vault.expiry
-              ? `本期剩余：<span class="countdown" data-target="${esc(vault.expiry)}">--:--</span>`
-              : "常驻玛鲁市集"
-          }
-        </span>
-      </div>
+    <div class="ws-kv-row">
+      <span class="ws-kv-label">${esc(vault.character || "瓦奇娅 (Varzia)")} · ${esc(vault.location || "火星 · 玛鲁的市集")}</span>
+      <span class="ws-kv-val">
+        ${
+          vault.expiry
+            ? `本期剩余：<span class="countdown" data-target="${esc(vault.expiry)}">--:--</span>`
+            : "常驻玛鲁市集"
+        }
+      </span>
     </div>
-    ${invHtml}
-    ${vaultHtml}
+    ${listHtml}
   `;
 }
 
@@ -840,16 +1202,72 @@ function renderWeeklyCard(d) {
   `;
 }
 
+const TIER_SHORT_ZH = {
+  Lith: "古纪",
+  Meso: "前纪",
+  Neo: "中纪",
+  Axi: "后纪",
+  Requiem: "安魂",
+  Omnia: "全能",
+};
+
+function populateFissureTypeSelect(all) {
+  const sel = document.getElementById("wsFissureTypeSelect");
+  if (!sel) return;
+  const now = Date.now();
+  const types = new Set();
+  for (const f of all) {
+    if (f.expiry && new Date(f.expiry).getTime() <= now) continue;
+    const mt = localizeMissionType(f.missionType || f.mission || "");
+    if (mt) types.add(mt);
+  }
+  const sorted = [...types].sort((a, b) => a.localeCompare(b, "zh-CN"));
+  if (state.wsFissureType && !types.has(state.wsFissureType)) {
+    state.wsFissureType = "";
+  }
+  sel.innerHTML =
+    `<option value="">全部任务 (${sorted.length})</option>` +
+    sorted.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  sel.value = state.wsFissureType;
+}
+
+function renderFissureItemCard(f, showTierBadge = false) {
+  const isSteel = Boolean(f.isHard || f.steel_path);
+  const isStorm = Boolean(f.isStorm || f.void_storm);
+  const tierLabel = TIER_SHORT_ZH[f.tier] || f.tier || "";
+  const missionZh = localizeMissionType(f.missionType || f.mission || "未知任务");
+  return `
+    <div class="fissure-item ${isSteel ? "is-steel" : ""}">
+      <div class="fissure-top">
+        <span class="fissure-mission">
+          ${showTierBadge && tierLabel ? `<span class="badge badge-gold" style="margin-right:5px">${esc(tierLabel)}</span>` : ""}${esc(missionZh)}
+        </span>
+        <span class="countdown" data-target="${esc(f.expiry || "")}">--:--</span>
+      </div>
+      <div class="fissure-node">
+        ${esc(localizeNodeLabel(f.node || ""))} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
+        ${isSteel ? ` <span class="badge" style="color:#fca5a5;border-color:rgba(248,113,113,0.4)">钢铁</span>` : ""}
+        ${isStorm ? ` <span class="badge badge-accent">九重天</span>` : ""}
+      </div>
+    </div>
+  `;
+}
+
 function renderFissuresCard(d) {
   const bodyEl = document.getElementById("wsFissuresBody");
   const all = Array.isArray(d.fissures) ? d.fissures : [];
-  const now = Date.now();
+  populateFissureTypeSelect(all);
 
+  const now = Date.now();
   const filtered = all.filter((f) => {
     if (f.expiry && new Date(f.expiry).getTime() <= now) return false;
-    if (state.wsFissureMode === "steel") return Boolean(f.isHard || f.steel_path);
-    if (state.wsFissureMode === "storm") return Boolean(f.isStorm || f.void_storm);
-    if (state.wsFissureMode === "normal") return !f.isHard && !f.steel_path && !f.isStorm && !f.void_storm;
+    if (state.wsFissureMode === "steel" && !(f.isHard || f.steel_path)) return false;
+    if (state.wsFissureMode === "storm" && !(f.isStorm || f.void_storm)) return false;
+    if (state.wsFissureMode === "normal" && (f.isHard || f.steel_path || f.isStorm || f.void_storm)) return false;
+    if (state.wsFissureType) {
+      const mt = localizeMissionType(f.missionType || f.mission || "");
+      if (mt !== state.wsFissureType) return false;
+    }
     return true;
   });
 
@@ -858,6 +1276,46 @@ function renderFissuresCard(d) {
     return;
   }
 
+  const getExpMs = (f) => {
+    const t = f.expiry ? new Date(f.expiry).getTime() : Number.POSITIVE_INFINITY;
+    return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
+  };
+
+  if (state.wsFissureSort === "expiry_asc" || state.wsFissureSort === "expiry_desc") {
+    const dir = state.wsFissureSort === "expiry_asc" ? 1 : -1;
+    const sorted = [...filtered].sort((a, b) => (getExpMs(a) - getExpMs(b)) * dir);
+    bodyEl.innerHTML = `<div class="fissure-grid">${sorted.map((f) => renderFissureItemCard(f, true)).join("")}</div>`;
+    return;
+  }
+
+  if (state.wsFissureSort === "mission") {
+    const groups = new Map();
+    for (const f of filtered) {
+      const mt = localizeMissionType(f.missionType || f.mission || "未知任务");
+      if (!groups.has(mt)) groups.set(mt, []);
+      groups.get(mt).push(f);
+    }
+    const sortedTypes = [...groups.keys()].sort((a, b) => a.localeCompare(b, "zh-CN"));
+    bodyEl.innerHTML = `<div class="fissure-groups">${sortedTypes
+      .map((mt) => {
+        const list = groups
+          .get(mt)
+          .sort((a, b) => (TIER_ORDER[a.tier] || 99) - (TIER_ORDER[b.tier] || 99) || getExpMs(a) - getExpMs(b));
+        return `
+          <div>
+            <h3 class="fissure-tier-title">
+              <span>${esc(mt)}</span>
+              <span class="badge mono">${list.length}</span>
+            </h3>
+            <div class="fissure-grid">${list.map((f) => renderFissureItemCard(f, true)).join("")}</div>
+          </div>
+        `;
+      })
+      .join("")}</div>`;
+    return;
+  }
+
+  // 默认：按纪元分组（组内按剩余时间升序）
   const groups = new Map();
   for (const f of filtered) {
     const tier = f.tier || "Other";
@@ -871,7 +1329,7 @@ function renderFissuresCard(d) {
 
   bodyEl.innerHTML = `<div class="fissure-groups">${sortedTiers
     .map((tier) => {
-      const list = groups.get(tier);
+      const list = groups.get(tier).sort((a, b) => getExpMs(a) - getExpMs(b));
       const label = TIER_ZH_MAP[tier] || tier;
       return `
         <div>
@@ -880,25 +1338,7 @@ function renderFissuresCard(d) {
             <span class="badge mono">${list.length}</span>
           </h3>
           <div class="fissure-grid">
-            ${list
-              .map((f) => {
-                const isSteel = Boolean(f.isHard || f.steel_path);
-                const isStorm = Boolean(f.isStorm || f.void_storm);
-                return `
-                  <div class="fissure-item ${isSteel ? "is-steel" : ""}">
-                    <div class="fissure-top">
-                      <span class="fissure-mission">${esc(localizeMissionType(f.missionType || f.mission || "未知任务"))}</span>
-                      <span class="countdown" data-target="${esc(f.expiry || "")}">--:--</span>
-                    </div>
-                    <div class="fissure-node">
-                      ${esc(localizeNodeLabel(f.node || ""))} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
-                      ${isSteel ? ` <span class="badge" style="color:#fca5a5;border-color:rgba(248,113,113,0.4)">钢铁</span>` : ""}
-                      ${isStorm ? ` <span class="badge badge-accent">九重天</span>` : ""}
-                    </div>
-                  </div>
-                `;
-              })
-              .join("")}
+            ${list.map((f) => renderFissureItemCard(f, false)).join("")}
           </div>
         </div>
       `;
@@ -1704,6 +2144,176 @@ function bindEvents() {
     showToast("已重新读取世界状态快照");
   });
 
+  // 世界状态显示设置浮层
+  const wsSetBtn = document.getElementById("btnWsSettings");
+  const wsSetMenu = document.getElementById("wsSettingsMenu");
+  const wsSetWrap = document.getElementById("wsSettingsWrap");
+  if (wsSetBtn && wsSetMenu) {
+    wsSetBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = wsSetMenu.hidden;
+      wsSetMenu.hidden = !willOpen;
+      wsSetBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+
+    wsSetMenu.addEventListener("change", (e) => {
+      const cb = e.target.closest("input[data-ws-sec]");
+      if (!cb) return;
+      state.wsSections[cb.dataset.wsSec] = cb.checked;
+      saveWsLayout();
+      applyWsLayout();
+    });
+
+    wsSetMenu.addEventListener("click", (e) => {
+      const moveBtn = e.target.closest("button[data-ws-move]");
+      if (moveBtn) {
+        const key = moveBtn.dataset.wsMove;
+        const dir = Number(moveBtn.dataset.dir || 0);
+        const idx = state.wsOrder.indexOf(key);
+        const targetIdx = idx + dir;
+        if (idx !== -1 && targetIdx >= 0 && targetIdx < state.wsOrder.length) {
+          const next = [...state.wsOrder];
+          [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+          state.wsOrder = next;
+          saveWsLayout();
+          applyWsLayout();
+        }
+        return;
+      }
+
+      const presetBtn = e.target.closest("button[data-ws-preset]");
+      if (!presetBtn) return;
+      const mode = presetBtn.dataset.wsPreset;
+      if (mode === "all") {
+        state.wsSections = { ...DEFAULT_WS_SECTIONS };
+      } else if (mode === "farm") {
+        state.wsSections = {
+          cycles: true,
+          arbitration: true,
+          fissures: true,
+          weeklies: false,
+          invasions: false,
+          bounties: false,
+          nightwave: false,
+          baro: false,
+          resurgence: false,
+        };
+      } else if (mode === "weekly") {
+        state.wsSections = {
+          cycles: false,
+          arbitration: false,
+          fissures: false,
+          weeklies: true,
+          invasions: true,
+          bounties: false,
+          nightwave: true,
+          baro: true,
+          resurgence: true,
+        };
+      } else if (mode === "reset") {
+        state.wsOrder = [...DEFAULT_WS_ORDER];
+        state.wsSections = { ...DEFAULT_WS_SECTIONS };
+        showToast("已重置默认排版与全部显示");
+      }
+      saveWsLayout();
+      applyWsLayout();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!wsSetMenu.hidden && wsSetWrap && !wsSetWrap.contains(e.target)) {
+        wsSetMenu.hidden = true;
+        wsSetBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !wsSetMenu.hidden) {
+        wsSetMenu.hidden = true;
+        wsSetBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  // PC 端卡片标题栏 / 把手拖拽排序（原生 HTML5 Drag & Drop）
+  const wsGrid = document.getElementById("wsGrid");
+  if (wsGrid) {
+    let draggingKey = null;
+    let dropPos = "after";
+
+    const clearDropIndicators = () => {
+      wsGrid.querySelectorAll(".ws-card").forEach((c) => {
+        c.classList.remove("drag-over-top", "drag-over-bottom");
+      });
+    };
+
+    // 仅按在把手或标题栏空白区域时临时开启 draggable，避免干扰卡片内复制文本与按钮交互
+    wsGrid.addEventListener("pointerdown", (e) => {
+      const card = e.target.closest(".ws-card[data-ws-card]");
+      if (!card) return;
+      const onHandle = Boolean(e.target.closest(".drag-handle"));
+      const onHeader = Boolean(e.target.closest(".card-header"));
+      const onInteractive = Boolean(e.target.closest("button, select, input, a, option"));
+      card.draggable = onHandle || (onHeader && !onInteractive);
+    });
+
+    wsGrid.addEventListener("pointerup", () => {
+      wsGrid.querySelectorAll(".ws-card[draggable='true']").forEach((c) => {
+        c.draggable = false;
+      });
+    });
+
+    wsGrid.addEventListener("dragstart", (e) => {
+      const card = e.target.closest(".ws-card[data-ws-card]");
+      if (!card || !card.draggable) {
+        e.preventDefault();
+        return;
+      }
+      draggingKey = card.dataset.wsCard;
+      card.classList.add("is-dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", draggingKey);
+      }
+    });
+
+    wsGrid.addEventListener("dragover", (e) => {
+      if (!draggingKey) return;
+      const target = e.target.closest(".ws-card[data-ws-card]");
+      if (!target || target.dataset.wsCard === draggingKey) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      const rect = target.getBoundingClientRect();
+      dropPos = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+      clearDropIndicators();
+      target.classList.add(dropPos === "before" ? "drag-over-top" : "drag-over-bottom");
+    });
+
+    wsGrid.addEventListener("drop", (e) => {
+      if (!draggingKey) return;
+      e.preventDefault();
+      const target = e.target.closest(".ws-card[data-ws-card]");
+      clearDropIndicators();
+      if (!target || target.dataset.wsCard === draggingKey) return;
+      const targetKey = target.dataset.wsCard;
+      const next = state.wsOrder.filter((k) => k !== draggingKey);
+      const tIdx = next.indexOf(targetKey);
+      if (tIdx === -1) return;
+      next.splice(dropPos === "before" ? tIdx : tIdx + 1, 0, draggingKey);
+      state.wsOrder = next;
+      saveWsLayout();
+      applyWsLayout();
+    });
+
+    wsGrid.addEventListener("dragend", () => {
+      draggingKey = null;
+      clearDropIndicators();
+      wsGrid.querySelectorAll(".ws-card").forEach((c) => {
+        c.classList.remove("is-dragging");
+        c.draggable = false;
+      });
+    });
+  }
+
   document.getElementById("wsFissureModeChips")?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-ws-mode]");
     if (!btn) return;
@@ -1714,6 +2324,28 @@ function bindEvents() {
     renderFissuresCard(state.wsData || {});
     tickCountdowns();
   });
+
+  document.getElementById("wsFissureTypeSelect")?.addEventListener("change", (e) => {
+    state.wsFissureType = e.target.value;
+    renderFissuresCard(state.wsData || {});
+    tickCountdowns();
+  });
+
+  const sortSel = document.getElementById("wsFissureSortSelect");
+  if (sortSel) {
+    sortSel.value = state.wsFissureSort;
+    sortSel.addEventListener("change", (e) => {
+      const val = e.target.value;
+      state.wsFissureSort = VALID_FISSURE_SORTS.includes(val) ? val : "tier";
+      try {
+        window.localStorage.setItem(FISSURE_SORT_STORAGE_KEY, state.wsFissureSort);
+      } catch {
+        // ignore storage errors
+      }
+      renderFissuresCard(state.wsData || {});
+      tickCountdowns();
+    });
+  }
 
   // 2. 配卡库控件
   document.getElementById("buildCategoryChips")?.addEventListener("click", (e) => {
