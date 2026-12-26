@@ -123,8 +123,9 @@ class TestPlayerBuildsRepositoryAndDialog(unittest.TestCase):
 
             # Highlighted dropdown container + switchable hint badge
             self.assertEqual(dlg._dropdown_box.objectName(), "HighlightDropdownBox")
-            self.assertEqual(dlg._cmb_build.count(), 3)
-            self.assertIn("可切换 3 套流派", dlg._lbl_switch_hint.text())
+            cnt = dlg._cmb_build.count()
+            self.assertGreaterEqual(cnt, 3)
+            self.assertIn(f"可切换 {cnt} 套流派", dlg._lbl_switch_hint.text())
 
             # Author, date, and source URL
             self.assertIn("宕机_47", dlg._lbl_author.text())
@@ -212,7 +213,7 @@ class TestPlayerBuildsRepositoryAndDialog(unittest.TestCase):
             dlg.show_for_entity("Gauss Prime", "迅电驰影 Prime")
             # Exclusive dropdown must NOT include generic_archetypes
             gauss_ids = [dlg._cmb_build.itemData(i) for i in range(dlg._cmb_build.count())]
-            self.assertEqual(len(gauss_ids), 3)
+            self.assertGreaterEqual(len(gauss_ids), 3)
             self.assertFalse(any(str(x).startswith("generic_") for x in gauss_ids))
             self.assertEqual(len(repo.list_generic_archetypes()), 4)
 
@@ -270,10 +271,10 @@ class TestPlayerBuildsRepositoryAndDialog(unittest.TestCase):
             # Toggle back to Gauss exclusive builds
             dlg._btn_generic_templates.click()
             self.assertFalse(dlg._showing_generic_mode)
-            self.assertEqual(dlg._cmb_build.count(), 3)
+            self.assertGreaterEqual(dlg._cmb_build.count(), 3)
 
             # Warframe with zero exclusive builds shows clean EmptyStateCard + direct generic template trigger
-            dlg.show_for_entity("Excalibur Prime", "圣剑 Prime")
+            dlg.show_for_entity("__NoExclusiveBuildFrame__", "无专属流派测试甲")
             self.assertEqual(dlg._cmb_build.count(), 0)
             self.assertTrue(dlg._grid_container.isHidden())
             empty_card = dlg._detail_container.findChild(QWidget, "EmptyStateCard")
@@ -395,6 +396,57 @@ class TestPlayerBuildsRepositoryAndDialog(unittest.TestCase):
             self.assertIn("Akarius Prime", d_texts)
         finally:
             dlg.close()
+
+
+    def test_remote_hot_update_player_builds_mirror_fallback_and_validation(self) -> None:
+        from src.data_updater import (
+            HOT_UPDATE_ALL_MODULES,
+            PLAYER_BUILDS_REMOTE_URLS,
+            sync_player_builds_from_remote,
+        )
+
+        self.assertIn("player_builds", HOT_UPDATE_ALL_MODULES)
+        self.assertGreaterEqual(len(PLAYER_BUILDS_REMOTE_URLS), 2)
+
+        calls: list[str] = []
+
+        def fake_fetch(url: str, timeout: int):
+            calls.append(url)
+            if len(calls) == 1:
+                raise OSError("Simulated primary CDN timeout")
+            return {
+                "schema_version": "1.1",
+                "updated_at": "2026-12-26",
+                "frame_templates": [
+                    {
+                        "id": "remote_test_frame",
+                        "frame": "Volt Prime",
+                        "frame_zh": "电男",
+                        "name": "云端热更新测试流",
+                        "mods": ["盲怒"],
+                    }
+                ],
+                "companion_templates": [],
+                "weapon_templates": [],
+            }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            res = sync_player_builds_from_remote(target_dir=Path(tmpdir), fetcher=fake_fetch)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(res["frame_count"], 1)
+            saved = Path(tmpdir) / "companion_and_frame_templates.json"
+            self.assertTrue(saved.is_file())
+            parsed = json.loads(saved.read_text(encoding="utf-8"))
+            self.assertEqual(parsed["frame_templates"][0]["id"], "remote_test_frame")
+
+            # Invalid empty payload must fail without overwriting valid local file
+            with self.assertRaises(RuntimeError):
+                sync_player_builds_from_remote(
+                    target_dir=Path(tmpdir),
+                    fetcher=lambda _u, _t: {"frame_templates": []},
+                )
+            still_valid = json.loads(saved.read_text(encoding="utf-8"))
+            self.assertEqual(still_valid["frame_templates"][0]["id"], "remote_test_frame")
 
 
 if __name__ == "__main__":

@@ -1087,7 +1087,66 @@ def start_background_sync_if_needed(
 # Hot-Plug Data Versioning, WM Dict Updater & Global Hot-Reload Manager
 # ---------------------------------------------------------------------------
 
-HOT_UPDATE_ALL_MODULES: Tuple[str, ...] = ("mods", "gear", "relics", "market", "builds")
+HOT_UPDATE_ALL_MODULES: Tuple[str, ...] = ("mods", "gear", "relics", "market", "builds", "player_builds")
+
+PLAYER_BUILDS_REMOTE_URLS: Tuple[str, ...] = (
+    "https://fastly.jsdelivr.net/gh/YJGame/Riven-Lens@main/data/Build/companion_and_frame_templates.json",
+    "https://cdn.jsdelivr.net/gh/YJGame/Riven-Lens@main/data/Build/companion_and_frame_templates.json",
+    "https://raw.githubusercontent.com/YJGame/Riven-Lens/main/data/Build/companion_and_frame_templates.json",
+)
+
+
+def sync_player_builds_from_remote(
+    *,
+    target_dir: Optional[Path] = None,
+    timeout: int = HTTP_TIMEOUT_SEC,
+    fetcher: Optional[Callable[[str, int], Any]] = None,
+) -> Dict[str, Any]:
+    """Fetch latest community fixed builds JSON via jsDelivr/GitHub CDN and atomically save to `data/Build/`."""
+    fetch_fn = fetcher or (lambda url, to: _fetch_json(url, timeout=to))
+    last_err: Optional[Exception] = None
+    payload: Optional[Dict[str, Any]] = None
+    used_url = ""
+
+    for url in PLAYER_BUILDS_REMOTE_URLS:
+        try:
+            raw = fetch_fn(url, int(timeout))
+            if (
+                isinstance(raw, dict)
+                and isinstance(raw.get("frame_templates"), list)
+                and len(raw["frame_templates"]) > 0
+            ):
+                payload = raw
+                used_url = url
+                break
+            last_err = ValueError("Invalid player builds payload: missing non-empty frame_templates")
+        except Exception as exc:
+            last_err = exc
+
+    if payload is None:
+        raise RuntimeError(f"Failed to fetch player builds from all mirrors: {last_err}")
+
+    dest_dir = Path(target_dir) if target_dir is not None else (get_data_dir() / "Build")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_file = dest_dir / "companion_and_frame_templates.json"
+    _write_json_atomic(dest_file, payload)
+
+    # Zero-restart reload of in-memory repository when updating the live runtime directory
+    if target_dir is None:
+        try:
+            from src.player_builds_dialog import PlayerBuildRepository
+
+            PlayerBuildRepository.instance().reload()
+        except Exception:
+            pass
+
+    return {
+        "frame_count": len(payload.get("frame_templates") or []),
+        "companion_count": len(payload.get("companion_templates") or []),
+        "weapon_count": len(payload.get("weapon_templates") or []),
+        "source_url": used_url,
+        "path": str(dest_file),
+    }
 _VERSIONS_LOCK = threading.Lock()
 
 
@@ -1432,6 +1491,8 @@ class HotDataManager(_QtObject):  # type: ignore[misc]
                         res = BuildCatalogRepository.instance().refresh_from_network(
                             versions_path=v_path,
                         )
+                    elif mod == "player_builds":
+                        res = sync_player_builds_from_remote()
                     elif mod == "riven":
                         res = safe_sync(force=force)
                         if res.get("status") == "failed":

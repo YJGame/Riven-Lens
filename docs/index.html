@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>裂罅透镜 (Riven Lens) · 信息整合门户</title>
+  <meta name="description" content="裂罅透镜 (Riven Lens) 零后端静态信息整合门户：实时世界状态、玩家固定配卡库、资料图鉴、遗物速查与桌面端 v3.0 使用手册。" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#worldstate" aria-label="裂罅透镜首页">
+        <span class="brand-emblem" aria-hidden="true">◈</span>
+        <div class="brand-text">
+          <span class="brand-title">裂罅透镜 <span class="brand-en">Riven Lens</span></span>
+          <span class="brand-sub">Warframe 零后端信息整合门户</span>
+        </div>
+      </a>
+
+      <nav class="main-nav" id="mainNav" aria-label="主导航">
+        <a href="#worldstate" class="nav-link" data-route="worldstate">
+          <span class="nav-icon" aria-hidden="true">🌌</span>
+          <span class="nav-label">实时世界状态</span>
+        </a>
+        <a href="#builds" class="nav-link" data-route="builds">
+          <span class="nav-icon" aria-hidden="true">🛡️</span>
+          <span class="nav-label">玩家固定配卡库</span>
+        </a>
+        <a href="#codex" class="nav-link" data-route="codex">
+          <span class="nav-icon" aria-hidden="true">📖</span>
+          <span class="nav-label">资料图鉴</span>
+        </a>
+        <a href="#relics" class="nav-link" data-route="relics">
+          <span class="nav-icon" aria-hidden="true">💎</span>
+          <span class="nav-label">遗物速查</span>
+        </a>
+        <a href="#manual" class="nav-link" data-route="manual">
+          <span class="nav-icon" aria-hidden="true">📘</span>
+          <span class="nav-label">用户手册</span>
+        </a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="repo-link" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">
+          <span>⬇ 桌面端 v3.0</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- ==================== 1. 实时世界状态 ==================== -->
+    <section id="view-worldstate" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">实时世界状态</h1>
+          <p class="section-desc" id="wsMetaLine">正在读取 ./worldstate.json ...</p>
+        </div>
+        <div class="head-controls">
+          <span class="pill pill-mono" id="wsClockBadge">--:--:-- UTC</span>
+          <button type="button" class="btn btn-secondary" id="btnRefreshWs">↻ 重新读取</button>
+        </div>
+      </div>
+
+      <div id="wsEmptyNotice" class="notice-card" hidden>
+        <div class="notice-title">⏳ 世界状态快照尚未同步</div>
+        <p class="notice-body">
+          当前 <code>./worldstate.json</code> 为初始占位骨架或暂无有效数据。启用仓库的 GitHub Actions 定时任务
+          <code>.github/workflows/update-worldstate.yml</code>（每 15 分钟自动拉取并提交更新）后，本页将自动展示虚空裂缝、虚空商人、仲裁与周常实时倒计时。
+        </p>
+      </div>
+
+      <div class="ws-grid">
+        <!-- 虚空商人 / Prime 重生 -->
+        <article class="card ws-card" id="wsTraderCard">
+          <div class="card-header">
+            <h2 class="card-title">🪙 虚空商人 &amp; 瓦奇娅</h2>
+            <span class="badge badge-gold" id="wsTraderStatus">待同步</span>
+          </div>
+          <div class="card-body" id="wsTraderBody"></div>
+        </article>
+
+        <!-- 仲裁 -->
+        <article class="card ws-card" id="wsArbyCard">
+          <div class="card-header">
+            <h2 class="card-title">⚖️ 当前仲裁任务</h2>
+            <span class="badge badge-accent" id="wsArbyTimer">--:--</span>
+          </div>
+          <div class="card-body" id="wsArbyBody"></div>
+        </article>
+
+        <!-- 本周周常 -->
+        <article class="card ws-card ws-card-wide" id="wsWeeklyCard">
+          <div class="card-header">
+            <h2 class="card-title">📅 本周周常（突击 / 执刑官 / 无尽回廊）</h2>
+            <span class="badge" id="wsWeeklyBadge">实时倒计时</span>
+          </div>
+          <div class="card-body" id="wsWeeklyBody"></div>
+        </article>
+
+        <!-- 虚空裂缝 -->
+        <article class="card ws-card ws-card-full" id="wsFissuresCard">
+          <div class="card-header">
+            <h2 class="card-title">⚡ 当前虚空裂缝</h2>
+            <div class="chip-row" id="wsFissureModeChips">
+              <button type="button" class="chip active" data-ws-mode="all">全部</button>
+              <button type="button" class="chip" data-ws-mode="normal">普通星图</button>
+              <button type="button" class="chip" data-ws-mode="steel">钢铁之路</button>
+              <button type="button" class="chip" data-ws-mode="storm">九重天虚空风暴</button>
+            </div>
+          </div>
+          <div class="card-body" id="wsFissuresBody"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 玩家固定配卡库 ==================== -->
+    <section id="view-builds" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">玩家固定配卡库</h1>
+          <p class="section-desc" id="buildsMetaLine">读取仓库社区模板库（战甲 / 同伴 / 武器 / 机甲 / 指挥官）</p>
+        </div>
+        <div class="head-controls">
+          <span class="pill pill-mono" id="buildsCountBadge">0 套</span>
+        </div>
+      </div>
+
+      <div class="toolbar card">
+        <div class="chip-row" id="buildCategoryChips" role="tablist" aria-label="配卡分类">
+          <button type="button" class="chip active" data-cat="all">全部</button>
+          <button type="button" class="chip" data-cat="frame">战甲</button>
+          <button type="button" class="chip" data-cat="companion">同伴</button>
+          <button type="button" class="chip" data-cat="weapon">曲翼与终幕武器</button>
+          <button type="button" class="chip" data-cat="necramech">殁世机甲</button>
+          <button type="button" class="chip" data-cat="operator">指挥官</button>
+        </div>
+
+        <div class="filter-row">
+          <input type="search" id="buildSearchInput" class="input-field" placeholder="中英文模糊搜索：战甲 / 流派 / Mod / 赋能 / 移植技能 / 备注..." autocomplete="off" />
+          <select id="buildFrameSelect" class="select-field" aria-label="按战甲筛选">
+            <option value="">全部战甲 / 装备</option>
+          </select>
+          <select id="buildAuthorSelect" class="select-field" aria-label="按来源作者筛选">
+            <option value="">全部来源作者</option>
+          </select>
+          <button type="button" class="btn btn-secondary" id="btnResetBuilds">重置</button>
+        </div>
+      </div>
+
+      <div id="buildsList" class="builds-grid"></div>
+      <div id="buildsMoreWrap" class="load-more-wrap" hidden>
+        <button type="button" class="btn btn-secondary" id="btnBuildsMore">加载更多配卡</button>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 资料图鉴 ==================== -->
+    <section id="view-codex" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">资料图鉴</h1>
+          <p class="section-desc" id="codexMetaLine">材料速刷、Mod 获取、普通战甲与普通武器掉落出处</p>
+        </div>
+        <div class="head-controls">
+          <span class="pill pill-mono" id="codexCountBadge">0 项</span>
+        </div>
+      </div>
+
+      <div class="toolbar card">
+        <div class="chip-row" id="codexSubChips" role="tablist" aria-label="图鉴子视图">
+          <button type="button" class="chip active" data-sub="resources">材料</button>
+          <button type="button" class="chip" data-sub="mods">Mod 获取</button>
+          <button type="button" class="chip" data-sub="warframes">普通战甲</button>
+          <button type="button" class="chip" data-sub="weapons">普通武器</button>
+        </div>
+
+        <div class="filter-row">
+          <input type="search" id="codexSearchInput" class="input-field" placeholder="输入中英文名称、别名或掉落地点实时检索..." autocomplete="off" />
+          <select id="codexTagSelect" class="select-field" aria-label="分类筛选">
+            <option value="">全部分类</option>
+          </select>
+          <button type="button" class="btn btn-secondary" id="btnResetCodex">重置</button>
+        </div>
+      </div>
+
+      <div id="codexList" class="codex-grid"></div>
+      <div id="codexMoreWrap" class="load-more-wrap" hidden>
+        <button type="button" class="btn btn-secondary" id="btnCodexMore">加载更多条目</button>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 遗物速查 ==================== -->
+    <section id="view-relics" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">遗物速查</h1>
+          <p class="section-desc" id="relicsMetaLine">遗物名 / Prime 部件双向模糊搜索，支持来源状态筛选与一键 Radshare 喊话</p>
+        </div>
+        <div class="head-controls">
+          <span class="pill pill-mono" id="relicsCountBadge">0 枚</span>
+        </div>
+      </div>
+
+      <div class="toolbar card">
+        <div class="chip-row" id="relicStatusChips" role="tablist" aria-label="遗物来源状态">
+          <button type="button" class="chip active" data-status="all">全部状态</button>
+          <button type="button" class="chip" data-status="active">常规在池</button>
+          <button type="button" class="chip" data-status="tau_legends">Tau 永久</button>
+          <button type="button" class="chip" data-status="railjack">九重天</button>
+          <button type="button" class="chip" data-status="resurgence">Prime 重生</button>
+          <button type="button" class="chip" data-status="baro">奸商限定</button>
+          <button type="button" class="chip" data-status="vaulted">已入库</button>
+        </div>
+
+        <div class="filter-row">
+          <input type="search" id="relicSearchInput" class="input-field" placeholder="搜遗物（如 古纪 A12 / Axi）或 Prime 部件（如 高斯 / Gauss / 蓝图）..." autocomplete="off" />
+          <select id="relicTierSelect" class="select-field" aria-label="按纪元筛选">
+            <option value="">全部纪元</option>
+            <option value="Lith">古纪 (Lith)</option>
+            <option value="Meso">前纪 (Meso)</option>
+            <option value="Neo">中纪 (Neo)</option>
+            <option value="Axi">后纪 (Axi)</option>
+            <option value="Requiem">安魂 (Requiem)</option>
+            <option value="Vanguard">先锋 (Vanguard)</option>
+          </select>
+          <button type="button" class="btn btn-secondary" id="btnResetRelics">重置</button>
+        </div>
+      </div>
+
+      <div id="ayaBanner" class="card aya-card" hidden></div>
+      <div id="relicsList" class="relics-grid"></div>
+      <div id="relicsMoreWrap" class="load-more-wrap" hidden>
+        <button type="button" class="btn btn-secondary" id="btnRelicsMore">加载更多遗物</button>
+      </div>
+    </section>
+
+    <!-- ==================== 5. 用户手册 ==================== -->
+    <section id="view-manual" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">裂罅透镜 v3.0 桌面端使用手册</h1>
+          <p class="section-desc">开源、免费、纯视觉 OCR + 只读日志驱动的 Warframe 桌面伴侣</p>
+        </div>
+        <div class="head-controls">
+          <a class="btn btn-primary" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">
+            ⬇ 前往 GitHub Releases 下载
+          </a>
+        </div>
+      </div>
+
+      <div class="manual-grid">
+        <!-- 核心定位 -->
+        <article class="card manual-card manual-wide">
+          <h2 class="card-title">🧭 核心定位与安全红线</h2>
+          <p class="manual-lead">
+            <strong>裂罅透镜 (Riven Lens)</strong> 专为 <em>Warframe</em> 玩家打造，坚持<strong>「纯只读、零入侵、反作弊安全」</strong>底线：
+          </p>
+          <ul class="manual-list">
+            <li><strong>纯视觉 OCR + 只读日志</strong>：仅使用系统原生截屏 API（<code>mss</code>）进行本地识别，并以只读共享模式尾追 <code>%LOCALAPPDATA%\Warframe\EE.log</code>。</li>
+            <li><strong>零注入 / 零内存读取 / 零模拟键鼠</strong>：绝不读写游戏内存、不注入 DLL、不修改游戏文件、不发送模拟按键（喊话与回复均为纯剪贴板复制）。</li>
+            <li><strong>零底层键盘钩子</strong>：Windows 端完全采用原生 Win32 <code>RegisterHotKey</code>，免登录、零账号 Token，所有数据本地处理。</li>
+          </ul>
+        </article>
+
+        <!-- 默认热键速查表 -->
+        <article class="card manual-card">
+          <h2 class="card-title">⌨️ 默认热键速查表（可在设置自定义）</h2>
+          <div class="table-wrap">
+            <table class="hotkey-table">
+              <thead>
+                <tr>
+                  <th>热键</th>
+                  <th>功能说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><kbd>F8</kbd></td>
+                  <td>切换工作模式（紫卡扫描 → 开核桃比价 → 暂停待机）</td>
+                </tr>
+                <tr>
+                  <td><kbd>F9</kbd></td>
+                  <td>紫卡模式：唤醒扫描与评估；开核桃模式：手动触发比价</td>
+                </tr>
+                <tr>
+                  <td><kbd>Alt+X</kbd></td>
+                  <td>仓库 / 任意区域框选截图实时查价（最多 36 项/帧）</td>
+                </tr>
+                <tr>
+                  <td><kbd>ESC</kbd></td>
+                  <td>收起悬浮窗至待机胶囊 / 关闭截图查价浮窗</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+Alt+D</kbd></td>
+                  <td>显示 / 隐藏桌面端主控面板</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+Alt+S</kbd></td>
+                  <td>导出当前紫卡展示长图 PNG 并复制到剪贴板</td>
+                </tr>
+                <tr>
+                  <td><kbd>Ctrl+Alt+L</kbd></td>
+                  <td>锁定 / 解锁热键防误触</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- 3 大游戏内悬浮窗指南 -->
+        <article class="card manual-card">
+          <h2 class="card-title">🪟 3 大游戏内悬浮窗指南</h2>
+          <div class="guide-steps">
+            <div class="guide-item">
+              <div class="guide-badge">01</div>
+              <div>
+                <h3>紫卡扫描与本地配卡优化浮窗（<kbd>F9</kbd>）</h3>
+                <p>待机 0% CPU，支持单卡、赤毒双卡对比与聊天链接识别；自动按段位缩放词条评级，内置「开荒过渡 / 正常钢路」本地配卡优化器与长图导出。</p>
+              </div>
+            </div>
+            <div class="guide-item">
+              <div class="guide-badge">02</div>
+              <div>
+                <h3>开遗物（开核桃）自动比价浮窗（自动 / <kbd>F9</kbd>）</h3>
+                <p><code>EE.log</code> 状态机配合轻量视觉验真自动弹出，严格 4 槽对齐，清晰高亮金/银首选、入库标记、愿望单缺件与建议换杜卡部件。</p>
+              </div>
+            </div>
+            <div class="guide-item">
+              <div class="guide-badge">03</div>
+              <div>
+                <h3>框选截图批量查价与私聊提醒浮窗（<kbd>Alt+X</kbd> / 自动）</h3>
+                <p>框选仓库/遗物台/Mod 库一次性识别 36 项并渐进刷新；尾追 <code>EE.log</code> 提供非抢焦点私聊/组队弹窗与一键复制快捷交易回复。</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 手机 Webhook 推送 3 步教程 -->
+        <article class="card manual-card">
+          <h2 class="card-title">📱 手机 Webhook 推送 3 步教程</h2>
+          <p class="manual-note">无需任何第三方中转服务器，桌面端直连通知（支持 iOS Bark、ntfy、Server酱、PushPlus 及 Discord/飞书/钉钉/企微 JSON Webhook）：</p>
+          <ol class="step-list">
+            <li>
+              <strong>获取推送地址或 Key</strong>：在手机端安装 <code>Bark</code>（iOS）或 <code>ntfy</code>（Android/iOS），或登录 Server酱 / PushPlus，复制你的专属推送 URL 或 Token。
+            </li>
+            <li>
+              <strong>在桌面端填入配置</strong>：按 <kbd>Ctrl+Alt+D</kbd> 打开主控面板 → 进入「⚙ 设置与控制」→ 展开高级设置中的<strong>「手机推送通知（Webhook）」</strong>折叠面板，选择对应渠道并粘贴地址。
+            </li>
+            <li>
+              <strong>勾选提醒类型并测试</strong>：按需勾选「世界状态提醒」「仲裁排班」「愿望单可执行」等开关，点击<strong>发送测试消息</strong>，手机收到推送即配置完成（内置冷却防刷屏）。
+            </li>
+          </ol>
+        </article>
+
+        <!-- 数据安全与下载引导 -->
+        <article class="card manual-card">
+          <h2 class="card-title">🔐 数据安全与安装升级说明</h2>
+          <ul class="manual-list">
+            <li><strong>个人数据存放位置</strong>：安装包版与便携版均在本地保存设置与愿望单；标准用户数据目录为 <code>%APPDATA%\RivenLens\</code>（便携版亦可保留同目录 <code>data/</code> 文件夹），包含 <code>user_settings.json</code>、<code>wishlist.json</code>、<code>roi_profiles.json</code> 等，<strong>覆盖升级绝不丢失个人配置</strong>。</li>
+            <li><strong>脱敏与原子落盘</strong>：所有配置通过临时文件原子替换写入防损坏；Webhook URL/Token 仅存本地且日志自动脱敏，绝不上传任何遥测数据。</li>
+            <li><strong>管理员权限提示</strong>：若 Warframe 以管理员身份运行，请通过 <code>启动悬浮窗_管理员.bat</code> 或设置页「重启为管理员」确保热键与置顶正常生效。</li>
+          </ul>
+          <div class="download-box">
+            <div>
+              <div class="download-title">获取最新桌面端（Windows / macOS / Linux）</div>
+              <div class="download-sub">提供 Windows 自解压安装包（.exe）与绿色便携版（.zip），遵循 GPL-3.0 开源协议。</div>
+            </div>
+            <div class="download-actions">
+              <a class="btn btn-primary" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">下载最新 Release</a>
+              <a class="btn btn-secondary" href="https://github.com/YJGame/Riven-Lens" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>裂罅透镜 (Riven Lens) · 零后端静态信息整合门户</span>
+      <span class="footer-sep">·</span>
+      <span>Warframe 及相关游戏资料归 Digital Extremes Ltd. 所有</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

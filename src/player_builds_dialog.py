@@ -118,6 +118,7 @@ _MOD_EN_FALLBACKS: Dict[str, str] = {
     "土石坍方": "Landslide",
     "长鞭利爪": "Whipclaw",
     "剃刀之翼": "Razorwing",
+    "狂化爆发": "Hysteria",
     "黄蜂蛰刺": "Hornet Strike",
     "黄蜂螫刺": "Hornet Strike",
     "聚焦氢气": "Focus Radon",
@@ -139,21 +140,46 @@ _ARCANE_EN_FALLBACKS: Dict[str, str] = {
 
 _SHARD_DETAIL_ZH_TO_EN: Dict[str, str] = {
     "开局能量": "Starting Energy",
+    "进图能量": "Starting Energy",
+    "进图45%能量": "Starting Energy (+45%)",
     "施放速度": "Casting Speed",
+    "技能施放速度": "Casting Speed",
+    "施放速度足以": "Casting Speed (sufficient)",
+    "释放速度": "Casting Speed",
+    "跑酷速度": "Parkour Velocity",
+    "能量球效果": "Energy Orb Effectiveness",
     "技能强度": "Ability Strength",
+    "强度": "Ability Strength",
     "持续时间": "Ability Duration",
+    "技能持续时间": "Ability Duration",
+    "技能持续时间或技能强度": "Ability Duration or Strength",
     "能量上限": "Energy Max",
     "均衡点": "Equilibrium",
     "护甲": "Armor",
     "护甲，凑至860": "Armor (to 860)",
+    "每秒回血": "Health Regen/s",
     "腐蚀层数上限": "Corrosive Max Stacks",
+    "腐蚀层数": "Corrosive Max Stacks",
+    "腐蚀异常状态最高叠加层数+2": "Max Corrosive Stacks +2",
+    "毒素异常状态造成额外+45%伤害": "+45% Toxin Status Damage",
+    "火杀次要暴击率": "Secondary Crit on Heat Kill",
+    "火杀次要暴击率（可以换1黄T施放速度）": "Secondary Crit on Heat Kill (or 1 Tau Amber Casting Speed)",
     "强度或持续皆可": "Strength or Duration",
     "技能强度或持续": "Strength or Duration",
     "其余随意": "Flex Slots",
     "建议含 · 开局能量": "Rec: Starting Energy",
     "近战暴击伤害": "Melee Crit Damage",
+    "近战暴击伤": "Melee Crit Damage",
+    "近战爆伤": "Melee Crit Damage",
+    "近战37%爆伤": "Melee Crit Damage (+37%)",
+    "近战暴击伤害（可换黄T施放速度）": "Melee Crit Damage (or Tau Amber Casting Speed)",
     "生命值": "Health",
     "电击异常+技能伤害": "Ability Dmg vs Electric",
+    "娱乐甲随意上": "Fun build — flex shards",
+    "娱乐甲，不推荐上源力石": "Fun build — shards not recommended",
+    "工具甲不推荐上源力石": "Utility build — shards not recommended",
+    "工具甲不配上源力石": "Utility build — no shards needed",
+    "无所谓": "Flex / Any",
 }
 
 
@@ -589,7 +615,41 @@ def translate_shard_detail(detail: str, is_zh: bool) -> str:
     s = (detail or "").strip()
     if is_zh or not s:
         return s
-    return _SHARD_DETAIL_ZH_TO_EN.get(s, s)
+    if s in _SHARD_DETAIL_ZH_TO_EN:
+        return _SHARD_DETAIL_ZH_TO_EN[s]
+
+    prefixes: List[str] = []
+    rest = s
+    while True:
+        changed = False
+        for opt_tok in ("(可选)", "（可选）", "可选·", "可选 · "):
+            if rest.startswith(opt_tok):
+                if "Optional" not in prefixes:
+                    prefixes.append("Optional")
+                rest = rest[len(opt_tok):].strip()
+                changed = True
+        for tau_tok in ("陶融·", "陶融 · ", "T ", "T·", "T"):
+            if tau_tok == "T":
+                if rest.startswith("T") and len(rest) > 1 and not rest[1].isascii():
+                    if "Tauforged" not in prefixes:
+                        prefixes.append("Tauforged")
+                    rest = rest[1:].strip()
+                    changed = True
+            elif rest.startswith(tau_tok):
+                if "Tauforged" not in prefixes:
+                    prefixes.append("Tauforged")
+                rest = rest[len(tau_tok):].strip()
+                changed = True
+        if not changed:
+            break
+
+    if (rest.startswith("(") and rest.endswith(")")) or (rest.startswith("（") and rest.endswith("）")):
+        rest = rest[1:-1].strip()
+
+    translated = _SHARD_DETAIL_ZH_TO_EN.get(rest, rest)
+    if prefixes:
+        return f"{' · '.join(prefixes)}: {translated}" if translated else " · ".join(prefixes)
+    return translated
 
 
 _ADDITIVE_STAT_RE = re.compile(
@@ -798,7 +858,7 @@ _ARCHON_SHARD_COLOR_TOKENS: Dict[str, str] = {
 }
 
 _SHARD_COUNT_RE = re.compile(
-    r"^\s*(\d+)\s*(?:个|颗|块|x|×)?\s*(绯红|琥珀|蔚蓝|翡翠|黄玉|托帕|紫罗兰|红|黄|蓝|绿|橙|紫|crimson|amber|azure|emerald|topaz|violet|red|yellow|blue|green|orange|purple)\s*(?:源力石|石|shards?)?\s*(.*)$",
+    r"^\s*(?:[\(（]可选[\)）]\s*)?(\d+)\s*(?:个|颗|块|小|x|×)?\s*(绯红|琥珀|蔚蓝|翡翠|黄玉|托帕|紫罗兰|红|黄|蓝|绿|橙|紫|crimson|amber|azure|emerald|topaz|violet|red|yellow|blue|green|orange|purple)\s*(?:源力石|石|shards?)?\s*(.*)$",
     re.IGNORECASE,
 )
 _SHARD_EMBEDDED_COLOR_RE = re.compile(
@@ -808,16 +868,33 @@ _SHARD_EMBEDDED_COLOR_RE = re.compile(
 
 
 def parse_archon_shard_spec(raw: str) -> Tuple[Optional[str], int, str]:
-    """Parse an Archon Shard spec like `'3红(技能强度)'` into `(shard_key, count, detail)`."""
+    """Parse an Archon Shard spec like `'3红(技能强度)'` or `'(可选)2红T技能强度'` into `(shard_key, count, detail)`."""
     s = (raw or "").strip()
     if not s:
         return None, 0, ""
 
+    is_optional = False
+    for opt_tok in ("(可选)", "（可选）"):
+        if s.startswith(opt_tok):
+            is_optional = True
+            s = s[len(opt_tok):].strip()
+            break
+
     def _clean_detail(tail: str) -> str:
         t = (tail or "").strip()
+        is_tau = False
+        if t.startswith(("T", "t")) and len(t) > 1 and not t[1].isascii():
+            is_tau = True
+            t = t[1:].strip()
         if (t.startswith("(") and t.endswith(")")) or (t.startswith("（") and t.endswith("）")):
             t = t[1:-1].strip()
-        return t
+        parts: List[str] = []
+        if is_optional:
+            parts.append("(可选)")
+        if is_tau:
+            parts.append("陶融·")
+        prefix = "".join(parts)
+        return f"{prefix}{t}" if prefix else t
 
     m = _SHARD_COUNT_RE.match(s)
     if m:
@@ -1833,7 +1910,7 @@ class PlayerBuildsDialog(QDialog):
     def _on_build_selected(self, _index: int) -> None:
         self._render_current_build()
 
-    def _on_reload_clicked(self) -> None:
+    def _on_reload_clicked(self, _checked: bool = False, *, fetch_remote: bool = True) -> None:
         cur_id = self.current_build_id()
         self._repo.reload()
         self._populate_dropdown(preserve_id=cur_id)
@@ -1844,7 +1921,47 @@ class PlayerBuildsDialog(QDialog):
             self._reload_reset_timer = QTimer(self)
             self._reload_reset_timer.setSingleShot(True)
             self._reload_reset_timer.timeout.connect(self._restore_reload_btn_text)
-        self._reload_reset_timer.start(1200)
+        self._reload_reset_timer.start(1500)
+
+        # Optionally pull latest community builds from GitHub/jsDelivr in background (non-blocking)
+        if fetch_remote and self._repo._custom_dir is None and not getattr(self, "_remote_sync_busy", False):
+            self._start_remote_builds_sync()
+
+    def _start_remote_builds_sync(self) -> None:
+        self._remote_sync_busy = True
+
+        def _bg() -> None:
+            ok = False
+            try:
+                from src.data_updater import sync_player_builds_from_remote
+
+                sync_player_builds_from_remote(timeout=12)
+                ok = True
+            except Exception:
+                ok = False
+            try:
+                from PyQt6.QtCore import QTimer
+
+                QTimer.singleShot(0, self, lambda r=ok: self._on_remote_builds_synced(r))
+            except Exception:
+                self._remote_sync_busy = False
+
+        threading.Thread(target=_bg, name="PlayerBuildsRemoteSync", daemon=True).start()
+
+    def _on_remote_builds_synced(self, ok: bool) -> None:
+        self._remote_sync_busy = False
+        if not ok:
+            return
+        try:
+            cur_id = self.current_build_id()
+            self._repo.reload()
+            self._populate_dropdown(preserve_id=cur_id)
+            is_zh = self._lang in ("zh_CN", "zh_TW")
+            self._btn_reload.setText("✓ 已同步云端" if is_zh else "✓ Synced Cloud")
+            if hasattr(self, "_reload_reset_timer"):
+                self._reload_reset_timer.start(1800)
+        except RuntimeError:
+            pass
 
     def _restore_reload_btn_text(self) -> None:
         is_zh = self._lang in ("zh_CN", "zh_TW")
@@ -1853,7 +1970,7 @@ class PlayerBuildsDialog(QDialog):
     def _on_hot_reloaded(self, modules: list) -> None:
         mods_set = set(modules or [])
         if mods_set & {"builds", "player_builds", "mods"}:
-            self._on_reload_clicked()
+            self._on_reload_clicked(fetch_remote=False)
 
     def _on_open_source_clicked(self) -> None:
         if self._active_source_url:

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "status": "placeholder",
+  "updated_at": "",
+  "source": "pending_sync",
+  "fissures": [],
+  "void_trader": {
+    "active": false,
+    "character": "Baro Ki'Teer",
+    "location": "",
+    "activation": "",
+    "expiry": "",
+    "inventory": []
+  },
+  "vault_trader": {
+    "active": false,
+    "character": "Varzia",
+    "location": "Maroo's Bazaar (Mars)",
+    "activation": "",
+    "expiry": "",
+    "active_relics": [],
+    "inventory": []
+  },
+  "arbitration": {
+    "active": false,
+    "node": "",
+    "type": "",
+    "enemy": "",
+    "expiry": "",
+    "tier": "",
+    "multiplier": ""
+  },
+  "sortie": {
+    "boss": "",
+    "faction": "",
+    "expiry": "",
+    "variants": []
+  },
+  "archon_hunt": {
+    "boss": "",
+    "faction": "",
+    "expiry": "",
+    "missions": []
+  },
+  "duviri_circuit": {
+    "expiry": "",
+    "normal": [],
+    "steel_path": []
+  }
+}

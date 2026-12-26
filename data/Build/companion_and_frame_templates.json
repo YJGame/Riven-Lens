@@ -1655,6 +1655,3012 @@
       ],
       "notes": "懒人配卡，不用手动杀怪，技能一开自动打怪，玩家只要跑图就可以了。满范围双集团（阴极电流 + 反弹链波）联动翠玉之星持续挂电击异常，吃满5紫源力石的电击异常技能伤害加成，同时依靠赋能·雕塑缓解蓝耗。",
       "notes_en": "Lazy auto-clear runner: activate abilities and just run through the map. 280% Range dual-augment (Cathode Current + Reverse Rotorswell) pairs with Ophanim Eyes and 5x Violet Shards (+Ability Damage vs Electric) while Arcane Sculptor eases energy cost."
+    },
+    {
+      "id": "ash_riven_opener",
+      "frame": "Ash",
+      "frame_zh": "阿屎",
+      "name": "开紫卡工具人",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "娱乐甲随意上"
+      ],
+      "panel_stats": {
+        "strength": "144%",
+        "duration": "204%",
+        "efficiency": "175%",
+        "range": "34%",
+        "health": "555",
+        "shield": "465",
+        "armor": "185",
+        "energy": "427"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "有备而来",
+      "arcanes": [
+        "蜕化·效能",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "暗影 聚精会神",
+        "能量枢纽",
+        "简化",
+        "弹指瞬技",
+        "持久力 Prime",
+        "心志偏狭",
+        "川流不息 Prime",
+        "天赋"
+      ],
+      "exalted_weapon": {
+        "name": "剑刃风暴",
+        "arcane": "近战·暴露",
+        "mods": [
+          "压迫点 Prime",
+          "镀层 斩铁",
+          "异况超量",
+          "肢解",
+          "致命匿杀",
+          "画龙点睛",
+          "热病打击 Prime",
+          "腐坏打击"
+        ],
+        "name_en": "Blade Storm"
+      },
+      "notes": "娱乐甲，慎挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Riven Unveil Utility",
+      "notes_en": "Fun/niche build; invest Forma with caution."
+    },
+    {
+      "id": "atlas_main1_survival",
+      "frame": "Atlas",
+      "frame_zh": "土甲",
+      "name": "主1生存向",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：黯然失色",
+      "archon_shards": [
+        "1黄T施放速度",
+        "1黄T能量球效果",
+        "1紫T近战暴击伤害",
+        "(可选)2蓝T护甲"
+      ],
+      "panel_stats": {
+        "strength": "95%",
+        "duration": "155%",
+        "efficiency": "100%",
+        "range": "190%",
+        "health": "1495",
+        "shield": "1554",
+        "armor": "950",
+        "energy": "755"
+      },
+      "aura": "钢铁充能",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·充沛",
+        "蜕化·重塑"
+      ],
+      "mods": [
+        "过度延展",
+        "蓄能重划 Prime",
+        "适应",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "暗影 聚精会神",
+        "暗影 生命力",
+        "碎石堆叠"
+      ],
+      "exalted_weapon": {
+        "name": "土石坍方",
+        "arcane": "近战·侵染",
+        "mods": [
+          "剑风 Prime",
+          "镀层 斩铁",
+          "急进猛突",
+          "异况超量",
+          "镀层 元素师",
+          "创口溃烂",
+          "电击触点",
+          "伏打电能"
+        ],
+        "name_en": "Landslide"
+      },
+      "notes": "娱乐甲，慎挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Landslide Survival",
+      "helminth_en": "Helminth: Eclipse",
+      "notes_en": "Fun/niche build; invest Forma with caution."
+    },
+    {
+      "id": "caliban_general",
+      "frame": "Caliban",
+      "frame_zh": "卡利班",
+      "name": "通用配卡",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：消化滋养",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "298%",
+        "duration": "128%",
+        "efficiency": "45%",
+        "range": "190%",
+        "health": "370",
+        "shield": "740",
+        "armor": "290",
+        "energy": "641"
+      },
+      "aura": "召唤师之怒",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·奇袭",
+        "赋能·神盾"
+      ],
+      "mods": [
+        "持久力 Prime",
+        "执刑官 延伸",
+        "预言 通灵",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "刀锋迫击"
+      ],
+      "notes": "萌新之友，推荐萌新使用。推图时比较好用，养成成本相对较低，就是转得头晕，晕3D慎挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "General-Purpose Build",
+      "helminth_en": "Helminth: Nourish",
+      "notes_en": "New-player friendly and budget-efficient for Star Chart clearing; spinning may cause motion sickness."
+    },
+    {
+      "id": "chroma_daily",
+      "frame": "Chroma",
+      "frame_zh": "龙甲",
+      "name": "日常版",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "2黄T施放速度",
+        "1黄T进图能量",
+        "2红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "339%",
+        "duration": "172%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "851",
+        "shield": "370",
+        "armor": "450",
+        "energy": "855"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·优雅",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "心志偏狭",
+        "暗影 聚精会神",
+        "暗影 生命力",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "适应",
+        "猎人 肾上腺素"
+      ],
+      "notes": "不推荐挖，属于是时代的眼泪了，以前和牛甲并称双雄。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Daily Utility",
+      "notes_en": "Not recommended to invest heavily; outdated in the current meta."
+    },
+    {
+      "id": "chroma_profit_taker",
+      "frame": "Chroma",
+      "frame_zh": "龙甲",
+      "name": "单刷金星大蜘蛛",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：电击",
+      "archon_shards": [
+        "2黄T施放速度",
+        "1黄T进图能量",
+        "2红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "240%",
+        "duration": "226%",
+        "efficiency": "100%",
+        "range": "34%",
+        "health": "851",
+        "shield": "370",
+        "armor": "450",
+        "energy": "300"
+      },
+      "aura": "战斗教条",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·消磁",
+        "赋能·优雅"
+      ],
+      "mods": [
+        "心志偏狭",
+        "暗影 聚精会神",
+        "暗影 生命力",
+        "能量枢纽",
+        "瞬时坚毅",
+        "持久力 Prime",
+        "强力切换",
+        "电击奇兵"
+      ],
+      "notes": "单刷金星大蜘蛛是当前版本龙甲唯一的用处，刚需鼠标宏。现在有更强更快的小丑（需要组队）。慎挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Solo Profit-Taker",
+      "helminth_en": "Helminth: Shock",
+      "notes_en": "Solo Profit-Taker is Chroma's main niche today; Mirage is faster in squads. Invest with caution."
+    },
+    {
+      "id": "citrine_melee_platform",
+      "frame": "Citrine",
+      "frame_zh": "水晶",
+      "name": "生存向刀架",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：暴怒突进（极限生存可选 狰狞抵抗）",
+      "panel_stats": {
+        "strength": "229%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "145%",
+        "health": "500",
+        "shield": "370",
+        "armor": "325",
+        "energy": "570"
+      },
+      "aura": "快速休整",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·速攻",
+        "赋能·神盾"
+      ],
+      "mods": [
+        "适应",
+        "执刑官 持久力",
+        "执刑官 延伸",
+        "执刑官 川流不息",
+        "盲怒",
+        "快速充能",
+        "执刑官 生命力",
+        "棱彩同伴"
+      ],
+      "exalted_weapon": {
+        "name": "通用近战1（暴怒突进）",
+        "arcane": "近战·侵染",
+        "mods": [
+          "剑风 Prime",
+          "镀层 斩铁",
+          "异况超量",
+          "嗜血 狂暴",
+          "镀层 元素师",
+          "北风",
+          "热病打击 Prime",
+          "电击触点"
+        ],
+        "notes": "镀层 元素师可选换 蓄压刀刃；通用近战2（狰狞抵抗）：剑风 Prime、镀层 斩铁、异况超量、嗜血 狂暴、镀层 元素师、急进猛突、蓄压刀刃、电击触点（赋能 近战·侵染）。",
+        "name_en": "General Melee #1 (Wrathful Advance)",
+        "notes_en": "Galvanized Elementalist can swap to Spring-Loaded Blade. Alt Melee #2 (Hideous Resistance): Primed Reach, Galvanized Steel, Condition Overload, Berserker Fury, Galvanized Elementalist, Blood Rush, Spring-Loaded Blade, Shocking Touch (Melee Influence)."
+      },
+      "notes": "3技能带来高额触发，是完美的刀架。老登娱乐甲，泛用性低，慎挖。必须带可移动的宠物（推荐防护狗），不能带机器。（光环可选钢铁充能）",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Survival Melee Platform",
+      "helminth_en": "Helminth: Wrathful Advance (or Hideous Resistance for endurance)",
+      "notes_en": "3rd ability provides massive status priming for melee. Aura can swap to Steel Charge. Must pair with a mobile pet (e.g. Raksa Kubrow), not Sentinels."
+    },
+    {
+      "id": "cyte09_zarr_starter",
+      "frame": "Cyte-09",
+      "frame_zh": "九",
+      "name": "沙皇启动器",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：消化滋养",
+      "archon_shards": [
+        "3黄T施放速度",
+        "(可选)2黄T跑酷速度"
+      ],
+      "panel_stats": {
+        "strength": "253%",
+        "duration": "254%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "325",
+        "shield": "235",
+        "armor": "150",
+        "energy": "655"
+      },
+      "aura": "成长之力",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·加速"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "川流不息 Prime",
+        "盲怒",
+        "聚精会神",
+        "预言 神密",
+        "天赋",
+        "均衡点"
+      ],
+      "notes": "仲裁输出位专用。第8槽（空位）推荐上均衡点。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Kuva Zarr Launcher Starter",
+      "helminth_en": "Helminth: Nourish",
+      "notes_en": "Dedicated Arbitration DPS build. Fill the 8th flex slot with Equilibrium."
+    },
+    {
+      "id": "cyte09_arbitration_host",
+      "frame": "Cyte-09",
+      "frame_zh": "九",
+      "name": "仲裁主机",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：消化滋养",
+      "archon_shards": [
+        "3黄T施放速度",
+        "(可选)2黄T跑酷速度"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "194%",
+        "efficiency": "160%",
+        "range": "34%",
+        "health": "325",
+        "shield": "235",
+        "armor": "150",
+        "energy": "700"
+      },
+      "aura": "献出力量",
+      "exilus": "库娃的优雅",
+      "arcanes": [
+        "赋能·电池",
+        "赋能·节制"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "弹指瞬技",
+        "川流不息 Prime",
+        "全面驱动",
+        "私法 追踪",
+        "敌人感应",
+        "天赋"
+      ],
+      "notes": "仲裁输出位专用。指挥官专精带U精加护甲。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Arbitration Host DPS",
+      "helminth_en": "Helminth: Nourish",
+      "notes_en": "Dedicated Arbitration DPS build. Use Unairu Focus school for extra armor."
+    },
+    {
+      "id": "cyte09_arbitration_client",
+      "frame": "Cyte-09",
+      "frame_zh": "九",
+      "name": "仲裁客机",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：电击",
+      "archon_shards": [
+        "3黄T施放速度",
+        "(可选)2黄T跑酷速度"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "194%",
+        "efficiency": "160%",
+        "range": "34%",
+        "health": "325",
+        "shield": "235",
+        "armor": "150",
+        "energy": "700"
+      },
+      "aura": "献出力量",
+      "exilus": "库娃的优雅",
+      "arcanes": [
+        "赋能·电池",
+        "赋能·专注"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "弹指瞬技",
+        "川流不息 Prime",
+        "集中 聚精会神",
+        "私法 追踪",
+        "敌人感应",
+        "电击奇兵"
+      ],
+      "notes": "仲裁输出位专用。指挥官专精带U精加护甲。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Arbitration Client DPS",
+      "helminth_en": "Helminth: Shock",
+      "notes_en": "Dedicated Arbitration DPS build. Use Unairu Focus school for extra armor."
+    },
+    {
+      "id": "dante_newbie",
+      "frame": "Dante",
+      "frame_zh": "但丁",
+      "name": "萌新专用",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "工具甲不配上源力石",
+        "(可选)2黄T施放速度"
+      ],
+      "panel_stats": {
+        "strength": "278%",
+        "duration": "13%",
+        "efficiency": "130%",
+        "range": "100%",
+        "health": "390",
+        "shield": "240",
+        "armor": "145",
+        "energy": "769"
+      },
+      "aura": "召唤师之怒",
+      "arcanes": [
+        "赋能·坚定",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "弹指瞬技",
+        "简化",
+        "川流不息 Prime",
+        "有备而来",
+        "盲怒",
+        "瞬时坚毅",
+        "集中 聚精会神",
+        "预言 神密"
+      ],
+      "notes": "给队友上超宏护盾，混任务专用战甲。技能手法按224刷盾。萌新可用。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "New-Player Overguard Support",
+      "notes_en": "Provides squad-wide Overguard for easy mission clears. Cast 2-2-4 to stack Overguard. New-player friendly."
+    },
+    {
+      "id": "equinox_def_thermal",
+      "frame": "Equinox",
+      "frame_zh": "阴阳",
+      "name": "防御国家队拍手",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：热能抽离",
+      "archon_shards": [
+        "3黄T施放速度",
+        "2红T技能强度"
+      ],
+      "aura": "献出力量",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·精湛",
+        "蜕化·升腾"
+      ],
+      "mods": [
+        "过度延展",
+        "简化",
+        "弹指瞬技",
+        "执刑官 川流不息",
+        "持久力 Prime",
+        "预言 通灵",
+        "延伸",
+        "和平挑衅"
+      ],
+      "notes": "白面，辐射改白色。拉高效率提升手感。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Defense Squad Thermal Sunder",
+      "helminth_en": "Helminth: Thermal Sunder",
+      "notes_en": "Day Form (light emissive color). High efficiency for smooth spamming."
+    },
+    {
+      "id": "equinox_def_silence",
+      "frame": "Equinox",
+      "frame_zh": "阴阳",
+      "name": "防御国家队静音",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：静音",
+      "archon_shards": [
+        "3黄T施放速度",
+        "2红T技能强度"
+      ],
+      "aura": "献出力量",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·精湛",
+        "蜕化·升腾"
+      ],
+      "mods": [
+        "执刑官 生命力",
+        "过度延展",
+        "延伸",
+        "川流不息 Prime",
+        "冷静与疯狂",
+        "预言 通灵",
+        "暗影 聚精会神",
+        "和平挑衅"
+      ],
+      "notes": "白面，辐射改白色。能给怪上沉默、易伤、加操。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Defense Squad Silence",
+      "helminth_en": "Helminth: Silence",
+      "notes_en": "Day Form (light emissive color). Applies Silence, damage vulnerability, and enemy speed-up."
+    },
+    {
+      "id": "equinox_plains_sleep",
+      "frame": "Equinox",
+      "frame_zh": "阴阳",
+      "name": "平原睡眠小动物",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "3黄T施放速度",
+        "2红T技能强度"
+      ],
+      "aura": "侦敌雷达",
+      "exilus": "敌人感应",
+      "arcanes": [
+        "蜕化·效能",
+        "蜕化·效能"
+      ],
+      "mods": [
+        "过度延展",
+        "延伸",
+        "能量枢纽",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "私法 追踪",
+        "冷静与疯狂",
+        "有备而来"
+      ],
+      "notes": "黑面，辐射颜色默认。2技能沉睡目标，无需麻醉即可互动抓捕。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Open-World Conservation Sleep",
+      "notes_en": "Night Form (dark emissive color). Cast Rest (2) to sleep wildlife for instant capture without tranq rifle."
+    },
+    {
+      "id": "excalibur_umbra_eclipse",
+      "frame": "Excalibur Umbra",
+      "frame_zh": "黑咖喱",
+      "name": "黯然失色",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：黯然失色",
+      "archon_shards": [
+        "娱乐甲随意上",
+        "(可选)5个紫T近战37%爆伤"
+      ],
+      "panel_stats": {
+        "strength": "232%",
+        "duration": "172%",
+        "efficiency": "100%",
+        "range": "34%",
+        "health": "1036",
+        "shield": "482",
+        "armor": "641",
+        "energy": "641"
+      },
+      "aura": "钢铁充能",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·速攻",
+        "赋能·优雅"
+      ],
+      "mods": [
+        "暗影 聚精会神",
+        "暗影 生命力",
+        "暗影 纤维",
+        "川流不息 Prime",
+        "瞬时坚毅",
+        "心志偏狭",
+        "适应",
+        "华彩刀剑"
+      ],
+      "notes": "娱乐战甲，慎挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Eclipse Build",
+      "helminth_en": "Helminth: Eclipse",
+      "notes_en": "Fun/niche build; invest Forma with caution."
+    },
+    {
+      "id": "excalibur_umbra_defend",
+      "frame": "Excalibur Umbra",
+      "frame_zh": "黑咖喱",
+      "name": "御守",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：御守",
+      "archon_shards": [
+        "娱乐甲随意上",
+        "(可选)5个紫T近战37%爆伤"
+      ],
+      "panel_stats": {
+        "strength": "210%",
+        "duration": "73%",
+        "efficiency": "100%",
+        "range": "100%",
+        "health": "851",
+        "shield": "1036",
+        "armor": "315",
+        "energy": "641"
+      },
+      "aura": "钢铁充能",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·收割",
+        "赋能·神盾"
+      ],
+      "mods": [
+        "暗影 生命力",
+        "暗影 聚精会神",
+        "极速复元",
+        "蓄能重划 Prime",
+        "瞬时坚毅",
+        "华彩刀剑",
+        "川流不息 Prime",
+        "适应"
+      ],
+      "notes": "娱乐战甲，慎挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Omamori Survival",
+      "helminth_en": "Helminth: Omamori",
+      "notes_en": "Fun/niche build; invest Forma with caution."
+    },
+    {
+      "id": "frost_sp_circuit",
+      "frame": "Frost",
+      "frame_zh": "冰男",
+      "name": "钢回专用",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：（可选）惩击 或 战吼",
+      "archon_shards": [
+        "3蓝T护甲",
+        "1黄T施放速度",
+        "1黄T能量球效果"
+      ],
+      "panel_stats": {
+        "strength": "194%",
+        "duration": "73%",
+        "efficiency": "45%",
+        "range": "250%",
+        "health": "370",
+        "shield": "650",
+        "armor": "990",
+        "energy": "447"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·电池"
+      ],
+      "mods": [
+        "生命转换",
+        "过度延展",
+        "延伸",
+        "天赋",
+        "盲怒",
+        "瞬时坚毅",
+        "集中 聚精会神",
+        "冰冷雪崩"
+      ],
+      "notes": "钢铁回廊长途车专用。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Steel Path Circuit",
+      "helminth_en": "Helminth: (Optional) Smite or Roar",
+      "notes_en": "Built for long Steel Path Circuit runs."
+    },
+    {
+      "id": "gara_brightcap_def",
+      "frame": "Gara",
+      "frame_zh": "玻璃",
+      "name": "定点防御",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：亮帽菇",
+      "archon_shards": [
+        "2红T技能强度",
+        "1黄T技能施放速度",
+        "1黄T进图能量",
+        "1红T技能持续时间"
+      ],
+      "panel_stats": {
+        "strength": "237%",
+        "duration": "115%",
+        "efficiency": "45%",
+        "range": "280%",
+        "health": "445",
+        "shield": "370",
+        "armor": "200",
+        "energy": "641"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·狂怒",
+        "赋能·力升"
+      ],
+      "mods": [
+        "过度延展",
+        "延伸",
+        "预言 通灵",
+        "川流不息 Prime",
+        "盲怒",
+        "暗影 聚精会神",
+        "预言 神密",
+        "琉璃风暴"
+      ],
+      "exalted_weapon": {
+        "name": "玻璃碎击",
+        "arcane": "近战·暴露",
+        "mods": [
+          "压迫点 Prime",
+          "腐坏打击",
+          "败兴虐杀",
+          "漂移接触",
+          "北风",
+          "热病打击 Prime",
+          "熔岩冲击",
+          "肉碾虫 巨颚"
+        ],
+        "notes": "漂移接触可选换 锯刃。",
+        "name_en": "Shattered Lash",
+        "notes_en": "Drifting Contact can swap to Jagged Edge."
+      },
+      "notes": "定点防御可用。厨力战甲，泛用性低。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Stationary Defense",
+      "helminth_en": "Helminth: Brightbonnet",
+      "notes_en": "Viable for stationary defense; niche overall."
+    },
+    {
+      "id": "gauss_exterminate_roar",
+      "frame": "Gauss",
+      "frame_zh": "高斯",
+      "name": "歼灭专用",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "archon_shards": [
+        "2红T技能强度",
+        "1黄T释放速度",
+        "2黄T能量球效果"
+      ],
+      "panel_stats": {
+        "strength": "84%",
+        "duration": "155%",
+        "efficiency": "130%",
+        "range": "235%",
+        "health": "740",
+        "shield": "650",
+        "armor": "185",
+        "energy": "641"
+      },
+      "aura": "成长之力",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·激励",
+        "赋能·坚定"
+      ],
+      "mods": [
+        "过度延展",
+        "延伸",
+        "均衡点",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "暗影 聚精会神",
+        "执刑官 生命力",
+        "简化"
+      ],
+      "notes": "招生办主任，上手门槛很高，不推荐萌新使用。厨力战甲，帅是最大的优点。泛用性低。（可选）坚定赋能换专注赋能。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Exterminate Roar",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "High skill floor; not recommended for beginners. Optional: swap Arcane Steadfast for Arcane Concentration."
+    },
+    {
+      "id": "grendel_gun_platform",
+      "frame": "Grendel",
+      "frame_zh": "肥宅",
+      "name": "娱乐枪架",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "271%",
+        "duration": "214%",
+        "efficiency": "45%",
+        "range": "79%",
+        "health": "3431",
+        "shield": "0",
+        "armor": "920",
+        "energy": "712"
+      },
+      "aura": "腐蚀投射",
+      "arcanes": [
+        "赋能·坚韧",
+        "赋能·黩武"
+      ],
+      "mods": [
+        "心志偏狭",
+        "混沌蛇主之恨",
+        "延伸",
+        "川流不息 Prime",
+        "盲怒",
+        "狂暴化",
+        "暗影 生命力",
+        "暗影 纤维"
+      ],
+      "notes": "他唯一的作用就是喂大嘴，“消化滋养”给任何甲都比他自己用更好。普通版刷取优先级很高。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Fun Weapons Platform",
+      "notes_en": "Main priority is subsuming base Grendel for Nourish, which benefits nearly every other Warframe."
+    },
+    {
+      "id": "hildryn_sculpt",
+      "frame": "Hildryn",
+      "frame_zh": "母牛",
+      "name": "雕塑流",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：蜕皮",
+      "archon_shards": [
+        "1黄T释放速度",
+        "4红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "238%",
+        "duration": "73%",
+        "efficiency": "45%",
+        "range": "265%",
+        "health": "370",
+        "shield": "5263",
+        "armor": "315",
+        "energy": "0"
+      },
+      "aura": "空气动力",
+      "exilus": "飞行员",
+      "arcanes": [
+        "赋能·精湛",
+        "赋能·雕塑"
+      ],
+      "mods": [
+        "蓄能重划 Prime",
+        "过度延展",
+        "延伸",
+        "预言 通灵",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "神盾之风"
+      ],
+      "exalted_weapon": {
+        "name": "野火充能器·射速电",
+        "arcane": "次要·失活",
+        "exilus": "致命动量",
+        "mods": [
+          "黄蜂螫刺",
+          "镀层 弹头扩散",
+          "弱点专精 Prime",
+          "猛烈爆发 Prime",
+          "致命洪流",
+          "重装火力",
+          "乏能迅敏",
+          "痉挛 Prime"
+        ],
+        "name_en": "Balefire Charger (Fire Rate Electric)"
+      },
+      "notes": "高难度任务利器，伤害范围大、生存能力突出。需带宠物防护狗。开4前先按一次3“蜕皮”触发雕塑赋能；近战带“弗拉克斯”上“并合弗拉克斯杀伤计数”给显赫武器加速。（可选）光环换腐蚀投射，飞行员换狡诈窜升，源力石也可用5红T技能强度。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Arcane Sculptor Build",
+      "helminth_en": "Helminth: Molt",
+      "notes_en": "Strong for high-level content with huge AoE and survivability. Pair with Raksa Kubrow; cast Molt (3) before Aegis Storm (4) to trigger Arcane Sculptor; equip Furax with Amalgam Furax Body Count for fire rate. Optional: Corrosive Projection / Cunning Drift / 5 Tau Crimson Strength shards."
+    },
+    {
+      "id": "hildryn_low_cost_velocity",
+      "frame": "Hildryn",
+      "frame_zh": "母牛",
+      "name": "低成本传统迅速赋能",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "1黄T释放速度",
+        "4红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "288%",
+        "duration": "95%",
+        "efficiency": "120%",
+        "range": "145%",
+        "health": "370",
+        "shield": "10020",
+        "armor": "315",
+        "energy": "0"
+      },
+      "aura": "空气动力",
+      "exilus": "飞行员",
+      "arcanes": [
+        "赋能·精湛",
+        "赋能·迅速"
+      ],
+      "mods": [
+        "蓄能重划 Prime",
+        "诡文枭主之恨",
+        "延伸",
+        "弹指瞬技",
+        "盲怒",
+        "持久力 Prime",
+        "暗影 聚精会神",
+        "神盾之风"
+      ],
+      "exalted_weapon": {
+        "name": "野火充能器·腐蚀火",
+        "arcane": "次要·失活",
+        "exilus": "致命动量",
+        "mods": [
+          "黄蜂螫刺",
+          "镀层 弹头扩散",
+          "弱点专精 Prime",
+          "猛烈爆发 Prime",
+          "致命洪流",
+          "痉挛 Prime",
+          "病原弹头",
+          "火焰装填 Prime"
+        ],
+        "name_en": "Balefire Charger (Corrosive Heat)"
+      },
+      "notes": "不推荐的低成本方案，可以舍弃部分强度卡换范围。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Budget Arcane Velocity",
+      "notes_en": "Lower-investment fallback; can trade some Strength mods for Range."
+    },
+    {
+      "id": "inaros_newbie",
+      "frame": "Inaros",
+      "frame_zh": "沙甲",
+      "name": "萌新版",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "1蓝T护甲",
+        "1蓝T生命值",
+        "其余随意"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "100%",
+        "efficiency": "100%",
+        "range": "100%",
+        "health": "7711",
+        "shield": "0",
+        "armor": "801",
+        "energy": "190"
+      },
+      "aura": "体魄",
+      "mods": [
+        "生命力",
+        "钢铁纤维",
+        "活力",
+        "角斗士决心",
+        "角斗士圣盾",
+        "适应"
+      ],
+      "notes": "生存能力突出，萌新可用。最好带上赋能·优雅。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "New-Player Tank",
+      "notes_en": "High survivability for beginners. Ideally pair with Arcane Grace."
+    },
+    {
+      "id": "inaros_survival_fun",
+      "frame": "Inaros",
+      "frame_zh": "沙甲",
+      "name": "娱乐生存向",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "1蓝T护甲",
+        "1蓝T生命值",
+        "其余随意"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "115%",
+        "efficiency": "100%",
+        "range": "100%",
+        "health": "9040",
+        "shield": "0",
+        "armor": "729",
+        "energy": "190"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·优雅",
+        "赋能·坚韧"
+      ],
+      "mods": [
+        "适应",
+        "生命力",
+        "活力",
+        "角斗士决心",
+        "重岩者 壳甲",
+        "肉碾虫 壳甲",
+        "混沌蛇主之苦",
+        "混沌蛇主之恨"
+      ],
+      "notes": "除了硬一无是处，不推荐挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Fun Pure Health Tank",
+      "notes_en": "Tanky but low utility; not recommended to invest heavily."
+    },
+    {
+      "id": "ivara_survival_team",
+      "frame": "Ivara",
+      "frame_zh": "弓妹",
+      "name": "生存国家队",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：强化",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "378%",
+        "duration": "73%",
+        "efficiency": "45%",
+        "range": "100%",
+        "health": "325",
+        "shield": "555",
+        "armor": "157",
+        "energy": "300"
+      },
+      "aura": "献出力量",
+      "exilus": "力量窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "蜕化·活力"
+      ],
+      "mods": [
+        "盲怒",
+        "瞬时坚毅",
+        "能量转换",
+        "预言 神密",
+        "暗影 聚精会神",
+        "暗影 生命力",
+        "暗影 纤维",
+        "强化箭袋"
+      ],
+      "notes": "生存车专用。泛用性低。暗影生命力、暗影纤维不必点满。源力石也可选5红T技能强度。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Survival Squad Support",
+      "helminth_en": "Helminth: Empower",
+      "notes_en": "Dedicated survival squad build; niche use. Umbral Vitality & Umbral Fiber do not need max rank. Shards can also use 5 Tau Crimson Strength."
+    },
+    {
+      "id": "khora_main1_shield_gate",
+      "frame": "Khora",
+      "frame_zh": "猫甲",
+      "name": "主1盾保流",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：狰狞抵抗（没有就移植 御守）",
+      "archon_shards": [
+        "3黄T施放速度",
+        "1黄T进图45%能量",
+        "1紫T近战暴击伤"
+      ],
+      "panel_stats": {
+        "strength": "139%",
+        "duration": "13%",
+        "efficiency": "160%",
+        "range": "190%",
+        "health": "465",
+        "shield": "93",
+        "armor": "345",
+        "energy": "641"
+      },
+      "aura": "快速休整",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·狂怒",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "过度延展",
+        "弹指瞬技",
+        "均衡点",
+        "川流不息 Prime",
+        "瞬时坚毅",
+        "催化护盾",
+        "暗影 聚精会神",
+        "蓄积长鞭"
+      ],
+      "exalted_weapon": {
+        "name": "长鞭利爪",
+        "arcane": "近战·侵染",
+        "mods": [
+          "剑风 Prime",
+          "镀层 斩铁",
+          "急进猛突",
+          "创口溃烂",
+          "镀层 元素师",
+          "伏打电能",
+          "电击触点",
+          "簧压刀刃"
+        ],
+        "name_en": "Whipclaw"
+      },
+      "notes": "横扫所有任务，单刷各种材料，只要在放1技能就一直回盾触发无敌。专精带N精，副武器带2张预言卡强化盾保。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Whipclaw Shield-Gating",
+      "helminth_en": "Helminth: Hideous Resistance (or Omamori)",
+      "notes_en": "Clears all content and solo farming; casting Whipclaw continuously restores shields for invulnerability. Use Naramon Focus and 2 Augur mods on secondary."
+    },
+    {
+      "id": "khora_solo_farm",
+      "frame": "Khora",
+      "frame_zh": "猫甲",
+      "name": "主4单人刷材料",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "无所谓"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "155%",
+        "efficiency": "145%",
+        "range": "190%",
+        "health": "465",
+        "shield": "767",
+        "armor": "345",
+        "energy": "641"
+      },
+      "aura": "快速休整",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·狂怒",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "诡文枭主之恨",
+        "执刑官 延伸",
+        "预言 通灵",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "简化",
+        "贪夺穹顶",
+        "蓄积长鞭"
+      ],
+      "exalted_weapon": {
+        "name": "长鞭利爪",
+        "arcane": "近战·侵染",
+        "mods": [
+          "剑风 Prime",
+          "镀层 斩铁",
+          "急进猛突",
+          "创口溃烂",
+          "镀层 元素师",
+          "伏打电能",
+          "电击触点",
+          "簧压刀刃"
+        ],
+        "notes": "可不带赋能或将「侵染」更换为「近战·暴露」，以免怪都被电死没有额外材料。",
+        "name_en": "Whipclaw",
+        "notes_en": "Arcane is optional, or swap Melee Influence to Melee Exposure so enemies are not killed by electricity before Strangledome bonus loot."
+      },
+      "notes": "单人刷材料找个通道，保持好4技能，怪会挂在4技能网上，对着网按1就行。必须带“贪夺穹顶”集团卡。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Solo Strangledome Farm",
+      "notes_en": "Camp a hallway, maintain Strangledome (4), and Whipclaw (1) enemies caught in the dome. Pilfering Strangledome is mandatory."
+    },
+    {
+      "id": "loki_stealth_tool",
+      "frame": "Loki",
+      "frame_zh": "洛基",
+      "name": "隐身工具人",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "娱乐甲随意上"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "278%",
+        "efficiency": "130%",
+        "range": "34%",
+        "health": "280",
+        "shield": "280",
+        "armor": "135",
+        "energy": "755"
+      },
+      "aura": "侦敌雷达",
+      "exilus": "私法 追踪",
+      "arcanes": [
+        "蜕化·效能",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "心志偏狭",
+        "简化",
+        "能量枢纽",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "预言 启示",
+        "天赋",
+        "静谧无踪"
+      ],
+      "notes": "娱乐甲，慎挖。时代的眼泪。2技能隐身。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Invisibility Utility",
+      "notes_en": "Fun/niche stealth utility; outdated meta. Uses Invisibility (2)."
+    },
+    {
+      "id": "mag_plague_star",
+      "frame": "Mag",
+      "frame_zh": "磁妹",
+      "name": "瘟疫之星杀BOSS专用",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：黯然失色",
+      "archon_shards": [
+        "1黄T施放速度足以"
+      ],
+      "panel_stats": {
+        "strength": "199%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "175%",
+        "health": "370",
+        "shield": "1554",
+        "armor": "135",
+        "energy": "755"
+      },
+      "aura": "快速休整",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·抗毒",
+        "赋能·迅速"
+      ],
+      "mods": [
+        "蓄能重划 Prime",
+        "预言 通灵",
+        "延伸",
+        "川流不息 Prime",
+        "盲怒",
+        "持久力 Prime",
+        "顶天立地 Prime",
+        "磁吸释放"
+      ],
+      "notes": "泛用性低，慎挖。瘟疫之星可用。对着BOSS放2技能。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Plague Star Boss Killer",
+      "helminth_en": "Helminth: Eclipse",
+      "notes_en": "Niche build for Plague Star Hemocyte; cast Magnetize (2) directly on the boss."
+    },
+    {
+      "id": "mesa_heat_nourish",
+      "frame": "Mesa",
+      "frame_zh": "女枪",
+      "name": "热火4",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：消化滋养",
+      "archon_shards": [
+        "5橙T火杀次要暴击率（可以换1黄T施放速度）"
+      ],
+      "panel_stats": {
+        "strength": "234%",
+        "duration": "167%",
+        "efficiency": "160%",
+        "range": "34%",
+        "health": "1150",
+        "shield": "280",
+        "armor": "135",
+        "energy": "541"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·迅速",
+        "赋能·热火"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "弹指瞬技",
+        "川流不息 Prime",
+        "瞬时坚毅",
+        "预言 神密",
+        "暗影 生命力",
+        "暗影 聚精会神"
+      ],
+      "exalted_weapon": {
+        "name": "监察者双枪",
+        "arcane": "次要·筑垒",
+        "mods": [
+          "致命洪流",
+          "镀层 弹头扩散",
+          "手枪精通 Prime",
+          "弱点专精 Prime",
+          "镀层 准确射手",
+          "瘟疫手枪",
+          "痉挛 Prime",
+          "火焰装填 Prime"
+        ],
+        "notes": "赋能可选换 次要·失活 或 次要·爆发。",
+        "name_en": "Regulators",
+        "notes_en": "Arcane can swap to Secondary Enervate or Secondary Outburst."
+      },
+      "notes": "厨力战甲，三大平原赏金可用。泛用性低。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Heat Peacemaker (Nourish)",
+      "helminth_en": "Helminth: Nourish",
+      "notes_en": "Great for open-world bounties; niche overall."
+    },
+    {
+      "id": "mirage_def_thermal",
+      "frame": "Mirage",
+      "frame_zh": "小丑",
+      "name": "防御国家队拍手",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：热能抽离",
+      "archon_shards": [
+        "1黄T释放速度",
+        "2红T技能强度",
+        "2小绿腐蚀层数"
+      ],
+      "panel_stats": {
+        "strength": "213%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "235%",
+        "health": "600",
+        "shield": "410",
+        "armor": "410",
+        "energy": "641"
+      },
+      "aura": "献出力量",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "蜕化·升腾"
+      ],
+      "mods": [
+        "过度延展",
+        "执刑官 持久力",
+        "执刑官 延伸",
+        "执刑官 川流不息",
+        "盲怒",
+        "执刑官 生命力",
+        "预言 通灵",
+        "爆炸戏法"
+      ],
+      "notes": "防御国家队输出位。罩子爹多的防御任务可用。虚空防御可用。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Defense Squad Thermal Sunder",
+      "helminth_en": "Helminth: Thermal Sunder",
+      "notes_en": "Defense squad DPS; effective in Void Defense and missions with Nullifiers."
+    },
+    {
+      "id": "mirage_sanctuary_roar",
+      "frame": "Mirage",
+      "frame_zh": "小丑",
+      "name": "主2水圣殿",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "archon_shards": [
+        "1黄T释放速度",
+        "2红T技能强度",
+        "2小绿腐蚀层数"
+      ],
+      "aura": "腐蚀投射",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·充沛",
+        "蜕化·升腾"
+      ],
+      "mods": [
+        "过度延展",
+        "执刑官 持久力",
+        "执刑官 延伸",
+        "执刑官 川流不息",
+        "盲怒",
+        "执刑官 生命力",
+        "暗影 聚精会神",
+        "爆炸戏法"
+      ],
+      "notes": "主2水圣殿专用。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "ESO Explosive Legerdemain",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "Dedicated Elite Sanctuary Onslaught leveling/nuke build using Sleight of Hand (2)."
+    },
+    {
+      "id": "mirage_gun_platform_fun",
+      "frame": "Mirage",
+      "frame_zh": "小丑",
+      "name": "老登枪架娱乐",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：消化滋养",
+      "archon_shards": [
+        "1黄T释放速度",
+        "2红T技能强度",
+        "2小绿腐蚀层数"
+      ],
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "蜕化·活力",
+        "蜕化·效能"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "预言 启示",
+        "预言 神密",
+        "盲怒",
+        "适应",
+        "暗影 聚精会神",
+        "暗影 生命力"
+      ],
+      "notes": "刷地球大蜘蛛可用。时代的眼泪，不推荐挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Veteran Gun Platform",
+      "helminth_en": "Helminth: Nourish",
+      "notes_en": "Usable for Eidolons/bosses; outdated meta, not recommended to over-invest."
+    },
+    {
+      "id": "nekros_loot_newbie",
+      "frame": "Nekros",
+      "frame_zh": "摸尸",
+      "name": "萌新混材料车",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：（可选）吸引",
+      "archon_shards": [
+        "工具甲不配上源力石",
+        "(可选)2蓝T每秒回血"
+      ],
+      "panel_stats": {
+        "strength": "10%",
+        "duration": "40%",
+        "efficiency": "175%",
+        "range": "280%",
+        "health": "740",
+        "shield": "555",
+        "armor": "135",
+        "energy": "190"
+      },
+      "aura": "献出力量",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "蜕化·重塑",
+        "赋能·优雅"
+      ],
+      "mods": [
+        "生命力",
+        "过度延展",
+        "延伸",
+        "预言 通灵",
+        "弹指瞬技",
+        "简化",
+        "贪婪吸引",
+        "掠夺"
+      ],
+      "notes": "萌新混材料车专用，当前版本就业面很窄。萌新可以不带赋能。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "New-Player Loot Squad",
+      "helminth_en": "Helminth: (Optional) Pull",
+      "notes_en": "Budget farming squad build; Arcanes are optional for beginners."
+    },
+    {
+      "id": "nidus_def_arbitration",
+      "frame": "Nidus",
+      "frame_zh": "蛆甲",
+      "name": "防御/仲裁国家队",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T强度"
+      ],
+      "panel_stats": {
+        "strength": "419%",
+        "duration": "226%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "925",
+        "shield": "0",
+        "armor": "656",
+        "energy": "190"
+      },
+      "aura": "献出力量",
+      "exilus": "协力窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "赋能·专注"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "欺谋狼主之恨",
+        "预言 神密",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "刺骨战吼"
+      ],
+      "notes": "铁打的辅助、流水的C，建议先养（和花甲二选一）。专精带M精。开核桃需要近战武器“暗黑分合剑”。源力石也可选5红T技能强度。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Defense / Arbitration Support",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "Top-tier squad support (prioritize Nidus or Wisp first). Use Madurai Focus; equip Dark Split-Sword for relic runs. Shards can also use 5 Tau Crimson Strength."
+    },
+    {
+      "id": "nidus_survival_team",
+      "frame": "Nidus",
+      "frame_zh": "蛆甲",
+      "name": "生存国家队",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：强化",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T强度"
+      ],
+      "aura": "献出力量",
+      "exilus": "协力窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "蜕化·活力"
+      ],
+      "mods": [
+        "能量转换",
+        "欺谋狼主之恨",
+        "暗影 生命力",
+        "预言 神密",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "暗影 纤维"
+      ],
+      "notes": "专精带M精。暗影生命力、暗影纤维不必点满。源力石也可选5红T技能强度。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Survival Squad Support",
+      "helminth_en": "Helminth: Empower",
+      "notes_en": "Use Madurai Focus. Umbral Vitality & Umbral Fiber do not need max rank. Shards can also use 5 Tau Crimson Strength."
+    },
+    {
+      "id": "nidus_survival_gun_fun",
+      "frame": "Nidus",
+      "frame_zh": "蛆甲",
+      "name": "生存向枪架娱乐",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T强度"
+      ],
+      "aura": "召唤师之怒",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·黩武",
+        "赋能·优雅"
+      ],
+      "mods": [
+        "猎人 肾上腺素",
+        "猛爆致病",
+        "延伸",
+        "川流不息 Prime",
+        "盲怒",
+        "持久力 Prime",
+        "暗影 聚精会神",
+        "寄生生命力"
+      ],
+      "notes": "生存向枪架娱乐配卡。源力石也可选5红T技能强度。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Fun Survival Gun Platform",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "Fun survival weapon-platform build. Shards can also use 5 Tau Crimson Strength."
+    },
+    {
+      "id": "nova_speed_newbie",
+      "frame": "Nova",
+      "frame_zh": "诺娃",
+      "name": "加速娃萌新版",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "工具甲不推荐上源力石"
+      ],
+      "panel_stats": {
+        "strength": "119%",
+        "duration": "226%",
+        "efficiency": "100%",
+        "range": "34%",
+        "health": "499",
+        "shield": "370",
+        "armor": "135",
+        "energy": "530"
+      },
+      "mods": [
+        "心志偏狭",
+        "持久力",
+        "百折不挠",
+        "川流不息",
+        "集中 聚精会神",
+        "混沌蛇主之恨",
+        "预言 启示"
+      ],
+      "notes": "萌新推荐，混车专用。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "New-Player Speedva",
+      "notes_en": "Recommended for beginners joining farming/defense squads."
+    },
+    {
+      "id": "nova_speed_dispensary",
+      "frame": "Nova",
+      "frame_zh": "诺娃",
+      "name": "后勤加速娃",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：后勤支援",
+      "archon_shards": [
+        "1红T技能强度",
+        "2红T技能持续时间",
+        "1黄T施放速度",
+        "1紫T均衡点"
+      ],
+      "panel_stats": {
+        "strength": "228%",
+        "duration": "351%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "499",
+        "shield": "370",
+        "armor": "135",
+        "energy": "755"
+      },
+      "aura": "献出力量",
+      "exilus": "盗贼天赋",
+      "arcanes": [
+        "蜕化·效能",
+        "赋能·专注"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "百折不挠",
+        "川流不息 Prime",
+        "盲怒",
+        "暗影 聚精会神",
+        "预言 启示",
+        "混沌蛇主之恨"
+      ],
+      "notes": "老登专用配法。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Dispensary Speedva",
+      "helminth_en": "Helminth: Dispensary",
+      "notes_en": "Veteran Speedva setup with Dispensary energy sustain."
+    },
+    {
+      "id": "nova_speed_silence",
+      "frame": "Nova",
+      "frame_zh": "诺娃",
+      "name": "静音加速娃",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：静音",
+      "archon_shards": [
+        "1红T技能强度",
+        "2红T技能持续时间",
+        "1黄T施放速度",
+        "1紫T均衡点"
+      ],
+      "panel_stats": {
+        "strength": "25%",
+        "duration": "252%",
+        "efficiency": "100%",
+        "range": "280%",
+        "health": "499",
+        "shield": "370",
+        "armor": "135",
+        "energy": "265"
+      },
+      "aura": "献出力量",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "蜕化·效能",
+        "赋能·专注"
+      ],
+      "mods": [
+        "过度延展",
+        "持久力 Prime",
+        "延伸",
+        "百折不挠",
+        "集中 聚精会神",
+        "预言 通灵",
+        "预言 启示",
+        "混沌蛇主之恨"
+      ],
+      "notes": "强度靠队友补足150。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Silence Speedva",
+      "helminth_en": "Helminth: Silence",
+      "notes_en": "Rely on squadmates to reach 150% Ability Strength cap."
+    },
+    {
+      "id": "nyx_assimilate_4",
+      "frame": "Nyx",
+      "frame_zh": "脑溢血",
+      "name": "集团4枪架",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "娱乐甲，不推荐上源力石"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "95%",
+        "efficiency": "175%",
+        "range": "100%",
+        "health": "370",
+        "shield": "465",
+        "armor": "135",
+        "energy": "641"
+      },
+      "aura": "战斗教条",
+      "exilus": "私法 追踪",
+      "arcanes": [
+        "赋能·复仇者",
+        "赋能·加速"
+      ],
+      "mods": [
+        "顶天立地 Prime",
+        "弹指瞬技",
+        "均衡点",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "简化",
+        "私法 活力",
+        "同化"
+      ],
+      "notes": "极其不推荐使用！使用该甲非法挂机，会导致封号！4技能开启无敌。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Assimilate Invulnerability Platform",
+      "notes_en": "Not recommended! AFK macroing with invulnerability risks account suspension. Absorb (4) grants invulnerability."
+    },
+    {
+      "id": "octavia_fun",
+      "frame": "Octavia",
+      "frame_zh": "DJ",
+      "name": "娱乐配卡",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "娱乐甲，不推荐上源力石"
+      ],
+      "panel_stats": {
+        "strength": "254%",
+        "duration": "255%",
+        "efficiency": "45%",
+        "range": "109%",
+        "health": "370",
+        "shield": "370",
+        "armor": "160",
+        "energy": "755"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·影袭"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "百折不挠",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "延伸",
+        "预言 通灵"
+      ],
+      "notes": "时代的眼泪，当前版本唯一作用是无缝隐身。厨力战甲。泛用性低。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Perma-Stealth Utility",
+      "notes_en": "Provides permanent invisibility; niche in the current meta."
+    },
+    {
+      "id": "protea_roar_def",
+      "frame": "Protea",
+      "frame_zh": "茶妹",
+      "name": "定点防御",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "243%",
+        "duration": "155%",
+        "efficiency": "45%",
+        "range": "175%",
+        "health": "740",
+        "shield": "555",
+        "armor": "185",
+        "energy": "712"
+      },
+      "aura": "快速休整",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·专注"
+      ],
+      "mods": [
+        "执刑官 生命力",
+        "预言 通灵",
+        "延伸",
+        "川流不息 Prime",
+        "盲怒",
+        "持久力 Prime",
+        "暗影 聚精会神",
+        "时空侵蚀"
+      ],
+      "notes": "定点防御任务可用。泛用性低。（可选）时空侵蚀换“时协炮击”。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Stationary Defense",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "Viable for stationary defense; niche overall. Optional: swap Temporal Erosion for Temporal Artillery."
+    },
+    {
+      "id": "revenant_mesmer_roar",
+      "frame": "Revenant",
+      "frame_zh": "夜灵",
+      "name": "催眠护盾牛吼",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "archon_shards": [
+        "1红T技能强度",
+        "2绿T腐蚀异常状态最高叠加层数+2",
+        "1黄T进图能量",
+        "1黄T施放速度"
+      ],
+      "panel_stats": {
+        "strength": "293%",
+        "duration": "172%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "370",
+        "shield": "925",
+        "armor": "135",
+        "energy": "641"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "蜕化·活力",
+        "蜕化·效能"
+      ],
+      "mods": [
+        "心志偏狭",
+        "预言 神密",
+        "能量枢纽",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "集中 聚精会神",
+        "催眠护盾"
+      ],
+      "notes": "萌新之友，推荐萌新使用，开2技能无敌。一定要上集团卡“催眠护盾”，给队友上无敌。（可选）能量枢纽换“均衡点”。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Mesmer Shield Roar",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "Very new-player friendly; Mesmer Skin (2) grants invulnerability. Mesmer Shield augment is mandatory to protect squadmates. Optional: swap Energy Nexus for Equilibrium."
+    },
+    {
+      "id": "rhino_newbie",
+      "frame": "Rhino",
+      "frame_zh": "牛甲",
+      "name": "萌新版",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T技能强度"
+      ],
+      "aura": "梦者羁绊",
+      "mods": [
+        "蓄能重划",
+        "持久力",
+        "能量枢纽",
+        "川流不息",
+        "聚精会神",
+        "钢铁纤维",
+        "活力"
+      ],
+      "notes": "萌新开图可选战甲，开2不易死，开3加伤害。普通版必刷，前期开图，后期喂大嘴拿“战吼”。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "New-Player Star Chart",
+      "notes_en": "Great early-game frame: Iron Skin (2) for survival and Roar (3) for damage. Farm base Rhino early, then subsume for Roar later."
+    },
+    {
+      "id": "rhino_overguard_survival",
+      "frame": "Rhino",
+      "frame_zh": "牛甲",
+      "name": "生存向超宏护盾",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：寄生护甲",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "298%",
+        "duration": "128%",
+        "efficiency": "45%",
+        "range": "100%",
+        "health": "370",
+        "shield": "2653",
+        "armor": "290",
+        "energy": "427"
+      },
+      "aura": "成长之力",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·精湛",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "蓄能重划 Prime",
+        "持久力 Prime",
+        "铁甲冲锋",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "碎铁弹片"
+      ],
+      "notes": "生存能力很强，可以用来打科研，手法开4再开1冲怪，冲到怪后再开2。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Parasitic Armor Overguard Tank",
+      "helminth_en": "Helminth: Parasitic Armor",
+      "notes_en": "Very strong survivability for Deep Archimedea. Rotation: cast 4 -> Charge (1) into enemies -> Iron Skin (2)."
+    },
+    {
+      "id": "rhino_weapon_platform_fun",
+      "frame": "Rhino",
+      "frame_zh": "牛甲",
+      "name": "武器架子娱乐",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "313%",
+        "duration": "226%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "370",
+        "shield": "555",
+        "armor": "362",
+        "energy": "427"
+      },
+      "aura": "成长之力",
+      "exilus": "有备而来",
+      "arcanes": [
+        "蜕化·活力",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "欺谋狼主之恨",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "刺骨战吼"
+      ],
+      "notes": "老登娱乐向，不推荐挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Fun Weapons Platform",
+      "notes_en": "Veteran fun build; not recommended to over-invest."
+    },
+    {
+      "id": "saryn_roar_shield_gate",
+      "frame": "Saryn",
+      "frame_zh": "毒妈",
+      "name": "牛吼枪架盾保",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "archon_shards": [
+        "1绿T毒素异常状态造成额外+45%伤害",
+        "2绿T腐蚀异常状态最高叠加层数+2",
+        "1黄T施放速度",
+        "1黄T进图能量"
+      ],
+      "panel_stats": {
+        "strength": "254%",
+        "duration": "172%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "465",
+        "shield": "74",
+        "armor": "315",
+        "energy": "855"
+      },
+      "aura": "快速休整",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·神盾"
+      ],
+      "mods": [
+        "心志偏狭",
+        "催化护盾",
+        "快速充能",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "私法 活力",
+        "猛毒附加"
+      ],
+      "notes": "老牌架枪战甲，任何武器在她手上都能用。时代的眼泪，当前版本没啥出场空间。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Roar Shield-Gate Gun Platform",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "Classic weapons platform that buffs any gun; less prominent in current meta."
+    },
+    {
+      "id": "sevagoth_def_thermal",
+      "frame": "Sevagoth",
+      "frame_zh": "鬼甲",
+      "name": "防御国家队",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：热能抽离",
+      "archon_shards": [
+        "2黄T施放速度",
+        "(可选)3红T技能持续时间或技能强度"
+      ],
+      "panel_stats": {
+        "strength": "188%",
+        "duration": "155%",
+        "efficiency": "100%",
+        "range": "280%",
+        "health": "370",
+        "shield": "370",
+        "armor": "185",
+        "energy": "641"
+      },
+      "aura": "献出力量",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "赋能·专注"
+      ],
+      "mods": [
+        "过度延展",
+        "预言 通灵",
+        "延伸",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "暗影 聚精会神",
+        "暗影 迷雾",
+        "幽暗蔓延"
+      ],
+      "notes": "主要靠1、2技能联动集团卡输出。开核桃需要近战武器“暗黑分合剑”。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Defense Squad Nuke",
+      "helminth_en": "Helminth: Thermal Sunder",
+      "notes_en": "Relies on Reap (1) + Sow (2) dual-augment nuke combo. Equip Dark Split-Sword for relic runs."
+    },
+    {
+      "id": "sevagoth_solo_def_brightcap",
+      "frame": "Sevagoth",
+      "frame_zh": "鬼甲",
+      "name": "单人防御/圣殿",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：亮帽菇",
+      "archon_shards": [
+        "2黄T施放速度",
+        "(可选)3红T技能持续时间或技能强度"
+      ],
+      "aura": "快速休整",
+      "exilus": "狡诈窜升",
+      "arcanes": [
+        "蜕化·重塑",
+        "蜕化·升腾"
+      ],
+      "mods": [
+        "过度延展",
+        "预言 通灵",
+        "延伸",
+        "川流不息 Prime",
+        "盲怒",
+        "暗影 聚精会神",
+        "暗影 迷雾",
+        "幽暗蔓延"
+      ],
+      "notes": "单人防御、精英圣殿可用。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Solo Defense / Sanctuary",
+      "helminth_en": "Helminth: Brightbonnet",
+      "notes_en": "Effective for solo Defense and Elite Sanctuary Onslaught."
+    },
+    {
+      "id": "trinity_dr_eclipse",
+      "frame": "Trinity",
+      "frame_zh": "奶妈",
+      "name": "减伤奶",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：黯然失色",
+      "archon_shards": [
+        "工具甲不配上源力石"
+      ],
+      "panel_stats": {
+        "strength": "155%",
+        "duration": "251%",
+        "efficiency": "130%",
+        "range": "34%",
+        "health": "690",
+        "shield": "555",
+        "armor": "135",
+        "energy": "641"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·充沛",
+        "蜕化·效能"
+      ],
+      "mods": [
+        "心志偏狭",
+        "适应",
+        "均衡点",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "瞬时坚毅",
+        "简化",
+        "预言 启示"
+      ],
+      "notes": "给队友减伤、回血、回蓝，混任务专用战甲。泛用性低。时代的眼泪。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Damage Reduction Support",
+      "helminth_en": "Helminth: Eclipse",
+      "notes_en": "Provides squad damage reduction, healing, and energy; niche outdated meta."
+    },
+    {
+      "id": "valkyr_newbie",
+      "frame": "Valkyr",
+      "frame_zh": "瓦喵",
+      "name": "萌新版",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4紫T近战爆伤"
+      ],
+      "panel_stats": {
+        "strength": "229%",
+        "duration": "100%",
+        "efficiency": "45%",
+        "range": "100%",
+        "health": "1950",
+        "shield": "185",
+        "armor": "1600",
+        "energy": "450"
+      },
+      "aura": "钢铁充能",
+      "exilus": "有备而来",
+      "mods": [
+        "盲怒",
+        "聚精会神",
+        "生命力",
+        "川流不息",
+        "猎人 肾上腺素",
+        "适应",
+        "均衡点",
+        "永恒战意"
+      ],
+      "notes": "打科研过渡低成本版，无暗影、无电池赋能。“有备而来”可不带；没有“均衡点”带“持久力”；“适应”0级就行。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "New-Player Budget Tank",
+      "notes_en": "Budget Archimedea starter (no Umbral mods or Arcane Battery). Preparation is optional; swap Equilibrium for Continuity if missing; Rank 0 Adaptation works."
+    },
+    {
+      "id": "valkyr_endgame_nourish",
+      "frame": "Valkyr",
+      "frame_zh": "瓦喵",
+      "name": "攻坚向毕业",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：消化滋养",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4紫T近战爆伤"
+      ],
+      "panel_stats": {
+        "strength": "278%",
+        "duration": "199%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "2550",
+        "shield": "185",
+        "armor": "2600",
+        "energy": "1065"
+      },
+      "aura": "成长之力",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·电池",
+        "赋能·复仇者"
+      ],
+      "mods": [
+        "盲怒",
+        "猎人 肾上腺素",
+        "心志偏狭",
+        "均衡点",
+        "暗影 聚精会神",
+        "暗影 生命力",
+        "暗影 纤维",
+        "永恒战意"
+      ],
+      "notes": "高压攻坚战甲，可用于科研，毕业推荐用这套。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Endgame / Deep Archimedea",
+      "helminth_en": "Helminth: Nourish",
+      "notes_en": "High-end endgame/Archimedea build; recommended final setup."
+    },
+    {
+      "id": "valkyr_daily_nourish",
+      "frame": "Valkyr",
+      "frame_zh": "瓦喵",
+      "name": "老登日常",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：消化滋养",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4紫T近战爆伤"
+      ],
+      "panel_stats": {
+        "strength": "238%",
+        "duration": "155%",
+        "efficiency": "100%",
+        "range": "100%",
+        "health": "2550",
+        "shield": "185",
+        "armor": "2600",
+        "energy": "1065"
+      },
+      "aura": "迅敏动量",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·电池",
+        "赋能·黩武"
+      ],
+      "mods": [
+        "执刑官 持久力",
+        "猎人 肾上腺素",
+        "适应",
+        "均衡点",
+        "暗影 聚精会神",
+        "暗影 生命力",
+        "暗影 纤维",
+        "永恒战意"
+      ],
+      "exalted_weapon": {
+        "name": "瓦喵利爪·毒（备选：侵染）",
+        "arcane": "近战·暴露",
+        "stance": "狂化爆发",
+        "exilus": "纪律之功",
+        "mods": [
+          "剑风 Prime",
+          "镀层 斩铁",
+          "急进猛突",
+          "压迫点 Prime",
+          "并合 肢解",
+          "镀层 增幅线圈",
+          "热病打击 Prime",
+          "簧压刀刃"
+        ],
+        "notes": "备选侵染流（赋能 近战·侵染，架势 狂化爆发 / 纪律之功）：剑风 Prime、镀层 斩铁、急进猛突、异况超量、镀层 元素师、创口溃烂、电击触点、蓄压刀刃。",
+        "name_en": "Valkyr Talons · Toxin (Alt: Influence)",
+        "notes_en": "Alt Melee Influence setup (Stance: Hysteria, Exilus: Discipline's Merit): Primed Reach, Galvanized Steel, Blood Rush, Condition Overload, Galvanized Elementalist, Weeping Wounds, Shocking Touch, Spring-Loaded Blade."
+      },
+      "notes": "防转角遇到爱，手感更好些，顶天P可以换集团1。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Veteran Daily Driver",
+      "helminth_en": "Helminth: Nourish",
+      "notes_en": "Smooth daily survivability; Primed Sure Footed can swap to Swing Line augment."
+    },
+    {
+      "id": "vauban_riven_float",
+      "frame": "Vauban",
+      "frame_zh": "工程",
+      "name": "开紫卡工具人",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "工具甲不配上源力石"
+      ],
+      "panel_stats": {
+        "strength": "40%",
+        "duration": "179%",
+        "efficiency": "100%",
+        "range": "265%",
+        "health": "370",
+        "shield": "370",
+        "armor": "210",
+        "energy": "641"
+      },
+      "aura": "腐蚀投射",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·雕塑",
+        "蜕化·效能"
+      ],
+      "mods": [
+        "过度延展",
+        "预言 通灵",
+        "延伸",
+        "川流不息 Prime",
+        "持久力 Prime",
+        "预言 启示",
+        "能量枢纽",
+        "永续力场"
+      ],
+      "notes": "开浮空要求的紫卡专用工具甲。长按4技能让敌人浮空。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Riven Suspended-Kill Utility",
+      "notes_en": "Utility build for Riven challenges requiring suspended enemy kills; hold Bastille/Vortex (4) to float enemies."
+    },
+    {
+      "id": "vauban_arbitration_brightcap",
+      "frame": "Vauban",
+      "frame_zh": "工程",
+      "name": "仲裁卡2技能工具人",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：亮帽菇",
+      "archon_shards": [
+        "工具甲不配上源力石"
+      ],
+      "panel_stats": {
+        "strength": "485%",
+        "duration": "73%",
+        "efficiency": "45%",
+        "range": "100%",
+        "health": "1036",
+        "shield": "370",
+        "armor": "296",
+        "energy": "225"
+      },
+      "aura": "献出力量",
+      "exilus": "力量窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "蜕化·活力"
+      ],
+      "mods": [
+        "欺谋狼主之恨",
+        "暗影 纤维",
+        "协力窜升",
+        "预言 神密",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "暗影 生命力"
+      ],
+      "notes": "专精带M精。暗影生命力、暗影纤维不必点满。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Arbitration Flechette Utility",
+      "helminth_en": "Helminth: Brightbonnet",
+      "notes_en": "Use Madurai Focus. Umbral Vitality & Umbral Fiber do not need max rank."
+    },
+    {
+      "id": "volt_melee_nourish",
+      "frame": "Volt",
+      "frame_zh": "电男",
+      "name": "砍王刀架",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：消化滋养",
+      "archon_shards": [
+        "1黄T施放速度",
+        "1黄T进图能量",
+        "2红T技能强度",
+        "1紫T均衡点"
+      ],
+      "panel_stats": {
+        "strength": "228%",
+        "duration": "226%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "370",
+        "shield": "555",
+        "armor": "135",
+        "energy": "855"
+      },
+      "aura": "冲刺提升",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·狂怒",
+        "赋能·收割"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "适应",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "电击奇兵"
+      ],
+      "notes": "近战武器启动器。突出一个跑得快。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Speed Melee Platform",
+      "helminth_en": "Helminth: Nourish",
+      "notes_en": "High-speed melee weapons platform."
+    },
+    {
+      "id": "volt_sanctuary_roar",
+      "frame": "Volt",
+      "frame_zh": "电男",
+      "name": "主4精英圣殿AOE",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "aura": "腐蚀投射",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·雕塑",
+        "蜕化·升腾"
+      ],
+      "mods": [
+        "过度延展",
+        "持久力 Prime",
+        "执刑官 延伸",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "预言 通灵"
+      ],
+      "notes": "当前版本用处不大，不推荐挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "ESO Discharge AoE",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "Limited value in current meta; not recommended to over-invest."
+    },
+    {
+      "id": "volt_eidolon_smite",
+      "frame": "Volt",
+      "frame_zh": "电男",
+      "name": "单刷3傻",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：惩击",
+      "aura": "冲刺提升",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·消磁",
+        "蜕化·重塑"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "适应",
+        "川流不息 Prime",
+        "混沌蛇主之恨",
+        "预言 启示",
+        "百折不挠",
+        "惩击洗礼"
+      ],
+      "notes": "当前版本任何甲都能单刷3傻，这套用处不大，不推荐挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Solo Eidolon Tridolon",
+      "helminth_en": "Helminth: Smite",
+      "notes_en": "Most frames can solo Eidolons nowadays; limited investment priority."
+    },
+    {
+      "id": "voruna_xata_slam",
+      "frame": "Voruna",
+      "frame_zh": "狼妹",
+      "name": "真理偷袭震地",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：真理密语",
+      "archon_shards": [
+        "1黄T施放速度",
+        "4紫T近战爆伤"
+      ],
+      "panel_stats": {
+        "strength": "254%",
+        "duration": "242%",
+        "efficiency": "45%",
+        "range": "34%",
+        "health": "749",
+        "shield": "370",
+        "armor": "265",
+        "energy": "513"
+      },
+      "aura": "磨砺锋刃",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·狂怒",
+        "蜕化·升腾"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "均衡点",
+        "川流不息 Prime",
+        "盲怒",
+        "瞬时坚毅",
+        "混沌蛇主之恨",
+        "混沌蛇主之苦"
+      ],
+      "notes": "厨力战甲，绑定震地武器，当前版本没什么用。特殊槽可换“有备而来”。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Xata's Whisper Slam Build",
+      "helminth_en": "Helminth: Xata's Whisper",
+      "notes_en": "Niche slam-melee build; Exilus can swap to Preparation."
+    },
+    {
+      "id": "wisp_def_arbitration",
+      "frame": "Wisp",
+      "frame_zh": "花甲",
+      "name": "防御/仲裁国家队",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：亮帽菇",
+      "archon_shards": [
+        "5红T技能强度"
+      ],
+      "panel_stats": {
+        "strength": "421%",
+        "duration": "226%",
+        "efficiency": "45%",
+        "range": "79%",
+        "health": "370",
+        "shield": "370",
+        "armor": "262",
+        "energy": "300"
+      },
+      "aura": "献出力量",
+      "exilus": "协力窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "蜕化·活力"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "欺谋狼主之恨",
+        "延伸",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "预言 神密"
+      ],
+      "notes": "各种国家队必带的辅助甲，建议先养（和蛆甲二选一）。专精带M精。开核桃需要近战武器“暗黑分合剑”。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Defense / Arbitration Support",
+      "helminth_en": "Helminth: Brightbonnet",
+      "notes_en": "Core squad support (prioritize Wisp or Nidus first). Use Madurai Focus; equip Dark Split-Sword for relic runs."
+    },
+    {
+      "id": "wisp_survival_team",
+      "frame": "Wisp",
+      "frame_zh": "花甲",
+      "name": "生存国家队",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：亮帽菇",
+      "archon_shards": [
+        "5红T技能强度"
+      ],
+      "aura": "献出力量",
+      "exilus": "协力窜升",
+      "arcanes": [
+        "赋能·黩武",
+        "蜕化·活力"
+      ],
+      "mods": [
+        "欺谋狼主之恨",
+        "能量转换",
+        "暗影 纤维",
+        "预言 神密",
+        "盲怒",
+        "瞬时坚毅",
+        "暗影 聚精会神",
+        "暗影 生命力"
+      ],
+      "notes": "专精带M精。暗影生命力、暗影纤维不必点满。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Survival Squad Support",
+      "helminth_en": "Helminth: Brightbonnet",
+      "notes_en": "Use Madurai Focus. Umbral Vitality & Umbral Fiber do not need max rank."
+    },
+    {
+      "id": "wukong_daily_perspicacity",
+      "frame": "Wukong",
+      "frame_zh": "猴子",
+      "name": "日常舒适开锁",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：洞察力",
+      "archon_shards": [
+        "1黄T施放速度",
+        "1黄T进图能量",
+        "2绿T腐蚀异常状态最高叠加层数+2",
+        "1紫T近战暴击伤害（可换黄T施放速度）"
+      ],
+      "panel_stats": {
+        "strength": "100%",
+        "duration": "269%",
+        "efficiency": "100%",
+        "range": "34%",
+        "health": "1304",
+        "shield": "445",
+        "armor": "290",
+        "energy": "556"
+      },
+      "aura": "磨砺锋刃",
+      "exilus": "顶天立地 Prime",
+      "arcanes": [
+        "赋能·狂怒",
+        "赋能·速攻"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "百折不挠",
+        "川流不息 Prime",
+        "适应",
+        "混沌蛇主之恨",
+        "混沌蛇主之苦",
+        "暗影 生命力"
+      ],
+      "exalted_weapon": {
+        "name": "定海神针·震地流（备选：侵染流）",
+        "arcane": "近战·暴露",
+        "mods": [
+          "压迫点 Prime",
+          "镀层 斩铁",
+          "急进猛突",
+          "镀层 增幅线圈",
+          "邪恶蓄力",
+          "震波",
+          "角斗士 威猛",
+          "热病打击 Prime"
+        ],
+        "notes": "备选侵染流（赋能 近战·侵染）：剑风 Prime、镀层 斩铁、急进猛突、异况超量、镀层 元素师、创口溃烂、伏打电能、电击触点。",
+        "name_en": "Iron Staff · Slam (Alt: Influence)",
+        "notes_en": "Alt Melee Influence setup (Stance: Primal Fury): Primed Reach, Galvanized Steel, Blood Rush, Condition Overload, Galvanized Elementalist, Weeping Wounds, Shocking Touch, Spring-Loaded Blade."
+      },
+      "notes": "萌新之友，跑图手感极佳。暗影生命力可换普通“生命力”或“天赋”。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Daily Spy / Auto-Hack Runner",
+      "helminth_en": "Helminth: Perspicacity",
+      "notes_en": "New-player friendly with top-tier speedrunning comfort. Umbral Vitality can swap to regular Vitality or Natural Talent."
+    },
+    {
+      "id": "xaku_loot_box_breaker",
+      "frame": "Xaku",
+      "frame_zh": "骨甲",
+      "name": "破坏找东西工具甲",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "archon_shards": [
+        "工具甲不配上源力石"
+      ],
+      "panel_stats": {
+        "strength": "40%",
+        "duration": "40%",
+        "efficiency": "175%",
+        "range": "280%",
+        "health": "359",
+        "shield": "582",
+        "armor": "167",
+        "energy": "251"
+      },
+      "aura": "战利品探测器",
+      "exilus": "盗贼天赋",
+      "arcanes": [
+        "赋能·坚定",
+        "赋能·充沛"
+      ],
+      "mods": [
+        "过度延展",
+        "狡诈窜升",
+        "诡文枭主之恨",
+        "弹指瞬技",
+        "能量枢纽",
+        "延伸",
+        "预言 通灵",
+        "天赋"
+      ],
+      "notes": "破坏任务找白箱子、炸环境物品（氩结晶等）工具甲。胜在比李明博便宜，手动狗头。泛用性低。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Sabotage & Crate Breaker",
+      "notes_en": "Utility build for Sabotage caches and breaking containers (Argon Crystals, etc.); cheaper than Limbo."
+    },
+    {
+      "id": "yareli_research_roar",
+      "frame": "Yareli",
+      "frame_zh": "水妹",
+      "name": "科研走地",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "helminth": "移植：战吼",
+      "archon_shards": [
+        "工具甲不配上源力石"
+      ],
+      "panel_stats": {
+        "strength": "243%",
+        "duration": "254%",
+        "efficiency": "45%",
+        "range": "79%",
+        "health": "370",
+        "shield": "650",
+        "armor": "105",
+        "energy": "898"
+      },
+      "aura": "召唤师之怒",
+      "exilus": "有备而来",
+      "arcanes": [
+        "赋能·雕塑",
+        "赋能·专注"
+      ],
+      "mods": [
+        "心志偏狭",
+        "持久力 Prime",
+        "延伸",
+        "执刑官 川流不息",
+        "盲怒",
+        "暗影 聚精会神",
+        "适应",
+        "不渝珊瑚"
+      ],
+      "notes": "科研可用。泛用性低，慎挖。先开3触发雕塑赋能再开2和4。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Archimedea On-Foot Roar",
+      "helminth_en": "Helminth: Roar",
+      "notes_en": "Viable for Deep Archimedea; niche overall. Cast Aquablades (3) to trigger Arcane Sculptor before casting 2 & 4."
     }
   ],
   "companion_templates": [
@@ -1975,6 +4981,170 @@
       ],
       "notes": "配合战甲赋能·激励叠层，提供高额技能强度与效率。",
       "notes_en": "Stacks status effects for Warframe Arcane Impetus to boost Ability Strength & Efficiency."
+    },
+    {
+      "id": "larkspur_prime_archgun",
+      "weapon": "Larkspur Prime",
+      "name": "翠雀 Prime（曲翼武器）",
+      "category": "archgun",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "arcanes": [
+        "主要·激昂",
+        "次要·失活"
+      ],
+      "mods": [
+        "红晶枪管 Prime",
+        "双重弹头 Prime",
+        "中空子弹",
+        "磁场循环",
+        "弹链 Prime",
+        "极地弹仓 Prime",
+        "恶毒弹匣 Prime",
+        "燃烧弹头 Prime"
+      ],
+      "notes": "科研使用有奇效，推荐使用。射线自瞄，空战武器最优选择，地面掏出来用也很强。空战中弹链P换“核控突破”。（可选）冰和毒元素P换对应的金触发。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Larkspur Prime (Archgun)",
+      "notes_en": "Top-tier chaining beam Archgun for both Archimedea and ground/Archwing use. Swap Primed Ammo Chain to Critical Focus in Archwing; Cold/Toxin Primed mods can swap to 60/60 status mods."
+    },
+    {
+      "id": "kuva_grattler_archgun",
+      "weapon": "Kuva Grattler",
+      "name": "赤毒葛拉特勒 · 火（曲翼武器）",
+      "category": "archgun",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "arcanes": [
+        "主要·激昂",
+        "次要·失活"
+      ],
+      "mods": [
+        "红晶枪管 Prime",
+        "双重弹头 Prime",
+        "中空子弹",
+        "视差瞄具",
+        "自动扳机",
+        "极地弹仓 Prime",
+        "恶毒弹匣 Prime",
+        "燃烧弹头 Prime"
+      ],
+      "notes": "翠雀P的平替，用途一样。推荐效价加成（元素）：火。（可选）视差瞄具换“弹链 Prime”，冰和毒元素P换对应的金触发。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Kuva Grattler · Heat (Archgun)",
+      "notes_en": "Strong alternative to Larkspur Prime. Recommended progenitor element: Heat. Optional: swap Parallax Scope for Primed Ammo Chain, or Primed Cold/Toxin for 60/60 mods."
+    },
+    {
+      "id": "centaur_archmelee",
+      "weapon": "Centaur",
+      "name": "半人马（曲翼近战）",
+      "category": "archmelee",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "mods": [
+        "延展",
+        "切割刃缘",
+        "通电刀刃",
+        "炽烈坚刃",
+        "冰冷刃缘",
+        "剧毒螫刺",
+        "强化刀片",
+        "血色刃缘"
+      ],
+      "notes": "就这一个能用的，屎里淘金。当前版本曲翼近战没用，不推荐挖。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Centaur (Archmelee)",
+      "notes_en": "Best available Archmelee, though Archmelee has minimal use in current content."
+    },
+    {
+      "id": "coda_bassocyst_or_heavy_cannon",
+      "weapon": "Coda Bassocyst",
+      "name": "终幕横炫重炮 · 磁力",
+      "category": "primary",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "arcane": "主要·过载",
+      "exilus": "镀层 致死加速",
+      "mods": [
+        "地狱弹膛",
+        "虚弱动能",
+        "磁暴洗礼",
+        "原子烟尘",
+        "毒素弹幕",
+        "充电弹头 Prime",
+        "炼狱轰击",
+        "私法 军备"
+      ],
+      "notes": "挂异况、剥甲专用，不打高波就没用。推荐效价加成（元素）：磁力。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Coda Bassocyst · Magnetic (Primer)",
+      "notes_en": "Dedicated status primer & armor strip for high-level content. Recommended Valence element: Magnetic."
+    },
+    {
+      "id": "coda_catabolyst_or_dual_pistol_daily",
+      "weapon": "Coda Catabolyst",
+      "name": "终幕孢蚀双枪 · 火 · 日常配卡",
+      "category": "secondary",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "arcane": "次要·失活",
+      "exilus": "稳定枪手 Prime",
+      "mods": [
+        "黄蜂螫刺",
+        "镀层 弹头扩散",
+        "弱点专精 Prime",
+        "致命洪流",
+        "镀层 准确射手",
+        "瘟疫手枪",
+        "痉挛 Prime",
+        "火焰装填 Prime"
+      ],
+      "notes": "实弹、不错的双暴、高射速、大弹夹。推荐效价加成（元素）：火。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Coda Dual Torxica · Heat (Daily)",
+      "notes_en": "Solid crit, high fire rate, and large magazine for daily missions. Recommended Valence element: Heat."
+    },
+    {
+      "id": "coda_catabolyst_or_dual_pistol_plague_star",
+      "weapon": "Coda Catabolyst",
+      "name": "终幕孢蚀双枪 · 火 · 瘟疫之星专用",
+      "category": "secondary",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "arcane": "次要·失活",
+      "exilus": "稳定枪手 Prime",
+      "mods": [
+        "黄蜂螫刺",
+        "镀层 弹头扩散",
+        "弱点专精 Prime",
+        "致命洪流",
+        "乏能迅敏",
+        "病原弹头",
+        "痉挛 Prime",
+        "火焰装填 Prime"
+      ],
+      "notes": "现版本可以用来打瘟疫之星的BOSS，还可以补刀大螃蟹。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Coda Dual Torxica · Heat (Plague Star)",
+      "notes_en": "Effective against the Plague Star Hemocyte boss and Exploiter Orb."
     }
   ],
   "generic_archetypes": [
@@ -2141,6 +5311,144 @@
         "Adaptation + Primed Sure Footed keep support frames stable in high-pressure squad play"
       ],
       "notes_en": "Fits team buff, energy, and protection frames; swap Narrow Minded for Constitution if squad Range is needed."
+    }
+  ],
+  "necramech_templates": [
+    {
+      "id": "voidrig_necramech",
+      "necramech": "Voidrig",
+      "necramech_zh": "虚空锐匠",
+      "name": "虚空锐匠（Voidrig）",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "panel_stats": {
+        "strength": "130%",
+        "duration": "100%",
+        "efficiency": "130%",
+        "range": "145%",
+        "health": "4800",
+        "shield": "2300",
+        "armor": "770",
+        "energy": "450"
+      },
+      "mods": [
+        "殁世机甲 狂暴化",
+        "殁世机甲 聚精会神",
+        "殁世机甲 推进器",
+        "殁世机甲 敌人感应",
+        "殁世机甲 川流不息",
+        "殁世机甲 简化",
+        "殁世机甲 液压",
+        "殁世机甲 延伸",
+        "殁世机甲 生命力",
+        "殁世机甲 蓄能重划",
+        "殁世机甲 钢铁纤维",
+        "殁世机甲 修复"
+      ],
+      "exalted_weapon": {
+        "name": "钩铳（Arquebex）",
+        "mods": [
+          "红晶枪管 Prime",
+          "双重弹头 Prime",
+          "中空子弹",
+          "视差瞄具",
+          "自动扳机",
+          "低温外壳",
+          "恶毒弹匣 Prime",
+          "燃烧弹头 Prime"
+        ],
+        "notes": "手感类似迫击炮，抛物线弹道，伤害很高。",
+        "name_en": "Arquebex",
+        "notes_en": "Fires high-damage mortar-like arcing explosives."
+      },
+      "notes": "唯一选择，按4变身炮台。显赫武器必须挖。5极化才能水满段位经验。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Voidrig (Necramech)",
+      "notes_en": "The go-to Necramech; cast Guard Mode (4) for massive turret DPS. Invest in Arquebex; requires 5 Forma for full Mastery."
+    },
+    {
+      "id": "bonewidow_necramech",
+      "necramech": "Bonewidow",
+      "necramech_zh": "骨骸寡妇",
+      "name": "骨骸寡妇（Bonewidow）",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "panel_stats": {
+        "strength": "130%",
+        "duration": "100%",
+        "efficiency": "130%",
+        "range": "100%",
+        "health": "5760",
+        "shield": "1260",
+        "armor": "960",
+        "energy": "450"
+      },
+      "mods": [
+        "殁世机甲 生命力",
+        "殁世机甲 蓄能重划",
+        "殁世机甲 修复",
+        "殁世机甲 钢铁纤维",
+        "殁世机甲 聚精会神",
+        "殁世机甲 压迫点",
+        "殁世机甲 狂暴化",
+        "殁世机甲 狂暴",
+        "殁世机甲 川流不息",
+        "殁世机甲 简化",
+        "殁世机甲 剑风"
+      ],
+      "notes": "当前版本唯一的用处就是作为敌人恶心你。5极化才能水满段位经验。显赫武器弱智武器，不配有卡。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Bonewidow (Necramech)",
+      "notes_en": "Low utility compared to Voidrig; only needs 5 Forma for full Mastery."
+    }
+  ],
+  "operator_templates": [
+    {
+      "id": "operator_amp_147_747",
+      "name": "指挥官 · 增幅器及赋能 + 专精配卡（147 / 747）",
+      "source_author": "年骑游队",
+      "source_platform": "nga",
+      "source_id": "42536741",
+      "source_url": "https://bbs.nga.cn/read.php?tid=47362561",
+      "updated_at": "2026-10-25",
+      "operator_arcanes": [
+        "魔导·热熔",
+        "魔导·封锁"
+      ],
+      "amp_arcanes": [
+        "永恒·湮灭",
+        "永恒·流转"
+      ],
+      "amp_builds": {
+        "147": [
+          "瑟图斯曲柄",
+          "拉普拉克棱镜",
+          "法得支架"
+        ],
+        "747": [
+          "克拉莫阿棱镜",
+          "瑟图斯曲柄",
+          "法得支架"
+        ]
+      },
+      "focus_mods": [
+        "乌卡",
+        "奥维",
+        "齐乌",
+        "维萨",
+        "哈达",
+        "塔安"
+      ],
+      "notes": "147（三傻更优）和747（钢回更优）都是毕业的，选一个带就行。专精配卡：唯一答案，任何专精都这么带。",
+      "source_author_en": "NianQiYouDui (NGA)",
+      "name_en": "Operator · 147 / 747 Amp, Arcanes & Focus",
+      "notes_en": "Both 147 (best for Eidolons) and 747 (best for Steel Path Circuit) are endgame BIS; Focus setup works universally."
     }
   ]
 }
