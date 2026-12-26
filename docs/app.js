@@ -17,6 +17,7 @@ const ROUTES = ["worldstate", "builds", "codex", "relics", "manual"];
 const state = {
   route: "worldstate",
   wsData: null,
+  baroCatalog: null,
   wsFissureMode: "all",
   resurgenceRelicSet: new Set(),
 
@@ -195,10 +196,217 @@ const TIER_ZH_MAP = {
   Omnia: "全能 (Omnia)",
 };
 
+const PLANET_ZH_MAP = {
+  Mercury: "水星",
+  Venus: "金星",
+  Earth: "地球",
+  Lua: "月球",
+  Mars: "火星",
+  Phobos: "火卫一",
+  Deimos: "火卫二",
+  Ceres: "谷神星",
+  Jupiter: "木星",
+  Europa: "欧罗巴",
+  Saturn: "土星",
+  Uranus: "天王星",
+  Neptune: "海王星",
+  Pluto: "冥王星",
+  Sedna: "赛德娜",
+  Eris: "阋神星",
+  Void: "虚空",
+  "Kuva Fortress": "赤毒要塞",
+  Zariman: "扎里曼",
+  "Veil Proxima": "面纱比邻星",
+  "Earth Proxima": "地球比邻星",
+  "Venus Proxima": "金星比邻星",
+  "Saturn Proxima": "土星比邻星",
+  "Neptune Proxima": "海王星比邻星",
+  "Pluto Proxima": "冥王星比邻星",
+};
+
+const MISSION_EN_TO_ZH = {
+  Excavation: "挖掘",
+  Survival: "生存",
+  Defense: "防御",
+  "Mobile Defense": "移动防御",
+  Interception: "拦截",
+  Disruption: "中断",
+  Defection: "叛逃",
+  "Infested Salvage": "Infested 资源回收",
+  "Void Cascade": "虚空覆涌",
+  "Void Flood": "虚空洪流",
+  "Void Armageddon": "虚空决战",
+  Alchemy: "炼金",
+  Capture: "捕获",
+  Extermination: "歼灭",
+  Exterminate: "歼灭",
+  Sabotage: "破坏",
+  Spy: "间谍",
+  Rescue: "救援",
+  Assassination: "刺杀",
+  Assault: "强袭",
+  Hijack: "劫持",
+  Hive: "清巢",
+  Skirmish: "前哨战",
+  Volatile: "爆发",
+  Orphix: "奥菲斯",
+};
+
+const BARO_INTERNAL_ZH = {
+  WeaponMeleeFactionDamageGrineerExpert: "灭亡 Grineer Prime",
+  WeaponMeleeFactionDamageCorpusExpert: "灭亡 Corpus Prime",
+  WeaponMeleeFactionDamageInfestedExpert: "灭亡 Infested Prime",
+  WeaponMeleeFactionDamageCorruptedExpert: "灭亡堕落者 Prime",
+  WeaponMeleeRangeIncModExpert: "剑风 Prime",
+  WeaponMeleeDamageModExpert: "压迫点 Prime",
+  WeaponMeleeHeavyImpactModExpert: "重创 Prime",
+  WeaponCritChanceModBeginnerExpert: "致命一击 Prime",
+  WeaponPistolConvertAmmoModExpert: "手枪弹药转换 Prime",
+  WeaponRifleConvertAmmoModExpert: "步枪弹药转换 Prime",
+  WeaponShotgunConvertAmmoModExpert: "霰弹枪弹药转换 Prime",
+  WeaponPistolFactionDamageInfestedExpert: "驱逐 Infested Prime",
+  WeaponPistolFactionDamageGrineerExpert: "驱逐 Grineer Prime",
+  WeaponPistolFactionDamageCorpusExpert: "驱逐 Corpus Prime",
+  WeaponPistolFactionDamageCorruptedExpert: "驱逐堕落者 Prime",
+  PrimedWeaponFactionDamageGrineer: "歧视 Grineer Prime",
+  PrimedWeaponFactionDamageCorpus: "歧视 Corpus Prime",
+  PrimedWeaponFactionDamageInfested: "歧视 Infested Prime",
+  PrimedWeaponFactionDamageCorrupted: "歧视堕落者 Prime",
+  WeaponDamageAmountModExpert: "抵近射击 Prime",
+  WeaponReloadSpeedModExpert: "战术上膛 Prime",
+  WeaponElectricityDamageModExpert: "充能弹头 Prime",
+  WeaponFreezeDamageModExpert: "低温弹头 Prime",
+  WeaponFireDamageModExpert: "火焰装填 Prime",
+  WeaponEventSlashDamageMod: "活动切割卡",
+  ElectEventShotgunMod: "电冲弹药",
+  ElectEventPistolMod: "电流震击",
+  ElectEventRifleMod: "高压电流",
+  ElectEventMeleeMod: "伏打电能",
+  PrismaMachete: "棱晶马谢特砍刀",
+  PrismaSkana: "棱晶空刃",
+  PrismaGrakata: "棱晶葛拉卡达",
+  PrismaGorgon: "棱晶蛇发女妖",
+  PrismaAngstrum: "棱晶安格斯壮",
+  PrismaTwinGremlins: "棱晶双子小精灵",
+  PrismaObex: "棱晶奥比克斯",
+  PrismaShade: "棱晶阴影",
+  SolsticeTnArmorCurveA: "冬至曲纹护甲",
+  SolsticeBaroCape: "冬至奸商披饰",
+  VTHornSkullScarf: "虚空角骨披饰",
+  PlushyDesertSkate: "沙漠鳐鱼玩偶",
+  PlushySunMonsterCommon: "太阳神兽玩偶",
+  PlushyMoonMonsterCommon: "月亮神兽玩偶",
+  PlushyBaro: "Baro 奸商玩偶",
+  PlushyInaros: "Inaros 玩偶",
+  PlushyNecraLoid: "洛德机甲玩偶",
+};
+
+const DUVIRI_NORMAL_WEEKS = [
+  ["Excalibur", "Trinity", "Ember"],
+  ["Loki", "Mag", "Rhino"],
+  ["Ash", "Frost", "Nyx"],
+  ["Saryn", "Vauban", "Nova"],
+  ["Nekros", "Valkyr", "Oberon"],
+  ["Hydroid", "Mirage", "Limbo"],
+  ["Mesa", "Chroma", "Atlas"],
+  ["Ivara", "Inaros", "Titania"],
+  ["Nidus", "Octavia", "Harrow"],
+  ["Gara", "Khora", "Revenant"],
+  ["Garuda", "Baruuk", "Hildryn"],
+];
+
+const DUVIRI_SP_WEEKS = [
+  ["布莱顿 (Braton)", "拉托 (Lato)", "空刃 (Skana)", "帕里斯 (Paris)", "苦无 (Kunai)"],
+  ["野猪 (Boar)", "咖玛腕甲枪 (Gammacor)", "安格斯壮 (Angstrum)", "蛇发女妖 (Gorgon)", "安库 (Anku)"],
+  ["玻之武杖 (Bo)", "拉特昂 (Latron)", "盗贼 (Furis)", "弗拉克斯 (Furax)", "斯特朗 (Strun)"],
+  ["雷克斯 (Lex)", "执法者 (Magistar)", "螺钉步枪 (Boltor)", "野马 (Bronco)", "陶瓷匕首 (Ceramic Dagger)"],
+  ["托里德 (Torid)", "双子毒囊 (Dual Toxocyst)", "恶脓双斧 (Dual Ichor)", "米特尔 (Miter)", "原子矿融炮 (Atomos)"],
+  ["认知与冲击 (Ack & Brunt)", "月神 (Soma)", "瓦斯托 (Vasto)", "海波单剑 (Nami Solo)", "伯斯顿 (Burston)"],
+  ["宰洛克 (Zylok)", "西伯利亚冰锤 (Sibear)", "恐惧 (Dread)", "绝望 (Despair)", "憎恨 (Hate)"],
+  ["德拉 (Dera)", "锡斯特 (Cestra)", "翁 (Okina)", "席芭莉丝 (Sybaris)", "暗杀者 (Sicarus)"],
+];
+
+function computeFallbackCircuit() {
+  // 基准锚点：2026-12-21T00:00:00Z 对应 Normal idx=3 (Saryn/Vauban/Nova), SP idx=7 (Dera/Cestra/Okina/Sybaris/Sicarus)
+  const anchorMs = Date.UTC(2026, 11, 21, 0, 0, 0);
+  const weekMs = 7 * 86400 * 1000;
+  const nowMs = Date.now();
+  const deltaWeeks = Math.floor((nowMs - anchorMs) / weekMs);
+  const normIdx = ((3 + deltaWeeks) % DUVIRI_NORMAL_WEEKS.length + DUVIRI_NORMAL_WEEKS.length) % DUVIRI_NORMAL_WEEKS.length;
+  const spIdx = ((7 + deltaWeeks) % DUVIRI_SP_WEEKS.length + DUVIRI_SP_WEEKS.length) % DUVIRI_SP_WEEKS.length;
+  const nextResetMs = anchorMs + (deltaWeeks + 1) * weekMs;
+  return {
+    expiry: new Date(nextResetMs).toISOString(),
+    normal: DUVIRI_NORMAL_WEEKS[normIdx],
+    steel_path: DUVIRI_SP_WEEKS[spIdx],
+  };
+}
+
+function localizeNodeLabel(str) {
+  if (!str) return "";
+  return String(str).replace(/\(([^()]+)\)/g, (full, inner) => {
+    const zh = PLANET_ZH_MAP[inner.trim()];
+    return zh ? `(${zh})` : full;
+  });
+}
+
+function localizeMissionType(str) {
+  if (!str) return "";
+  const s = String(str).trim();
+  return MISSION_EN_TO_ZH[s] || s;
+}
+
+function localizeBaroItem(rawName) {
+  const s = String(rawName || "").trim();
+  if (!s) return "";
+  if (BARO_INTERNAL_ZH[s]) return BARO_INTERNAL_ZH[s];
+
+  // 遗物内部名如 T4VoidProjectionPBronze -> 后纪 P 遗物
+  const relicMatch = s.match(/^T([1-4])VoidProjection([A-Z]\d*)(?:Bronze|Silver|Gold)?$/i);
+  if (relicMatch) {
+    const tierZh = { "1": "古纪", "2": "前纪", "3": "中纪", "4": "后纪" }[relicMatch[1]] || "虚空";
+    return `${tierZh} ${relicMatch[2].toUpperCase()} 遗物`;
+  }
+
+  // 拆驼峰查 baro_catalog.json 的 zh_overrides
+  const spaced = s
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/_/g, " ")
+    .trim();
+  const key = spaced.toLowerCase();
+  const zhMap = state.baroCatalog?.zh_overrides;
+  if (zhMap && zhMap[key]) return zhMap[key];
+
+  // 兜底清洗 DE 内部驼峰类名
+  const isPrimed = /Expert$/i.test(s) || /^Primed/i.test(s);
+  let cleaned = spaced
+    .replace(/^Weapon\s+/i, "")
+    .replace(/^Tn\s+/i, "")
+    .replace(/^VT\s+/i, "虚空 ")
+    .replace(/^Plushy\s+/i, "玩偶 · ")
+    .replace(/\s+Mod\s+Expert$/i, "")
+    .replace(/\s+Expert$/i, "")
+    .replace(/\s+Mod$/i, "")
+    .replace(/^Primed\s+/i, "")
+    .trim();
+  if (!cleaned) cleaned = spaced;
+  return isPrimed && !/Prime/i.test(cleaned) ? `${cleaned} Prime` : cleaned;
+}
+
 async function loadWorldstate() {
   const metaLine = document.getElementById("wsMetaLine");
   const notice = document.getElementById("wsEmptyNotice");
   try {
+    if (!state.baroCatalog) {
+      fetchRepoJson("data/baro_catalog.json")
+        .then((bc) => {
+          state.baroCatalog = bc;
+          if (state.wsData) renderTraderCard(state.wsData);
+        })
+        .catch(() => {});
+    }
+
     const res = await fetch(`./worldstate.json?t=${Date.now()}`, { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -242,35 +450,72 @@ function renderWorldstate() {
   tickCountdowns();
 }
 
+function formatCreditsShort(credits) {
+  const n = Number(credits || 0);
+  if (!n) return "";
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (n >= 1000) return `${Math.round(n / 1000)}k`;
+  return String(n);
+}
+
 function renderTraderCard(d) {
   const statusEl = document.getElementById("wsTraderStatus");
   const bodyEl = document.getElementById("wsTraderBody");
   const vt = d.void_trader || {};
   const vault = d.vault_trader || {};
 
-  if (!vt.activation && !vt.expiry && !vault.expiry) {
+  if (!vt.activation && !vt.expiry && !vault.expiry && !(Array.isArray(vt.inventory) && vt.inventory.length)) {
     statusEl.textContent = "待同步";
-    bodyEl.innerHTML = `<div class="ws-kv-list"><div class="ws-kv-row"><span class="ws-kv-label">虚空商人 Baro Ki'Teer</span><span class="ws-kv-val">暂无快照数据</span></div><div class="ws-kv-row"><span class="ws-kv-label">瓦奇娅 Prime 重生</span><span class="ws-kv-val">暂无快照数据</span></div></div>`;
+    bodyEl.innerHTML = `<div class="ws-kv-list"><div class="ws-kv-row"><span class="ws-kv-label">虚空商人 Baro Ki'Teer</span><span class="ws-kv-val">暂无快照数据</span></div><div class="ws-kv-row"><span class="ws-kv-label">瓦奇娅 · Prime 重生</span><span class="ws-kv-val">暂无快照数据</span></div></div>`;
     return;
   }
 
-  const baroActive = Boolean(vt.active);
-  statusEl.textContent = baroActive ? "奸商已抵达" : "奸商巡航中";
+  const invList = Array.isArray(vt.inventory) ? vt.inventory : [];
+  const baroActive = vt.status ? vt.status === "active" : Boolean(vt.active);
+  statusEl.textContent = baroActive ? `奸商已抵达 (${invList.length}件)` : "奸商巡航中";
 
   const baroTargetTime = baroActive ? vt.expiry : vt.activation;
   const baroLabel = baroActive ? "离开倒计时" : "抵达倒计时";
 
-  const invHtml =
-    baroActive && Array.isArray(vt.inventory) && vt.inventory.length > 0
-      ? `<div class="trader-items-grid">${vt.inventory
-          .slice(0, 24)
-          .map(
-            (it) => `<div class="trader-item">
-              <span>${esc(it.item || it.name || "")}</span>
-              <span class="mono" style="color:var(--gold-bright)">${esc(it.ducats ?? "")}D</span>
-            </div>`
-          )
-          .join("")}</div>`
+  let invHtml = "";
+  if (invList.length > 0) {
+    invHtml = `<div class="trader-items-grid">${invList
+      .map((it) => {
+        const rawEn = it.name || it.item || "";
+        const displayName = it.name_zh || localizeBaroItem(rawEn);
+        const cr = formatCreditsShort(it.credits);
+        const priceText = `${it.ducats ?? 0}D${cr ? ` · ${cr}` : ""}`;
+        return `<div class="trader-item">
+          <span class="trader-item-name" title="${esc(displayName)}${rawEn && rawEn !== displayName ? ` (${esc(rawEn)})` : ""}">${esc(displayName)}</span>
+          <span class="trader-item-price mono">${esc(priceText)}</span>
+        </div>`;
+      })
+      .join("")}</div>`;
+  } else if (!baroActive || vt.status === "away") {
+    invHtml = `<div class="notice-card" style="margin:10px 0 0;padding:10px 12px">
+      <div class="notice-body">⏳ 虚空商人暂未抵达中继站，商品将在抵达后刷新。</div>
+    </div>`;
+  }
+
+  // Prime 重生（瓦奇娅）在售清单（优先展示 name_zh）
+  const vaultInv = Array.isArray(vault.inventory) ? vault.inventory : [];
+  const vaultHtml =
+    vaultInv.length > 0
+      ? `<div style="margin-top:12px">
+          <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px">✨ 瓦奇娅 · Prime 重生在售（${vaultInv.length} 项）</div>
+          <div class="trader-items-grid">${vaultInv
+            .slice(0, 24)
+            .map((it) => {
+              const rawEn = it.name || it.item || "";
+              const displayName = it.name_zh || localizeBaroItem(rawEn);
+              const cost = it.regal_aya ? `${it.regal_aya} 御品` : it.aya ? `${it.aya} 阿耶` : "";
+              return `<div class="trader-item">
+                <span class="trader-item-name" title="${esc(displayName)}${rawEn && rawEn !== displayName ? ` (${esc(rawEn)})` : ""}">${esc(displayName)}</span>
+                ${cost ? `<span class="trader-item-price mono">${esc(cost)}</span>` : ""}
+              </div>`;
+            })
+            .join("")}</div>
+        </div>`
       : "";
 
   bodyEl.innerHTML = `
@@ -283,7 +528,7 @@ function renderTraderCard(d) {
         </span>
       </div>
       <div class="ws-kv-row">
-        <span class="ws-kv-label">瓦奇娅 · Prime 重生</span>
+        <span class="ws-kv-label">瓦奇娅 · Prime 重生（${esc(vault.location || "火星 · 玛鲁的市集")}）</span>
         <span class="ws-kv-val">
           ${
             vault.expiry
@@ -294,6 +539,7 @@ function renderTraderCard(d) {
       </div>
     </div>
     ${invHtml}
+    ${vaultHtml}
   `;
 }
 
@@ -321,11 +567,11 @@ function renderArbyCard(d) {
     <div class="ws-kv-list">
       <div class="ws-kv-row">
         <span class="ws-kv-label">任务节点</span>
-        <span class="ws-kv-val">${esc(a.node || "未知")}</span>
+        <span class="ws-kv-val">${esc(localizeNodeLabel(a.node || "未知"))}</span>
       </div>
       <div class="ws-kv-row">
         <span class="ws-kv-label">任务类型 / 派系</span>
-        <span class="ws-kv-val">${esc(a.type || "未知")} · ${esc(a.enemy || "未知")}</span>
+        <span class="ws-kv-val">${esc(localizeMissionType(a.type || "未知"))} · ${esc(a.enemy || "未知")}</span>
       </div>
       <div class="ws-kv-row">
         <span class="ws-kv-label">效率评级 / 倍率</span>
@@ -335,31 +581,72 @@ function renderArbyCard(d) {
   `;
 }
 
+function renderArchimedeaBox(title, data) {
+  if (!data || !Array.isArray(data.missions) || data.missions.length === 0) return "";
+  const missionsHtml = `<ol class="weekly-items">${data.missions
+    .map((m) => {
+      const dev = m.deviation_zh
+        ? ` · <span style="color:var(--gold-bright)" title="${esc(m.deviation_desc || "")}">${esc(m.deviation_zh)}</span>`
+        : "";
+      const risks =
+        Array.isArray(m.risks_zh) && m.risks_zh.length
+          ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">风险：${esc(m.risks_zh.join(" / "))}</div>`
+          : "";
+      return `<li><strong>${esc(m.missionType || "")}</strong>${m.faction ? ` (${esc(m.faction)})` : ""}${dev}${risks}</li>`;
+    })
+    .join("")}</ol>`;
+
+  const varsHtml =
+    Array.isArray(data.variables) && data.variables.length
+      ? `<div class="tag-list" style="margin-top:8px">${data.variables
+          .map((v) => `<span class="mini-tag" title="${esc(v.desc_zh || "")}">${esc(v.name_zh || "")}</span>`)
+          .join("")}</div>`
+      : "";
+
+  return `
+    <div class="weekly-box">
+      <div class="weekly-box-head">
+        <span class="weekly-box-title">${esc(title)}</span>
+        <span class="countdown" data-target="${esc(data.expiry || "")}">--:--</span>
+      </div>
+      ${missionsHtml}
+      ${varsHtml}
+    </div>
+  `;
+}
+
 function renderWeeklyCard(d) {
   const bodyEl = document.getElementById("wsWeeklyBody");
   const sortie = d.sortie || {};
   const archon = d.archon_hunt || {};
   const circuit = d.duviri_circuit || {};
+  const deepArch = d.deep_archimedea || null;
+  const tempArch = d.temporal_archimedea || null;
 
   const renderMissionList = (items) => {
     if (!Array.isArray(items) || items.length === 0) {
-      return `<p class="section-desc">暂无数据</p>`;
+      return `<p class="section-desc">暂无上游数据</p>`;
     }
     return `<ol class="weekly-items">${items
       .map((m) => {
-        const type = m.missionType || m.type || "";
-        const node = m.node || "";
+        const type = localizeMissionType(m.missionType || m.type || "");
+        const node = localizeNodeLabel(m.node || "");
         const mod = m.modifier ? `（${m.modifier}）` : "";
         return `<li><strong>${esc(type)}</strong> · ${esc(node)}${esc(mod)}</li>`;
       })
       .join("")}</ol>`;
   };
 
-  const circuitNormal = Array.isArray(circuit.normal) && circuit.normal.length
-    ? circuit.normal.join(" / ")
+  const hasCircuitData =
+    (Array.isArray(circuit.normal) && circuit.normal.length > 0) ||
+    (Array.isArray(circuit.steel_path) && circuit.steel_path.length > 0);
+  const effCircuit = hasCircuitData ? circuit : computeFallbackCircuit();
+
+  const circuitNormal = Array.isArray(effCircuit.normal) && effCircuit.normal.length
+    ? effCircuit.normal.join(" / ")
     : "暂无数据";
-  const circuitSp = Array.isArray(circuit.steel_path) && circuit.steel_path.length
-    ? circuit.steel_path.join(" / ")
+  const circuitSp = Array.isArray(effCircuit.steel_path) && effCircuit.steel_path.length
+    ? effCircuit.steel_path.join(" / ")
     : "暂无数据";
 
   bodyEl.innerHTML = `
@@ -383,7 +670,7 @@ function renderWeeklyCard(d) {
       <div class="weekly-box">
         <div class="weekly-box-head">
           <span class="weekly-box-title">🌀 双衍王境 · 无尽回廊</span>
-          <span class="countdown" data-target="${esc(circuit.expiry || "")}">--:--</span>
+          <span class="countdown" data-target="${esc(effCircuit.expiry || "")}">--:--</span>
         </div>
         <div class="ws-kv-list" style="margin-top:4px">
           <div class="ws-kv-row">
@@ -396,6 +683,9 @@ function renderWeeklyCard(d) {
           </div>
         </div>
       </div>
+
+      ${renderArchimedeaBox("🔬 深层科研 (Deep Archimedea)", deepArch)}
+      ${renderArchimedeaBox("⏳ 时光科研 (Temporal Archimedea)", tempArch)}
     </div>
   `;
 }
@@ -447,11 +737,11 @@ function renderFissuresCard(d) {
                 return `
                   <div class="fissure-item ${isSteel ? "is-steel" : ""}">
                     <div class="fissure-top">
-                      <span class="fissure-mission">${esc(f.missionType || f.mission || "未知任务")}</span>
+                      <span class="fissure-mission">${esc(localizeMissionType(f.missionType || f.mission || "未知任务"))}</span>
                       <span class="countdown" data-target="${esc(f.expiry || "")}">--:--</span>
                     </div>
                     <div class="fissure-node">
-                      ${esc(f.node || "")} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
+                      ${esc(localizeNodeLabel(f.node || ""))} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
                       ${isSteel ? ` <span class="badge" style="color:#fca5a5;border-color:rgba(248,113,113,0.4)">钢铁</span>` : ""}
                       ${isStorm ? ` <span class="badge badge-accent">九重天</span>` : ""}
                     </div>
