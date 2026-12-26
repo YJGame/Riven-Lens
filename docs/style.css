@@ -68,7 +68,9 @@
 :root[data-theme="orokin_void"] {
   color-scheme: dark;
   --bg-base: #120c20;
+  --bg-canvas: #120c20;
   --bg-card: #1b132e;
+  --bg-surface: #1b132e;
   --bg-elevated: #261b3f;
   --bg-input: #100a1c;
   --header-bg: rgba(18, 12, 32, 0.92);
@@ -76,8 +78,13 @@
   --accent: #ffd166;
   --accent-bright: #ffe599;
   --accent-soft: rgba(168, 118, 255, 0.2);
+  --gold: #ffd166;
+  --gold-bright: #ffe599;
+  --gold-dim: rgba(168, 118, 255, 0.2);
   --border-color: rgba(168, 118, 255, 0.28);
   --border-hover: rgba(168, 118, 255, 0.62);
+  --gold-border: rgba(168, 118, 255, 0.28);
+  --gold-border-hover: rgba(168, 118, 255, 0.62);
   --text-primary: #efe4ff;
   --text-secondary: rgba(239, 228, 255, 0.8);
   --text-muted: rgba(239, 228, 255, 0.55);
@@ -87,7 +94,9 @@
 :root[data-theme="corpus_cyber"] {
   color-scheme: dark;
   --bg-base: #0b1726;
+  --bg-canvas: #0b1726;
   --bg-card: #102136;
+  --bg-surface: #102136;
   --bg-elevated: #172e4a;
   --bg-input: #08121f;
   --header-bg: rgba(11, 23, 38, 0.92);
@@ -95,8 +104,13 @@
   --accent: #22d3ee;
   --accent-bright: #67e8f9;
   --accent-soft: rgba(56, 189, 248, 0.18);
+  --gold: #22d3ee;
+  --gold-bright: #67e8f9;
+  --gold-dim: rgba(56, 189, 248, 0.18);
   --border-color: rgba(56, 189, 248, 0.26);
   --border-hover: rgba(56, 189, 248, 0.6);
+  --gold-border: rgba(56, 189, 248, 0.26);
+  --gold-border-hover: rgba(56, 189, 248, 0.6);
   --text-primary: #e0f2fe;
   --text-secondary: rgba(224, 242, 254, 0.8);
   --text-muted: rgba(224, 242, 254, 0.56);
@@ -106,7 +120,9 @@
 :root[data-theme="kuva_crimson"] {
   color-scheme: dark;
   --bg-base: #1d0b12;
+  --bg-canvas: #1d0b12;
   --bg-card: #28111a;
+  --bg-surface: #28111a;
   --bg-elevated: #361824;
   --bg-input: #16080d;
   --header-bg: rgba(29, 11, 18, 0.92);
@@ -114,8 +130,13 @@
   --accent: #fb7185;
   --accent-bright: #fda4af;
   --accent-soft: rgba(244, 63, 94, 0.2);
+  --gold: #fb7185;
+  --gold-bright: #fda4af;
+  --gold-dim: rgba(244, 63, 94, 0.2);
   --border-color: rgba(244, 63, 94, 0.28);
   --border-hover: rgba(244, 63, 94, 0.62);
+  --gold-border: rgba(244, 63, 94, 0.28);
+  --gold-border-hover: rgba(244, 63, 94, 0.62);
   --text-primary: #ffe4e6;
   --text-secondary: rgba(255, 228, 230, 0.8);
   --text-muted: rgba(255, 228, 230, 0.55);
@@ -125,7 +146,9 @@
 :root[data-theme="jade_emerald"] {
   color-scheme: dark;
   --bg-base: #0a1a16;
+  --bg-canvas: #0a1a16;
   --bg-card: #102620;
+  --bg-surface: #102620;
   --bg-elevated: #17342c;
   --bg-input: #071310;
   --header-bg: rgba(10, 26, 22, 0.92);
@@ -133,8 +156,13 @@
   --accent: #34d399;
   --accent-bright: #6ee7b7;
   --accent-soft: rgba(52, 211, 153, 0.18);
+  --gold: #34d399;
+  --gold-bright: #6ee7b7;
+  --gold-dim: rgba(52, 211, 153, 0.18);
   --border-color: rgba(52, 211, 153, 0.26);
   --border-hover: rgba(52, 211, 153, 0.6);
+  --gold-border: rgba(52, 211, 153, 0.26);
+  --gold-border-hover: rgba(52, 211, 153, 0.6);
   --text-primary: #ecfdf5;
   --text-secondary: rgba(236, 253, 245, 0.8);
   --text-muted: rgba(236, 253, 245, 0.56);
@@ -144,7 +172,9 @@
 :root[data-theme="obsidian_minimal"] {
   color-scheme: dark;
   --bg-base: #111318;
+  --bg-canvas: #111318;
   --bg-card: #181b22;
+  --bg-surface: #181b22;
   --bg-elevated: #222630;
   --bg-input: #0d0f14;
   --header-bg: rgba(17, 19, 24, 0.92);
@@ -152,8 +182,13 @@
   --accent: #e2e8f0;
   --accent-bright: #f8fafc;
   --accent-soft: rgba(148, 163, 184, 0.18);
+  --gold: #e2e8f0;
+  --gold-bright: #f8fafc;
+  --gold-dim: rgba(148, 163, 184, 0.18);
   --border-color: rgba(100, 116, 139, 0.34);
   --border-hover: rgba(203, 213, 225, 0.65);
+  --gold-border: rgba(100, 116, 139, 0.34);
+  --gold-border-hover: rgba(203, 213, 225, 0.65);
   --text-primary: #f1f5f9;
   --text-secondary: rgba(241, 245, 249, 0.78);
   --text-muted: rgba(241, 245, 249, 0.54);
@@ -163,7 +198,9 @@
 :root[data-theme="paper_brutal"] {
   color-scheme: light;
   --bg-base: #f7f3ec;
+  --bg-canvas: #f7f3ec;
   --bg-card: #ffffff;
+  --bg-surface: #ffffff;
   --bg-elevated: #f1ece2;
   --bg-input: #ffffff;
   --header-bg: rgba(247, 243, 236, 0.96);
@@ -172,9 +209,14 @@
   --accent: #d62828;
   --accent-bright: #b81d1d;
   --accent-soft: rgba(214, 40, 40, 0.11);
+  --gold: #d62828;
+  --gold-bright: #b81d1d;
+  --gold-dim: rgba(214, 40, 40, 0.11);
 
   --border-color: #181818;
   --border-hover: #d62828;
+  --gold-border: #181818;
+  --gold-border-hover: #d62828;
   --subtle-line: rgba(24, 24, 24, 0.16);
 
   --text-primary: #181818;

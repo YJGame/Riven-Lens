@@ -858,9 +858,58 @@ function applyWsLayout() {
   renderWsSettingsList();
 }
 
+function rollCycleForward(c) {
+  const now = Date.now();
+  let exp = c.expiry ? new Date(c.expiry).getTime() : 0;
+  if (!Number.isFinite(exp) || exp > now) return c;
+  const copy = { ...c };
+  if (c.key === "cetus") {
+    let isDay = !String(c.state_zh || "").includes("黑夜");
+    while (exp <= now) {
+      isDay = !isDay;
+      exp += (isDay ? 6000 : 3000) * 1000;
+    }
+    copy.state_zh = isDay ? "白昼" : "黑夜（三傻）";
+    copy.highlight = !isDay;
+    copy.expiry = new Date(exp).toISOString();
+  } else if (c.key === "cambion") {
+    let isFass = String(c.state_zh || "").includes("Fass");
+    while (exp <= now) {
+      isFass = !isFass;
+      exp += (isFass ? 6000 : 3000) * 1000;
+    }
+    copy.state_zh = isFass ? "Fass (混乱)" : "Vome (秩序)";
+    copy.highlight = !isFass;
+    copy.expiry = new Date(exp).toISOString();
+  } else if (c.key === "vallis") {
+    let isWarm = String(c.state_zh || "").includes("温暖");
+    while (exp <= now) {
+      isWarm = !isWarm;
+      exp += (isWarm ? 400 : 1200) * 1000;
+    }
+    copy.state_zh = isWarm ? "温暖" : "寒冷";
+    copy.highlight = isWarm;
+    copy.expiry = new Date(exp).toISOString();
+  } else if (c.key === "earth") {
+    let isDay = String(c.state_zh || "").includes("白昼");
+    while (exp <= now) {
+      isDay = !isDay;
+      exp += 14400 * 1000;
+    }
+    copy.state_zh = isDay ? "白昼" : "黑夜";
+    copy.expiry = new Date(exp).toISOString();
+  } else if (c.key === "duviri") {
+    const moods = ["喜悦", "愤怒", "嫉妒", "悲伤", "恐惧"];
+    const step = Math.floor((now / 1000 - 1682553600) / 7200);
+    copy.state_zh = `${moods[((step % 5) + 5) % 5]}螺旋`;
+    copy.expiry = new Date((1682553600 + (step + 1) * 7200) * 1000).toISOString();
+  }
+  return copy;
+}
+
 function renderCyclesCard(d) {
   const bodyEl = document.getElementById("wsCyclesBody");
-  const list = Array.isArray(d.cycles) ? d.cycles : [];
+  const list = Array.isArray(d.cycles) ? d.cycles.map(rollCycleForward) : [];
   if (!list.length) {
     bodyEl.innerHTML = `<div class="empty-state">暂无世界时间循环快照。</div>`;
     return;
@@ -1928,6 +1977,14 @@ function renderBuildCard(item) {
    3. 资料图鉴
    ========================================================================== */
 
+async function fetchStaticCatalog(localDocsPath, fallbackRepoPath) {
+  try {
+    const res = await fetch(localDocsPath, { cache: "default" });
+    if (res.ok) return await res.json();
+  } catch {}
+  return await fetchRepoJson(fallbackRepoPath);
+}
+
 async function ensureCodexSubLoaded(sub) {
   const listEl = document.getElementById("codexList");
   const needKey = sub === "warframes" || sub === "weapons" ? "gear" : sub;
@@ -1937,10 +1994,10 @@ async function ensureCodexSubLoaded(sub) {
   if (needKey === "resources") {
     state.codexCache.resources = await fetchRepoJson("data/resources_wiki.json");
   } else if (needKey === "mods") {
-    const d = await fetchRepoJson("data/mod_drops_cache.json");
+    const d = await fetchStaticCatalog("./data/mods.json", "data/mod_drops_cache.json");
     state.codexCache.mods = d.mods || [];
   } else if (needKey === "gear") {
-    const d = await fetchRepoJson("data/gear_drops_cache.json");
+    const d = await fetchStaticCatalog("./data/gear.json", "data/gear_drops_cache.json");
     state.codexCache.gear = d.gear || [];
   }
 }
@@ -2206,7 +2263,7 @@ async function loadRelicsOnce() {
 
   try {
     const [catalog, overrides] = await Promise.all([
-      fetchRepoJson("data/relic_catalog_cache.json"),
+      fetchStaticCatalog("./data/relics.json", "data/relic_catalog_cache.json"),
       fetchRepoJson("data/relic_overrides.json").catch(() => null),
     ]);
 
