@@ -2655,7 +2655,9 @@ class TestWorldstateTabUI(unittest.TestCase):
         tab.toggle_section("fissure_filter_box")
         tab.toggle_section("fissure_missions")
         pill_texts = [
-            b.text() for b in tab._scroll_body.findChildren(QPushButton) if b.objectName() == "WsFilterPill"
+            b.text()
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.objectName() == "WsFilterPill" and b.property("fissure_filter_group") == "mode"
         ]
         self.assertEqual(pill_texts, ["全部", "普通星图", "钢铁之路", "虚空风暴", "Tau"])
         link_texts = [
@@ -2663,10 +2665,12 @@ class TestWorldstateTabUI(unittest.TestCase):
         ]
         self.assertFalse(any("星系多选" in t for t in link_texts))
         self.assertTrue(any("任务类型" in t for t in link_texts))
-        chk_texts = [
-            cb.text() for cb in tab._scroll_body.findChildren(QCheckBox) if cb.objectName() == "WsFilterChk"
+        mission_pill_texts = [
+            b.text()
+            for b in tab._scroll_body.findChildren(QPushButton)
+            if b.objectName() == "WsFilterPill" and b.property("fissure_filter_group") == "mission"
         ]
-        self.assertIn("捕获", chk_texts)
+        self.assertIn("捕获", mission_pill_texts)
 
         # Tau mode filters strictly to Tau fissures (Perita & Fornax)
         tab._set_fissure_mode("tau")
@@ -3496,6 +3500,85 @@ class TestWorldstateTabUI(unittest.TestCase):
             self.assertIsNone(tab._baro_items_container)
             self.assertFalse(tab._baro_scroll_restore_timer.isActive())
             self.assertEqual(sb.value(), 0)
+        finally:
+            tab.shutdown()
+
+    def test_fissure_multiselect_filters_or_within_and_across(self):
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QApplication, QPushButton
+        from src.worldstate_client import FissureInfo, WorldstateSnapshot
+        from src.worldstate_tab import WorldstateTabWidget
+
+        _app = QApplication.instance() or QApplication([])
+        now = datetime.now(tz=timezone.utc)
+        exp = now + timedelta(minutes=45)
+        fissures = [
+            FissureInfo(node="Hepit (Void)", mission_type="Capture", tier="Lith", tier_num=1, enemy="Corrupted", expiry_utc=exp, is_hard=False, is_storm=False),
+            FissureInfo(node="Oxomoco (Void)", mission_type="Extermination", tier="Axi", tier_num=4, enemy="Corrupted", expiry_utc=exp, is_hard=True, is_storm=False),
+            FissureInfo(node="Hydron (Sedna)", mission_type="Defense", tier="Neo", tier_num=3, enemy="Grineer", expiry_utc=exp, is_hard=True, is_storm=False),
+            FissureInfo(node="Flexa (Veil)", mission_type="Skirmish", tier="Axi", tier_num=4, enemy="Grineer", expiry_utc=exp, is_hard=False, is_storm=True),
+        ]
+        snap = WorldstateSnapshot(fetched_at_utc=now, fissures=fissures)
+        tab = WorldstateTabWidget(
+            initial_lang="zh_CN",
+            initial_collapsed_sections=["expanded:fissure_filter_box", "expanded:fissure_missions"],
+            auto_fetch=False,
+        )
+        try:
+            tab._snapshot = snap
+            tab._active_subview = "fissures"
+            tab._render_current_view()
+
+            # All WsFilterPill buttons must be checkable & NoFocus
+            pills = [b for b in tab.findChildren(QPushButton) if b.objectName() == "WsFilterPill"]
+            self.assertGreater(len(pills), 10)
+            for p in pills:
+                self.assertTrue(p.isCheckable())
+                self.assertEqual(p.focusPolicy(), Qt.FocusPolicy.NoFocus)
+
+            # Empty sets = All
+            self.assertEqual(len(tab._filter_fissures(fissures)), 4)
+
+            # Multi-select modes (OR within dimension): normal + storm -> Hepit, Flexa
+            tab._toggle_fissure_mode("normal")
+            tab._toggle_fissure_mode("storm")
+            self.assertEqual({f.node for f in tab._filter_fissures(fissures)}, {"Hepit (Void)", "Flexa (Veil)"})
+
+            # Add multi-select tiers (AND across dimensions, OR within tiers): Lith + Axi -> still Hepit, Flexa
+            tab._toggle_fissure_tier("Lith")
+            tab._toggle_fissure_tier("Axi")
+            self.assertEqual({f.node for f in tab._filter_fissures(fissures)}, {"Hepit (Void)", "Flexa (Veil)"})
+
+            # Narrow by missions (OR within missions): Capture + Extermination -> only Hepit
+            tab._toggle_fissure_mission("Capture", True)
+            tab._toggle_fissure_mission("Extermination", True)
+            self.assertEqual({f.node for f in tab._filter_fissures(fissures)}, {"Hepit (Void)"})
+
+            # Add sp mode -> now Hepit (normal/Lith/Capture) and Oxomoco (sp/Axi/Extermination) both match!
+            tab._toggle_fissure_mode("sp")
+            self.assertEqual({f.node for f in tab._filter_fissures(fissures)}, {"Hepit (Void)", "Oxomoco (Void)"})
+
+            # Summary tags reflect all active multi-select selections
+            tags = tab._active_fissure_filter_tags()
+            self.assertIn("普通星图", tags)
+            self.assertIn("钢铁之路", tags)
+            self.assertIn("古纪", tags)
+            self.assertIn("后纪", tags)
+            self.assertIn("捕获", tags)
+            self.assertIn("歼灭", tags)
+
+            # Persistence round-trip
+            exported = tab.export_fissure_filters()
+            self.assertEqual(exported["modes"], ["normal", "sp", "storm"])
+            self.assertEqual(exported["tiers"], ["Lith", "Axi"])
+            self.assertEqual(exported["missions"], ["Capture", "Extermination"])
+
+            tab._reset_fissure_filters()
+            self.assertEqual(len(tab._filter_fissures(fissures)), 4)
+            self.assertEqual(tab._active_fissure_filter_tags(), [])
+
+            tab.apply_saved_preferences(fissure_filters=exported)
+            self.assertEqual({f.node for f in tab._filter_fissures(fissures)}, {"Hepit (Void)", "Oxomoco (Void)"})
         finally:
             tab.shutdown()
 

@@ -63,6 +63,7 @@ from src.settings_manager import (
     DEFAULT_WORLDSTATE_INVASIONS_SECTION_ORDER,
     DEFAULT_WORLDSTATE_NIGHTWAVE_SECTION_ORDER,
     clamp_overlay_font_size,
+    is_paper_brutal_theme,
     normalize_tab_order,
     resolve_theme_colors,
     scale_ui_font_px,
@@ -317,11 +318,13 @@ class FactionIconWidget(QWidget):
         lang: str = "zh_CN",
         size_px: int = 20,
         parent: Optional[QWidget] = None,
+        tint_override: Optional[str] = None,
     ) -> None:
         super().__init__(parent)
         self._faction_raw = faction_raw or ""
         self._fkey = _normalize_faction_key(faction_raw)
         self._size = max(16, int(size_px))
+        self._tint_override = str(tint_override).strip() if tint_override else None
         self.setFixedSize(self._size, self._size)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
@@ -330,7 +333,7 @@ class FactionIconWidget(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         w = float(self.width())
         h = float(self.height())
-        tint = self._FACTION_TINT.get(self._fkey, "#CBD5E1")
+        tint = self._tint_override or self._FACTION_TINT.get(self._fkey, "#CBD5E1")
 
         # Crossfire: crisp vector crossed twin swords (双剑交叉)
         if self._fkey == "crossfire":
@@ -910,14 +913,10 @@ class WorldstateTabWidget(QWidget):
         self._show_completed_groups: Set[str] = set()
         self._pending_scroll_restore: Optional[int] = None
 
-        # Fissure filters (restored from persisted settings; fast_only & planet multi-select removed)
+        # Fissure filters (multi-select sets for mode / tier / missions; empty set = All)
         ff = initial_fissure_filters if isinstance(initial_fissure_filters, dict) else {}
-        mode_val = str(ff.get("mode") or "all")
-        self._fissure_mode: str = mode_val if mode_val in ("all", "normal", "sp", "storm", "tau") else "all"
-        tier_val = str(ff.get("tier") or "all")
-        self._fissure_tier: str = (
-            tier_val if tier_val in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia") else "all"
-        )
+        self._fissure_modes: Set[str] = self._parse_fissure_modes(ff)
+        self._fissure_tiers: Set[str] = self._parse_fissure_tiers(ff)
         self._fissure_planets: Set[str] = set()
         self._fissure_missions: Set[str] = {str(x).strip() for x in (ff.get("missions") or []) if str(x).strip()}
         self._fissure_search: str = ""
@@ -1155,14 +1154,18 @@ class WorldstateTabWidget(QWidget):
         if section_key in self._empty_section_keys:
             if section_key in self._user_expanded_empty_sections:
                 self._user_expanded_empty_sections.discard(section_key)
+                self._just_expanded_ws_section = False
             else:
                 self._user_expanded_empty_sections.add(section_key)
+                self._just_expanded_ws_section = True
             self._render_current_view()
             return
         if section_key in self._expanded_sections:
             self._expanded_sections.discard(section_key)
+            self._just_expanded_ws_section = False
         else:
             self._expanded_sections.add(section_key)
+            self._just_expanded_ws_section = True
         self._emit_state_changed()
         self._render_current_view()
 
@@ -1221,10 +1224,65 @@ class WorldstateTabWidget(QWidget):
             if self._bg_alert_timer.isActive():
                 self._bg_alert_timer.stop()
 
+    _VALID_FISSURE_MODES: Tuple[str, ...] = ("normal", "sp", "storm", "tau")
+    _VALID_FISSURE_TIERS: Tuple[str, ...] = ("Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia")
+
+    @classmethod
+    def _parse_fissure_modes(cls, ff: Dict[str, Any]) -> Set[str]:
+        raw_list = ff.get("modes")
+        if isinstance(raw_list, (list, tuple, set)):
+            return {str(x).strip() for x in raw_list if str(x).strip() in cls._VALID_FISSURE_MODES}
+        single = str(ff.get("mode") or "all").strip()
+        return {single} if single in cls._VALID_FISSURE_MODES else set()
+
+    @classmethod
+    def _parse_fissure_tiers(cls, ff: Dict[str, Any]) -> Set[str]:
+        raw_list = ff.get("tiers")
+        if isinstance(raw_list, (list, tuple, set)):
+            return {str(x).strip() for x in raw_list if str(x).strip() in cls._VALID_FISSURE_TIERS}
+        single = str(ff.get("tier") or "all").strip()
+        return {single} if single in cls._VALID_FISSURE_TIERS else set()
+
+    @property
+    def _fissure_mode(self) -> str:
+        if not self._fissure_modes:
+            return "all"
+        if len(self._fissure_modes) == 1:
+            return next(iter(self._fissure_modes))
+        return ",".join(m for m in self._VALID_FISSURE_MODES if m in self._fissure_modes)
+
+    @_fissure_mode.setter
+    def _fissure_mode(self, value: str) -> None:
+        raw = str(value or "all").strip()
+        if raw == "all" or not raw:
+            self._fissure_modes = set()
+        else:
+            parts = [p.strip() for p in raw.split(",") if p.strip() in self._VALID_FISSURE_MODES]
+            self._fissure_modes = set(parts)
+
+    @property
+    def _fissure_tier(self) -> str:
+        if not self._fissure_tiers:
+            return "all"
+        if len(self._fissure_tiers) == 1:
+            return next(iter(self._fissure_tiers))
+        return ",".join(t for t in self._VALID_FISSURE_TIERS if t in self._fissure_tiers)
+
+    @_fissure_tier.setter
+    def _fissure_tier(self, value: str) -> None:
+        raw = str(value or "all").strip()
+        if raw == "all" or not raw:
+            self._fissure_tiers = set()
+        else:
+            parts = [p.strip() for p in raw.split(",") if p.strip() in self._VALID_FISSURE_TIERS]
+            self._fissure_tiers = set(parts)
+
     def export_fissure_filters(self) -> Dict[str, Any]:
         return {
             "mode": self._fissure_mode,
+            "modes": [m for m in self._VALID_FISSURE_MODES if m in self._fissure_modes],
             "tier": self._fissure_tier,
+            "tiers": [t for t in self._VALID_FISSURE_TIERS if t in self._fissure_tiers],
             "fast_only": False,
             "planets": sorted(self._fissure_planets),
             "missions": sorted(self._fissure_missions),
@@ -1248,12 +1306,8 @@ class WorldstateTabWidget(QWidget):
         if hasattr(self, "_inp_mirror"):
             self._inp_mirror.setText(self._mirror_url)
         if isinstance(fissure_filters, dict):
-            mode_val = str(fissure_filters.get("mode") or "all")
-            self._fissure_mode = mode_val if mode_val in ("all", "normal", "sp", "storm", "tau") else "all"
-            tier_val = str(fissure_filters.get("tier") or "all")
-            self._fissure_tier = (
-                tier_val if tier_val in ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia") else "all"
-            )
+            self._fissure_modes = self._parse_fissure_modes(fissure_filters)
+            self._fissure_tiers = self._parse_fissure_tiers(fissure_filters)
             self._fissure_planets = set()
             self._fissure_missions = {
                 str(x).strip() for x in (fissure_filters.get("missions") or []) if str(x).strip()
@@ -1853,20 +1907,37 @@ class WorldstateTabWidget(QWidget):
 
         qc_bg = QColor(bg)
         is_light = (0.299 * qc_bg.red() + 0.587 * qc_bg.green() + 0.114 * qc_bg.blue()) / 255.0 >= 0.55
+        is_brutal = is_paper_brutal_theme(c)
         elev = "#000000" if is_light else "#FFFFFF"
-        surface = self._blend_hex(bg, elev, 0.045 if is_light else 0.075)
-        surface_alt = self._blend_hex(bg, elev, 0.075 if is_light else 0.115)
-        surface_pressed = self._blend_hex(bg, elev, 0.025 if is_light else 0.03)
-        surface_inner = self._blend_hex(bg, elev, 0.035 if is_light else 0.048)
-        border_soft = self._rgba_str(accent, 0.65)
-        border_dim = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
+        surface = "#FFFFFF" if is_brutal else self._blend_hex(bg, elev, 0.045 if is_light else 0.075)
+        surface_alt = "#FBF8F3" if is_brutal else self._blend_hex(bg, elev, 0.075 if is_light else 0.115)
+        surface_pressed = "#EDE6DA" if is_brutal else self._blend_hex(bg, elev, 0.025 if is_light else 0.03)
+        surface_inner = "#F7F3EC" if is_brutal else self._blend_hex(bg, elev, 0.035 if is_light else 0.048)
+        border_soft = accent if is_brutal else self._rgba_str(accent, 0.65)
+        border_dim = "#181818" if is_brutal else ("rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)")
         # 3-tier text hierarchy derived from theme text color
-        text_tier2 = self._blend_hex(text, bg, 0.14)
-        muted = self._rgba_str(text, 0.58)
+        text_tier2 = "#181818" if is_brutal else self._blend_hex(text, bg, 0.14)
+        muted = "rgba(24, 24, 24, 0.58)" if is_brutal else self._rgba_str(text, 0.58)
         disabled_fg = self._rgba_str(text, 0.38)
         disabled_bg = self._blend_hex(bg, elev, 0.02)
-        checked_fg = self._contrast_fg(accent)
-        highlight_bg = self._blend_hex(bg, accent, 0.12)
+        checked_fg = "#FFFFFF" if is_brutal else self._contrast_fg(accent)
+        highlight_bg = "#FFF5F5" if is_brutal else self._blend_hex(bg, accent, 0.12)
+        brutal_card_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {border_dim}; border-radius: 8px;"
+        )
+        brutal_btn_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {border_dim}; border-radius: 6px;"
+        )
+        brutal_pill_rad = "2px" if is_brutal else "10px"
+        brutal_pill_chk_bg = accent if is_brutal else self._rgba_str(accent, 0.18)
+        brutal_pill_chk_fg = "#FFFFFF" if is_brutal else accent
+        brutal_pill_chk_bd = "#181818" if is_brutal else border_soft
         f10 = self._fpx(10)
         f11 = self._fpx(11)
         f12 = self._fpx(12)
@@ -1879,10 +1950,13 @@ class WorldstateTabWidget(QWidget):
                 color: {text_tier2};
                 font-size: {f12}px;
             }}
+            QWidget#WsScrollBody QLabel {{
+                background-color: transparent;
+                border: none;
+            }}
             QFrame#WsToolbar {{
                 background-color: {surface_alt};
-                border: 1px solid {border_dim};
-                border-radius: 8px;
+                {brutal_card_css}
             }}
             QLabel#WsStatusLabel {{
                 color: {muted};
@@ -1892,9 +1966,8 @@ class WorldstateTabWidget(QWidget):
             }}
             QPushButton#WsSubTabBtn {{
                 background-color: {surface};
-                color: {muted};
-                border: 1px solid {border_dim};
-                border-radius: 6px;
+                color: {text if is_brutal else muted};
+                {brutal_btn_css}
                 padding: 4px 8px;
                 font-size: {f11}px;
                 font-weight: 600;
@@ -1902,8 +1975,8 @@ class WorldstateTabWidget(QWidget):
             }}
             QPushButton#WsSubTabBtn:hover {{
                 background-color: {surface_alt};
-                color: {text};
-                border-color: {border_soft};
+                color: {accent if is_brutal else text};
+                border-color: {"#181818" if is_brutal else border_soft};
             }}
             QPushButton#WsSubTabBtn:pressed {{
                 background-color: {surface_pressed};
@@ -1912,7 +1985,7 @@ class WorldstateTabWidget(QWidget):
             QPushButton#WsSubTabBtn:checked {{
                 background-color: {accent};
                 color: {checked_fg};
-                border: 1px solid {accent};
+                border: {"2px solid #181818" if is_brutal else f"1px solid {accent}"};
                 font-weight: bold;
             }}
             QPushButton#WsSubTabBtn:disabled {{
@@ -1928,7 +2001,7 @@ class WorldstateTabWidget(QWidget):
                 background-color: {surface};
                 color: {text_tier2};
                 border: 1px solid {border_dim};
-                border-radius: 10px;
+                border-radius: {brutal_pill_rad};
                 padding: 3px 9px;
                 font-size: {f11}px;
                 font-weight: 600;
@@ -1943,9 +2016,9 @@ class WorldstateTabWidget(QWidget):
                 background-color: {surface_pressed};
             }}
             QPushButton#WsFilterPill:checked {{
-                background-color: {self._rgba_str(accent, 0.18)};
-                color: {accent};
-                border: 1px solid {border_soft};
+                background-color: {brutal_pill_chk_bg};
+                color: {brutal_pill_chk_fg};
+                border: 1px solid {brutal_pill_chk_bd};
                 font-weight: bold;
             }}
             QPushButton#WsFilterPill:disabled {{
@@ -2026,8 +2099,7 @@ class WorldstateTabWidget(QWidget):
             QPushButton#WsJumpRow {{
                 background-color: {surface};
                 color: {text};
-                border: 1px solid {border_dim};
-                border-radius: 6px;
+                {brutal_btn_css}
                 padding: 6px 10px;
                 font-size: {f12}px;
                 font-weight: 600;
@@ -2088,13 +2160,11 @@ class WorldstateTabWidget(QWidget):
             }}
             QFrame#WsCard {{
                 background-color: {surface};
-                border: 1px solid {border_dim};
-                border-radius: 8px;
+                {brutal_card_css}
             }}
             QFrame#WsCardHighlight {{
                 background-color: {highlight_bg};
-                border: 1px solid {accent};
-                border-radius: 8px;
+                border: {"2px solid #D62828; border-right: 4px solid #181818; border-bottom: 4px solid #181818; border-radius: 2px;" if is_brutal else f"1px solid {accent}; border-radius: 8px;"}
             }}
             QFrame#WsBountyBox {{
                 background-color: {surface_inner};
@@ -2393,10 +2463,16 @@ class WorldstateTabWidget(QWidget):
         self.preferences_changed.emit(self._mirror_url, self.export_fissure_filters())
 
     def _on_toggle_mirror_bar(self, checked: bool) -> None:
+        from src.ui_animations import animate_widget_reveal, stop_widget_reveal
+
         self._mirror_panel_open = bool(checked)
         if self._mirror_panel_open:
             self._refresh_source_health_label()
+        else:
+            stop_widget_reveal(self._mirror_bar)
         self._mirror_bar.setVisible(self._mirror_panel_open)
+        if self._mirror_panel_open:
+            animate_widget_reveal(self._mirror_bar)
 
     def _on_save_mirror_clicked(self) -> None:
         raw = self._inp_mirror.text().strip()
@@ -2773,14 +2849,28 @@ class WorldstateTabWidget(QWidget):
         self._cycle_progress_entries.append((bar, cyc))
         return bar
 
-    def _make_badge(self, text: str, bg_hex: str, fg_hex: str = "#FFFFFF") -> QLabel:
+    def _make_badge(
+        self,
+        text: str,
+        bg_hex: str,
+        fg_hex: str = "#FFFFFF",
+        *,
+        border_hex: str = "",
+    ) -> QLabel:
         b = QLabel(text)
         f11 = self._fpx(11)
         b.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        b.setStyleSheet(
-            f"QLabel {{ background-color: {bg_hex}; color: {fg_hex}; border: none; "
-            f"border-radius: 4px; padding: 1px 6px; font-size: {f11}px; font-weight: bold; }}"
-        )
+        if is_paper_brutal_theme(self._theme_colors):
+            b.setStyleSheet(
+                f"QLabel {{ background-color: {bg_hex}; color: {fg_hex}; border: 1px solid #181818; "
+                f"border-radius: 2px; padding: 1px 6px; font-size: {f11}px; font-weight: bold; }}"
+            )
+        else:
+            bd_css = f"1px solid {border_hex}" if border_hex else "none"
+            b.setStyleSheet(
+                f"QLabel {{ background-color: {bg_hex}; color: {fg_hex}; border: {bd_css}; "
+                f"border-radius: 4px; padding: 1px 6px; font-size: {f11}px; font-weight: bold; }}"
+            )
         return b
 
     def _make_icon_lbl(self, icon_key: str, tip: str, *, size_px: Optional[int] = None) -> Optional[QLabel]:
@@ -3383,6 +3473,11 @@ class WorldstateTabWidget(QWidget):
             if hasattr(self, "_scroll_body"):
                 self._scroll_body.setUpdatesEnabled(True)
                 self._scroll_body.updateGeometry()
+                if getattr(self, "_just_expanded_ws_section", False):
+                    self._just_expanded_ws_section = False
+                    from src.ui_animations import animate_widget_reveal
+
+                    animate_widget_reveal(self._scroll_body, slide_px=8)
 
         if preserve_scroll and saved_scroll > 0:
             sb = self._scroll_area.verticalScrollBar()
@@ -3797,17 +3892,19 @@ class WorldstateTabWidget(QWidget):
             "storm": _t(lang, "虚空风暴", "Void Storm"),
             "tau": _t(lang, "Tau", "Tau"),
         }
-        if self._fissure_mode in mode_labels:
-            tags.append(mode_labels[self._fissure_mode])
-        if self._fissure_tier != "all":
-            tags.append(localize_tier(self._fissure_tier, lang))
+        for mkey in self._VALID_FISSURE_MODES:
+            if mkey in self._fissure_modes and mkey in mode_labels:
+                tags.append(mode_labels[mkey])
+        for tkey in self._VALID_FISSURE_TIERS:
+            if tkey in self._fissure_tiers:
+                tags.append(localize_tier(tkey, lang))
         for ms in sorted(self._fissure_missions):
             tags.append(localize_mission_type(ms, lang))
         if self._fissure_search.strip():
             tags.append(f'"{self._fissure_search.strip()}"')
         return tags
 
-    # 2. Void Fissures (No fast-run option; collapsible filter panel + mission type multi-select + faction icons)
+    # 2. Void Fissures (Multi-select mode / tier / mission chips + collapsible filter panel + faction icons)
     def _render_fissures(self, snap: WorldstateSnapshot) -> None:
         lang = self._lang
         now_utc = self._aligned_now_utc()
@@ -3817,21 +3914,31 @@ class WorldstateTabWidget(QWidget):
         active_tags = self._active_fissure_filter_tags()
         fissure_box_collapsed = self.is_section_collapsed("fissure_filter_box")
         sel_tag = ""
-        if not fissure_box_collapsed and self._fissure_missions:
+        total_active_chips = len(self._fissure_modes) + len(self._fissure_tiers) + len(self._fissure_missions)
+        if not fissure_box_collapsed and total_active_chips > 0:
             sel_tag = _t(
                 lang,
-                f"（已选任务类型 {len(self._fissure_missions)}）",
-                f" ({len(self._fissure_missions)} mission types)",
+                f"（已选 {total_active_chips} 项）",
+                f" ({total_active_chips} selected)",
             )
 
         def _build_fissure_filters() -> None:
             filt_card, filt_lay = self._make_card()
 
-            # Row 1: Mode pills + compact Reset icon button (fits cleanly at 600px narrow width)
+            # Row 1: Multi-select Mode pills + Reset button (empty set = All)
             mode_row = QHBoxLayout()
             mode_row.setSpacing(5)
+            btn_all_mode = QPushButton(_t(lang, "全部", "All"))
+            btn_all_mode.setObjectName("WsFilterPill")
+            btn_all_mode.setProperty("fissure_filter_group", "mode")
+            btn_all_mode.setCheckable(True)
+            btn_all_mode.setChecked(not self._fissure_modes)
+            btn_all_mode.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_all_mode.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_all_mode.clicked.connect(lambda _c=False: self._set_fissure_mode("all"))
+            mode_row.addWidget(btn_all_mode)
+
             modes = (
-                ("all", _t(lang, "全部", "All")),
                 ("normal", _t(lang, "普通星图", "Normal")),
                 ("sp", _t(lang, "钢铁之路", "Steel Path")),
                 ("storm", _t(lang, "虚空风暴", "Void Storm")),
@@ -3840,11 +3947,12 @@ class WorldstateTabWidget(QWidget):
             for mkey, mlabel in modes:
                 b = QPushButton(mlabel)
                 b.setObjectName("WsFilterPill")
+                b.setProperty("fissure_filter_group", "mode")
                 b.setCheckable(True)
-                b.setChecked(self._fissure_mode == mkey)
+                b.setChecked(mkey in self._fissure_modes)
                 b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 b.setCursor(Qt.CursorShape.PointingHandCursor)
-                b.clicked.connect(lambda _c=False, k=mkey: self._set_fissure_mode(k))
+                b.clicked.connect(lambda _c=False, k=mkey: self._toggle_fissure_mode(k))
                 mode_row.addWidget(b)
 
             mode_row.addStretch(1)
@@ -3857,9 +3965,33 @@ class WorldstateTabWidget(QWidget):
             mode_row.addWidget(btn_reset)
             filt_lay.addLayout(mode_row)
 
-            # Row 2: Live keyword search + Tier selector side-by-side (zero overflow at 600px)
-            search_tier_row = QHBoxLayout()
-            search_tier_row.setSpacing(6)
+            # Row 2: Multi-select Tier pills (empty set = All Tiers)
+            tier_row = QHBoxLayout()
+            tier_row.setSpacing(5)
+            btn_all_tier = QPushButton(_t(lang, "全部纪元", "All Tiers"))
+            btn_all_tier.setObjectName("WsFilterPill")
+            btn_all_tier.setProperty("fissure_filter_group", "tier")
+            btn_all_tier.setCheckable(True)
+            btn_all_tier.setChecked(not self._fissure_tiers)
+            btn_all_tier.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_all_tier.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_all_tier.clicked.connect(lambda _c=False: self._set_fissure_tier("all"))
+            tier_row.addWidget(btn_all_tier)
+
+            for tkey in self._VALID_FISSURE_TIERS:
+                tb = QPushButton(localize_tier(tkey, lang))
+                tb.setObjectName("WsFilterPill")
+                tb.setProperty("fissure_filter_group", "tier")
+                tb.setCheckable(True)
+                tb.setChecked(tkey in self._fissure_tiers)
+                tb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                tb.setCursor(Qt.CursorShape.PointingHandCursor)
+                tb.clicked.connect(lambda _c=False, k=tkey: self._toggle_fissure_tier(k))
+                tier_row.addWidget(tb)
+            tier_row.addStretch(1)
+            filt_lay.addLayout(tier_row)
+
+            # Row 3: Live keyword search
             inp_search = QLineEdit(self._fissure_search)
             inp_search.setClearButtonEnabled(True)
             inp_search.setMinimumWidth(80)
@@ -3869,29 +4001,7 @@ class WorldstateTabWidget(QWidget):
             )
             inp_search.textEdited.connect(self._on_fissure_search_edited)
             self._inp_fissure_search = inp_search
-            search_tier_row.addWidget(inp_search, stretch=1)
-
-            cmb_tier = QComboBox()
-            cmb_tier.setMinimumWidth(92)
-            tier_opts = (
-                ("all", _t(lang, "全部纪元", "All Tiers")),
-                ("Lith", localize_tier("Lith", lang)),
-                ("Meso", localize_tier("Meso", lang)),
-                ("Neo", localize_tier("Neo", lang)),
-                ("Axi", localize_tier("Axi", lang)),
-                ("Requiem", localize_tier("Requiem", lang)),
-                ("Omnia", localize_tier("Omnia", lang)),
-            )
-            for tkey, tlabel in tier_opts:
-                cmb_tier.addItem(tlabel, tkey)
-            tidx = cmb_tier.findData(self._fissure_tier)
-            if tidx >= 0:
-                cmb_tier.setCurrentIndex(tidx)
-            cmb_tier.currentIndexChanged.connect(
-                lambda _i=0, c=cmb_tier: self._set_fissure_tier(str(c.currentData() or "all"))
-            )
-            search_tier_row.addWidget(cmb_tier)
-            filt_lay.addLayout(search_tier_row)
+            filt_lay.addWidget(inp_search)
 
             avail_missions: List[str] = list(self._COMMON_FISSURE_MISSIONS)
             seen_canon = {self._canonical_fissure_mission(m) for m in avail_missions}
@@ -3904,7 +4014,7 @@ class WorldstateTabWidget(QWidget):
                     seen_canon.add(canon)
                     avail_missions.append(canon)
 
-            # Collapsible Mission Types Multi-Select
+            # Row 4: Collapsible Mission Types Multi-Select Chips
             if "fissure_missions" not in self._current_view_section_keys:
                 self._current_view_section_keys.append("fissure_missions")
             m_collapsed = self.is_section_collapsed("fissure_missions")
@@ -3912,8 +4022,8 @@ class WorldstateTabWidget(QWidget):
             m_btn = QPushButton(
                 _t(
                     lang,
-                    f"{'▸' if m_collapsed else '▾'} 🎯 任务类型（不勾选=全部）",
-                    f"{'▸' if m_collapsed else '▾'} 🎯 Mission Types (none = All)",
+                    f"{'▸' if m_collapsed else '▾'} 🎯 任务类型（可多选，不勾选=全部）",
+                    f"{'▸' if m_collapsed else '▾'} 🎯 Mission Types (multi-select, none = All)",
                 )
             )
             m_btn.setObjectName("WsMiniLink")
@@ -3935,15 +4045,18 @@ class WorldstateTabWidget(QWidget):
                 selected_canon = {self._canonical_fissure_mission(m) for m in self._fissure_missions}
                 m_cols = 3 if (0 < self.width() < 640) else 4
                 m_grid = QGridLayout()
-                m_grid.setHorizontalSpacing(6)
-                m_grid.setVerticalSpacing(4)
+                m_grid.setHorizontalSpacing(5)
+                m_grid.setVerticalSpacing(5)
                 for idx, ms in enumerate(avail_missions):
-                    cb = QCheckBox(localize_mission_type(ms, lang))
-                    cb.setObjectName("WsFilterChk")
-                    cb.setChecked(self._canonical_fissure_mission(ms) in selected_canon)
-                    cb.setCursor(Qt.CursorShape.PointingHandCursor)
-                    cb.toggled.connect(lambda checked, m=ms: self._toggle_fissure_mission(m, checked))
-                    m_grid.addWidget(cb, idx // m_cols, idx % m_cols)
+                    mb = QPushButton(localize_mission_type(ms, lang))
+                    mb.setObjectName("WsFilterPill")
+                    mb.setProperty("fissure_filter_group", "mission")
+                    mb.setCheckable(True)
+                    mb.setChecked(self._canonical_fissure_mission(ms) in selected_canon)
+                    mb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    mb.setCursor(Qt.CursorShape.PointingHandCursor)
+                    mb.clicked.connect(lambda checked=False, m=ms: self._toggle_fissure_mission(m, checked))
+                    m_grid.addWidget(mb, idx // m_cols, idx % m_cols)
                 filt_lay.addLayout(m_grid)
 
             self._body_lay.addWidget(filt_card)
@@ -4080,15 +4193,40 @@ class WorldstateTabWidget(QWidget):
             self._fissure_list_lay.addWidget(c)
             return
 
-        # Restrained, low-saturation slate tier capsules (bg, fg) so adjacent SP / Storm / Tau / Faction icons never clash
-        tier_palette: Dict[str, Tuple[str, str]] = {
-            "Lith": ("#2A2620", "#EAD8B1"),
-            "Meso": ("#1F2A2E", "#BAE6FD"),
-            "Neo": ("#232536", "#C7D2FE"),
-            "Axi": ("#2E271B", "#FDE68A"),
-            "Requiem": ("#301E24", "#FECDD3"),
-            "Omnia": ("#292136", "#E9D5FF"),
-        }
+        # Theme-adaptive tier & mode capsules: soft light fills on light/paper themes, restrained dark fills on dark themes
+        is_brutal = is_paper_brutal_theme(self._theme_colors)
+        _bg_col = QColor((self._theme_colors or {}).get("bg", "#120C20"))
+        is_light = is_brutal or (
+            (0.299 * _bg_col.red() + 0.587 * _bg_col.green() + 0.114 * _bg_col.blue()) / 255.0 >= 0.55
+        )
+        if is_light:
+            tier_palette: Dict[str, Tuple[str, str, str]] = {
+                "Lith": ("#FEF3C7", "#92400E", "rgba(180, 83, 9, 0.35)"),
+                "Meso": ("#E0F2FE", "#0369A1", "rgba(3, 105, 161, 0.35)"),
+                "Neo": ("#E0E7FF", "#3730A3", "rgba(55, 48, 163, 0.35)"),
+                "Axi": ("#FEF9C3", "#854D0E", "rgba(161, 98, 7, 0.38)"),
+                "Requiem": ("#FFE4E6", "#9F1239", "rgba(159, 18, 57, 0.35)"),
+                "Omnia": ("#F3E8FF", "#6B21A8", "rgba(107, 33, 168, 0.35)"),
+            }
+            tier_default = ("#F1F5F9", "#334155", "rgba(51, 65, 85, 0.28)")
+            sp_style = ("rgba(214, 40, 40, 0.12)", "#D62828" if is_brutal else "#B91C1C", "rgba(214, 40, 40, 0.45)")
+            storm_style = ("rgba(2, 132, 199, 0.12)", "#0369A1", "rgba(2, 132, 199, 0.40)")
+            tau_style = ("rgba(13, 148, 136, 0.12)", "#0F766E", "rgba(13, 148, 136, 0.40)")
+            disliked_style = ("#E2E8F0", "#64748B", "rgba(100, 116, 139, 0.30)")
+        else:
+            tier_palette = {
+                "Lith": ("#2A2620", "#EAD8B1", ""),
+                "Meso": ("#1F2A2E", "#BAE6FD", ""),
+                "Neo": ("#232536", "#C7D2FE", ""),
+                "Axi": ("#2E271B", "#FDE68A", ""),
+                "Requiem": ("#301E24", "#FECDD3", ""),
+                "Omnia": ("#292136", "#E9D5FF", ""),
+            }
+            tier_default = ("#272E38", "#E2E8F0", "")
+            sp_style = ("rgba(244, 63, 94, 0.18)", "#FDA4AF", "rgba(244, 63, 94, 0.38)")
+            storm_style = ("#173A54", "#7DD3FC", "")
+            tau_style = ("#14403B", "#5EEAD4", "")
+            disliked_style = ("#475569", "#CBD5E1", "")
         f14 = self._fpx(14)
         for f, is_fav, is_disliked in display_rows:
             node_key = (f.node or "").strip()
@@ -4139,44 +4277,60 @@ class WorldstateTabWidget(QWidget):
                         tier_ic_key,
                         size=20,
                         tooltip=localize_tier(f.tier, lang),
+                        color_hex="#181818" if is_brutal else None,
                     )
                 )
-            t_bg, t_fg = tier_palette.get(f.tier, ("#272E38", "#E2E8F0"))
+            t_bg, t_fg, t_bd = tier_palette.get(f.tier, tier_default)
+            d_bg, d_fg, d_bd = disliked_style
             top.addWidget(
                 self._make_badge(
                     localize_tier(f.tier, lang),
-                    "#475569" if is_disliked else t_bg,
-                    "#CBD5E1" if is_disliked else t_fg,
+                    d_bg if is_disliked else t_bg,
+                    d_fg if is_disliked else t_fg,
+                    border_hex=d_bd if is_disliked else t_bd,
                 )
             )
             if f.is_hard:
+                sp_bg, sp_fg, sp_bd = sp_style
                 top.addWidget(
                     self._make_badge(
                         _t(lang, "钢铁", "SP"),
-                        "#475569" if is_disliked else "#5C1D24",
-                        "#CBD5E1" if is_disliked else "#FCA5A5",
+                        d_bg if is_disliked else sp_bg,
+                        d_fg if is_disliked else sp_fg,
+                        border_hex=d_bd if is_disliked else sp_bd,
                     )
                 )
             if f.is_storm:
+                st_bg, st_fg, st_bd = storm_style
                 top.addWidget(
                     self._make_badge(
                         _t(lang, "风暴", "Storm"),
-                        "#475569" if is_disliked else "#173A54",
-                        "#CBD5E1" if is_disliked else "#7DD3FC",
+                        d_bg if is_disliked else st_bg,
+                        d_fg if is_disliked else st_fg,
+                        border_hex=d_bd if is_disliked else st_bd,
                     )
                 )
             if f.is_tau:
+                ta_bg, ta_fg, ta_bd = tau_style
                 top.addWidget(
                     self._make_badge(
                         "Tau",
-                        "#475569" if is_disliked else "#14403B",
-                        "#CBD5E1" if is_disliked else "#5EEAD4",
+                        d_bg if is_disliked else ta_bg,
+                        d_fg if is_disliked else ta_fg,
+                        border_hex=d_bd if is_disliked else ta_bd,
                     )
                 )
 
             # Faction emblem icon (Grineer / Corpus / Infested / Orokin / Murmur / Sentient / Crossfire crossed swords)
             if f.enemy:
-                top.addWidget(FactionIconWidget(f.enemy, lang=lang, size_px=20))
+                top.addWidget(
+                    FactionIconWidget(
+                        f.enemy,
+                        lang=lang,
+                        size_px=20,
+                        tint_override="#181818" if is_brutal else None,
+                    )
+                )
 
             m_title = QLabel(format_mission_node_title(f.mission_type, f.node, lang))
             m_title.setObjectName("WsCardMeta" if is_disliked else "WsCardTitle")
@@ -4185,6 +4339,21 @@ class WorldstateTabWidget(QWidget):
             top.addWidget(self._make_countdown_label(f.expiry_utc, zh_prefix="", en_prefix=""))
             lay.addLayout(top)
             self._fissure_list_lay.addWidget(card)
+
+    @staticmethod
+    def _fissure_matches_any_mode(f: FissureInfo, modes: Set[str]) -> bool:
+        if not modes:
+            return True
+        for m in modes:
+            if m == "normal" and not f.is_hard and not f.is_storm:
+                return True
+            if m == "sp" and f.is_hard:
+                return True
+            if m == "storm" and f.is_storm:
+                return True
+            if m == "tau" and f.is_tau:
+                return True
+        return False
 
     def _filter_fissures(self, fissures: List[FissureInfo]) -> List[FissureInfo]:
         q = self._fissure_search.strip().lower()
@@ -4195,20 +4364,17 @@ class WorldstateTabWidget(QWidget):
         )
         out: List[FissureInfo] = []
         for f in fissures:
-            if self._fissure_mode == "normal" and (f.is_hard or f.is_storm):
+            # 组内 OR：模式集合非空时满足任一选中模式即可
+            if not self._fissure_matches_any_mode(f, self._fissure_modes):
                 continue
-            if self._fissure_mode == "sp" and not f.is_hard:
-                continue
-            if self._fissure_mode == "storm" and not f.is_storm:
-                continue
-            if self._fissure_mode == "tau" and not f.is_tau:
-                continue
-            # Favorite maps in the active mode are always pinned and never filtered out by tier/mission/search
+            # Favorite maps in the active mode(s) are always pinned and never filtered out by tier/mission/search
             if (f.node or "").strip() in self._fissure_favorite_nodes:
                 out.append(f)
                 continue
-            if self._fissure_tier != "all" and f.tier != self._fissure_tier:
+            # 组内 OR + 组间 AND：纪元集合非空时满足任一选中纪元
+            if self._fissure_tiers and f.tier not in self._fissure_tiers:
                 continue
+            # 组内 OR + 组间 AND：任务类型集合非空时满足任一选中任务类型
             if selected_missions and self._canonical_fissure_mission(f.mission_type) not in selected_missions:
                 continue
             if q:
@@ -4232,12 +4398,32 @@ class WorldstateTabWidget(QWidget):
     def _set_fissure_mode(self, mode: str) -> None:
         self._fissure_mode = mode
         self._emit_preferences()
-        self._render_current_view()
+        self._render_current_view(preserve_scroll=True)
+
+    def _toggle_fissure_mode(self, mode: str) -> None:
+        if mode not in self._VALID_FISSURE_MODES:
+            return
+        if mode in self._fissure_modes:
+            self._fissure_modes.discard(mode)
+        else:
+            self._fissure_modes.add(mode)
+        self._emit_preferences()
+        self._render_current_view(preserve_scroll=True)
 
     def _set_fissure_tier(self, tier: str) -> None:
         self._fissure_tier = tier
         self._emit_preferences()
-        self._render_current_view()
+        self._render_current_view(preserve_scroll=True)
+
+    def _toggle_fissure_tier(self, tier: str) -> None:
+        if tier not in self._VALID_FISSURE_TIERS:
+            return
+        if tier in self._fissure_tiers:
+            self._fissure_tiers.discard(tier)
+        else:
+            self._fissure_tiers.add(tier)
+        self._emit_preferences()
+        self._render_current_view(preserve_scroll=True)
 
     def _toggle_fissure_planet(self, planet: str, checked: bool) -> None:
         if checked:
@@ -4245,7 +4431,7 @@ class WorldstateTabWidget(QWidget):
         else:
             self._fissure_planets.discard(planet)
         self._emit_preferences()
-        self._render_current_view()
+        self._render_current_view(preserve_scroll=True)
 
     def _toggle_fissure_mission(self, mission: str, checked: bool) -> None:
         if checked:
@@ -4253,17 +4439,17 @@ class WorldstateTabWidget(QWidget):
         else:
             self._fissure_missions.discard(mission)
         self._emit_preferences()
-        self._render_current_view()
+        self._render_current_view(preserve_scroll=True)
 
     def _clear_fissure_planets(self) -> None:
         self._fissure_planets.clear()
         self._emit_preferences()
-        self._render_current_view()
+        self._render_current_view(preserve_scroll=True)
 
     def _clear_fissure_missions(self) -> None:
         self._fissure_missions.clear()
         self._emit_preferences()
-        self._render_current_view()
+        self._render_current_view(preserve_scroll=True)
 
     def get_active_search_input(self) -> Optional[QLineEdit]:
         """Return the visible search QLineEdit for the active Worldstate sub-view (Fissures or Baro)."""
@@ -4289,13 +4475,13 @@ class WorldstateTabWidget(QWidget):
         return True
 
     def _reset_fissure_filters(self) -> None:
-        self._fissure_mode = "all"
-        self._fissure_tier = "all"
+        self._fissure_modes.clear()
+        self._fissure_tiers.clear()
         self._fissure_planets.clear()
         self._fissure_missions.clear()
         self._fissure_search = ""
         self._emit_preferences()
-        self._render_current_view()
+        self._render_current_view(preserve_scroll=True)
 
     def _on_fissure_search_edited(self, text: str) -> None:
         self._fissure_search = text
@@ -5218,7 +5404,14 @@ class WorldstateTabWidget(QWidget):
                     elif high:
                         hdr.addWidget(self._make_badge(_t(lang, "★ 稀有", "★ Rare"), "#D97706"))
                     if al.faction:
-                        hdr.addWidget(FactionIconWidget(al.faction, lang=lang, size_px=18))
+                        hdr.addWidget(
+                            FactionIconWidget(
+                                al.faction,
+                                lang=lang,
+                                size_px=18,
+                                tint_override="#181818" if is_paper_brutal_theme(self._theme_colors) else None,
+                            )
+                        )
                     desc_loc = localize_event_desc(al.description, lang)
                     ttl_txt = f"[{localize_mission_type(al.mission_type, lang)}] {localize_planet_node(al.node, lang)} — {desc_loc}"
                     ttl = QLabel(f"<s>{_html.escape(ttl_txt)}</s>" if is_done else ttl_txt)
@@ -5314,18 +5507,19 @@ class WorldstateTabWidget(QWidget):
 
                     att_faction = iv.attacker_faction or ("Infested" if iv.vs_infested else "")
                     def_faction = iv.defender_faction or ""
+                    _inv_tint = "#181818" if is_paper_brutal_theme(self._theme_colors) else None
                     if att_faction:
-                        att_ic = FactionIconWidget(att_faction, lang=lang, size_px=18)
+                        att_ic = FactionIconWidget(att_faction, lang=lang, size_px=18, tint_override=_inv_tint)
                         att_ic.setObjectName("InvasionAttackerIcon")
                         att_ic.setToolTip(localize_faction(att_faction, lang))
                         hdr.addWidget(att_ic)
                     if att_faction or def_faction:
-                        clash_ic = FactionIconWidget("crossfire", lang=lang, size_px=16)
+                        clash_ic = FactionIconWidget("crossfire", lang=lang, size_px=16, tint_override=_inv_tint)
                         clash_ic.setObjectName("InvasionClashIcon")
                         clash_ic.setToolTip(_t(lang, "交战", "vs"))
                         hdr.addWidget(clash_ic)
                     if def_faction:
-                        def_ic = FactionIconWidget(def_faction, lang=lang, size_px=18)
+                        def_ic = FactionIconWidget(def_faction, lang=lang, size_px=18, tint_override=_inv_tint)
                         def_ic.setObjectName("InvasionDefenderIcon")
                         def_ic.setToolTip(localize_faction(def_faction, lang))
                         hdr.addWidget(def_ic)
