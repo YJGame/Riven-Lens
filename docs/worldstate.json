@@ -1,46 +1,820 @@
 {
   "schema_version": 1,
-  "status": "placeholder",
-  "updated_at": "",
-  "source": "pending_sync",
-  "fissures": [],
+  "status": "ok",
+  "updated_at": "2026-12-26T07:45:14Z",
+  "source": "https://oracle.browse.wf/worldState.min.json",
+  "fissures": [
+    {
+      "tier": "Meso",
+      "node": "Nuovo (Ceres)",
+      "missionType": "救援",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T07:50:43Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "虚空覆涌 (Fornax)",
+      "missionType": "虚空覆涌",
+      "enemy": "Fornax Drowners",
+      "expiry": "2026-12-26T07:54:30Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "Linea (Venus)",
+      "missionType": "救援",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T07:45:54Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "风王塔 (Void)",
+      "missionType": "破坏",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-26T08:14:19Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "Acheron (Pluto)",
+      "missionType": "歼灭",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T08:16:39Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "Selkie (Sedna)",
+      "missionType": "生存",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:09:31Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "珊瑚石 (Perita)",
+      "missionType": "防御",
+      "enemy": "Sentient",
+      "expiry": "2026-12-26T07:59:22Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Neo",
+      "node": "Despina (Neptune)",
+      "missionType": "挖掘",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T07:56:57Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Neo",
+      "node": "Valac (Europa)",
+      "missionType": "间谍",
+      "enemy": "Infested",
+      "expiry": "2026-12-26T07:55:29Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Neo",
+      "node": "Umbriel (Uranus)",
+      "missionType": "拦截",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T07:57:56Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "Circulus (Lua)",
+      "missionType": "生存",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-26T08:36:31Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "永视弧域 (Zariman)",
+      "missionType": "虚空洪流",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:35:22Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "生存 (Fornax)",
+      "missionType": "生存",
+      "enemy": "Fornax Drowners",
+      "expiry": "2026-12-26T08:25:58Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Requiem",
+      "node": "Garus (Kuva Fortress)",
+      "missionType": "救援",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:51:06Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Requiem",
+      "node": "Pago (Kuva Fortress)",
+      "missionType": "间谍",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:44:30Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Requiem",
+      "node": "Rotuma (Kuva Fortress)",
+      "missionType": "移动防御",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:13:06Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Meso",
+      "node": "Rhea (Saturn)",
+      "missionType": "拦截",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:45:11Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Meso",
+      "node": "Pallas (Ceres)",
+      "missionType": "歼灭",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:33:57Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "Yuvarium (Lua)",
+      "missionType": "生存",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-26T08:16:02Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "珊瑚石 (Perita)",
+      "missionType": "防御",
+      "enemy": "Sentient",
+      "expiry": "2026-12-26T09:12:54Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "Kelpie (Sedna)",
+      "missionType": "间谍",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:41:54Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "神王塔 (Void)",
+      "missionType": "歼灭",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-26T09:08:08Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "暗猎区 (Mars)",
+      "missionType": "拦截",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T09:19:10Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "Naeglar (Eris)",
+      "missionType": "清巢",
+      "enemy": "Infested",
+      "expiry": "2026-12-26T09:20:19Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "Unda (Venus)",
+      "missionType": "间谍",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T08:50:33Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Neo",
+      "node": "Valefor (Europa)",
+      "missionType": "挖掘",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T09:06:24Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Neo",
+      "node": "Proteus (Neptune)",
+      "missionType": "防御",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T08:56:13Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Requiem",
+      "node": "Taveuni (Kuva Fortress)",
+      "missionType": "生存",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T08:29:05Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "Cytherean (Venus)",
+      "missionType": "拦截",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T09:28:53Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "CrewBattleNode522",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T07:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Meso",
+      "node": "CrewBattleNode533",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T07:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode536",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T07:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Lith",
+      "node": "CrewBattleNode511",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T07:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode550",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T07:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Neo",
+      "node": "CrewBattleNode516",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T07:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Lith",
+      "node": "CrewBattleNode518",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T08:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Lith",
+      "node": "CrewBattleNode503",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T08:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode531",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T08:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Meso",
+      "node": "CrewBattleNode534",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T08:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode554",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T08:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Neo",
+      "node": "CrewBattleNode524",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T08:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    }
+  ],
   "void_trader": {
-    "active": false,
+    "active": true,
     "character": "Baro Ki'Teer",
-    "location": "",
-    "activation": "",
-    "expiry": "",
-    "inventory": []
+    "location": "土星 · 克罗尼亚中继站",
+    "activation": "2026-12-25T14:00:00Z",
+    "expiry": "2026-12-27T14:00:00Z",
+    "inventory": [
+      {
+        "item": "SolsticeTnArmorCurveA",
+        "ducats": 275,
+        "credits": 200000
+      },
+      {
+        "item": "SolsticeBaroCape",
+        "ducats": 425,
+        "credits": 200000
+      },
+      {
+        "item": "PlushyDesertSkate",
+        "ducats": 125,
+        "credits": 100000
+      },
+      {
+        "item": "PlushySunMonsterCommon",
+        "ducats": 150,
+        "credits": 125000
+      },
+      {
+        "item": "PlushyMoonMonsterCommon",
+        "ducats": 150,
+        "credits": 125000
+      },
+      {
+        "item": "PlushyBaro",
+        "ducats": 100,
+        "credits": 125000
+      },
+      {
+        "item": "PlushyInaros",
+        "ducats": 120,
+        "credits": 90000
+      },
+      {
+        "item": "PlushyNecraLoid",
+        "ducats": 140,
+        "credits": 130000
+      },
+      {
+        "item": "WeaponMeleeFactionDamageGrineerExpert",
+        "ducats": 350,
+        "credits": 140000
+      },
+      {
+        "item": "WeaponMeleeRangeIncModExpert",
+        "ducats": 300,
+        "credits": 220000
+      },
+      {
+        "item": "WeaponCritChanceModBeginnerExpert",
+        "ducats": 400,
+        "credits": 220000
+      },
+      {
+        "item": "WeaponPistolConvertAmmoModExpert",
+        "ducats": 400,
+        "credits": 140000
+      },
+      {
+        "item": "WeaponPistolFactionDamageInfestedExpert",
+        "ducats": 350,
+        "credits": 140000
+      },
+      {
+        "item": "WeaponPistolFactionDamageGrineerExpert",
+        "ducats": 350,
+        "credits": 140000
+      },
+      {
+        "item": "WeaponEventSlashDamageMod",
+        "ducats": 375,
+        "credits": 150000
+      },
+      {
+        "item": "WeaponDamageAmountModExpert",
+        "ducats": 300,
+        "credits": 110000
+      },
+      {
+        "item": "WeaponReloadSpeedModExpert",
+        "ducats": 375,
+        "credits": 120000
+      },
+      {
+        "item": "WeaponRifleConvertAmmoModExpert",
+        "ducats": 400,
+        "credits": 140000
+      },
+      {
+        "item": "ElectEventShotgunMod",
+        "ducats": 300,
+        "credits": 150000
+      },
+      {
+        "item": "WeaponElectricityDamageModExpert",
+        "ducats": 350,
+        "credits": 200000
+      },
+      {
+        "item": "WeaponFreezeDamageModExpert",
+        "ducats": 350,
+        "credits": 125000
+      },
+      {
+        "item": "VTHornSkullScarf",
+        "ducats": 250,
+        "credits": 300000
+      },
+      {
+        "item": "T4VoidProjectionPBronze",
+        "ducats": 50,
+        "credits": 45000
+      },
+      {
+        "item": "PrimedWeaponFactionDamageGrineer",
+        "ducats": 400,
+        "credits": 140000
+      },
+      {
+        "item": "PrismaMachete",
+        "ducats": 400,
+        "credits": 200000
+      },
+      {
+        "item": "WeaponPistolFactionDamageCorruptedExpert",
+        "ducats": 350,
+        "credits": 140000
+      },
+      {
+        "item": "LotusFlowers",
+        "ducats": 250,
+        "credits": 450000
+      },
+      {
+        "item": "CrpFreezeRayVandalRifle",
+        "ducats": 475,
+        "credits": 250000
+      },
+      {
+        "item": "WeaponShotgunFactionDamageCorruptedExpert",
+        "ducats": 350,
+        "credits": 140000
+      },
+      {
+        "item": "TarotCardTennoConI",
+        "ducats": 75,
+        "credits": 100000
+      },
+      {
+        "item": "ArchwingAFItem",
+        "ducats": 100,
+        "credits": 330000
+      },
+      {
+        "item": "BaroMoaPetSkin",
+        "ducats": 500,
+        "credits": 325000
+      },
+      {
+        "item": "NecraArmorA",
+        "ducats": 315,
+        "credits": 215000
+      },
+      {
+        "item": "NecraArmorL",
+        "ducats": 300,
+        "credits": 200000
+      },
+      {
+        "item": "NecraArmorC",
+        "ducats": 325,
+        "credits": 250000
+      },
+      {
+        "item": "DualRibbonKamasSkin",
+        "ducats": 350,
+        "credits": 300000
+      },
+      {
+        "item": "ColourPickerKiteerItemB",
+        "ducats": 200,
+        "credits": 250000
+      },
+      {
+        "item": "OwlOrdisStatue",
+        "ducats": 350,
+        "credits": 275000
+      },
+      {
+        "item": "HoodDuviriOperator",
+        "ducats": 550,
+        "credits": 500000
+      },
+      {
+        "item": "BaroEphemeraB",
+        "ducats": 250,
+        "credits": 350000
+      },
+      {
+        "item": "SleevesNovaEngineer",
+        "ducats": 300,
+        "credits": 275000
+      },
+      {
+        "item": "PrismaLenzWeapon",
+        "ducats": 575,
+        "credits": 200000
+      },
+      {
+        "item": "PrimedArchwingDamageOnReloadMod",
+        "ducats": 375,
+        "credits": 300000
+      },
+      {
+        "item": "PrismaLotusFlamesSigil",
+        "ducats": 55,
+        "credits": 60000
+      },
+      {
+        "item": "JadeShadowsLoginSongItem",
+        "ducats": 150,
+        "credits": 170000
+      },
+      {
+        "item": "DeimosLoginSongItem",
+        "ducats": 155,
+        "credits": 160000
+      },
+      {
+        "item": "KoumeiDiceGlyph",
+        "ducats": 80,
+        "credits": 55000
+      },
+      {
+        "item": "PrismaCorpusUMP",
+        "ducats": 400,
+        "credits": 50000
+      },
+      {
+        "item": "PhotoboothTileInarosTomb",
+        "ducats": 325,
+        "credits": 175000
+      },
+      {
+        "item": "AssassinBaitC",
+        "ducats": 200,
+        "credits": 125000
+      },
+      {
+        "item": "WeaponGlaiveOnSixKillsBuffSecondary",
+        "ducats": 300,
+        "credits": 115000
+      },
+      {
+        "item": "EarpieceBaroC",
+        "ducats": 500,
+        "credits": 400000
+      },
+      {
+        "item": "BaroPetMask",
+        "ducats": 500,
+        "credits": 200000
+      },
+      {
+        "item": "VulkarWraith",
+        "ducats": 450,
+        "credits": 300000
+      },
+      {
+        "item": "LisetScarf",
+        "ducats": 600,
+        "credits": 400000
+      },
+      {
+        "item": "ColourPickerTwitchBItemA",
+        "ducats": 220,
+        "credits": 220000
+      },
+      {
+        "item": "PrismaTwinGremlinsWeapon",
+        "ducats": 500,
+        "credits": 220000
+      },
+      {
+        "item": "T4VoidProjectionMagNovaVaultBBronze",
+        "ducats": 125,
+        "credits": 55000
+      },
+      {
+        "item": "SummerIgnisSkin",
+        "ducats": 300,
+        "credits": 300000
+      },
+      {
+        "item": "TnLatronArmArmorPrisma",
+        "ducats": 325,
+        "credits": 220000
+      },
+      {
+        "item": "TnLatronChestArmorPrisma",
+        "ducats": 275,
+        "credits": 200000
+      },
+      {
+        "item": "TnLatronLegArmorPrisma",
+        "ducats": 300,
+        "credits": 175000
+      },
+      {
+        "item": "PrismaLotusEmblem",
+        "ducats": 80,
+        "credits": 50000
+      },
+      {
+        "item": "UmbraPedestal",
+        "ducats": 0,
+        "credits": 1000000
+      },
+      {
+        "item": "TarotCardTennoConG",
+        "ducats": 75,
+        "credits": 100000
+      },
+      {
+        "item": "BoredTennoPoster",
+        "ducats": 90,
+        "credits": 120000
+      },
+      {
+        "item": "GaraAlternateSkin",
+        "ducats": 550,
+        "credits": 100000
+      },
+      {
+        "item": "BodySuitNovaEngineer",
+        "ducats": 300,
+        "credits": 275000
+      },
+      {
+        "item": "RathuumEventPoster",
+        "ducats": 90,
+        "credits": 125000
+      },
+      {
+        "item": "AvatarImageVoidAngelBaro",
+        "ducats": 80,
+        "credits": 50000
+      },
+      {
+        "item": "WeaponMeleeFactionDamageMurmursExpert",
+        "ducats": 375,
+        "credits": 130000
+      },
+      {
+        "item": "ArchwingWeaponFireDamageModExpert",
+        "ducats": 390,
+        "credits": 210000
+      },
+      {
+        "item": "MummyQuestKeyBlueprint",
+        "ducats": 100,
+        "credits": 25000
+      },
+      {
+        "item": "FootstepsMaple",
+        "ducats": 15,
+        "credits": 1000
+      },
+      {
+        "item": "BaroTreasureBox",
+        "ducats": 0,
+        "credits": 50000
+      }
+    ]
   },
   "vault_trader": {
-    "active": false,
+    "active": true,
     "character": "Varzia",
-    "location": "Maroo's Bazaar (Mars)",
+    "location": "火星 · 玛鲁的市集",
     "activation": "",
     "expiry": "",
-    "active_relics": [],
-    "inventory": []
+    "active_relics": []
   },
   "arbitration": {
-    "active": false,
-    "node": "",
-    "type": "",
-    "enemy": "",
-    "expiry": "",
+    "active": true,
+    "node": "Valefor (Europa)",
+    "type": "Excavation",
+    "enemy": "Corpus",
+    "expiry": "2026-12-26T08:00:00Z",
     "tier": "",
     "multiplier": ""
   },
   "sortie": {
-    "boss": "",
+    "boss": "堕落沃尔",
     "faction": "",
-    "expiry": "",
-    "variants": []
+    "expiry": "2026-12-26T17:00:00Z",
+    "variants": [
+      {
+        "missionType": "歼灭",
+        "node": "雷争塔 (Void)",
+        "modifier": "敌人护甲强化"
+      },
+      {
+        "missionType": "移动防御",
+        "node": "阿尼塔 (Void)",
+        "modifier": "能量上限降低"
+      },
+      {
+        "missionType": "防御",
+        "node": "死灵塔 (Void)",
+        "modifier": "卓越者大本营"
+      }
+    ]
   },
   "archon_hunt": {
-    "boss": "",
+    "boss": "执刑官 · 欺谋狼主 (Amar)",
     "faction": "",
-    "expiry": "",
-    "missions": []
+    "expiry": "2026-12-28T00:00:00Z",
+    "missions": [
+      {
+        "type": "移动防御",
+        "node": "战皇区 (Mars)"
+      },
+      {
+        "type": "防御",
+        "node": "萨西斯高原 (Mars)"
+      },
+      {
+        "type": "刺杀",
+        "node": "主战区 (Mars)"
+      }
+    ]
   },
   "duviri_circuit": {
     "expiry": "",
