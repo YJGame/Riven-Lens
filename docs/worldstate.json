@@ -1,18 +1,9 @@
 {
   "schema_version": 1,
   "status": "ok",
-  "updated_at": "2026-12-26T07:45:14Z",
+  "updated_at": "2026-12-26T07:53:36Z",
   "source": "https://oracle.browse.wf/worldState.min.json",
   "fissures": [
-    {
-      "tier": "Meso",
-      "node": "Nuovo (Ceres)",
-      "missionType": "救援",
-      "enemy": "Grineer",
-      "expiry": "2026-12-26T07:50:43Z",
-      "isHard": false,
-      "isStorm": false
-    },
     {
       "tier": "Omnia",
       "node": "虚空覆涌 (Fornax)",
@@ -23,17 +14,8 @@
       "isStorm": false
     },
     {
-      "tier": "Lith",
-      "node": "Linea (Venus)",
-      "missionType": "救援",
-      "enemy": "Corpus",
-      "expiry": "2026-12-26T07:45:54Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
       "tier": "Axi",
-      "node": "风王塔 (Void)",
+      "node": "风王塔 (虚空)",
       "missionType": "破坏",
       "enemy": "Corrupted",
       "expiry": "2026-12-26T08:14:19Z",
@@ -42,7 +24,7 @@
     },
     {
       "tier": "Axi",
-      "node": "Acheron (Pluto)",
+      "node": "Acheron (冥王星)",
       "missionType": "歼灭",
       "enemy": "Corpus",
       "expiry": "2026-12-26T08:16:39Z",
@@ -51,7 +33,7 @@
     },
     {
       "tier": "Axi",
-      "node": "Selkie (Sedna)",
+      "node": "Selkie (赛德娜)",
       "missionType": "生存",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:09:31Z",
@@ -69,7 +51,7 @@
     },
     {
       "tier": "Neo",
-      "node": "Despina (Neptune)",
+      "node": "Despina (海王星)",
       "missionType": "挖掘",
       "enemy": "Corpus",
       "expiry": "2026-12-26T07:56:57Z",
@@ -78,7 +60,7 @@
     },
     {
       "tier": "Neo",
-      "node": "Valac (Europa)",
+      "node": "Valac (欧罗巴)",
       "missionType": "间谍",
       "enemy": "Infested",
       "expiry": "2026-12-26T07:55:29Z",
@@ -87,7 +69,7 @@
     },
     {
       "tier": "Neo",
-      "node": "Umbriel (Uranus)",
+      "node": "Umbriel (天王星)",
       "missionType": "拦截",
       "enemy": "Grineer",
       "expiry": "2026-12-26T07:57:56Z",
@@ -96,7 +78,7 @@
     },
     {
       "tier": "Omnia",
-      "node": "Circulus (Lua)",
+      "node": "Circulus (月球)",
       "missionType": "生存",
       "enemy": "Corrupted",
       "expiry": "2026-12-26T08:36:31Z",
@@ -105,7 +87,7 @@
     },
     {
       "tier": "Omnia",
-      "node": "永视弧域 (Zariman)",
+      "node": "永视弧域 (扎里曼)",
       "missionType": "虚空洪流",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:35:22Z",
@@ -123,7 +105,7 @@
     },
     {
       "tier": "Requiem",
-      "node": "Garus (Kuva Fortress)",
+      "node": "Garus (赤毒要塞)",
       "missionType": "救援",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:51:06Z",
@@ -132,7 +114,7 @@
     },
     {
       "tier": "Requiem",
-      "node": "Pago (Kuva Fortress)",
+      "node": "Pago (赤毒要塞)",
       "missionType": "间谍",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:44:30Z",
@@ -141,7 +123,7 @@
     },
     {
       "tier": "Requiem",
-      "node": "Rotuma (Kuva Fortress)",
+      "node": "Rotuma (赤毒要塞)",
       "missionType": "移动防御",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:13:06Z",
@@ -150,7 +132,7 @@
     },
     {
       "tier": "Meso",
-      "node": "Rhea (Saturn)",
+      "node": "Rhea (土星)",
       "missionType": "拦截",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:45:11Z",
@@ -159,7 +141,7 @@
     },
     {
       "tier": "Meso",
-      "node": "Pallas (Ceres)",
+      "node": "Pallas (谷神星)",
       "missionType": "歼灭",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:33:57Z",
@@ -168,7 +150,7 @@
     },
     {
       "tier": "Omnia",
-      "node": "Yuvarium (Lua)",
+      "node": "Yuvarium (月球)",
       "missionType": "生存",
       "enemy": "Corrupted",
       "expiry": "2026-12-26T08:16:02Z",
@@ -186,7 +168,7 @@
     },
     {
       "tier": "Axi",
-      "node": "Kelpie (Sedna)",
+      "node": "Kelpie (赛德娜)",
       "missionType": "间谍",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:41:54Z",
@@ -195,7 +177,7 @@
     },
     {
       "tier": "Axi",
-      "node": "神王塔 (Void)",
+      "node": "神王塔 (虚空)",
       "missionType": "歼灭",
       "enemy": "Corrupted",
       "expiry": "2026-12-26T09:08:08Z",
@@ -204,7 +186,7 @@
     },
     {
       "tier": "Lith",
-      "node": "暗猎区 (Mars)",
+      "node": "暗猎区 (火星)",
       "missionType": "拦截",
       "enemy": "Grineer",
       "expiry": "2026-12-26T09:19:10Z",
@@ -213,7 +195,7 @@
     },
     {
       "tier": "Axi",
-      "node": "Naeglar (Eris)",
+      "node": "Naeglar (阋神星)",
       "missionType": "清巢",
       "enemy": "Infested",
       "expiry": "2026-12-26T09:20:19Z",
@@ -222,7 +204,7 @@
     },
     {
       "tier": "Lith",
-      "node": "Unda (Venus)",
+      "node": "Unda (金星)",
       "missionType": "间谍",
       "enemy": "Corpus",
       "expiry": "2026-12-26T08:50:33Z",
@@ -231,7 +213,7 @@
     },
     {
       "tier": "Neo",
-      "node": "Valefor (Europa)",
+      "node": "Valefor (欧罗巴)",
       "missionType": "挖掘",
       "enemy": "Corpus",
       "expiry": "2026-12-26T09:06:24Z",
@@ -240,7 +222,7 @@
     },
     {
       "tier": "Neo",
-      "node": "Proteus (Neptune)",
+      "node": "Proteus (海王星)",
       "missionType": "防御",
       "enemy": "Corpus",
       "expiry": "2026-12-26T08:56:13Z",
@@ -249,7 +231,7 @@
     },
     {
       "tier": "Requiem",
-      "node": "Taveuni (Kuva Fortress)",
+      "node": "Taveuni (赤毒要塞)",
       "missionType": "生存",
       "enemy": "Grineer",
       "expiry": "2026-12-26T08:29:05Z",
@@ -258,7 +240,7 @@
     },
     {
       "tier": "Lith",
-      "node": "Cytherean (Venus)",
+      "node": "Cytherean (金星)",
       "missionType": "拦截",
       "enemy": "Corpus",
       "expiry": "2026-12-26T09:28:53Z",
@@ -266,58 +248,31 @@
       "isStorm": false
     },
     {
-      "tier": "Lith",
-      "node": "CrewBattleNode522",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T07:50:03Z",
+      "tier": "Meso",
+      "node": "Casta (谷神星)",
+      "missionType": "防御",
+      "enemy": "Grineer",
+      "expiry": "2026-12-26T09:20:46Z",
       "isHard": false,
-      "isStorm": true
+      "isStorm": false
     },
     {
       "tier": "Meso",
-      "node": "CrewBattleNode533",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T07:50:03Z",
+      "node": "Elara (木星)",
+      "missionType": "生存",
+      "enemy": "Corpus",
+      "expiry": "2026-12-26T08:48:01Z",
       "isHard": false,
-      "isStorm": true
+      "isStorm": false
     },
     {
-      "tier": "Axi",
-      "node": "CrewBattleNode536",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T07:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Lith",
-      "node": "CrewBattleNode511",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T07:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Axi",
-      "node": "CrewBattleNode550",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T07:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Neo",
-      "node": "CrewBattleNode516",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T07:50:03Z",
-      "isHard": false,
-      "isStorm": true
+      "tier": "Omnia",
+      "node": "生存 (Fornax)",
+      "missionType": "生存",
+      "enemy": "Fornax Drowners",
+      "expiry": "2026-12-26T09:01:03Z",
+      "isHard": true,
+      "isStorm": false
     },
     {
       "tier": "Lith",
@@ -329,8 +284,17 @@
       "isStorm": true
     },
     {
-      "tier": "Lith",
-      "node": "CrewBattleNode503",
+      "tier": "Axi",
+      "node": "CrewBattleNode554",
+      "missionType": "九重天虚空风暴",
+      "enemy": "",
+      "expiry": "2026-12-26T08:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Neo",
+      "node": "CrewBattleNode524",
       "missionType": "九重天虚空风暴",
       "enemy": "",
       "expiry": "2026-12-26T08:50:03Z",
@@ -356,17 +320,8 @@
       "isStorm": true
     },
     {
-      "tier": "Axi",
-      "node": "CrewBattleNode554",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-26T08:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Neo",
-      "node": "CrewBattleNode524",
+      "tier": "Lith",
+      "node": "CrewBattleNode503",
       "missionType": "九重天虚空风暴",
       "enemy": "",
       "expiry": "2026-12-26T08:50:03Z",
@@ -768,8 +723,8 @@
   },
   "arbitration": {
     "active": true,
-    "node": "Valefor (Europa)",
-    "type": "Excavation",
+    "node": "Valefor (欧罗巴)",
+    "type": "挖掘",
     "enemy": "Corpus",
     "expiry": "2026-12-26T08:00:00Z",
     "tier": "",
@@ -782,17 +737,17 @@
     "variants": [
       {
         "missionType": "歼灭",
-        "node": "雷争塔 (Void)",
+        "node": "雷争塔 (虚空)",
         "modifier": "敌人护甲强化"
       },
       {
         "missionType": "移动防御",
-        "node": "阿尼塔 (Void)",
+        "node": "阿尼塔 (虚空)",
         "modifier": "能量上限降低"
       },
       {
         "missionType": "防御",
-        "node": "死灵塔 (Void)",
+        "node": "死灵塔 (虚空)",
         "modifier": "卓越者大本营"
       }
     ]
@@ -804,21 +759,31 @@
     "missions": [
       {
         "type": "移动防御",
-        "node": "战皇区 (Mars)"
+        "node": "战皇区 (火星)"
       },
       {
         "type": "防御",
-        "node": "萨西斯高原 (Mars)"
+        "node": "萨西斯高原 (火星)"
       },
       {
         "type": "刺杀",
-        "node": "主战区 (Mars)"
+        "node": "主战区 (火星)"
       }
     ]
   },
   "duviri_circuit": {
-    "expiry": "",
-    "normal": [],
-    "steel_path": []
+    "expiry": "2026-12-28T00:00:00Z",
+    "normal": [
+      "Saryn",
+      "Vauban",
+      "Nova"
+    ],
+    "steel_path": [
+      "德拉 (Dera)",
+      "锡斯特 (Cestra)",
+      "翁 (Okina)",
+      "席芭莉丝 (Sybaris)",
+      "暗杀者 (Sicarus)"
+    ]
   }
 }
