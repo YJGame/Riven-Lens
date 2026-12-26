@@ -32,7 +32,8 @@ jobs:
           import urllib.error
           import urllib.request
 
-          # 主源：实测 HTTP 200 的 DE 官方 CDN；备用源保留以便上游恢复或切换
+          # 主源：browse.wf 公开世界状态镜像（Cloudflare 全球加速，不拦截 GitHub Actions 云端 IP）
+          # 备用源：DE 官方 CDN（本地/非云机房可用）
           URLS = [
               "https://oracle.browse.wf/worldState.min.json",
               "https://api.warframe.com/cdn/worldState.php",
@@ -242,6 +243,23 @@ jobs:
               "SORTIE_MODIFIER_PHYSICAL_ENHANCEMENT": "敌人物理强化",
           }
 
+          PLANET_ZH = {
+              "Mercury": "水星", "Venus": "金星", "Earth": "地球", "Lua": "月球",
+              "Mars": "火星", "Phobos": "火卫一", "Deimos": "火卫二", "Ceres": "谷神星",
+              "Jupiter": "木星", "Europa": "欧罗巴", "Saturn": "土星", "Uranus": "天王星",
+              "Neptune": "海王星", "Pluto": "冥王星", "Sedna": "赛德娜", "Eris": "阋神星",
+              "Void": "虚空", "Kuva Fortress": "赤毒要塞", "Zariman": "扎里曼",
+          }
+
+          MISSION_EN_ZH = {
+              "Excavation": "挖掘", "Survival": "生存", "Defense": "防御",
+              "Mobile Defense": "移动防御", "Interception": "拦截", "Disruption": "中断",
+              "Defection": "叛逃", "Infested Salvage": "Infested 资源回收",
+              "Void Cascade": "虚空覆涌", "Void Flood": "虚空洪流", "Alchemy": "炼金",
+              "Capture": "捕获", "Extermination": "歼灭", "Sabotage": "破坏",
+              "Spy": "间谍", "Rescue": "救援", "Assassination": "刺杀", "Assault": "强袭",
+          }
+
           sol_nodes = {}
           if os.path.exists("data/sol_nodes.json"):
               with open("data/sol_nodes.json", encoding="utf-8") as fp:
@@ -251,8 +269,9 @@ jobs:
               info = sol_nodes.get(code)
               if isinstance(info, list) and len(info) >= 5:
                   en_name, zh_name, planet, faction, mtype = info[:5]
-                  label = f"{zh_name} ({planet})" if zh_name else f"{en_name} ({planet})"
-                  return label, faction, mtype
+                  p_zh = PLANET_ZH.get(planet, planet)
+                  label = f"{zh_name} ({p_zh})" if zh_name else f"{en_name} ({p_zh})"
+                  return label, faction, MISSION_EN_ZH.get(mtype, mtype)
               return str(code or ""), "", ""
 
           raw, used_url = fetch_json(URLS, timeout=15)
@@ -421,6 +440,45 @@ jobs:
                           c_sp.extend(block.get("Choices") or [])
                       else:
                           c_norm.extend(block.get("Choices") or [])
+              elif raw.get("EndlessXpChoices"):
+                  for block in raw.get("EndlessXpChoices") or []:
+                      cat = str(block.get("Category") or "")
+                      if "HARD" in cat:
+                          c_sp.extend(block.get("Choices") or [])
+                      else:
+                          c_norm.extend(block.get("Choices") or [])
+
+              # 若精简镜像省略了 EndlessXpSchedule/Choices，则按 DE 固定周循环计算本周回廊
+              if not c_norm and not c_sp:
+                  norm_weeks = [
+                      ["Excalibur", "Trinity", "Ember"],
+                      ["Loki", "Mag", "Rhino"],
+                      ["Ash", "Frost", "Nyx"],
+                      ["Saryn", "Vauban", "Nova"],
+                      ["Nekros", "Valkyr", "Oberon"],
+                      ["Hydroid", "Mirage", "Limbo"],
+                      ["Mesa", "Chroma", "Atlas"],
+                      ["Ivara", "Inaros", "Titania"],
+                      ["Nidus", "Octavia", "Harrow"],
+                      ["Gara", "Khora", "Revenant"],
+                      ["Garuda", "Baruuk", "Hildryn"],
+                  ]
+                  sp_weeks = [
+                      ["布莱顿 (Braton)", "拉托 (Lato)", "空刃 (Skana)", "帕里斯 (Paris)", "苦无 (Kunai)"],
+                      ["野猪 (Boar)", "咖玛腕甲枪 (Gammacor)", "安格斯壮 (Angstrum)", "蛇发女妖 (Gorgon)", "安库 (Anku)"],
+                      ["玻之武杖 (Bo)", "拉特昂 (Latron)", "盗贼 (Furis)", "弗拉克斯 (Furax)", "斯特朗 (Strun)"],
+                      ["雷克斯 (Lex)", "执法者 (Magistar)", "螺钉步枪 (Boltor)", "野马 (Bronco)", "陶瓷匕首 (Ceramic Dagger)"],
+                      ["托里德 (Torid)", "双子毒囊 (Dual Toxocyst)", "恶脓双斧 (Dual Ichor)", "米特尔 (Miter)", "原子矿融炮 (Atomos)"],
+                      ["认知与冲击 (Ack & Brunt)", "月神 (Soma)", "瓦斯托 (Vasto)", "海波单剑 (Nami Solo)", "伯斯顿 (Burston)"],
+                      ["宰洛克 (Zylok)", "西伯利亚冰锤 (Sibear)", "恐惧 (Dread)", "绝望 (Despair)", "憎恨 (Hate)"],
+                      ["德拉 (Dera)", "锡斯特 (Cestra)", "翁 (Okina)", "席芭莉丝 (Sybaris)", "暗杀者 (Sicarus)"],
+                  ]
+                  anchor = datetime.datetime(2026, 12, 21, 0, 0, 0, tzinfo=datetime.timezone.utc)
+                  now_dt = datetime.datetime.now(datetime.timezone.utc)
+                  delta_w = int((now_dt - anchor).total_seconds() // (7 * 86400))
+                  c_norm = norm_weeks[(3 + delta_w) % len(norm_weeks)]
+                  c_sp = sp_weeks[(7 + delta_w) % len(sp_weeks)]
+                  c_exp = (anchor + datetime.timedelta(days=(delta_w + 1) * 7)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
           # 当前仲裁（尝试从 browse.wf/arbys.txt 获取当前整点槽位，失败时优雅降级）
           arby_out = {
