@@ -24,118 +24,340 @@ jobs:
           python3 - <<'PY'
           import datetime
           import json
+          import os
+          import time
           import urllib.request
 
-          URL = "https://api.warframestat.us/pc/?language=zh"
-          req = urllib.request.Request(
-              URL,
-              headers={"User-Agent": "Riven-Lens-Pages/1.0 (+https://github.com/YJGame/Riven-Lens)"},
-          )
-          with urllib.request.urlopen(req, timeout=20) as resp:
-              raw = json.loads(resp.read().decode("utf-8"))
+          URLS = [
+              "https://api.warframe.com/cdn/worldState.php",
+              "https://content.warframe.com/dynamic/worldState.php",
+          ]
+          HEADERS = {
+              "User-Agent": "Riven-Lens-Pages/1.0 (+https://github.com/YJGame/Riven-Lens)",
+              "Accept": "application/json",
+          }
 
-          def extract_circuit(duviri_choices):
-              normal, sp = [], []
-              for block in duviri_choices or []:
-                  cat = str(block.get("category") or "").lower()
-                  choices = list(block.get("choices") or [])
-                  if "hard" in cat or "steel" in cat:
-                      sp.extend(choices)
-                  else:
-                      normal.extend(choices)
-              return normal, sp
+          def fetch_json(urls, timeout=15):
+              last_err = None
+              for url in urls:
+                  try:
+                      req = urllib.request.Request(url, headers=HEADERS)
+                      with urllib.request.urlopen(req, timeout=timeout) as resp:
+                          if resp.status == 200:
+                              return json.loads(resp.read().decode("utf-8")), url
+                  except Exception as exc:
+                      last_err = exc
+              raise RuntimeError(f"All worldState endpoints failed: {last_err}")
 
-          vt = raw.get("voidTrader") or {}
-          vault = raw.get("vaultTrader") or {}
-          arby = raw.get("arbitration") or {}
-          sortie = raw.get("sortie") or {}
-          archon = raw.get("archonHunt") or {}
-          duviri = raw.get("duviriCycle") or {}
-          c_norm, c_sp = extract_circuit(duviri.get("choices"))
+          def ms_to_iso(val):
+              if not val:
+                  return ""
+              if isinstance(val, dict):
+                  if "$date" in val:
+                      val = val["$date"]
+                  if isinstance(val, dict) and "$numberLong" in val:
+                      val = val["$numberLong"]
+              try:
+                  ms = int(val)
+                  dt = datetime.datetime.fromtimestamp(ms / 1000.0, tz=datetime.timezone.utc)
+                  return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+              except Exception:
+                  return ""
 
+          def ms_from_val(val):
+              if not val:
+                  return 0
+              if isinstance(val, dict):
+                  if "$date" in val:
+                      val = val["$date"]
+                  if isinstance(val, dict) and "$numberLong" in val:
+                      val = val["$numberLong"]
+              try:
+                  return int(val)
+              except Exception:
+                  return 0
+
+          TIER_MAP = {
+              "VoidT1": "Lith",
+              "VoidT2": "Meso",
+              "VoidT3": "Neo",
+              "VoidT4": "Axi",
+              "VoidT5": "Requiem",
+              "VoidT6": "Omnia",
+          }
+
+          MISSION_ZH = {
+              "MT_CAPTURE": "捕获",
+              "MT_EXTERMINATION": "歼灭",
+              "MT_SURVIVAL": "生存",
+              "MT_DEFENSE": "防御",
+              "MT_MOBILE_DEFENSE": "移动防御",
+              "MT_RESCUE": "救援",
+              "MT_SABOTAGE": "破坏",
+              "MT_INTEL": "间谍",
+              "MT_TERRITORY": "拦截",
+              "MT_EXCAVATE": "挖掘",
+              "MT_ARTIFACT": "中断",
+              "MT_ASSAULT": "强袭",
+              "MT_ASSASSINATION": "刺杀",
+              "MT_HIVE": "清巢",
+              "MT_HIJACK": "劫持",
+              "MT_RETRIEVAL": "劫持",
+              "MT_EVACUATION": "叛逃",
+              "MT_VOID_CASCADE": "虚空覆涌",
+              "MT_CORRUPTION": "虚空洪流",
+              "MT_ARMAGEDDON": "虚空决战",
+              "MT_ALCHEMY": "炼金",
+              "MT_SHRINE_DEFENSE": "祭坛防御",
+              "MT_ENDLESS_CAPTURE": "传承种收割",
+              "MT_SKIRMISH": "前哨战",
+              "MT_VOLATILE": "爆发",
+              "MT_ORPHIX": "奥菲斯",
+          }
+
+          HUB_ZH = {
+              "MercuryHUB": "水星 · 拉伦达中继站",
+              "VenusHUB": "金星 · 维斯珀中继站",
+              "EarthHUB": "地球 · 斯特拉塔中继站",
+              "SaturnHUB": "土星 · 克罗尼亚中继站",
+              "EuropaHUB": "欧罗巴 · 莱昂尼达斯中继站",
+              "PlutoHUB": "冥王星 · 欧库斯中继站",
+              "ErisHUB": "阋神星 · 柯伊伯中继站",
+              "TradeHUB1": "火星 · 玛鲁的市集",
+          }
+
+          BOSS_ZH = {
+              "SORTIE_BOSS_AMAR": "执刑官 · 欺谋狼主 (Amar)",
+              "SORTIE_BOSS_BOREAL": "执刑官 · 诡文枭主 (Boreal)",
+              "SORTIE_BOSS_NIRA": "执刑官 · 混沌蛇主 (Nira)",
+              "SORTIE_BOSS_CORRUPTED_VOR": "堕落沃尔",
+              "SORTIE_BOSS_KELA": "Kela De Thaym",
+              "SORTIE_BOSS_KRIL": "Lech Kril 中尉",
+              "SORTIE_BOSS_RUK": "Sargas Ruk 将军",
+              "SORTIE_BOSS_HEK": "Vay Hek 委员",
+              "SORTIE_BOSS_TYL": "Tyl Regor",
+              "SORTIE_BOSS_ALAD": "Alad V",
+              "SORTIE_BOSS_INFALAD": "异融 Alad V",
+              "SORTIE_BOSS_AMBULAS": "Ambulas",
+              "SORTIE_BOSS_HYENA": "鬣狗群",
+              "SORTIE_BOSS_JACKAL": "豺狼",
+              "SORTIE_BOSS_PHORID": "Phorid",
+              "SORTIE_BOSS_RAPTOR": "猛禽",
+              "SORTIE_BOSS_NEF": "Nef Anyo",
+              "SORTIE_BOSS_LEPHANTIS": "Lephantis",
+          }
+
+          MODIFIER_ZH = {
+              "SORTIE_MODIFIER_ARMOR": "敌人护甲强化",
+              "SORTIE_MODIFIER_SHIELDS": "敌人护盾强化",
+              "SORTIE_MODIFIER_LOW_ENERGY": "能量上限降低",
+              "SORTIE_MODIFIER_EXIMUS": "卓越者大本营",
+              "SORTIE_MODIFIER_HAZARD_FIRE": "火焰灾害",
+              "SORTIE_MODIFIER_HAZARD_COLD": "极寒灾害",
+              "SORTIE_MODIFIER_HAZARD_RADIATION": "辐射灾害",
+              "SORTIE_MODIFIER_HAZARD_MAGNETIC": "磁力异常",
+              "SORTIE_MODIFIER_HAZARD_FOG": "浓雾",
+              "SORTIE_MODIFIER_RIFLE_ONLY": "仅限步枪",
+              "SORTIE_MODIFIER_SHOTGUN_ONLY": "仅限霰弹枪",
+              "SORTIE_MODIFIER_SNIPER_ONLY": "仅限狙击枪",
+              "SORTIE_MODIFIER_BOW_ONLY": "仅限弓箭",
+              "SORTIE_MODIFIER_SECONDARY_ONLY": "仅限副武器",
+              "SORTIE_MODIFIER_MELEE_ONLY": "仅限近战",
+              "SORTIE_MODIFIER_ELEMENTAL_ENHANCEMENT": "敌人元素强化",
+              "SORTIE_MODIFIER_PHYSICAL_ENHANCEMENT": "敌人物理强化",
+          }
+
+          # 加载仓库内置星图节点字典用于中文翻译
+          sol_nodes = {}
+          if os.path.exists("data/sol_nodes.json"):
+              with open("data/sol_nodes.json", encoding="utf-8") as fp:
+                  sol_nodes = json.load(fp)
+
+          def fmt_node(code):
+              info = sol_nodes.get(code)
+              if isinstance(info, list) and len(info) >= 5:
+                  en_name, zh_name, planet, faction, mtype = info[:5]
+                  label = f"{zh_name} ({planet})" if zh_name else f"{en_name} ({planet})"
+                  return label, faction, mtype
+              return str(code or ""), "", ""
+
+          raw, used_url = fetch_json(URLS, timeout=15)
+          now_ms = int(time.time() * 1000)
+
+          # 1. 虚空裂缝（星图普通/钢铁 + 九重天虚空风暴）
+          fissures = []
+          for f in raw.get("ActiveMissions") or []:
+              exp_ms = ms_from_val(f.get("Expiry"))
+              if exp_ms and exp_ms <= now_ms:
+                  continue
+              node_label, faction, fallback_mt = fmt_node(f.get("Node"))
+              mt_raw = f.get("MissionType") or ""
+              fissures.append({
+                  "tier": TIER_MAP.get(f.get("Modifier") or "", f.get("Modifier") or "Other"),
+                  "node": node_label,
+                  "missionType": MISSION_ZH.get(mt_raw, fallback_mt or mt_raw),
+                  "enemy": faction,
+                  "expiry": ms_to_iso(f.get("Expiry")),
+                  "isHard": bool(f.get("Hard")),
+                  "isStorm": False,
+              })
+
+          for s in raw.get("VoidStorms") or []:
+              exp_ms = ms_from_val(s.get("Expiry"))
+              if exp_ms and exp_ms <= now_ms:
+                  continue
+              node_label, faction, fallback_mt = fmt_node(s.get("Node"))
+              fissures.append({
+                  "tier": TIER_MAP.get(s.get("ActiveMissionTier") or "", s.get("ActiveMissionTier") or "Other"),
+                  "node": node_label,
+                  "missionType": fallback_mt or "九重天虚空风暴",
+                  "enemy": faction,
+                  "expiry": ms_to_iso(s.get("Expiry")),
+                  "isHard": False,
+                  "isStorm": True,
+              })
+
+          # 2. 虚空商人 Baro Ki'Teer
+          vt = (raw.get("VoidTraders") or [{}])[0]
+          vt_act_ms = ms_from_val(vt.get("Activation"))
+          vt_exp_ms = ms_from_val(vt.get("Expiry"))
+          vt_active = bool(vt_act_ms and vt_exp_ms and vt_act_ms <= now_ms < vt_exp_ms)
+          vt_inv = []
+          for it in vt.get("Manifest") or []:
+              raw_path = str(it.get("ItemType") or "")
+              short_name = raw_path.rsplit("/", 1)[-1] if raw_path else ""
+              vt_inv.append({
+                  "item": short_name,
+                  "ducats": int(it.get("PrimePrice") or 0),
+                  "credits": int(it.get("RegularPrice") or 0),
+              })
+
+          # 3. 瓦奇娅 Prime 重生
+          vault = (raw.get("PrimeVaultTraders") or [{}])[0]
+          relic_u_to_en = {}
+          if os.path.exists("data/relic_catalog_cache.json"):
+              try:
+                  with open("data/relic_catalog_cache.json", encoding="utf-8") as fp:
+                      for r in (json.load(fp).get("relics") or []):
+                          if r.get("u") and r.get("en"):
+                              relic_u_to_en[str(r["u"]).lower()] = r["en"]
+              except Exception:
+                  pass
           active_relics = []
-          for it in vault.get("inventory") or []:
-              name = str(it.get("item") or "")
-              if "Relic" in name or "遗物" in name:
-                  active_relics.append(name)
+          for it in vault.get("Manifest") or []:
+              itype = str(it.get("ItemType") or "").lower().replace("/storeitems/", "/")
+              if itype in relic_u_to_en:
+                  active_relics.append(relic_u_to_en[itype])
+
+          # 4. 每日突击
+          sortie = (raw.get("Sorties") or [{}])[0]
+          sortie_variants = []
+          for v in sortie.get("Variants") or []:
+              n_label, _, _ = fmt_node(v.get("node"))
+              mt = v.get("missionType") or ""
+              mod = v.get("modifierType") or ""
+              sortie_variants.append({
+                  "missionType": MISSION_ZH.get(mt, mt),
+                  "node": n_label,
+                  "modifier": MODIFIER_ZH.get(mod, mod),
+              })
+
+          # 5. 执刑官猎杀
+          archon = (raw.get("LiteSorties") or [{}])[0]
+          archon_missions = []
+          for m in archon.get("Missions") or []:
+              n_label, _, _ = fmt_node(m.get("node"))
+              mt = m.get("missionType") or ""
+              archon_missions.append({
+                  "type": MISSION_ZH.get(mt, mt),
+                  "node": n_label,
+              })
+
+          # 6. 双衍王境无尽回廊
+          c_norm, c_sp, c_exp = [], [], ""
+          sched = raw.get("EndlessXpSchedule") or []
+          if sched:
+              cur = sched[0]
+              c_exp = ms_to_iso(cur.get("Expiry"))
+              for block in cur.get("CategoryChoices") or []:
+                  cat = str(block.get("Category") or "")
+                  if "HARD" in cat:
+                      c_sp.extend(block.get("Choices") or [])
+                  else:
+                      c_norm.extend(block.get("Choices") or [])
+
+          # 7. 当前仲裁（尝试从 browse.wf/arbys.txt 获取当前整点槽位，失败时优雅降级）
+          arby_out = {
+              "active": False,
+              "node": "",
+              "type": "",
+              "enemy": "",
+              "expiry": "",
+              "tier": "",
+              "multiplier": "",
+          }
+          try:
+              req = urllib.request.Request("https://browse.wf/arbys.txt", headers=HEADERS)
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  lines = resp.read().decode("utf-8", errors="ignore").splitlines()
+              now_sec = int(time.time())
+              hour_floor = now_sec - (now_sec % 3600)
+              for line in lines:
+                  parts = line.strip().split(",")
+                  if len(parts) >= 2 and parts[0].isdigit() and int(parts[0]) == hour_floor:
+                      n_label, faction, mtype = fmt_node(parts[1])
+                      arby_out = {
+                          "active": True,
+                          "node": n_label,
+                          "type": mtype,
+                          "enemy": faction,
+                          "expiry": datetime.datetime.fromtimestamp(
+                              hour_floor + 3600, tz=datetime.timezone.utc
+                          ).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                          "tier": "",
+                          "multiplier": "",
+                      }
+                      break
+          except Exception:
+              pass
 
           out = {
               "schema_version": 1,
               "status": "ok",
               "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "source": "api.warframestat.us/pc",
-              "fissures": [
-                  {
-                      "tier": f.get("tier") or "",
-                      "node": f.get("node") or "",
-                      "missionType": f.get("missionType") or "",
-                      "enemy": f.get("enemy") or "",
-                      "expiry": f.get("expiry") or "",
-                      "isHard": bool(f.get("isHard")),
-                      "isStorm": bool(f.get("isStorm")),
-                  }
-                  for f in (raw.get("fissures") or [])
-                  if f.get("active", True)
-              ],
+              "source": used_url,
+              "fissures": fissures,
               "void_trader": {
-                  "active": bool(vt.get("active")),
-                  "character": vt.get("character") or "Baro Ki'Teer",
-                  "location": vt.get("location") or "",
-                  "activation": vt.get("activation") or "",
-                  "expiry": vt.get("expiry") or "",
-                  "inventory": [
-                      {
-                          "item": it.get("item") or "",
-                          "ducats": it.get("ducats") or 0,
-                          "credits": it.get("credits") or 0,
-                      }
-                      for it in (vt.get("inventory") or [])
-                  ],
+                  "active": vt_active,
+                  "character": vt.get("Character") or "Baro Ki'Teer",
+                  "location": HUB_ZH.get(vt.get("Node") or "", vt.get("Node") or ""),
+                  "activation": ms_to_iso(vt.get("Activation")),
+                  "expiry": ms_to_iso(vt.get("Expiry")),
+                  "inventory": vt_inv,
               },
               "vault_trader": {
-                  "active": bool(vault.get("active")),
-                  "character": vault.get("character") or "Varzia",
-                  "location": vault.get("location") or "Maroo's Bazaar",
-                  "activation": vault.get("activation") or "",
-                  "expiry": vault.get("expiry") or "",
-                  "active_relics": active_relics,
+                  "active": True,
+                  "character": "Varzia",
+                  "location": HUB_ZH.get(vault.get("Node") or "", "火星 · 玛鲁的市集"),
+                  "activation": ms_to_iso(vault.get("Activation")),
+                  "expiry": ms_to_iso(vault.get("Expiry")),
+                  "active_relics": sorted(set(active_relics)),
               },
-              "arbitration": {
-                  "active": bool(arby.get("node")),
-                  "node": arby.get("node") or "",
-                  "type": arby.get("type") or "",
-                  "enemy": arby.get("enemy") or "",
-                  "expiry": arby.get("expiry") or "",
-                  "tier": "",
-                  "multiplier": "",
-              },
+              "arbitration": arby_out,
               "sortie": {
-                  "boss": sortie.get("boss") or "",
-                  "faction": sortie.get("faction") or "",
-                  "expiry": sortie.get("expiry") or "",
-                  "variants": [
-                      {
-                          "missionType": v.get("missionType") or "",
-                          "node": v.get("node") or "",
-                          "modifier": v.get("modifier") or "",
-                      }
-                      for v in (sortie.get("variants") or [])
-                  ],
+                  "boss": BOSS_ZH.get(sortie.get("Boss") or "", sortie.get("Boss") or ""),
+                  "faction": "",
+                  "expiry": ms_to_iso(sortie.get("Expiry")),
+                  "variants": sortie_variants,
               },
               "archon_hunt": {
-                  "boss": archon.get("boss") or "",
-                  "faction": archon.get("faction") or "",
-                  "expiry": archon.get("expiry") or "",
-                  "missions": [
-                      {
-                          "type": m.get("type") or "",
-                          "node": m.get("node") or "",
-                      }
-                      for m in (archon.get("missions") or [])
-                  ],
+                  "boss": BOSS_ZH.get(archon.get("Boss") or "", archon.get("Boss") or ""),
+                  "faction": "",
+                  "expiry": ms_to_iso(archon.get("Expiry")),
+                  "missions": archon_missions,
               },
               "duviri_circuit": {
-                  "expiry": duviri.get("expiry") or "",
+                  "expiry": c_exp,
                   "normal": c_norm,
                   "steel_path": c_sp,
               },
@@ -144,7 +366,7 @@ jobs:
           with open("docs/worldstate.json", "w", encoding="utf-8") as fp:
               json.dump(out, fp, ensure_ascii=False, indent=2)
               fp.write("\n")
-          print("Updated docs/worldstate.json with", len(out["fissures"]), "fissures")
+          print(f"Updated docs/worldstate.json from {used_url}: {len(fissures)} fissures, baro_active={vt_active}, arby={arby_out['node']}")
           PY
 
       - name: Commit updated worldstate snapshot
