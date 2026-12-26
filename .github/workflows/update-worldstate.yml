@@ -34,9 +34,8 @@ jobs:
 
           # 主源：实测 HTTP 200 的 DE 官方 CDN；备用源保留以便上游恢复或切换
           URLS = [
+              "https://oracle.browse.wf/worldState.min.json",
               "https://api.warframe.com/cdn/worldState.php",
-              "https://content.warframe.com/dynamic/worldState.php",
-              "https://api.warframestat.us/pc",
           ]
           BROWSER_UA = (
               "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
