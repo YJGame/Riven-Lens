@@ -190,6 +190,47 @@ const I18N = {
     mod_nightwave: "📻 午夜电波",
     mod_baro: "🪙 虚空商人 (Baro)",
     mod_resurgence: "✨ Prime 重生 (瓦奇娅)",
+    btn_reset: "重置",
+    builds_title: "玩家固定配卡库",
+    builds_sub: "读取仓库社区模板库（战甲 / 同伴 / 武器 / 机甲 / 指挥官）",
+    builds_search_ph: "中英文模糊搜索：战甲 / 流派 / Mod / 赋能 / 移植技能 / 备注...",
+    btn_more_builds: "加载更多配卡",
+    cat_all: "全部",
+    cat_frame: "战甲",
+    cat_primary: "主要武器",
+    cat_secondary: "次要武器",
+    cat_melee: "近战武器",
+    cat_archwing: "空战武器",
+    cat_companion: "同伴",
+    cat_companion_weapon: "同伴武器",
+    cat_necramech: "殁世机甲",
+    cat_operator: "指挥官",
+    codex_title: "资料图鉴",
+    codex_sub: "材料速刷、Mod 获取、普通战甲与普通武器掉落出处",
+    codex_resources: "材料",
+    codex_mods: "Mod 获取",
+    codex_warframes: "普通战甲",
+    codex_weapons: "普通武器",
+    codex_search_ph: "输入中英文名称、别名或掉落地点实时检索...",
+    btn_more_codex: "加载更多条目",
+    relics_title: "遗物速查",
+    relics_sub: "遗物名 / Prime 部件双向模糊搜索，支持来源状态筛选与一键 Radshare 喊话",
+    relic_st_all: "全部状态",
+    relic_st_active: "常规在池",
+    relic_st_tau: "Tau 永久",
+    relic_st_rj: "九重天",
+    relic_st_res: "Prime 重生",
+    relic_st_baro: "奸商限定",
+    relic_st_vaulted: "已入库",
+    relics_search_ph: "搜遗物（如 古纪 A12 / Axi）或 Prime 部件（如 高斯 / Gauss / 蓝图）...",
+    relic_tier_all: "全部纪元",
+    tier_lith: "古纪 (Lith)",
+    tier_meso: "前纪 (Meso)",
+    tier_neo: "中纪 (Neo)",
+    tier_axi: "后纪 (Axi)",
+    tier_req: "安魂 (Requiem)",
+    tier_van: "先锋 (Vanguard)",
+    btn_more_relics: "加载更多遗物",
   },
   "en-US": {
     nav_worldstate: "Worldstate",
@@ -236,6 +277,47 @@ const I18N = {
     mod_nightwave: "📻 Nightwave",
     mod_baro: "🪙 Void Trader (Baro)",
     mod_resurgence: "✨ Prime Resurgence",
+    btn_reset: "Reset",
+    builds_title: "Player Builds",
+    builds_sub: "Community build library (Warframes / Weapons / Companions / Necramechs / Operator)",
+    builds_search_ph: "Search Warframe / build / Mod / Arcane / Helminth / notes...",
+    btn_more_builds: "Load More Builds",
+    cat_all: "All",
+    cat_frame: "Warframes",
+    cat_primary: "Primary",
+    cat_secondary: "Secondary",
+    cat_melee: "Melee",
+    cat_archwing: "Archwing",
+    cat_companion: "Companions",
+    cat_companion_weapon: "Companion Weapons",
+    cat_necramech: "Necramechs",
+    cat_operator: "Operator",
+    codex_title: "Codex",
+    codex_sub: "Resource farming, Mod drops, and standard Warframe & Weapon sources",
+    codex_resources: "Resources",
+    codex_mods: "Mods",
+    codex_warframes: "Warframes",
+    codex_weapons: "Weapons",
+    codex_search_ph: "Search by name, alias, or drop location...",
+    btn_more_codex: "Load More",
+    relics_title: "Relic Lookup",
+    relics_sub: "Search by Relic name or Prime part, filter by status, and copy Radshare messages",
+    relic_st_all: "All",
+    relic_st_active: "Active",
+    relic_st_tau: "Tau Permanent",
+    relic_st_rj: "Railjack",
+    relic_st_res: "Resurgence",
+    relic_st_baro: "Baro",
+    relic_st_vaulted: "Vaulted",
+    relics_search_ph: "Search Relic (e.g. Lith A12 / Axi) or Prime part (e.g. Gauss / Blueprint)...",
+    relic_tier_all: "All Tiers",
+    tier_lith: "Lith",
+    tier_meso: "Meso",
+    tier_neo: "Neo",
+    tier_axi: "Axi",
+    tier_req: "Requiem",
+    tier_van: "Vanguard",
+    btn_more_relics: "Load More Relics",
   },
 };
 
@@ -901,9 +983,92 @@ function fmtCycleStateByLang(c) {
   return s;
 }
 
+const INCARNON_ZH_TO_EN = {
+  布莱顿: "Braton", 拉托: "Lato", 空刃: "Skana", 帕里斯: "Paris", 苦无: "Kunai",
+  野猪: "Boar", 咖玛腕甲枪: "Gammacor", 安格斯壮: "Angstrum", 蛇发女妖: "Gorgon", 安库: "Anku",
+  玻之武杖: "Bo", 拉特昂: "Latron", 盗贼: "Furis", 弗拉克斯: "Furax", 斯特朗: "Strun",
+  雷克斯: "Lex", 执法者: "Magistar", 螺钉步枪: "Boltor", 野马: "Bronco", 陶瓷匕首: "Ceramic Dagger",
+  托里德: "Torid", 双子毒囊: "Dual Toxocyst", 恶脓双斧: "Dual Ichor", 米特尔: "Miter", 原子矿融炮: "Atomos",
+  "认知与冲击": "Ack & Brunt", 月神: "Soma", 瓦斯托: "Vasto", 海波单剑: "Nami Solo", 伯斯顿: "Burston",
+  宰洛克: "Zylok", 西伯利亚冰锤: "Sibear", 恐惧: "Dread", 绝望: "Despair", 憎恨: "Hate",
+  德拉: "Dera", 锡斯特: "Cestra", 翁: "Okina", 席芭莉丝: "Sybaris", 暗杀者: "Sicarus",
+};
+
+const BOSS_ZH_TO_EN = {
+  "执刑官 · 欺谋狼主 (Amar)": "Archon Amar",
+  "执刑官 · 诡文枭主 (Boreal)": "Archon Boreal",
+  "执刑官 · 混沌蛇主 (Nira)": "Archon Nira",
+  "Lech Kril 中尉": "Lt. Lech Kril",
+  "Sargas Ruk 将军": "General Sargas Ruk",
+  "Vay Hek 委员": "Councilor Vay Hek",
+  堕落沃尔: "Corrupted Vor",
+  鬣狗群: "Hyena Pack",
+  豺狼: "Jackal",
+  猛禽: "Raptor",
+};
+
+const FACTION_ZH_TO_EN = {
+  低语者: "The Murmur",
+  炽蛇军: "Scaldra",
+  科腐者: "Techrot",
+  堕落者: "Corrupted",
+};
+
+const RES_CAT_ZH_TO_EN = {
+  稀有掉落: "Rare Drop",
+  星图基础: "Star Chart",
+  开放世界: "Open World",
+  航道星舰: "Railjack",
+  扎里曼与双衍王境: "Zariman & Duviri",
+  "特殊/活动": "Special / Event",
+  "商店/氏族": "Market / Clan",
+  解剖圣所: "Sanctum",
+  "1999 霍瓦尼亚": "1999 Höllvania",
+};
+
+const GEAR_SRC_ZH_TO_EN = {
+  "星图/掉落": "Star Chart / Drop",
+  道场实验室: "Clan Dojo",
+  "声望/赏金": "Syndicate / Bounty",
+  商店蓝图: "Market Blueprint",
+  系列任务: "Quest",
+  "任务/系列任务": "Quest",
+  "刺杀/Boss": "Assassination",
+  "氏族/道场": "Clan Dojo",
+  "遗物/虚空": "Void / Relic",
+  "活动/限定": "Event / Special",
+  "九重天/航道星舰": "Railjack",
+  "开放世界": "Open World",
+};
+
+function fmtBossByLang(str) {
+  const s = String(str || "").trim();
+  if (!isEn()) return s;
+  return BOSS_ZH_TO_EN[s] || s;
+}
+
+function fmtFactionByLang(str) {
+  const s = String(str || "").trim();
+  if (!isEn()) return s;
+  return FACTION_ZH_TO_EN[s] || s;
+}
+
+function fmtResCatByLang(str) {
+  const s = String(str || "").trim();
+  if (!isEn()) return s || "材料";
+  return RES_CAT_ZH_TO_EN[s] || s || "Resource";
+}
+
+function fmtGearSrcByLang(str) {
+  const s = String(str || "").trim();
+  if (!isEn()) return s || "获取途径";
+  return GEAR_SRC_ZH_TO_EN[s] || s || "Source";
+}
+
 function fmtCircuitItemByLang(str) {
   const s = String(str || "").trim();
   if (!isEn()) return s;
+  if (INCARNON_ZH_TO_EN[s]) return INCARNON_ZH_TO_EN[s];
   // "Saryn (毒妈)" -> "Saryn"; "德拉 (Dera)" -> "Dera"
   const mEnParen = s.match(/\(([A-Za-z0-9 &'\-]+)\)$/);
   if (mEnParen) return mEnParen[1].trim();
@@ -1054,6 +1219,16 @@ function applyLanguage(lang) {
     if (key) el.textContent = t(key);
   });
 
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (key) el.setAttribute("placeholder", t(key));
+  });
+
+  document.querySelectorAll("[data-lang-block]").forEach((el) => {
+    const blockLang = el.getAttribute("data-lang-block");
+    el.hidden = (blockLang === "en") !== isEn();
+  });
+
   const themeSel = document.getElementById("theme-select");
   if (themeSel) {
     const labels = THEME_LABELS[state.lang] || THEME_LABELS["zh-CN"];
@@ -1076,12 +1251,18 @@ function applyLanguage(lang) {
     }
     renderWorldstate();
   } else applyWsLayout();
-  if (state.buildsLoaded && state.route === "builds") renderBuilds();
-  if (state.route === "codex" && state.codexFiltered.length) {
+  if (state.buildsLoaded) {
+    populateBuildFilters();
+    renderBuilds();
+  }
+  if (state.codexFiltered.length) {
     populateCodexTags();
     renderCodex();
   }
-  if (state.relicsLoaded && state.route === "relics") renderRelics();
+  if (state.relicsLoaded) {
+    renderAyaBanner();
+    renderRelics();
+  }
 }
 
 function renderWsSettingsList() {
@@ -1699,7 +1880,7 @@ function renderArchimedeaBox(fallbackTitle, data) {
       } else if (Array.isArray(m.risks_zh) && m.risks_zh.length) {
         risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${isEn() ? "Risks: " : "风险："}${esc(m.risks_zh.join(" / "))}</div>`;
       }
-      return `<li><strong>${esc(fmtMissionByLang(m.missionType || ""))}</strong>${m.faction ? ` (${esc(m.faction)})` : ""}${dev}${risksHtml}</li>`;
+      return `<li><strong>${esc(fmtMissionByLang(m.missionType || ""))}</strong>${m.faction ? ` (${esc(fmtFactionByLang(m.faction))})` : ""}${dev}${risksHtml}</li>`;
     })
     .join("")}</ol>`;
 
@@ -1785,7 +1966,7 @@ function renderWeeklyCard(d) {
     <div class="weekly-grid">
       <div class="weekly-box">
         <div class="weekly-box-head">
-          <span class="weekly-box-title">${isEn() ? "🎯 Daily Sortie" : "🎯 每日突击"} ${sortie.boss ? `· ${esc(sortie.boss)}` : ""}</span>
+          <span class="weekly-box-title">${isEn() ? "🎯 Daily Sortie" : "🎯 每日突击"} ${sortie.boss ? `· ${esc(fmtBossByLang(sortie.boss))}` : ""}</span>
           <span class="countdown" data-target="${esc(sortie.expiry || "")}">--:--</span>
         </div>
         ${renderMissionList(sortie.variants)}
@@ -1793,7 +1974,7 @@ function renderWeeklyCard(d) {
 
       <div class="weekly-box">
         <div class="weekly-box-head">
-          <span class="weekly-box-title">${isEn() ? "💎 Archon Hunt" : "💎 执刑官猎杀"} ${archon.boss ? `· ${esc(archon.boss)}` : ""}</span>
+          <span class="weekly-box-title">${isEn() ? "💎 Archon Hunt" : "💎 执刑官猎杀"} ${archon.boss ? `· ${esc(fmtBossByLang(archon.boss))}` : ""}</span>
           <span class="countdown" data-target="${esc(archon.expiry || "")}">--:--</span>
         </div>
         ${renderMissionList(archon.missions)}
@@ -2055,6 +2236,22 @@ const BUILD_CAT_LABEL = {
   operator: "指挥官",
 };
 
+const BUILD_CAT_LABEL_EN = {
+  frame: "Warframe",
+  primary: "Primary",
+  secondary: "Secondary",
+  melee: "Melee",
+  archwing: "Archwing",
+  companion: "Companion",
+  companion_weapon: "Companion Weapon",
+  necramech: "Necramech",
+  operator: "Operator",
+};
+
+function getBuildCatLabel(cat) {
+  return isEn() ? (BUILD_CAT_LABEL_EN[cat] || cat) : (BUILD_CAT_LABEL[cat] || cat);
+}
+
 function classifyWeaponTemplate(it) {
   const rawCat = String(it.category || it.weapon_type || it.slot || "").trim().toLowerCase();
   const text = `${it.id || ""} ${it.name || ""} ${it.name_en || ""} ${it.notes || ""}`.toLowerCase();
@@ -2203,21 +2400,23 @@ function populateBuildFilters() {
   }
 
   frameSel.innerHTML =
-    `<option value="">全部战甲 (${frames.size})</option>` +
+    `<option value="">${isEn() ? `All Warframes (${frames.size})` : `全部战甲 (${frames.size})`}</option>` +
     [...frames]
-      .sort((a, b) => a.localeCompare(b, "zh-CN"))
+      .sort((a, b) => a.localeCompare(b, isEn() ? "en-US" : "zh-CN"))
       .map((entry) => {
         const [val, label] = entry.split("|||");
-        return `<option value="${esc(val)}">${esc(label)}</option>`;
+        return `<option value="${esc(val)}">${esc(isEn() ? val : label)}</option>`;
       })
       .join("");
+  frameSel.value = state.buildsFrame;
 
   authorSel.innerHTML =
-    `<option value="">全部来源作者 (${authors.size})</option>` +
+    `<option value="">${isEn() ? `All Authors (${authors.size})` : `全部来源作者 (${authors.size})`}</option>` +
     [...authors]
       .sort((a, b) => a.localeCompare(b, "zh-CN"))
       .map((a) => `<option value="${esc(a)}">${esc(a)}</option>`)
       .join("");
+  authorSel.value = state.buildsAuthor;
 }
 
 function applyBuildFilters(resetLimit = true) {
@@ -2247,7 +2446,7 @@ function renderBuilds() {
   const countEl = document.getElementById("buildsCountBadge");
   const moreWrap = document.getElementById("buildsMoreWrap");
 
-  countEl.textContent = `${state.buildsFiltered.length} 套`;
+  countEl.textContent = isEn() ? `${state.buildsFiltered.length} builds` : `${state.buildsFiltered.length} 套`;
 
   if (state.buildsFiltered.length === 0) {
     listEl.innerHTML = `<div class="empty-state">未找到匹配的配卡，请尝试调整搜索词或筛选条件。</div>`;
@@ -2270,27 +2469,27 @@ function renderBuildCard(item) {
     : "";
 
   const kvRows = [];
-  if (r.helminth) kvRows.push(["移植技能", r.helminth]);
-  if (r.trait) kvRows.push(["专属特性", r.trait]);
+  if (r.helminth) kvRows.push([isEn() ? "Helminth" : "移植技能", (isEn() && r.helminth_en) || r.helminth]);
+  if (r.trait) kvRows.push([isEn() ? "Trait" : "专属特性", r.trait]);
   if (Array.isArray(r.archon_shards) && r.archon_shards.length) {
-    kvRows.push(["执刑官源力石", r.archon_shards.join(" · ")]);
+    kvRows.push([isEn() ? "Archon Shards" : "执刑官源力石", r.archon_shards.join(" · ")]);
   }
   if (r.aura || r.exilus) {
     const parts = [];
-    if (r.aura) parts.push(`光环：${r.aura}`);
-    if (r.exilus) parts.push(`特殊功能：${r.exilus}`);
-    kvRows.push(["光环 / 特殊", parts.join(" / ")]);
+    if (r.aura) parts.push(`${isEn() ? "Aura: " : "光环："}${r.aura}`);
+    if (r.exilus) parts.push(`${isEn() ? "Exilus: " : "特殊功能："}${r.exilus}`);
+    kvRows.push([isEn() ? "Aura / Exilus" : "光环 / 特殊", parts.join(" / ")]);
   }
   const arcaneList = Array.isArray(r.arcanes) ? r.arcanes : r.arcane ? [r.arcane] : [];
-  if (arcaneList.length) kvRows.push(["赋能", arcaneList.join(" · ")]);
+  if (arcaneList.length) kvRows.push([isEn() ? "Arcanes" : "赋能", arcaneList.join(" · ")]);
   if (Array.isArray(r.operator_arcanes) && r.operator_arcanes.length) {
-    kvRows.push(["指挥官赋能", r.operator_arcanes.join(" · ")]);
+    kvRows.push([isEn() ? "Operator Arcanes" : "指挥官赋能", r.operator_arcanes.join(" · ")]);
   }
   if (Array.isArray(r.amp_arcanes) && r.amp_arcanes.length) {
-    kvRows.push(["增幅器赋能", r.amp_arcanes.join(" · ")]);
+    kvRows.push([isEn() ? "Amp Arcanes" : "增幅器赋能", r.amp_arcanes.join(" · ")]);
   }
   if (Array.isArray(r.recommended_stats) && r.recommended_stats.length) {
-    kvRows.push(["推荐紫卡词条", r.recommended_stats.join(" / ")]);
+    kvRows.push([isEn() ? "Riven Stats" : "推荐紫卡词条", r.recommended_stats.join(" / ")]);
   }
 
   const modsHtml =
@@ -2365,7 +2564,7 @@ function renderBuildCard(item) {
           <div class="build-subject">${esc(isEn() && item.subjectEn ? item.subjectEn : item.subject)}</div>
           <h3 class="build-name">${esc((isEn() && r.name_en) || r.name || item.subject)}</h3>
         </div>
-        <span class="badge badge-gold">${esc(BUILD_CAT_LABEL[item.cat] || item.subLabel)}</span>
+        <span class="badge badge-gold">${esc(getBuildCatLabel(item.cat) || item.subLabel)}</span>
       </div>
 
       <div class="build-meta">
@@ -2457,12 +2656,12 @@ function populateCodexTags() {
 
   for (const item of src) {
     if (state.codexSub === "resources" && item.category) {
-      tagMap.set(item.category, item.category);
+      tagMap.set(item.category, fmtResCatByLang(item.category));
     } else if (state.codexSub === "mods" && item.tp) {
       const canonKey = getModCategoryKey(item.tp);
       tagMap.set(canonKey, getModCategoryLabel(item.tp));
     } else if ((state.codexSub === "warframes" || state.codexSub === "weapons") && item.primary_source_zh) {
-      tagMap.set(item.primary_source_zh, item.primary_source_zh);
+      tagMap.set(item.primary_source_zh, fmtGearSrcByLang(item.primary_source_zh));
     }
   }
 
@@ -2534,7 +2733,7 @@ function renderCodex() {
   const countEl = document.getElementById("codexCountBadge");
   const moreWrap = document.getElementById("codexMoreWrap");
 
-  countEl.textContent = `${state.codexFiltered.length} 项`;
+  countEl.textContent = isEn() ? `${state.codexFiltered.length} items` : `${state.codexFiltered.length} 项`;
   if (state.codexFiltered.length === 0) {
     listEl.innerHTML = `<div class="empty-state">未找到匹配的图鉴条目。</div>`;
     moreWrap.hidden = true;
@@ -2554,15 +2753,17 @@ function renderCodex() {
 
 function renderResourceCard(item) {
   const methods = (item.top_methods || []).slice(0, 3);
+  const titleMain = isEn() ? (item.name_en || item.name_zh) : (item.name_zh || item.name_en);
+  const titleSub = isEn() ? (item.name_zh || "") : (item.name_en || "");
   return `
     <details class="codex-card collapsible-card">
       <summary class="card-fold-summary">
         <div class="card-fold-summary-left">
-          <h3 class="codex-name">${esc(item.name_zh || item.name_en)}</h3>
-          <div class="codex-en">${esc(item.name_en || "")}</div>
+          <h3 class="codex-name">${esc(titleMain)}</h3>
+          <div class="codex-en">${esc(titleSub)}</div>
         </div>
         <div class="card-fold-summary-right">
-          <span class="badge badge-gold">${esc(item.category || "材料")}</span>
+          <span class="badge badge-gold">${esc(fmtResCatByLang(item.category))}</span>
           <span class="fold-chevron" aria-hidden="true">▸</span>
         </div>
       </summary>
@@ -2646,15 +2847,17 @@ function renderModCard(item) {
 
 function renderGearCard(item) {
   const comps = (item.components || []).slice(0, 4);
+  const titleMain = isEn() ? (item.name_en || item.name_zh) : (item.name_zh || item.name_en);
+  const titleSub = isEn() ? (item.name_zh || "") : (item.name_en || "");
   return `
     <details class="codex-card collapsible-card">
       <summary class="card-fold-summary">
         <div class="card-fold-summary-left">
-          <h3 class="codex-name">${esc(item.name_zh || item.name_en)}</h3>
-          <div class="codex-en">${esc(item.name_en || "")}${item.mastery_req ? ` · MR ${item.mastery_req}` : ""}</div>
+          <h3 class="codex-name">${esc(titleMain)}</h3>
+          <div class="codex-en">${esc(titleSub)}${item.mastery_req ? ` · MR ${item.mastery_req}` : ""}</div>
         </div>
         <div class="card-fold-summary-right">
-          <span class="badge badge-gold">${esc(item.primary_source_zh || "获取途径")}</span>
+          <span class="badge badge-gold">${esc(fmtGearSrcByLang(item.primary_source_zh))}</span>
           <span class="fold-chevron" aria-hidden="true">▸</span>
         </div>
       </summary>
@@ -2694,12 +2897,12 @@ function renderGearCard(item) {
    ========================================================================== */
 
 const RELIC_STATUS_META = {
-  active: { label: "常规在池", cls: "st-active" },
-  tau_legends: { label: "Tau 永久", cls: "st-tau_legends" },
-  railjack: { label: "九重天", cls: "st-railjack" },
-  resurgence: { label: "Prime 重生", cls: "st-resurgence" },
-  baro: { label: "奸商限定", cls: "st-baro" },
-  vaulted: { label: "已入库", cls: "st-vaulted" },
+  active: { label: "常规在池", label_en: "Active", cls: "st-active" },
+  tau_legends: { label: "Tau 永久", label_en: "Tau Permanent", cls: "st-tau_legends" },
+  railjack: { label: "九重天", label_en: "Railjack", cls: "st-railjack" },
+  resurgence: { label: "Prime 重生", label_en: "Resurgence", cls: "st-resurgence" },
+  baro: { label: "奸商限定", label_en: "Baro", cls: "st-baro" },
+  vaulted: { label: "已入库", label_en: "Vaulted", cls: "st-vaulted" },
 };
 
 async function loadRelicsOnce() {
@@ -2746,17 +2949,17 @@ function renderAyaBanner() {
   el.hidden = false;
   el.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <strong style="color:var(--gold-bright);font-size:13px">✨ 阿耶精华（Prime 重生兑换）高效率速刷点</strong>
-      <span class="badge mono">来自 relic_overrides.json</span>
+      <strong style="color:var(--gold-bright);font-size:13px">${isEn() ? "✨ Efficient Aya Farming Spots (Prime Resurgence)" : "✨ 阿耶精华（Prime 重生兑换）高效率速刷点"}</strong>
+      <span class="badge mono">${isEn() ? "from relic_overrides.json" : "来自 relic_overrides.json"}</span>
     </div>
     <div class="aya-grid">
       ${recs
         .map(
           (it) => `
         <div class="aya-item">
-          <div style="font-weight:600;color:var(--text-primary)">${esc(it.node_zh || it.node_en)}</div>
-          <div class="mono" style="color:var(--gold-bright);margin-top:2px">约 ${esc(it.avg_min)} 分钟 · ${esc(it.drop_chance)}%</div>
-          <div style="color:var(--text-muted);margin-top:2px">${esc(it.note_zh || "")}</div>
+          <div style="font-weight:600;color:var(--text-primary)">${esc(isEn() ? (it.node_en || it.node_zh) : (it.node_zh || it.node_en))}</div>
+          <div class="mono" style="color:var(--gold-bright);margin-top:2px">${isEn() ? `~${esc(it.avg_min)} min` : `约 ${esc(it.avg_min)} 分钟`} · ${esc(it.drop_chance)}%</div>
+          <div style="color:var(--text-muted);margin-top:2px">${esc(isEn() ? (it.note_en || it.note_zh || "") : (it.note_zh || ""))}</div>
         </div>
       `
         )
@@ -2782,7 +2985,7 @@ function renderRelics() {
   const countEl = document.getElementById("relicsCountBadge");
   const moreWrap = document.getElementById("relicsMoreWrap");
 
-  countEl.textContent = `${state.relicsFiltered.length} 枚`;
+  countEl.textContent = isEn() ? `${state.relicsFiltered.length} relics` : `${state.relicsFiltered.length} 枚`;
   if (state.relicsFiltered.length === 0) {
     listEl.innerHTML = `<div class="empty-state">未找到匹配的遗物或 Prime 部件。</div>`;
     moreWrap.hidden = true;
@@ -2799,9 +3002,12 @@ function renderRelicCard(r) {
   const stMeta = RELIC_STATUS_META[st] || RELIC_STATUS_META.vaulted;
   const drops = Array.isArray(r.dr) ? r.dr : [];
   const topSrc = Array.isArray(r.sr) && r.sr.length ? r.sr[0] : null;
+  const stLabel = isEn() ? (stMeta.label_en || stMeta.label) : stMeta.label;
   const srcHint = topSrc
-    ? `推荐刷点：${topSrc.pz || topSrc.pe || ""}-${topSrc.nz || topSrc.ne || ""} (${topSrc.mz || topSrc.me || ""}${topSrc.rot ? ` ${topSrc.rot}轮` : ""})`
-    : stMeta.label;
+    ? isEn()
+      ? `Recommended: ${topSrc.pe || topSrc.pz || ""}-${topSrc.ne || topSrc.nz || ""} (${topSrc.me || topSrc.mz || ""}${topSrc.rot ? ` Rot ${topSrc.rot}` : ""})`
+      : `推荐刷点：${topSrc.pz || topSrc.pe || ""}-${topSrc.nz || topSrc.ne || ""} (${topSrc.mz || topSrc.me || ""}${topSrc.rot ? ` ${topSrc.rot}轮` : ""})`
+    : stLabel;
   const radText = isEn()
     ? `H [${r.en || r.zh}] Radshare 1/4`
     : `开 [${r.zh || r.en}] 光辉 4=1`;
@@ -2816,7 +3022,7 @@ function renderRelicCard(r) {
           <div class="relic-en">${esc(isEn() ? (r.zh || "") : (r.en || ""))}</div>
         </div>
         <div class="card-fold-summary-right">
-          <span class="status-badge ${stMeta.cls}">${stMeta.label}</span>
+          <span class="status-badge ${stMeta.cls}">${esc(stLabel)}</span>
           <span class="fold-chevron" aria-hidden="true">▸</span>
         </div>
       </summary>
