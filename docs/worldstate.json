@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "status": "ok",
-  "updated_at": "2026-12-27T04:20:07Z",
+  "updated_at": "2026-12-27T04:28:13Z",
   "source": "multi-source (browse_wf_oracle, warframestat)",
   "sources_meta": {
     "health": {
@@ -9,7 +9,7 @@
         "url": "https://browse.wf/warframe-public-export-plus/dict.zh.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 328,
+        "elapsed_ms": 302,
         "via": "urllib",
         "error": ""
       },
@@ -17,7 +17,7 @@
         "url": "https://browse.wf/warframe-public-export-plus/dict.en.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 200,
+        "elapsed_ms": 227,
         "via": "urllib",
         "error": ""
       },
@@ -25,7 +25,7 @@
         "url": "https://api.warframe.com/cdn/worldState.php",
         "ok": false,
         "http_status": 403,
-        "elapsed_ms": 229,
+        "elapsed_ms": 150,
         "via": "failed",
         "error": "urllib HTTP 403 Forbidden; curl HTTP 403"
       },
@@ -33,7 +33,7 @@
         "url": "https://content.warframe.com/dynamic/worldState.php",
         "ok": false,
         "http_status": 404,
-        "elapsed_ms": 577,
+        "elapsed_ms": 484,
         "via": "failed",
         "error": "urllib HTTP 404 Not Found; curl HTTP 404"
       },
@@ -41,7 +41,7 @@
         "url": "https://oracle.browse.wf/worldState.min.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 113,
+        "elapsed_ms": 495,
         "via": "urllib",
         "error": ""
       },
@@ -49,7 +49,7 @@
         "url": "https://api.warframestat.us/pc",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 58,
+        "elapsed_ms": 115,
         "via": "urllib",
         "error": ""
       },
@@ -57,7 +57,7 @@
         "url": "https://browse.wf/arbys.txt",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 45,
+        "elapsed_ms": 93,
         "via": "urllib",
         "error": ""
       },
@@ -65,7 +65,7 @@
         "url": "https://oracle.browse.wf/bounty-cycle",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 25,
+        "elapsed_ms": 65,
         "via": "urllib",
         "error": ""
       },
@@ -73,7 +73,7 @@
         "url": "https://oracle.browse.wf/invasions",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 25,
+        "elapsed_ms": 305,
         "via": "urllib",
         "error": ""
       }
@@ -105,9 +105,9 @@
     {
       "key": "vallis",
       "name_zh": "奥布山谷 · 福尔图纳",
-      "state_zh": "温暖",
-      "expiry": "2026-12-27T04:20:28Z",
-      "highlight": true
+      "state_zh": "寒冷",
+      "expiry": "2026-12-27T04:40:28Z",
+      "highlight": false
     },
     {
       "key": "cambion",
@@ -301,51 +301,51 @@
     {
       "node": "Bode (谷神星)",
       "desc_zh": "Corpus 进攻",
-      "attacking": "",
-      "defending": "",
-      "attacker_reward_zh": "",
-      "defender_reward_zh": "",
-      "completion": 61.7,
+      "attacking": "Corpus",
+      "defending": "Grineer",
+      "attacker_reward_zh": "电磁力场装置 ×3",
+      "defender_reward_zh": "爆燃喷射器 ×3",
+      "completion": 61.8,
       "vs_infested": false
     },
     {
       "node": "Bode (谷神星)",
       "desc_zh": "Corpus 进攻",
-      "attacking": "",
-      "defending": "",
-      "attacker_reward_zh": "",
-      "defender_reward_zh": "",
+      "attacking": "Corpus",
+      "defending": "Grineer",
+      "attacker_reward_zh": "电磁力场装置 ×3",
+      "defender_reward_zh": "爆燃喷射器 ×3",
       "completion": 50.0,
       "vs_infested": false
     },
     {
       "node": "Numa (土星)",
       "desc_zh": "Corpus 进攻",
-      "attacking": "",
-      "defending": "",
-      "attacker_reward_zh": "",
-      "defender_reward_zh": "",
-      "completion": 51.2,
+      "attacking": "Corpus",
+      "defending": "Grineer",
+      "attacker_reward_zh": "电磁力场装置 ×3",
+      "defender_reward_zh": "爆燃喷射器 ×3",
+      "completion": 51.4,
       "vs_infested": false
     },
     {
       "node": "Psamathe (海王星)",
-      "desc_zh": "阵营入侵",
-      "attacking": "",
-      "defending": "",
+      "desc_zh": "Infested 爆发",
+      "attacking": "Infested",
+      "defending": "Corpus",
       "attacker_reward_zh": "",
-      "defender_reward_zh": "",
-      "completion": 79.1,
+      "defender_reward_zh": "异融 Alad V 导航坐标",
+      "completion": 78.5,
       "vs_infested": true
     },
     {
       "node": "Augustus (火星)",
       "desc_zh": "Infested 爆发",
-      "attacking": "",
-      "defending": "",
+      "attacking": "Infested",
+      "defending": "Grineer",
       "attacker_reward_zh": "",
-      "defender_reward_zh": "",
-      "completion": 97.4,
+      "defender_reward_zh": "突变原聚合物",
+      "completion": 97.0,
       "vs_infested": true
     }
   ],
@@ -437,15 +437,6 @@
       "isStorm": false
     },
     {
-      "tier": "Neo",
-      "node": "守护神塔 (虚空)",
-      "missionType": "破坏",
-      "enemy": "Corrupted",
-      "expiry": "2026-12-27T04:28:09Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
       "tier": "Lith",
       "node": "战神区 (火星)",
       "missionType": "破坏",
@@ -465,29 +456,11 @@
     },
     {
       "tier": "Omnia",
-      "node": "玄武岩 (Perita)",
-      "missionType": "Convoy_defense",
-      "enemy": "Sentient",
-      "expiry": "2026-12-27T04:24:05Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Omnia",
       "node": "虚空覆涌 (Fornax)",
       "missionType": "虚空覆涌",
       "enemy": "Fornax Drowners",
       "expiry": "2026-12-27T04:46:37Z",
       "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Requiem",
-      "node": "Taveuni (赤毒要塞)",
-      "missionType": "生存",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:22:36Z",
-      "isHard": false,
       "isStorm": false
     },
     {
@@ -515,15 +488,6 @@
       "enemy": "Grineer",
       "expiry": "2026-12-27T04:45:35Z",
       "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Axi",
-      "node": "Selkie (赛德娜)",
-      "missionType": "生存",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:22:28Z",
-      "isHard": false,
       "isStorm": false
     },
     {
@@ -649,6 +613,42 @@
       "missionType": "救援",
       "enemy": "Corpus",
       "expiry": "2026-12-27T05:21:54Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "珊瑚石 (Perita)",
+      "missionType": "防御",
+      "enemy": "Sentient",
+      "expiry": "2026-12-27T05:44:03Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Neo",
+      "node": "死灵塔 (虚空)",
+      "missionType": "生存",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-27T06:16:51Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Neo",
+      "node": "Laomedeia (海王星)",
+      "missionType": "中断",
+      "enemy": "Corpus",
+      "expiry": "2026-12-27T05:48:46Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Neo",
+      "node": "Valefor (欧罗巴)",
+      "missionType": "挖掘",
+      "enemy": "Corpus",
+      "expiry": "2026-12-27T06:22:22Z",
       "isHard": false,
       "isStorm": false
     },
