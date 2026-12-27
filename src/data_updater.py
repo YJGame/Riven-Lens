@@ -1087,7 +1087,171 @@ def start_background_sync_if_needed(
 # Hot-Plug Data Versioning, WM Dict Updater & Global Hot-Reload Manager
 # ---------------------------------------------------------------------------
 
-HOT_UPDATE_ALL_MODULES: Tuple[str, ...] = ("mods", "gear", "relics", "market", "builds", "player_builds")
+HOT_UPDATE_ALL_MODULES: Tuple[str, ...] = (
+    "mods",
+    "gear",
+    "relics",
+    "market",
+    "builds",
+    "player_builds",
+    "static_catalogs",
+)
+
+REMOTE_STATIC_CATALOG_FILES: Tuple[str, ...] = (
+    "mod_stats.json",
+    "arcanes_catalog.json",
+    "incarnon_evolutions.json",
+    "build_rules.json",
+    "optimizer_catalog.json",
+    "recommended_tiers.json",
+    "resources_wiki.json",
+    "baro_catalog.json",
+    "relic_overrides.json",
+)
+
+
+def validate_static_catalog_payload(filename: str, payload: Any) -> bool:
+    """Validate downloaded JSON structure before atomic write so 404 HTML or truncated files never overwrite local data."""
+    fn = str(filename or "").strip().lower()
+    if fn == "resources_wiki.json":
+        return isinstance(payload, list) and len(payload) > 0 and isinstance(payload[0], dict)
+    if not isinstance(payload, dict) or not payload:
+        return False
+    if fn == "mod_stats.json":
+        return isinstance(payload.get("stats"), dict) and len(payload["stats"]) > 0
+    if fn == "arcanes_catalog.json":
+        return isinstance(payload.get("arcanes"), list) and len(payload["arcanes"]) > 0
+    if fn == "incarnon_evolutions.json":
+        return isinstance(payload.get("weapons"), dict) and len(payload["weapons"]) > 0
+    if fn == "build_rules.json":
+        return any(isinstance(payload.get(k), dict) and payload[k] for k in ("scenarios", "archetype_rules", "element_rules"))
+    if fn == "optimizer_catalog.json":
+        return isinstance(payload.get("mods"), dict) and len(payload["mods"]) > 0
+    if fn == "recommended_tiers.json":
+        return isinstance(payload.get("weapons"), dict) and len(payload["weapons"]) > 0
+    if fn == "baro_catalog.json":
+        return any(isinstance(payload.get(k), dict) and payload[k] for k in ("zh_overrides", "en_overrides", "recommendations"))
+    if fn == "relic_overrides.json":
+        return any(k in payload for k in ("schema_version", "mission_duration_minutes", "day1_patches"))
+    return True
+
+
+def reload_static_catalog_caches(updated_files: Optional[Sequence[str]] = None) -> None:
+    """Zero-restart reload of in-memory caches corresponding to updated static JSON catalogs."""
+    files_set = {str(f or "").strip().lower() for f in (updated_files or REMOTE_STATIC_CATALOG_FILES)}
+    if files_set & {"mod_stats.json", "optimizer_catalog.json", "build_rules.json", "incarnon_evolutions.json"}:
+        try:
+            from src.build_optimizer import reload_optimizer_catalog
+
+            reload_optimizer_catalog()
+        except Exception:
+            pass
+    if "baro_catalog.json" in files_set:
+        try:
+            from src.worldstate_client import reload_baro_catalog
+
+            reload_baro_catalog()
+        except Exception:
+            pass
+    if "arcanes_catalog.json" in files_set:
+        try:
+            from src.gear_drop_data import GearDropRepository
+
+            GearDropRepository.instance().reload()
+        except Exception:
+            pass
+    if "relic_overrides.json" in files_set:
+        try:
+            from src.relic_data import RelicRepository
+
+            RelicRepository.instance().reload()
+        except Exception:
+            pass
+
+
+def sync_static_catalogs_from_remote(
+    *,
+    files: Optional[Sequence[str]] = None,
+    target_dir: Optional[Path] = None,
+    timeout: int = HTTP_TIMEOUT_SEC,
+    fetcher: Optional[Callable[[str, int], Any]] = None,
+    versions_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Fetch core static JSON catalogs via jsDelivr + GitHub Raw mirrors and atomically write to `data/`.
+
+    On 404 / invalid JSON / network failure for any file, existing local files are preserved untouched.
+    """
+    import hashlib
+
+    target_files = [
+        str(f).strip()
+        for f in (files if files is not None else REMOTE_STATIC_CATALOG_FILES)
+        if str(f).strip()
+    ]
+    dest_dir = Path(target_dir) if target_dir is not None else get_data_dir()
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    fetch_fn = fetcher or (lambda url, to: _fetch_json(url, timeout=to))
+
+    updated_files: List[str] = []
+    failed_files: Dict[str, str] = {}
+    file_hashes: Dict[str, str] = {}
+    source_urls: Dict[str, str] = {}
+
+    for fname in target_files:
+        urls = build_github_cdn_urls("YJGame/Riven-Lens", "main", f"data/{fname}")
+        payload: Any = None
+        used_url = ""
+        last_err: Optional[Exception] = None
+        for url in urls:
+            try:
+                raw = fetch_fn(url, int(timeout))
+                if isinstance(raw, (bytes, bytearray)):
+                    raw = json.loads(raw.decode("utf-8"))
+                elif isinstance(raw, str):
+                    raw = json.loads(raw)
+                if validate_static_catalog_payload(fname, raw):
+                    payload = raw
+                    used_url = url
+                    break
+                last_err = ValueError(f"Invalid schema for {fname}")
+            except Exception as exc:
+                last_err = exc
+
+        if payload is None:
+            failed_files[fname] = str(last_err or "download failed")
+            continue
+
+        dest_file = dest_dir / fname
+        _write_json_atomic(dest_file, payload)
+        digest = hashlib.sha256(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()[:12]
+        updated_files.append(fname)
+        file_hashes[fname] = digest
+        source_urls[fname] = used_url
+
+    if not updated_files:
+        err_preview = "; ".join(f"{k}: {v}" for k, v in list(failed_files.items())[:3])
+        raise RuntimeError(f"All static catalog downloads failed ({err_preview})")
+
+    if target_dir is None:
+        reload_static_catalog_caches(updated_files)
+
+    result = {
+        "updated_files": updated_files,
+        "failed_files": failed_files,
+        "updated_count": len(updated_files),
+        "total_count": len(target_files),
+        "hashes": file_hashes,
+        "source_urls": source_urls,
+    }
+    if versions_path is not None or target_dir is None:
+        record_data_version(
+            "static_catalogs",
+            meta={"updated_count": len(updated_files), "hashes": file_hashes},
+            path=versions_path,
+        )
+    return result
 
 PLAYER_BUILDS_REMOTE_URLS: Tuple[str, ...] = (
     "https://fastly.jsdelivr.net/gh/YJGame/Riven-Lens@main/data/Build/companion_and_frame_templates.json",
@@ -1379,13 +1543,15 @@ class HotDataManager(_QtObject):  # type: ignore[misc]
         return bool(self._is_updating) or self._update_lock.locked()
 
     def _emit_reloaded(self, updated_modules: List[str]) -> None:
-        if updated_modules and any(m in updated_modules for m in ("mods", "builds", "weapons")):
+        if updated_modules and any(m in updated_modules for m in ("mods", "builds", "weapons", "static_catalogs")):
             try:
                 from src.build_optimizer import reload_optimizer_catalog
 
                 reload_optimizer_catalog()
             except Exception:
                 pass
+        if updated_modules and "static_catalogs" in updated_modules:
+            reload_static_catalog_caches()
         if _HAS_PYQT_HOT and updated_modules:
             try:
                 self.data_hot_reloaded.emit(list(updated_modules))
@@ -1493,6 +1659,8 @@ class HotDataManager(_QtObject):  # type: ignore[misc]
                         )
                     elif mod == "player_builds":
                         res = sync_player_builds_from_remote()
+                    elif mod == "static_catalogs":
+                        res = sync_static_catalogs_from_remote(versions_path=v_path)
                     elif mod == "riven":
                         res = safe_sync(force=force)
                         if res.get("status") == "failed":

@@ -198,6 +198,7 @@ _MISSION_ZH: Dict[str, str] = {
     "Elite Sanctuary Onslaught": "精英圣殿突袭",
     "Arbitrations": "仲裁",
     "Harvest": "采收花粉",
+    "Convoy": "护送车队",
     "Convoy Defense": "护送车队",
     "Tau War": "佩里塔远征",
     "Caches": "隐藏储藏箱",
@@ -258,6 +259,7 @@ _SYNDICATE_ZH: Dict[str, str] = {
     "nightwave": "午夜电波",
     "perita vanguard": "佩里塔先锋",
     "tau": "Tau 集团",
+    "operational supply": "行动补给",
 }
 
 _SYNDICATE_NPC_ZH: Dict[str, str] = {
@@ -298,6 +300,7 @@ _SYNDICATE_RANK_ZH: Dict[str, str] = {
     "brave": "勇敢",
     "valiant": "英勇",
     "defender": "保卫者",
+    "guardian": "守护者",
     "protector": "守护者",
     "general": "将军",
     # Arbiters of Hexis
@@ -618,13 +621,23 @@ class ModRecord:
     @classmethod
     def from_dict(cls, raw: Dict[str, Any]) -> "ModRecord":
         en_name = str(raw.get("en") or "")
-        zh_name = _OFFICIAL_MOD_ZH_OVERRIDES.get(en_name.strip().lower()) or str(raw.get("zh") or "")
+        en_low = en_name.strip().lower()
+        zh_name = _OFFICIAL_MOD_ZH_OVERRIDES.get(en_low) or str(raw.get("zh") or "")
+        mod_type = str(raw.get("tp") or "Mod")
+        polarity = str(raw.get("pol") or "")
+        if en_low in _RAILJACK_BATTLE_MODS:
+            if not mod_type or mod_type.lower() == "mod":
+                mod_type = "Railjack Battle Mod"
+            if not polarity:
+                polarity = "Universal"
+        elif "transmute core" in en_low and (not mod_type or mod_type.lower() == "mod"):
+            mod_type = "Transmute Core"
         return cls(
             name_en=en_name,
             name_zh=zh_name,
             slug=str(raw.get("sl") or ""),
-            mod_type=str(raw.get("tp") or "Mod"),
-            polarity=str(raw.get("pol") or ""),
+            mod_type=mod_type,
+            polarity=polarity,
             rarity=str(raw.get("rar") or "Common"),
             tradable=bool(raw.get("tr", True)),
             wm_slug=str(raw.get("wm") or ""),
@@ -640,6 +653,19 @@ class ModRecord:
             unique_name=str(raw.get("un") or ""),
         )
 
+
+# Railjack Battle Mods (Plexus Battle Avionics) — official WFCD polarity is Universal, type is Plexus/Railjack Battle
+_RAILJACK_BATTLE_MODS: Set[str] = {
+    "blackout pulse",
+    "countermeasures",
+    "munitions vortex",
+    "particle ram",
+    "phoenix blaze",
+    "seeker volley",
+    "shatter burst",
+    "tether",
+    "void hole",
+}
 
 # Official DE PublicExport live zh_CN names for newly added Mods where upstream WM/WFCD dicts lagged behind
 _OFFICIAL_MOD_ZH_OVERRIDES: Dict[str, str] = {
@@ -869,13 +895,17 @@ def _translate_enemy_name(
     if direct:
         return direct
 
-    # Handle parenthetical suffix like `Eidolon Gantulyst (Capture)` or `Bladeswarm Crewship (Steel Path)`
+    # Handle parenthetical suffix like `Eidolon Gantulyst (Capture)` or `Angst (Level 0 - 100)`
     m = re.match(r"^(.+?)\s*\(([^)]+)\)$", name)
     if m:
         base = m.group(1).strip()
         suf = m.group(2).strip()
         base_zh = rev.get(base.lower()) or _translate_compound_enemy_name(base, rev) or base
-        suf_zh = _EN_SUFFIX_ZH.get(suf.lower()) or rev.get(suf.lower(), suf)
+        m_lvl = re.match(r"^Level\s+(\d+\s*-\s*\d+)$", suf, re.IGNORECASE)
+        if m_lvl:
+            suf_zh = f"等级 {m_lvl.group(1)}"
+        else:
+            suf_zh = _EN_SUFFIX_ZH.get(suf.lower()) or rev.get(suf.lower(), suf)
         if base_zh != base or suf_zh != suf:
             return f"{base_zh}（{suf_zh}）"
 
@@ -980,6 +1010,41 @@ def _localize_node_string(
     if endless_zh:
         return endless_zh
 
+    # Duviri Static Undercroft Portal (+ optional Steel Path / Hard)
+    if "static undercroft portal" in low:
+        sp_zh = "（钢铁之路）" if ("steel path" in low or "(hard)" in low) else ""
+        return f"双衍王境 · 固定地穴传送门{sp_zh}"
+
+    # Deep / Temporal Archimedea Rewards
+    m_arch = re.match(
+        r"^(Deep|Temporal)\s+Archimedea\s+(Silver|Gold|Legendary)\s+Rewards$",
+        loc,
+        re.IGNORECASE,
+    )
+    if m_arch:
+        arch_zh = "深层科研" if m_arch.group(1).lower() == "deep" else "时光科研"
+        tier_zh = {"silver": "白银", "gold": "黄金", "legendary": "传说"}.get(
+            m_arch.group(2).lower(), m_arch.group(2)
+        )
+        return f"{arch_zh} · {tier_zh}奖励"
+
+    # The Descendia: Infernum floors
+    if low.startswith("the descendia:"):
+        sp_flag = "steel path" in low or "(hard)" in low
+        m_d20 = re.search(r"infernum\s+(\d+)\s+triple\s+arcane\s+rewards", low)
+        if m_d20:
+            sp_s = " · 钢铁之路" if sp_flag else ""
+            return f"沉沦之地 · 炼狱第 {m_d20.group(1)} 层（三倍赋能奖励{sp_s}）"
+        m_dm = re.search(r"infernum\s+(\d+)\s+and\s+(\d+)\s+arcane\s+rewards", low)
+        if m_dm:
+            sp_s = " · 钢铁之路" if sp_flag else ""
+            return f"沉沦之地 · 炼狱第 {m_dm.group(1)} / {m_dm.group(2)} 层（赋能奖励{sp_s}）"
+        m_d1 = re.search(r"infernum\s+(\d+)", low)
+        if m_d1:
+            sp_s = "（钢铁之路）" if sp_flag else ""
+            return f"沉沦之地 · 炼狱第 {m_d1.group(1)} 层赋能奖励{sp_s}"
+        return f"沉沦之地 · 赋能奖励{'（钢铁之路）' if sp_flag else ''}"
+
     # Syndicate, Rank (`Conclave, Mistral`, `Entrati (Son), Friend`, `Cephalon Simaris, ...`)
     if "/" not in loc:
         syn_zh = _translate_syndicate_string(loc, rev)
@@ -996,6 +1061,17 @@ def _localize_node_string(
         loc = re.sub(r",?\s*Rotation\s+[ABC]", "", loc, flags=re.IGNORECASE).strip()
 
     low_clean = loc.lower()
+    if low_clean.startswith("nokko:"):
+        sp_zh = "（钢铁之路）" if ("steel path" in low_clean or "(hard)" in low_clean) else ""
+        bounty_body = re.sub(r"\s*\((?:steel path|hard|normal)\)\s*", "", loc[6:], flags=re.IGNORECASE).strip()
+        bounty_body = re.sub(r"\s+rewards$", "", bounty_body, flags=re.IGNORECASE).strip()
+        nokko_map = {
+            "corporate restructuring": "企业重组",
+            "critter liberation": "生物解放",
+            "weed the gardens": "清理花园",
+        }
+        b_zh = nokko_map.get(bounty_body.lower()) or rev.get(bounty_body.lower(), bounty_body)
+        return f"Nokko 赏金 · {b_zh}{sp_zh}{rot_s}"
     if low_clean == "elite sanctuary onslaught":
         return f"精英圣殿突袭{rot_s}"
     if low_clean == "sanctuary onslaught":
@@ -1023,7 +1099,8 @@ def _localize_node_string(
             node_zh = sol_zh
         else:
             node_zh = (
-                _CONCLAVE_MODE_ZH.get(node_en.lower())
+                {"antivirus bounty": "杀毒赏金"}.get(node_en.lower())
+                or _CONCLAVE_MODE_ZH.get(node_en.lower())
                 or _PLANET_ZH_LOWER.get(node_en.lower())
                 or rev.get(node_en.lower())
                 or sol_zh
@@ -1033,7 +1110,15 @@ def _localize_node_string(
         if m_mode:
             mode_raw = m_mode.group(1).strip()
             mode_low = mode_raw.lower()
-            if "bounty" in mode_low:
+            m_iso = re.match(
+                r"^Level\s+(\d+\s*-\s*\d+)\s+(Arcana\s+)?Isolation\s+Vault$",
+                mode_raw,
+                re.IGNORECASE,
+            )
+            if m_iso:
+                iso_kind = "奥秘隔离库" if m_iso.group(2) else "隔离库"
+                mode_zh = f"等级 {m_iso.group(1)} {iso_kind}"
+            elif "bounty" in mode_low:
                 mode_zh = "赏金"
             else:
                 mode_zh = _MISSION_ZH_LOWER.get(mode_low) or rev.get(mode_low, mode_raw)
@@ -1930,6 +2015,14 @@ def build_mod_catalog_from_sources(
 
         mod_type = str((wm_m or {}).get("type") or (bm or {}).get("type") or "Mod").strip()
         polarity = str((wm_m or {}).get("polarity") or (bm or {}).get("polarity") or "").strip()
+        en_low = name_en.strip().lower()
+        if en_low in _RAILJACK_BATTLE_MODS:
+            if not mod_type or mod_type.lower() == "mod":
+                mod_type = "Railjack Battle Mod"
+            if not polarity:
+                polarity = "Universal"
+        elif "transmute core" in en_low and (not mod_type or mod_type.lower() == "mod"):
+            mod_type = "Transmute Core"
         rarity = str((wm_m or {}).get("rarity") or (bm or {}).get("rarity") or "Common").strip()
         tradable = bool((wm_m or {}).get("tradable", bool(wm_slug)))
         wiki_title = name_en

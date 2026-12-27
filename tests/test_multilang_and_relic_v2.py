@@ -347,7 +347,7 @@ class TestMultilangAndRelicV2(unittest.TestCase):
 
             # Card 0 (Rank 1 Gold + Vaulted): Gold border #F5C542, Gold Emblem -> 4.7 [plat icon] -> | -> 45 [ducat icon] -> VaultedChestIcon (18x18)
             c0, w0 = _card_widgets(0)
-            self.assertIn("#F5C542", c0.styleSheet())
+            self.assertIn("#D97706", c0.styleSheet())
             self.assertEqual(
                 [w.objectName() for w in w0],
                 ["RelicRankStar", "RelicPlatLabel", "RelicPlatIcon", "RelicDivider", "RelicDucatLabel", "RelicDucatIcon", "VaultedChestIcon"],
@@ -361,7 +361,7 @@ class TestMultilangAndRelicV2(unittest.TestCase):
 
             # Card 1 (Rank 2 Silver + Unvaulted): Silver border #C0C8D4, Silver Emblem -> 3.6 [plat icon] -> | -> 45 [ducat icon] (NO chest icon!)
             c1, w1 = _card_widgets(1)
-            self.assertIn("#C0C8D4", c1.styleSheet())
+            self.assertIn("#64748B", c1.styleSheet())
             self.assertEqual(
                 [w.objectName() for w in w1],
                 ["RelicRankStar", "RelicPlatLabel", "RelicPlatIcon", "RelicDivider", "RelicDucatLabel", "RelicDucatIcon"],
@@ -371,7 +371,7 @@ class TestMultilangAndRelicV2(unittest.TestCase):
 
             # Card 2 (Normal + Unvaulted): Dark border #334155, NO star, NO chest -> 1.5 [plat icon] -> | -> 15 [ducat icon]
             c2, w2 = _card_widgets(2)
-            self.assertIn("#334155", c2.styleSheet())
+            self.assertIn("#181818", c2.styleSheet())
             self.assertEqual(
                 [w.objectName() for w in w2],
                 ["RelicPlatLabel", "RelicPlatIcon", "RelicDivider", "RelicDucatLabel", "RelicDucatIcon"],
@@ -380,7 +380,7 @@ class TestMultilangAndRelicV2(unittest.TestCase):
 
             # Card 3 (Normal + Vaulted): Dark border #334155, NO star -> 2 [plat icon] -> | -> 15 [ducat icon] -> VaultedChestIcon (18x18)
             c3, w3 = _card_widgets(3)
-            self.assertIn("#334155", c3.styleSheet())
+            self.assertIn("#181818", c3.styleSheet())
             self.assertEqual(
                 [w.objectName() for w in w3],
                 ["RelicPlatLabel", "RelicPlatIcon", "RelicDivider", "RelicDucatLabel", "RelicDucatIcon", "VaultedChestIcon"],
@@ -539,7 +539,7 @@ class TestMultilangAndRelicV2(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             cfg_path = Path(tmpdir) / "user_settings.json"
             s = UserSettings()
-            self.assertEqual(s.theme_preset, "orokin_void")
+            self.assertEqual(s.theme_preset, "paper_brutal")
             self.assertEqual(s.hotkey_open_panel, DEFAULT_OPEN_PANEL_HOTKEY)
             self.assertEqual(s.miss_collapse_count, DEFAULT_MISS_COLLAPSE_COUNT)
             self.assertEqual(s.auto_collapse_seconds, 0)

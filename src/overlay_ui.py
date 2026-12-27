@@ -19,7 +19,7 @@ import ctypes
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QMouseEvent, QPainter, QPen
@@ -77,6 +77,7 @@ from src.settings_manager import (
     clamp_overlay_font_size,
     hex_to_rgba,
     normalize_collapse_seconds,
+    resolve_safe_theme_tokens_from_colors,
     resolve_theme_colors,
 )
 from src.wm_client import WMMarketReport, load_wm_top10_cache, save_wm_top10_entry
@@ -148,8 +149,44 @@ def _make_px_font(
     return font
 
 
-def _make_grade_badge(grade: str, size: int = 38, font_px: int = 19) -> QLabel:
-    fg, bg, border = GRADE_COLORS.get(grade, GRADE_COLORS["?"])
+def _resolve_grade_colors(grade: str, tokens: Optional[Dict[str, Any]] = None) -> tuple[str, str, str]:
+    if tokens is None or not tokens.get("is_light"):
+        return GRADE_COLORS.get(grade, GRADE_COLORS["?"])
+    mapping = {
+        "S": tokens["warning_text"],
+        "A": tokens["success_text"],
+        "B": tokens["info_text"],
+        "C": tokens["danger_text"],
+    }
+    fg = mapping.get(grade, "#6D28D9")
+    return fg, hex_to_rgba(fg, 28), fg
+
+
+_TAG_WARNING = {"SSS 反转神负", "融合双暴", "弱点增伤", "重击神配", "全中推荐", "双暴多重", "双暴基伤", "双暴"}
+_TAG_SUCCESS = {"无害负", "融合基伤多重", "基伤多重", "多重配暴"}
+
+
+def _resolve_tag_colors(canonical_tag: str, tokens: Optional[Dict[str, Any]] = None) -> tuple[str, str]:
+    if tokens is None or not tokens.get("is_light"):
+        return TAG_STYLE_MAP.get(canonical_tag, ("#D8B4FE", "rgba(168, 85, 247, 36)"))
+    if canonical_tag == "伤筋负":
+        fg = tokens["danger_text"]
+    elif canonical_tag == "融合词条":
+        fg = tokens["info_text"]
+    elif canonical_tag in _TAG_SUCCESS:
+        fg = tokens["success_text"]
+    elif canonical_tag in _TAG_WARNING:
+        fg = tokens["warning_text"]
+    else:
+        fg = tokens["accent_text"]
+    return fg, hex_to_rgba(fg, 24)
+
+
+def _make_grade_badge(
+    grade: str, size: int = 38, font_px: int = 19, tokens: Optional[Dict[str, Any]] = None
+) -> QLabel:
+    fg, bg, border = _resolve_grade_colors(grade, tokens)
+    rad = 2 if (tokens and tokens.get("is_paper_brutal")) else max(6, size // 4)
     badge = QLabel(grade)
     badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
     badge.setFixedSize(size, size)
@@ -160,15 +197,18 @@ def _make_grade_badge(grade: str, size: int = 38, font_px: int = 19) -> QLabel:
             color: {fg};
             background-color: {bg};
             border: 1.5px solid {border};
-            border-radius: {max(6, size // 4)}px;
+            border-radius: {rad}px;
         }}
         """
     )
     return badge
 
 
-def _make_tag_pill(canonical_tag: str, lang: str, font_px: int = 11) -> QLabel:
-    fg, bg = TAG_STYLE_MAP.get(canonical_tag, ("#D8B4FE", "rgba(168, 85, 247, 36)"))
+def _make_tag_pill(
+    canonical_tag: str, lang: str, font_px: int = 11, tokens: Optional[Dict[str, Any]] = None
+) -> QLabel:
+    fg, bg = _resolve_tag_colors(canonical_tag, tokens)
+    brutal = bool(tokens and tokens.get("is_paper_brutal"))
     pill = QLabel(I18N.tag_name(canonical_tag, lang))
     pill.setFont(_make_px_font(_ui_font_family(lang), font_px, QFont.Weight.DemiBold))
     pill.setStyleSheet(
@@ -176,8 +216,8 @@ def _make_tag_pill(canonical_tag: str, lang: str, font_px: int = 11) -> QLabel:
         QLabel {{
             color: {fg};
             background-color: {bg};
-            border: 1px solid {fg};
-            border-radius: 5px;
+            border: 1px solid {'#181818' if brutal else fg};
+            border-radius: {'2px' if brutal else '5px'};
             padding: 2px 6px;
         }}
         """
@@ -532,6 +572,7 @@ class SingleRivenCardWidget(QFrame):
         self._base_px = clamp_overlay_font_size(base_font_px)
         self._enable_rainbow_98 = bool(enable_rainbow_98)
         self._theme = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme)
         self.rainbow_stat_widgets: List[RainbowStatRowWidget] = []
 
         self._weapon_name = card.evaluation.weapon_name or card.riven.weapon_name or ""
@@ -556,26 +597,35 @@ class SingleRivenCardWidget(QFrame):
         self.setObjectName("SingleCard")
         self.setMinimumWidth(min(min_card_width, max_card_width))
         self.setMaximumWidth(max_card_width)
+        t = self._tokens
+        is_brutal = bool(t["is_paper_brutal"])
         if highlight_role == "winner":
-            border_css = f"2px solid {self._theme['accent']}"
-            bg_css = hex_to_rgba(self._theme["bg"], 242)
+            bg_css = hex_to_rgba(t["bg_card"], 246)
+            bd_col, bd_w = t["accent"], "2px"
         elif highlight_role == "loser":
-            border_css = f"1.2px solid {hex_to_rgba(self._theme['border'], 125)}"
-            bg_css = hex_to_rgba(self._theme["bg"], 216)
+            bg_css = hex_to_rgba(t["bg_card"], 224)
+            bd_col, bd_w = (t["border"], "2px") if is_brutal else (hex_to_rgba(t["border"], 135), "1.2px")
         else:
-            border_css = f"1.5px solid {hex_to_rgba(self._theme['border'], 200)}"
-            bg_css = hex_to_rgba(self._theme["bg"], 234)
+            bg_css = hex_to_rgba(t["bg_card"], 242)
+            bd_col, bd_w = (t["border"], "2px") if is_brutal else (hex_to_rgba(t["border"], 210), "1.5px")
+        if is_brutal:
+            border_css = (
+                f"border: {bd_w} solid {bd_col}; border-right: 4px solid {t['border']}; "
+                f"border-bottom: 4px solid {t['border']}; border-radius: 2px;"
+            )
+        else:
+            border_css = f"border: {bd_w} solid {bd_col}; border-radius: 12px;"
 
         self.setStyleSheet(
             f"""
             QFrame#SingleCard {{
                 background-color: {bg_css};
-                border: {border_css};
-                border-radius: 12px;
+                {border_css}
             }}
             QLabel {{
-                color: {self._theme['text']};
+                color: {t['text']};
                 background: transparent;
+                border: none;
             }}
             """
         )
@@ -596,6 +646,8 @@ class SingleRivenCardWidget(QFrame):
         note_px = max(9, base_px - 1)
         tag_px = max(8, base_px - 2)
         pad = max(10, int(round(base_px * 1.05)))
+        t = self._tokens
+        is_brutal = bool(t["is_paper_brutal"])
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(pad, max(9, pad - 2), pad, max(9, pad - 2))
@@ -606,7 +658,9 @@ class SingleRivenCardWidget(QFrame):
             side_row.setSpacing(6)
             side_lbl = QLabel(_localize_side_label(card.label, lang))
             side_lbl.setFont(_make_px_font(font_fam, note_px, QFont.Weight.Bold))
-            side_lbl.setStyleSheet("color: #FFD166;" if highlight_role == "winner" else "color: #C4B5FD;")
+            side_lbl.setStyleSheet(
+                f"color: {t['accent_text'] if highlight_role == 'winner' else t['text_muted']}; background: transparent; border: none;"
+            )
             side_row.addWidget(side_lbl)
 
             if highlight_role == "winner":
@@ -614,13 +668,14 @@ class SingleRivenCardWidget(QFrame):
                 rec_badge = QLabel(rec_text)
                 rec_badge.setFont(_make_px_font(font_fam, tag_px, QFont.Weight.Bold))
                 rec_badge.setStyleSheet(
-                    """
-                    QLabel {
-                        color: #1A1228;
-                        background-color: #FFD166;
-                        border-radius: 5px;
+                    f"""
+                    QLabel {{
+                        color: {t['accent_fg']};
+                        background-color: {t['accent']};
+                        border: none;
+                        border-radius: {'2px' if is_brutal else '5px'};
                         padding: 1px 7px;
-                    }
+                    }}
                     """
                 )
                 side_row.addWidget(rec_badge)
@@ -632,7 +687,7 @@ class SingleRivenCardWidget(QFrame):
         header.setSpacing(10)
         big_badge_sz = max(32, int(round(base_px * 2.85)))
         big_badge_font = max(14, int(round(base_px * 1.45)))
-        header.addWidget(_make_grade_badge(ev.overall_grade, size=big_badge_sz, font_px=big_badge_font))
+        header.addWidget(_make_grade_badge(ev.overall_grade, size=big_badge_sz, font_px=big_badge_font, tokens=t))
 
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
@@ -649,7 +704,7 @@ class SingleRivenCardWidget(QFrame):
         )
         title_lbl = QLabel(display_title)
         title_lbl.setFont(_make_px_font(font_fam, title_px, QFont.Weight.Bold))
-        title_lbl.setStyleSheet(f"color: {self._theme['text']};")
+        title_lbl.setStyleSheet(f"color: {t['text']}; background: transparent; border: none;")
         title_lbl.setWordWrap(True)
         title_col.addWidget(title_lbl)
 
@@ -665,7 +720,7 @@ class SingleRivenCardWidget(QFrame):
 
         meta_lbl = QLabel(" · ".join(meta_parts))
         meta_lbl.setFont(_make_px_font(font_fam, note_px))
-        meta_lbl.setStyleSheet("color: #B9A3DF;")
+        meta_lbl.setStyleSheet(f"color: {t['text_muted']}; background: transparent; border: none;")
         meta_lbl.setWordWrap(True)
         title_col.addWidget(meta_lbl)
 
@@ -676,9 +731,9 @@ class SingleRivenCardWidget(QFrame):
         # Matched Incarnon / special archetype banner
         arch_disp = ev.matched_archetype_name if lang in ("zh_CN", "zh_TW") else (ev.matched_archetype_name_en or ev.matched_archetype_name)
         if arch_disp:
-            arch_fg = "#FFD166" if ev.has_inverted_god_neg else "#7DD3FC"
-            arch_bg = "rgba(255, 209, 102, 34)" if ev.has_inverted_god_neg else "rgba(56, 189, 248, 28)"
-            arch_border = "rgba(255, 209, 102, 160)" if ev.has_inverted_god_neg else "rgba(56, 189, 248, 130)"
+            arch_fg = t["warning_text"] if ev.has_inverted_god_neg else t["info_text"]
+            arch_bg = hex_to_rgba(arch_fg, 28)
+            arch_border = hex_to_rgba(arch_fg, 150)
             arch_lbl = QLabel(f"✦ {I18N.t('archetype_prefix', lang)}{arch_disp}")
             arch_lbl.setFont(_make_px_font(font_fam, note_px, QFont.Weight.Bold))
             arch_lbl.setStyleSheet(
@@ -687,7 +742,7 @@ class SingleRivenCardWidget(QFrame):
                     color: {arch_fg};
                     background-color: {arch_bg};
                     border: 1px solid {arch_border};
-                    border-radius: 5px;
+                    border-radius: {'2px' if is_brutal else '5px'};
                     padding: 2px 7px;
                 }}
                 """
@@ -699,7 +754,7 @@ class SingleRivenCardWidget(QFrame):
         if warn_disp:
             warn_lbl = QLabel(f"⚠ {warn_disp}")
             warn_lbl.setFont(_make_px_font(font_fam, tag_px, QFont.Weight.DemiBold))
-            warn_lbl.setStyleSheet("color: #FCD34D;")
+            warn_lbl.setStyleSheet(f"color: {t['warning_text']}; background: transparent; border: none;")
             warn_lbl.setWordWrap(True)
             layout.addWidget(warn_lbl)
 
@@ -711,20 +766,20 @@ class SingleRivenCardWidget(QFrame):
                 tags_row = QHBoxLayout()
                 tags_row.setSpacing(5)
                 for tag in tags_list[start_i : start_i + tags_per_row]:
-                    tags_row.addWidget(_make_tag_pill(tag, lang, font_px=tag_px))
+                    tags_row.addWidget(_make_tag_pill(tag, lang, font_px=tag_px, tokens=t))
                 tags_row.addStretch(1)
                 layout.addLayout(tags_row)
 
         # Divider
         divider = QFrame()
         divider.setFrameShape(QFrame.Shape.HLine)
-        divider.setStyleSheet("background-color: rgba(168, 118, 255, 70); max-height: 1px;")
+        divider.setStyleSheet(f"background-color: {t['border_card']}; max-height: 1px; border: none;")
         layout.addWidget(divider)
 
         # Stats rows
         if ev.stat_evaluations:
             for se in ev.stat_evaluations:
-                row_layout = self._build_stat_row(se, lang, base_px)
+                row_layout = self._build_stat_row(se, lang, base_px, tokens=t)
                 should_rainbow = self._enable_rainbow_98 and is_98pct_positive_highlight_stat(se)
                 row_widget = RainbowStatRowWidget(
                     row_layout,
@@ -737,7 +792,7 @@ class SingleRivenCardWidget(QFrame):
         else:
             empty_lbl = QLabel(I18N.t("no_stats", lang))
             empty_lbl.setFont(_make_px_font(font_fam, base_px))
-            empty_lbl.setStyleSheet("color: #FCD34D;")
+            empty_lbl.setStyleSheet(f"color: {t['warning_text']}; background: transparent; border: none;")
             empty_lbl.setWordWrap(True)
             layout.addWidget(empty_lbl)
 
@@ -746,7 +801,7 @@ class SingleRivenCardWidget(QFrame):
         if summary_text:
             verdict = QLabel(f"{I18N.t('verdict_prefix', lang)}{summary_text}")
             verdict.setFont(_make_px_font(font_fam, note_px))
-            verdict.setStyleSheet("color: #D8C4F8; margin-top: 2px;")
+            verdict.setStyleSheet(f"color: {t['text']}; background: transparent; border: none; margin-top: 2px;")
             verdict.setWordWrap(True)
             layout.addWidget(verdict)
 
@@ -754,12 +809,12 @@ class SingleRivenCardWidget(QFrame):
         self._rec_box = QFrame()
         self._rec_box.setObjectName("RecBox")
         self._rec_box.setStyleSheet(
-            """
-            QFrame#RecBox {
-                background-color: rgba(255, 255, 255, 10);
-                border: 1px solid rgba(168, 118, 255, 95);
-                border-radius: 7px;
-            }
+            f"""
+            QFrame#RecBox {{
+                background-color: {hex_to_rgba(t['bg_elevated'], 235)};
+                border: 1px solid {t['border_card']};
+                border-radius: {'2px' if is_brutal else '7px'};
+            }}
             """
         )
         rec_lay = QVBoxLayout(self._rec_box)
@@ -773,18 +828,18 @@ class SingleRivenCardWidget(QFrame):
 
         self._rec_pos_lbl = QLabel("")
         self._rec_pos_lbl.setFont(_make_px_font(font_fam, tag_px, QFont.Weight.DemiBold))
-        self._rec_pos_lbl.setStyleSheet("color: #86EFAC;")
+        self._rec_pos_lbl.setStyleSheet(f"color: {t['success_text']}; background: transparent; border: none;")
         self._rec_pos_lbl.setWordWrap(True)
         rec_lay.addWidget(self._rec_pos_lbl)
 
         rec_sep = QFrame()
         rec_sep.setFrameShape(QFrame.Shape.HLine)
-        rec_sep.setStyleSheet("background-color: rgba(255, 255, 255, 26); max-height: 1px;")
+        rec_sep.setStyleSheet(f"background-color: {t['border_card']}; max-height: 1px; border: none;")
         rec_lay.addWidget(rec_sep)
 
         self._rec_neg_lbl = QLabel("")
         self._rec_neg_lbl.setFont(_make_px_font(font_fam, tag_px, QFont.Weight.DemiBold))
-        self._rec_neg_lbl.setStyleSheet("color: #FDA4AF;")
+        self._rec_neg_lbl.setStyleSheet(f"color: {t['danger_text']}; background: transparent; border: none;")
         self._rec_neg_lbl.setWordWrap(True)
         rec_lay.addWidget(self._rec_neg_lbl)
 
@@ -839,6 +894,7 @@ class SingleRivenCardWidget(QFrame):
         if self._rec_header_lbl is None or self._rec_pos_lbl is None or self._rec_neg_lbl is None:
             return
         lang = self._lang
+        t = self._tokens
         has_wm = bool(self._wm_rec_pos or self._wm_rec_neg) and self._builtin_rec_source != "user_custom"
         self._rec_showing_wm = has_wm
 
@@ -846,16 +902,16 @@ class SingleRivenCardWidget(QFrame):
             pos_list = self._wm_rec_pos
             neg_list = self._wm_rec_neg
             hdr = f"✦ {I18N.t('rec_source_wm_top10', lang)}"
-            hdr_color = "#38BDF8"
-            border_rgba = "rgba(56, 189, 248, 125)"
+            hdr_color = t["info_text"]
+            border_rgba = t["info_text"]
         else:
             pos_list = self._builtin_rec_pos
             neg_list = self._builtin_rec_neg
             src_sub = I18N.rec_source(self._builtin_rec_source, lang)
             base_lbl = I18N.t("rec_source_builtin_label", lang)
             hdr = f"✦ {base_lbl} · {src_sub}" if src_sub and src_sub != base_lbl else f"✦ {base_lbl}"
-            hdr_color = "#D8B4FE"
-            border_rgba = "rgba(168, 118, 255, 95)"
+            hdr_color = t["accent_text"]
+            border_rgba = t["border_card"]
 
         pos_txt = (
             " · ".join(I18N.stat_name(s, lang) for s in pos_list)
@@ -868,7 +924,7 @@ class SingleRivenCardWidget(QFrame):
             else I18N.t("rec_neg_default", lang)
         )
 
-        self._rec_header_lbl.setStyleSheet(f"color: {hdr_color};")
+        self._rec_header_lbl.setStyleSheet(f"color: {hdr_color}; background: transparent; border: none;")
         self._rec_header_lbl.setText(hdr)
         self._rec_pos_lbl.setText(f"+ {I18N.t('rec_pos', lang)}：{pos_txt}")
         self._rec_neg_lbl.setText(f"- {I18N.t('rec_neg', lang)}：{neg_txt}")
@@ -876,9 +932,9 @@ class SingleRivenCardWidget(QFrame):
             self._rec_box.setStyleSheet(
                 f"""
                 QFrame#RecBox {{
-                    background-color: rgba(255, 255, 255, 10);
+                    background-color: {hex_to_rgba(t['bg_elevated'], 235)};
                     border: 1px solid {border_rgba};
-                    border-radius: 7px;
+                    border-radius: {'2px' if t['is_paper_brutal'] else '7px'};
                 }}
                 """
             )
@@ -892,7 +948,8 @@ class SingleRivenCardWidget(QFrame):
         super().hideEvent(event)
 
     @staticmethod
-    def _build_stat_row(se: StatEvaluation, lang: str, base_px: int) -> QVBoxLayout:
+    def _build_stat_row(se: StatEvaluation, lang: str, base_px: int, tokens: Optional[Dict[str, Any]] = None) -> QVBoxLayout:
+        t = tokens or resolve_safe_theme_tokens_from_colors(resolve_theme_colors(DEFAULT_THEME_PRESET, None))
         font_fam = _ui_font_family(lang)
         note_px = max(9, base_px - 1)
         block = QVBoxLayout()
@@ -926,21 +983,22 @@ class SingleRivenCardWidget(QFrame):
         stat_lbl.setFont(_make_px_font(font_fam, base_px, QFont.Weight.DemiBold))
         stat_lbl.setWordWrap(True)
         if se.is_inverted_god_neg:
-            stat_lbl.setStyleSheet("color: #FFD166;")
+            stat_color = t["warning_text"]
         elif se.is_recommended and not se.is_negative:
-            stat_lbl.setStyleSheet("color: #FDE68A;")
+            stat_color = t["warning_text"]
         elif se.is_recommended and se.is_negative:
-            stat_lbl.setStyleSheet("color: #86EFAC;")
+            stat_color = t["success_text"]
         elif se.is_negative:
-            stat_lbl.setStyleSheet("color: #FDA4AF;")
+            stat_color = t["danger_text"]
         else:
-            stat_lbl.setStyleSheet("color: #A7F3D0;")
+            stat_color = t["success_text"]
+        stat_lbl.setStyleSheet(f"color: {stat_color}; background: transparent; border: none;")
         left_col.addWidget(stat_lbl)
 
         if se.missing_base_range:
             notice_lbl = QLabel(I18N.t("hybrid_no_range_notice", lang))
             notice_lbl.setFont(_make_px_font(font_fam, note_px))
-            notice_lbl.setStyleSheet("color: #7DD3FC;")
+            notice_lbl.setStyleSheet(f"color: {t['info_text']}; background: transparent; border: none;")
             notice_lbl.setWordWrap(True)
             left_col.addWidget(notice_lbl)
         elif se.range_display:
@@ -949,24 +1007,24 @@ class SingleRivenCardWidget(QFrame):
                 rng_txt = rng_txt.replace("秒", "s").replace("米", "m")
             range_lbl = QLabel(f"{I18N.t('range_prefix', lang)} {rng_txt}")
             range_lbl.setFont(_make_px_font("Consolas", note_px))
-            range_lbl.setStyleSheet("color: #9A86C2;")
+            range_lbl.setStyleSheet(f"color: {t['text_muted']}; background: transparent; border: none;")
             range_lbl.setWordWrap(True)
             left_col.addWidget(range_lbl)
 
         top_row.addLayout(left_col, stretch=1)
 
-        fg, _, _ = GRADE_COLORS.get(se.grade, GRADE_COLORS["?"])
+        fg, _, _ = _resolve_grade_colors(se.grade, t)
         if se.roll_pct is not None:
             delta_str = f" ({se.delta_pct:+.1f}%)" if se.delta_pct is not None else ""
             pct_lbl = QLabel(f"{se.roll_pct:.0f}%{delta_str}")
             pct_lbl.setFont(_make_px_font("Consolas", note_px, QFont.Weight.Bold))
-            pct_lbl.setStyleSheet(f"color: {fg};")
+            pct_lbl.setStyleSheet(f"color: {fg}; background: transparent; border: none;")
             pct_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             top_row.addWidget(pct_lbl)
 
         sm_badge_sz = max(20, int(round(base_px * 1.75)))
         sm_badge_font = max(9, base_px - 1)
-        top_row.addWidget(_make_grade_badge(se.grade, size=sm_badge_sz, font_px=sm_badge_font))
+        top_row.addWidget(_make_grade_badge(se.grade, size=sm_badge_sz, font_px=sm_badge_font, tokens=t))
         block.addLayout(top_row)
 
         if se.roll_pct is not None:
@@ -978,7 +1036,7 @@ class SingleRivenCardWidget(QFrame):
             bar.setStyleSheet(
                 f"""
                 QProgressBar {{
-                    background-color: rgba(255, 255, 255, 26);
+                    background-color: {'rgba(0, 0, 0, 26)' if t['is_light'] else 'rgba(255, 255, 255, 26)'};
                     border: none;
                     border-radius: 3px;
                 }}
@@ -1033,6 +1091,7 @@ class RivenOverlayWindow(QWidget):
         self._resize_start_geo = QRect()
         self._drag_offset = QPoint(0, 0)
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme_colors)
         self.setMouseTracking(True)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 
@@ -1232,16 +1291,18 @@ class RivenOverlayWindow(QWidget):
             fg = "#DDD6FE"
 
         self._pill_label.setText(txt)
-        pill_bg = hex_to_rgba(self._theme_colors["bg"], 220)
-        pill_border = self._theme_colors["border"] if not self._hotkeys_locked else "#F59E0B"
-        pill_fg = self._theme_colors["text"] if not self._hotkeys_locked else "#FDE68A"
+        t = self._tokens
+        pill_bg = hex_to_rgba(t["bg_card"], 236)
+        pill_border = t["border"] if not self._hotkeys_locked else t["warning_text"]
+        pill_fg = t["text"] if not self._hotkeys_locked else t["warning_text"]
+        pill_rad = "3px" if t["is_paper_brutal"] else "14px"
         self._pill_label.setStyleSheet(
             f"""
             QLabel#CompactPill {{
                 color: {pill_fg};
                 background-color: {pill_bg};
                 border: 1.5px solid {pill_border};
-                border-radius: 14px;
+                border-radius: {pill_rad};
                 padding: 3px 12px;
             }}
             """
@@ -1341,21 +1402,18 @@ class RivenOverlayWindow(QWidget):
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         """Apply new `{bg, border, accent, text}` color theme live across all 4 overlay windows."""
         self._theme_colors = resolve_theme_colors("custom", colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme_colors)
         self.wm_window.set_theme_colors(self._theme_colors)
         self.synergy_window.set_theme_colors(self._theme_colors)
         self.relic_window.set_theme_colors(self._theme_colors)
         self._refresh_mode_badge()
-        self._footer.setStyleSheet(
-            f"""
-            QLabel {{
-                color: {self._theme_colors['text']};
-                background-color: {hex_to_rgba(self._theme_colors['bg'], 210)};
-                border: 1px solid {hex_to_rgba(self._theme_colors['border'], 140)};
-                border-radius: 6px;
-                padding: 3px 10px;
-            }}
-            """
+        self._apply_drag_banner_style()
+        if self._drag_unlocked:
+            self._apply_drag_shell_style()
+        self._apply_compare_banner_style(
+            bool(self._last_comparison is not None and self._last_comparison.winner == "tie")
         )
+        self._apply_footer_style()
         if self._display_mode == "cards" and self._last_cards and self.isVisible():
             self.update_cards(
                 self._last_cards,
@@ -1366,7 +1424,63 @@ class RivenOverlayWindow(QWidget):
                 force_redraw=True,
             )
         elif self._display_mode == "preview" and self.isVisible():
-            self.show_preview_card()
+            self.show_preview_card(dual=self._drag_preview_dual)
+
+    def _apply_drag_banner_style(self) -> None:
+        t = self._tokens
+        self._drag_banner.setStyleSheet(
+            f"""
+            QLabel {{
+                color: {t['accent_fg']};
+                background-color: {t['accent']};
+                border: 1.5px solid {t['border']};
+                border-radius: {'2px' if t['is_paper_brutal'] else '7px'};
+                padding: 5px 10px;
+            }}
+            """
+        )
+
+    def _apply_drag_shell_style(self) -> None:
+        t = self._tokens
+        self._shell_frame.setStyleSheet(
+            f"""
+            QFrame#OverlayShell {{
+                background-color: {hex_to_rgba(t['bg_canvas'], 165)};
+                border: 2px dashed {t['accent_text']};
+                border-radius: {'4px' if t['is_paper_brutal'] else '14px'};
+            }}
+            """
+        )
+
+    def _apply_compare_banner_style(self, tie: bool) -> None:
+        t = self._tokens
+        col = t["info_text"] if tie else t["accent"]
+        head = t["info_text"] if tie else t["accent_text"]
+        self._compare_banner.setStyleSheet(
+            f"""
+            QFrame#CompareBanner {{
+                background-color: {hex_to_rgba(t['bg_card'], 244)};
+                border: 1.5px solid {col};
+                border-radius: {'2px' if t['is_paper_brutal'] else '8px'};
+            }}
+            """
+        )
+        self._compare_headline.setStyleSheet(f"color: {head}; background: transparent; border: none;")
+        self._compare_detail.setStyleSheet(f"color: {t['text']}; background: transparent; border: none;")
+
+    def _apply_footer_style(self) -> None:
+        t = self._tokens
+        self._footer.setStyleSheet(
+            f"""
+            QLabel {{
+                color: {t['text_muted']};
+                background-color: {hex_to_rgba(t['bg_card'], 220)};
+                border: 1px solid {t['border_card']};
+                border-radius: {'2px' if t['is_paper_brutal'] else '6px'};
+                padding: 3px 10px;
+            }}
+            """
+        )
 
     @property
     def font_size_px(self) -> int:
@@ -1433,7 +1547,10 @@ class RivenOverlayWindow(QWidget):
         if self._work_mode == MODE_PAUSED:
             self._mode_badge.hide()
             return
-        accent = "#FBBF24" if self._pending_debounce else get_mode_accent_color(self._work_mode)
+        t = self._tokens
+        accent = t["warning_text"] if self._pending_debounce else (
+            t["accent_text"] if t["is_light"] else get_mode_accent_color(self._work_mode)
+        )
         if self._work_mode == MODE_RIVEN_UNIFIED:
             if self._riven_detect_active:
                 txt = I18N.t("active_badge_riven_unified", self._lang)
@@ -1460,9 +1577,9 @@ class RivenOverlayWindow(QWidget):
             f"""
             QLabel {{
                 color: {accent};
-                background-color: rgba(16, 11, 30, 232);
+                background-color: {hex_to_rgba(t['bg_card'], 244)};
                 border: 1.5px solid {accent};
-                border-radius: 7px;
+                border-radius: {'2px' if t['is_paper_brutal'] else '7px'};
                 padding: 3px 10px;
             }}
             """
@@ -1568,15 +1685,8 @@ class RivenOverlayWindow(QWidget):
         if target:
             self._drag_banner.setText(self._fmt_hk("drag_banner", self._lang))
             self._drag_banner.show()
-            self._shell_frame.setStyleSheet(
-                """
-                QFrame#OverlayShell {
-                    background-color: rgba(24, 16, 44, 140);
-                    border: 2px dashed #FFD166;
-                    border-radius: 14px;
-                }
-                """
-            )
+            self._apply_drag_banner_style()
+            self._apply_drag_shell_style()
             self._shell_layout.setContentsMargins(8, 8, 8, 8)
             self.setCursor(Qt.CursorShape.OpenHandCursor)
         else:
@@ -1779,16 +1889,7 @@ class RivenOverlayWindow(QWidget):
         self._drag_banner = QLabel(self._fmt_hk("drag_banner", self._lang))
         self._drag_banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._drag_banner.setWordWrap(True)
-        self._drag_banner.setStyleSheet(
-            """
-            QLabel {
-                color: #1A1228;
-                background-color: #FFD166;
-                border-radius: 7px;
-                padding: 5px 10px;
-            }
-            """
-        )
+        self._apply_drag_banner_style()
         self._drag_banner.hide()
         self._root.addWidget(self._drag_banner)
 
@@ -1819,28 +1920,18 @@ class RivenOverlayWindow(QWidget):
         # Dual comparison verdict banner
         self._compare_banner = QFrame()
         self._compare_banner.setObjectName("CompareBanner")
-        self._compare_banner.setStyleSheet(
-            """
-            QFrame#CompareBanner {
-                background-color: rgba(24, 18, 42, 236);
-                border: 1.5px solid #FFD166;
-                border-radius: 8px;
-            }
-            """
-        )
         banner_lay = QHBoxLayout(self._compare_banner)
         banner_lay.setContentsMargins(12, 6, 12, 6)
         banner_lay.setSpacing(10)
 
         self._compare_headline = QLabel("")
-        self._compare_headline.setStyleSheet("color: #FFD166;")
         banner_lay.addWidget(self._compare_headline)
 
         self._compare_detail = QLabel("")
-        self._compare_detail.setStyleSheet("color: #E2D4FA;")
         self._compare_detail.setWordWrap(True)
         banner_lay.addWidget(self._compare_detail, stretch=1)
 
+        self._apply_compare_banner_style(False)
         self._compare_banner.hide()
         self._detail_layout.addWidget(self._compare_banner)
 
@@ -1853,17 +1944,7 @@ class RivenOverlayWindow(QWidget):
         self._footer = QLabel(self._fmt_hk("footer_waiting", self._lang))
         self._footer.setAlignment(Qt.AlignmentFlag.AlignRight)
         self._footer.setWordWrap(True)
-        self._footer.setStyleSheet(
-            """
-            QLabel {
-                color: #C7B8EA;
-                background-color: rgba(16, 10, 28, 200);
-                border: 1px solid rgba(168, 118, 255, 110);
-                border-radius: 6px;
-                padding: 3px 10px;
-            }
-            """
-        )
+        self._apply_footer_style()
         self._footer.hide()
         self._detail_layout.addWidget(self._footer)
         self.setWindowOpacity(0.92)
@@ -1943,8 +2024,9 @@ class RivenOverlayWindow(QWidget):
         self.expand_from_pill(restart_timer=False)
         self._clear_cards()
         lang = self._lang
-        bg = hex_to_rgba(self._theme_colors["bg"], 236)
-        border = self._theme_colors["border"]
+        t = self._tokens
+        bg = hex_to_rgba(t["bg_card"], 244)
+        border = t["border"]
         box = QFrame()
         box.setObjectName("F9WorkingCard")
         box.setStyleSheet(
@@ -1952,20 +2034,20 @@ class RivenOverlayWindow(QWidget):
             QFrame#F9WorkingCard {{
                 background-color: {bg};
                 border: 1.5px solid {border};
-                border-radius: 10px;
+                border-radius: {'2px' if t['is_paper_brutal'] else '10px'};
             }}
             """
         )
         lay = QHBoxLayout(box)
         lay.setContentsMargins(14, 10, 16, 10)
         lay.setSpacing(10)
-        spinner = WorkingSpinnerWidget(size_px=max(20, self._font_size_px + 7))
+        spinner = WorkingSpinnerWidget(size_px=max(20, self._font_size_px + 7), color_hex=t["text"])
         self._f9_working_spinner = spinner
         lay.addWidget(spinner)
         lbl_key = "f9_working_riven" if mode == MODE_RIVEN_UNIFIED else "f9_working_chat"
         lbl = QLabel(I18N.t(lbl_key, lang))
         lbl.setFont(_make_px_font(_ui_font_family(lang), self._font_size_px, QFont.Weight.DemiBold))
-        lbl.setStyleSheet("color: #F8FAFC; background: transparent; border: none;")
+        lbl.setStyleSheet(f"color: {t['text']}; background: transparent; border: none;")
         lay.addWidget(lbl)
         self._cards_row.addWidget(box)
         spinner.start()
@@ -2055,19 +2137,19 @@ class RivenOverlayWindow(QWidget):
         box.setMinimumWidth(min_w)
         box.setMaximumWidth(max_w)
         box.setStyleSheet(
-            """
-            QFrame#ToastCard {
-                background-color: rgba(18, 12, 32, 224);
-                border: 1.5px solid rgba(168, 118, 255, 190);
-                border-radius: 10px;
-            }
+            f"""
+            QFrame#ToastCard {{
+                background-color: {hex_to_rgba(self._tokens['bg_card'], 242)};
+                border: 1.5px solid {self._tokens['border']};
+                border-radius: {'2px' if self._tokens['is_paper_brutal'] else '10px'};
+            }}
             """
         )
         lay = QVBoxLayout(box)
         lay.setContentsMargins(16, 11, 16, 11)
         lbl = QLabel(message or self._fmt_hk("startup_toast", lang))
         lbl.setFont(_make_px_font(_ui_font_family(lang), self._font_size_px, QFont.Weight.DemiBold))
-        lbl.setStyleSheet("color: #E9D5FF;")
+        lbl.setStyleSheet(f"color: {self._tokens['text']}; background: transparent; border: none;")
         lbl.setWordWrap(True)
         lay.addWidget(lbl)
         self._cards_row.addWidget(box)
@@ -2220,19 +2302,19 @@ class RivenOverlayWindow(QWidget):
         box.setMinimumWidth(min_w)
         box.setMaximumWidth(max_w)
         box.setStyleSheet(
-            """
-            QFrame#ErrorCard {
-                background-color: rgba(36, 14, 24, 232);
-                border: 1.5px solid rgba(248, 113, 113, 190);
-                border-radius: 10px;
-            }
+            f"""
+            QFrame#ErrorCard {{
+                background-color: {hex_to_rgba(self._tokens['bg_card'], 244)};
+                border: 1.5px solid {self._tokens['danger_text']};
+                border-radius: {'2px' if self._tokens['is_paper_brutal'] else '10px'};
+            }}
             """
         )
         lay = QVBoxLayout(box)
         lay.setContentsMargins(14, 10, 14, 10)
         lbl = QLabel(f"{I18N.t('error_prefix', lang)}{error_msg}")
         lbl.setFont(_make_px_font(_ui_font_family(lang), self._font_size_px))
-        lbl.setStyleSheet("color: #FCA5A5;")
+        lbl.setStyleSheet(f"color: {self._tokens['danger_text']}; background: transparent; border: none;")
         lbl.setWordWrap(True)
         lay.addWidget(lbl)
         self._cards_row.addWidget(box)
@@ -2302,27 +2384,9 @@ class RivenOverlayWindow(QWidget):
             self._compare_headline.setText(headline)
             self._compare_detail.setText(detail)
             if comp.winner == "tie":
-                self._compare_banner.setStyleSheet(
-                    """
-                    QFrame#CompareBanner {
-                        background-color: rgba(24, 18, 42, 236);
-                        border: 1.5px solid #93C5FD;
-                        border-radius: 8px;
-                    }
-                    """
-                )
-                self._compare_headline.setStyleSheet("color: #93C5FD;")
+                self._apply_compare_banner_style(True)
             else:
-                self._compare_banner.setStyleSheet(
-                    """
-                    QFrame#CompareBanner {
-                        background-color: rgba(24, 18, 42, 236);
-                        border: 1.5px solid #FFD166;
-                        border-radius: 8px;
-                    }
-                    """
-                )
-                self._compare_headline.setStyleSheet("color: #FFD166;")
+                self._apply_compare_banner_style(False)
             self._compare_banner.show()
 
             left_role = "winner" if comp.winner == "left" else ("loser" if comp.winner == "right" else "normal")
@@ -2465,7 +2529,7 @@ class RivenOverlayWindow(QWidget):
         super().paintEvent(event)
         if self._drag_unlocked:
             painter = QPainter(self)
-            draw_resize_corner_grips(painter, self.rect(), self._theme_colors.get("accent", "#FFD166"))
+            draw_resize_corner_grips(painter, self.rect(), self._tokens["accent_text"])
             painter.end()
 
     def _apply_live_resize_px(self, total_w: int, total_h: Optional[int] = None) -> None:

@@ -1223,6 +1223,320 @@ class IconManager(QObject):
             self._tinted_icon_cache[cache_key] = qicon
         return qicon
 
+    def get_mono_glyph_icon(
+        self,
+        glyph: str,
+        size: int = 16,
+        color_hex: str = "#181818",
+    ) -> QIcon:
+        """Draw a crisp monochrome line-art UI icon purely in memory (zero disk cache)."""
+        sz = max(12, int(size))
+        gname = str(glyph or "").strip().lower()
+        col_norm = str(color_hex or "#181818").strip().upper()
+        cache_key = (f"__glyph_{gname}", sz, col_norm, "", False)
+        with self._lock:
+            cached = self._tinted_icon_cache.get(cache_key)
+            if cached is not None and not cached.isNull():
+                return cached
+
+        pm = QPixmap(sz, sz)
+        pm.fill(Qt.GlobalColor.transparent)
+        col = QColor(col_norm)
+        if not col.isValid():
+            col = QColor("#181818")
+
+        painter = QPainter(pm)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            s = float(sz)
+            pen_w = max(1.3, s * 0.105)
+            pen = painter.pen()
+            pen.setColor(col)
+            pen.setWidthF(pen_w)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+
+            from PyQt6.QtCore import QPointF, QRectF
+
+            if gname == "bell":
+                p = QPainterPath()
+                p.moveTo(s * 0.25, s * 0.68)
+                p.lineTo(s * 0.25, s * 0.45)
+                p.cubicTo(s * 0.25, s * 0.20, s * 0.75, s * 0.20, s * 0.75, s * 0.45)
+                p.lineTo(s * 0.75, s * 0.68)
+                p.lineTo(s * 0.84, s * 0.76)
+                p.lineTo(s * 0.16, s * 0.76)
+                p.closeSubpath()
+                painter.drawPath(p)
+                painter.drawArc(QRectF(s * 0.40, s * 0.74, s * 0.20, s * 0.14), 180 * 16, 180 * 16)
+            elif gname == "refresh":
+                r = QRectF(s * 0.18, s * 0.18, s * 0.64, s * 0.64)
+                painter.drawArc(r, 40 * 16, 280 * 16)
+                painter.drawLine(QPointF(s * 0.70, s * 0.16), QPointF(s * 0.76, s * 0.34))
+                painter.drawLine(QPointF(s * 0.56, s * 0.32), QPointF(s * 0.76, s * 0.34))
+            elif gname == "sliders":
+                for y_frac, knob_x in ((0.28, 0.36), (0.50, 0.66), (0.72, 0.42)):
+                    y = s * y_frac
+                    painter.drawLine(QPointF(s * 0.14, y), QPointF(s * 0.86, y))
+                    painter.setBrush(col)
+                    painter.drawEllipse(QPointF(s * knob_x, y), s * 0.08, s * 0.08)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+            elif gname == "upload":
+                painter.drawLine(QPointF(s * 0.50, s * 0.66), QPointF(s * 0.50, s * 0.18))
+                painter.drawLine(QPointF(s * 0.30, s * 0.36), QPointF(s * 0.50, s * 0.16))
+                painter.drawLine(QPointF(s * 0.70, s * 0.36), QPointF(s * 0.50, s * 0.16))
+                p = QPainterPath()
+                p.moveTo(s * 0.18, s * 0.64)
+                p.lineTo(s * 0.18, s * 0.82)
+                p.lineTo(s * 0.82, s * 0.82)
+                p.lineTo(s * 0.82, s * 0.64)
+                painter.drawPath(p)
+            elif gname == "shield":
+                p = QPainterPath()
+                p.moveTo(s * 0.50, s * 0.12)
+                p.lineTo(s * 0.82, s * 0.24)
+                p.lineTo(s * 0.80, s * 0.54)
+                p.cubicTo(s * 0.78, s * 0.72, s * 0.64, s * 0.83, s * 0.50, s * 0.90)
+                p.cubicTo(s * 0.36, s * 0.83, s * 0.22, s * 0.72, s * 0.20, s * 0.54)
+                p.lineTo(s * 0.18, s * 0.24)
+                p.closeSubpath()
+                painter.drawPath(p)
+            elif gname == "keyboard":
+                painter.drawRoundedRect(QRectF(s * 0.12, s * 0.26, s * 0.76, s * 0.48), s * 0.08, s * 0.08)
+                for row_y in (0.42, 0.56):
+                    for col_x in (0.24, 0.41, 0.58, 0.75):
+                        painter.drawPoint(QPointF(s * col_x, s * row_y))
+                painter.drawLine(QPointF(s * 0.32, s * 0.64), QPointF(s * 0.68, s * 0.64))
+            elif gname == "palette":
+                painter.drawEllipse(QRectF(s * 0.14, s * 0.14, s * 0.72, s * 0.72))
+                painter.setBrush(col)
+                for dx, dy in ((0.38, 0.34), (0.60, 0.34), (0.34, 0.56), (0.58, 0.62)):
+                    painter.drawEllipse(QPointF(s * dx, s * dy), s * 0.055, s * 0.055)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+            elif gname == "warning":
+                p = QPainterPath()
+                p.moveTo(s * 0.50, s * 0.14)
+                p.lineTo(s * 0.88, s * 0.84)
+                p.lineTo(s * 0.12, s * 0.84)
+                p.closeSubpath()
+                painter.drawPath(p)
+                painter.drawLine(QPointF(s * 0.50, s * 0.38), QPointF(s * 0.50, s * 0.60))
+                painter.drawPoint(QPointF(s * 0.50, s * 0.73))
+            elif gname == "gem":
+                p = QPainterPath()
+                p.moveTo(s * 0.26, s * 0.20)
+                p.lineTo(s * 0.74, s * 0.20)
+                p.lineTo(s * 0.88, s * 0.40)
+                p.lineTo(s * 0.50, s * 0.86)
+                p.lineTo(s * 0.12, s * 0.40)
+                p.closeSubpath()
+                painter.drawPath(p)
+                painter.drawLine(QPointF(s * 0.12, s * 0.40), QPointF(s * 0.88, s * 0.40))
+            elif gname == "flame":
+                p = QPainterPath()
+                p.moveTo(s * 0.50, s * 0.12)
+                p.cubicTo(s * 0.80, s * 0.36, s * 0.84, s * 0.68, s * 0.50, s * 0.88)
+                p.cubicTo(s * 0.16, s * 0.68, s * 0.20, s * 0.36, s * 0.50, s * 0.12)
+                painter.drawPath(p)
+            elif gname == "pin":
+                painter.drawLine(QPointF(s * 0.30, s * 0.20), QPointF(s * 0.70, s * 0.20))
+                painter.drawLine(QPointF(s * 0.36, s * 0.20), QPointF(s * 0.32, s * 0.52))
+                painter.drawLine(QPointF(s * 0.64, s * 0.20), QPointF(s * 0.68, s * 0.52))
+                painter.drawLine(QPointF(s * 0.22, s * 0.52), QPointF(s * 0.78, s * 0.52))
+                painter.drawLine(QPointF(s * 0.50, s * 0.52), QPointF(s * 0.50, s * 0.86))
+            elif gname == "alert":
+                painter.drawEllipse(QRectF(s * 0.14, s * 0.14, s * 0.72, s * 0.72))
+                painter.drawLine(QPointF(s * 0.50, s * 0.32), QPointF(s * 0.50, s * 0.56))
+                painter.drawPoint(QPointF(s * 0.50, s * 0.70))
+            elif gname == "swords":
+                painter.drawLine(QPointF(s * 0.20, s * 0.80), QPointF(s * 0.80, s * 0.20))
+                painter.drawLine(QPointF(s * 0.16, s * 0.62), QPointF(s * 0.38, s * 0.84))
+                painter.drawLine(QPointF(s * 0.80, s * 0.80), QPointF(s * 0.20, s * 0.20))
+                painter.drawLine(QPointF(s * 0.62, s * 0.84), QPointF(s * 0.84, s * 0.62))
+            elif gname == "search":
+                painter.drawEllipse(QRectF(s * 0.16, s * 0.16, s * 0.50, s * 0.50))
+                painter.drawLine(QPointF(s * 0.58, s * 0.58), QPointF(s * 0.84, s * 0.84))
+            elif gname == "fissure":
+                painter.drawEllipse(QRectF(s * 0.16, s * 0.16, s * 0.68, s * 0.68))
+                painter.drawEllipse(QRectF(s * 0.34, s * 0.34, s * 0.32, s * 0.32))
+                painter.drawPoint(QPointF(s * 0.50, s * 0.50))
+            elif gname == "calendar":
+                painter.drawRoundedRect(QRectF(s * 0.14, s * 0.22, s * 0.72, s * 0.64), s * 0.08, s * 0.08)
+                painter.drawLine(QPointF(s * 0.14, s * 0.42), QPointF(s * 0.86, s * 0.42))
+                painter.drawLine(QPointF(s * 0.32, s * 0.12), QPointF(s * 0.32, s * 0.28))
+                painter.drawLine(QPointF(s * 0.68, s * 0.12), QPointF(s * 0.68, s * 0.28))
+            elif gname == "radio":
+                painter.drawEllipse(QRectF(s * 0.42, s * 0.42, s * 0.16, s * 0.16))
+                painter.drawArc(QRectF(s * 0.24, s * 0.24, s * 0.52, s * 0.52), 135 * 16, 90 * 16)
+                painter.drawArc(QRectF(s * 0.24, s * 0.24, s * 0.52, s * 0.52), -45 * 16, 90 * 16)
+                painter.drawArc(QRectF(s * 0.10, s * 0.10, s * 0.80, s * 0.80), 135 * 16, 90 * 16)
+                painter.drawArc(QRectF(s * 0.10, s * 0.10, s * 0.80, s * 0.80), -45 * 16, 90 * 16)
+            elif gname == "star":
+                p = QPainterPath()
+                p.moveTo(s * 0.50, s * 0.12)
+                p.lineTo(s * 0.60, s * 0.40)
+                p.lineTo(s * 0.88, s * 0.50)
+                p.lineTo(s * 0.60, s * 0.60)
+                p.lineTo(s * 0.50, s * 0.88)
+                p.lineTo(s * 0.40, s * 0.60)
+                p.lineTo(s * 0.12, s * 0.50)
+                p.lineTo(s * 0.40, s * 0.40)
+                p.closeSubpath()
+                painter.drawPath(p)
+            elif gname == "scale":
+                painter.drawLine(QPointF(s * 0.50, s * 0.16), QPointF(s * 0.50, s * 0.84))
+                painter.drawLine(QPointF(s * 0.30, s * 0.84), QPointF(s * 0.70, s * 0.84))
+                painter.drawLine(QPointF(s * 0.18, s * 0.30), QPointF(s * 0.82, s * 0.30))
+                painter.drawLine(QPointF(s * 0.18, s * 0.30), QPointF(s * 0.12, s * 0.56))
+                painter.drawLine(QPointF(s * 0.18, s * 0.30), QPointF(s * 0.28, s * 0.56))
+                painter.drawLine(QPointF(s * 0.12, s * 0.56), QPointF(s * 0.28, s * 0.56))
+                painter.drawLine(QPointF(s * 0.82, s * 0.30), QPointF(s * 0.72, s * 0.56))
+                painter.drawLine(QPointF(s * 0.82, s * 0.30), QPointF(s * 0.88, s * 0.56))
+                painter.drawLine(QPointF(s * 0.72, s * 0.56), QPointF(s * 0.88, s * 0.56))
+            elif gname == "cart":
+                p = QPainterPath()
+                p.moveTo(s * 0.12, s * 0.22)
+                p.lineTo(s * 0.26, s * 0.22)
+                p.lineTo(s * 0.36, s * 0.66)
+                p.lineTo(s * 0.80, s * 0.66)
+                p.lineTo(s * 0.88, s * 0.32)
+                p.lineTo(s * 0.29, s * 0.32)
+                painter.drawPath(p)
+                painter.drawEllipse(QRectF(s * 0.34, s * 0.74, s * 0.12, s * 0.12))
+                painter.drawEllipse(QRectF(s * 0.66, s * 0.74, s * 0.12, s * 0.12))
+            elif gname == "tag":
+                p = QPainterPath()
+                p.moveTo(s * 0.16, s * 0.16)
+                p.lineTo(s * 0.52, s * 0.16)
+                p.lineTo(s * 0.86, s * 0.50)
+                p.lineTo(s * 0.50, s * 0.86)
+                p.lineTo(s * 0.16, s * 0.52)
+                p.closeSubpath()
+                painter.drawPath(p)
+                painter.drawPoint(QPointF(s * 0.34, s * 0.34))
+            elif gname == "news":
+                painter.drawRoundedRect(QRectF(s * 0.14, s * 0.18, s * 0.72, s * 0.64), s * 0.06, s * 0.06)
+                painter.drawLine(QPointF(s * 0.26, s * 0.36), QPointF(s * 0.74, s * 0.36))
+                painter.drawLine(QPointF(s * 0.26, s * 0.52), QPointF(s * 0.74, s * 0.52))
+                painter.drawLine(QPointF(s * 0.26, s * 0.68), QPointF(s * 0.54, s * 0.68))
+            elif gname == "target":
+                painter.drawEllipse(QRectF(s * 0.18, s * 0.18, s * 0.64, s * 0.64))
+                painter.drawEllipse(QRectF(s * 0.36, s * 0.36, s * 0.28, s * 0.28))
+                painter.drawPoint(QPointF(s * 0.50, s * 0.50))
+            elif gname == "landmark":
+                painter.drawLine(QPointF(s * 0.14, s * 0.36), QPointF(s * 0.50, s * 0.14))
+                painter.drawLine(QPointF(s * 0.50, s * 0.14), QPointF(s * 0.86, s * 0.36))
+                painter.drawLine(QPointF(s * 0.14, s * 0.36), QPointF(s * 0.86, s * 0.36))
+                painter.drawLine(QPointF(s * 0.26, s * 0.36), QPointF(s * 0.26, s * 0.78))
+                painter.drawLine(QPointF(s * 0.50, s * 0.36), QPointF(s * 0.50, s * 0.78))
+                painter.drawLine(QPointF(s * 0.74, s * 0.36), QPointF(s * 0.74, s * 0.78))
+                painter.drawLine(QPointF(s * 0.12, s * 0.80), QPointF(s * 0.88, s * 0.80))
+            elif gname in ("box", "archive"):
+                painter.drawRoundedRect(QRectF(s * 0.14, s * 0.18, s * 0.72, s * 0.20), s * 0.04, s * 0.04)
+                painter.drawRoundedRect(QRectF(s * 0.20, s * 0.38, s * 0.60, s * 0.44), s * 0.04, s * 0.04)
+                painter.drawLine(QPointF(s * 0.40, s * 0.54), QPointF(s * 0.60, s * 0.54))
+            elif gname == "sparkle":
+                p = QPainterPath()
+                p.moveTo(s * 0.44, s * 0.14)
+                p.lineTo(s * 0.52, s * 0.40)
+                p.lineTo(s * 0.78, s * 0.48)
+                p.lineTo(s * 0.52, s * 0.56)
+                p.lineTo(s * 0.44, s * 0.82)
+                p.lineTo(s * 0.36, s * 0.56)
+                p.lineTo(s * 0.10, s * 0.48)
+                p.lineTo(s * 0.36, s * 0.40)
+                p.closeSubpath()
+                painter.drawPath(p)
+                painter.drawLine(QPointF(s * 0.76, s * 0.16), QPointF(s * 0.76, s * 0.30))
+                painter.drawLine(QPointF(s * 0.69, s * 0.23), QPointF(s * 0.83, s * 0.23))
+            elif gname == "crown":
+                p = QPainterPath()
+                p.moveTo(s * 0.14, s * 0.74)
+                p.lineTo(s * 0.18, s * 0.32)
+                p.lineTo(s * 0.36, s * 0.50)
+                p.lineTo(s * 0.50, s * 0.22)
+                p.lineTo(s * 0.64, s * 0.50)
+                p.lineTo(s * 0.82, s * 0.32)
+                p.lineTo(s * 0.86, s * 0.74)
+                p.closeSubpath()
+                painter.drawPath(p)
+                painter.drawLine(QPointF(s * 0.16, s * 0.84), QPointF(s * 0.84, s * 0.84))
+            elif gname in ("chart", "trend"):
+                painter.drawLine(QPointF(s * 0.14, s * 0.16), QPointF(s * 0.14, s * 0.84))
+                painter.drawLine(QPointF(s * 0.14, s * 0.84), QPointF(s * 0.86, s * 0.84))
+                p = QPainterPath()
+                p.moveTo(s * 0.22, s * 0.66)
+                p.lineTo(s * 0.42, s * 0.46)
+                p.lineTo(s * 0.58, s * 0.58)
+                p.lineTo(s * 0.80, s * 0.28)
+                painter.drawPath(p)
+                painter.drawLine(QPointF(s * 0.66, s * 0.28), QPointF(s * 0.80, s * 0.28))
+                painter.drawLine(QPointF(s * 0.80, s * 0.28), QPointF(s * 0.80, s * 0.42))
+            elif gname == "flask":
+                p = QPainterPath()
+                p.moveTo(s * 0.38, s * 0.16)
+                p.lineTo(s * 0.62, s * 0.16)
+                p.moveTo(s * 0.42, s * 0.16)
+                p.lineTo(s * 0.42, s * 0.40)
+                p.lineTo(s * 0.18, s * 0.80)
+                p.lineTo(s * 0.82, s * 0.80)
+                p.lineTo(s * 0.58, s * 0.40)
+                p.lineTo(s * 0.58, s * 0.16)
+                painter.drawPath(p)
+                painter.drawLine(QPointF(s * 0.28, s * 0.62), QPointF(s * 0.72, s * 0.62))
+            elif gname == "hourglass":
+                painter.drawLine(QPointF(s * 0.22, s * 0.16), QPointF(s * 0.78, s * 0.16))
+                painter.drawLine(QPointF(s * 0.22, s * 0.84), QPointF(s * 0.78, s * 0.84))
+                p = QPainterPath()
+                p.moveTo(s * 0.28, s * 0.16)
+                p.lineTo(s * 0.72, s * 0.16)
+                p.lineTo(s * 0.50, s * 0.50)
+                p.lineTo(s * 0.72, s * 0.84)
+                p.lineTo(s * 0.28, s * 0.84)
+                p.lineTo(s * 0.50, s * 0.50)
+                p.closeSubpath()
+                painter.drawPath(p)
+            elif gname == "skull":
+                painter.drawArc(QRectF(s * 0.20, s * 0.14, s * 0.60, s * 0.54), -35 * 16, 250 * 16)
+                p = QPainterPath()
+                p.moveTo(s * 0.30, s * 0.60)
+                p.lineTo(s * 0.30, s * 0.78)
+                p.lineTo(s * 0.70, s * 0.78)
+                p.lineTo(s * 0.70, s * 0.60)
+                painter.drawPath(p)
+                painter.drawLine(QPointF(s * 0.42, s * 0.70), QPointF(s * 0.42, s * 0.78))
+                painter.drawLine(QPointF(s * 0.58, s * 0.70), QPointF(s * 0.58, s * 0.78))
+                painter.setBrush(col)
+                painter.drawEllipse(QPointF(s * 0.38, s * 0.44), s * 0.065, s * 0.065)
+                painter.drawEllipse(QPointF(s * 0.62, s * 0.44), s * 0.065, s * 0.065)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+            elif gname in ("puzzle", "grid"):
+                painter.drawRoundedRect(QRectF(s * 0.16, s * 0.16, s * 0.28, s * 0.28), s * 0.05, s * 0.05)
+                painter.drawRoundedRect(QRectF(s * 0.56, s * 0.16, s * 0.28, s * 0.28), s * 0.05, s * 0.05)
+                painter.drawRoundedRect(QRectF(s * 0.16, s * 0.56, s * 0.28, s * 0.28), s * 0.05, s * 0.05)
+                painter.drawRoundedRect(QRectF(s * 0.56, s * 0.56, s * 0.28, s * 0.28), s * 0.05, s * 0.05)
+            elif gname == "key":
+                painter.drawEllipse(QRectF(s * 0.14, s * 0.30, s * 0.36, s * 0.36))
+                painter.drawLine(QPointF(s * 0.50, s * 0.48), QPointF(s * 0.86, s * 0.48))
+                painter.drawLine(QPointF(s * 0.70, s * 0.48), QPointF(s * 0.70, s * 0.66))
+                painter.drawLine(QPointF(s * 0.84, s * 0.48), QPointF(s * 0.84, s * 0.62))
+            else:
+                painter.drawEllipse(QRectF(s * 0.22, s * 0.22, s * 0.56, s * 0.56))
+        finally:
+            painter.end()
+
+        qicon = QIcon()
+        for mode in (QIcon.Mode.Normal, QIcon.Mode.Active, QIcon.Mode.Selected):
+            qicon.addPixmap(pm, mode, QIcon.State.Off)
+            qicon.addPixmap(pm, mode, QIcon.State.On)
+        with self._lock:
+            if len(self._tinted_icon_cache) > 256:
+                self._tinted_icon_cache.clear()
+            self._tinted_icon_cache[cache_key] = qicon
+        return qicon
+
     def get_tinted_pixmap(
         self,
         category_key: str,

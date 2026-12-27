@@ -293,6 +293,7 @@ RIFLE_MODS: Tuple[ModDef, ...] = (
     ModDef("sensate_rounds", "感知弹头", "Sensate Rounds", element="tau", element_value=0.90, raw_stats_zh=("+90% Tau 伤害",), raw_stats_en=("+90% Tau",)),
     ModDef("focus_fire", "集中火力", "Focus Fire", weakpoint=1.80, element="electricity", element_value=0.60, raw_stats_zh=("+180% 弱点伤害", "+60% 电击伤害"), raw_stats_en=("+180% Weak Point Damage", "+60% Electricity")),
     ModDef("exploitation", "乘虚而入", "Exploitation", stat_display_zh="对可怜悯之击敌人 +300% 弱点伤害", stat_display_en="+300% Weak Point DMG vs Mercy-open enemies", raw_stats_zh=("对可怜悯之击敌人 +300% 弱点伤害",), raw_stats_en=("+300% Weak Point Damage against enemies open to Mercy Kills",)),
+    ModDef("nightwatch_napalm", "夜巡燃烧弹", "Nightwatch Napalm", compat_weapon="ogris", optimizer_core=True, stat_display_zh="火箭扩散为拥有 90% 爆炸范围的燃烧弹，造成 30% 伤害并持续 6 秒。", stat_display_en="Rockets disperse napalm, inflicting 30% damage over 6s across 90% of the explosion area."),
 )
 
 SHOTGUN_MODS: Tuple[ModDef, ...] = (
@@ -322,6 +323,8 @@ SHOTGUN_MODS: Tuple[ModDef, ...] = (
     ModDef("overkill", "致死剂量", "Overkill", weakpoint=1.80, element="toxin", element_value=0.60, raw_stats_zh=("+180% 弱点伤害", "+60% 毒素伤害"), raw_stats_en=("+180% Weak Point Damage", "+60% Toxin")),
     ModDef("death_sender", "死亡使者", "Death Sender", stat_display_zh="对可怜悯之击敌人 +300% 弱点伤害", stat_display_en="+300% Weak Point DMG vs Mercy-open enemies", raw_stats_zh=("对可怜悯之击敌人 +300% 弱点伤害",), raw_stats_en=("+300% Weak Point Damage against enemies open to Mercy Kills",)),
     ModDef("point_attraction", "弱点吸引", "Point Attraction", stat_display_zh="弱点命中附加 2 秒虚空异常状态", stat_display_en="Weak Point hits apply Void Status (2s)", raw_stats_zh=("弱点命中附加 2 秒虚空异常状态",), raw_stats_en=("Weak Point hits apply Void Status Effect for 2s",)),
+    ModDef("acid_shells", "酸液弹壳", "Acid Shells", compat_weapon="sobek", optimizer_core=True, stat_display_zh="敌人死亡时爆炸，在半径 10 米内造成 450 腐蚀伤害（+45% 敌人最大生命）。", stat_display_en="Enemies explode on death, dealing 450 Corrosive Damage (+45% Enemy Max Health) in a 10m radius."),
+    ModDef("scattered_justice", "散射正义", "Scattered Justice", multishot=2.00, compat_weapon="hek", optimizer_core=True, stat_display_zh="+200% 多重射击 · +1 '正义'", stat_display_en="+200% Multishot · +1 'Justice'"),
 )
 
 PISTOL_MODS: Tuple[ModDef, ...] = (
@@ -349,6 +352,8 @@ PISTOL_MODS: Tuple[ModDef, ...] = (
     ModDef("sensate_shot", "感知射击", "Sensate Shot", element="tau", element_value=0.90, raw_stats_zh=("+90% Tau 伤害",), raw_stats_en=("+90% Tau",)),
     ModDef("crack_shot", "神准射手", "Crack Shot", weakpoint=1.80, element="cold", element_value=0.60, raw_stats_zh=("+180% 弱点伤害", "+60% 冰冻伤害"), raw_stats_en=("+180% Weak Point Damage", "+60% Cold")),
     ModDef("final_mercy", "最终怜悯", "Final Mercy", stat_display_zh="对可怜悯之击敌人 +300% 弱点伤害", stat_display_en="+300% Weak Point DMG vs Mercy-open enemies", raw_stats_zh=("对可怜悯之击敌人 +300% 弱点伤害",), raw_stats_en=("+300% Weak Point Damage against enemies open to Mercy Kills",)),
+    ModDef("sentient_surge", "Sentient 涌动", "Sentient Surge", crit_chance=2.40, status_chance=2.40, compat_weapon="ocucor", optimizer_core=True, stat_display_zh="每个被消灭的目标都会补充 20% 的视使之触弹匣。对于每一个激活状态的卷须，触发几率和暴击几率提高 60%。", stat_display_en="Each target eliminated refills 20% of Ocucor's magazine. Status Chance and Critical Chance are increased by 60% for each Tendril active."),
+    ModDef("critical_mutation", "暴击变异", "Critical Mutation", crit_chance=3.00, crit_damage=3.00, compat_weapon="catabolyst", optimizer_core=True, stat_display_zh="每击杀一个敌人，暴击几率和暴击伤害都增加 30%，最高可达 300%。当手雷爆炸击中的敌人少于 3 个时，减少 30%。", stat_display_en="Each kill increases Critical Chance and Critical Damage by 30% up to 300%. Reduce by 30% when fewer than 3 enemies are struck by the grenade explosion."),
 )
 
 MELEE_MODS: Tuple[ModDef, ...] = (
@@ -378,6 +383,7 @@ MELEE_MODS: Tuple[ModDef, ...] = (
     ModDef("seismic_wave", "震波", "Seismic Wave", slam_dmg=2.00),
     ModDef("caustic_span", "腐蚀跨度", "Caustic Span", element="corrosive", element_value=0.60, range_m=1.0, raw_stats_zh=("+60% 腐蚀伤害", "+1 攻击范围"), raw_stats_en=("+60% Corrosive", "+1 Range")),
     ModDef("sensate_strike", "感知打击", "Sensate Strike", element="tau", element_value=0.90, raw_stats_zh=("+90% Tau 伤害",), raw_stats_en=("+90% Tau",)),
+    ModDef("vulcan_blitz", "火神闪电战", "Vulcan Blitz", compat_weapon="jat_kittag", optimizer_core=True, stat_display_zh="敌人死亡时爆炸，对 6 米半径内造成 300 爆炸伤害 （+60% 敌人最大生命值）", stat_display_en="Enemies explode on death, dealing 300 Blast Damage (+60% Enemy Max Health) in a 6m radius."),
 )
 
 ARCHGUN_MODS: Tuple[ModDef, ...] = (
@@ -911,7 +917,19 @@ def _load_catalog() -> Tuple[
                         raw_stats_en=tuple(str(x) for x in (d.get("raw_stats_en") or [])),
                     )
                 )
-            mods_map[cls] = tuple(parsed_mods) if parsed_mods else fallback_pool
+            if parsed_mods:
+                # Ensure built-in weapon-exclusive priority core augments (e.g. Sentient Surge, Acid Shells)
+                # remain present & marked optimizer_core=True even when loading an older optimizer_catalog.json
+                by_id = {m.id: i for i, m in enumerate(parsed_mods)}
+                for fb_m in fallback_pool:
+                    if fb_m.compat_weapon and fb_m.optimizer_core:
+                        if fb_m.id in by_id:
+                            parsed_mods[by_id[fb_m.id]] = fb_m
+                        else:
+                            parsed_mods.append(fb_m)
+                mods_map[cls] = tuple(parsed_mods)
+            else:
+                mods_map[cls] = fallback_pool
 
         for cls, fallback_arcs in ARCANE_POOLS.items():
             items = (raw.get("arcanes") or {}).get(cls)

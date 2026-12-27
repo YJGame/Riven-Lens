@@ -55,7 +55,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.companion_overlays import WorkingSpinnerWidget
-from src.icon_manager import IconManager, infer_item_category_key, normalize_wiki_title
+from src.icon_manager import IconManager, infer_item_category_key, normalize_wiki_title, resolve_theme_icon_tint
 from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
@@ -65,6 +65,7 @@ from src.settings_manager import (
     clamp_overlay_font_size,
     is_paper_brutal_theme,
     normalize_tab_order,
+    resolve_safe_theme_tokens_from_colors,
     resolve_theme_colors,
     scale_ui_font_px,
 )
@@ -226,13 +227,16 @@ def load_worldstate_icon_pixmap(
     if cached is not None and not cached.isNull():
         return cached
     # Prefer unified static Text Icons from `data/icons/` when available (currencies, relics, rewards)
-    if not tint_hex:
-        mgr = IconManager.instance()
-        if mgr.get_static_icon_path(icon_key) is not None:
-            pm_ti = mgr.get_text_icon(icon_key, size=sz)
-            if not pm_ti.isNull():
-                _WS_ICON_CACHE[cache_key] = pm_ti
-                return pm_ti
+    mgr = IconManager.instance()
+    if mgr.get_static_icon_path(icon_key) is not None:
+        pm_ti = (
+            mgr.get_tinted_pixmap(icon_key, size=sz, color_hex=tint_hex)
+            if tint_hex
+            else mgr.get_text_icon(icon_key, size=sz)
+        )
+        if not pm_ti.isNull():
+            _WS_ICON_CACHE[cache_key] = pm_ti
+            return pm_ti
     p = get_worldstate_icon_path(icon_key)
     if not p.is_file():
         return QPixmap()
@@ -882,6 +886,7 @@ class WorldstateTabWidget(QWidget):
         self._last_error: str = ""
         self._cooldown_remaining_sec: int = 0
         self._mirror_panel_open: bool = False
+        self._deals_narrow_layout: Optional[bool] = None
 
         # Persisted collapsible sections tracking (default-all-collapsed whitelist).
         # Persisted entries use `expanded:<section_key>` inside `worldstate_collapsed_sections`
@@ -1673,10 +1678,36 @@ class WorldstateTabWidget(QWidget):
         self._update_status_bar()
         self._render_current_view()
 
+    def _is_light_theme(self) -> bool:
+        if is_paper_brutal_theme(self._theme_colors):
+            return True
+        c = QColor((self._theme_colors or {}).get("bg", "#120C20"))
+        return (0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()) / 255.0 >= 0.55
+
+    def _is_deals_narrow(self) -> bool:
+        avail_w = 0
+        if hasattr(self, "_scroll_area") and self._scroll_area.viewport() is not None:
+            avail_w = int(self._scroll_area.viewport().width() or 0)
+        if avail_w <= 0:
+            avail_w = int(self.width() or 0)
+        return 0 < avail_w < 560
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        if (
+            self._snapshot is not None
+            and self._active_subview == "overview"
+            and "ov_deals" in self._expanded_sections
+        ):
+            narrow = self._is_deals_narrow()
+            if self._deals_narrow_layout is not None and narrow != self._deals_narrow_layout:
+                self._render_current_view(preserve_scroll=True)
+
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         if isinstance(colors, dict) and colors:
             self._theme_colors = dict(colors)
             self._apply_theme()
+            self._update_status_bar()
             self._render_current_view()
 
     def _fpx(self, base_px: int) -> int:
@@ -1758,57 +1789,51 @@ class WorldstateTabWidget(QWidget):
         root.setContentsMargins(8, 8, 8, 8)
         root.setSpacing(8)
 
-        # Top status & compact action toolbar (2 clean rows so 600px width never crowds status text)
+        # Top status & compact single-row action toolbar
         self._toolbar_frame = QFrame()
         self._toolbar_frame.setObjectName("WsToolbar")
-        tb_outer = QVBoxLayout(self._toolbar_frame)
-        tb_outer.setContentsMargins(12, 8, 12, 8)
-        tb_outer.setSpacing(6)
+        tb_row = QHBoxLayout(self._toolbar_frame)
+        tb_row.setContentsMargins(10, 5, 10, 5)
+        tb_row.setSpacing(6)
 
-        tb_row1 = QHBoxLayout()
-        tb_row1.setSpacing(8)
-        self._spinner = WorkingSpinnerWidget(size_px=18, parent=self._toolbar_frame)
+        self._spinner = WorkingSpinnerWidget(size_px=15, parent=self._toolbar_frame)
         self._spinner.hide()
-        tb_row1.addWidget(self._spinner)
+        tb_row.addWidget(self._spinner)
 
         self._lbl_status = QLabel("")
         self._lbl_status.setObjectName("WsStatusLabel")
-        self._lbl_status.setWordWrap(True)
-        tb_row1.addWidget(self._lbl_status, stretch=1)
+        self._lbl_status.setWordWrap(False)
+        self._lbl_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        tb_row.addWidget(self._lbl_status, stretch=1)
 
-        self._btn_refresh = QPushButton("")
-        self._btn_refresh.setObjectName("SecondaryBtn")
-        self._btn_refresh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False, force_probe=True))
-        tb_row1.addWidget(self._btn_refresh)
-        tb_outer.addLayout(tb_row1)
-
-        tb_row2 = QHBoxLayout()
-        tb_row2.setSpacing(8)
         self._btn_toggle_all = QPushButton("")
-        self._btn_toggle_all.setObjectName("SecondaryBtn")
+        self._btn_toggle_all.setObjectName("WsUtilBtn")
         self._btn_toggle_all.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_toggle_all.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_toggle_all.clicked.connect(self.toggle_all_sections)
-        tb_row2.addWidget(self._btn_toggle_all)
+        tb_row.addWidget(self._btn_toggle_all)
 
         self._btn_alerts_cfg = QPushButton("")
-        self._btn_alerts_cfg.setObjectName("SecondaryBtn")
+        self._btn_alerts_cfg.setObjectName("WsUtilBtn")
         self._btn_alerts_cfg.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_alerts_cfg.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_alerts_cfg.clicked.connect(self._on_open_alerts_dialog)
-        tb_row2.addWidget(self._btn_alerts_cfg)
+        tb_row.addWidget(self._btn_alerts_cfg)
 
         self._btn_mirror_cfg = QPushButton("")
-        self._btn_mirror_cfg.setObjectName("SecondaryBtn")
+        self._btn_mirror_cfg.setObjectName("WsUtilBtn")
         self._btn_mirror_cfg.setCheckable(True)
         self._btn_mirror_cfg.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_mirror_cfg.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_mirror_cfg.toggled.connect(self._on_toggle_mirror_bar)
-        tb_row2.addWidget(self._btn_mirror_cfg)
-        tb_row2.addStretch(1)
-        tb_outer.addLayout(tb_row2)
+        tb_row.addWidget(self._btn_mirror_cfg)
+
+        self._btn_refresh = QPushButton("")
+        self._btn_refresh.setObjectName("WsRefreshBtn")
+        self._btn_refresh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False, force_probe=True))
+        tb_row.addWidget(self._btn_refresh)
         root.addWidget(self._toolbar_frame)
 
         # Collapsible Backup/Mirror API URL bar + Built-in Source Health Monitor
@@ -1900,27 +1925,28 @@ class WorldstateTabWidget(QWidget):
 
     def _apply_theme(self) -> None:
         c = self._theme_colors
-        bg = c.get("bg", "#120C20")
-        border = c.get("border", "#A876FF")
-        accent = c.get("accent", "#FFD166")
-        text = c.get("text", "#F3ECFF")
+        tokens = resolve_safe_theme_tokens_from_colors(c)
+        bg = str(tokens["bg"])
+        border = str(tokens["border"])
+        accent = str(tokens["accent"])
+        accent_text = str(tokens["accent_text"])
+        text = str(tokens["text"])
 
-        qc_bg = QColor(bg)
-        is_light = (0.299 * qc_bg.red() + 0.587 * qc_bg.green() + 0.114 * qc_bg.blue()) / 255.0 >= 0.55
-        is_brutal = is_paper_brutal_theme(c)
+        is_light = bool(tokens["is_light"])
+        is_brutal = bool(tokens["is_paper_brutal"])
         elev = "#000000" if is_light else "#FFFFFF"
-        surface = "#FFFFFF" if is_brutal else self._blend_hex(bg, elev, 0.045 if is_light else 0.075)
-        surface_alt = "#FBF8F3" if is_brutal else self._blend_hex(bg, elev, 0.075 if is_light else 0.115)
+        surface = str(tokens["bg_card"])
+        surface_alt = str(tokens["bg_elevated"])
         surface_pressed = "#EDE6DA" if is_brutal else self._blend_hex(bg, elev, 0.025 if is_light else 0.03)
         surface_inner = "#F7F3EC" if is_brutal else self._blend_hex(bg, elev, 0.035 if is_light else 0.048)
-        border_soft = accent if is_brutal else self._rgba_str(accent, 0.65)
-        border_dim = "#181818" if is_brutal else ("rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)")
-        # 3-tier text hierarchy derived from theme text color
-        text_tier2 = "#181818" if is_brutal else self._blend_hex(text, bg, 0.14)
-        muted = "rgba(24, 24, 24, 0.58)" if is_brutal else self._rgba_str(text, 0.58)
+        border_soft = accent_text if is_brutal else self._rgba_str(accent_text, 0.65)
+        border_dim = "#181818" if is_brutal else str(tokens["border_card"])
+        # 3-tier text hierarchy derived from WCAG-healed tokens
+        text_tier2 = "#181818" if is_brutal else text
+        muted = str(tokens["text_muted"])
         disabled_fg = self._rgba_str(text, 0.38)
         disabled_bg = self._blend_hex(bg, elev, 0.02)
-        checked_fg = "#FFFFFF" if is_brutal else self._contrast_fg(accent)
+        checked_fg = str(tokens["accent_fg"])
         highlight_bg = "#FFF5F5" if is_brutal else self._blend_hex(bg, accent, 0.12)
         brutal_card_css = (
             "border: 2px solid #181818; border-right: 4px solid #181818; "
@@ -1955,14 +1981,81 @@ class WorldstateTabWidget(QWidget):
                 border: none;
             }}
             QFrame#WsToolbar {{
-                background-color: {surface_alt};
-                {brutal_card_css}
+                background-color: {surface if is_brutal else surface_alt};
+                border: {"1.5px solid #181818" if is_brutal else f"1px solid {border_dim}"};
+                border-radius: {"2px" if is_brutal else "8px"};
             }}
             QLabel#WsStatusLabel {{
                 color: {muted};
                 font-size: {f11}px;
                 background: transparent;
                 border: none;
+            }}
+            QPushButton#WsUtilBtn {{
+                background-color: transparent;
+                color: {text_tier2};
+                border: 1px solid {"rgba(24, 24, 24, 0.26)" if is_brutal else border_dim};
+                border-radius: {"2px" if is_brutal else "5px"};
+                padding: 3px 7px;
+                font-size: {f11}px;
+                font-weight: 600;
+                outline: none;
+            }}
+            QPushButton#WsUtilBtn:hover {{
+                background-color: {surface_alt};
+                color: {accent_text};
+                border-color: {accent_text if is_brutal else border_soft};
+            }}
+            QPushButton#WsUtilBtn:pressed {{
+                background-color: {surface_pressed};
+            }}
+            QPushButton#WsUtilBtn:checked {{
+                background-color: {surface_alt};
+                color: {accent_text};
+                border-color: {accent_text};
+            }}
+            QPushButton#WsUtilBtn:disabled {{
+                background-color: transparent;
+                color: {disabled_fg};
+                border-color: {"rgba(24, 24, 24, 0.14)" if is_brutal else border_dim};
+            }}
+            QPushButton#WsUtilBtnActive {{
+                background-color: {self._rgba_str(accent, 0.14)};
+                color: {accent_text};
+                border: 1px solid {accent_text};
+                border-radius: {"2px" if is_brutal else "5px"};
+                padding: 3px 7px;
+                font-size: {f11}px;
+                font-weight: bold;
+                outline: none;
+            }}
+            QPushButton#WsUtilBtnActive:hover {{
+                background-color: {accent};
+                color: {checked_fg};
+                border-color: {"#181818" if is_brutal else accent};
+            }}
+            QPushButton#WsRefreshBtn {{
+                background-color: {surface};
+                color: {text};
+                border: {"1.5px solid #181818" if is_brutal else f"1px solid {border_soft}"};
+                border-radius: {"2px" if is_brutal else "5px"};
+                padding: 3px 9px;
+                font-size: {f11}px;
+                font-weight: bold;
+                outline: none;
+            }}
+            QPushButton#WsRefreshBtn:hover {{
+                background-color: {accent if is_brutal else surface_alt};
+                color: {checked_fg if is_brutal else accent_text};
+                border-color: {"#181818" if is_brutal else accent_text};
+            }}
+            QPushButton#WsRefreshBtn:pressed {{
+                background-color: {surface_pressed};
+            }}
+            QPushButton#WsRefreshBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
             }}
             QPushButton#WsSubTabBtn {{
                 background-color: {surface};
@@ -2190,11 +2283,19 @@ class WorldstateTabWidget(QWidget):
                 background: transparent;
                 border: none;
             }}
+            QLabel#WsCardTitle[fissureMission="true"] {{
+                font-size: {f13}px;
+                font-weight: bold;
+            }}
             QLabel#WsCardMeta {{
                 color: {muted};
                 font-size: {f11}px;
                 background: transparent;
                 border: none;
+            }}
+            QLabel#WsCardMeta[fissureMission="true"] {{
+                font-size: {f13}px;
+                font-weight: 600;
             }}
             QLabel#WsCountdown {{
                 color: {accent};
@@ -2255,11 +2356,11 @@ class WorldstateTabWidget(QWidget):
             else _t(lang, "✦ 虚空裂缝", "✦ Void Fissures"),
             "sortie": _t(lang, "日常 / 周常", "Daily & Weekly")
             if has_weekly_icon
-            else _t(lang, "⚔ 日常 / 周常", "⚔ Daily & Weekly"),
+            else _t(lang, "日常 / 周常", "Daily & Weekly"),
             "invasions": _t(lang, "入侵 · 警报 · 活动", "Invasions & Alerts")
             if has_invasions_icon
-            else _t(lang, "🚨 入侵 · 警报 · 活动", "🚨 Invasions & Alerts"),
-            "nightwave": _t(lang, "📻 电波 · 赏金", "📻 Nightwave & Bounties"),
+            else _t(lang, "入侵 · 警报 · 活动", "Invasions & Alerts"),
+            "nightwave": _t(lang, "电波 · 赏金", "Nightwave & Bounties"),
             "baro_news": _t(lang, "奸商 · 兑换 · 新闻", "Baro & Vendors")
             if has_vendor_news_icon
             else _t(lang, "📡 奸商 · 兑换 · 新闻", "📡 Baro & Vendors"),
@@ -2289,9 +2390,14 @@ class WorldstateTabWidget(QWidget):
             return
         on = bool(self._alerts_prefs.get("enabled", False))
         self._btn_alerts_cfg.setText(
-            _t(self._lang, "🔔 提醒:开" if on else "🔔 提醒", "🔔 Alerts: ON" if on else "🔔 Alerts")
+            _t(self._lang, "提醒:开" if on else "提醒", "Alerts: ON" if on else "Alerts")
         )
-        self._btn_alerts_cfg.setObjectName("AccentBtn" if on else "SecondaryBtn")
+        t = resolve_safe_theme_tokens_from_colors(self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+        icon_col = str(t["accent_fg"] if on else t["text"])
+        px = max(13, self._fpx(13))
+        self._btn_alerts_cfg.setIcon(IconManager.instance().get_mono_glyph_icon("bell", size=px, color_hex=icon_col))
+        self._btn_alerts_cfg.setIconSize(QSize(px, px))
+        self._btn_alerts_cfg.setObjectName("WsUtilBtnActive" if on else "WsUtilBtn")
         self._btn_alerts_cfg.style().unpolish(self._btn_alerts_cfg)
         self._btn_alerts_cfg.style().polish(self._btn_alerts_cfg)
 
@@ -2326,7 +2432,13 @@ class WorldstateTabWidget(QWidget):
             dlg.deleteLater()
 
     def _update_refresh_btn_label(self) -> None:
-        base = _t(self._lang, "🔄 刷新", "🔄 Refresh")
+        base = _t(self._lang, "刷新", "Refresh")
+        t = resolve_safe_theme_tokens_from_colors(self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+        px = max(13, self._fpx(13))
+        self._btn_refresh.setIcon(
+            IconManager.instance().get_mono_glyph_icon("refresh", size=px, color_hex=str(t["accent_fg"]))
+        )
+        self._btn_refresh.setIconSize(QSize(px, px))
         if self._cooldown_remaining_sec > 0 and not self._is_fetching:
             self._btn_refresh.setText(f"{base} ({self._cooldown_remaining_sec}s)")
         else:
@@ -2375,7 +2487,8 @@ class WorldstateTabWidget(QWidget):
                     f"⚠ Cached data may be stale ({mins}m old · {local_ts}). Click Refresh.",
                 )
             )
-            self._lbl_status.setStyleSheet(f"color: #FB923C; font-size: {f11}px; font-weight: bold; background: transparent; border: none;")
+            _st_warn = "#C2410C" if self._is_light_theme() else "#FB923C"
+            self._lbl_status.setStyleSheet(f"color: {_st_warn}; font-size: {f11}px; font-weight: bold; background: transparent; border: none;")
         elif self._snapshot.from_cache:
             self._lbl_status.setText(
                 _t(
@@ -2384,7 +2497,8 @@ class WorldstateTabWidget(QWidget):
                     f"📦 Local cache ({local_ts}) · Waiting for live sync",
                 )
             )
-            self._lbl_status.setStyleSheet(f"color: #FDE68A; font-size: {f11}px; background: transparent; border: none;")
+            _st_cache = "#B45309" if self._is_light_theme() else "#FDE68A"
+            self._lbl_status.setStyleSheet(f"color: {_st_cache}; font-size: {f11}px; background: transparent; border: none;")
         else:
             is_fallback = bool(
                 getattr(self._snapshot, "used_fallback_source", False)
@@ -2404,8 +2518,9 @@ class WorldstateTabWidget(QWidget):
                         f"● Auto-switched to backup ({disp_en}) · Updated {local_ts}",
                     )
                 )
+                _st_fb = "#0369A1" if self._is_light_theme() else "#38BDF8"
                 self._lbl_status.setStyleSheet(
-                    f"color: #38BDF8; font-size: {f11}px; background: transparent; border: none;"
+                    f"color: {_st_fb}; font-size: {f11}px; background: transparent; border: none;"
                 )
             else:
                 src_tag = _t(lang, "PC 国际服实时同步", "PC Live Sync")
@@ -2422,15 +2537,22 @@ class WorldstateTabWidget(QWidget):
                     f"（{' · '.join(sync_badges)}）" if (_is_zh_lang(lang) and sync_badges)
                     else (f" ({' · '.join(sync_badges)})" if sync_badges else "")
                 )
+                full_tip = _t(
+                    lang,
+                    f"{src_tag}{sync_suffix} · 更新于 {local_ts}（倒计时与进度每秒推进）",
+                    f"{src_tag}{sync_suffix} · Updated {local_ts} (live local countdown)",
+                )
                 self._lbl_status.setText(
                     _t(
                         lang,
-                        f"● {src_tag}{sync_suffix} · 更新于 {local_ts}（倒计时与进度每秒推进）",
-                        f"● {src_tag}{sync_suffix} · Updated {local_ts} (live local countdown)",
+                        f"● 实时同步 · {local_ts}",
+                        f"● Live Sync · {local_ts}",
                     )
                 )
+                self._lbl_status.setToolTip(full_tip)
+                _st_ok = "#047857" if self._is_light_theme() else "#6EE7B7"
                 self._lbl_status.setStyleSheet(
-                    f"color: #6EE7B7; font-size: {f11}px; background: transparent; border: none;"
+                    f"color: {_st_ok}; font-size: {f11}px; font-weight: 600; background: transparent; border: none;"
                 )
         self._refresh_source_health_label()
 
@@ -2771,6 +2893,7 @@ class WorldstateTabWidget(QWidget):
         *,
         auto_collapse_empty: bool = False,
         header_extra_builder: Optional[Callable[[QHBoxLayout], None]] = None,
+        icon_name: str = "",
     ) -> None:
         """Add a clickable collapsible/expandable section header + optional body."""
         if section_key not in self._current_view_section_keys:
@@ -2784,6 +2907,10 @@ class WorldstateTabWidget(QWidget):
         btn.setObjectName("WsSectionToggle")
         btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        if icon_name:
+            t = resolve_safe_theme_tokens_from_colors(self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET))
+            btn.setIcon(IconManager.instance().get_mono_glyph_icon(icon_name, size=15, color_hex=str(t["text"])))
+            btn.setIconSize(QSize(15, 15))
         btn.clicked.connect(lambda _c=False, sk=section_key: self.toggle_section(sk))
         if header_extra_builder is not None:
             hdr_row = QHBoxLayout()
@@ -2875,7 +3002,13 @@ class WorldstateTabWidget(QWidget):
 
     def _make_icon_lbl(self, icon_key: str, tip: str, *, size_px: Optional[int] = None) -> Optional[QLabel]:
         sz = size_px if size_px is not None else max(18, self._fpx(19))
-        pm = load_worldstate_icon_pixmap(icon_key, sz)
+        tint_hex = ""
+        if self._is_light_theme():
+            if str(icon_key or "").strip().lower() in ("arcane_icon", "arcane"):
+                tint_hex = "#181818" if is_paper_brutal_theme(self._theme_colors) else "#374151"
+            else:
+                tint_hex, _ = resolve_theme_icon_tint(icon_key, self._theme_colors)
+        pm = load_worldstate_icon_pixmap(icon_key, sz, tint_hex=tint_hex)
         if pm.isNull():
             return None
         ic = QLabel()
@@ -3523,8 +3656,10 @@ class WorldstateTabWidget(QWidget):
 
                 if cyc.highlight_alert:
                     eid_tip = QLabel(_t(lang, "⚡ 夜灵平野夜晚：可狩猎三傻", "⚡ Cetus Night: Eidolon Hunt active"))
+                    eid_tip.setWordWrap(True)
+                    eid_color = "#B45309" if self._is_light_theme() else "#FDE68A"
                     eid_tip.setStyleSheet(
-                        f"color: #FDE68A; font-size: {self._fpx(11)}px; background: transparent; border: none;"
+                        f"color: {eid_color}; font-size: {self._fpx(11)}px; font-weight: 600; background: transparent; border: none;"
                     )
                     lay.addWidget(eid_tip)
                 if cyc.extra_note:
@@ -3650,8 +3785,9 @@ class WorldstateTabWidget(QWidget):
 
             self._add_collapsible_section(
                 "ov_baro",
-                _t(lang, "💎 虚空商人（奸商）", "💎 Void Trader (Baro Ki'Teer)"),
+                _t(lang, "虚空商人（奸商）", "Void Trader (Baro Ki'Teer)"),
                 _build_baro_quick,
+                icon_name="gem",
             )
 
         # Collapsible Steel Path Weekly & Darvo Daily Deal (hide if claimed/completed)
@@ -3663,16 +3799,20 @@ class WorldstateTabWidget(QWidget):
         show_darvo = bool(active_deals)
         if show_sp or show_darvo:
             def _build_sp_deal() -> None:
+                narrow = self._is_deals_narrow()
+                self._deals_narrow_layout = narrow
                 dual_grid = QGridLayout()
                 dual_grid.setSpacing(8)
-                col_idx = 0
+                deal_cards: List[QWidget] = []
                 if show_sp and snap.steel_path:
                     sp = snap.steel_path
                     c_sp, l_sp = self._make_card()
                     sp_hdr = QHBoxLayout()
                     sp_hdr.setSpacing(6)
-                    t_sp = QLabel(_t(lang, "⚔ 泰辛钢铁精华周常", "⚔ Teshin Steel Path Weekly"))
+                    t_sp = QLabel(_t(lang, "泰辛钢铁精华周常", "Teshin Steel Path Weekly"))
                     t_sp.setObjectName("WsCardTitle")
+                    t_sp.setWordWrap(True)
+                    t_sp.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
                     sp_hdr.addWidget(t_sp, stretch=1)
                     btn_sp_claim = QPushButton(_t(lang, "✓ 已兑换", "✓ Claimed"))
                     btn_sp_claim.setObjectName("SecondaryBtn")
@@ -3706,8 +3846,7 @@ class WorldstateTabWidget(QWidget):
                     sp_row.addWidget(v_sp, stretch=1)
                     l_sp.addLayout(sp_row)
                     l_sp.addWidget(self._make_countdown_label(sp.expiry_utc, zh_prefix="剩余：", en_prefix="Left: "))
-                    dual_grid.addWidget(c_sp, 0, col_idx)
-                    col_idx += 1
+                    deal_cards.append(c_sp)
                 if show_darvo and active_deals:
                     dd = active_deals[0]
                     dd_key = self._build_task_key("darvo", dd.item, dd.expiry_utc)
@@ -3715,8 +3854,10 @@ class WorldstateTabWidget(QWidget):
                     c_dd, l_dd = self._make_card()
                     dd_hdr = QHBoxLayout()
                     dd_hdr.setSpacing(6)
-                    t_dd = QLabel(_t(lang, f"🏷 Darvo 特惠 (-{dd.discount}%)", f"🏷 Darvo Deal (-{dd.discount}%)"))
+                    t_dd = QLabel(_t(lang, f"Darvo 特惠 (-{dd.discount}%)", f"Darvo Deal (-{dd.discount}%)"))
                     t_dd.setObjectName("WsCardTitle")
+                    t_dd.setWordWrap(True)
+                    t_dd.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
                     dd_hdr.addWidget(t_dd, stretch=1)
                     dd_hdr.addWidget(self._make_task_complete_btn(dd_key, is_done=False, expiry_utc=dd.expiry_utc))
                     l_dd.addLayout(dd_hdr)
@@ -3732,13 +3873,22 @@ class WorldstateTabWidget(QWidget):
                     v_dd.setObjectName("WsCardMeta")
                     l_dd.addWidget(v_dd)
                     l_dd.addWidget(self._make_countdown_label(dd.expiry_utc, zh_prefix="剩余：", en_prefix="Left: "))
-                    dual_grid.addWidget(c_dd, 0, col_idx)
+                    deal_cards.append(c_dd)
+                if narrow or len(deal_cards) <= 1:
+                    for row_i, card_w in enumerate(deal_cards):
+                        dual_grid.addWidget(card_w, row_i, 0)
+                    dual_grid.setColumnStretch(0, 1)
+                else:
+                    for col_i, card_w in enumerate(deal_cards):
+                        dual_grid.addWidget(card_w, 0, col_i)
+                        dual_grid.setColumnStretch(col_i, 1)
                 self._body_lay.addLayout(dual_grid)
 
             self._add_collapsible_section(
                 "ov_deals",
-                _t(lang, "🔥 本周钢铁奖励 & 今日特惠", "🔥 Steel Path Weekly & Daily Deal"),
+                _t(lang, "本周钢铁奖励 & 今日特惠", "Steel Path Weekly & Daily Deal"),
                 _build_sp_deal,
+                icon_name="flame",
             )
 
         # Collapsible Clickable Quick-Jump Overview Rows (hide completed/claimed items)
@@ -3771,8 +3921,8 @@ class WorldstateTabWidget(QWidget):
                     "invasions",
                     _t(
                         lang,
-                        f"🚨 入侵 / 警报 / 活动：{len(active_invs)} 入侵（{len(rare_invs)} 稀有）· {len(active_alerts)} 警报 · {len(live_events)} 活动  →",
-                        f"🚨 Invasions / Alerts / Events: {len(active_invs)} invasions ({len(rare_invs)} rare) · {len(active_alerts)} alerts · {len(live_events)} events  →",
+                        f"入侵 / 警报 / 活动：{len(active_invs)} 入侵（{len(rare_invs)} 稀有）· {len(active_alerts)} 警报 · {len(live_events)} 活动  →",
+                        f"Invasions / Alerts / Events: {len(active_invs)} invasions ({len(rare_invs)} rare) · {len(active_alerts)} alerts · {len(live_events)} events  →",
                     ),
                 )
             )
@@ -3806,7 +3956,7 @@ class WorldstateTabWidget(QWidget):
                 if rem_arch:
                     parts.append(_t(lang, f"科研：{len(rem_arch)} 项", f"Archimedea: {len(rem_arch)}"))
             if parts:
-                jump_items.append(("sortie", "⚔ " + "  ·  ".join(parts) + "  →"))
+                jump_items.append(("sortie", "  ·  ".join(parts) + "  →"))
 
         if snap.nightwave:
             rem_nw = [
@@ -3819,8 +3969,8 @@ class WorldstateTabWidget(QWidget):
                         "nightwave",
                         _t(
                             lang,
-                            f"📻 午夜电波与赏金：{len(rem_nw)} 项待完成 · {len(snap.syndicates)} 个赏金枢纽  →",
-                            f"📻 Nightwave & Bounties: {len(rem_nw)} remaining · {len(snap.syndicates)} hubs  →",
+                            f"午夜电波与赏金：{len(rem_nw)} 项待完成 · {len(snap.syndicates)} 个赏金枢纽  →",
+                            f"Nightwave & Bounties: {len(rem_nw)} remaining · {len(snap.syndicates)} hubs  →",
                         ),
                     )
                 )
@@ -3838,14 +3988,21 @@ class WorldstateTabWidget(QWidget):
                         px = max(16, self._fpx(16))
                         jb.setIcon(icon_mgr.get_tinted_qicon("void_fissure", size=px, color_hex=fissure_col))
                         jb.setIconSize(QSize(px, px))
+                    else:
+                        _j_map = {"invasions": "alert", "sortie": "swords", "nightwave": "radio"}
+                        _jg = _j_map.get(target_view, "")
+                        if _jg:
+                            jb.setIcon(icon_mgr.get_mono_glyph_icon(_jg, size=15, color_hex=self._theme_colors.get("text", "#181818")))
+                            jb.setIconSize(QSize(15, 15))
                     jb.setCursor(Qt.CursorShape.PointingHandCursor)
                     jb.clicked.connect(lambda _c=False, tv=target_view: self.set_subview(tv))
                     self._body_lay.addWidget(jb)
 
             self._add_collapsible_section(
                 "ov_summary",
-                _t(lang, "📌 当前活跃轮换速览（点击直达）", "📌 Active Rotations (Click to Jump)"),
+                _t(lang, "当前活跃轮换速览（点击直达）", "Active Rotations (Click to Jump)"),
                 _build_summary,
+                icon_name="pin",
             )
 
     _COMMON_FISSURE_MISSIONS: Tuple[str, ...] = (
@@ -3997,7 +4154,7 @@ class WorldstateTabWidget(QWidget):
             inp_search.setMinimumWidth(80)
             inp_search.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             inp_search.setPlaceholderText(
-                _t(lang, "🔍 搜索节点 / 星系 / 任务 / 派系（如 捕获、虚空）…", "🔍 Search node, planet, mission...")
+                _t(lang, "搜索节点 / 星系 / 任务 / 派系（如 捕获、虚空）…", "Search node, planet, mission...")
             )
             inp_search.textEdited.connect(self._on_fissure_search_edited)
             self._inp_fissure_search = inp_search
@@ -4022,8 +4179,8 @@ class WorldstateTabWidget(QWidget):
             m_btn = QPushButton(
                 _t(
                     lang,
-                    f"{'▸' if m_collapsed else '▾'} 🎯 任务类型（可多选，不勾选=全部）",
-                    f"{'▸' if m_collapsed else '▾'} 🎯 Mission Types (multi-select, none = All)",
+                    f"{'▸' if m_collapsed else '▾'} 任务类型（可多选，不勾选=全部）",
+                    f"{'▸' if m_collapsed else '▾'} Mission Types (multi-select, none = All)",
                 )
             )
             m_btn.setObjectName("WsMiniLink")
@@ -4061,33 +4218,44 @@ class WorldstateTabWidget(QWidget):
 
             self._body_lay.addWidget(filt_card)
 
-        def _build_collapsed_fissure_chips(hdr_row: QHBoxLayout) -> None:
-            shown = active_tags[:5]
+        def _build_collapsed_fissure_reset(hdr_row: QHBoxLayout) -> None:
+            hdr_row.addStretch(1)
+            btn_quick_reset = QPushButton(_t(lang, "↺ 重置", "↺ Reset"))
+            btn_quick_reset.setObjectName("WsMiniResetBtn")
+            btn_quick_reset.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            btn_quick_reset.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_quick_reset.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_quick_reset.setToolTip(_t(lang, "重置全部裂缝筛选条件", "Reset all fissure filters"))
+            btn_quick_reset.clicked.connect(self._reset_fissure_filters)
+            hdr_row.addWidget(btn_quick_reset, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+        self._add_collapsible_section(
+            "fissure_filter_box",
+            _t(lang, f"裂缝筛选条件{sel_tag}", f"Fissure Filters{sel_tag}"),
+            _build_fissure_filters,
+            header_extra_builder=_build_collapsed_fissure_reset if (fissure_box_collapsed and active_tags) else None,
+            icon_name="search",
+        )
+
+        if fissure_box_collapsed and active_tags:
+            shown = active_tags[:6]
             extra_n = len(active_tags) - len(shown)
             chip_txt = " ".join(f"[{t}]" for t in shown)
             if extra_n > 0:
                 chip_txt += f" +{extra_n}"
-            lbl_tags = QLabel(chip_txt)
+            tag_row_w = QWidget()
+            tag_row_w.setStyleSheet("QWidget { background: transparent; border: none; }")
+            tag_row_l = QHBoxLayout(tag_row_w)
+            tag_row_l.setContentsMargins(4, 2, 4, 2)
+            tag_row_l.setSpacing(6)
+            lbl_tags = QLabel(_t(lang, f"已选：{chip_txt}", f"Active: {chip_txt}"))
             lbl_tags.setObjectName("WsActiveFilterTags")
             lbl_tags.setWordWrap(True)
             lbl_tags.setMinimumWidth(0)
             lbl_tags.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
             lbl_tags.setToolTip(" · ".join(active_tags))
-            hdr_row.addWidget(lbl_tags, stretch=1)
-
-            btn_quick_reset = QPushButton(_t(lang, "↺ 重置", "↺ Reset"))
-            btn_quick_reset.setObjectName("WsMiniResetBtn")
-            btn_quick_reset.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            btn_quick_reset.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_quick_reset.clicked.connect(self._reset_fissure_filters)
-            hdr_row.addWidget(btn_quick_reset)
-
-        self._add_collapsible_section(
-            "fissure_filter_box",
-            _t(lang, f"🔍 裂缝筛选条件{sel_tag}", f"🔍 Fissure Filters{sel_tag}"),
-            _build_fissure_filters,
-            header_extra_builder=_build_collapsed_fissure_chips if (fissure_box_collapsed and active_tags) else None,
-        )
+            tag_row_l.addWidget(lbl_tags, stretch=1)
+            self._body_lay.addWidget(tag_row_w)
 
         self._fissure_list_container = QWidget()
         self._fissure_list_lay = QVBoxLayout(self._fissure_list_container)
@@ -4127,22 +4295,24 @@ class WorldstateTabWidget(QWidget):
             else ""
         )
         hdr_widget = QWidget()
+        hdr_widget.setStyleSheet("QWidget { background: transparent; border: none; }")
         hdr_row = QHBoxLayout(hdr_widget)
-        hdr_row.setContentsMargins(0, 0, 0, 0)
+        hdr_row.setContentsMargins(0, 8, 0, 2)
         hdr_row.setSpacing(6)
         vt_ic = self._make_icon_lbl("void_traces", _t(lang, "虚空光体", "Void Traces"), size_px=max(18, self._fpx(18)))
         if vt_ic is not None:
             hdr_row.addWidget(vt_ic, 0, Qt.AlignmentFlag.AlignVCenter)
-        hdr_row.addWidget(
-            self._make_section_title(
-                _t(
-                    lang,
-                    f"当前匹配裂缝（{visible_count} / {len(live_fissures)}{exp_note}）",
-                    f"Matching Fissures ({visible_count} / {len(live_fissures)}{exp_note})",
-                )
+        title_lbl = self._make_section_title(
+            _t(
+                lang,
+                f"当前匹配裂缝（{visible_count} / {len(live_fissures)}{exp_note}）",
+                f"Matching Fissures ({visible_count} / {len(live_fissures)}{exp_note})",
             )
         )
-        hdr_row.addStretch(1)
+        title_lbl.setWordWrap(True)
+        title_lbl.setMinimumWidth(0)
+        title_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        hdr_row.addWidget(title_lbl, stretch=1)
         if hidden_fissures:
             btn_toggle_hidden = QPushButton(
                 _t(
@@ -4153,10 +4323,11 @@ class WorldstateTabWidget(QWidget):
             )
             btn_toggle_hidden.setObjectName("WsMiniResetBtn")
             btn_toggle_hidden.setProperty("toggle_hidden_fissures", True)
+            btn_toggle_hidden.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
             btn_toggle_hidden.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_toggle_hidden.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_toggle_hidden.clicked.connect(self._toggle_show_hidden_fissures)
-            hdr_row.addWidget(btn_toggle_hidden)
+            hdr_row.addWidget(btn_toggle_hidden, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._fissure_list_lay.addWidget(hdr_widget)
 
         display_rows: List[Tuple[FissureInfo, bool, bool]] = (
@@ -4243,24 +4414,11 @@ class WorldstateTabWidget(QWidget):
                     "QFrame#WsCard { background-color: rgba(148, 163, 184, 18); "
                     "border: 1px dashed rgba(148, 163, 184, 90); border-radius: 8px; }"
                 )
+            lay.setContentsMargins(12, 10, 12, 10)
+            lay.setSpacing(6)
             top = QHBoxLayout()
+            top.setContentsMargins(0, 0, 0, 0)
             top.setSpacing(6)
-            if is_fav:
-                star_lbl = QLabel("★")
-                star_lbl.setObjectName("FissureFavoriteStar")
-                star_lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-                star_lbl.setStyleSheet(
-                    f"QLabel {{ color: #FACC15; font-size: {f14}px; font-weight: bold; background: transparent; }}"
-                )
-                star_lbl.setToolTip(_t(lang, "喜爱地图（已置顶 · 右键可取消）", "Favorite map (pinned · right-click to remove)"))
-                top.addWidget(star_lbl)
-            elif is_disliked:
-                dis_lbl = QLabel("🚫")
-                dis_lbl.setObjectName("FissureDislikedBadge")
-                dis_lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-                dis_lbl.setStyleSheet("QLabel { background: transparent; }")
-                dis_lbl.setToolTip(_t(lang, "讨厌地图（已隐藏 · 右键可取消隐藏）", "Disliked map (hidden · right-click to unhide)"))
-                top.addWidget(dis_lbl)
 
             tier_icon_map = {
                 "Lith": "relic_lith",
@@ -4332,12 +4490,38 @@ class WorldstateTabWidget(QWidget):
                     )
                 )
 
+            top.addStretch(1)
+            if is_fav:
+                star_lbl = QLabel("★")
+                star_lbl.setObjectName("FissureFavoriteStar")
+                star_lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+                star_lbl.setStyleSheet(
+                    f"QLabel {{ color: #FACC15; font-size: {f14}px; font-weight: bold; background: transparent; }}"
+                )
+                star_lbl.setToolTip(_t(lang, "喜爱地图（已置顶 · 右键可取消）", "Favorite map (pinned · right-click to remove)"))
+                top.addWidget(star_lbl, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            elif is_disliked:
+                dis_lbl = QLabel("🚫")
+                dis_lbl.setObjectName("FissureDislikedBadge")
+                dis_lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+                dis_lbl.setStyleSheet("QLabel { background: transparent; }")
+                dis_lbl.setToolTip(_t(lang, "讨厌地图（已隐藏 · 右键可取消隐藏）", "Disliked map (hidden · right-click to unhide)"))
+                top.addWidget(dis_lbl, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            cd_lbl = self._make_countdown_label(f.expiry_utc, zh_prefix="", en_prefix="")
+            cd_lbl.setWordWrap(False)
+            cd_lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            cd_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            top.addWidget(cd_lbl, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            lay.addLayout(top)
+
             m_title = QLabel(format_mission_node_title(f.mission_type, f.node, lang))
             m_title.setObjectName("WsCardMeta" if is_disliked else "WsCardTitle")
+            m_title.setProperty("fissureMission", True)
             m_title.setWordWrap(True)
-            top.addWidget(m_title, stretch=1)
-            top.addWidget(self._make_countdown_label(f.expiry_utc, zh_prefix="", en_prefix=""))
-            lay.addLayout(top)
+            m_title.setMinimumWidth(0)
+            m_title.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+            m_title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            lay.addWidget(m_title)
             self._fissure_list_lay.addWidget(card)
 
     @staticmethod
@@ -4710,7 +4894,7 @@ class WorldstateTabWidget(QWidget):
             (
                 sortie_done,
                 "sec_sortie",
-                _t(lang, "⚔ 每日突击", "⚔ Daily Sortie") + (done_tag if sortie_done else ""),
+                _t(lang, "每日突击", "Daily Sortie") + (done_tag if sortie_done else ""),
                 _build_sortie,
             )
         )
@@ -4720,7 +4904,7 @@ class WorldstateTabWidget(QWidget):
             card, lay = self._make_card()
             hdr = QHBoxLayout()
             hdr.setSpacing(6)
-            ttl = QLabel(_t(lang, "⚔️ 钢铁之路每日侵袭", "⚔️ Steel Path Daily Incursions"))
+            ttl = QLabel(_t(lang, "钢铁之路每日侵袭", "Steel Path Daily Incursions"))
             ttl.setObjectName("WsCardTitle")
             hdr.addWidget(ttl, stretch=1)
             if snap.sp_incursions_reset_utc is not None:
@@ -4805,7 +4989,7 @@ class WorldstateTabWidget(QWidget):
             (
                 False,
                 "sec_sp_incursions",
-                _t(lang, "⚔️ 钢铁之路每日侵袭", "⚔️ Steel Path Daily Incursions"),
+                _t(lang, "钢铁之路每日侵袭", "Steel Path Daily Incursions"),
                 _build_sp_incursions,
             )
         )
@@ -4886,7 +5070,7 @@ class WorldstateTabWidget(QWidget):
             (
                 archon_done,
                 "sec_archon",
-                _t(lang, "🦅 每周执刑官猎杀", "🦅 Weekly Archon Hunt") + (done_tag if archon_done else ""),
+                _t(lang, "每周执刑官猎杀", "Weekly Archon Hunt") + (done_tag if archon_done else ""),
                 _build_archon,
             )
         )
@@ -4894,7 +5078,6 @@ class WorldstateTabWidget(QWidget):
         # Weekly Archimedea (深层科研 Deep Archimedea + 时光科研 Temporal Archimedea)
         if snap.archimedeas:
             for ar in snap.archimedeas:
-                ar_icon = "🧪" if ar.kind == "CT_LAB" else "⏳"
                 ar_title = ar.title_zh if _is_zh_lang(lang) else ar.title_en
                 ar_key = self._build_task_key("archimedea", ar.kind, ar.expiry_utc)
                 ar_done = ar_key in done_ids
@@ -4996,7 +5179,7 @@ class WorldstateTabWidget(QWidget):
                     (
                         ar_done,
                         ar_sec_key,
-                        f"{ar_icon} {ar_title}" + (done_tag if ar_done else ""),
+                        ar_title + (done_tag if ar_done else ""),
                         _build_one_archimedea,
                     )
                 )
@@ -5172,16 +5355,22 @@ class WorldstateTabWidget(QWidget):
             (
                 circuit_done,
                 "sec_circuit",
-                _t(lang, "🌀 无尽回廊", "🌀 Duviri Circuit") + (done_tag if circuit_done else ""),
+                _t(lang, "无尽回廊", "Duviri Circuit") + (done_tag if circuit_done else ""),
                 _build_circuit,
             )
         )
 
         # Weekly 1999 POM-2 Calendar (1999 日历 — 季节与本周 2 选 1 奖励)
-        cal_season_lbl = (
+        cal_season_raw = (
             localize_calendar_season(snap.calendar.season, lang)
             if snap.calendar and snap.calendar.season
-            else _t(lang, "1999 日历", "1999 Calendar")
+            else ""
+        )
+        cal_base_lbl = _t(lang, "1999 日历", "1999 Calendar")
+        cal_title = (
+            f"{cal_base_lbl} · {cal_season_raw}"
+            if (cal_season_raw and cal_season_raw != cal_base_lbl)
+            else cal_base_lbl
         )
         cal_exp = (snap.calendar.expiry_utc if snap.calendar else None) or compute_next_weekly_reset_utc(now_utc)
         cal_ident = (
@@ -5207,7 +5396,7 @@ class WorldstateTabWidget(QWidget):
             hdr.setSpacing(6)
             if cal_done:
                 hdr.addWidget(self._make_badge(_t(lang, "✓ 已完成", "✓ Done"), "#059669", "#FFFFFF"))
-            hdr.addWidget(self._make_badge(cal_season_lbl, "#0D9488"))
+            hdr.addWidget(self._make_badge(cal_season_raw or cal_base_lbl, "#0D9488"))
             if cal.year_iteration > 0:
                 hdr.addWidget(self._make_badge(_t(lang, f"第 {cal.year_iteration} 轮", f"Cycle {cal.year_iteration}"), "#334155", "#F8FAFC"))
             hdr.addStretch(1)
@@ -5263,15 +5452,25 @@ class WorldstateTabWidget(QWidget):
             (
                 cal_done,
                 "sec_calendar",
-                _t(lang, f"📅 1999 日历 · {cal_season_lbl}", f"📅 1999 Calendar · {cal_season_lbl}") + (done_tag if cal_done else ""),
+                cal_title + (done_tag if cal_done else ""),
                 _build_calendar,
             )
         )
 
         # Stable sort: incomplete sections first, completed sections automatically pushed to the bottom
+        _dw_icon_map = {
+            "sec_sortie": "swords",
+            "sec_sp_incursions": "shield",
+            "sec_archon": "target",
+            "sec_archimedea_CT_LAB": "flask",
+            "sec_archimedea_CT_HEX": "hourglass",
+            "sec_circuit": "fissure",
+            "sec_calendar": "calendar",
+        }
         sections_to_add.sort(key=lambda item: 1 if item[0] else 0)
         for _is_done, sec_key, sec_title, sec_builder in sections_to_add:
-            self._add_collapsible_section(sec_key, sec_title, sec_builder)
+            ic_name = _dw_icon_map.get(sec_key, "flask" if sec_key.startswith("sec_archimedea_") else "")
+            self._add_collapsible_section(sec_key, sec_title, sec_builder, icon_name=ic_name)
 
     # 4. Invasions, Alerts & Timed Events (Smart/Manual Ordering + Full Localization + Check-ins)
     def _render_invasions_alerts_events(self, snap: WorldstateSnapshot) -> None:
@@ -5323,6 +5522,7 @@ class WorldstateTabWidget(QWidget):
                         ttl.setTextFormat(Qt.TextFormat.RichText)
                     ttl.setObjectName("WsCardMeta" if is_done else "WsCardTitle")
                     ttl.setWordWrap(True)
+                    ttl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
                     hdr.addWidget(ttl, stretch=1)
                     hdr.addWidget(self._make_countdown_label(ev.expiry_utc))
                     hdr.addWidget(self._make_task_complete_btn(tk, is_done=is_done, expiry_utc=ev.expiry_utc))
@@ -5362,11 +5562,11 @@ class WorldstateTabWidget(QWidget):
         events_sec_title = (
             _t(
                 lang,
-                f"🎉 限时活动（待完成 {events_rem_count}/{len(event_pairs)}）",
-                f"🎉 Timed Events ({events_rem_count}/{len(event_pairs)} left)",
+                f"限时活动（待完成 {events_rem_count}/{len(event_pairs)}）",
+                f"Timed Events ({events_rem_count}/{len(event_pairs)} left)",
             )
             if events_done_count > 0
-            else _t(lang, f"🎉 限时活动（{len(live_events)}）", f"🎉 Timed Events ({len(live_events)})")
+            else _t(lang, f"限时活动（{len(live_events)}）", f"Timed Events ({len(live_events)})")
         )
 
         live_alerts = [al for al in snap.alerts if not is_expired(al.expiry_utc, now=now_utc)]
@@ -5419,6 +5619,7 @@ class WorldstateTabWidget(QWidget):
                         ttl.setTextFormat(Qt.TextFormat.RichText)
                     ttl.setObjectName("WsCardMeta" if is_done else "WsCardTitle")
                     ttl.setWordWrap(True)
+                    ttl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
                     hdr.addWidget(ttl, stretch=1)
                     hdr.addWidget(self._make_countdown_label(al.expiry_utc))
                     hdr.addWidget(self._make_task_complete_btn(tk, is_done=is_done, expiry_utc=al.expiry_utc))
@@ -5458,9 +5659,9 @@ class WorldstateTabWidget(QWidget):
                 self._body_lay.addWidget(c)
 
         alerts_sec_title = (
-            _t(lang, f"🔔 警报任务（待完成 {alerts_rem_count}/{len(alert_pairs)}）", f"🔔 Alerts ({alerts_rem_count}/{len(alert_pairs)} left)")
+            _t(lang, f"警报任务（待完成 {alerts_rem_count}/{len(alert_pairs)}）", f"Alerts ({alerts_rem_count}/{len(alert_pairs)} left)")
             if alerts_done_count > 0
-            else _t(lang, f"🔔 警报任务（{len(live_alerts)}）", f"🔔 Alerts ({len(live_alerts)})")
+            else _t(lang, f"警报任务（{len(live_alerts)}）", f"Alerts ({len(live_alerts)})")
         )
 
         inv_pairs = [
@@ -5502,8 +5703,9 @@ class WorldstateTabWidget(QWidget):
                     if is_done:
                         ttl.setTextFormat(Qt.TextFormat.RichText)
                     ttl.setObjectName("WsCardMeta" if is_done else "WsCardTitle")
-                    ttl.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-                    hdr.addWidget(ttl)
+                    ttl.setWordWrap(True)
+                    ttl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+                    hdr.addWidget(ttl, stretch=1)
 
                     att_faction = iv.attacker_faction or ("Infested" if iv.vs_infested else "")
                     def_faction = iv.defender_faction or ""
@@ -5524,7 +5726,6 @@ class WorldstateTabWidget(QWidget):
                         def_ic.setToolTip(localize_faction(def_faction, lang))
                         hdr.addWidget(def_ic)
 
-                    hdr.addStretch(1)
                     pct_lbl = QLabel(f"{iv.completion_pct:.1f}%")
                     pct_lbl.setObjectName("WsCountdown")
                     hdr.addWidget(pct_lbl)
@@ -5601,9 +5802,9 @@ class WorldstateTabWidget(QWidget):
                 self._body_lay.addWidget(c)
 
         inv_sec_title = (
-            _t(lang, f"🚨 入侵任务（待完成 {inv_rem_count}/{len(inv_pairs)}）", f"🚨 Invasions ({inv_rem_count}/{len(inv_pairs)} left)")
+            _t(lang, f"入侵任务（待完成 {inv_rem_count}/{len(inv_pairs)}）", f"Invasions ({inv_rem_count}/{len(inv_pairs)} left)")
             if inv_done_count > 0
-            else _t(lang, f"🚨 入侵任务（{len(snap.invasions)}）", f"🚨 Invasions ({len(snap.invasions)})")
+            else _t(lang, f"入侵任务（{len(snap.invasions)}）", f"Invasions ({len(snap.invasions)})")
         )
 
         section_specs: Dict[str, Tuple[str, Callable[[], None], int]] = {
@@ -5667,12 +5868,14 @@ class WorldstateTabWidget(QWidget):
                 btn_dn.clicked.connect(lambda _c=False, sk=_sk, cur=_order: self.move_invasions_section(sk, 1, cur))
                 hdr_row.addWidget(btn_dn)
 
+            _iae_icons = {"sec_invasions": "alert", "sec_alerts": "bell", "sec_events": "star"}
             self._add_collapsible_section(
                 sec_key,
                 sec_title,
                 sec_builder,
                 auto_collapse_empty=(sec_count == 0),
                 header_extra_builder=_make_order_controls,
+                icon_name=_iae_icons.get(sec_key, ""),
             )
 
     # 5. Nightwave & Syndicates (Collapsible + Localized Titles/Descriptions/Bounties)
@@ -5690,9 +5893,9 @@ class WorldstateTabWidget(QWidget):
         show_done_nw = "nightwave" in self._show_completed_groups
 
         nw_base_title = (
-            _t(lang, f"📻 午夜电波 · 第 {nw.season} 季", f"📻 Nightwave · Season {nw.season}")
+            _t(lang, f"午夜电波 · 第 {nw.season} 季", f"Nightwave · Season {nw.season}")
             if nw and nw.season > 0
-            else _t(lang, "📻 午夜电波 (Nightwave)", "📻 Nightwave")
+            else _t(lang, "午夜电波 (Nightwave)", "Nightwave")
         )
         nw_title = (
             nw_base_title + _t(lang, f"（待完成 {nw_rem_count}/{len(nw_pairs)}）", f" ({nw_rem_count}/{len(nw_pairs)} left)")
@@ -5902,7 +6105,7 @@ class WorldstateTabWidget(QWidget):
             "sec_syndicates": (
                 _t(
                     lang,
-                    f"🏛 开放世界与枢纽赏金（{len(snap.syndicates)}）",
+                    f"开放世界与枢纽赏金（{len(snap.syndicates)}）",
                     f"🏛 Open-World & Hub Bounties ({len(snap.syndicates)})",
                 ),
                 _build_syndicates,
@@ -5944,11 +6147,13 @@ class WorldstateTabWidget(QWidget):
                 btn_dn.clicked.connect(lambda _c=False, sk=_sk: self.move_nightwave_section(sk, 1))
                 hdr_row.addWidget(btn_dn)
 
+            _nw_icons = {"sec_nightwave": "radio", "sec_syndicates": "landmark", "sec_bounties": "landmark"}
             self._add_collapsible_section(
                 sec_key,
                 sec_title,
                 sec_builder,
                 header_extra_builder=_make_nw_order_controls,
+                icon_name=_nw_icons.get(sec_key, ""),
             )
 
     # 6. Void Trader, Daily Deals & Official News (All Collapsible)
@@ -5979,7 +6184,7 @@ class WorldstateTabWidget(QWidget):
                 inp_baro = QLineEdit(self._baro_search)
                 inp_baro.setClearButtonEnabled(True)
                 inp_baro.setPlaceholderText(
-                    _t(lang, "🔍 搜索奸商商品（支持中英文，如 持久力 / Primed / 棱晶）…", "🔍 Filter Baro inventory...")
+                    _t(lang, "搜索奸商商品（支持中英文，如 持久力 / Primed / 棱晶）…", "Filter Baro inventory...")
                 )
                 inp_baro.textEdited.connect(self._on_baro_search_edited)
                 self._inp_baro_search = inp_baro
@@ -6028,8 +6233,9 @@ class WorldstateTabWidget(QWidget):
 
         self._add_collapsible_section(
             "sec_baro",
-            _t(lang, "💎 虚空商人（奸商）到访与商品", "💎 Void Trader (Baro Ki'Teer)"),
+            _t(lang, "虚空商人（奸商）到访与商品", "Void Trader (Baro Ki'Teer)"),
             _build_baro_full,
+            icon_name="gem",
         )
 
         # Weekly-Limited Vendor Exchanges (auto-resets every Monday 00:00 UTC)
@@ -6228,10 +6434,11 @@ class WorldstateTabWidget(QWidget):
             "sec_weekly_vendors",
             _t(
                 lang,
-                f"🛒 每周限购兑换（待换 {remaining_count}/{len(all_weekly_items)}）",
-                f"🛒 Weekly-Limited Vendors ({remaining_count}/{len(all_weekly_items)} left)",
+                f"每周限购兑换（待换 {remaining_count}/{len(all_weekly_items)}）",
+                f"Weekly-Limited Vendors ({remaining_count}/{len(all_weekly_items)} left)",
             ),
             _build_weekly_vendors,
+            icon_name="cart",
         )
 
         # Coda (Eleanor) & Tenet (Ergo Glast) Valence % Weapons
@@ -6242,8 +6449,9 @@ class WorldstateTabWidget(QWidget):
 
         self._add_collapsible_section(
             "sec_coda_tenet",
-            _t(lang, "🧬 终幕武器 & 💠 信条武器（当前属性 %）", "🧬 Coda & 💠 Tenet Weapons (Valence %)"),
+            _t(lang, "终幕武器 & 信条武器（当前属性 %）", "Coda & Tenet Weapons (Valence %)"),
             _build_coda_tenet,
+            icon_name="swords",
         )
 
         def _build_deals() -> None:
@@ -6292,8 +6500,9 @@ class WorldstateTabWidget(QWidget):
 
         self._add_collapsible_section(
             "sec_deals",
-            _t(lang, "🏷 每日特惠 · 达尔沃", "🏷 Daily Deals (Darvo)"),
+            _t(lang, "每日特惠 · 达尔沃", "Daily Deals (Darvo)"),
             _build_deals,
+            icon_name="tag",
         )
 
         def _build_news() -> None:
@@ -6335,8 +6544,9 @@ class WorldstateTabWidget(QWidget):
 
         self._add_collapsible_section(
             "sec_news",
-            _t(lang, f"📰 官方新闻与公告（{len(snap.news)}）", f"📰 Official News ({len(snap.news)})"),
+            _t(lang, f"官方新闻与公告（{len(snap.news)}）", f"Official News ({len(snap.news)})"),
             _build_news,
+            icon_name="news",
         )
 
     def _render_valence_shop_card(self, rot: ValenceShopRotation) -> None:
@@ -6345,32 +6555,54 @@ class WorldstateTabWidget(QWidget):
         # Highlight individual weapon boxes instead of the entire shop card
         card, lay = self._make_card(highlight=False)
 
-        hdr = QHBoxLayout()
-        hdr.setSpacing(6)
-        vendor_txt = rot.vendor_zh if is_zh else rot.vendor_en
-        if rot.shop_key == "coda":
-            hc_ic = self._make_icon_lbl("live_heartcell", _t(lang, "活体心室", "Live Heartcell"), size_px=18)
-            if hc_ic is not None:
-                hdr.addWidget(hc_ic, 0, Qt.AlignmentFlag.AlignVCenter)
-            ttl = QLabel(vendor_txt)
+        vendor_txt = str(rot.vendor_zh if is_zh else rot.vendor_en or "").strip()
+        m_vendor = re.match(r"^\s*(.+?)\s*[（(](.+?)[）)]\s*$", vendor_txt)
+        if m_vendor:
+            title_txt, sub_txt = m_vendor.group(1).strip(), m_vendor.group(2).strip()
         else:
-            ttl = QLabel(f"💠 {vendor_txt}")
+            title_txt, sub_txt = vendor_txt, ""
+
+        hdr_box = QVBoxLayout()
+        hdr_box.setContentsMargins(0, 0, 0, 0)
+        hdr_box.setSpacing(2)
+
+        hdr = QHBoxLayout()
+        hdr.setContentsMargins(0, 0, 0, 0)
+        hdr.setSpacing(6)
+        ttl = QLabel(title_txt)
         ttl.setObjectName("WsCardTitle")
-        ttl.setWordWrap(True)
-        hdr.addWidget(ttl, stretch=1)
+        ttl.setWordWrap(False)
+        ttl.setStyleSheet(
+            f"font-size: {self._fpx(13)}px; font-weight: bold; background: transparent; border: none;"
+        )
+        hdr.addWidget(ttl, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr.addStretch(1)
 
         batch_txt = rot.batch_label_zh if is_zh else rot.batch_label_en
         if batch_txt:
-            hdr.addWidget(self._make_badge(batch_txt, "#7C3AED"))
+            hdr.addWidget(self._make_badge(batch_txt, "#7C3AED"), 0, Qt.AlignmentFlag.AlignVCenter)
 
-        hdr.addWidget(
-            self._make_countdown_label(
-                rot.expiry_utc,
-                zh_prefix="轮换重置：",
-                en_prefix="Rotates: ",
-            )
+        cd_lbl = self._make_countdown_label(
+            rot.expiry_utc,
+            zh_prefix="重置：",
+            en_prefix="Resets: ",
         )
-        lay.addLayout(hdr)
+        cd_lbl.setWordWrap(False)
+        cd_lbl.setStyleSheet(
+            f"font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+            f"font-size: {self._fpx(11)}px; background: transparent; border: none;"
+        )
+        hdr.addWidget(cd_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr_box.addLayout(hdr)
+
+        if sub_txt:
+            sub_lbl = QLabel(sub_txt)
+            sub_lbl.setObjectName("WsCardMeta")
+            sub_lbl.setWordWrap(True)
+            sub_lbl.setStyleSheet(f"font-size: {self._fpx(11)}px; background: transparent; border: none;")
+            hdr_box.addWidget(sub_lbl)
+
+        lay.addLayout(hdr_box)
 
         if not rot.has_live_pct:
             note = QLabel(
@@ -6695,11 +6927,13 @@ class WorldstateTabWidget(QWidget):
                 self._baro_items_lay.addWidget(btn_clr, 0, Qt.AlignmentFlag.AlignLeft)
             return
 
-        cat_icons = {
-            "mod": "🧩",
-            "weapon": "⚔",
-            "utility": "🗝",
-            "cosmetic": "✨",
+        cat_tinted_icons = {
+            "mod": "mod",
+            "weapon": "rifle",
+        }
+        cat_mono_icons = {
+            "utility": "key",
+            "cosmetic": "sparkle",
         }
         f11 = self._fpx(11)
         f12 = self._fpx(12)
@@ -6708,58 +6942,141 @@ class WorldstateTabWidget(QWidget):
         cr_w = max(84, int(round(f12 * 7.2)))
         own_col_w = 24
 
-        badge_styles = {
-            "must_buy": (
-                f"QLabel {{ background-color: rgba(245, 158, 11, 52); color: #FDE68A; "
-                f"border: 1px solid rgba(251, 191, 36, 175); border-radius: 4px; "
+        is_light = self._is_light_theme()
+        is_brutal = is_paper_brutal_theme(self._theme_colors)
+        badge_rad = "2px" if is_brutal else "4px"
+        if is_light:
+            badge_styles = {
+                "must_buy": (
+                    f"QLabel {{ background-color: #FEF3C7; color: #92400E; "
+                    f"border: 1px solid #D97706; border-radius: {badge_rad}; "
+                    f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
+                ),
+                "recommended": (
+                    f"QLabel {{ background-color: #E0F2FE; color: #0369A1; "
+                    f"border: 1px solid #0284C7; border-radius: {badge_rad}; "
+                    f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
+                ),
+                "avoid": (
+                    f"QLabel {{ background-color: #FEE2E2; color: #B91C1C; "
+                    f"border: 1px solid #DC2626; border-radius: {badge_rad}; "
+                    f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; }}"
+                ),
+            }
+            wl_badge_style = (
+                f"QLabel {{ background-color: #FEF3C7; color: #92400E; "
+                f"border: 1px solid #D97706; border-radius: {badge_rad}; "
                 f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
-            ),
-            "recommended": (
-                f"QLabel {{ background-color: rgba(14, 165, 233, 45); color: #7DD3FC; "
-                f"border: 1px solid rgba(56, 189, 248, 155); border-radius: 4px; "
+            )
+            num_style_active = (
+                f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+                f"font-size: {f12}px; font-weight: bold; color: #B45309; background: transparent; }}"
+            )
+            num_style_cr = (
+                f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+                f"font-size: {f12}px; color: #334155; background: transparent; }}"
+            )
+            num_style_zero = (
+                f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+                f"font-size: {f12}px; color: #94A3B8; background: transparent; }}"
+            )
+            own_btn_style = (
+                "QPushButton#WsBaroOwnedBtn { "
+                "background-color: #FFFFFF; "
+                "border: 1px solid rgba(24, 24, 24, 120); "
+                f"border-radius: {badge_rad}; color: transparent; font-size: 12px; font-weight: bold; padding: 0px; }}"
+                "QPushButton#WsBaroOwnedBtn:hover { "
+                "border-color: #059669; background-color: #ECFDF5; }"
+                "QPushButton#WsBaroOwnedBtn:checked { "
+                "background-color: #D1FAE5; "
+                "border: 1px solid #059669; color: #047857; }"
+                "QPushButton#WsBaroOwnedBtn:checked:hover { "
+                "background-color: #A7F3D0; border-color: #047857; }"
+            )
+            expand_btn_style = (
+                f"QPushButton#WsBaroExpandHiddenBtn {{ "
+                f"background-color: rgba(0, 0, 0, 8); "
+                f"border: 1px dashed rgba(24, 24, 24, 95); "
+                f"border-radius: {badge_rad}; color: #475569; "
+                f"font-size: {f11}px; text-align: left; padding: 3px 8px; }}"
+                f"QPushButton#WsBaroExpandHiddenBtn:hover {{ "
+                f"background-color: rgba(0, 0, 0, 16); "
+                f"border-color: #181818; color: #181818; }}"
+            )
+            grp_hdr_style = (
+                f"QFrame#WsBaroGroupHeader {{ background-color: rgba(0, 0, 0, 12); "
+                f"border-left: 3px solid {'#D62828' if is_brutal else '#0284C7'}; border-radius: {badge_rad}; }}"
+                f"QFrame#WsBaroGroupHeader:hover {{ background-color: rgba(0, 0, 0, 22); }}"
+            )
+            grp_btn_fg = "#181818"
+            wl_heart_on = "#E11D48"
+            wl_heart_off = "#64748B"
+        else:
+            badge_styles = {
+                "must_buy": (
+                    f"QLabel {{ background-color: rgba(245, 158, 11, 52); color: #FDE68A; "
+                    f"border: 1px solid rgba(251, 191, 36, 175); border-radius: 4px; "
+                    f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
+                ),
+                "recommended": (
+                    f"QLabel {{ background-color: rgba(14, 165, 233, 45); color: #7DD3FC; "
+                    f"border: 1px solid rgba(56, 189, 248, 155); border-radius: 4px; "
+                    f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
+                ),
+                "avoid": (
+                    f"QLabel {{ background-color: rgba(153, 27, 27, 52); color: #FCA5A5; "
+                    f"border: 1px solid rgba(248, 113, 113, 135); border-radius: 4px; "
+                    f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; }}"
+                ),
+            }
+            wl_badge_style = (
+                f"QLabel {{ background-color: rgba(245, 158, 11, 65); color: #FDE68A; "
+                f"border: 1px solid #F5C542; border-radius: 4px; "
                 f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
-            ),
-            "avoid": (
-                f"QLabel {{ background-color: rgba(153, 27, 27, 52); color: #FCA5A5; "
-                f"border: 1px solid rgba(248, 113, 113, 135); border-radius: 4px; "
-                f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; }}"
-            ),
-        }
-        num_style_active = (
-            f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
-            f"font-size: {f12}px; font-weight: bold; color: #FDE68A; background: transparent; }}"
-        )
-        num_style_cr = (
-            f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
-            f"font-size: {f12}px; color: #CBD5E1; background: transparent; }}"
-        )
-        num_style_zero = (
-            f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
-            f"font-size: {f12}px; color: #64748B; background: transparent; }}"
-        )
-        own_btn_style = (
-            "QPushButton#WsBaroOwnedBtn { "
-            "background-color: rgba(0, 0, 0, 50); "
-            "border: 1px solid rgba(148, 163, 184, 115); "
-            "border-radius: 4px; color: transparent; font-size: 12px; font-weight: bold; padding: 0px; }"
-            "QPushButton#WsBaroOwnedBtn:hover { "
-            "border-color: #34D399; background-color: rgba(52, 211, 153, 28); }"
-            "QPushButton#WsBaroOwnedBtn:checked { "
-            "background-color: rgba(16, 185, 129, 75); "
-            "border: 1px solid #34D399; color: #6EE7B7; }"
-            "QPushButton#WsBaroOwnedBtn:checked:hover { "
-            "background-color: rgba(16, 185, 129, 105); border-color: #6EE7B7; }"
-        )
-        expand_btn_style = (
-            f"QPushButton#WsBaroExpandHiddenBtn {{ "
-            f"background-color: rgba(255, 255, 255, 8); "
-            f"border: 1px dashed rgba(148, 163, 184, 80); "
-            f"border-radius: 4px; color: rgba(148, 163, 184, 220); "
-            f"font-size: {f11}px; text-align: left; padding: 3px 8px; }}"
-            f"QPushButton#WsBaroExpandHiddenBtn:hover {{ "
-            f"background-color: rgba(255, 255, 255, 16); "
-            f"border-color: rgba(56, 189, 248, 150); color: #E2E8F0; }}"
-        )
+            )
+            num_style_active = (
+                f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+                f"font-size: {f12}px; font-weight: bold; color: #FDE68A; background: transparent; }}"
+            )
+            num_style_cr = (
+                f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+                f"font-size: {f12}px; color: #CBD5E1; background: transparent; }}"
+            )
+            num_style_zero = (
+                f"QLabel {{ font-family: Consolas, 'Cascadia Mono', 'Segoe UI', monospace; "
+                f"font-size: {f12}px; color: #64748B; background: transparent; }}"
+            )
+            own_btn_style = (
+                "QPushButton#WsBaroOwnedBtn { "
+                "background-color: rgba(0, 0, 0, 50); "
+                "border: 1px solid rgba(148, 163, 184, 115); "
+                "border-radius: 4px; color: transparent; font-size: 12px; font-weight: bold; padding: 0px; }"
+                "QPushButton#WsBaroOwnedBtn:hover { "
+                "border-color: #34D399; background-color: rgba(52, 211, 153, 28); }"
+                "QPushButton#WsBaroOwnedBtn:checked { "
+                "background-color: rgba(16, 185, 129, 75); "
+                "border: 1px solid #34D399; color: #6EE7B7; }"
+                "QPushButton#WsBaroOwnedBtn:checked:hover { "
+                "background-color: rgba(16, 185, 129, 105); border-color: #6EE7B7; }"
+            )
+            expand_btn_style = (
+                f"QPushButton#WsBaroExpandHiddenBtn {{ "
+                f"background-color: rgba(255, 255, 255, 8); "
+                f"border: 1px dashed rgba(148, 163, 184, 80); "
+                f"border-radius: 4px; color: rgba(148, 163, 184, 220); "
+                f"font-size: {f11}px; text-align: left; padding: 3px 8px; }}"
+                f"QPushButton#WsBaroExpandHiddenBtn:hover {{ "
+                f"background-color: rgba(255, 255, 255, 16); "
+                f"border-color: rgba(56, 189, 248, 150); color: #E2E8F0; }}"
+            )
+            grp_hdr_style = (
+                "QFrame#WsBaroGroupHeader { background-color: rgba(255, 255, 255, 14); "
+                "border-left: 3px solid #38BDF8; border-radius: 4px; }"
+                "QFrame#WsBaroGroupHeader:hover { background-color: rgba(255, 255, 255, 22); }"
+            )
+            grp_btn_fg = "#F8FAFC"
+            wl_heart_on = "#FB7185"
+            wl_heart_off = "#94A3B8"
 
         try:
             from src.wishlist_store import WishlistStore as _BaroWL
@@ -6828,11 +7145,7 @@ class WorldstateTabWidget(QWidget):
 
             if wl_match is not None:
                 wl_badge = QLabel(_t(lang, "★ 愿望单", "★ Wishlist"))
-                wl_badge.setStyleSheet(
-                    f"QLabel {{ background-color: rgba(245, 158, 11, 65); color: #FDE68A; "
-                    f"border: 1px solid #F5C542; border-radius: 4px; "
-                    f"padding: 1px 5px; font-size: {max(10, f11 - 1)}px; font-weight: bold; }}"
-                )
+                wl_badge.setStyleSheet(wl_badge_style)
                 left_lay.addWidget(wl_badge, 0, Qt.AlignmentFlag.AlignVCenter)
 
             if r["rec_tier"]:
@@ -6897,9 +7210,9 @@ class WorldstateTabWidget(QWidget):
             wl_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             wl_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             wl_btn.setStyleSheet(
-                "QPushButton { background: transparent; border: none; color: #FB7185; font-size: 13px; font-weight: bold; padding: 0px; }"
+                f"QPushButton {{ background: transparent; border: none; color: {wl_heart_on}; font-size: 13px; font-weight: bold; padding: 0px; }}"
                 if wl_match is not None
-                else "QPushButton { background: transparent; border: none; color: #94A3B8; font-size: 13px; padding: 0px; }"
+                else f"QPushButton {{ background: transparent; border: none; color: {wl_heart_off}; font-size: 13px; padding: 0px; }}"
             )
             wl_btn.setToolTip(
                 _t(lang, "移出愿望单" if wl_match else "加入愿望单", "Remove from Wishlist" if wl_match else "Add to Wishlist")
@@ -6985,20 +7298,16 @@ class WorldstateTabWidget(QWidget):
             if hidden_cnt > 0:
                 hdr_text = _t(
                     lang,
-                    f"{arrow} {cat_icons.get(cat_key, '•')} {zh_lbl} (显示 {shown_cnt} / {total_cnt} · 已隐藏 {hidden_cnt} 项)",
-                    f"{arrow} {cat_icons.get(cat_key, '•')} {en_lbl} (Showing {shown_cnt} / {total_cnt} · {hidden_cnt} hidden)",
+                    f"{arrow} {zh_lbl} (显示 {shown_cnt} / {total_cnt} · 已隐藏 {hidden_cnt} 项)",
+                    f"{arrow} {en_lbl} (Showing {shown_cnt} / {total_cnt} · {hidden_cnt} hidden)",
                 )
             else:
-                hdr_text = f"{arrow} {cat_icons.get(cat_key, '•')} {_t(lang, zh_lbl, en_lbl)} ({total_cnt})"
+                hdr_text = f"{arrow} {_t(lang, zh_lbl, en_lbl)} ({total_cnt})"
 
             hdr_w = QFrame()
             hdr_w.setObjectName("WsBaroGroupHeader")
             hdr_w.setProperty("baro_group_key", cat_key)
-            hdr_w.setStyleSheet(
-                "QFrame#WsBaroGroupHeader { background-color: rgba(255, 255, 255, 14); "
-                "border-left: 3px solid #38BDF8; border-radius: 4px; }"
-                "QFrame#WsBaroGroupHeader:hover { background-color: rgba(255, 255, 255, 22); }"
-            )
+            hdr_w.setStyleSheet(grp_hdr_style)
             hdr_lay = QHBoxLayout(hdr_w)
             hdr_lay.setContentsMargins(6, 2, 8, 2)
             hdr_lay.setSpacing(6)
@@ -7008,9 +7317,22 @@ class WorldstateTabWidget(QWidget):
             hdr_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             hdr_btn.setProperty("baro_group_key", cat_key)
             hdr_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            hdr_btn.setIconSize(QSize(15, 15))
+            if cat_key in cat_tinted_icons:
+                hdr_btn.setIcon(
+                    IconManager.instance().get_tinted_qicon(
+                        cat_tinted_icons[cat_key], size=15, color_hex=grp_btn_fg
+                    )
+                )
+            else:
+                hdr_btn.setIcon(
+                    IconManager.instance().get_mono_glyph_icon(
+                        cat_mono_icons.get(cat_key, "pin"), size=15, color_hex=grp_btn_fg
+                    )
+                )
             hdr_btn.setStyleSheet(
                 f"QPushButton#WsBaroGroupToggleBtn {{ background: transparent; border: none; "
-                f"color: #F8FAFC; font-size: {f12}px; font-weight: bold; text-align: left; padding: 1px 2px; }}"
+                f"color: {grp_btn_fg}; font-size: {f12}px; font-weight: bold; text-align: left; padding: 1px 2px; }}"
             )
             hdr_btn.clicked.connect(lambda _checked=False, ck=cat_key: self._on_baro_group_header_clicked(ck))
             hdr_lay.addWidget(hdr_btn, stretch=1)

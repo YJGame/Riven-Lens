@@ -140,7 +140,7 @@ class TestBuildOptimizer(unittest.TestCase):
         self.assertIn("电击", res.active_elements_zh)
 
         # Test interactive dialog + WFSim export round-trip
-        settings = UserSettings()
+        settings = UserSettings(theme_preset="orokin_void")
         panel = RivenControlPanel(settings=settings, initial_ui_lang="zh_CN")
         dlg = BuildOptimizerDialog(settings=settings, lang="zh_CN")
         try:
@@ -337,7 +337,7 @@ class TestBuildOptimizer(unittest.TestCase):
             ]
         )
         ev_m = self.evaluator.evaluate(r_ichor)
-        settings = UserSettings()
+        settings = UserSettings(theme_preset="orokin_void")
         dlg = BuildOptimizerDialog(settings=settings, lang="zh_CN")
         try:
             dlg.show_for_card(ev_m, r_ichor)
@@ -506,7 +506,7 @@ class TestBuildOptimizer(unittest.TestCase):
         # 3. Dialog Slot #9 Exilus selection exports to WFSim slots9[8] + thousands comma + font scaling resilience
         r_bramma = self.parser.parse(["赤毒·布拉玛 Parciata", "+258.6% 伤害", "+73.1% 弹药效率", "段位 15 O 8"])
         ev_b = self.evaluator.evaluate(r_bramma)
-        settings = UserSettings()
+        settings = UserSettings(theme_preset="orokin_void")
         dlg = BuildOptimizerDialog(settings=settings, lang="zh_CN")
         try:
             dlg.show_for_card(ev_b, r_bramma)
@@ -596,7 +596,7 @@ class TestBuildOptimizer(unittest.TestCase):
         self.assertEqual(get_default_progenitor_element("coda_tysis"), "magnetic")
 
         # 4. Dialog auto-selects 终幕·啐沫者, shows Variant + 60% Magnetic Valence, hides Incarnon, exports to WFSim!
-        settings = UserSettings()
+        settings = UserSettings(theme_preset="orokin_void")
         dlg = BuildOptimizerDialog(settings=settings, lang="zh_CN")
         try:
             dlg.show_for_card(ev_t, r_tysis)

@@ -1021,7 +1021,10 @@ class WishlistTabWidget(QWidget):
                 "Search wishlist or type CN/EN to add (Prime / Mod / Relic / Rotation / Resource)...",
             )
         )
-        self._btn_archived.setText("📦" if self._compact_toolbar else _t(lang, "已归档", "Archived"))
+        self._btn_archived.setText("" if self._compact_toolbar else _t(lang, "已归档", "Archived"))
+        self._btn_archived.setIconSize(QSize(14, 14))
+        arch_col = self._theme_colors.get("accent", "#D62828") if self._btn_archived.isChecked() else self._theme_colors.get("text", "#181818")
+        self._btn_archived.setIcon(IconManager.instance().get_mono_glyph_icon("box", size=14, color_hex=arch_col))
         self._btn_archived.setToolTip(_t(lang, "切换查看已归档愿望", "Toggle archived wishlist items"))
 
     def get_active_search_input(self) -> Optional[QLineEdit]:
@@ -1478,21 +1481,30 @@ class WishlistTabWidget(QWidget):
             "relic": (_t(lang, "遗物", "Relics"), counts["relic"]),
             "resource": (_t(lang, "材料", "Resources"), counts["resource"]),
         }
-        compact_icons = {
-            "all": "✦",
-            "prime_set": "👑",
-            "market_item": "📈",
-            "rotation_item": "🔄",
-            "relic": "💎",
-            "resource": "🧪",
+        filter_glyphs = {
+            "all": "sparkle",
+            "prime_set": "crown",
+            "market_item": "chart",
+            "rotation_item": "refresh",
+            "relic": "gem",
+            "resource": "flask",
         }
+        im = IconManager.instance()
+        accent_hex = str(self._theme_colors.get("accent", "#D62828"))
+        text_hex = str(self._theme_colors.get("text", "#181818"))
+        self._btn_archived.setIconSize(QSize(14, 14))
+        self._btn_archived.setIcon(
+            im.get_mono_glyph_icon("box", size=14, color_hex=accent_hex if self._btn_archived.isChecked() else text_hex)
+        )
         for k, (lbl, cnt) in chip_labels.items():
             btn = self._filter_btns.get(k)
             if btn is not None:
                 btn.setToolTip(f"{lbl} ({cnt})")
+                ic_color = accent_hex if btn.isChecked() else text_hex
+                btn.setIconSize(QSize(15, 15))
+                btn.setIcon(im.get_mono_glyph_icon(filter_glyphs.get(k, "sparkle"), size=15, color_hex=ic_color))
                 if self._compact_toolbar:
-                    ic = compact_icons.get(k, "●")
-                    btn.setText(f"{ic}{cnt}" if cnt > 0 else ic)
+                    btn.setText(f"{cnt}" if cnt > 0 else "")
                 else:
                     btn.setText(f"{lbl} ({cnt})")
 
@@ -2104,8 +2116,8 @@ class WishlistTabWidget(QWidget):
             empty = QLabel(
                 _t(
                     lang,
-                    "暂无遗物掉落记录（可先前往「💎 遗物」标签页同步最新遗物库）。",
-                    "No relic drops found (open '💎 Relics' tab to sync the relic catalog).",
+                    "暂无遗物掉落记录（可先前往「遗物」标签页同步最新遗物库）。",
+                    "No relic drops found (open 'Relics' tab to sync the relic catalog).",
                 ),
                 panel,
             )

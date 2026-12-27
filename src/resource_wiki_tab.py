@@ -188,15 +188,15 @@ class ResourceEntry:
 
 
 def resolve_resources_wiki_path(custom_path: Optional[Path] = None) -> Optional[Path]:
-    """Locate static `data/resources_wiki.json` across source tree and frozen PyInstaller builds."""
+    """Locate static `data/resources_wiki.json` across runtime hot-update dir, source tree, and frozen builds."""
     candidates: List[Path] = []
     if custom_path is not None:
         candidates.append(Path(custom_path))
+    candidates.append(get_data_dir() / "resources_wiki.json")
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         candidates.append(Path(meipass) / "data" / "resources_wiki.json")
     candidates.append(Path(__file__).resolve().parent.parent / "data" / "resources_wiki.json")
-    candidates.append(get_data_dir() / "resources_wiki.json")
 
     for path in candidates:
         try:
@@ -736,13 +736,16 @@ class ResourceAccordionCard(QFrame):
         self._lang = str(lang or "zh_CN")
         if _is_zh(self._lang):
             self._lbl_name_zh.setText(self.entry.name_zh)
-            self._lbl_name_en.setText(
-                self.entry.name_en if self.entry.name_en.lower() != self.entry.name_zh.lower() else ""
-            )
+            if self.entry.name_en and self.entry.name_en.lower() != self.entry.name_zh.lower():
+                self._lbl_name_zh.setToolTip(self.entry.name_en)
+            else:
+                self._lbl_name_zh.setToolTip("")
+            self._lbl_name_en.setText("")
             self._lbl_name_en.setVisible(True)
             self._lbl_category.setText(self.entry.category)
         else:
             self._lbl_name_zh.setText(self.entry.name_en)
+            self._lbl_name_zh.setToolTip("")
             self._lbl_name_en.setText("")
             self._lbl_name_en.setVisible(True)
             self._lbl_category.setText(CATEGORY_EN_MAP.get(self.entry.category, self.entry.category))
@@ -1888,10 +1891,13 @@ class ResourceWikiTabWidget(QWidget):
 
     def _on_data_hot_reloaded(self, updated_modules: list) -> None:
         mods_set = {str(m).lower() for m in (updated_modules or [])}
-        if "mods" in mods_set or "market" in mods_set:
+        if "static_catalogs" in mods_set:
+            self._entries = load_resources_wiki(self._data_path)
+            self._rebuild_cards()
+        if "mods" in mods_set or "market" in mods_set or "static_catalogs" in mods_set:
             if self._mod_view is not None:
                 self._mod_view.on_hot_reloaded()
-        if "gear" in mods_set or "market" in mods_set:
+        if "gear" in mods_set or "market" in mods_set or "static_catalogs" in mods_set:
             if self._warframe_view is not None:
                 self._warframe_view.on_hot_reloaded()
             if self._weapon_view is not None:
@@ -1900,7 +1906,7 @@ class ResourceWikiTabWidget(QWidget):
                 self._companion_view.on_hot_reloaded()
             if self._arcane_view is not None:
                 self._arcane_view.on_hot_reloaded()
-        if mods_set & {"mods", "gear", "market"}:
+        if mods_set & {"mods", "gear", "market", "static_catalogs"}:
             self._update_subview_labels()
         self._refresh_hot_update_tooltip()
 

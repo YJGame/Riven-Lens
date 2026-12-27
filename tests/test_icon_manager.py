@@ -644,7 +644,7 @@ class TestIconManagerPhase15(unittest.TestCase):
 
         paper = resolve_theme_colors("paper_brutal")
         white = {"bg": "#FFFFFF", "text": "#1E293B", "accent": "#7C3AED", "border": "#7C3AED"}
-        dark = resolve_theme_colors("neon_amethyst")
+        dark = resolve_theme_colors("orokin_void")
 
         # Monochrome codex icons tint to dark charcoal on paper_brutal & white, untouched on dark
         self.assertEqual(resolve_theme_icon_tint("warframe", paper), ("#181818", "paper_brutal"))

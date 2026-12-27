@@ -185,7 +185,7 @@ def _build_manual_sections(
     if lang == "zh_TW":
         sections: List[Tuple[str, str]] = [
             (
-                "🚀 1. 快速上手（3 步驟）& 安全聲明",
+                "1. 快速上手（3 步驟）& 安全聲明",
                 f"""
                 <div class="callout">
                   <b>純唯讀、零入侵、免登入</b>：本軟體僅透過螢幕截圖 OCR、唯讀尾追本地 <span class="kbd">EE.log</span> 與公開 API 運作，<b>絕不讀取遊戲記憶體、不注入 DLL、不模擬按鍵巨集</b>。
@@ -198,7 +198,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🎯 2. 核心功能與 3 大遊戲內懸浮窗",
+                "2. 核心功能與 3 大遊戲內懸浮窗",
                 f"""
                 <ul>
                   <li><b>紫卡掃描與評估（<span class="kbd">{hk_w}</span>）</b>：支援單卡 / 赤毒洗卡雙卡 / 聊天紫卡一體辨識，內建 0–8 級段位數值縮放、Top-10 熱門詞條、上架輔助複製，按 <span class="kbd">{hk_s}</span> 匯出紫卡展示長圖 PNG 並寫入剪貼簿。</li>
@@ -210,7 +210,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🗺️ 3. 主控面板 8 大頁籤功能地圖",
+                "3. 主控面板 8 大頁籤功能地圖",
                 """
                 <table>
                   <tr><th>頁籤</th><th>核心用法</th></tr>
@@ -226,7 +226,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "⌨️ 4. 目前快捷鍵速查表（即時同步自訂熱鍵）",
+                "4. 目前快捷鍵速查表（即時同步自訂熱鍵）",
                 f"""
                 <table>
                   <tr><td class="keycol"><span class="kbd">{hk_t}</span></td><td>切換工作模式（紫卡掃描 → 開核桃比價 → 暫停待命）</td></tr>
@@ -241,7 +241,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "📱 5. 手機通知推送（Webhook）保姆級設定指南",
+                "5. 手機通知推送（Webhook）保姆級設定指南",
                 """
                 <div class="callout">
                   需保持本軟體在背景執行；所有推播資料<b>僅直連你填寫的推送位址，不經任何第三方中轉</b>，網址與金鑰亦不寫入明文日誌。
@@ -259,7 +259,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🎨 6. 實用技巧、資料熱更新與升級防丟說明",
+                "6. 實用技巧、資料熱更新與升級防丟說明",
                 f"""
                 <ul>
                   <li><b>全站右鍵快捷選單與零重啟熱更新</b>：圖鑑、市場、願望單、杜卡德榜與配卡槽位均支援右鍵複製中/英文名或直跳查價；點擊頂欄 <span class="kbd">🔄 更新資料</span> 可零重啟熱重載最新詞庫與配裝。</li>
@@ -269,7 +269,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🛠️ 7. 常見報錯排查 FAQ",
+                "7. 常見報錯排查 FAQ",
                 """
                 <ul>
                   <li><b>Webhook 回傳 <span class="kbd">404</span></b>：檢查網址是否多拼了 <span class="kbd">/json</span> 等尾碼，或確認下拉渠道是否選對（例如 <span class="kbd">ntfy</span> 不要誤選為 <span class="kbd">bark</span>）。</li>
@@ -279,7 +279,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "📡 8. 資料來源與致謝",
+                "8. 資料來源與致謝",
                 """
                 <ul>
                   <li><b>Digital Extremes 官方 CDN</b>（<span class="kbd">api.warframe.com/cdn/worldState.php</span>）：虛空裂縫與 Tau 裂縫即時輪換、開放世界週期校準與伺服器時鐘同步。</li>
@@ -292,7 +292,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "👤 9. 作者資訊",
+                "9. 作者資訊",
                 """
                 <ul>
                   <li><b>B站</b>：<span class="kbd">海鹰S型</span></li>
@@ -304,7 +304,7 @@ def _build_manual_sections(
     elif lang == "zh_CN":
         sections = [
             (
-                "🚀 1. 快速上手（3 步）& 安全声明",
+                "1. 快速上手（3 步）& 安全声明",
                 f"""
                 <div class="callout">
                   <b>纯只读、零入侵、免登录</b>：本软件仅通过屏幕视觉 OCR、只读尾追本地 <span class="kbd">EE.log</span> 与公开 API 运行，<b>绝不读取游戏内存、不注入 DLL、不模拟按键宏</b>。
@@ -317,7 +317,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🎯 2. 核心功能与 3 大游戏内悬浮窗",
+                "2. 核心功能与 3 大游戏内悬浮窗",
                 f"""
                 <ul>
                   <li><b>紫卡扫描与评估（<span class="kbd">{hk_w}</span>）</b>：单卡 / 赤毒洗卡双卡 / 聊天紫卡一体识别，支持 0–8 级段位缩放、Top-10 热门词条、上架辅助复制，按 <span class="kbd">{hk_s}</span> 导出展示长图 PNG 并复制到剪贴板。</li>
@@ -329,7 +329,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🗺️ 3. 主控面板 8 大页签功能地图",
+                "3. 主控面板 8 大页签功能地图",
                 """
                 <table>
                   <tr><th>页签</th><th>核心用法</th></tr>
@@ -345,7 +345,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "⌨️ 4. 当前快捷键速查表（实时同步自定义热键）",
+                "4. 当前快捷键速查表（实时同步自定义热键）",
                 f"""
                 <table>
                   <tr><td class="keycol"><span class="kbd">{hk_t}</span></td><td>切换工作模式（紫卡扫描 → 开核桃比价 → 暂停待机）</td></tr>
@@ -360,7 +360,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "📱 5. 手机通知推送（Webhook）保姆级配置指南",
+                "5. 手机通知推送（Webhook）保姆级配置指南",
                 """
                 <div class="callout">
                   需保持本软件在后台运行；所有推送数据<b>仅直连你填写的推送地址，不经过任何第三方中转</b>，地址与密钥仅保存在本地且绝不写入明文日志。
@@ -378,7 +378,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🎨 6. 实用技巧、数据热更新与升级防丢说明",
+                "6. 实用技巧、数据热更新与升级防丢说明",
                 f"""
                 <ul>
                   <li><b>全站右键快捷菜单 &amp; 零重启热更新</b>：图鉴、市场、愿望单、杜卡德榜与固定配卡槽位均支持右键复制中/英文名或直达查价；顶栏点击 <span class="kbd">🔄 更新数据</span> 可零重启热重载词库与配装。</li>
@@ -388,7 +388,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🛠️ 7. 常见报错排查 FAQ",
+                "7. 常见报错排查 FAQ",
                 """
                 <ul>
                   <li><b>Webhook 返回 <span class="kbd">404</span></b>：检查 URL 是否多拼了 <span class="kbd">/json</span> 等后缀，或确认下拉渠道是否选对（如 <span class="kbd">ntfy</span> 不要误选为 <span class="kbd">bark</span>）。</li>
@@ -398,7 +398,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "📡 8. 数据来源与致谢",
+                "8. 数据来源与致谢",
                 """
                 <ul>
                   <li><b>Digital Extremes 官方 CDN</b>（<span class="kbd">api.warframe.com/cdn/worldState.php</span>）：虚空裂缝与 Tau 裂缝实时轮换、开放世界周期校准与服务器时钟同步。</li>
@@ -411,7 +411,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "👤 9. 作者信息",
+                "9. 作者信息",
                 """
                 <ul>
                   <li><b>B站</b>：<span class="kbd">海鹰S型</span></li>
@@ -423,7 +423,7 @@ def _build_manual_sections(
     else:
         sections = [
             (
-                "🚀 1. Quick Start (3 Steps) & Safety Notice",
+                "1. Quick Start (3 Steps) & Safety Notice",
                 f"""
                 <div class="callout">
                   <b>Read-Only, Zero-Injection, Zero-Login</b>: Riven Lens relies strictly on visual OCR, read-only tailing of local <span class="kbd">EE.log</span>, and public APIs. <b>Never reads game memory, never injects DLLs, and never sends macro inputs.</b>
@@ -436,7 +436,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🎯 2. Core Features & 3 In-Game Overlays",
+                "2. Core Features & 3 In-Game Overlays",
                 f"""
                 <ul>
                   <li><b>Riven Scanner &amp; Evaluator (<span class="kbd">{hk_w}</span>)</b>: Single Riven, Kuva Reroll comparison, and Chat-Link Riven OCR with Rank 0-8 scaling, Top-10 popular stats, listing copy helper, and <span class="kbd">{hk_s}</span> PNG showcase export.</li>
@@ -448,7 +448,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🗺️ 3. Control Panel 8-Tab Feature Map",
+                "3. Control Panel 8-Tab Feature Map",
                 """
                 <table>
                   <tr><th>Tab</th><th>Core Usage</th></tr>
@@ -464,7 +464,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "⌨️ 4. Active Hotkeys Reference (Live-Synced)",
+                "4. Active Hotkeys Reference (Live-Synced)",
                 f"""
                 <table>
                   <tr><td class="keycol"><span class="kbd">{hk_t}</span></td><td>Cycle work mode (Riven Scanner -&gt; Relic Pricer -&gt; Paused)</td></tr>
@@ -479,7 +479,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "📱 5. Mobile Push Notifications (Webhook) Setup Guide",
+                "5. Mobile Push Notifications (Webhook) Setup Guide",
                 """
                 <div class="callout">
                   Requires Riven Lens running in the background; all push payloads go <b>directly to your endpoint with no third-party relay</b>, and URLs/keys are never logged in plaintext.
@@ -497,7 +497,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🎨 6. Tips, Hot-Reload & Upgrade-Safe Configs",
+                "6. Tips, Hot-Reload & Upgrade-Safe Configs",
                 f"""
                 <ul>
                   <li><b>Right-Click Menus &amp; Zero-Restart Hot-Reload</b>: Right-click items in Codex, Market, Wishlist, Ducanator, and Fixed Builds to copy CN/EN names or jump to Market; click <span class="kbd">🔄 Update Data</span> in the header to hot-reload without restarting.</li>
@@ -507,7 +507,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "🛠️ 7. Troubleshooting FAQ",
+                "7. Troubleshooting FAQ",
                 """
                 <ul>
                   <li><b>Webhook returns <span class="kbd">404</span></b>: Check for extra suffixes like <span class="kbd">/json</span> in the URL, and make sure the selected provider matches your URL (e.g., do not pick <span class="kbd">bark</span> for an <span class="kbd">ntfy</span> URL).</li>
@@ -517,7 +517,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "📡 8. Data Sources & Acknowledgments",
+                "8. Data Sources & Acknowledgments",
                 """
                 <ul>
                   <li><b>Digital Extremes Official CDN</b> (<span class="kbd">api.warframe.com/cdn/worldState.php</span>): Live Void &amp; Tau Fissures, Open-World cycle calibration, and server clock sync.</li>
@@ -530,7 +530,7 @@ def _build_manual_sections(
                 """,
             ),
             (
-                "👤 9. Author",
+                "9. Author",
                 """
                 <ul>
                   <li><b>Bilibili</b>: <span class="kbd">海鹰S型</span></li>

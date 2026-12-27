@@ -103,6 +103,12 @@ _COMPONENT_ZH_MAP: Dict[str, str] = {
     "heatsink": "散热器",
     "rivet": "铆钉",
     "subcortex": "下皮质",
+    # Official DE dict.zh.json component names for internal camelCase keys
+    "animacomponent": "黑夜面",
+    "animuscomponent": "白昼面",
+    "grnghoulsawengine": "引擎",
+    "inftransformclawsweaponglove": "拳套",
+    "entfistincarnonglove": "手套",
     "core": "核心",
     "acquisition": "获取方式",
 }
@@ -503,9 +509,13 @@ class GearComponent:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "GearComponent":
+        name_en = str(d.get("name_en") or "")
+        name_zh = str(d.get("name_zh") or "")
+        if name_en and (not name_zh or name_zh.strip().lower() in _COMPONENT_ZH_MAP):
+            name_zh = _COMPONENT_ZH_MAP.get(name_en.strip().lower()) or name_zh
         return cls(
-            name_en=str(d.get("name_en") or ""),
-            name_zh=str(d.get("name_zh") or ""),
+            name_en=name_en,
+            name_zh=name_zh,
             item_count=max(1, int(d.get("item_count") or 1)),
             sources=[GearDropSource.from_dict(x) for x in (d.get("sources") or []) if isinstance(x, dict)],
         )
@@ -920,7 +930,7 @@ def _compute_tags_and_primary_badge(
         if "dojo" in groups:
             return sorted(tags), "道场实验室", "Dojo Lab", "#38BDF8"
         if "bounty" in groups:
-            return sorted(tags), "赏金/声望", "Bounty/Syndicate", "#34D399"
+            return sorted(tags), "赏金", "Bounty", "#34D399"
         if "circuit" in groups:
             return sorted(tags), "无尽回廊", "Circuit", "#A78BFA"
         if "shop" in groups:
@@ -950,7 +960,7 @@ def _compute_tags_and_primary_badge(
     if "dojo" in groups:
         return sorted(tags), "道场实验室", "Dojo Lab", "#38BDF8"
     if "bounty" in groups:
-        return sorted(tags), "声望/赏金", "Syndicate/Bounty", "#34D399"
+        return sorted(tags), "赏金", "Bounty", "#34D399"
     if "quest" in groups:
         return sorted(tags), "系列任务", "Quest", "#C084FC"
     if "boss" in groups:
@@ -1990,7 +2000,7 @@ def build_gear_catalog_from_sources(
             records.append(ag_rec)
             existing_w_slugs.add(ag_rec.slug)
     records.extend(build_curated_companion_records())
-    records.extend(load_bundled_arcane_records())
+    records.extend(load_bundled_arcane_records(sol_by_en=sol_by_en, en_to_zh=rev_en_to_zh))
     _kind_rank = {"warframe": 0, "weapon": 1, "companion": 2, "arcane": 3}
     records.sort(key=lambda r: (_kind_rank.get(r.kind, 9), r.name_en.lower()))
     return records
@@ -2166,11 +2176,101 @@ _ARCANE_SLOT_META: Dict[str, Tuple[str, str, str]] = {
 
 _BUNDLED_ARCANES_CACHE: Optional[List[GearRecord]] = None
 
+# Offline-safe official Simplified Chinese fallback map for Arcane drop enemies/bosses/missions
+# (aligned 1:1 with DE PublicExport `dict.zh.json`; merged under live `en_to_zh` when available).
+_ARCANE_DROP_EN_TO_ZH_FALLBACK: Dict[str, str] = {
+    "void angel": "虚空天使",
+    "ravenous void angel": "贪婪虚空天使",
+    "thrax centurion": "凶魂百夫长",
+    "thrax legatus": "凶魂副将",
+    "eidolon teralyst": "夜灵兆力使",
+    "eidolon gantulyst": "夜灵巨力使",
+    "eidolon hydrolyst": "夜灵水力使",
+    "angst": "焦虑",
+    "malice": "怨恨",
+    "mania": "躁狂",
+    "misery": "苦难",
+    "torment": "折磨",
+    "violence": "暴力",
+    "mocking whisper": "嘲讽低语",
+    "scathing whisper": "尖刻低语",
+    "the fragmented suzerain": "接肢宗主",
+    "scaldra screamer": "炽蛇军尖啸者",
+    "h-09 apex": "H-09 王者",
+    "h-09 efervon tank": "H-09 艾弗旺坦克",
+    "sister of parvos": "帕尔沃斯的姐妹",
+    "sisters of parvos": "帕尔沃斯的姐妹",
+    "entrati netracell coffer": "英择谛衰退室宝箱",
+    "exterminate: scaldra": "歼灭：炽蛇军",
+    "exterminate: techrot": "歼灭：科腐者",
+    "antivirus bounty": "杀毒赏金",
+    "defender": "防卫者",
+    "guardian": "守护者",
+    # Railjack Proxima nodes (aligned 1:1 with DE PublicExport `dict.zh.json`)
+    "mammon's prospect": "诱惑之景",
+    "khufu envoy": "胡夫之遣",
+    "scoria's angel": "火山石天使号",
+    "the kuva wytch": "赤毒女巫号",
+    "erato": "深情之域",
+    "vesper strait": "维斯珀峡道",
+}
 
-def load_bundled_arcane_records() -> List[GearRecord]:
+_CACHED_LOCAL_ARCANE_EN_TO_ZH: Optional[Dict[str, str]] = None
+
+
+def _get_arcane_en_to_zh_map(en_to_zh: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """Return merged `en_to_zh` dictionary for Arcane drop localization without blocking on network."""
+    global _CACHED_LOCAL_ARCANE_EN_TO_ZH
+    if en_to_zh:
+        merged = dict(_ARCANE_DROP_EN_TO_ZH_FALLBACK)
+        merged.update(en_to_zh)
+        return merged
+
+    if _CACHED_LOCAL_ARCANE_EN_TO_ZH is None:
+        merged = dict(_ARCANE_DROP_EN_TO_ZH_FALLBACK)
+        try:
+            # Opportunistically read already-cached local PublicExport dicts (no network calls)
+            pe_dir = get_data_dir() / "public_export"
+            p_en = pe_dir / "dict.en.json"
+            p_zh = pe_dir / "dict.zh.json"
+            if p_en.is_file() and p_zh.is_file():
+                d_en = json.loads(p_en.read_text(encoding="utf-8"))
+                d_zh = json.loads(p_zh.read_text(encoding="utf-8"))
+                if isinstance(d_en, dict) and isinstance(d_zh, dict):
+                    rev = build_en_to_zh_map(dict_en=d_en, dict_zh=d_zh)
+                    merged.update(rev)
+        except Exception:
+            pass
+        _CACHED_LOCAL_ARCANE_EN_TO_ZH = merged
+    return _CACHED_LOCAL_ARCANE_EN_TO_ZH
+
+
+def localize_arcane_drop_location(
+    raw_location: str,
+    *,
+    sol_by_en: Optional[Dict[str, Tuple[str, str]]] = None,
+    en_to_zh: Optional[Dict[str, str]] = None,
+) -> str:
+    """Translate an Arcane drop `location` string into Simplified Chinese via `en_to_zh` + node rules."""
+    loc = str(raw_location or "").strip()
+    if not loc:
+        return ""
+    sol_map = sol_by_en
+    if sol_map is None:
+        _, _, _, _, sol_map = _load_local_dictionaries()
+    rev_map = _get_arcane_en_to_zh_map(en_to_zh)
+    zh = dedup_rotation_label(_localize_node_string(loc, sol_map, rev_map))
+    return zh or loc
+
+
+def load_bundled_arcane_records(
+    *,
+    sol_by_en: Optional[Dict[str, Tuple[str, str]]] = None,
+    en_to_zh: Optional[Dict[str, str]] = None,
+) -> List[GearRecord]:
     """Load official bilingual Arcane catalog from bundled `data/arcanes_catalog.json` (cached in memory)."""
     global _BUNDLED_ARCANES_CACHE
-    if _BUNDLED_ARCANES_CACHE is not None:
+    if _BUNDLED_ARCANES_CACHE is not None and sol_by_en is None and en_to_zh is None:
         return list(_BUNDLED_ARCANES_CACHE)
 
     import sys
@@ -2194,6 +2294,11 @@ def load_bundled_arcane_records() -> List[GearRecord]:
                     break
             except Exception:
                 continue
+
+    sol_map = sol_by_en
+    if sol_map is None:
+        _, _, _, _, sol_map = _load_local_dictionaries()
+    rev_map = _get_arcane_en_to_zh_map(en_to_zh)
 
     out: List[GearRecord] = []
     for item in raw_list:
@@ -2234,11 +2339,12 @@ def load_bundled_arcane_records() -> List[GearRecord]:
                 continue
             ch = dr.get("chance")
             ch_f = float(ch) if ch is not None else None
+            loc_zh = localize_arcane_drop_location(loc, sol_by_en=sol_map, en_to_zh=rev_map)
             drop_sources.append(
                 GearDropSource(
                     group="mission",
                     location_en=loc,
-                    location_zh=loc,
+                    location_zh=loc_zh,
                     chance=ch_f,
                 )
             )
@@ -2359,13 +2465,112 @@ for _dex_wep in ("dex dakra", "dex furis", "dex nikana", "dex sybaris"):
     ]
 
 
+# Per-part fallbacks for Warframes whose Blueprint has a source while Neuroptics/Chassis/Systems are empty
+# Format: warframe_en_lower -> {part_key_lower: (group, loc_en, loc_zh, chance, rotation)}
+_WARFRAME_PART_FALLBACKS: Dict[str, Dict[str, Tuple[str, str, str, Optional[float], str]]] = {
+    "grendel": {
+        "neuroptics": (
+            "special",
+            "Europa · Grendel Neuroptics Locator Mission (Defense, no Mods; Locator from Arbitration Honors for 25 Vitus Essence)",
+            "欧罗巴 · 仲裁定位器任务（防御 · 无 Mod 限制，100% 必掉；定位器于仲裁荣誉商店以 25 精粹兑换）",
+            100.0,
+            "",
+        ),
+        "chassis": (
+            "special",
+            "Europa · Grendel Chassis Locator Mission (Excavation, no Mods; Locator from Arbitration Honors for 25 Vitus Essence)",
+            "欧罗巴 · 仲裁定位器任务（挖掘 · 无 Mod 限制，100% 必掉；定位器于仲裁荣誉商店以 25 精粹兑换）",
+            100.0,
+            "",
+        ),
+        "systems": (
+            "special",
+            "Europa · Grendel Systems Locator Mission (Survival, no Mods; Locator from Arbitration Honors for 25 Vitus Essence)",
+            "欧罗巴 · 仲裁定位器任务（生存 · 无 Mod 限制，100% 必掉；定位器于仲裁荣誉商店以 25 精粹兑换）",
+            100.0,
+            "",
+        ),
+    },
+    "protea": {
+        "neuroptics": (
+            "mission",
+            "Granum Void (Normal · Granum Crown) · Rotation C",
+            "格拉努虚空（普通 · 格拉努硬币）· C 轮",
+            11.11,
+            "C",
+        ),
+        "chassis": (
+            "mission",
+            "Extended Granum Void (Exemplar Granum Crown) · Rotation C",
+            "格拉努虚空（扩展 · 典范格拉努硬币）· C 轮",
+            11.11,
+            "C",
+        ),
+        "systems": (
+            "mission",
+            "Nightmare Granum Void (Zenith Granum Crown) · Rotation C",
+            "格拉努虚空（噩梦 · 最高级格拉努硬币）· C 轮",
+            11.11,
+            "C",
+        ),
+    },
+    "vauban": {
+        "neuroptics": (
+            "shop",
+            "Nightwave Cred Offerings (25 Creds)",
+            "午夜电波 · 贡品商店常驻兑换（25 午夜电波代币）",
+            None,
+            "",
+        ),
+        "chassis": (
+            "shop",
+            "Nightwave Cred Offerings (25 Creds)",
+            "午夜电波 · 贡品商店常驻兑换（25 午夜电波代币）",
+            None,
+            "",
+        ),
+        "systems": (
+            "shop",
+            "Nightwave Cred Offerings (25 Creds)",
+            "午夜电波 · 贡品商店常驻兑换（25 午夜电波代币）",
+            None,
+            "",
+        ),
+    },
+}
+
+
 def _apply_curated_gear_fallbacks(rec: GearRecord) -> bool:
-    """Idempotently populate Wiki-verified sources for gear records that currently have zero sources."""
+    """Idempotently populate Wiki-verified sources for gear records or empty Warframe sub-parts."""
+    changed = False
+    en_low = (rec.name_en or "").strip().lower()
+
+    # 1. Normalize legacy combined Bounty/Syndicate badge strings from older cache files
+    if rec.primary_source_zh in ("赏金/声望", "声望/赏金"):
+        rec.primary_source_zh = "赏金"
+        rec.primary_source_en = "Bounty"
+        changed = True
+
+    # 2. Fill missing Warframe sub-part sources (e.g. Grendel / Protea / Vauban Neuroptics/Chassis/Systems)
+    part_map = _WARFRAME_PART_FALLBACKS.get(en_low) if rec.kind == "warframe" else None
+    if part_map and rec.components:
+        for comp in rec.components:
+            if comp.sources:
+                continue
+            c_low = (comp.name_en or "").strip().lower()
+            for p_key, (grp, loc_en, loc_zh, ch, rot) in part_map.items():
+                if p_key in c_low:
+                    comp.sources = [
+                        GearDropSource(group=grp, location_en=loc_en, location_zh=loc_zh, chance=ch, rotation=rot)
+                    ]
+                    changed = True
+                    break
+
     if any(bool(c.sources) for c in (rec.components or [])):
-        return False
-    entries = _CURATED_GEAR_FALLBACKS.get((rec.name_en or "").strip().lower())
+        return changed
+    entries = _CURATED_GEAR_FALLBACKS.get(en_low)
     if not entries:
-        return False
+        return changed
     rec.components = [
         GearComponent(
             name_en=c_en,
@@ -2422,8 +2627,11 @@ class GearDropRepository:
                 self._by_norm[_norm_key(r.name_zh)] = r
 
     def reload(self) -> int:
-        """Zero-restart hot reload: clear in-memory Gear indices and reload from disk cache."""
+        """Zero-restart hot reload: clear in-memory Gear & Arcane indices and reload from disk cache."""
+        global _BUNDLED_ARCANES_CACHE, _CACHED_LOCAL_ARCANE_EN_TO_ZH
         with self._lock:
+            _BUNDLED_ARCANES_CACHE = None
+            _CACHED_LOCAL_ARCANE_EN_TO_ZH = None
             self._records = []
             self._by_slug.clear()
             self._by_norm.clear()
@@ -2461,6 +2669,29 @@ class GearDropRepository:
                     recs.extend(build_curated_companion_records())
                 if not any(r.kind == "arcane" for r in recs):
                     recs.extend(load_bundled_arcane_records())
+                else:
+                    # Re-localize stale cached Arcane drop locations that still hold raw English
+                    _sol_map_lazy: Optional[Dict[str, Tuple[str, str]]] = None
+                    _rev_map_lazy: Optional[Dict[str, str]] = None
+                    for r in recs:
+                        if r.kind != "arcane":
+                            continue
+                        for comp in r.components:
+                            if comp.name_en != "Acquisition":
+                                continue
+                            for src in comp.sources:
+                                if src.location_en and (
+                                    not src.location_zh
+                                    or src.location_zh == src.location_en
+                                ):
+                                    if _sol_map_lazy is None:
+                                        _, _, _, _, _sol_map_lazy = _load_local_dictionaries()
+                                        _rev_map_lazy = _get_arcane_en_to_zh_map()
+                                    src.location_zh = localize_arcane_drop_location(
+                                        src.location_en,
+                                        sol_by_en=_sol_map_lazy,
+                                        en_to_zh=_rev_map_lazy,
+                                    )
                 self._records = recs
                 self._fetched_at = float(raw.get("fetched_at") or 0.0)
                 self._rebuild_indices_locked()

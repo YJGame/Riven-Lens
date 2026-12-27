@@ -77,8 +77,10 @@ class TestUXBatch2(unittest.TestCase):
                     self.assertEqual(relic_tab._sort_mode, "ev_rad")
                     self.assertTrue(relic_tab._ducanator_mode)
 
-                    # Verify responsive 2-row QGridLayout on Relic filters & Resource Wiki subview bar
-                    self.assertIsInstance(relic_tab._relic_filters_wrap.layout().itemAt(0).layout(), QGridLayout)
+                    # Verify responsive wrapping _FlowLayout on Relic filters & QGridLayout on Resource Wiki subview bar
+                    from src.relic_tab import _FlowLayout
+
+                    self.assertIsInstance(relic_tab._relic_filters_wrap.layout().itemAt(0).layout(), _FlowLayout)
                     rw_tab = panel._ensure_tab_loaded("resource_wiki")
                     self.assertIsNotNone(rw_tab)
                     self.assertIsInstance(rw_tab.layout().itemAt(0).layout(), QGridLayout)

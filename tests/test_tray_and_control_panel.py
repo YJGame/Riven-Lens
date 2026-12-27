@@ -809,11 +809,11 @@ class TestTrayAndControlPanel(unittest.TestCase):
             # Verify category modes & semantic badge colors
             assert p_arb is not None and p_ws is not None and p_wish is not None
             self.assertEqual(p_arb.current_mode, "arbitration_fav")
-            self.assertIn("#10B981", p_arb._card.styleSheet())
+            self.assertIn(p_arb._tokens["success_text"], p_arb._card.styleSheet())
             self.assertEqual(p_ws.current_mode, "worldstate")
-            self.assertIn("#A78BFA", p_ws._card.styleSheet())
+            self.assertIn("#6D28D9" if p_ws._tokens["is_light"] else "#A78BFA", p_ws._card.styleSheet())
             self.assertEqual(p_wish.current_mode, "wishlist")
-            self.assertIn("#F59E0B", p_wish._card.styleSheet())
+            self.assertIn(p_wish._tokens["warning_text"], p_wish._card.styleSheet())
 
             # Optional action bar: shown when actions passed, hidden when empty
             self.assertTrue(p_ws._custom_action_row.isVisible())
@@ -1009,37 +1009,64 @@ class TestMainTabFadeAnimation(unittest.TestCase):
             self.assertTrue(panel._hotkeys_expanded)
             key = id(panel._hotkeys_body)
             self.assertIn(key, panel._dropdown_anims)
-            grp, target, end_pos = panel._dropdown_anims[key]
+            grp, target, _unused = panel._dropdown_anims[key]
             self.assertIs(target, panel._hotkeys_body)
             self.assertIsInstance(grp, QParallelAnimationGroup)
             self.assertEqual(grp.animationCount(), 2)
             self.assertEqual(grp.state(), QAbstractAnimation.State.Running)
             self.assertIsInstance(panel._hotkeys_body.graphicsEffect(), QGraphicsOpacityEffect)
             op_a = grp.animationAt(0)
-            pos_a = grp.animationAt(1)
-            assert isinstance(op_a, QPropertyAnimation) and isinstance(pos_a, QPropertyAnimation)
+            h_a = grp.animationAt(1)
+            assert isinstance(op_a, QPropertyAnimation) and isinstance(h_a, QPropertyAnimation)
             self.assertEqual(op_a.easingCurve().type(), QEasingCurve.Type.OutCubic)
-            self.assertEqual(pos_a.easingCurve().type(), QEasingCurve.Type.OutCubic)
+            self.assertEqual(h_a.easingCurve().type(), QEasingCurve.Type.OutCubic)
+            self.assertEqual(bytes(h_a.propertyName()), b"maximumHeight")
             self.assertAlmostEqual(float(op_a.startValue()), 0.15, places=2)
-            self.assertEqual(pos_a.startValue().y(), end_pos.y() - 10)
-            self.assertEqual(pos_a.endValue(), end_pos)
+            self.assertGreater(int(h_a.endValue()), 0)
 
-            # Wait for completion -> effect uninstalled and pos restored
+            # During and after expand -> hotkeys_body never overlaps advanced header below
             deadline = time.monotonic() + 1.0
             while key in panel._dropdown_anims and time.monotonic() < deadline:
                 self._app.processEvents()
+                if panel._hotkeys_body.height() > 0:
+                    self.assertLessEqual(
+                        panel._hotkeys_body.geometry().bottom(),
+                        panel._btn_toggle_advanced.geometry().top(),
+                    )
                 time.sleep(0.015)
             self._app.processEvents()
             self.assertNotIn(key, panel._dropdown_anims)
             self.assertIsNone(panel._hotkeys_body.graphicsEffect())
-            self.assertEqual(panel._hotkeys_body.pos(), end_pos)
+            self.assertEqual(panel._hotkeys_body.maximumHeight(), 16777215)
+            self.assertLessEqual(
+                panel._hotkeys_body.geometry().bottom(),
+                panel._btn_toggle_advanced.geometry().top(),
+            )
 
-            # Rapid toggle expand -> collapse stops animation immediately and strips effect
+            # Collapse hotkeys smoothly -> finishes hidden with maximumHeight == 0
+            panel._toggle_hotkeys_section()
+            deadline_c = time.monotonic() + 1.0
+            while key in panel._dropdown_anims and time.monotonic() < deadline_c:
+                self._app.processEvents()
+                time.sleep(0.015)
+            self._app.processEvents()
+            self.assertFalse(panel._hotkeys_body.isVisible())
+            self.assertEqual(panel._hotkeys_body.maximumHeight(), 0)
+            self.assertIsNone(panel._hotkeys_body.graphicsEffect())
+
+            # Rapid toggle expand -> collapse on advanced section stops previous animation cleanly
             panel._toggle_advanced_section()
             adv_key = id(panel._advanced_body)
             self.assertIn(adv_key, panel._dropdown_anims)
             panel._toggle_advanced_section()
+            deadline_adv = time.monotonic() + 1.0
+            while adv_key in panel._dropdown_anims and time.monotonic() < deadline_adv:
+                self._app.processEvents()
+                time.sleep(0.015)
+            self._app.processEvents()
             self.assertNotIn(adv_key, panel._dropdown_anims)
+            self.assertFalse(panel._advanced_body.isVisible())
+            self.assertEqual(panel._advanced_body.maximumHeight(), 0)
             self.assertIsNone(panel._advanced_body.graphicsEffect())
 
             # 2. QComboBox dropdown popup window animation + hidePopup cleanup
@@ -1073,6 +1100,34 @@ class TestMainTabFadeAnimation(unittest.TestCase):
             self.assertIsNone(card._detail_box.graphicsEffect())
             card.set_expanded(False)
             self.assertIsNone(card._detail_box.graphicsEffect())
+
+            # 4. RetroToggleSwitch replaces all 6 common switches with QCheckBox API + NoFocus + signal
+            from PyQt6.QtWidgets import QCheckBox
+            from src.control_panel import RetroToggleSwitch
+
+            common_switches = (
+                panel._chk_start_monitor,
+                panel._chk_auto_hide_focus,
+                panel._chk_relic_auto_ee_log,
+                panel._chk_whisper_popup,
+                panel._chk_squad_popup,
+                panel._chk_arb_fav_popup,
+            )
+            for sw in common_switches:
+                self.assertIsInstance(sw, RetroToggleSwitch)
+                self.assertIsInstance(sw, QCheckBox)
+                self.assertEqual(sw.focusPolicy(), Qt.FocusPolicy.NoFocus)
+
+            toggled_vals: list[bool] = []
+            panel._chk_start_monitor.toggled.connect(toggled_vals.append)
+            before = panel._chk_start_monitor.isChecked()
+            panel._chk_start_monitor.click()
+            self._app.processEvents()
+            self.assertEqual(panel._chk_start_monitor.isChecked(), not before)
+            self.assertEqual(toggled_vals[-1], not before)
+            panel._chk_start_monitor.click()
+            self._app.processEvents()
+            self.assertEqual(panel._chk_start_monitor.isChecked(), before)
         finally:
             panel.shutdown()
             panel.close()

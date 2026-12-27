@@ -69,8 +69,9 @@ class TestQoLDucanatorEvQuickReply(unittest.TestCase):
         relic_ov = RelicRewardsOverlayWindow(lang="zh_CN")
         relic_ov.show_relic_rewards([high_ratio, low_ratio])
         duc_lbls = relic_ov.findChildren(QLabel, "RelicDucatLabel")
-        self.assertIn("#F59E0B", duc_lbls[0].styleSheet())
-        self.assertNotIn("#F59E0B", duc_lbls[1].styleSheet())
+        warn_col = relic_ov._tokens["warning_text"]
+        self.assertIn(warn_col, duc_lbls[0].styleSheet())
+        self.assertNotIn(warn_col, duc_lbls[1].styleSheet())
         relic_ov.hide()
 
         # 2. SnipPricePopupWindow

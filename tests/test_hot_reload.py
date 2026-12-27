@@ -219,6 +219,91 @@ class TestHotPlugDataReload(unittest.TestCase):
             self.assertEqual(versions["modules"]["mods"]["mod_count"], 42)
             self.assertEqual(received, [["mods"]])
 
+    def test_static_catalogs_remote_hot_update_writes_atomically_and_emits_reload(self) -> None:
+        from src.data_updater import (
+            HOT_UPDATE_ALL_MODULES,
+            REMOTE_STATIC_CATALOG_FILES,
+            sync_static_catalogs_from_remote,
+        )
+
+        self.assertEqual(len(REMOTE_STATIC_CATALOG_FILES), 9)
+        self.assertIn("static_catalogs", HOT_UPDATE_ALL_MODULES)
+
+        valid_payloads = {
+            "mod_stats.json": {"schema_version": 3, "stats": {"serration": {"zh": "+165% 伤害", "en": "+165% Damage"}}},
+            "arcanes_catalog.json": {"schema_version": 1, "arcanes": [{"name_en": "Arcane Energize"}]},
+            "incarnon_evolutions.json": {"schema_version": 1, "weapons": {"torid": {"evos": []}}},
+            "build_rules.json": {"schema_version": 1, "scenarios": {"sp": {}}},
+            "optimizer_catalog.json": {"schema_version": 1, "mods": {"rifle": []}},
+            "recommended_tiers.json": {"schema_version": 1, "weapons": {"torid": {"tier": "S"}}},
+            "resources_wiki.json": [{"id": "orokin_cell", "name_zh": "奥罗金电池", "name_en": "Orokin Cell"}],
+            "baro_catalog.json": {"schema_version": 1, "zh_overrides": {"test": "测试"}},
+            "relic_overrides.json": {"schema_version": 1, "day1_patches": {}},
+        }
+
+        def fake_fetcher(url: str, timeout: int):
+            for fname, data in valid_payloads.items():
+                if url.endswith(f"data/{fname}"):
+                    return data
+            raise RuntimeError(f"404 {url}")
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            vpath = td_path / "data_versions.json"
+            res = sync_static_catalogs_from_remote(
+                target_dir=td_path,
+                fetcher=fake_fetcher,
+                versions_path=vpath,
+            )
+            self.assertEqual(res["updated_count"], 9)
+            self.assertEqual(res["failed_files"], {})
+            for fname in REMOTE_STATIC_CATALOG_FILES:
+                self.assertTrue((td_path / fname).is_file())
+                self.assertIn(fname, res["hashes"])
+            versions = load_data_versions(vpath)
+            self.assertEqual(versions["modules"]["static_catalogs"]["updated_count"], 9)
+
+            # Verify HotDataManager emits data_hot_reloaded for static_catalogs
+            mgr = HotDataManager(versions_path=vpath)
+            received: list[list[str]] = []
+            mgr.data_hot_reloaded.connect(lambda mods: received.append(list(mods)))
+            hr = mgr.hot_update_databases(
+                ["static_catalogs"],
+                versions_path=vpath,
+                module_handlers={"static_catalogs": lambda: res},
+            )
+            _ensure_qapp().processEvents()
+            self.assertEqual(hr["status"], "ok")
+            self.assertEqual(received, [["static_catalogs"]])
+
+    def test_static_catalogs_remote_404_and_invalid_json_preserves_local_files(self) -> None:
+        from src.data_updater import sync_static_catalogs_from_remote
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            orig_mod_stats = '{"schema_version": 3, "stats": {"keep": {"zh": "保留"}}}'
+            orig_baro = '{"schema_version": 1, "zh_overrides": {"keep": "保留"}}'
+            (td_path / "mod_stats.json").write_text(orig_mod_stats, encoding="utf-8")
+            (td_path / "baro_catalog.json").write_text(orig_baro, encoding="utf-8")
+
+            def bad_fetcher(url: str, timeout: int):
+                if "mod_stats.json" in url:
+                    return "<html><body>404 Not Found</body></html>"
+                if "baro_catalog.json" in url:
+                    return {"unexpected_empty": True}
+                raise RuntimeError("HTTP 404")
+
+            with self.assertRaises(RuntimeError):
+                sync_static_catalogs_from_remote(
+                    files=("mod_stats.json", "baro_catalog.json"),
+                    target_dir=td_path,
+                    fetcher=bad_fetcher,
+                )
+
+            # Local files must remain completely untouched
+            self.assertEqual((td_path / "mod_stats.json").read_text(encoding="utf-8"), orig_mod_stats)
+            self.assertEqual((td_path / "baro_catalog.json").read_text(encoding="utf-8"), orig_baro)
+
 
 if __name__ == "__main__":
     unittest.main()

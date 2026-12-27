@@ -9188,7 +9188,11 @@
     },
     "blackout pulse": {
       "zh": "Electro-Magnetic Pulse that damages enemies and disables them temporarily.",
-      "en": "Electro-Magnetic Pulse that damages enemies and disables them temporarily."
+      "en": "Electro-Magnetic Pulse that damages enemies and disables them temporarily.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "blazing dash": {
       "zh": "Void Sling leaves a trail of fire that deals 1000 Damage/s over 14s. Void Sling will now stun enemies instead of displacing them.",
@@ -9228,7 +9232,11 @@
     },
     "countermeasures": {
       "zh": "Flares that distract enemy guided projectiles.",
-      "en": "Flares that distract enemy guided projectiles."
+      "en": "Flares that distract enemy guided projectiles.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "crimson fugue": {
       "zh": "+35% Turret Damage per enemy destroyed, for 8s (Maximum 5 stacks)",
@@ -9432,7 +9440,11 @@
     },
     "munitions vortex": {
       "zh": "Vortex that absorbs incoming fire and detonates, releasing damage.",
-      "en": "Vortex that absorbs incoming fire and detonates, releasing damage."
+      "en": "Vortex that absorbs incoming fire and detonates, releasing damage.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "nidri tauron strike": {
       "zh": "Summon forth Nidri from the Void and plant the noble staff into the ground, creating a titanic splash of water that becomes a lingering vortex for 20s. 50% of damage dealt to enemies caught in the vortex is also inflicted upon all other enemies within it.",
@@ -9472,11 +9484,19 @@
     },
     "particle ram": {
       "zh": "Railjack Ram that deals damage to anything it touches when moving forward.",
-      "en": "Railjack Ram that deals damage to anything it touches when moving forward."
+      "en": "Railjack Ram that deals damage to anything it touches when moving forward.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "phoenix blaze": {
       "zh": "Wreathes the Railjack in fire, increasing Turret Damage and Speed.",
-      "en": "Wreathes the Railjack in fire, increasing Turret Damage and Speed."
+      "en": "Wreathes the Railjack in fire, increasing Turret Damage and Speed.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "phoenix spirit": {
       "zh": "Elemental Damage increased by |PERCENT|%.",
@@ -9560,7 +9580,11 @@
     },
     "seeker volley": {
       "zh": "Fires a volley of homing missiles.",
-      "en": "Fires a volley of homing missiles."
+      "en": "Fires a volley of homing missiles.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "seismic impact": {
       "zh": "Cogron Tauron Strikes enable their shockwave effect for the next 4 aerial Melee slam attacks.",
@@ -9572,7 +9596,11 @@
     },
     "shatter burst": {
       "zh": "Delivers a barrage of explosions across a large area.",
-      "en": "Delivers a barrage of explosions across a large area."
+      "en": "Delivers a barrage of explosions across a large area.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "sling strength": {
       "zh": "Switching to Warframe after a Chained Sling adds 40% Ability Strength for 20s.",
@@ -9640,7 +9668,11 @@
     },
     "tether": {
       "zh": "Ensnares enemies, increasing vulnerability to Railjack weaponry.",
-      "en": "Ensnares enemies, increasing vulnerability to Railjack weaponry."
+      "en": "Ensnares enemies, increasing vulnerability to Railjack weaponry.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "thara tauron strike": {
       "zh": "Summon forth Thara from the Void and fire the great bow into the air, blanketing the area with a rain of explosive arrows for 7s.",
@@ -9684,7 +9716,11 @@
     },
     "void hole": {
       "zh": "A black hole that draws in enemies, dealing damage.",
-      "en": "A black hole that draws in enemies, dealing damage."
+      "en": "A black hole that draws in enemies, dealing damage.",
+      "pol": "universal",
+      "drain": 0,
+      "compat_en": "Railjack Battle",
+      "compat_zh": "航道星舰 · 战斗"
     },
     "void hunter": {
       "zh": "Void Mode reveals enemies within 25m through walls. This range gradually decreases over 5s when the Operator leaves Void Mode. This ability costs an additional 1 Energy/s.",
@@ -9753,6 +9789,38 @@
     "worm's torment": {
       "zh": "x1.41 Turret Damage vs Grineer",
       "en": "x1.41 Turret Damage vs Grineer"
+    },
+    "sonic fracture": {
+      "zh": "音爆强化 Mod：音爆每击中一个敌人后获得护甲，持续 20 秒。",
+      "en": "Sonic Boom Augment: Gain Armor for each enemy hit by Sonic Boom for 20s.",
+      "pol": "zenurik",
+      "drain": 9,
+      "compat_en": "Banshee",
+      "compat_zh": "Banshee"
+    },
+    "resonating quake": {
+      "zh": "音波冲击强化：导引毒气伤害和异常状态效果倾泻，以 2.75 倍的伤害倍率对视野内的敌人造成伤害，每秒递增。",
+      "en": "Sound Quake Augment: Channel Gas Damage and Status Effect leaks with a 2.75x Damage Multiplier that increases every second on enemies in your sight.",
+      "pol": "zenurik",
+      "drain": 9,
+      "compat_en": "Banshee",
+      "compat_zh": "Banshee"
+    },
+    "clashing forest": {
+      "zh": "长棍架势：弧形攻击与专注连击。",
+      "en": "Arcing strikes and focused combos.",
+      "pol": "madurai",
+      "drain": 5,
+      "compat_en": "Staves",
+      "compat_zh": "长棍"
+    },
+    "scan aquatic lifeforms": {
+      "zh": "显示 100 米内的渔点，并在 40 米内自动对鱼类施加荧光染料。",
+      "en": "Reveals Hotspots within 100m and applies Luminous Dye to fish within 40m.",
+      "pol": "penjaga",
+      "drain": 3,
+      "compat_en": "Oxylus",
+      "compat_zh": "奥克绪罗斯"
     }
   }
 }

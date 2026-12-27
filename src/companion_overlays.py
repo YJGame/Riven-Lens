@@ -37,6 +37,7 @@ from src.settings_manager import (
     THEME_PRESETS,
     clamp_overlay_font_size,
     hex_to_rgba,
+    resolve_safe_theme_tokens_from_colors,
     resolve_theme_colors,
 )
 from src.wm_client import WMMarketReport
@@ -326,8 +327,9 @@ class WorkingSpinnerWidget(QWidget):
     Automatically stops its animation timer on hide (0% idle CPU).
     """
 
-    def __init__(self, size_px: int = 22, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, size_px: int = 22, parent: Optional[QWidget] = None, color_hex: str = "#F8FAFC") -> None:
         super().__init__(parent)
+        self._color = QColor(color_hex)
         self._size_px = max(14, int(size_px))
         self.setFixedSize(self._size_px, self._size_px)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -337,6 +339,10 @@ class WorkingSpinnerWidget(QWidget):
 
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._on_tick)
+
+    def set_color(self, color_hex: str) -> None:
+        self._color = QColor(color_hex)
+        self.update()
 
     def set_icon_size(self, size_px: int) -> None:
         sz = max(14, int(size_px))
@@ -396,7 +402,13 @@ class WorkingSpinnerWidget(QWidget):
         inner_r = min(w, h) * 0.25
 
         # Outer 3 rotating crisp white arcs (clockwise)
-        pen_outer = QPen(QColor(255, 255, 255, 240), max(1.8, w * 0.095), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        c_outer = QColor(self._color)
+        c_outer.setAlpha(240)
+        c_inner = QColor(self._color)
+        c_inner.setAlpha(180)
+        c_dot = QColor(self._color)
+        c_dot.setAlpha(235)
+        pen_outer = QPen(c_outer, max(1.8, w * 0.095), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         painter.setPen(pen_outer)
         outer_rect = QRectF(cx - outer_r, cy - outer_r, outer_r * 2.0, outer_r * 2.0)
         for i in range(3):
@@ -404,7 +416,7 @@ class WorkingSpinnerWidget(QWidget):
             painter.drawArc(outer_rect, int(start_deg * 16), int(76 * 16))
 
         # Inner 2 counter-rotating translucent white arcs
-        pen_inner = QPen(QColor(226, 242, 255, 190), max(1.3, w * 0.068), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        pen_inner = QPen(c_inner, max(1.3, w * 0.068), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         painter.setPen(pen_inner)
         inner_rect = QRectF(cx - inner_r, cy - inner_r, inner_r * 2.0, inner_r * 2.0)
         for i in range(2):
@@ -413,7 +425,7 @@ class WorkingSpinnerWidget(QWidget):
 
         # Center bright white pulse dot
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 235))
+        painter.setBrush(c_dot)
         dot_r = max(1.6, min(w, h) * 0.085)
         painter.drawEllipse(QRectF(cx - dot_r, cy - dot_r, dot_r * 2.0, dot_r * 2.0))
         painter.end()
@@ -536,6 +548,7 @@ class DraggableOverlayBase(QWidget):
         self._default_anchor = default_anchor
         self._drag_banner_key = drag_banner_key
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme_colors)
         self._snap_siblings_provider: Optional[Callable[[], Sequence[QRect]]] = None
 
         self.setMouseTracking(True)
@@ -562,6 +575,38 @@ class DraggableOverlayBase(QWidget):
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         self._theme_colors = resolve_theme_colors("custom", colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme_colors)
+        self._apply_drag_banner_style()
+        if self._drag_unlocked:
+            self._apply_drag_shell_style()
+
+    def _apply_drag_banner_style(self) -> None:
+        t = self._tokens
+        rad = "2px" if t["is_paper_brutal"] else "7px"
+        self._drag_banner.setStyleSheet(
+            f"""
+            QLabel {{
+                color: {t['accent_fg']};
+                background-color: {t['accent']};
+                border: 1.5px solid {t['border']};
+                border-radius: {rad};
+                padding: 4px 10px;
+            }}
+            """
+        )
+
+    def _apply_drag_shell_style(self) -> None:
+        t = self._tokens
+        rad = "4px" if t["is_paper_brutal"] else "14px"
+        self._shell_frame.setStyleSheet(
+            f"""
+            QFrame#CompanionShell {{
+                background-color: {hex_to_rgba(t['bg_canvas'], 165)};
+                border: 2px dashed {t['accent_text']};
+                border-radius: {rad};
+            }}
+            """
+        )
 
     @property
     def saved_position_ratio(self) -> Tuple[Optional[float], Optional[float]]:
@@ -678,16 +723,7 @@ class DraggableOverlayBase(QWidget):
         self._drag_banner = QLabel(I18N.t(self._drag_banner_key, self._lang))
         self._drag_banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._drag_banner.setWordWrap(True)
-        self._drag_banner.setStyleSheet(
-            """
-            QLabel {
-                color: #1A1228;
-                background-color: #FFD166;
-                border-radius: 7px;
-                padding: 4px 10px;
-            }
-            """
-        )
+        self._apply_drag_banner_style()
         self._drag_banner.hide()
         self._shell_layout.addWidget(self._drag_banner)
 
@@ -703,15 +739,8 @@ class DraggableOverlayBase(QWidget):
                 _make_px_font(_ui_font_family(self._lang), max(9, self._font_size_px - 1), QFont.Weight.Bold)
             )
             self._drag_banner.show()
-            self._shell_frame.setStyleSheet(
-                f"""
-                QFrame#CompanionShell {{
-                    background-color: {hex_to_rgba(self._theme_colors['bg'], 140)};
-                    border: 2px dashed {accent};
-                    border-radius: 14px;
-                }}
-                """
-            )
+            self._apply_drag_banner_style()
+            self._apply_drag_shell_style()
             self._shell_layout.setContentsMargins(7, 7, 7, 7)
             self.setCursor(Qt.CursorShape.OpenHandCursor)
         else:
@@ -845,7 +874,7 @@ class DraggableOverlayBase(QWidget):
         super().paintEvent(event)
         if self._drag_unlocked:
             painter = QPainter(self)
-            draw_resize_corner_grips(painter, self.rect(), self._theme_colors.get("accent", "#FFD166"))
+            draw_resize_corner_grips(painter, self.rect(), self._tokens["accent_text"])
             painter.end()
 
     def _compute_current_size_ratios(self, include_height: bool = False) -> Tuple[float, float]:
@@ -1017,16 +1046,6 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         self._wm_panel.setObjectName("WMPanel")
         self._wm_panel.setMinimumWidth(360)
         self._wm_panel.setMaximumWidth(520)
-        self._wm_panel.setStyleSheet(
-            """
-            QFrame#WMPanel {
-                background-color: rgba(14, 22, 38, 240);
-                border: 1.5px solid rgba(56, 189, 248, 215);
-                border-radius: 10px;
-            }
-            QLabel { color: #E0F2FE; background: transparent; }
-            """
-        )
         wm_lay = QVBoxLayout(self._wm_panel)
         wm_lay.setContentsMargins(14, 10, 14, 10)
         wm_lay.setSpacing(4)
@@ -1039,45 +1058,73 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         wm_title_row.addWidget(self._wm_spinner, alignment=Qt.AlignmentFlag.AlignVCenter)
 
         self._wm_title = QLabel("")
-        self._wm_title.setStyleSheet("color: #38BDF8;")
         self._wm_title.setWordWrap(True)
         wm_title_row.addWidget(self._wm_title, stretch=1)
         wm_lay.addLayout(wm_title_row)
 
         self._wm_body = QLabel("")
-        self._wm_body.setStyleSheet("color: #BAE6FD;")
         self._wm_body.setWordWrap(True)
         wm_lay.addWidget(self._wm_body)
 
         self._wm_price = QLabel("")
-        self._wm_price.setStyleSheet("color: #FDE047;")
         self._wm_price.setTextFormat(Qt.TextFormat.RichText)
         self._wm_price.setWordWrap(True)
         wm_lay.addWidget(self._wm_price)
 
         self._wm_listings = QLabel("")
-        self._wm_listings.setStyleSheet(
-            """
-            QLabel {
-                color: #F0F9FF;
-                background-color: rgba(8, 15, 28, 185);
-                border: 1px solid rgba(56, 189, 248, 90);
-                border-radius: 6px;
-                padding: 5px 8px;
-            }
-            """
-        )
         self._wm_listings.setWordWrap(True)
         self._wm_listings.hide()
         wm_lay.addWidget(self._wm_listings)
 
         self._wm_hint = QLabel("")
-        self._wm_hint.setStyleSheet("color: #7DD3FC;")
         self._wm_hint.setWordWrap(True)
         self._wm_hint.hide()
         wm_lay.addWidget(self._wm_hint)
 
         self._shell_layout.addWidget(self._wm_panel)
+        self._wm_theme_mode = "normal"
+        self._apply_wm_theme()
+
+    def _apply_wm_theme(self, mode: Optional[str] = None) -> None:
+        if mode is not None:
+            self._wm_theme_mode = mode
+        mode = getattr(self, "_wm_theme_mode", "normal")
+        t = self._tokens
+        is_brutal = bool(t["is_paper_brutal"])
+        border_col = t["warning_text"] if mode == "warning" else t["border"]
+        if is_brutal:
+            border_css = (
+                f"border: 2px solid {border_col}; border-right: 4px solid {border_col}; "
+                f"border-bottom: 4px solid {border_col}; border-radius: 2px;"
+            )
+        else:
+            border_css = f"border: 1.5px solid {border_col}; border-radius: 10px;"
+        self._wm_panel.setStyleSheet(
+            f"""
+            QFrame#WMPanel {{
+                background-color: {hex_to_rgba(t['bg_card'], 246)};
+                {border_css}
+            }}
+            QLabel {{ color: {t['text']}; background: transparent; border: none; }}
+            """
+        )
+        title_col = t["warning_text"] if mode == "warning" else t["accent_text"]
+        self._wm_title.setStyleSheet(f"color: {title_col}; background: transparent; border: none;")
+        self._wm_body.setStyleSheet(f"color: {t['text']}; background: transparent; border: none;")
+        self._wm_price.setStyleSheet(f"color: {t['warning_text']}; background: transparent; border: none;")
+        self._wm_listings.setStyleSheet(
+            f"""
+            QLabel {{
+                color: {t['text']};
+                background-color: {hex_to_rgba(t['bg_elevated'], 235)};
+                border: 1px solid {t['border_card']};
+                border-radius: {'2px' if is_brutal else '6px'};
+                padding: 5px 8px;
+            }}
+            """
+        )
+        self._wm_hint.setStyleSheet(f"color: {t['text_muted']}; background: transparent; border: none;")
+        self._wm_spinner.set_color(t["text"])
 
     def _apply_fonts(self) -> None:
         fam = _ui_font_family(self._lang)
@@ -1108,22 +1155,12 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         super().set_theme_colors(colors)
-        bg = hex_to_rgba(self._theme_colors["bg"], 242)
-        border = self._theme_colors["border"]
-        accent = self._theme_colors["accent"]
-        text = self._theme_colors["text"]
-        self._wm_panel.setStyleSheet(
-            f"""
-            QFrame#WMPanel {{
-                background-color: {bg};
-                border: 1.5px solid {border};
-                border-radius: 10px;
-            }}
-            QLabel {{ color: {text}; background: transparent; }}
-            """
-        )
-        self._wm_title.setStyleSheet(f"color: {accent};")
-        self._wm_body.setStyleSheet(f"color: {text};")
+        self._apply_wm_theme()
+        if self.isVisible() and self._wm_panel.isVisible():
+            if self._is_drag_preview:
+                self.show_drag_preview()
+            elif self._last_report is not None:
+                self.show_wm_report(self._last_report, weapon_display=self._last_weapon_display)
 
     def set_language(self, lang: str) -> None:
         if lang in SUPPORTED_LANGS:
@@ -1213,16 +1250,7 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
     def show_wm_loading(self, weapon_display: str) -> None:
         lang = self._lang
         self._apply_fonts()
-        self._wm_panel.setStyleSheet(
-            """
-            QFrame#WMPanel {
-                background-color: rgba(14, 22, 38, 240);
-                border: 1.5px solid rgba(56, 189, 248, 210);
-                border-radius: 10px;
-            }
-            """
-        )
-        self._wm_title.setStyleSheet("color: #38BDF8;")
+        self._apply_wm_theme("normal")
         self._wm_title.setText(I18N.t("wm_loading_title", lang, weapon=weapon_display))
         self._wm_spinner.start()
         self._wm_body.setText(I18N.t("wm_loading_body", lang))
@@ -1242,18 +1270,9 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         self._wm_spinner.hide()
         lang = self._lang
         self._apply_fonts()
-        self._wm_panel.setStyleSheet(
-            """
-            QFrame#WMPanel {
-                background-color: rgba(14, 22, 38, 242);
-                border: 1.5px solid rgba(56, 189, 248, 225);
-                border-radius: 10px;
-            }
-            """
-        )
+        self._apply_wm_theme("normal")
         synced = I18N.t("wm_synced_tag", lang) if report.saved_to_local else ""
         w_label = weapon_display or report.weapon_name
-        self._wm_title.setStyleSheet("color: #38BDF8;")
         self._wm_title.setText(
             I18N.t(
                 "wm_title",
@@ -1348,18 +1367,7 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         self._wm_spinner.hide()
         lang = self._lang
         self._apply_fonts()
-        border = "rgba(251, 191, 36, 210)" if is_warning else "rgba(56, 189, 248, 200)"
-        title_color = "#FCD34D" if is_warning else "#38BDF8"
-        self._wm_panel.setStyleSheet(
-            f"""
-            QFrame#WMPanel {{
-                background-color: rgba(30, 22, 16, 240);
-                border: 1.5px solid {border};
-                border-radius: 10px;
-            }}
-            """
-        )
-        self._wm_title.setStyleSheet(f"color: {title_color};")
+        self._apply_wm_theme("warning" if is_warning else "normal")
         self._wm_title.setText(f"{I18N.t('wm_notice_prefix', lang)}{message}")
         self._wm_body.hide()
         self._wm_price.hide()
@@ -1418,68 +1426,80 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
         self._card.setObjectName("SynergyPopupCard")
         self._card.setMinimumWidth(320)
         self._card.setMaximumWidth(450)
-        self._card.setStyleSheet(
-            """
-            QFrame#SynergyPopupCard {
-                background-color: rgba(24, 18, 42, 242);
-                border: 2px solid #FFD166;
-                border-radius: 12px;
-            }
-            QLabel { color: #FEF9C3; background: transparent; }
-            """
-        )
         lay = QVBoxLayout(self._card)
         lay.setContentsMargins(14, 10, 14, 10)
         lay.setSpacing(6)
 
         self._title_lbl = QLabel("")
-        self._title_lbl.setStyleSheet("color: #FFD166;")
         self._title_lbl.setWordWrap(True)
         lay.addWidget(self._title_lbl)
 
         self._meta_lbl = QLabel("")
-        self._meta_lbl.setStyleSheet(
-            """
-            QLabel {
-                color: #1A1228;
-                background-color: #34D399;
-                border-radius: 6px;
-                padding: 2px 8px;
-            }
-            """
-        )
         self._meta_lbl.setWordWrap(True)
         lay.addWidget(self._meta_lbl)
 
         self._s_header_lbl = QLabel("")
-        self._s_header_lbl.setStyleSheet("color: #FDE68A;")
         lay.addWidget(self._s_header_lbl)
 
         self._s_stats_lbl = QLabel("")
-        self._s_stats_lbl.setStyleSheet(
-            """
-            QLabel {
-                color: #FFD166;
-                background-color: rgba(255, 209, 102, 28);
-                border: 1px solid rgba(255, 209, 102, 130);
-                border-radius: 7px;
-                padding: 5px 8px;
-            }
-            """
-        )
         self._s_stats_lbl.setWordWrap(True)
         lay.addWidget(self._s_stats_lbl)
 
         self._tips_header_lbl = QLabel("")
-        self._tips_header_lbl.setStyleSheet("color: #7DD3FC;")
         lay.addWidget(self._tips_header_lbl)
 
         self._tips_lbl = QLabel("")
-        self._tips_lbl.setStyleSheet("color: #E0F2FE;")
         self._tips_lbl.setWordWrap(True)
         lay.addWidget(self._tips_lbl)
 
         self._shell_layout.addWidget(self._card)
+        self._apply_synergy_theme()
+
+    def _apply_synergy_theme(self) -> None:
+        t = self._tokens
+        is_brutal = bool(t["is_paper_brutal"])
+        if is_brutal:
+            border_css = (
+                f"border: 2px solid {t['border']}; border-right: 4px solid {t['border']}; "
+                f"border-bottom: 4px solid {t['border']}; border-radius: 2px;"
+            )
+        else:
+            border_css = f"border: 2px solid {t['accent']}; border-radius: 12px;"
+        self._card.setStyleSheet(
+            f"""
+            QFrame#SynergyPopupCard {{
+                background-color: {hex_to_rgba(t['bg_card'], 246)};
+                {border_css}
+            }}
+            QLabel {{ color: {t['text']}; background: transparent; border: none; }}
+            """
+        )
+        self._title_lbl.setStyleSheet(f"color: {t['accent_text']}; background: transparent; border: none;")
+        self._meta_lbl.setStyleSheet(
+            f"""
+            QLabel {{
+                color: {t['accent_fg']};
+                background-color: {t['accent']};
+                border: none;
+                border-radius: {'2px' if is_brutal else '6px'};
+                padding: 2px 8px;
+            }}
+            """
+        )
+        self._s_header_lbl.setStyleSheet(f"color: {t['warning_text']}; background: transparent; border: none;")
+        self._s_stats_lbl.setStyleSheet(
+            f"""
+            QLabel {{
+                color: {t['warning_text']};
+                background-color: {hex_to_rgba(t['bg_elevated'], 235)};
+                border: 1px solid {t['warning_text']};
+                border-radius: {'2px' if is_brutal else '7px'};
+                padding: 5px 8px;
+            }}
+            """
+        )
+        self._tips_header_lbl.setStyleSheet(f"color: {t['info_text']}; background: transparent; border: none;")
+        self._tips_lbl.setStyleSheet(f"color: {t['text']}; background: transparent; border: none;")
 
     def _apply_fonts(self) -> None:
         fam = _ui_font_family(self._lang)
@@ -1510,21 +1530,7 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         super().set_theme_colors(colors)
-        bg = hex_to_rgba(self._theme_colors["bg"], 242)
-        accent = self._theme_colors["accent"]
-        text = self._theme_colors["text"]
-        self._card.setStyleSheet(
-            f"""
-            QFrame#SynergyPopupCard {{
-                background-color: {bg};
-                border: 2px solid {accent};
-                border-radius: 12px;
-            }}
-            QLabel {{ color: {text}; background: transparent; }}
-            """
-        )
-        self._title_lbl.setStyleSheet(f"color: {accent};")
-        self._tips_lbl.setStyleSheet(f"color: {text};")
+        self._apply_synergy_theme()
 
     def set_language(self, lang: str) -> None:
         if lang in SUPPORTED_LANGS:
@@ -1650,12 +1656,12 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         self._box = QFrame()
         self._box.setObjectName("RelicStrip")
         self._box.setStyleSheet(
-            """
-            QFrame#RelicStrip {
+            f"""
+            QFrame#RelicStrip {{
                 background: transparent;
                 border: none;
-            }
-            QLabel { color: #ECFEFF; background: transparent; }
+            }}
+            QLabel {{ color: {self._tokens['text']}; background: transparent; border: none; }}
             """
         )
         self._rows_container = QHBoxLayout(self._box)
@@ -1706,8 +1712,10 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         lang = self._lang
         fam = _ui_font_family(lang)
         base_px = self._font_size_px
-        bg_card = hex_to_rgba(self._theme_colors["bg"], 238)
-        border = self._theme_colors["border"]
+        t = self._tokens
+        is_brutal = bool(t["is_paper_brutal"])
+        bg_card = hex_to_rgba(t["bg_card"], 244)
+        border = t["border"]
 
         self._box.setMinimumWidth(0)
         self._box.setMaximumWidth(520)
@@ -1717,20 +1725,20 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
             f"""
             QFrame#RelicLoadingCard {{
                 background-color: {bg_card};
-                border: 1.5px solid {border};
-                border-radius: 9px;
+                border: {'2px' if is_brutal else '1.5px'} solid {border};
+                border-radius: {'2px' if is_brutal else '9px'};
             }}
             """
         )
         lay = QHBoxLayout(card)
         lay.setContentsMargins(14, 8, 14, 8)
         lay.setSpacing(9)
-        spinner = WorkingSpinnerWidget(size_px=max(18, base_px + 7))
+        spinner = WorkingSpinnerWidget(size_px=max(18, base_px + 7), color_hex=t["text"])
         self._loading_spinner = spinner
         lay.addWidget(spinner)
         lbl = QLabel(I18N.t("f9_working_relic_auto" if is_auto else "f9_working_relic", lang))
         lbl.setFont(_make_px_font(fam, base_px, QFont.Weight.DemiBold))
-        lbl.setStyleSheet("color: #F8FAFC; background: transparent; border: none;")
+        lbl.setStyleSheet(f"color: {t['text']}; background: transparent; border: none;")
         lay.addWidget(lbl)
         self._rows_container.addWidget(card)
         spinner.start()
@@ -1743,12 +1751,24 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         super().set_theme_colors(colors)
-        if self.isVisible() and self._last_items is not None:
-            self.show_relic_rewards(
-                self._last_items,
-                elapsed_ms=self._last_elapsed_ms,
-                anchor_ratios=self._anchor_ratios,
-            )
+        self._box.setStyleSheet(
+            f"""
+            QFrame#RelicStrip {{
+                background: transparent;
+                border: none;
+            }}
+            QLabel {{ color: {self._tokens['text']}; background: transparent; border: none; }}
+            """
+        )
+        if self.isVisible():
+            if self._is_drag_preview:
+                self.show_drag_preview()
+            elif self._last_items is not None:
+                self.show_relic_rewards(
+                    self._last_items,
+                    elapsed_ms=self._last_elapsed_ms,
+                    anchor_ratios=self._anchor_ratios,
+                )
 
     def set_language(self, lang: str) -> None:
         if lang in SUPPORTED_LANGS:
@@ -2012,46 +2032,35 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                 card = QFrame()
                 card.setObjectName("RelicRewardCard")
                 card.setProperty("wishlist_hit", wl_hit)
-                bg_card = hex_to_rgba(self._theme_colors["bg"], 236)
+                t = self._tokens
+                is_light = bool(t["is_light"])
+                is_brutal = bool(t["is_paper_brutal"])
+                rad = "2px" if is_brutal else "9px"
+                bg_card = hex_to_rgba(t["bg_card"], 244)
+
+                def _card_css(bg: str, col: str, w: str = "2px", hard_w: str = "3px") -> str:
+                    hard = f"border-right: {hard_w} solid {col}; border-bottom: {hard_w} solid {col};" if is_brutal else ""
+                    return (
+                        f"QFrame#RelicRewardCard {{ background-color: {bg}; "
+                        f"border: {w} solid {col}; {hard} border-radius: {rad}; }}"
+                    )
+
                 if wl_hit:
-                    card.setStyleSheet(
-                        """
-                        QFrame#RelicRewardCard {
-                            background-color: rgba(48, 36, 10, 242);
-                            border: 2.5px solid #FFD700;
-                            border-radius: 9px;
-                        }
-                        """
-                    )
+                    if is_light:
+                        card.setStyleSheet(_card_css("rgba(254, 243, 199, 248)", "#B45309", "2.5px"))
+                    else:
+                        card.setStyleSheet(_card_css("rgba(48, 36, 10, 242)", "#FFD700", "2.5px"))
                 elif rank == 1:
-                    card.setStyleSheet(
-                        f"""
-                        QFrame#RelicRewardCard {{
-                            background-color: {bg_card};
-                            border: 2px solid #F5C542;
-                            border-radius: 9px;
-                        }}
-                        """
-                    )
+                    card.setStyleSheet(_card_css(bg_card, "#D97706" if is_light else "#F5C542"))
                 elif rank == 2:
-                    card.setStyleSheet(
-                        f"""
-                        QFrame#RelicRewardCard {{
-                            background-color: {bg_card};
-                            border: 2px solid #C0C8D4;
-                            border-radius: 9px;
-                        }}
-                        """
-                    )
+                    card.setStyleSheet(_card_css(bg_card, "#64748B" if is_light else "#C0C8D4"))
                 else:
                     card.setStyleSheet(
-                        f"""
-                        QFrame#RelicRewardCard {{
-                            background-color: {hex_to_rgba(self._theme_colors['bg'], 226)};
-                            border: 1px solid #334155;
-                            border-radius: 9px;
-                        }}
-                        """
+                        _card_css(
+                            hex_to_rgba(t["bg_card"], 238),
+                            t["border"] if is_brutal else "#334155",
+                            "2px" if is_brutal else "1px",
+                        )
                     )
 
                 # Strict left-to-right horizontal layout (Wishlist badge takes top visual priority):
@@ -2065,8 +2074,15 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                     wl_badge.setObjectName("RelicWishlistBadge")
                     wl_badge.setFont(_make_px_font(fam, max(9, base_px - 2), QFont.Weight.Bold))
                     wl_badge.setStyleSheet(
-                        "QLabel#RelicWishlistBadge { background-color: #FFD700; color: #1A1200; "
-                        "border: none; border-radius: 4px; padding: 1px 5px; }"
+                        (
+                            "QLabel#RelicWishlistBadge { background-color: #B45309; color: #FFFFFF; "
+                            f"border: none; border-radius: {'2px' if is_brutal else '4px'}; padding: 1px 5px; }}"
+                        )
+                        if is_light
+                        else (
+                            "QLabel#RelicWishlistBadge { background-color: #FFD700; color: #1A1200; "
+                            f"border: none; border-radius: {'2px' if is_brutal else '4px'}; padding: 1px 5px; }}"
+                        )
                     )
                     c_lay.addWidget(wl_badge)
                 elif rank in (1, 2):
@@ -2075,10 +2091,10 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                 # Slot 2: Platinum average price number + Platinum icon (no 'p'/'P' letter)
                 if not m.is_forma and m.plat_price is not None and m.plat_price > 0:
                     plat_str = f"{m.plat_price:g}"
-                    plat_color = "#F5C542" if rank == 1 else ("#E2E8F0" if rank == 2 else "#F8FAFC")
+                    plat_color = t["warning_text"] if rank == 1 else t["text"]
                 else:
                     plat_str = "-"
-                    plat_color = "#94A3B8"
+                    plat_color = t["text_muted"]
                 plat_lbl = QLabel(plat_str)
                 plat_lbl.setObjectName("RelicPlatLabel")
                 plat_lbl.setFont(_make_px_font("Consolas", base_px + 1, QFont.Weight.Bold))
@@ -2092,7 +2108,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                 sep = QLabel("|")
                 sep.setObjectName("RelicDivider")
                 sep.setFont(_make_px_font("Consolas", base_px, QFont.Weight.Normal))
-                sep.setStyleSheet("color: #475569; background: transparent; border: none;")
+                sep.setStyleSheet(f"color: {t['text_muted']}; background: transparent; border: none;")
                 c_lay.addWidget(sep)
 
                 if not m.is_forma and m.ducats > 0:
@@ -2105,10 +2121,12 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                         is_vaulted=bool(m.is_vaulted),
                         is_evergreen=bool(getattr(m, "is_evergreen_junk", False)),
                     )
-                    duc_color = "#F59E0B" if is_high_duc_ratio else ("#FDE68A" if m.is_best_ducats else "#CBD5E1")
+                    duc_color = (
+                        t["warning_text"] if is_high_duc_ratio else (t["accent_text"] if m.is_best_ducats else t["text"])
+                    )
                 else:
                     duc_str = "-"
-                    duc_color = "#94A3B8"
+                    duc_color = t["text_muted"]
                 duc_lbl = QLabel(duc_str)
                 duc_lbl.setObjectName("RelicDucatLabel")
                 duc_lbl.setFont(_make_px_font("Consolas", base_px, QFont.Weight.Bold))
@@ -2131,21 +2149,22 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         else:
             self._box.setMinimumWidth(0)
             self._box.setMaximumWidth(520)
+            t = self._tokens
             empty_card = QFrame()
             empty_card.setStyleSheet(
-                """
-                QFrame {
-                    background-color: rgba(18, 22, 36, 232);
-                    border: 1.5px solid #FCD34D;
-                    border-radius: 9px;
-                }
+                f"""
+                QFrame {{
+                    background-color: {hex_to_rgba(t['bg_card'], 242)};
+                    border: 1.5px solid {t['warning_text']};
+                    border-radius: {'2px' if t['is_paper_brutal'] else '9px'};
+                }}
                 """
             )
             e_lay = QHBoxLayout(empty_card)
             e_lay.setContentsMargins(12, 7, 12, 7)
             empty_lbl = QLabel(I18N.t("relic_empty", lang))
             empty_lbl.setFont(_make_px_font(fam, note_px, QFont.Weight.DemiBold))
-            empty_lbl.setStyleSheet("color: #FCD34D;")
+            empty_lbl.setStyleSheet(f"color: {t['warning_text']}; background: transparent; border: none;")
             e_lay.addWidget(empty_lbl)
             self._rows_container.addWidget(empty_card)
 
@@ -2178,6 +2197,7 @@ class WhisperPopupWindow(QWidget):
         self._lang = lang if lang in SUPPORTED_LANGS else "zh_CN"
         self._font_size_px = clamp_overlay_font_size(font_size_px)
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme_colors)
         self._auto_hide_ms = max(2000, int(auto_hide_ms))
         self._managed: bool = bool(managed)
         self._mode: str = "whisper"  # "whisper" | "invite_received" | "player_joined" | "dojo_joined" | "arbitration_fav" | "worldstate" | "market_alert" | "wishlist" | "info" | "system" | "warning" | "error"
@@ -2387,10 +2407,13 @@ class WhisperPopupWindow(QWidget):
         outer.addWidget(self._card)
 
     def _apply_theme(self) -> None:
-        bg = hex_to_rgba(self._theme_colors["bg"], 244)
-        border = self._theme_colors["border"]
-        accent = self._theme_colors["accent"]
-        text = self._theme_colors["text"]
+        t = self._tokens
+        is_light = bool(t["is_light"])
+        is_brutal = bool(t["is_paper_brutal"])
+        bg = hex_to_rgba(t["bg_card"], 246)
+        border = t["border"]
+        accent = t["accent"]
+        text = t["text"]
         fam = _ui_font_family(self._lang)
         base_px = self._font_size_px
         meta_px = max(10, base_px - 1)
@@ -2405,48 +2428,46 @@ class WhisperPopupWindow(QWidget):
             self._price_check is not None
             and getattr(self._price_check, "status", "") == "mismatch"
         )
-        bg_qcol = QColor(self._theme_colors["bg"])
-        is_light = (
-            0.299 * bg_qcol.red() + 0.587 * bg_qcol.green() + 0.114 * bg_qcol.blue()
-        ) / 255.0 >= 0.55
-        if is_tamper:
-            badge_bg, badge_fg = "#EF4444", "#FFFFFF"
-            card_border = "#EF4444"
-        elif self._mode in ("invite_received", "player_joined", "dojo_joined"):
-            badge_bg, badge_fg = "#38BDF8", "#0B0F19"
-            card_border = "#38BDF8"
+        sem_fg = "#FFFFFF" if is_light else "#181818"
+        violet = "#6D28D9" if is_light else "#A78BFA"
+        if is_tamper or self._mode in ("warning", "error"):
+            badge_bg, badge_fg, card_border = t["danger_text"], sem_fg, t["danger_text"]
+        elif self._mode in ("invite_received", "player_joined", "dojo_joined", "info", "system"):
+            badge_bg, badge_fg, card_border = t["info_text"], sem_fg, t["info_text"]
         elif self._mode == "arbitration_fav":
-            badge_bg, badge_fg = "#10B981", "#0B0F19"
-            card_border = "#10B981"
+            badge_bg, badge_fg, card_border = t["success_text"], sem_fg, t["success_text"]
         elif self._mode == "worldstate":
-            badge_bg, badge_fg = "#A78BFA", "#0B0F19"
-            card_border = "#A78BFA"
+            badge_bg, badge_fg, card_border = violet, sem_fg, violet
         elif self._mode in ("market_alert", "wishlist"):
-            badge_bg, badge_fg = "#F59E0B", "#0B0F19"
-            card_border = "#F59E0B"
-        elif self._mode in ("warning", "error"):
-            badge_bg, badge_fg = "#F87171", "#FFFFFF"
-            card_border = "#F87171"
-        elif self._mode in ("info", "system"):
-            badge_bg, badge_fg = "#60A5FA", "#0B0F19"
-            card_border = "#60A5FA"
+            badge_bg, badge_fg, card_border = t["warning_text"], sem_fg, t["warning_text"]
         else:
-            badge_bg, badge_fg = accent, "#0B0F19"
-            card_border = accent
+            badge_bg, badge_fg = accent, t["accent_fg"]
+            card_border = border if is_brutal else accent
 
-        muted_time = "rgba(15, 23, 42, 0.58)" if is_light else "#94A3B8"
-        hint_color = "rgba(15, 23, 42, 0.78)" if is_light else "#CBD5E1"
-        btn_fill = "rgba(0, 0, 0, 0.06)" if is_light else "rgba(255, 255, 255, 0.08)"
-        btn_border = "rgba(0, 0, 0, 0.16)" if is_light else "rgba(255, 255, 255, 0.16)"
-        btn_pressed = "rgba(0, 0, 0, 0.12)" if is_light else "rgba(255, 255, 255, 0.04)"
-        close_hover = "#0F172A" if is_light else "#FFFFFF"
+        if is_brutal:
+            card_border_css = (
+                f"border: 2px solid {card_border}; border-right: 4px solid {border}; "
+                f"border-bottom: 4px solid {border}; border-radius: 2px;"
+            )
+        else:
+            card_border_css = f"border: 1.5px solid {card_border}; border-radius: 12px;"
+        box_rad = "2px" if is_brutal else "8px"
+        small_rad = "2px" if is_brutal else "6px"
+
+        muted_time = t["text_muted"]
+        hint_color = t["text_muted"]
+        btn_fill = hex_to_rgba(t["bg_elevated"], 235)
+        btn_border = t["border_card"]
+        btn_pressed = t["border_card"]
+        close_hover = text
+        slang_fg = t["info_text"]
 
         self._card.setStyleSheet(
             f"""
+            QLabel {{ border: none; }}
             QFrame#WhisperPopupCard {{
                 background-color: {bg};
-                border: 1.5px solid {card_border};
-                border-radius: 12px;
+                {card_border_css}
             }}
             QLabel#WhisperBadge {{
                 background-color: {badge_bg};
@@ -2466,7 +2487,7 @@ class WhisperPopupWindow(QWidget):
             QFrame#WhisperTradeBox {{
                 background-color: {btn_fill};
                 border: 1px solid {btn_border};
-                border-radius: 8px;
+                border-radius: {box_rad};
             }}
             QLabel#WhisperTradeItemZh {{
                 color: {text};
@@ -2477,7 +2498,7 @@ class WhisperPopupWindow(QWidget):
                 background: transparent;
             }}
             QLabel#WhisperTradePrice {{
-                color: {accent};
+                color: {t['accent_text']};
                 background: transparent;
             }}
             QLabel#WhisperRankRef {{
@@ -2492,10 +2513,10 @@ class WhisperPopupWindow(QWidget):
                 padding: 4px 8px;
             }}
             QLabel#WhisperSlang {{
-                color: #7DD3FC;
-                background-color: rgba(56, 189, 248, 22);
-                border: 1px solid rgba(56, 189, 248, 95);
-                border-radius: 6px;
+                color: {slang_fg};
+                background-color: {hex_to_rgba(slang_fg, 24)};
+                border: 1px solid {hex_to_rgba(slang_fg, 135)};
+                border-radius: {small_rad};
                 padding: 3px 8px;
             }}
             QLabel#WhisperHint {{
@@ -2506,15 +2527,15 @@ class WhisperPopupWindow(QWidget):
                 background-color: {btn_fill};
                 color: {text};
                 border: 1px solid {btn_border};
-                border-radius: 6px;
+                border-radius: {small_rad};
                 padding: 4px 10px;
                 font-weight: 600;
                 outline: none;
             }}
             QPushButton#WhisperActionBtn:hover {{
-                background-color: {border};
-                border-color: {card_border};
-                color: #FFFFFF;
+                background-color: {accent};
+                border-color: {border};
+                color: {t['accent_fg']};
             }}
             QPushButton#WhisperActionBtn:pressed {{
                 background-color: {btn_pressed};
@@ -2556,42 +2577,26 @@ class WhisperPopupWindow(QWidget):
         if self._price_check is None:
             return
         st = str(getattr(self._price_check, "status", "") or "")
+        t = self._tokens
+        is_light = bool(t["is_light"])
+        rad = "2px" if t["is_paper_brutal"] else "7px"
         if st == "mismatch":
-            self._price_check_lbl.setStyleSheet(
-                """
-                QLabel#WhisperPriceCheck {
-                    color: #FEE2E2;
-                    background-color: rgba(153, 27, 27, 232);
-                    border: 1.5px solid #F87171;
-                    border-radius: 7px;
-                    padding: 5px 8px;
-                }
-                """
-            )
+            fg, fill, bd, bw, pad = t["danger_text"], hex_to_rgba(t["danger_text"], 26 if is_light else 48), t["danger_text"], "1.5px", "5px 8px"
         elif st in ("match", "favorable"):
-            self._price_check_lbl.setStyleSheet(
-                """
-                QLabel#WhisperPriceCheck {
-                    color: #A7F3D0;
-                    background-color: rgba(6, 78, 59, 215);
-                    border: 1.2px solid #34D399;
-                    border-radius: 7px;
-                    padding: 4px 8px;
-                }
-                """
-            )
+            fg, fill, bd, bw, pad = t["success_text"], hex_to_rgba(t["success_text"], 24 if is_light else 44), t["success_text"], "1.2px", "4px 8px"
         else:
-            self._price_check_lbl.setStyleSheet(
-                """
-                QLabel#WhisperPriceCheck {
-                    color: #E2E8F0;
-                    background-color: rgba(51, 65, 85, 195);
-                    border: 1px solid rgba(148, 163, 184, 145);
-                    border-radius: 7px;
-                    padding: 4px 8px;
-                }
-                """
-            )
+            fg, fill, bd, bw, pad = t["text"], hex_to_rgba(t["bg_elevated"], 235), t["border_card"], "1px", "4px 8px"
+        self._price_check_lbl.setStyleSheet(
+            f"""
+            QLabel#WhisperPriceCheck {{
+                color: {fg};
+                background-color: {fill};
+                border: {bw} solid {bd};
+                border-radius: {rad};
+                padding: {pad};
+            }}
+            """
+        )
 
     def _refresh_labels(self) -> None:
         is_zh = self._lang in ("zh_CN", "zh_TW")
@@ -2769,7 +2774,8 @@ class WhisperPopupWindow(QWidget):
             self._slang_lbl.hide()
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
-        self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, colors)
+        self._theme_colors = resolve_theme_colors("custom", colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme_colors)
         self._apply_theme()
 
     def set_font_size(self, px: int) -> None:
@@ -3337,6 +3343,7 @@ class SnipPricePopupWindow(QWidget):
         self._lang = lang if lang in SUPPORTED_LANGS else "zh_CN"
         self._font_size_px = clamp_overlay_font_size(font_size_px)
         self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, theme_colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme_colors)
         self._hide_hotkey: str = self._format_hide_hotkey(hide_hotkey)
         self._last_matches: List[object] = []
         self._last_anchor_rect: Optional[QRect] = None
@@ -3385,13 +3392,15 @@ class SnipPricePopupWindow(QWidget):
         multi: bool,
         include_name: bool = False,
     ) -> QFrame:
-        bg = hex_to_rgba(self._theme_colors["bg"], 236)
-        border = self._theme_colors["border"]
-        text = self._theme_colors["text"]
+        t = self._tokens
+        is_light = bool(t["is_light"])
+        is_brutal = bool(t["is_paper_brutal"])
+        bg = hex_to_rgba(t["bg_card"], 244)
+        border = t["border"]
+        text = t["text"]
         fam = _ui_font_family(self._lang)
         base_px = self._font_size_px
         icon_sz = max(13, base_px + 1)
-
         rank = int(getattr(m, "recommend_rank", 0) or 0)
         is_forma = bool(getattr(m, "is_forma", False))
         is_vaulted = bool(getattr(m, "is_vaulted", False))
@@ -3405,8 +3414,19 @@ class SnipPricePopupWindow(QWidget):
         relic_sub = str(getattr(m, "relic_subtype", "") or "").lower()
         is_zh = self._lang in ("zh_CN", "zh_TW")
 
-        bd_col = "#F5C542" if (multi and rank == 1) else ("#CBD5E1" if (multi and rank == 2) else border)
-        bd_w = "1.8px" if (multi and rank in (1, 2)) else "1.2px"
+        bd_col = (
+            ("#D97706" if is_light else "#F5C542")
+            if (multi and rank == 1)
+            else (("#64748B" if is_light else "#CBD5E1") if (multi and rank == 2) else border)
+        )
+        if is_brutal:
+            badge_border_css = (
+                f"border: 2px solid {bd_col}; border-right: 3px solid {bd_col}; "
+                f"border-bottom: 3px solid {bd_col}; border-radius: 2px;"
+            )
+        else:
+            bd_w = "1.8px" if (multi and rank in (1, 2)) else "1.2px"
+            badge_border_css = f"border: {bd_w} solid {bd_col}; border-radius: 7px;"
 
         badge = QFrame(self)
         badge.setObjectName("SnipPriceBadge")
@@ -3414,8 +3434,7 @@ class SnipPricePopupWindow(QWidget):
             f"""
             QFrame#SnipPriceBadge {{
                 background-color: {bg};
-                border: {bd_w} solid {bd_col};
-                border-radius: 7px;
+                {badge_border_css}
             }}
             QLabel {{
                 color: {text};
@@ -3443,11 +3462,11 @@ class SnipPricePopupWindow(QWidget):
             if item_cat == "relic":
                 sub_zh = {"radiant": "光辉", "flawless": "无暇", "exceptional": "优良"}.get(relic_sub, "遗物")
                 sub_en = {"radiant": "Rad", "flawless": "Flaw", "exceptional": "Exc"}.get(relic_sub, "Relic")
-                tag_txt, tag_col = (sub_zh if is_zh else sub_en), "#A78BFA"
+                tag_txt, tag_col = (sub_zh if is_zh else sub_en), ("#6D28D9" if is_light else "#A78BFA")
             elif item_cat == "arcane":
-                tag_txt, tag_col = ("赋能" if is_zh else "Arc"), "#34D399"
+                tag_txt, tag_col = ("赋能" if is_zh else "Arc"), t["success_text"]
             else:
-                tag_txt, tag_col = "MOD", "#FBBF24"
+                tag_txt, tag_col = "MOD", t["warning_text"]
 
             tag_lbl = QLabel(tag_txt)
             tag_lbl.setObjectName("SnipCatTag")
@@ -3459,22 +3478,22 @@ class SnipPricePopupWindow(QWidget):
                 st_lbl = QLabel("WM...")
                 st_lbl.setObjectName("SnipPlatLabel")
                 st_lbl.setFont(_make_px_font("Consolas", max(10, base_px - 1), QFont.Weight.DemiBold))
-                st_lbl.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
+                st_lbl.setStyleSheet(f"color: {t['text_muted']}; background: transparent; border: none;")
                 rl.addWidget(st_lbl)
             elif wm_status == "rate_limited":
                 st_lbl = QLabel("限流" if is_zh else "429")
                 st_lbl.setObjectName("SnipPlatLabel")
                 st_lbl.setFont(_make_px_font(fam, max(10, base_px - 1)))
-                st_lbl.setStyleSheet("color: #FBBF24; background: transparent; border: none;")
+                st_lbl.setStyleSheet(f"color: {t['warning_text']}; background: transparent; border: none;")
                 rl.addWidget(st_lbl)
             elif wm_status in ("no_orders", "error"):
                 st_lbl = QLabel("无挂单" if (is_zh and wm_status == "no_orders") else "-")
                 st_lbl.setObjectName("SnipPlatLabel")
                 st_lbl.setFont(_make_px_font(fam, max(10, base_px - 1)))
-                st_lbl.setStyleSheet("color: #94A3B8; background: transparent; border: none;")
+                st_lbl.setStyleSheet(f"color: {t['text_muted']}; background: transparent; border: none;")
                 rl.addWidget(st_lbl)
             else:
-                p_col = "#F5C542" if (multi and rank == 1) else "#38BDF8"
+                p_col = t["warning_text"] if (multi and rank == 1) else t["info_text"]
                 has_both_ranks = (
                     item_cat in ("mod", "arcane")
                     and isinstance(max_rank, int)
@@ -3496,20 +3515,20 @@ class SnipPricePopupWindow(QWidget):
 
                     sep = QLabel("|")
                     sep.setFont(_make_px_font("Consolas", dual_px))
-                    sep.setStyleSheet("color: #475569; background: transparent; border: none;")
+                    sep.setStyleSheet(f"color: {t['text_muted']}; background: transparent; border: none;")
                     rl.addWidget(sep)
 
                     rm_lbl = QLabel(f"{'满' if is_zh else 'Max'}{'' if multi else ' '}{int(round(wm_rmax))}")
                     rm_lbl.setObjectName("SnipMaxRankPlatLabel")
                     rm_lbl.setFont(_make_px_font("Consolas", dual_px, QFont.Weight.Bold))
-                    rm_lbl.setStyleSheet("color: #FDE68A; background: transparent; border: none;")
+                    rm_lbl.setStyleSheet(f"color: {t['warning_text']}; background: transparent; border: none;")
                     rl.addWidget(rm_lbl)
                     rl.addWidget(make_currency_icon_label("platinum", dual_icon))
                 elif item_cat in ("mod", "arcane") and wm_live is None and wm_rmax is not None:
                     rm_lbl = QLabel(f"{'满' if is_zh else 'Max'} {int(round(wm_rmax))}")
                     rm_lbl.setObjectName("SnipPlatLabel")
                     rm_lbl.setFont(_make_px_font("Consolas", base_px, QFont.Weight.Bold))
-                    rm_lbl.setStyleSheet("color: #FDE68A; background: transparent; border: none;")
+                    rm_lbl.setStyleSheet(f"color: {t['warning_text']}; background: transparent; border: none;")
                     rl.addWidget(rm_lbl)
                     rl.addWidget(make_currency_icon_label("platinum", icon_sz))
                 else:
@@ -3519,7 +3538,7 @@ class SnipPricePopupWindow(QWidget):
                     p_lbl.setObjectName("SnipPlatLabel")
                     p_lbl.setFont(_make_px_font("Consolas", base_px, QFont.Weight.Bold))
                     p_lbl.setStyleSheet(
-                        f"color: {p_col if eff_p is not None else '#94A3B8'}; background: transparent; border: none;"
+                        f"color: {p_col if eff_p is not None else t['text_muted']}; background: transparent; border: none;"
                     )
                     rl.addWidget(p_lbl)
                     rl.addWidget(make_currency_icon_label("platinum", icon_sz))
@@ -3530,10 +3549,10 @@ class SnipPricePopupWindow(QWidget):
         eff_prime_plat = wm_live if (wm_status == "live" and wm_live is not None) else plat
         if not is_forma and eff_prime_plat is not None:
             p_str = f"{int(round(eff_prime_plat))}"
-            p_col = "#F5C542" if (multi and rank == 1) else "#38BDF8"
+            p_col = t["warning_text"] if (multi and rank == 1) else t["info_text"]
         else:
             p_str = "-"
-            p_col = "#94A3B8"
+            p_col = t["text_muted"]
         p_lbl = QLabel(p_str)
         p_lbl.setObjectName("SnipPlatLabel")
         p_lbl.setFont(_make_px_font("Consolas", base_px, QFont.Weight.Bold))
@@ -3543,15 +3562,15 @@ class SnipPricePopupWindow(QWidget):
 
         sep = QLabel("|")
         sep.setFont(_make_px_font("Consolas", max(10, base_px - 1)))
-        sep.setStyleSheet("color: #475569; background: transparent; border: none;")
+        sep.setStyleSheet(f"color: {t['text_muted']}; background: transparent; border: none;")
         rl.addWidget(sep)
 
         if not is_forma and duc > 0:
             d_str = f"{duc}"
-            d_col = "#FDE68A" if getattr(m, "is_best_ducats", False) else "#CBD5E1"
+            d_col = t["warning_text"] if getattr(m, "is_best_ducats", False) else t["text"]
         else:
             d_str = "-"
-            d_col = "#94A3B8"
+            d_col = t["text_muted"]
         d_lbl = QLabel(d_str)
         d_lbl.setObjectName("SnipDucatLabel")
         d_lbl.setFont(_make_px_font("Consolas", max(10, base_px - 1), QFont.Weight.Bold))
@@ -3574,16 +3593,20 @@ class SnipPricePopupWindow(QWidget):
         if not is_forma and is_high_dp:
             if is_evergreen:
                 tag_txt = "垃圾" if is_zh else "Junk"
-                tag_fg, tag_bg, tag_bd = "#CBD5E1", "rgba(71, 85, 105, 195)", "#94A3B8"
+                tag_fg, tag_bg, tag_bd = t["text_muted"], hex_to_rgba(t["bg_elevated"], 235), t["border_card"]
             else:
                 tag_txt = "换杜卡" if is_zh else "Ducats"
-                tag_fg, tag_bg, tag_bd = "#FDE68A", "rgba(180, 83, 9, 175)", "#F59E0B"
+                tag_fg, tag_bg, tag_bd = (
+                    t["warning_text"],
+                    hex_to_rgba(t["warning_text"], 26 if is_light else 44),
+                    t["warning_text"],
+                )
             dp_lbl = QLabel(tag_txt)
             dp_lbl.setObjectName("SnipDucanatorPill")
             dp_lbl.setFont(_make_px_font(fam, max(8, base_px - 3), QFont.Weight.Bold))
             dp_lbl.setStyleSheet(
                 f"color: {tag_fg}; background-color: {tag_bg};"
-                f"border: 1px solid {tag_bd}; border-radius: 4px; padding: 0px 3px;"
+                f"border: 1px solid {tag_bd}; border-radius: {'2px' if is_brutal else '4px'}; padding: 0px 3px;"
             )
             rl.addWidget(dp_lbl)
 
@@ -3591,8 +3614,11 @@ class SnipPricePopupWindow(QWidget):
         return badge
 
     def _make_hint_pill(self, text_str: str, *, is_error: bool = False) -> QFrame:
-        bg = hex_to_rgba(self._theme_colors["bg"], 236)
-        accent = "#FCA5A5" if is_error else self._theme_colors["accent"]
+        t = self._tokens
+        is_brutal = bool(t["is_paper_brutal"])
+        bg = hex_to_rgba(t["bg_card"], 244)
+        fg = t["danger_text"] if is_error else t["accent_text"]
+        bd = t["danger_text"] if is_error else t["border"]
         fam = _ui_font_family(self._lang)
         meta_px = max(10, self._font_size_px - 1)
         pill = QFrame(self)
@@ -3601,11 +3627,11 @@ class SnipPricePopupWindow(QWidget):
             f"""
             QFrame#SnipHintPill {{
                 background-color: {bg};
-                border: 1.4px solid {accent};
-                border-radius: 7px;
+                border: {'2px' if is_brutal else '1.4px'} solid {bd};
+                border-radius: {'2px' if is_brutal else '7px'};
             }}
             QLabel {{
-                color: {accent};
+                color: {fg};
                 background: transparent;
                 border: none;
             }}
@@ -3672,7 +3698,8 @@ class SnipPricePopupWindow(QWidget):
             self.show_results(self._last_matches, anchor_rect=self._last_anchor_rect, elapsed_ms=self._last_elapsed_ms)
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
-        self._theme_colors = resolve_theme_colors(DEFAULT_THEME_PRESET, colors)
+        self._theme_colors = resolve_theme_colors("custom", colors)
+        self._tokens = resolve_safe_theme_tokens_from_colors(self._theme_colors)
         self._rerender_visible()
 
     def set_font_size(self, px: int) -> None:
@@ -3693,25 +3720,29 @@ class SnipPricePopupWindow(QWidget):
         is_zh = self._lang in ("zh_CN", "zh_TW")
         ar, ox, oy = self._setup_canvas_for_anchor(self._last_anchor_rect)
 
-        bg = hex_to_rgba(self._theme_colors["bg"], 238)
-        border = self._theme_colors["border"]
+        t = self._tokens
+        is_brutal = bool(t["is_paper_brutal"])
+        bg = hex_to_rgba(t["bg_card"], 244)
+        border = t["border"]
         fam = _ui_font_family(self._lang)
         pill = QFrame(self)
         pill.setObjectName("SnipLoadingPill")
         pill.setStyleSheet(
-            f"QFrame#SnipLoadingPill {{ background-color: {bg}; border: 1.5px solid {border}; border-radius: 8px; }}"
+            f"QFrame#SnipLoadingPill {{ background-color: {bg}; "
+            f"border: {'2px' if is_brutal else '1.5px'} solid {border}; "
+            f"border-radius: {'2px' if is_brutal else '8px'}; }}"
         )
         rl = QHBoxLayout(pill)
         rl.setContentsMargins(10, 6, 10, 6)
         rl.setSpacing(8)
-        spinner = WorkingSpinnerWidget(size_px=max(16, self._font_size_px + 5))
+        spinner = WorkingSpinnerWidget(size_px=max(16, self._font_size_px + 5), color_hex=t["text"])
         self._loading_spinner = spinner
         rl.addWidget(spinner)
         lbl = QLabel(
             "正在识别物品并连接 WM 实时价格..." if is_zh else "Recognizing items & querying WM live prices..."
         )
         lbl.setFont(_make_px_font(fam, self._font_size_px, QFont.Weight.DemiBold))
-        lbl.setStyleSheet("color: #F8FAFC; background: transparent; border: none;")
+        lbl.setStyleSheet(f"color: {t['text']}; background: transparent; border: none;")
         rl.addWidget(lbl)
         pill.adjustSize()
         px = max(4, min(self.width() - pill.width() - 4, ox + (ar.width() - pill.width()) // 2))

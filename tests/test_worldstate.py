@@ -2432,7 +2432,6 @@ class TestWorldstateTabUI(unittest.TestCase):
             "atramentum",
             "crimson_talent",
             "emerald_talent",
-            "live_heartcell",
         ):
             self.assertIn(f"ItemIcon_{expected_key}", rendered_obj_names)
 

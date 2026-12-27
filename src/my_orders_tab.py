@@ -24,12 +24,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import QPointF, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QColor, QGuiApplication, QPainter, QPen
+from PyQt6.QtCore import QPointF, QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QAction, QColor, QGuiApplication, QIcon, QPainter, QPen
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -53,6 +52,8 @@ from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
     clamp_overlay_font_size,
+    is_paper_brutal_theme,
+    resolve_safe_theme_tokens_from_colors,
     resolve_theme_colors,
     scale_ui_font_px,
 )
@@ -529,6 +530,14 @@ class MyOrdersTabWidget(QWidget):
     def _fpx(self, base_px: int) -> int:
         return scale_ui_font_px(base_px, self._font_px)
 
+    def _theme_tokens(self) -> Dict[str, object]:
+        return resolve_safe_theme_tokens_from_colors(
+            self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        )
+
+    def _is_light_theme(self) -> bool:
+        return bool(self._theme_tokens()["is_light"])
+
     def set_language(self, lang: str) -> None:
         if not lang:
             return
@@ -540,6 +549,8 @@ class MyOrdersTabWidget(QWidget):
         if isinstance(colors, dict) and colors:
             self._theme_colors = dict(colors)
             self._apply_theme()
+            self._sync_filter_buttons()
+            self._update_status_line()
             self._rebuild_table()
 
     def set_font_size(self, px: int) -> None:
@@ -613,12 +624,12 @@ class MyOrdersTabWidget(QWidget):
         otype = raw if raw in ("sell", "buy", "riven", "lich") else "sell"
         if self._order_type_filter == otype:
             self._sync_filter_buttons()
-            self._sync_sort_combo_items()
+            self._validate_sort_key_for_mode()
             return
         self._order_type_filter = otype
         self._deviation_filter = "all"
         self._sync_filter_buttons()
-        self._sync_sort_combo_items()
+        self._validate_sort_key_for_mode()
         self._update_headers()
         self._rebuild_table()
         if otype in ("sell", "buy") and self._tab_active and self._auto_fetch and self._orders:
@@ -641,12 +652,12 @@ class MyOrdersTabWidget(QWidget):
         if side in ("sell", "buy", "riven", "lich") and side != self._order_type_filter:
             self._order_type_filter = side
             self._sync_filter_buttons()
-            self._sync_sort_combo_items()
+            self._validate_sort_key_for_mode()
         sk = str(getattr(settings, "my_orders_sort_key", "name") or "name")
         if sk in ("name", "price", "quantity", "diff", "volume_48h"):
             self._sort_key = sk
         self._sort_desc = not bool(getattr(settings, "my_orders_sort_asc", True))
-        self._sync_sort_controls()
+        self._validate_sort_key_for_mode()
         self._update_headers()
         self._rebuild_table()
 
@@ -684,7 +695,7 @@ class MyOrdersTabWidget(QWidget):
         self._sort_key = sort_key
         if descending is not None:
             self._sort_desc = bool(descending)
-        self._sync_sort_controls()
+        self._update_headers()
         self._rebuild_table()
 
     def activate_tab(self) -> None:
@@ -942,31 +953,10 @@ class MyOrdersTabWidget(QWidget):
 
         self._inp_search = QLineEdit()
         self._inp_search.setClearButtonEnabled(True)
-        self._inp_search.setMinimumWidth(64)
-        self._inp_search.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self._inp_search.setMinimumWidth(80)
+        self._inp_search.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._inp_search.textChanged.connect(self._on_search_text_changed)
         row2.addWidget(self._inp_search, stretch=1)
-
-        self._lbl_sort = QLabel("")
-        self._lbl_sort.setObjectName("MyOrdersMeta")
-        row2.addWidget(self._lbl_sort)
-
-        self._cmb_sort = QComboBox()
-        self._cmb_sort.addItem("", "name")
-        self._cmb_sort.addItem("", "price")
-        self._cmb_sort.addItem("", "quantity")
-        self._cmb_sort.addItem("", "diff")
-        self._cmb_sort.addItem("", "volume_48h")
-        self._cmb_sort.currentIndexChanged.connect(self._on_sort_combo_changed)
-        row2.addWidget(self._cmb_sort)
-
-        self._btn_sort_dir = QPushButton("↑")
-        self._btn_sort_dir.setObjectName("SecondaryBtn")
-        self._btn_sort_dir.setFixedWidth(34)
-        self._btn_sort_dir.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._btn_sort_dir.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_sort_dir.clicked.connect(self._on_toggle_sort_dir)
-        row2.addWidget(self._btn_sort_dir)
         ctrl_lay.addLayout(row2)
 
         root.addWidget(self._ctrl_frame)
@@ -1053,9 +1043,12 @@ class MyOrdersTabWidget(QWidget):
         self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._table.setAlternatingRowColors(True)
         self._table.setShowGrid(False)
+        self._table.setWordWrap(True)
+        self._table.setTextElideMode(Qt.TextElideMode.ElideNone)
         self._table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._table.verticalHeader().setVisible(False)
         self._table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self._table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self._table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._table.customContextMenuRequested.connect(self._on_table_context_menu)
@@ -1065,41 +1058,63 @@ class MyOrdersTabWidget(QWidget):
         hdr.setSectionsClickable(True)
         hdr.setHighlightSections(False)
         hdr.setStretchLastSection(False)
+        hdr.setMinimumSectionSize(40)
         hdr.setCursor(Qt.CursorShape.PointingHandCursor)
-        hdr.setSectionResizeMode(self._COL_NAME, QHeaderView.ResizeMode.Stretch)
-        hdr.setSectionResizeMode(self._COL_QTY, QHeaderView.ResizeMode.ResizeToContents)
-        hdr.setSectionResizeMode(self._COL_MY_PRICE, QHeaderView.ResizeMode.ResizeToContents)
-        hdr.setSectionResizeMode(self._COL_MARKET, QHeaderView.ResizeMode.Stretch)
+        for _col in (self._COL_NAME, self._COL_QTY, self._COL_MY_PRICE, self._COL_MARKET):
+            hdr.setSectionResizeMode(_col, QHeaderView.ResizeMode.Fixed)
         hdr.sectionClicked.connect(self._on_header_clicked)
+        self._order_col_widths_initialized = False
+        self._syncing_row_heights = False
 
         root.addWidget(self._table, stretch=1)
 
     # ---- Styling & Localization ----
 
     def _apply_theme(self) -> None:
-        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
-        bg = colors.get("bg", "#120C20")
-        border = colors.get("border", "#A876FF")
-        accent = colors.get("accent", "#FFD166")
-        text = colors.get("text", "#F3ECFF")
+        tokens = self._theme_tokens()
+        bg = str(tokens["bg"])
+        border = str(tokens["border"])
+        accent = str(tokens["accent"])
+        accent_text = str(tokens["accent_text"])
+        text = str(tokens["text"])
 
-        qc_bg = QColor(bg)
-        is_light = (0.299 * qc_bg.red() + 0.587 * qc_bg.green() + 0.114 * qc_bg.blue()) / 255.0 >= 0.55
+        is_light = bool(tokens["is_light"])
+        is_brutal = bool(tokens["is_paper_brutal"])
         elev = "#000000" if is_light else "#FFFFFF"
-        surface = _blend_hex(bg, elev, 0.045 if is_light else 0.075)
-        surface_alt = _blend_hex(bg, elev, 0.035 if is_light else 0.045)
-        surface_hdr = _blend_hex(bg, elev, 0.065 if is_light else 0.095)
-        surface_pressed = _blend_hex(bg, elev, 0.02 if is_light else 0.025)
-        border_soft = _rgba_str(accent, 0.65)
-        border_dim = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
-        # 3-tier text contrast hierarchy derived from theme text color
-        text_tier2 = _blend_hex(text, bg, 0.14)
-        muted = _rgba_str(text, 0.58)
+        surface = str(tokens["bg_card"])
+        surface_alt = "#FBF8F3" if is_brutal else _blend_hex(bg, elev, 0.035 if is_light else 0.045)
+        surface_hdr = "#FFFFFF" if is_brutal else str(tokens["bg_elevated"])
+        surface_pressed = "#EDE6DA" if is_brutal else _blend_hex(bg, elev, 0.02 if is_light else 0.025)
+        border_soft = "#181818" if is_brutal else _rgba_str(accent_text, 0.65)
+        border_dim = "rgba(24, 24, 24, 0.22)" if is_brutal else str(tokens["border_card"])
+        # 3-tier text contrast hierarchy derived from WCAG-healed tokens
+        text_tier2 = "#181818" if is_brutal else text
+        muted = str(tokens["text_muted"])
         disabled_fg = _rgba_str(text, 0.38)
         disabled_bg = _blend_hex(bg, elev, 0.02)
-        accent_bg = _blend_hex(bg, accent, 0.20)
-        accent_fg = _contrast_text_hex(accent)
-        hover_bg = _blend_hex(bg, elev, 0.065 if is_light else 0.088)
+        accent_bg = _blend_hex(bg, accent, 0.16 if is_light else 0.20)
+        accent_fg = str(tokens["accent_fg"])
+        hover_bg = "#F7F3EC" if is_brutal else str(tokens["bg_elevated"])
+        toast_fg = str(tokens["success_text"])
+        high_pill_bg = "rgba(234, 88, 12, 0.12)" if is_light else "rgba(251, 146, 60, 26)"
+        high_pill_fg = "#9A3412" if is_light else "#FDBA74"
+        high_pill_bd = "#EA580C" if is_light else "rgba(251, 146, 60, 120)"
+        high_pill_hover_bg = "rgba(234, 88, 12, 0.22)" if is_light else "rgba(251, 146, 60, 52)"
+        high_pill_hover_fg = "#7C2D12" if is_light else "#FFF7ED"
+        low_pill_bg = "rgba(225, 29, 72, 0.10)" if is_light else "rgba(244, 63, 94, 28)"
+        low_pill_fg = "#9F1239" if is_light else "#FDA4AF"
+        low_pill_bd = "#E11D48" if is_light else "rgba(244, 63, 94, 130)"
+        low_pill_hover_bg = "rgba(225, 29, 72, 0.20)" if is_light else "rgba(244, 63, 94, 58)"
+        low_pill_hover_fg = "#881337" if is_light else "#FFF1F2"
+        card_border_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if is_brutal
+            else f"border: 1px solid {border_dim}; border-radius: 8px;"
+        )
+        pill_rad = "2px" if is_brutal else "10px"
+        side_btn_rad = "2px" if is_brutal else "6px"
+        side_btn_border = "2px solid #181818" if is_brutal else f"1px solid {border_dim}"
 
         f13 = self._fpx(13)
         f12 = self._fpx(12)
@@ -1117,41 +1132,43 @@ class MyOrdersTabWidget(QWidget):
             f"""
             QFrame#MyOrdersCtrlCard {{
                 background-color: {surface};
-                border: 1px solid {border_dim};
-                border-radius: 8px;
+                {card_border_css}
             }}
             QFrame#MyOrdersSummaryBar {{
                 background-color: {surface_hdr};
-                border: none;
-                border-radius: 6px;
+                border: {"2px solid #181818" if is_brutal else "none"};
+                border-radius: {"2px" if is_brutal else "6px"};
             }}
             QFrame#MyOrdersEmptyCard {{
                 background-color: {surface};
                 border: 1px dashed {border_dim};
-                border-radius: 8px;
+                border-radius: {"2px" if is_brutal else "8px"};
             }}
             QLabel#MyOrdersMeta {{
                 color: {muted};
                 font-size: {f12}px;
                 background: transparent;
+                border: none;
             }}
             QLabel#MyOrdersSummary {{
                 color: {text_tier2};
                 font-size: {f12}px;
                 font-weight: 600;
                 background: transparent;
+                border: none;
             }}
             QLabel#MyOrdersToast {{
-                color: #6EE7B7;
+                color: {toast_fg};
                 font-size: {f11}px;
                 font-weight: bold;
                 background: transparent;
+                border: none;
             }}
             QPushButton#OrdersSideBtn {{
                 background-color: {surface_alt};
-                color: {muted};
-                border: 1px solid {border_dim};
-                border-radius: 6px;
+                color: {text if is_brutal else muted};
+                border: {side_btn_border};
+                border-radius: {side_btn_rad};
                 padding: 4px 10px;
                 font-size: {f12}px;
                 font-weight: 600;
@@ -1159,8 +1176,8 @@ class MyOrdersTabWidget(QWidget):
             }}
             QPushButton#OrdersSideBtn:hover {{
                 background-color: {hover_bg};
-                color: {text};
-                border-color: {border_soft};
+                color: {accent if is_brutal else text};
+                border-color: {"#181818" if is_brutal else border_soft};
             }}
             QPushButton#OrdersSideBtn:pressed {{
                 background-color: {surface_pressed};
@@ -1168,7 +1185,7 @@ class MyOrdersTabWidget(QWidget):
             QPushButton#OrdersSideBtn:checked {{
                 background-color: {accent};
                 color: {accent_fg};
-                border: 1px solid {accent};
+                border: {"2px solid #181818" if is_brutal else f"1px solid {accent}"};
                 font-weight: bold;
             }}
             QPushButton#OrdersSideBtn:disabled {{
@@ -1177,19 +1194,19 @@ class MyOrdersTabWidget(QWidget):
                 border-color: {border_dim};
             }}
             QPushButton#OrdersHighFilterPill {{
-                background-color: rgba(251, 146, 60, 26);
-                color: #FDBA74;
-                border: 1px solid rgba(251, 146, 60, 120);
-                border-radius: 10px;
+                background-color: {high_pill_bg};
+                color: {high_pill_fg};
+                border: 1px solid {high_pill_bd};
+                border-radius: {pill_rad};
                 padding: 2px 10px;
                 font-size: {f11}px;
                 font-weight: bold;
                 outline: none;
             }}
             QPushButton#OrdersHighFilterPill:hover {{
-                background-color: rgba(251, 146, 60, 52);
-                border-color: #FB923C;
-                color: #FFF7ED;
+                background-color: {high_pill_hover_bg};
+                border-color: #EA580C;
+                color: {high_pill_hover_fg};
             }}
             QPushButton#OrdersHighFilterPill:pressed {{
                 background-color: rgba(234, 88, 12, 180);
@@ -1198,7 +1215,7 @@ class MyOrdersTabWidget(QWidget):
             QPushButton#OrdersHighFilterPill:checked {{
                 background-color: #EA580C;
                 color: #FFFFFF;
-                border: 1.5px solid #FED7AA;
+                border: 1.5px solid {"#181818" if is_brutal else "#FED7AA"};
             }}
             QPushButton#OrdersHighFilterPill:disabled {{
                 background-color: {disabled_bg};
@@ -1206,19 +1223,19 @@ class MyOrdersTabWidget(QWidget):
                 border-color: {border_dim};
             }}
             QPushButton#OrdersLowFilterPill {{
-                background-color: rgba(244, 63, 94, 28);
-                color: #FDA4AF;
-                border: 1px solid rgba(244, 63, 94, 130);
-                border-radius: 10px;
+                background-color: {low_pill_bg};
+                color: {low_pill_fg};
+                border: 1px solid {low_pill_bd};
+                border-radius: {pill_rad};
                 padding: 2px 10px;
                 font-size: {f11}px;
                 font-weight: bold;
                 outline: none;
             }}
             QPushButton#OrdersLowFilterPill:hover {{
-                background-color: rgba(244, 63, 94, 58);
-                border-color: #F43F5E;
-                color: #FFF1F2;
+                background-color: {low_pill_hover_bg};
+                border-color: #E11D48;
+                color: {low_pill_hover_fg};
             }}
             QPushButton#OrdersLowFilterPill:pressed {{
                 background-color: rgba(225, 29, 72, 180);
@@ -1227,7 +1244,7 @@ class MyOrdersTabWidget(QWidget):
             QPushButton#OrdersLowFilterPill:checked {{
                 background-color: #E11D48;
                 color: #FFFFFF;
-                border: 1.5px solid #FECDD3;
+                border: 1.5px solid {"#181818" if is_brutal else "#FECDD3"};
             }}
             QPushButton#OrdersLowFilterPill:disabled {{
                 background-color: {disabled_bg};
@@ -1279,37 +1296,11 @@ class MyOrdersTabWidget(QWidget):
                 color: {disabled_fg};
                 border-color: {border_dim};
             }}
-            QPushButton#MarketUndercutChip {{
-                background-color: {accent_bg};
-                color: {accent};
-                border: 1px solid {border_soft};
-                border-radius: 4px;
-                padding: 1px 5px;
-                min-height: {price_pill_min_h}px;
-                font-size: {f10}px;
-                font-weight: bold;
-                outline: none;
-            }}
-            QPushButton#MarketUndercutChip:hover {{
-                background-color: {accent};
-                color: {accent_fg};
-                border-color: {accent};
-            }}
-            QPushButton#MarketUndercutChip:pressed {{
-                background-color: {surface_pressed};
-                color: {accent};
-            }}
-            QPushButton#MarketUndercutChip:disabled {{
-                background-color: {disabled_bg};
-                color: {disabled_fg};
-                border-color: {border_dim};
-            }}
             QTableWidget#MyOrdersTable {{
-                background-color: {bg};
+                background-color: {"#FFFFFF" if is_brutal else bg};
                 alternate-background-color: {surface_alt};
                 color: {text};
-                border: 1px solid {border_dim};
-                border-radius: 8px;
+                {card_border_css}
                 font-size: {f12}px;
                 selection-background-color: {hover_bg};
                 selection-color: {text};
@@ -1369,6 +1360,101 @@ class MyOrdersTabWidget(QWidget):
             if want_compact != self._compact_toolbar:
                 self._compact_toolbar = want_compact
                 self._retranslate_chrome()
+        if self._order_type_filter == "riven" and self._table.rowCount() > 0:
+            self._sync_riven_row_heights()
+        elif not self._is_auction_mode():
+            self._apply_default_order_column_widths(force=True)
+            if self._table.rowCount() > 0:
+                self._sync_order_row_heights()
+
+    def _apply_default_order_column_widths(self, force: bool = False) -> None:
+        if self._is_auction_mode():
+            return
+        if self._order_col_widths_initialized and not force:
+            return
+        vp_w = self._table.viewport().width()
+        if vp_w < 160:
+            vp_w = max(360, self.width() - 28)
+        avail = max(160, vp_w - 2)
+        w_qty = max(40, int(avail * 0.09))
+        w_price = max(48, int(avail * 0.12))
+        w_mkt = max(116, int(avail * 0.44))
+        w_name = avail - w_qty - w_price - w_mkt
+        if w_name < max(88, int(avail * 0.28)):
+            w_qty = max(36, int(avail * 0.09))
+            w_price = max(44, int(avail * 0.12))
+            w_mkt = max(100, int(avail * 0.44))
+            w_name = max(76, avail - w_qty - w_price - w_mkt)
+        self._table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._table.setColumnWidth(self._COL_NAME, w_name)
+        self._table.setColumnWidth(self._COL_QTY, w_qty)
+        self._table.setColumnWidth(self._COL_MY_PRICE, w_price)
+        self._table.setColumnWidth(self._COL_MARKET, w_mkt)
+        self._order_col_widths_initialized = True
+
+    def _sync_order_row_heights(self) -> None:
+        if self._is_auction_mode() or self._syncing_row_heights:
+            return
+        self._syncing_row_heights = True
+        try:
+            col0_w = max(90, self._table.columnWidth(self._COL_NAME))
+            col3_w = max(110, self._table.columnWidth(self._COL_MARKET))
+            min_h = max(48, int(self._fpx(13) * 3.7))
+            for row_idx in range(self._table.rowCount()):
+                row_h = min_h
+                name_w = self._table.cellWidget(row_idx, self._COL_NAME)
+                if name_w is not None:
+                    name_w.setFixedWidth(col0_w)
+                    lay = name_w.layout()
+                    if lay is not None:
+                        lay.activate()
+                        nh = lay.totalHeightForWidth(col0_w)
+                        if nh <= 0:
+                            nh = name_w.sizeHint().height()
+                    else:
+                        nh = name_w.sizeHint().height()
+                    name_w.setMinimumWidth(0)
+                    name_w.setMaximumWidth(16777215)
+                    row_h = max(row_h, int(nh) + 10)
+                mkt_w = self._table.cellWidget(row_idx, self._COL_MARKET)
+                if mkt_w is not None:
+                    mkt_w.setFixedWidth(col3_w)
+                    lay_m = mkt_w.layout()
+                    if lay_m is not None:
+                        lay_m.activate()
+                        mh = lay_m.totalHeightForWidth(col3_w)
+                        if mh <= 0:
+                            mh = mkt_w.sizeHint().height()
+                    else:
+                        mh = mkt_w.sizeHint().height()
+                    mkt_w.setMinimumWidth(0)
+                    mkt_w.setMaximumWidth(16777215)
+                    row_h = max(row_h, int(mh) + 6)
+                self._table.setRowHeight(row_idx, row_h)
+        finally:
+            self._syncing_row_heights = False
+
+    def _sync_riven_row_heights(self) -> None:
+        if self._order_type_filter != "riven":
+            return
+        vp_w = max(240, self._table.viewport().width())
+        min_h = max(72, int(self._fpx(13) * 5.2))
+        for row_idx in range(self._table.rowCount()):
+            cw = self._table.cellWidget(row_idx, 0)
+            if cw is None:
+                continue
+            cw.setFixedWidth(vp_w)
+            lay = cw.layout()
+            if lay is not None:
+                lay.activate()
+                h = lay.totalHeightForWidth(vp_w)
+                if h <= 0:
+                    h = cw.sizeHint().height()
+            else:
+                h = cw.sizeHint().height()
+            cw.setMinimumWidth(0)
+            cw.setMaximumWidth(16777215)
+            self._table.setRowHeight(row_idx, max(min_h, int(h) + 6))
 
     def _retranslate_chrome(self) -> None:
         lang = self._lang
@@ -1391,72 +1477,40 @@ class MyOrdersTabWidget(QWidget):
         self._inp_search.setPlaceholderText(
             _t(lang, "搜索物品（中 / 英文）...", "Search item (EN / ZH)...")
         )
-        self._lbl_sort.setText(_t(lang, "排序：", "Sort:"))
-        self._lbl_sort.setVisible(not compact)
 
-        self._sync_sort_combo_items()
+        self._validate_sort_key_for_mode()
         self._sync_filter_buttons()
-        self._sync_sort_controls()
+        self._update_headers()
         self._update_status_line()
 
-    def _sync_sort_combo_items(self) -> None:
-        lang = self._lang
-        if self._order_type_filter == "riven":
-            items = [
-                ("name", _t(lang, "武器名称", "Weapon Name")),
-                ("price", _t(lang, "一口价 / 标价", "Price / Buyout")),
-                ("quantity", _t(lang, "洗次", "Rerolls")),
-            ]
-        elif self._order_type_filter == "lich":
-            items = [
-                ("name", _t(lang, "武器名称", "Weapon Name")),
-                ("price", _t(lang, "一口价 / 标价", "Price / Buyout")),
-                ("quantity", _t(lang, "加成百分比", "Bonus %")),
-            ]
+    def _validate_sort_key_for_mode(self) -> None:
+        if self._order_type_filter in ("riven", "lich"):
+            valid_keys = {"name", "price", "quantity"}
         else:
-            items = [
-                ("name", _t(lang, "物品名称", "Item Name")),
-                ("price", _t(lang, "我的单价", "My Price")),
-                ("quantity", _t(lang, "挂单数量", "Quantity")),
-                ("diff", _t(lang, "价差偏离", "Price Diff")),
-                ("volume_48h", _t(lang, "48h 成交量", "48h Volume")),
-            ]
-
-        valid_keys = {k for k, _ in items}
+            valid_keys = {"name", "price", "quantity", "diff", "volume_48h"}
         if self._sort_key not in valid_keys:
             self._sort_key = "name"
             self._sort_desc = False
-
-        self._cmb_sort.blockSignals(True)
-        self._cmb_sort.clear()
-        for key, label in items:
-            self._cmb_sort.addItem(label, key)
-        idx = self._cmb_sort.findData(self._sort_key)
-        if idx >= 0:
-            self._cmb_sort.setCurrentIndex(idx)
-        self._cmb_sort.blockSignals(False)
 
     def _update_headers(self) -> None:
         lang = self._lang
         arrow = " ↓" if self._sort_desc else " ↑"
         hdr = self._table.horizontalHeader()
         if self._order_type_filter == "riven":
-            hdr.setSectionResizeMode(self._COL_NAME, QHeaderView.ResizeMode.Interactive)
-            name_w = max(165, int(self._fpx(13) * 13.5))
-            if self._table.columnWidth(self._COL_NAME) > name_w + 40 or self._table.columnWidth(self._COL_NAME) < 120:
-                self._table.setColumnWidth(self._COL_NAME, name_w)
-            hdr.setSectionResizeMode(self._COL_MARKET, QHeaderView.ResizeMode.Stretch)
+            hdr.setVisible(False)
+            hdr.setSectionResizeMode(self._COL_NAME, QHeaderView.ResizeMode.Stretch)
             cols = [
-                _t(lang, "武器 / 紫卡", "Weapon / Riven") + (arrow if self._sort_key == "name" else ""),
-                _t(lang, "洗次 · 段位 · 极性", "Rolls · MR · Polarity") + (arrow if self._sort_key == "quantity" else ""),
-                _t(lang, "起拍 / 一口价", "Start / Buyout") + (arrow if self._sort_key == "price" else ""),
-                _t(lang, "正 / 负词条", "Attributes"),
+                _t(lang, "紫卡拍卖", "Riven Auctions"),
+                "",
+                "",
+                "",
             ]
             self._table.setHorizontalHeaderLabels(cols)
             return
-        hdr.setSectionResizeMode(self._COL_NAME, QHeaderView.ResizeMode.Stretch)
-        hdr.setSectionResizeMode(self._COL_MARKET, QHeaderView.ResizeMode.Stretch)
+        hdr.setVisible(True)
         if self._order_type_filter == "lich":
+            hdr.setSectionResizeMode(self._COL_NAME, QHeaderView.ResizeMode.Stretch)
+            hdr.setSectionResizeMode(self._COL_MARKET, QHeaderView.ResizeMode.Stretch)
             cols = [
                 _t(lang, "武器 / 类型", "Weapon / Type") + (arrow if self._sort_key == "name" else ""),
                 _t(lang, "元素 / 加成", "Element / %") + (arrow if self._sort_key == "quantity" else ""),
@@ -1465,6 +1519,8 @@ class MyOrdersTabWidget(QWidget):
             ]
             self._table.setHorizontalHeaderLabels(cols)
             return
+        for _col in (self._COL_NAME, self._COL_QTY, self._COL_MY_PRICE, self._COL_MARKET):
+            hdr.setSectionResizeMode(_col, QHeaderView.ResizeMode.Fixed)
         market_hdr = (
             _t(lang, "7天均价 · 48h成交", "7d Avg · 48h Vol") + arrow
             if self._sort_key == "volume_48h"
@@ -1474,7 +1530,7 @@ class MyOrdersTabWidget(QWidget):
         cols = [
             _t(lang, "物品名称", "Item") + (arrow if self._sort_key == "name" else ""),
             _t(lang, "数量", "Qty") + (arrow if self._sort_key == "quantity" else ""),
-            _t(lang, "我的单价", "My Price") + (arrow if self._sort_key == "price" else ""),
+            _t(lang, "价格", "Price") + (arrow if self._sort_key == "price" else ""),
             market_hdr,
         ]
         self._table.setHorizontalHeaderLabels(cols)
@@ -1506,11 +1562,29 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_buy.setToolTip(_t(lang, f"求购挂单 ({buy_cnt})", f"Buy Orders ({buy_cnt})"))
         self._btn_side_riven.setToolTip(_t(lang, f"紫卡拍卖 ({riven_cnt})", f"Riven Auctions ({riven_cnt})"))
         self._btn_side_lich.setToolTip(_t(lang, f"玄骸拍卖 ({lich_cnt})", f"Lich Auctions ({lich_cnt})"))
+        tokens = self._theme_tokens()
+        is_brutal = bool(tokens["is_paper_brutal"])
+        active_ic_col = str(tokens["accent_fg"])
+        idle_ic_col = str(tokens["text"]) if is_brutal else str(tokens["text_muted"])
+        im = IconManager.instance()
+        side_glyphs = (
+            (self._btn_side_sell, "tag", False),
+            (self._btn_side_buy, "cart", False),
+            (self._btn_side_riven, "mod", True),
+            (self._btn_side_lich, "skull", False),
+        )
+        for btn, glyph, use_tinted in side_glyphs:
+            btn.setIconSize(QSize(15, 15))
+            ic_col = active_ic_col if btn.isChecked() else idle_ic_col
+            if use_tinted:
+                btn.setIcon(im.get_tinted_qicon(glyph, size=15, color_hex=ic_col, active=btn.isChecked()))
+            else:
+                btn.setIcon(im.get_mono_glyph_icon(glyph, size=15, color_hex=ic_col))
         if compact:
-            self._btn_side_sell.setText(f"🏷{sell_cnt}" if self._orders_loaded_once else "🏷")
-            self._btn_side_buy.setText(f"🛒{buy_cnt}" if self._orders_loaded_once else "🛒")
-            self._btn_side_riven.setText(f"🔮{riven_cnt}" if self._auctions_loaded_once else "🔮")
-            self._btn_side_lich.setText(f"☠{lich_cnt}" if self._auctions_loaded_once else "☠")
+            self._btn_side_sell.setText(f"{sell_cnt}" if self._orders_loaded_once else "")
+            self._btn_side_buy.setText(f"{buy_cnt}" if self._orders_loaded_once else "")
+            self._btn_side_riven.setText(f"{riven_cnt}" if self._auctions_loaded_once else "")
+            self._btn_side_lich.setText(f"{lich_cnt}" if self._auctions_loaded_once else "")
         else:
             self._btn_side_sell.setText(
                 _t(lang, f"出售 ({sell_cnt})", f"Sell ({sell_cnt})")
@@ -1544,20 +1618,6 @@ class MyOrdersTabWidget(QWidget):
         self._btn_filter_high.blockSignals(False)
         self._btn_filter_low.blockSignals(False)
 
-    def _sync_sort_controls(self) -> None:
-        self._cmb_sort.blockSignals(True)
-        idx = self._cmb_sort.findData(self._sort_key)
-        if idx >= 0:
-            self._cmb_sort.setCurrentIndex(idx)
-        self._cmb_sort.blockSignals(False)
-        self._btn_sort_dir.setText("↓" if self._sort_desc else "↑")
-        self._btn_sort_dir.setToolTip(
-            _t(self._lang, "当前：降序（点击切换升序）", "Order: Descending (click for Ascending)")
-            if self._sort_desc
-            else _t(self._lang, "当前：升序（点击切换降序）", "Order: Ascending (click for Descending)")
-        )
-        self._update_headers()
-
     def _update_status_line(self) -> None:
         lang = self._lang
         running_q = self.is_market_sync_running
@@ -1565,10 +1625,16 @@ class MyOrdersTabWidget(QWidget):
 
         compact = self._compact_toolbar
         if running_q:
+            self._btn_refresh_prices.setIcon(QIcon())
             self._btn_refresh_prices.setText("⏹" if compact else _t(lang, "⏹ 停止", "⏹ Stop"))
             self._btn_refresh_prices.setToolTip(_t(lang, "停止均价同步", "Stop market price sync"))
         else:
-            self._btn_refresh_prices.setText("📊" if compact else _t(lang, "📊 刷新均价", "📊 Avg"))
+            tokens = self._theme_tokens()
+            self._btn_refresh_prices.setIconSize(QSize(15, 15))
+            self._btn_refresh_prices.setIcon(
+                IconManager.instance().get_mono_glyph_icon("chart", size=15, color_hex=str(tokens["text"]))
+            )
+            self._btn_refresh_prices.setText("" if compact else _t(lang, "刷新均价", "Avg"))
             self._btn_refresh_prices.setToolTip(_t(lang, "刷新全部挂单的市场均价", "Refresh market average prices"))
 
         if self._orders_fetching:
@@ -1783,13 +1849,16 @@ class MyOrdersTabWidget(QWidget):
         self._table.show()
         self._table.setUpdatesEnabled(False)
         try:
+            self._table.clearSpans()
             self._table.clearContents()
             self._table.setRowCount(0)
             self._table.setRowCount(len(views))
-            row_h = max(52, int(self._fpx(13) * 3.9))
+            self._apply_default_order_column_widths()
+            row_h = max(48, int(self._fpx(13) * 3.7))
             for row_idx, view in enumerate(views):
                 self._table.setRowHeight(row_idx, row_h)
                 self._populate_row(row_idx, view)
+            self._sync_order_row_heights()
         finally:
             self._table.setUpdatesEnabled(True)
 
@@ -1933,15 +2002,165 @@ class MyOrdersTabWidget(QWidget):
         self._table.show()
         self._table.setUpdatesEnabled(False)
         try:
+            self._table.clearSpans()
             self._table.clearContents()
             self._table.setRowCount(0)
             self._table.setRowCount(len(views))
-            row_h = max(62, int(self._fpx(13) * 4.7)) if self._order_type_filter == "riven" else max(54, int(self._fpx(13) * 4.0))
-            for row_idx, view in enumerate(views):
-                self._table.setRowHeight(row_idx, row_h)
-                self._populate_auction_row(row_idx, view)
+            if self._order_type_filter == "riven":
+                min_h = max(72, int(self._fpx(13) * 5.2))
+                for row_idx, view in enumerate(views):
+                    self._table.setSpan(row_idx, 0, 1, 4)
+                    card = self._build_riven_auction_card_widget(view)
+                    self._table.setCellWidget(row_idx, 0, card)
+                    self._table.setRowHeight(row_idx, min_h)
+                self._sync_riven_row_heights()
+            else:
+                row_h = max(54, int(self._fpx(13) * 4.0))
+                for row_idx, view in enumerate(views):
+                    self._table.setRowHeight(row_idx, row_h)
+                    self._populate_auction_row(row_idx, view)
         finally:
             self._table.setUpdatesEnabled(True)
+
+    def _build_riven_auction_card_widget(self, view: _AuctionRowView) -> QWidget:
+        """Multi-line adaptive card for Riven auctions (never clips on narrow panels)."""
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        t = resolve_safe_theme_tokens_from_colors(colors)
+        text_hex = t["text"]
+        accent_hex = t["accent_text"]
+        muted_hex = t["text_muted"]
+        pos_col = t["success_text"]
+        neg_col = t["danger_text"]
+        f13 = self._fpx(13)
+        f12 = self._fpx(12)
+        f11 = self._fpx(11)
+        lang = self._lang
+        use_zh = _is_zh(lang)
+        a = view.auction
+
+        box = QWidget(self._table)
+        box.setStyleSheet("background: transparent;")
+        outer = QVBoxLayout(box)
+        outer.setContentsMargins(10, 7, 12, 7)
+        outer.setSpacing(3)
+
+        # Row 1: [Icon] Weapon + Riven suffix + (English name)  |  Price + Buyout/Start (no wrap)
+        top_row = QHBoxLayout()
+        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(8)
+
+        primary = view.zh_name if use_zh else view.en_name
+        secondary = view.en_name if use_zh else (view.zh_name if view.zh_name != view.en_name else "")
+        auc_slug = str(getattr(a, "weapon_url_name", "") or "").strip().lower()
+        auc_ic = IconManager.instance().create_clickable_icon(
+            "mod",
+            primary,
+            wiki_name=view.en_name,
+            slug=auc_slug,
+            en_name=view.en_name,
+            zh_name=view.zh_name,
+            size=20,
+            lang=lang,
+            theme_colors=self._theme_colors,
+            parent=box,
+        )
+        top_row.addWidget(auc_ic, 0, Qt.AlignmentFlag.AlignTop)
+
+        title_parts = [f"<span style='color:{text_hex}; font-weight:600;'>{html.escape(primary)}</span>"]
+        if a.riven_name:
+            title_parts.append(
+                f"<span style='color:{accent_hex}; font-weight:bold;'>{html.escape(a.riven_name.title())}</span>"
+            )
+        if secondary and secondary.lower() != primary.lower():
+            title_parts.append(
+                f"<span style='color:{muted_hex}; font-size:{f11}px;'>({html.escape(secondary)})</span>"
+            )
+        if not a.visible:
+            title_parts.append(
+                f"<span style='color:{muted_hex}; font-size:{f11}px;'>{html.escape(_t(lang, '[隐藏]', '[Hidden]'))}</span>"
+            )
+        lbl_title = QLabel(" ".join(title_parts), box)
+        lbl_title.setTextFormat(Qt.TextFormat.RichText)
+        lbl_title.setWordWrap(True)
+        lbl_title.setStyleSheet(f"font-size: {f13}px; background: transparent; border: none;")
+        top_row.addWidget(lbl_title, 1)
+
+        if a.is_direct_sell or (a.buyout_price is not None and a.buyout_price == a.starting_price):
+            p = a.buyout_price or a.starting_price
+            price_num = f"{p}" if p > 0 else "-"
+            price_tag = _t(lang, "一口价", "Direct")
+            price_html = (
+                f"<span style='white-space:nowrap; color:{accent_hex}; font-size:{f13}px; font-weight:bold;'>{html.escape(price_num)}</span>"
+                f" <span style='white-space:nowrap; color:{muted_hex}; font-size:{f11}px;'>{html.escape(price_tag)}</span>"
+            )
+        else:
+            start_txt = _t(lang, f"起拍 {a.starting_price}", f"Start {a.starting_price}") if a.starting_price > 0 else "-"
+            bo_txt = (
+                _t(lang, f"一口 {a.buyout_price}", f"BO {a.buyout_price}")
+                if a.buyout_price is not None
+                else _t(lang, "仅竞价", "Bid only")
+            )
+            price_html = (
+                f"<span style='white-space:nowrap; color:{accent_hex}; font-size:{f12}px; font-weight:bold;'>{html.escape(start_txt)}</span>"
+                f" <span style='white-space:nowrap; color:{muted_hex}; font-size:{f11}px;'>· {html.escape(bo_txt)}</span>"
+            )
+        lbl_price = QLabel(price_html, box)
+        lbl_price.setTextFormat(Qt.TextFormat.RichText)
+        lbl_price.setWordWrap(False)
+        lbl_price.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        lbl_price.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Preferred)
+        lbl_price.setStyleSheet("background: transparent; border: none;")
+        top_row.addWidget(lbl_price, 0, Qt.AlignmentFlag.AlignTop)
+        outer.addLayout(top_row)
+
+        # Row 2: Rolls · MR · Rank · Polarity (wraps cleanly)
+        meta_parts: List[str] = []
+        if a.re_rolls is not None:
+            meta_parts.append(_t(lang, f"{a.re_rolls} 洗", f"{a.re_rolls}r"))
+        if a.mastery_level is not None:
+            meta_parts.append(f"MR{a.mastery_level}")
+        if a.mod_rank is not None:
+            meta_parts.append(f"R{a.mod_rank}")
+        pol_zh, pol_en = resolve_polarity_display(a.polarity)
+        pol_txt = pol_zh if use_zh else pol_en
+        if pol_txt and pol_txt != "-":
+            meta_parts.append(pol_txt)
+        lbl_meta = QLabel(" · ".join(meta_parts) if meta_parts else "-", box)
+        lbl_meta.setWordWrap(True)
+        lbl_meta.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent; border: none;")
+        outer.addWidget(lbl_meta)
+
+        # Row 3-4: Positive / Negative attributes (natural wrap, never crushed to single chars)
+        pos_chunks: List[str] = []
+        neg_chunks: List[str] = []
+        for attr in a.attributes:
+            zh_n, en_n, unit = resolve_riven_attr_display(attr.url_name)
+            label = zh_n if use_zh else en_n
+            val_abs = abs(attr.value)
+            val_str = f"{int(round(val_abs))}" if abs(val_abs - round(val_abs)) < 0.05 else f"{val_abs:.1f}"
+            if attr.positive:
+                pos_chunks.append(f"+{val_str}{unit} {label}")
+            else:
+                neg_chunks.append(f"-{val_str}{unit} {label}")
+        if pos_chunks:
+            pos_html = f" <span style='color:{muted_hex};'>·</span> ".join(
+                f"<span style='white-space:nowrap;'>{html.escape(c)}</span>" for c in pos_chunks
+            )
+            lbl_pos = QLabel(pos_html, box)
+            lbl_pos.setTextFormat(Qt.TextFormat.RichText)
+            lbl_pos.setWordWrap(True)
+            lbl_pos.setStyleSheet(f"color: {pos_col}; font-size: {f11}px; font-weight: 600; background: transparent; border: none;")
+            outer.addWidget(lbl_pos)
+        if neg_chunks:
+            neg_html = f" <span style='color:{muted_hex};'>·</span> ".join(
+                f"<span style='white-space:nowrap;'>{html.escape(c)}</span>" for c in neg_chunks
+            )
+            lbl_neg = QLabel(neg_html, box)
+            lbl_neg.setTextFormat(Qt.TextFormat.RichText)
+            lbl_neg.setWordWrap(True)
+            lbl_neg.setStyleSheet(f"color: {neg_col}; font-size: {f11}px; font-weight: 600; background: transparent; border: none;")
+            outer.addWidget(lbl_neg)
+        return box
 
     def _build_auction_name_widget(self, view: _AuctionRowView) -> QWidget:
         colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
@@ -1993,15 +2212,17 @@ class MyOrdersTabWidget(QWidget):
                 f"<span style='color:{accent_hex}; font-weight:bold;'>{html.escape(a.riven_name.title())}</span>"
             )
         elif a.item_type in ("lich", "sister", "coda"):
+            is_light = self._is_light_theme()
             tag_map = {
-                "lich": (_t(self._lang, "[赤毒玄骸]", "[Lich]"), "#FCA5A5"),
-                "sister": (_t(self._lang, "[姐妹]", "[Sister]"), "#93C5FD"),
-                "coda": (_t(self._lang, "[1999终幕体]", "[Coda]"), "#6EE7B7"),
+                "lich": (_t(self._lang, "[赤毒玄骸]", "[Lich]"), "#B91C1C" if is_light else "#FCA5A5"),
+                "sister": (_t(self._lang, "[姐妹]", "[Sister]"), "#1D4ED8" if is_light else "#93C5FD"),
+                "coda": (_t(self._lang, "[1999终幕体]", "[Coda]"), "#047857" if is_light else "#6EE7B7"),
             }
             t_txt, t_col = tag_map[a.item_type]
             badges.append(f"<span style='color:{t_col}; font-weight:bold;'>{html.escape(t_txt)}</span>")
         if not a.visible:
-            badges.append(f"<span style='color:#94A3B8;'>{html.escape(_t(self._lang, '[隐藏]', '[Hidden]'))}</span>")
+            hid_col = "#475569" if self._is_light_theme() else "#94A3B8"
+            badges.append(f"<span style='color:{hid_col};'>{html.escape(_t(self._lang, '[隐藏]', '[Hidden]'))}</span>")
         badge_html = (" " + " ".join(badges)) if badges else ""
 
         lbl_main = QLabel(
@@ -2140,6 +2361,7 @@ class MyOrdersTabWidget(QWidget):
         lay.setContentsMargins(4, 2, 4, 2)
         lay.setSpacing(1)
 
+        is_light = self._is_light_theme()
         if a.item_type == "riven":
             pos_chunks: List[str] = []
             neg_chunks: List[str] = []
@@ -2159,7 +2381,8 @@ class MyOrdersTabWidget(QWidget):
                 lbl_pos = QLabel(pos_html)
                 lbl_pos.setTextFormat(Qt.TextFormat.RichText)
                 lbl_pos.setWordWrap(True)
-                lbl_pos.setStyleSheet(f"color: #86EFAC; font-size: {f11}px; font-weight: 600; background: transparent;")
+                pos_col = "#047857" if is_light else "#86EFAC"
+                lbl_pos.setStyleSheet(f"color: {pos_col}; font-size: {f11}px; font-weight: 600; background: transparent;")
                 lay.addWidget(lbl_pos)
             if neg_chunks:
                 neg_html = " <span style='color:#64748B;'>·</span> ".join(
@@ -2168,7 +2391,8 @@ class MyOrdersTabWidget(QWidget):
                 lbl_neg = QLabel(neg_html)
                 lbl_neg.setTextFormat(Qt.TextFormat.RichText)
                 lbl_neg.setWordWrap(True)
-                lbl_neg.setStyleSheet(f"color: #FDA4AF; font-size: {f11}px; font-weight: 600; background: transparent;")
+                neg_col = "#BE123C" if is_light else "#FDA4AF"
+                lbl_neg.setStyleSheet(f"color: {neg_col}; font-size: {f11}px; font-weight: 600; background: transparent;")
                 lay.addWidget(lbl_neg)
             if not pos_chunks and not neg_chunks:
                 lbl_empty = QLabel("-")
@@ -2178,7 +2402,8 @@ class MyOrdersTabWidget(QWidget):
             if a.having_ephemera:
                 eph_txt = view.ephemera_zh if use_zh else view.ephemera_en
                 lbl_e = QLabel(f"✦ {eph_txt}")
-                lbl_e.setStyleSheet(f"color: #FDE047; font-size: {f11}px; font-weight: bold; background: transparent;")
+                eph_col = "#B45309" if is_light else "#FDE047"
+                lbl_e.setStyleSheet(f"color: {eph_col}; font-size: {f11}px; font-weight: bold; background: transparent;")
                 lay.addWidget(lbl_e)
             else:
                 lbl_e = QLabel(_t(lang, "无幻纹", "No Ephemera"))
@@ -2338,7 +2563,7 @@ class MyOrdersTabWidget(QWidget):
         box = QWidget()
         box.setStyleSheet("background: transparent;")
         outer = QHBoxLayout(box)
-        outer.setContentsMargins(4, 2, 4, 2)
+        outer.setContentsMargins(4, 4, 6, 4)
         outer.setSpacing(6)
 
         ic_lbl = IconManager.instance().create_clickable_icon(
@@ -2365,24 +2590,39 @@ class MyOrdersTabWidget(QWidget):
         lay.setSpacing(1)
         outer.addLayout(lay, stretch=1)
 
+        tokens = self._theme_tokens()
+        rank_col = str(tokens["danger_text"]) if bool(tokens["is_light"]) else str(tokens["accent_text"])
+        sub_col = str(tokens["info_text"])
+        hid_col = str(tokens["text_muted"])
+        text_hex = str(tokens["text"])
+        muted_rgba = str(tokens["text_muted"])
+
         badges = []
         if rank_badge:
-            badges.append(f"<span style='color:{accent_hex}; font-weight:bold;'>{html.escape(rank_badge)}</span>")
+            badges.append(
+                f"<span style='color:{rank_col}; font-weight:bold; white-space:nowrap;'>{html.escape(rank_badge)}</span>"
+            )
         if sub_badge:
-            badges.append(f"<span style='color:#93C5FD;'>{html.escape(sub_badge)}</span>")
+            badges.append(
+                f"<span style='color:{sub_col}; font-weight:600; white-space:nowrap;'>{html.escape(sub_badge)}</span>"
+            )
         if hidden_badge:
-            badges.append(f"<span style='color:#94A3B8;'>{html.escape(hidden_badge)}</span>")
+            badges.append(
+                f"<span style='color:{hid_col}; white-space:nowrap;'>{html.escape(hidden_badge)}</span>"
+            )
         badge_html = (" " + " ".join(badges)) if badges else ""
 
         safe_primary = html.escape(primary)
         lbl_main = QLabel(f"<span style='color:{text_hex}; font-weight:600;'>{safe_primary}</span>{badge_html}")
-        lbl_main.setStyleSheet(f"font-size: {f13}px; background: transparent;")
+        lbl_main.setStyleSheet(f"font-size: {f13}px; background: transparent; border: none;")
         lbl_main.setTextFormat(Qt.TextFormat.RichText)
+        lbl_main.setWordWrap(True)
         lay.addWidget(lbl_main)
 
         if secondary and secondary.lower() != primary.lower():
             lbl_sub = QLabel(secondary)
-            lbl_sub.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent;")
+            lbl_sub.setWordWrap(True)
+            lbl_sub.setStyleSheet(f"color: {muted_rgba}; font-size: {f11}px; background: transparent; border: none;")
             lay.addWidget(lbl_sub)
 
         return box
@@ -2399,16 +2639,16 @@ class MyOrdersTabWidget(QWidget):
             color = muted_hex
         else:
             txt = _t(lang, f"48h 成交 {vol} 件", f"48h: {vol} sold")
-            color = "#93C5FD"
+            color = str(self._theme_tokens()["info_text"])
         lbl = QLabel(txt)
-        lbl.setStyleSheet(f"color: {color}; font-size: {f10}px; background: transparent;")
+        lbl.setStyleSheet(f"color: {color}; font-size: {f10}px; background: transparent; border: none;")
         return lbl
 
     def _build_market_widget(self, view: _OrderRowView) -> QWidget:
         lang = self._lang
-        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
-        text_hex = colors.get("text", "#F3ECFF")
-        muted_hex = _rgba_str(text_hex, 0.60)
+        tokens = self._theme_tokens()
+        text_hex = str(tokens["text"])
+        muted_hex = str(tokens["text_muted"])
 
         f12 = self._fpx(12)
         f11 = self._fpx(11)
@@ -2416,7 +2656,7 @@ class MyOrdersTabWidget(QWidget):
         box = QWidget()
         box.setStyleSheet("background: transparent;")
         lay = QVBoxLayout(box)
-        lay.setContentsMargins(4, 2, 4, 2)
+        lay.setContentsMargins(4, 3, 12, 3)
         lay.setSpacing(2)
 
         m = view.market
@@ -2434,15 +2674,16 @@ class MyOrdersTabWidget(QWidget):
 
         if m is not None and m.status == "rate_limited" and view.avg_7d is None and not view.stats_loaded:
             lbl = QLabel(_t(lang, "限流保护 · 稍后重试", "429 · retry later"))
-            lbl.setStyleSheet(f"color: #FCD34D; font-size: {f11}px; background: transparent;")
+            rl_col = str(tokens["warning_text"])
+            lbl.setStyleSheet(f"color: {rl_col}; font-size: {f11}px; background: transparent; border: none;")
             lay.addWidget(lbl)
             lay.addWidget(self._build_volume_label(view, muted_hex))
             return box
 
-        # Line 1: 7d Closed (Sold) Avg + clickable Best Price chip + quick -1 / +1 reprice chip
+        # Line 1: 7d Closed (Sold) Avg + clickable Best Price chip
         top_row = QHBoxLayout()
         top_row.setContentsMargins(0, 0, 0, 0)
-        top_row.setSpacing(4)
+        top_row.setSpacing(6)
 
         is_sell = view.order.order_type == "sell"
         best_label = _t(lang, "最低", "Min") if is_sell else _t(lang, "最高", "Max")
@@ -2496,31 +2737,6 @@ class MyOrdersTabWidget(QWidget):
             )
             btn_best.clicked.connect(lambda _=False, p=best_p: self._copy_target_price(p, undercut=False))
             top_row.addWidget(btn_best)
-
-            # Quick undercut (-1 for sell) or overbid (+1 for buy) chip
-            target_p = max(1, best_p - 1) if is_sell else (best_p + 1)
-            chip_txt = "-1" if is_sell else "+1"
-            btn_step = QPushButton(chip_txt)
-            btn_step.setObjectName("MarketUndercutChip")
-            btn_step.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            btn_step.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_step.setToolTip(
-                _t(
-                    lang,
-                    (
-                        f"点击复制 {target_p}p 到剪贴板（最低价 -1 压价目标），切回网页直接 Ctrl+V 改价"
-                        if is_sell
-                        else f"点击复制 {target_p}p 到剪贴板（最高价 +1 加价目标），切回网页直接 Ctrl+V 改价"
-                    ),
-                    (
-                        f"Click to copy {target_p}p to clipboard (Min - 1 undercut) — Ctrl+V on warframe.market"
-                        if is_sell
-                        else f"Click to copy {target_p}p to clipboard (Max + 1 overbid) — Ctrl+V on warframe.market"
-                    ),
-                )
-            )
-            btn_step.clicked.connect(lambda _=False, p=target_p: self._copy_target_price(p, undercut=True))
-            top_row.addWidget(btn_step)
         elif m is not None and m.status == "no_data":
             lbl_none = QLabel(_t(lang, "暂无在线", "No ingame"))
             lbl_none.setStyleSheet(f"color: {muted_hex}; font-size: {f11}px; background: transparent;")
@@ -2538,26 +2754,26 @@ class MyOrdersTabWidget(QWidget):
         if dev is not None:
             pct_str = f"{dev.diff_pct:+.0f}%"
             if dev.level == "normal":
-                dev_color = "#6EE7B7"
+                dev_color = str(tokens["success_text"])
                 dev_txt = _t(lang, f"✓ 持平 ({pct_str})", f"✓ Fair ({pct_str})")
             elif dev.level == "high":
-                dev_color = "#FB923C" if is_sell else "#F87171"
+                dev_color = str(tokens["warning_text"]) if is_sell else str(tokens["danger_text"])
                 hint = _t(lang, "偏高", "High")
                 dev_txt = f"▲ {pct_str} {hint}"
             elif dev.level == "low":
-                dev_color = "#F43F5E" if is_sell else "#38BDF8"
+                dev_color = str(tokens["danger_text"]) if is_sell else str(tokens["info_text"])
                 hint = _t(lang, "偏低·防卖亏", "Low!") if is_sell else _t(lang, "偏低", "Low")
                 dev_txt = f"⚠ {pct_str} {hint}" if is_sell else f"▼ {pct_str} {hint}"
             elif dev.level == "slightly_high":
-                dev_color = "#FDE68A"
+                dev_color = str(tokens["warning_text"])
                 dev_txt = _t(lang, f"略高 ({pct_str})", f"Slight High ({pct_str})")
             else:
-                dev_color = "#7DD3FC"
+                dev_color = str(tokens["info_text"])
                 dev_txt = _t(lang, f"略低 ({pct_str})", f"Slight Low ({pct_str})")
 
             lbl_dev = QLabel(dev_txt)
             lbl_dev.setStyleSheet(
-                f"color: {dev_color}; font-size: {f11}px; font-weight: bold; background: transparent;"
+                f"color: {dev_color}; font-size: {f11}px; font-weight: bold; background: transparent; border: none;"
             )
             bot_row.addWidget(lbl_dev)
 
@@ -2891,64 +3107,42 @@ class MyOrdersTabWidget(QWidget):
         self._search_text = str(text or "").strip()
         self._rebuild_table()
 
-    def _on_sort_combo_changed(self, idx: int) -> None:
-        key = self._cmb_sort.itemData(idx)
-        if isinstance(key, str) and key != self._sort_key:
-            self._sort_key = key
-            # Default descending for 48h volume, price, quantity, diff; ascending for name
-            self._sort_desc = key in ("volume_48h", "price", "quantity", "diff")
-            self._sync_sort_controls()
-            self._rebuild_table()
-            if getattr(self, "_habits_settings", None) is not None:
-                self._habits_settings.my_orders_sort_key = self._sort_key
-                self._habits_settings.my_orders_sort_asc = not self._sort_desc
-                try:
-                    from src.settings_manager import update_ui_habit_fields
-
-                    update_ui_habit_fields(
-                        my_orders_sort_key=self._sort_key,
-                        my_orders_sort_asc=not self._sort_desc,
-                    )
-                except Exception:
-                    pass
-
-    def _on_toggle_sort_dir(self) -> None:
-        self._sort_desc = not self._sort_desc
-        self._sync_sort_controls()
-        self._rebuild_table()
-        if getattr(self, "_habits_settings", None) is not None:
-            self._habits_settings.my_orders_sort_asc = not self._sort_desc
-            try:
-                from src.settings_manager import update_ui_habit_fields
-
-                update_ui_habit_fields(my_orders_sort_asc=not self._sort_desc)
-            except Exception:
-                pass
-
     def _on_header_clicked(self, logical_index: int) -> None:
         if self._is_auction_mode() and logical_index == self._COL_MARKET:
             return
         if logical_index == self._COL_MARKET and self._sort_key == "volume_48h":
             self._sort_desc = not self._sort_desc
-            self._sync_sort_controls()
+            self._update_headers()
             self._rebuild_table()
-            return
-        col_to_sort = {
-            self._COL_NAME: "name",
-            self._COL_QTY: "quantity",
-            self._COL_MY_PRICE: "price",
-            self._COL_MARKET: "diff",
-        }
-        target = col_to_sort.get(logical_index)
-        if not target:
-            return
-        if self._sort_key == target:
-            self._sort_desc = not self._sort_desc
         else:
-            self._sort_key = target
-            self._sort_desc = target in ("price", "quantity", "diff")
-        self._sync_sort_controls()
-        self._rebuild_table()
+            col_to_sort = {
+                self._COL_NAME: "name",
+                self._COL_QTY: "quantity",
+                self._COL_MY_PRICE: "price",
+                self._COL_MARKET: "diff",
+            }
+            target = col_to_sort.get(logical_index)
+            if not target:
+                return
+            if self._sort_key == target:
+                self._sort_desc = not self._sort_desc
+            else:
+                self._sort_key = target
+                self._sort_desc = target in ("price", "quantity", "diff")
+            self._update_headers()
+            self._rebuild_table()
+        if getattr(self, "_habits_settings", None) is not None:
+            self._habits_settings.my_orders_sort_key = self._sort_key
+            self._habits_settings.my_orders_sort_asc = not self._sort_desc
+            try:
+                from src.settings_manager import update_ui_habit_fields
+
+                update_ui_habit_fields(
+                    my_orders_sort_key=self._sort_key,
+                    my_orders_sort_asc=not self._sort_desc,
+                )
+            except Exception:
+                pass
 
     def _on_table_double_clicked(self, row: int, _col: int) -> None:
         if self._is_auction_mode():

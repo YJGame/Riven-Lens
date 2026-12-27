@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from PyQt6.QtCore import QPoint, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QPoint, QRect, QSize, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QApplication,
@@ -28,6 +28,8 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLayout,
+    QLayoutItem,
     QLineEdit,
     QMenu,
     QPushButton,
@@ -142,6 +144,90 @@ class _RelicFetchWorker(QThread):
             self.finished_ok.emit(len(recs))
         except Exception as exc:
             self.failed.emit(str(exc))
+
+
+class _FlowLayout(QLayout):
+    """Pure PyQt6 responsive wrapping layout (equivalent to CSS `flex-wrap: wrap`)."""
+
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        *,
+        h_spacing: int = 4,
+        v_spacing: int = 4,
+    ) -> None:
+        super().__init__(parent)
+        self._items: List[QLayoutItem] = []
+        self._h_space = max(0, int(h_spacing))
+        self._v_space = max(0, int(v_spacing))
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item: QLayoutItem) -> None:  # noqa: N802
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int) -> Optional[QLayoutItem]:  # noqa: N802
+        if 0 <= index < len(self._items):
+            return self._items[index]
+        return None
+
+    def takeAt(self, index: int) -> Optional[QLayoutItem]:  # noqa: N802
+        if 0 <= index < len(self._items):
+            return self._items.pop(index)
+        return None
+
+    def expandingDirections(self) -> Qt.Orientation:  # noqa: N802
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        return self._do_layout(QRect(0, 0, max(1, width), 0), test_only=True)
+
+    def setGeometry(self, rect: QRect) -> None:  # noqa: N802
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:  # noqa: N802
+        size = QSize(0, 0)
+        for item in self._items:
+            w = item.widget()
+            if w is not None and w.isHidden():
+                continue
+            size = size.expandedTo(item.minimumSize())
+        m = self.contentsMargins()
+        size += QSize(m.left() + m.right(), m.top() + m.bottom())
+        return size
+
+    def _do_layout(self, rect: QRect, *, test_only: bool) -> int:
+        m = self.contentsMargins()
+        eff = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
+        x = eff.x()
+        y = eff.y()
+        line_height = 0
+        for item in self._items:
+            w = item.widget()
+            if w is not None and w.isHidden():
+                continue
+            hint = item.sizeHint()
+            next_x = x + hint.width() + self._h_space
+            if next_x - self._h_space > eff.right() + 1 and line_height > 0:
+                x = eff.x()
+                y = y + line_height + self._v_space
+                next_x = x + hint.width() + self._h_space
+                line_height = 0
+            if not test_only:
+                avail_w = max(1, eff.right() - x + 1)
+                item.setGeometry(QRect(QPoint(x, y), QSize(min(hint.width(), avail_w), hint.height())))
+            x = next_x
+            line_height = max(line_height, hint.height())
+        return y + line_height - rect.y() + m.bottom()
 
 
 class RelicTabWidget(QWidget):
@@ -259,14 +345,11 @@ class RelicTabWidget(QWidget):
         rf_lay.setContentsMargins(0, 0, 0, 0)
         rf_lay.setSpacing(6)
 
-        # Status Filter Chips (responsive 2-row grid: 4 + 3 so EN/large-font never overflows)
-        r_status = QGridLayout()
-        r_status.setContentsMargins(0, 0, 0, 0)
-        r_status.setHorizontalSpacing(4)
-        r_status.setVerticalSpacing(4)
+        # Status Filter Chips (adaptive FlowLayout: single row on wide, wraps gracefully on narrow)
+        r_status = _FlowLayout(h_spacing=4, v_spacing=4)
         self._status_btns: Dict[str, QPushButton] = {}
         status_keys = ("all", "active", "resurgence", "tau_legends", "railjack", "baro", "vaulted")
-        for idx, key in enumerate(status_keys):
+        for key in status_keys:
             btn = QPushButton(self._relic_filters_wrap)
             btn.setObjectName("RelicChipBtn")
             btn.setCheckable(True)
@@ -274,19 +357,15 @@ class RelicTabWidget(QWidget):
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _c=False, k=key: self._set_status_filter(k))
-            r_status.addWidget(btn, idx // 4, idx % 4)
+            r_status.addWidget(btn)
             self._status_btns[key] = btn
-        r_status.setColumnStretch(4, 1)
         rf_lay.addLayout(r_status)
 
-        # Tier Filter Chips (responsive 2-row grid: 4 + 3) + Sort & Status Row
-        r_tier = QGridLayout()
-        r_tier.setContentsMargins(0, 0, 0, 0)
-        r_tier.setHorizontalSpacing(4)
-        r_tier.setVerticalSpacing(4)
+        # Tier Filter Chips (adaptive FlowLayout) + Sort & Status Row
+        r_tier = _FlowLayout(h_spacing=4, v_spacing=4)
         self._tier_btns: Dict[str, QPushButton] = {}
         tier_keys = ("all", "Lith", "Meso", "Neo", "Axi", "Requiem", "Vanguard")
-        for idx, key in enumerate(tier_keys):
+        for key in tier_keys:
             btn = QPushButton(self._relic_filters_wrap)
             btn.setObjectName("RelicChipBtn")
             btn.setCheckable(True)
@@ -294,9 +373,8 @@ class RelicTabWidget(QWidget):
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _c=False, k=key: self._set_tier_filter(k))
-            r_tier.addWidget(btn, idx // 4, idx % 4)
+            r_tier.addWidget(btn)
             self._tier_btns[key] = btn
-        r_tier.setColumnStretch(4, 1)
         rf_lay.addLayout(r_tier)
 
         r_sort = QHBoxLayout()
@@ -315,8 +393,9 @@ class RelicTabWidget(QWidget):
 
         self._lbl_status = QLabel("", self._relic_filters_wrap)
         self._lbl_status.setObjectName("RelicMeta")
-        r_sort.addWidget(self._lbl_status)
-        r_sort.addStretch(1)
+        self._lbl_status.setWordWrap(True)
+        self._lbl_status.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        r_sort.addWidget(self._lbl_status, 1)
         rf_lay.addLayout(r_sort)
         top_lay.addWidget(self._relic_filters_wrap)
 
@@ -1422,12 +1501,9 @@ class RelicTabWidget(QWidget):
 
         title_lbl = QLabel(rec.display_name(lang), hdr)
         title_lbl.setObjectName("RelicTitle")
+        if _is_zh(lang) and rec.name_en and rec.name_en != title_lbl.text():
+            title_lbl.setToolTip(rec.name_en)
         h_lay.addWidget(title_lbl)
-
-        if _is_zh(lang) and rec.name_en:
-            en_lbl = QLabel(rec.name_en, hdr)
-            en_lbl.setObjectName("RelicMeta")
-            h_lay.addWidget(en_lbl)
 
         st_txt, st_col = rec.status_label(lang)
         h_lay.addWidget(self._make_badge(st_txt, st_col, parent=hdr))

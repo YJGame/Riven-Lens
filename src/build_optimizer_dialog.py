@@ -96,6 +96,7 @@ from src.settings_manager import (
     clamp_overlay_font_size,
     resolve_theme_colors,
 )
+from src.theme_tokens import resolve_safe_theme_tokens_from_colors
 from src.tray_manager import load_app_icon
 
 _ROLE_ITEM_ID = int(Qt.ItemDataRole.UserRole) + 1
@@ -199,17 +200,26 @@ class CategorySearchSelector(QWidget):
         self._apply_selector_style()
 
     def _apply_selector_style(self) -> None:
-        colors = self._theme_colors
-        bg = colors.get("bg", "#120C20")
-        border = colors.get("border", "#A876FF")
-        accent = colors.get("accent", "#FFD166")
-        text = colors.get("text", "#EFE4FF")
-        input_bg = _blend_hex(bg, "#000000", 0.28)
-        border_soft = _blend_hex(bg, border, 0.50)
-        btn_bg = _blend_hex(bg, border, 0.24)
-        btn_hover = _blend_hex(bg, border, 0.45)
-        sel_bg = _blend_hex(bg, border, 0.65)
-        sel_fg = _contrast_text_hex(sel_bg)
+        tokens = resolve_safe_theme_tokens_from_colors(
+            self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        )
+        bg = str(tokens["bg_canvas"])
+        border = str(tokens["border"])
+        accent = str(tokens["accent"])
+        text = str(tokens["text"])
+        is_light = bool(tokens["is_light"])
+        is_brutal = bool(tokens["is_paper_brutal"])
+        input_bg = "#FFFFFF" if is_light else _blend_hex(bg, "#000000", 0.28)
+        border_soft = (
+            "#181818"
+            if is_brutal
+            else (str(tokens["border_elevated"]) if is_light else _blend_hex(bg, border, 0.50))
+        )
+        btn_bg = "#FBF8F3" if is_brutal else (str(tokens["bg_elevated"]) if is_light else _blend_hex(bg, border, 0.24))
+        btn_hover = "#EFE8DB" if is_brutal else _blend_hex(bg, border, 0.25 if is_light else 0.45)
+        sel_bg = str(tokens["accent"]) if is_brutal else _blend_hex(bg, border, 0.65)
+        sel_fg = str(tokens["accent_fg"]) if is_brutal else _contrast_text_hex(sel_bg)
+        rad = "2px" if is_brutal else "5px"
 
         fpx = self._font_px
         self._btn_menu.setFixedWidth(max(24, int(round(fpx * 2.0))))
@@ -219,7 +229,7 @@ class CategorySearchSelector(QWidget):
                 background-color: {input_bg};
                 color: {text};
                 border: 1px solid {border_soft};
-                border-radius: 5px;
+                border-radius: {rad};
                 padding: 4px 7px;
                 font-size: {fpx}px;
                 font-weight: 600;
@@ -233,9 +243,9 @@ class CategorySearchSelector(QWidget):
             f"""
             QToolButton {{
                 background-color: {btn_bg};
-                color: {accent};
+                color: {tokens['accent_text']};
                 border: 1px solid {border_soft};
-                border-radius: 5px;
+                border-radius: {rad};
                 padding: 3px 2px;
                 font-size: {fpx}px;
                 font-weight: bold;
@@ -249,16 +259,16 @@ class CategorySearchSelector(QWidget):
         self._popup.setStyleSheet(
             f"""
             QListWidget {{
-                background-color: {bg};
+                background-color: {'#FFFFFF' if is_light else bg};
                 color: {text};
                 border: 1.5px solid {accent};
-                border-radius: 6px;
+                border-radius: {'2px' if is_brutal else '6px'};
                 padding: 3px;
                 font-size: {fpx}px;
             }}
             QListWidget::item {{
                 padding: 5px 8px;
-                border-radius: 4px;
+                border-radius: {'2px' if is_brutal else '4px'};
             }}
             QListWidget::item:selected, QListWidget::item:hover {{
                 background-color: {sel_bg};
@@ -1195,24 +1205,55 @@ class BuildOptimizerDialog(QDialog):
         footer_outer.addLayout(footer_btns)
         root.addLayout(footer_outer)
 
+    def _theme_tokens(self) -> Dict[str, Any]:
+        return resolve_safe_theme_tokens_from_colors(
+            self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        )
+
     def _apply_stylesheet(self) -> None:
         colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
-        bg = colors.get("bg", "#120C20")
-        border = colors.get("border", "#A876FF")
-        accent = colors.get("accent", "#FFD166")
-        text = colors.get("text", "#EFE4FF")
+        tokens = self._theme_tokens()
+        bg = str(tokens["bg_canvas"])
+        border = str(tokens["border"])
+        accent = str(tokens["accent"])
+        accent_text = str(tokens["accent_text"])
+        accent_fg = str(tokens["accent_fg"])
+        text = str(tokens["text"])
+        muted = str(tokens["text_muted"])
+        is_light = bool(tokens["is_light"])
+        is_brutal = bool(tokens["is_paper_brutal"])
+        warn_fg = str(tokens["warning_text"])
+        ok_fg = str(tokens["success_text"])
 
-        surface = _blend_hex(bg, "#FFFFFF", 0.06)
-        surface_hdr = _blend_hex(bg, border, 0.14)
-        input_bg = _blend_hex(bg, "#000000", 0.28)
-        border_soft = _blend_hex(bg, border, 0.50)
-        muted = _blend_hex(text, border, 0.35)
-        btn_bg = _blend_hex(bg, border, 0.68)
-        btn_hover = _blend_hex(bg, border, 0.85)
-        btn_fg = _contrast_text_hex(btn_bg)
-        sec_bg = _blend_hex(bg, border, 0.18)
-        sec_hover = _blend_hex(bg, border, 0.30)
-        pill_fg = _contrast_text_hex(accent)
+        surface = str(tokens["bg_card"])
+        surface_hdr = (
+            "#FBF8F3"
+            if is_brutal
+            else (str(tokens["bg_card"]) if is_light else _blend_hex(bg, border, 0.14))
+        )
+        input_bg = "#FFFFFF" if is_light else _blend_hex(bg, "#000000", 0.28)
+        border_soft = (
+            "#181818"
+            if is_brutal
+            else (str(tokens["border_card"]) if is_light else _blend_hex(bg, border, 0.50))
+        )
+        btn_bg = accent if is_brutal else _blend_hex(bg, border, 0.68)
+        btn_hover = _blend_hex(btn_bg, "#000000" if is_light else "#FFFFFF", 0.12) if is_brutal else _blend_hex(bg, border, 0.85)
+        btn_fg = accent_fg if is_brutal else _contrast_text_hex(btn_bg)
+        sec_bg = "#FFFFFF" if is_brutal else (str(tokens["bg_elevated"]) if is_light else _blend_hex(bg, border, 0.18))
+        sec_hover = "#F2ECE1" if is_brutal else (_blend_hex(bg, "#000000", 0.08) if is_light else _blend_hex(bg, border, 0.30))
+        disabled_bg = "#EAE4D8" if is_brutal else _blend_hex(bg, "#000000" if is_light else "#FFFFFF", 0.08 if is_light else 0.10)
+        disabled_fg = _blend_hex(bg, text, 0.45)
+        rad_card = "2px" if is_brutal else "10px"
+        rad_box = "2px" if is_brutal else "8px"
+        rad_btn = "2px" if is_brutal else "6px"
+        rad_pill = "2px" if is_brutal else "13px"
+        bd_card = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; border-bottom: 4px solid #181818;"
+            if is_brutal
+            else f"border: 1px solid {border_soft};"
+        )
+        bd_btn = "border: 2px solid #181818;" if is_brutal else f"border: 1px solid {border};"
 
         fpx = self._font_px
         small_px = max(9, fpx - 1)
@@ -1256,8 +1297,8 @@ class BuildOptimizerDialog(QDialog):
             QPushButton {{
                 background-color: {btn_bg};
                 color: {btn_fg};
-                border: 1px solid {border};
-                border-radius: 6px;
+                {bd_btn}
+                border-radius: {rad_btn};
                 padding: 6px 13px;
                 font-size: {fpx}px;
                 font-weight: bold;
@@ -1266,40 +1307,40 @@ class BuildOptimizerDialog(QDialog):
                 background-color: {btn_hover};
             }}
             QPushButton:disabled {{
-                background-color: {_blend_hex(bg, "#FFFFFF", 0.10)};
-                color: {_blend_hex(bg, text, 0.45)};
+                background-color: {disabled_bg};
+                color: {disabled_fg};
                 border-color: {_blend_hex(bg, border, 0.28)};
             }}
             QPushButton#SecondaryBtn {{
                 background-color: {sec_bg};
                 color: {text};
-                border: 1px solid {border_soft};
+                border: {'2px solid #181818' if is_brutal else f'1px solid {border_soft}'};
             }}
             QPushButton#SecondaryBtn:hover {{
                 background-color: {sec_hover};
             }}
             QPushButton#ReoptLockedBtn {{
-                background-color: {_blend_hex(bg, accent, 0.22)};
-                color: {accent};
+                background-color: {_blend_hex('#FFFFFF' if is_light else bg, accent, 0.12 if is_light else 0.22)};
+                color: {accent_text};
                 border: 1.5px solid {accent};
-                border-radius: 6px;
+                border-radius: {rad_btn};
                 padding: 5px 12px;
                 font-size: {fpx}px;
                 font-weight: 700;
             }}
             QPushButton#ReoptLockedBtn:hover {{
-                background-color: {_blend_hex(bg, accent, 0.34)};
+                background-color: {_blend_hex('#FFFFFF' if is_light else bg, accent, 0.20 if is_light else 0.34)};
             }}
             QPushButton#ReoptLockedBtn:disabled {{
-                background-color: {_blend_hex(bg, "#FFFFFF", 0.06)};
-                color: {_blend_hex(bg, text, 0.40)};
+                background-color: {disabled_bg};
+                color: {disabled_fg};
                 border: 1px solid {_blend_hex(bg, border, 0.25)};
             }}
             QPushButton#ScenarioPillBtn {{
                 background-color: {sec_bg};
                 color: {text};
-                border: 1px solid {border_soft};
-                border-radius: 13px;
+                border: {'1.5px solid #181818' if is_brutal else f'1px solid {border_soft}'};
+                border-radius: {rad_pill};
                 padding: 5px 12px;
                 font-size: {fpx}px;
                 font-weight: 600;
@@ -1308,86 +1349,84 @@ class BuildOptimizerDialog(QDialog):
                 background-color: {sec_hover};
             }}
             QPushButton#ScenarioPillBtn:checked {{
-                background-color: {_blend_hex(bg, accent, 0.20)};
-                color: {accent};
-                border: 1.5px solid {accent};
+                background-color: {accent if is_brutal else _blend_hex(bg, accent, 0.20)};
+                color: {accent_fg if is_brutal else accent_text};
+                border: 1.5px solid {'#181818' if is_brutal else accent};
                 font-weight: 700;
             }}
             QPushButton#ScenarioPillBtn:checked:hover {{
-                background-color: {_blend_hex(bg, accent, 0.28)};
-                color: {accent};
-                border: 1.5px solid {accent};
+                background-color: {_blend_hex(accent, '#000000', 0.10) if is_brutal else _blend_hex(bg, accent, 0.28)};
+                color: {accent_fg if is_brutal else accent_text};
+                border: 1.5px solid {'#181818' if is_brutal else accent};
             }}
             QCheckBox {{
                 spacing: 7px;
                 color: {text};
                 font-size: {fpx}px;
                 font-weight: 600;
+                background: transparent;
             }}
             QCheckBox::indicator {{
                 width: 16px;
                 height: 16px;
-                border-radius: 4px;
-                border: 2px solid #94A3B8;
-                background-color: {_blend_hex(bg, "#000000", 0.35)};
+                border-radius: {'2px' if is_brutal else '4px'};
+                border: 2px solid {'#181818' if is_brutal else border_soft};
+                background-color: {input_bg};
             }}
             QCheckBox::indicator:hover {{
                 border-color: {accent};
             }}
             QCheckBox::indicator:checked {{
                 background-color: {accent};
-                border: 2px solid #FFFFFF;
+                border: 2px solid {'#181818' if is_brutal else '#FFFFFF'};
             }}
             """
         )
         self._hdr_frame.setStyleSheet(
-            f"QFrame#HdrFrame {{ background-color: {surface_hdr}; border: 1px solid {border}; border-radius: 10px; }}"
+            f"QFrame#HdrFrame {{ background-color: {surface_hdr}; {bd_card} border-radius: {rad_card}; }}"
         )
         self._grid_container.setStyleSheet(
-            f"QFrame#GridContainer {{ background-color: {surface}; border: 1px solid {border_soft}; border-radius: 10px; }}"
+            f"QFrame#GridContainer {{ background-color: {surface}; {bd_card} border-radius: {rad_card}; }}"
         )
         self._summary_frame.setStyleSheet(
-            f"QFrame#SummaryFrame {{ background-color: {surface_hdr}; border: 1px solid {border_soft}; border-radius: 8px; }}"
+            f"QFrame#SummaryFrame {{ background-color: {surface_hdr}; border: {'2px solid #181818' if is_brutal else f'1px solid {border_soft}'}; border-radius: {rad_box}; }}"
         )
         self._rationale_frame.setStyleSheet(
-            f"QFrame#RationaleFrame {{ background-color: {surface}; border: 1px solid {border_soft}; border-radius: 8px; }}"
+            f"QFrame#RationaleFrame {{ background-color: {surface}; border: {'2px solid #181818' if is_brutal else f'1px solid {border_soft}'}; border-radius: {rad_box}; }}"
         )
-        self._lbl_title.setStyleSheet(f"color: {accent}; font-size: {title_px}px; font-weight: bold; background: transparent; border: none;")
+        self._lbl_title.setStyleSheet(f"color: {accent_text}; font-size: {title_px}px; font-weight: bold; background: transparent; border: none;")
         self._lbl_weapon_meta.setStyleSheet(f"color: {muted}; font-size: {fpx}px; background: transparent; border: none;")
         combo_css = (
-            f"QComboBox {{ background-color: {input_bg}; color: {text}; border: 1px solid {border_soft}; border-radius: 5px; padding: 3px 8px; font-size: {fpx}px; font-weight: 600; }}"
+            f"QComboBox {{ background-color: {input_bg}; color: {text}; border: 1px solid {border_soft}; border-radius: {'2px' if is_brutal else '5px'}; padding: 3px 8px; font-size: {fpx}px; font-weight: 600; }}"
             f"QComboBox:hover {{ border-color: {accent}; }}"
-            f"QComboBox QAbstractItemView {{ background-color: {bg}; color: {text}; selection-background-color: {btn_bg}; selection-color: {btn_fg}; border: 1px solid {border}; font-size: {fpx}px; }}"
+            f"QComboBox QAbstractItemView {{ background-color: {'#FFFFFF' if is_light else bg}; color: {text}; selection-background-color: {btn_bg}; selection-color: {btn_fg}; border: 1px solid {border}; font-size: {fpx}px; }}"
         )
         self._lbl_archetype.setStyleSheet(f"color: {muted}; font-size: {fpx}px; background: transparent; border: none;")
         self._cmb_archetype.setStyleSheet(combo_css)
-        self._lbl_variant.setStyleSheet(f"color: {accent}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
+        self._lbl_variant.setStyleSheet(f"color: {accent_text}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
         self._cmb_variant.setStyleSheet(combo_css)
-        self._lbl_valence.setStyleSheet(f"color: {accent}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
+        self._lbl_valence.setStyleSheet(f"color: {accent_text}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
         self._cmb_valence_elem.setStyleSheet(combo_css)
         self._spin_valence_pct.setStyleSheet(
-            f"QSpinBox {{ background-color: {input_bg}; color: {accent}; border: 1px solid {border_soft}; border-radius: 5px; padding: 3px 6px; font-size: {fpx}px; font-weight: bold; }}"
+            f"QSpinBox {{ background-color: {input_bg}; color: {accent_text}; border: 1px solid {border_soft}; border-radius: {'2px' if is_brutal else '5px'}; padding: 3px 6px; font-size: {fpx}px; font-weight: bold; }}"
             f"QSpinBox:hover {{ border-color: {accent}; }}"
         )
         self._spin_valence_pct.setFixedWidth(max(70, int(round(fpx * 5.8))))
-        self._lbl_arcane.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
+        self._lbl_arcane.setStyleSheet(f"color: {accent_text}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
         self._lbl_arcane_none.setStyleSheet(f"color: {muted}; font-size: {fpx}px; background: transparent; border: none;")
         self._lbl_arcane_desc.setStyleSheet(f"color: {muted}; font-size: {small_px}px; background: transparent; border: none;")
-        _c_bg_q = QColor(bg)
-        _is_light_bg = (0.299 * _c_bg_q.red() + 0.587 * _c_bg_q.green() + 0.114 * _c_bg_q.blue()) / 255.0 >= 0.55
-        _amber_fg = "#92400E" if _is_light_bg else "#FDE68A"
         self._lbl_arcane_warn.setStyleSheet(
-            f"QLabel {{ color: {_amber_fg}; background-color: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.55); border-radius: 6px; padding: 4px 8px; font-size: {small_px}px; font-weight: bold; }}"
+            f"QLabel {{ color: {warn_fg}; background-color: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.55); border-radius: {rad_btn}; padding: 4px 8px; font-size: {small_px}px; font-weight: bold; }}"
         )
-        self._lbl_practice_weapon.setStyleSheet(f"color: {accent}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
+        self._lbl_practice_weapon.setStyleSheet(f"color: {accent_text}; font-size: {fpx}px; font-weight: bold; background: transparent; border: none;")
         self._cmb_practice_weapon.set_theme_colors(colors)
         self._cmb_practice_weapon.set_font_px(fpx)
-        self._lbl_practice_hint.setStyleSheet(f"color: #FDE68A; font-size: {small_px}px; background: transparent; border: none;")
-        self._lbl_exilus.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
-        self._lbl_rationale_hdr.setStyleSheet(f"color: {accent}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
+        self._lbl_practice_hint.setStyleSheet(f"color: {warn_fg}; font-size: {small_px}px; background: transparent; border: none;")
+        self._lbl_exilus.setStyleSheet(f"color: {accent_text}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
+        self._lbl_rationale_hdr.setStyleSheet(f"color: {accent_text}; font-size: {hdr_px}px; font-weight: bold; background: transparent; border: none;")
         self._lbl_rationale_body.setStyleSheet(f"color: {text}; font-size: {fpx}px; background: transparent; border: none;")
-        self._lbl_disclaimer.setStyleSheet(f"color: {muted}; font-size: {tiny_px}px; border: none;")
-        self._lbl_wfsim_feedback.setStyleSheet(f"color: #6EE7B7; font-size: {small_px}px; background: transparent; border: none;")
+        self._lbl_disclaimer.setStyleSheet(f"color: {muted}; font-size: {tiny_px}px; background: transparent; border: none;")
+        self._lbl_wfsim_feedback.setStyleSheet(f"color: {ok_fg}; font-size: {small_px}px; background: transparent; border: none;")
         self._cmb_arcane.set_theme_colors(colors)
         self._cmb_arcane.set_font_px(fpx)
         self._cmb_exilus.set_theme_colors(colors)
@@ -1416,7 +1455,8 @@ class BuildOptimizerDialog(QDialog):
         if not txt:
             self._lbl_wfsim_feedback.hide()
             return
-        col = "#FCD34D" if is_error else "#6EE7B7"
+        tokens = self._theme_tokens()
+        col = str(tokens["warning_text"] if is_error else tokens["success_text"])
         small_px = max(9, self._font_px - 1)
         self._lbl_wfsim_feedback.setStyleSheet(f"color: {col}; font-size: {small_px}px; background: transparent; border: none;")
         self._lbl_wfsim_feedback.setText(txt)
@@ -2362,12 +2402,20 @@ class BuildOptimizerDialog(QDialog):
 
     def _on_update_builds_clicked(self) -> None:
         is_zh = self._lang in ("zh_CN", "zh_TW")
+        tokens = self._theme_tokens()
+        _warn_fg = str(tokens["warning_text"])
+        _ok_fg = str(tokens["success_text"])
+        _err_fg = str(tokens["danger_text"])
+        _is_light = bool(tokens["is_light"])
+        _warn_bg = "#FEF3C7" if _is_light else "#1E293B"
+        _ok_bg = "#DCFCE7" if _is_light else "#112A1D"
+        _err_bg = "#FEE2E2" if _is_light else "#2E1316"
         if self._hot_mgr.is_updating():
             self._builds_update_reset_timer.stop()
             self._btn_update_builds.setEnabled(False)
             self._btn_update_builds.setText("⏳ 更新中..." if is_zh else "⏳ Updating...")
             self._btn_update_builds.setStyleSheet(
-                f"QPushButton {{ background-color: #1E293B; color: #FCD34D; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+                f"QPushButton {{ background-color: {_warn_bg}; color: {_warn_fg}; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
             )
             self._builds_update_reset_timer.start(2200)
             return
@@ -2375,7 +2423,7 @@ class BuildOptimizerDialog(QDialog):
         self._btn_update_builds.setEnabled(False)
         self._btn_update_builds.setText("⏳ 更新中..." if is_zh else "⏳ Updating...")
         self._btn_update_builds.setStyleSheet(
-            f"QPushButton {{ background-color: #1E293B; color: #FCD34D; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+            f"QPushButton {{ background-color: {_warn_bg}; color: {_warn_fg}; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
         )
         started = self._hot_mgr.start_hot_update(["builds"])
         if not started:
@@ -2385,12 +2433,15 @@ class BuildOptimizerDialog(QDialog):
         if not hasattr(self, "_btn_update_builds"):
             return
         is_zh = self._lang in ("zh_CN", "zh_TW")
+        tokens = self._theme_tokens()
+        _warn_bg = "#FEF3C7" if bool(tokens["is_light"]) else "#1E293B"
+        _warn_fg = str(tokens["warning_text"])
         if running and ("builds" in modules or not modules):
             self._builds_update_reset_timer.stop()
             self._btn_update_builds.setEnabled(False)
             self._btn_update_builds.setText("⏳ 更新中..." if is_zh else "⏳ Updating...")
             self._btn_update_builds.setStyleSheet(
-                f"QPushButton {{ background-color: #1E293B; color: #FCD34D; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+                f"QPushButton {{ background-color: {_warn_bg}; color: {_warn_fg}; border: 1px solid #F59E0B; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
             )
         else:
             self._btn_update_builds.setEnabled(True)
@@ -2405,17 +2456,19 @@ class BuildOptimizerDialog(QDialog):
             return
         is_zh = self._lang in ("zh_CN", "zh_TW")
         status = str(res.get("status") or "").lower()
+        tokens = self._theme_tokens()
+        _is_light = bool(tokens["is_light"])
         self._btn_update_builds.setEnabled(True)
         if status in ("ok", "partial"):
             self._btn_update_builds.setText("✓ 配装库已更新" if is_zh else "✓ Builds Updated")
             self._btn_update_builds.setStyleSheet(
-                f"QPushButton {{ background-color: #112A1D; color: #4ADE80; border: 1px solid #22C55E; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+                f"QPushButton {{ background-color: {'#DCFCE7' if _is_light else '#112A1D'}; color: {tokens['success_text']}; border: 1px solid {'#16A34A' if _is_light else '#22C55E'}; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
             )
             self._builds_update_reset_timer.start(2600)
         elif status == "failed":
             self._btn_update_builds.setText("⚠ 更新失败" if is_zh else "⚠ Update Failed")
             self._btn_update_builds.setStyleSheet(
-                f"QPushButton {{ background-color: #2E1316; color: #F87171; border: 1px solid #EF4444; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
+                f"QPushButton {{ background-color: {'#FEE2E2' if _is_light else '#2E1316'}; color: {tokens['danger_text']}; border: 1px solid {'#DC2626' if _is_light else '#EF4444'}; border-radius: 6px; padding: 5px 10px; font-size: {self._font_px}px; font-weight: bold; }}"
             )
             self._builds_update_reset_timer.start(3000)
         else:
@@ -2666,12 +2719,29 @@ class BuildOptimizerDialog(QDialog):
 
         is_zh = lang in ("zh_CN", "zh_TW")
         is_melee = summary.weapon_class == "melee"
-        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
-        bg = colors.get("bg", "#120C20")
-        border = colors.get("border", "#A876FF")
-        text = colors.get("text", "#EFE4FF")
-        pill_bg = _blend_hex(bg, border, 0.16)
-        pill_bd = _blend_hex(bg, border, 0.45)
+        tokens = self._theme_tokens()
+        bg = str(tokens["bg_canvas"])
+        border = str(tokens["border"])
+        text = str(tokens["text"])
+        is_light = bool(tokens["is_light"])
+        is_brutal = bool(tokens["is_paper_brutal"])
+        pill_bg = "#FFFFFF" if is_brutal else (_blend_hex(bg, "#FFFFFF", 0.55) if is_light else _blend_hex(bg, border, 0.16))
+        pill_bd = "#181818" if is_brutal else (str(tokens["border_card"]) if is_light else _blend_hex(bg, border, 0.45))
+        pill_rad = "2px" if is_brutal else "6px"
+
+        c_dmg = "#92400E" if is_light else "#FDE68A"
+        c_ms = str(tokens["info_text"]) if is_light else "#93C5FD"
+        c_fr = str(tokens["success_text"]) if is_light else "#A7F3D0"
+        c_range = "#6D28D9" if is_light else "#C4B5FD"
+        c_crit = "#B45309" if is_light else "#FCD34D"
+        c_cd = "#C2410C" if is_light else "#FDBA74"
+        c_status = "#0E7490" if is_light else "#67E8F9"
+        c_elem = "#15803D" if is_light else "#86EFAC"
+        c_tau = "#7E22CE" if is_light else "#C084FC"
+        c_sdmg = "#BE185D" if is_light else "#F9A8D4"
+        c_fac = str(tokens["danger_text"]) if is_light else "#FCA5A5"
+        c_punch = "#5B21B6" if is_light else "#DDD6FE"
+        c_reload = "#334155" if is_light else "#CBD5E1"
 
         def _fmt_pct(v: float) -> str:
             return f"{v:+,.0f}%" if abs(v - round(v)) < 0.05 else f"{v:+,.1f}%"
@@ -2684,7 +2754,7 @@ class BuildOptimizerDialog(QDialog):
             (
                 "伤害" if is_zh else "Damage",
                 f"{_fmt_num(summary.eff_damage)} ({_fmt_pct(summary.damage_bonus_pct)})",
-                "#FDE68A",
+                c_dmg,
             )
         )
         if not is_melee:
@@ -2692,14 +2762,14 @@ class BuildOptimizerDialog(QDialog):
                 (
                     "多重" if is_zh else "Multishot",
                     f"{summary.eff_multishot:.2f} ({_fmt_pct(summary.multishot_pct)})",
-                    "#93C5FD",
+                    c_ms,
                 )
             )
             pills_data.append(
                 (
                     "射速" if is_zh else "Fire Rate",
                     f"{summary.eff_fire_rate:.2f}/s ({_fmt_pct(summary.fire_rate_pct)})",
-                    "#A7F3D0",
+                    c_fr,
                 )
             )
         else:
@@ -2707,14 +2777,14 @@ class BuildOptimizerDialog(QDialog):
                 (
                     "攻速" if is_zh else "Attack Speed",
                     f"{summary.eff_fire_rate:.2f} ({_fmt_pct(summary.fire_rate_pct)})",
-                    "#A7F3D0",
+                    c_fr,
                 )
             )
             pills_data.append(
                 (
                     "范围" if is_zh else "Range",
                     f"{summary.eff_range_m:.2f}m ({summary.range_m:+.1f}m)",
-                    "#C4B5FD",
+                    c_range,
                 )
             )
 
@@ -2722,21 +2792,21 @@ class BuildOptimizerDialog(QDialog):
             (
                 "暴击" if is_zh else "Crit",
                 f"{summary.eff_crit_chance_pct:.1f}% ({_fmt_pct(summary.crit_chance_bonus_pct)})",
-                "#FCD34D",
+                c_crit,
             )
         )
         pills_data.append(
             (
                 "爆伤" if is_zh else "Crit DMG",
                 f"{summary.eff_crit_mult:.2f}x ({_fmt_pct(summary.crit_damage_bonus_pct)})",
-                "#FDBA74",
+                c_cd,
             )
         )
         pills_data.append(
             (
                 "触发" if is_zh else "Status",
                 f"{summary.eff_status_chance_pct:.1f}% ({_fmt_pct(summary.status_chance_bonus_pct)})",
-                "#67E8F9",
+                c_status,
             )
         )
         # Per-element concrete value + percentage pills (e.g. "腐蚀: 198 (+180%)" or "束缚: 1,234 (+120%)")
@@ -2744,19 +2814,19 @@ class BuildOptimizerDialog(QDialog):
             _tau_func_names = {"束缚", "穿骨", "撕裂", "Bind", "Marrow", "Rend"}
             for e_zh, e_en, e_dmg, e_pct in summary.element_breakdown:
                 e_lbl = e_zh if is_zh else e_en
-                e_col = "#C084FC" if (e_zh in _tau_func_names or e_en in _tau_func_names) else "#86EFAC"
+                e_col = c_tau if (e_zh in _tau_func_names or e_en in _tau_func_names) else c_elem
                 pills_data.append((e_lbl, f"{_fmt_num(e_dmg)} ({_fmt_pct(e_pct)})", e_col))
         else:
-            pills_data.append(("元素" if is_zh else "Elemental", _fmt_pct(summary.elemental_pct), "#86EFAC"))
+            pills_data.append(("元素" if is_zh else "Elemental", _fmt_pct(summary.elemental_pct), c_elem))
 
         if abs(summary.status_damage_pct) >= 0.5:
-            pills_data.append(("异伤" if is_zh else "Status DMG", _fmt_pct(summary.status_damage_pct), "#F9A8D4"))
+            pills_data.append(("异伤" if is_zh else "Status DMG", _fmt_pct(summary.status_damage_pct), c_sdmg))
         if abs(summary.faction_pct) >= 0.5:
-            pills_data.append(("派系" if is_zh else "Faction", f"x{1.0 + summary.faction_pct / 100.0:.2f}", "#FCA5A5"))
+            pills_data.append(("派系" if is_zh else "Faction", f"x{1.0 + summary.faction_pct / 100.0:.2f}", c_fac))
         if not is_melee and abs(summary.punch_through_m) >= 0.05:
-            pills_data.append(("穿透" if is_zh else "Punch", f"{summary.punch_through_m:+.1f}m", "#DDD6FE"))
+            pills_data.append(("穿透" if is_zh else "Punch", f"{summary.punch_through_m:+.1f}m", c_punch))
         if not is_melee and abs(summary.reload_pct) >= 0.5:
-            pills_data.append(("装填" if is_zh else "Reload", _fmt_pct(summary.reload_pct), "#CBD5E1"))
+            pills_data.append(("装填" if is_zh else "Reload", _fmt_pct(summary.reload_pct), c_reload))
 
         pill_px = max(10, self._font_px - 1)
         cols = 2 if self._font_px >= 17 else (3 if self._font_px >= 14 else 4)
@@ -2765,7 +2835,7 @@ class BuildOptimizerDialog(QDialog):
             pill.setTextFormat(Qt.TextFormat.RichText)
             pill.setWordWrap(True)
             pill.setStyleSheet(
-                f"QLabel {{ background-color: {pill_bg}; border: 1px solid {pill_bd}; border-radius: 6px; padding: 4px 8px; font-size: {pill_px}px; }}"
+                f"QLabel {{ background-color: {pill_bg}; border: 1px solid {pill_bd}; border-radius: {pill_rad}; padding: 4px 8px; font-size: {pill_px}px; }}"
             )
             self._stat_pills.append(pill)
             self._stats_grid.addWidget(pill, idx // cols, idx % cols)
@@ -2865,13 +2935,34 @@ class BuildOptimizerDialog(QDialog):
                     self._spin_valence_pct.hide()
 
             colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
-            bg = colors.get("bg", "#120C20")
-            border = colors.get("border", "#A876FF")
-            accent = colors.get("accent", "#FFD166")
-            text = colors.get("text", "#EFE4FF")
-            card_bg = _blend_hex(bg, "#000000", 0.20)
-            edited_bg = _blend_hex(bg, accent, 0.15)
-            muted = _blend_hex(text, border, 0.35)
+            tokens = self._theme_tokens()
+            bg = str(tokens["bg_canvas"])
+            border = str(tokens["border"])
+            accent = str(tokens["accent"])
+            accent_text = str(tokens["accent_text"])
+            text = str(tokens["text"])
+            muted = str(tokens["text_muted"])
+            is_light = bool(tokens["is_light"])
+            is_brutal = bool(tokens["is_paper_brutal"])
+            card_bg = "#FFFFFF" if is_brutal else (str(tokens["bg_card"]) if is_light else _blend_hex(bg, "#000000", 0.20))
+            edited_bg = _blend_hex("#FFFFFF" if is_light else bg, accent, 0.08 if is_light else 0.15)
+            card_rad = "2px" if is_brutal else "8px"
+            card_bd_w = "2px" if is_brutal else "1px"
+            stat_fg = str(tokens["info_text"]) if is_light else "#BAE6FD"
+            gain_pos_fg = str(tokens["success_text"]) if is_light else "#6EE7B7"
+            gain_neg_fg = str(tokens["danger_text"]) if is_light else "#FCA5A5"
+            excl_fg = "#7E22CE" if is_light else "#C084FC"
+            pol_on_fg = str(tokens["success_text"]) if is_light else "#4ADE80"
+            pol_on_bg = "#DCFCE7" if is_light else "rgba(34, 197, 94, 34)"
+            pol_on_bd = "#16A34A" if is_light else "rgba(74, 222, 128, 130)"
+            pol_off_bg = "#F1F5F9" if is_light else "rgba(148, 163, 184, 22)"
+            pol_off_bd = "#94A3B8" if is_light else "rgba(148, 163, 184, 70)"
+            pol_off_fg_default = "#334155" if is_light else ""
+            rep_badge_css = (
+                f"color: #6B21A8; background-color: #F3E8FF; border: 1px solid #A855F7; border-radius: {'2px' if is_brutal else '4px'}; padding: 1px 5px;"
+                if is_light
+                else "color: #D8B4FE; background: transparent; border: none;"
+            )
 
             pool = get_mod_pool(
                 res.weapon_class,
@@ -2918,9 +3009,9 @@ class BuildOptimizerDialog(QDialog):
                 slot_edited = slot_locked or (self._is_customized and (cur_mid != rec_ids[idx]))
                 is_pol = bool(self._slot_polarized[idx])
 
-                c_border = accent if slot_edited else _blend_hex(bg, border, 0.55)
+                c_border = accent if slot_edited else ("#181818" if is_brutal else (str(tokens["border_card"]) if is_light else _blend_hex(bg, border, 0.55)))
                 c_bg = edited_bg if slot_edited else card_bg
-                card_qss = f"QFrame#ModCard_{idx} {{ background-color: {c_bg}; border: 1px solid {c_border}; border-radius: 8px; }}"
+                card_qss = f"QFrame#ModCard_{idx} {{ background-color: {c_bg}; border: {card_bd_w} solid {c_border}; border-radius: {card_rad}; }}"
                 card = _DraggableModSlotCard(
                     idx,
                     accent_hex=accent,
@@ -2946,11 +3037,11 @@ class BuildOptimizerDialog(QDialog):
                 top_row.addWidget(idx_lbl)
                 if cur_mod is not None and cur_mod.compat_weapon:
                     ex_lbl = QLabel("★专属" if is_zh else "★Excl")
-                    ex_lbl.setStyleSheet(f"color: #C084FC; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
+                    ex_lbl.setStyleSheet(f"color: {excl_fg}; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
                     top_row.addWidget(ex_lbl)
                 if (not res.use_riven) and res.riven_replace_mod_id and cur_mid == res.riven_replace_mod_id:
                     rep_lbl = QLabel("可换紫卡" if is_zh else "Riven Slot")
-                    rep_lbl.setStyleSheet(f"color: #D8B4FE; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
+                    rep_lbl.setStyleSheet(f"QLabel {{ {rep_badge_css} font-size: {sub_px}px; font-weight: bold; }}")
                     top_row.addWidget(rep_lbl)
                 if slot_edited:
                     ed_lbl = QLabel(
@@ -2958,7 +3049,7 @@ class BuildOptimizerDialog(QDialog):
                         if slot_locked
                         else I18N.t("panel.opt_slot_modified_tag", lang)
                     )
-                    ed_lbl.setStyleSheet(f"color: {accent}; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
+                    ed_lbl.setStyleSheet(f"color: {accent_text}; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
                     top_row.addWidget(ed_lbl)
                 top_row.addStretch(1)
 
@@ -2973,7 +3064,7 @@ class BuildOptimizerDialog(QDialog):
                         else ("Pol" if is_pol else "Unpol")
                     )
                     canon_pol = normalize_polarity_key(pol_key)
-                    icon_tint = "#4ADE80" if is_pol else ("#F0D58C" if canon_pol == "umbra" else pol_hex)
+                    icon_tint = pol_on_fg if is_pol else (("#334155" if is_light else "#F0D58C") if canon_pol == "umbra" else (pol_off_fg_default or pol_hex))
                     pol_qicon = (
                         IconManager.instance().get_polarity_qicon(canon_pol, size=14, color_hex=icon_tint)
                         if canon_pol
@@ -2995,14 +3086,14 @@ class BuildOptimizerDialog(QDialog):
                     )
                     if is_pol:
                         pol_btn.setStyleSheet(
-                            f"QPushButton {{ color: #4ADE80; background-color: rgba(34, 197, 94, 34); "
-                            f"border: 1px solid rgba(74, 222, 128, 130); border-radius: 4px; "
+                            f"QPushButton {{ color: {pol_on_fg}; background-color: {pol_on_bg}; "
+                            f"border: 1px solid {pol_on_bd}; border-radius: {'2px' if is_brutal else '4px'}; "
                             f"padding: 1px 6px; font-size: {sub_px}px; font-weight: 700; }}"
                         )
                     else:
                         pol_btn.setStyleSheet(
-                            f"QPushButton {{ color: {pol_hex}; background-color: rgba(148, 163, 184, 22); "
-                            f"border: 1px solid rgba(148, 163, 184, 70); border-radius: 4px; "
+                            f"QPushButton {{ color: {pol_off_fg_default or pol_hex}; background-color: {pol_off_bg}; "
+                            f"border: 1px solid {pol_off_bd}; border-radius: {'2px' if is_brutal else '4px'}; "
                             f"padding: 1px 6px; font-size: {sub_px}px; font-weight: 600; }}"
                         )
                     pol_btn.clicked.connect(lambda _c=False, s_i=idx: self._toggle_slot_polarized(s_i))
@@ -3030,7 +3121,7 @@ class BuildOptimizerDialog(QDialog):
                     if cur_mod.id in active_set_members:
                         stat_txt = f"{stat_txt} · {'套装激活' if is_zh else 'Set Active'}" if stat_txt else ("套装激活" if is_zh else "Set Active")
                     gain_val = gain_by_id.get(cur_mod.id, 0.0)
-                    gain_color = "#6EE7B7" if gain_val >= 0 else "#FCA5A5"
+                    gain_color = gain_pos_fg if gain_val >= 0 else gain_neg_fg
                     gain_txt = I18N.t("panel.opt_mod_gain", lang, gain=gain_val)
                 else:
                     secondary = ""
@@ -3039,7 +3130,7 @@ class BuildOptimizerDialog(QDialog):
                     gain_txt = ""
 
                 stat_lbl = QLabel(stat_txt)
-                stat_lbl.setStyleSheet(f"color: #BAE6FD; font-size: {stat_px}px; background: transparent; border: none;")
+                stat_lbl.setStyleSheet(f"color: {stat_fg}; font-size: {stat_px}px; background: transparent; border: none;")
                 stat_lbl.setWordWrap(True)
                 lay.addWidget(stat_lbl)
 
@@ -3058,7 +3149,8 @@ class BuildOptimizerDialog(QDialog):
                 rcard = QFrame()
                 rcard.setObjectName("RivenCard")
                 rcard.setStyleSheet(
-                    "QFrame#RivenCard { background-color: #2A1246; border: 2px solid #C084FC; border-radius: 8px; }"
+                    f"QFrame#RivenCard {{ background-color: {'#FAF5FF' if is_light else '#2A1246'}; "
+                    f"border: 2px solid {'#7E22CE' if is_light else '#C084FC'}; border-radius: {card_rad}; }}"
                 )
                 rlay = QVBoxLayout(rcard)
                 rlay.setContentsMargins(9, 7, 9, 7)
@@ -3067,7 +3159,7 @@ class BuildOptimizerDialog(QDialog):
                 r_top = QHBoxLayout()
                 r_top.setContentsMargins(0, 0, 0, 0)
                 r_tag = QLabel(I18N.t("panel.opt_riven_slot_tag", lang))
-                r_tag.setStyleSheet(f"color: #D8B4FE; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
+                r_tag.setStyleSheet(f"color: {'#6B21A8' if is_light else '#D8B4FE'}; font-size: {sub_px}px; font-weight: bold; background: transparent; border: none;")
                 r_top.addWidget(r_tag)
                 r_top.addStretch(1)
                 r_eff_d = calc_effective_drain(18, self._riven_polarized)
@@ -3080,10 +3172,10 @@ class BuildOptimizerDialog(QDialog):
                 r_pol_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 r_pol_btn.setCursor(Qt.CursorShape.PointingHandCursor)
                 r_pol_btn.setStyleSheet(
-                    f"QPushButton {{ color: {'#4ADE80' if self._riven_polarized else '#E9D5FF'}; "
-                    f"background-color: {'rgba(34, 197, 94, 34)' if self._riven_polarized else 'rgba(192, 132, 252, 34)'}; "
-                    f"border: 1px solid {'rgba(74, 222, 128, 130)' if self._riven_polarized else 'rgba(192, 132, 252, 120)'}; "
-                    f"border-radius: 4px; padding: 1px 5px; font-size: {sub_px}px; font-weight: 700; }}"
+                    f"QPushButton {{ color: {pol_on_fg if self._riven_polarized else ('#6B21A8' if is_light else '#E9D5FF')}; "
+                    f"background-color: {pol_on_bg if self._riven_polarized else ('#F3E8FF' if is_light else 'rgba(192, 132, 252, 34)')}; "
+                    f"border: 1px solid {pol_on_bd if self._riven_polarized else ('#A855F7' if is_light else 'rgba(192, 132, 252, 120)')}; "
+                    f"border-radius: {'2px' if is_brutal else '4px'}; padding: 1px 5px; font-size: {sub_px}px; font-weight: 700; }}"
                 )
                 r_pol_btn.clicked.connect(self._toggle_riven_polarized)
                 r_top.addWidget(r_pol_btn)
@@ -3095,14 +3187,14 @@ class BuildOptimizerDialog(QDialog):
                     else res.weapon_name
                 )
                 r_title = QLabel(r_title_txt)
-                r_title.setStyleSheet(f"color: #F5D0FE; font-size: {fpx + 1}px; font-weight: bold; background: transparent; border: none;")
+                r_title.setStyleSheet(f"color: {'#581C87' if is_light else '#F5D0FE'}; font-size: {fpx + 1}px; font-weight: bold; background: transparent; border: none;")
                 r_title.setWordWrap(True)
                 rlay.addWidget(r_title)
 
                 if ev is not None:
                     for se in ev.stat_evaluations[:4]:
                         line_txt = _format_riven_stat_line(se, lang)
-                        s_col = "#FCA5A5" if se.is_negative else "#E9D5FF"
+                        s_col = gain_neg_fg if se.is_negative else ("#6B21A8" if is_light else "#E9D5FF")
                         sl = QLabel(line_txt)
                         sl.setStyleSheet(f"color: {s_col}; font-size: {stat_px}px; background: transparent; border: none;")
                         sl.setWordWrap(True)
@@ -3110,7 +3202,7 @@ class BuildOptimizerDialog(QDialog):
 
                 rlay.addStretch(1)
                 r_gain = QLabel(I18N.t("panel.opt_mod_gain", lang, gain=res.riven_gain_pct))
-                r_gain.setStyleSheet(f"color: #86EFAC; font-size: {stat_px}px; font-weight: bold; background: transparent; border: none;")
+                r_gain.setStyleSheet(f"color: {gain_pos_fg}; font-size: {stat_px}px; font-weight: bold; background: transparent; border: none;")
                 rlay.addWidget(r_gain)
                 self._slot_frames.append(rcard)
                 self._mod_grid.addWidget(rcard, 1, 3)
@@ -3166,7 +3258,7 @@ class BuildOptimizerDialog(QDialog):
                         if is_zh
                         else ("Pol" if ex_is_pol else "Unpol")
                     )
-                    ex_tint = "#4ADE80" if ex_is_pol else ("#F0D58C" if ex_canon == "umbra" else ex_hex)
+                    ex_tint = pol_on_fg if ex_is_pol else (("#334155" if is_light else "#F0D58C") if ex_canon == "umbra" else (pol_off_fg_default or ex_hex))
                     ex_qicon = (
                         IconManager.instance().get_polarity_qicon(ex_canon, size=14, color_hex=ex_tint)
                         if ex_canon
@@ -3181,14 +3273,14 @@ class BuildOptimizerDialog(QDialog):
                         self._btn_exilus_pol.setText(f"{ex_sym} {ex_eff_drain} · {ex_state_txt}")
                     if ex_is_pol:
                         self._btn_exilus_pol.setStyleSheet(
-                            f"QPushButton {{ color: #4ADE80; background-color: rgba(34, 197, 94, 34); "
-                            f"border: 1px solid rgba(74, 222, 128, 130); border-radius: 4px; "
+                            f"QPushButton {{ color: {pol_on_fg}; background-color: {pol_on_bg}; "
+                            f"border: 1px solid {pol_on_bd}; border-radius: {'2px' if is_brutal else '4px'}; "
                             f"padding: 2px 7px; font-size: {sub_px}px; font-weight: 700; }}"
                         )
                     else:
                         self._btn_exilus_pol.setStyleSheet(
-                            f"QPushButton {{ color: {ex_hex}; background-color: rgba(148, 163, 184, 22); "
-                            f"border: 1px solid rgba(148, 163, 184, 70); border-radius: 4px; "
+                            f"QPushButton {{ color: {pol_off_fg_default or ex_hex}; background-color: {pol_off_bg}; "
+                            f"border: 1px solid {pol_off_bd}; border-radius: {'2px' if is_brutal else '4px'}; "
                             f"padding: 2px 7px; font-size: {sub_px}px; font-weight: 600; }}"
                         )
                     pol_disp = ex_canon.capitalize() if ex_canon else ex_sym

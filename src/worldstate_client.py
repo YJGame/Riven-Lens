@@ -14,9 +14,11 @@ Design principles:
 
 from __future__ import annotations
 
+import concurrent.futures
 import email.utils
 import gzip
 import json
+import logging
 import re
 import sys
 import threading
@@ -56,8 +58,9 @@ OFFICIAL_WORLDSTATE_SOURCES: Tuple[Tuple[str, str, str], ...] = (
     # (label_zh, label_en, url)
     ("DE 官方直连", "DE Official CDN", "https://api.warframe.com/cdn/worldState.php"),
     ("DE 官方动态源", "DE Dynamic", "https://content.warframe.com/dynamic/worldState.php"),
-    ("browse.wf 镜像", "browse.wf", "https://oracle.browse.wf/worldState.php"),
+    ("browse.wf 镜像", "browse.wf", "https://oracle.browse.wf/worldState.min.json"),
 )
+_logger = logging.getLogger(__name__)
 DEFAULT_WORLDSTATE_CACHE_PATH = get_data_dir() / "worldstate_cache.json"
 WORLDSTATE_TIMEOUT_SEC = 7
 ORACLE_BOUNTY_TIMEOUT_SEC = 6
@@ -1184,12 +1187,11 @@ _BARO_WEAPON_TOKENS = ("prisma ", " vandal", " wraith", "mara ", " prime")
 
 
 def _resolve_static_data_file(filename: str) -> Optional[Path]:
-    candidates: List[Path] = []
+    candidates: List[Path] = [get_data_dir() / filename]
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         candidates.append(Path(meipass) / "data" / filename)
     candidates.append(Path(__file__).resolve().parent.parent / "data" / filename)
-    candidates.append(get_data_dir() / filename)
     for p in candidates:
         if p.is_file():
             return p
@@ -1218,6 +1220,12 @@ def _get_wm_item_en_to_zh() -> Dict[str, str]:
         pass
     _WM_ITEM_EN_TO_ZH_CACHE = mapping
     return mapping
+
+
+def reload_baro_catalog() -> None:
+    """Clear in-memory Baro catalog cache so hot-updated `data/baro_catalog.json` takes effect immediately."""
+    global _BARO_CATALOG_CACHE
+    _BARO_CATALOG_CACHE = None
 
 
 def _get_baro_catalog() -> Dict[str, Any]:
@@ -2859,6 +2867,8 @@ class WorldstateSnapshot:
     used_fallback_source: bool = False
     source_display_zh: str = ""
     source_display_en: str = ""
+    arbitration: Optional[Dict[str, Any]] = None
+    sources_meta: Dict[str, str] = field(default_factory=dict)
     raw_payload: Optional[Dict[str, Any]] = field(default=None, repr=False)
 
     def aligned_now_utc(self, now: Optional[datetime] = None) -> datetime:
@@ -4288,6 +4298,81 @@ def synthesize_warframestat_payload_from_official(
             "missions": missions,
         }
 
+    # 4b. Weekly Archimedea (Conquests -> CT_LAB Deep Archimedea + CT_HEX Temporal Archimedea)
+    conquests = official_data.get("Conquests") or []
+    if isinstance(conquests, list) and conquests:
+        arch_out: List[Dict[str, Any]] = []
+        for cq in conquests:
+            if not isinstance(cq, dict):
+                continue
+            ctype = str(cq.get("Type") or "").strip()
+            if not ctype:
+                continue
+            act_iso = _ms_to_iso_utc(_extract_oid_date_ms(cq.get("Activation")))
+            exp_iso = _ms_to_iso_utc(_extract_oid_date_ms(cq.get("Expiry")))
+            cq_missions: List[Dict[str, Any]] = []
+            for ms in cq.get("Missions") or []:
+                if not isinstance(ms, dict):
+                    continue
+                raw_mt = str(ms.get("missionType") or "").strip()
+                mt = _OFFICIAL_MISSION_TYPE_MAP.get(raw_mt.upper(), _OFFICIAL_MISSION_TYPE_MAP.get(raw_mt, raw_mt))
+                diffs = ms.get("difficulties") or []
+                norm_diff: Optional[Dict[str, Any]] = None
+                hard_diff: Optional[Dict[str, Any]] = None
+                for d in diffs:
+                    if not isinstance(d, dict):
+                        continue
+                    dt = str(d.get("type") or "").strip().upper()
+                    if dt == "CD_NORMAL":
+                        norm_diff = d
+                    elif dt == "CD_HARD":
+                        hard_diff = d
+                dev_key = str(
+                    (norm_diff or {}).get("deviation")
+                    or (hard_diff or {}).get("deviation")
+                    or ""
+                ).strip()
+                dev_obj = {"key": dev_key, "name": "", "description": ""} if dev_key else None
+                norm_risks = [str(r).strip() for r in ((norm_diff or {}).get("risks") or []) if str(r).strip()]
+                hard_risks = [str(r).strip() for r in ((hard_diff or {}).get("risks") or []) if str(r).strip()]
+                norm_set = set(norm_risks)
+                risks_out: List[Dict[str, Any]] = []
+                seen_r: Set[str] = set()
+                for rk in norm_risks:
+                    if rk not in seen_r:
+                        seen_r.add(rk)
+                        risks_out.append({"key": rk, "name": "", "description": "", "isHard": False})
+                for rk in hard_risks:
+                    if rk not in seen_r:
+                        seen_r.add(rk)
+                        risks_out.append({"key": rk, "name": "", "description": "", "isHard": rk not in norm_set})
+                cq_missions.append(
+                    {
+                        "missionType": mt,
+                        "missionTypeKey": mt,
+                        "deviation": dev_obj,
+                        "risks": risks_out,
+                    }
+                )
+            pmods_out: List[Dict[str, Any]] = []
+            for var_key in cq.get("Variables") or []:
+                vk = str(var_key or "").strip()
+                if vk:
+                    pmods_out.append({"key": vk, "name": "", "description": ""})
+            if cq_missions or pmods_out:
+                arch_out.append(
+                    {
+                        "typeKey": ctype,
+                        "type": ctype,
+                        "activation": act_iso,
+                        "expiry": exp_iso,
+                        "missions": cq_missions,
+                        "personalModifiers": pmods_out,
+                    }
+                )
+        if arch_out:
+            payload["archimedeas"] = arch_out
+
     # 5. Alerts
     alerts_out: List[Dict[str, Any]] = []
     for al in official_data.get("Alerts") or []:
@@ -4407,6 +4492,423 @@ def synthesize_warframestat_payload_from_official(
     return payload
 
 
+@dataclass
+class _SourceFetchResult:
+    """Single upstream source fetch outcome for concurrent WorldState merging."""
+
+    name: str
+    label_zh: str
+    label_en: str
+    url: str
+    health_key: str
+    kind: str  # "official" | "aggregated" | "arbitration"
+    priority: int
+    ok: bool = False
+    http_status: str = "ERR"
+    elapsed_ms: int = 0
+    error: str = ""
+    raw_data: Optional[Dict[str, Any]] = None
+    official_sync: Optional[Dict[str, Any]] = None
+    clock_offset: Optional[float] = None
+    snapshot: Optional[WorldstateSnapshot] = None
+    arb_current: Optional[Dict[str, Any]] = None
+    arb_upcoming_count: int = 0
+    arb_schedule: Optional[Any] = None
+
+
+def _extract_realtime_arbitration(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Extract live arbitration mission dict from WarframeStatus raw payload when present."""
+    if not isinstance(raw, dict):
+        return None
+    arb = raw.get("arbitration")
+    if isinstance(arb, dict) and (arb.get("node") or arb.get("type") or arb.get("expiry")):
+        return {
+            "node": str(arb.get("node") or ""),
+            "type": str(arb.get("type") or ""),
+            "enemy": str(arb.get("enemy") or ""),
+            "expiry": str(arb.get("expiry") or ""),
+            "source": "realtime",
+        }
+    return None
+
+
+def _snapshot_module_counts(
+    snap: Optional[WorldstateSnapshot],
+    *,
+    arb_count: int = 0,
+) -> Dict[str, int]:
+    """Count parsed items across the 11 canonical WorldState modules for comparison logging."""
+    if snap is None:
+        return {
+            "fissures": 0,
+            "arbitration": arb_count,
+            "sortie": 0,
+            "archonHunt": 0,
+            "circuit": 0,
+            "deepArchimedea": 0,
+            "temporalArchimedea": 0,
+            "voidTrader": 0,
+            "vaultTrader": 0,
+            "invasions": 0,
+            "cycles": 0,
+        }
+    deep_cnt = sum(1 for a in snap.archimedeas if a.kind == "CT_LAB" and (a.missions or a.personal_modifiers))
+    temp_cnt = sum(1 for a in snap.archimedeas if a.kind == "CT_HEX" and (a.missions or a.personal_modifiers))
+    circuit_cnt = (
+        len(snap.circuit.normal_frames) + len(snap.circuit.steel_path_incarnons)
+        if snap.circuit is not None
+        else 0
+    )
+    vt_cnt = (
+        max(1, len(snap.void_trader.inventory))
+        if snap.void_trader is not None
+        else 0
+    )
+    vault_cnt = (
+        max(1, len(snap.prime_vault_trader.relic_paths))
+        if snap.prime_vault_trader is not None
+        else 0
+    )
+    return {
+        "fissures": len(snap.fissures),
+        "arbitration": arb_count,
+        "sortie": len(snap.sortie.steps) if (snap.sortie and snap.sortie.steps) else (1 if snap.sortie else 0),
+        "archonHunt": (
+            len(snap.archon_hunt.steps)
+            if (snap.archon_hunt and snap.archon_hunt.steps)
+            else (1 if snap.archon_hunt else 0)
+        ),
+        "circuit": circuit_cnt,
+        "deepArchimedea": deep_cnt,
+        "temporalArchimedea": temp_cnt,
+        "voidTrader": vt_cnt,
+        "vaultTrader": vault_cnt,
+        "invasions": len(snap.invasions),
+        "cycles": len(snap.cycles),
+    }
+
+
+def _format_merge_comparison_log(results: Sequence[_SourceFetchResult]) -> str:
+    """Build a concise `[WorldStateMerge]` comparison log across all fetched sources."""
+    lines: List[str] = ["[WorldStateMerge] Multi-source fetch comparison:"]
+    for res in results:
+        status_tag = f"OK({res.http_status})" if res.ok else f"FAIL({res.http_status})"
+        if res.kind == "arbitration":
+            detail = (
+                f"arbitration={res.arb_upcoming_count}"
+                if res.ok
+                else f"err={res.error[:80]}"
+            )
+            lines.append(f"  - {res.name}: {status_tag} {res.elapsed_ms}ms | {detail}")
+            continue
+        if not res.ok:
+            lines.append(f"  - {res.name}: {status_tag} {res.elapsed_ms}ms | err={res.error[:80]}")
+            continue
+        arb_n = 1 if res.arb_current else 0
+        cnts = _snapshot_module_counts(res.snapshot, arb_count=arb_n)
+        summary = " ".join(f"{k}={v}" for k, v in cnts.items())
+        lines.append(f"  - {res.name}: {status_tag} {res.elapsed_ms}ms | {summary}")
+    return "\n".join(lines)
+
+
+def _fissure_dedup_key(f: FissureInfo) -> Tuple[str, str, str, bool, bool]:
+    return (
+        (f.node or "").strip().lower(),
+        (f.mission_type or "").strip().lower(),
+        (f.tier or "").strip().lower(),
+        bool(f.is_hard),
+        bool(f.is_storm),
+    )
+
+
+def merge_worldstate_snapshots(
+    results: Sequence[_SourceFetchResult],
+    *,
+    fetched_at_utc: Optional[datetime] = None,
+    clock_offset_sec: float = 0.0,
+) -> WorldstateSnapshot:
+    """Field-level complementary merge across all succeeded WorldState sources (never overwrite non-empty with empty)."""
+    now_dt = fetched_at_utc or datetime.now(tz=timezone.utc)
+    world_ok = [r for r in results if r.ok and r.kind in ("official", "aggregated") and r.snapshot is not None]
+    arb_ok = [r for r in results if r.ok and r.kind == "arbitration"]
+    if not world_ok:
+        raise RuntimeError("No succeeded WorldState source available for merge")
+
+    # Priority ordering:
+    # - Official sources first (DE Official CDN -> DE Dynamic -> browse.wf) for canonical accuracy
+    # - Aggregated sources (Mirror -> WarframeStatus) as complementary fallback/enrichment
+    official_ok = sorted([r for r in world_ok if r.kind == "official"], key=lambda r: r.priority)
+    agg_ok = sorted([r for r in world_ok if r.kind == "aggregated"], key=lambda r: r.priority)
+    official_first = official_ok + agg_ok
+    agg_first = agg_ok + official_ok
+
+    # Determine primary display metadata (preserve existing failover UI semantics)
+    primary_meta = agg_ok[0] if agg_ok else official_ok[0]
+    if primary_meta.kind == "aggregated":
+        source_label = primary_meta.name
+        used_fallback = primary_meta.name != "WarframeStatus"
+        source_disp_zh = "自定义备用源" if primary_meta.name == "Mirror" else "PC 国际服实时同步"
+        source_disp_en = "Custom Mirror" if primary_meta.name == "Mirror" else "PC Live Sync"
+    else:
+        source_label = primary_meta.label_en
+        used_fallback = True
+        source_disp_zh = primary_meta.label_zh
+        source_disp_en = primary_meta.label_en
+
+    base_snap = official_first[0].snapshot
+    assert base_snap is not None
+    merged = WorldstateSnapshot(
+        fetched_at_utc=now_dt,
+        from_cache=False,
+        source_label=source_label,
+        clock_offset_sec=clock_offset_sec,
+        upstream_timestamp_utc=next(
+            (r.snapshot.upstream_timestamp_utc for r in official_first if r.snapshot and r.snapshot.upstream_timestamp_utc),
+            None,
+        ),
+        official_synced=bool(official_ok) or any(bool(r.snapshot and r.snapshot.official_synced) for r in world_ok),
+        used_fallback_source=used_fallback,
+        source_display_zh=source_disp_zh,
+        source_display_en=source_disp_en,
+        raw_payload=next((r.snapshot.raw_payload for r in agg_first if r.snapshot and r.snapshot.raw_payload), None),
+    )
+    sources_meta: Dict[str, str] = {}
+
+    # 1. Fissures: prefer official source with richest list; supplement from WarframeStatus/others if empty or sparse
+    best_off_fiss = max(official_ok, key=lambda r: len(r.snapshot.fissures), default=None) if official_ok else None
+    best_agg_fiss = max(agg_ok, key=lambda r: len(r.snapshot.fissures), default=None) if agg_ok else None
+    fiss_list: List[FissureInfo] = []
+    fiss_seen: set[Tuple[str, str, str, bool, bool]] = set()
+    fiss_sources: List[str] = []
+
+    def _absorb_fissures(res_item: Optional[_SourceFetchResult]) -> None:
+        if res_item is None or res_item.snapshot is None:
+            return
+        added = 0
+        for f in res_item.snapshot.fissures:
+            dk = _fissure_dedup_key(f)
+            if dk not in fiss_seen:
+                fiss_seen.add(dk)
+                fiss_list.append(f)
+                added += 1
+        if added > 0 and res_item.name not in fiss_sources:
+            fiss_sources.append(res_item.name)
+
+    off_fiss_cnt = len(best_off_fiss.snapshot.fissures) if (best_off_fiss and best_off_fiss.snapshot) else 0
+    agg_fiss_cnt = len(best_agg_fiss.snapshot.fissures) if (best_agg_fiss and best_agg_fiss.snapshot) else 0
+    if best_off_fiss is not None and off_fiss_cnt > 0:
+        _absorb_fissures(best_off_fiss)
+        has_norm = any((not f.is_hard and not f.is_storm) for f in fiss_list)
+        has_sp = any((f.is_hard and not f.is_storm) for f in fiss_list)
+        has_storm = any(f.is_storm for f in fiss_list)
+        need_supplement = (
+            off_fiss_cnt < 5
+            or (agg_fiss_cnt >= off_fiss_cnt + 3)
+            or (not (has_norm and has_sp and has_storm) and agg_fiss_cnt > 0)
+        )
+        if need_supplement:
+            for extra in official_ok + agg_ok:
+                if extra is not best_off_fiss:
+                    _absorb_fissures(extra)
+    else:
+        for extra in agg_ok + official_ok:
+            _absorb_fissures(extra)
+
+    fiss_list.sort(key=lambda f: (f.is_storm, f.is_hard, f.tier_num, f.node))
+    merged.fissures = fiss_list
+    if fiss_sources:
+        sources_meta["fissures"] = "+".join(fiss_sources)
+
+    # 2. Arbitration: live current mission from realtime source + upcoming schedule from arbitration source
+    live_arb_res = next((r for r in agg_first if r.arb_current), None)
+    arb_sched_res = arb_ok[0] if arb_ok else None
+    arb_parts: List[str] = []
+    arb_payload: Dict[str, Any] = {}
+    if live_arb_res is not None and live_arb_res.arb_current:
+        arb_payload["current"] = dict(live_arb_res.arb_current)
+        arb_parts.append(live_arb_res.name)
+    if arb_sched_res is not None and arb_sched_res.arb_schedule is not None:
+        sched = arb_sched_res.arb_schedule
+        arb_payload["upcoming_count"] = int(arb_sched_res.arb_upcoming_count)
+        try:
+            cur_slot = sched.current_slot()
+            if cur_slot is not None and "current" not in arb_payload:
+                arb_payload["current"] = {
+                    "node": cur_slot.node_code,
+                    "source": "schedule",
+                }
+        except Exception:
+            pass
+        arb_parts.append(arb_sched_res.name)
+    if arb_payload:
+        merged.arbitration = arb_payload
+        sources_meta["arbitration"] = "+".join(arb_parts)
+
+    # 3. Sortie (official first, non-empty steps preferred)
+    sortie_pick = next(
+        (r for r in official_first if r.snapshot and r.snapshot.sortie and r.snapshot.sortie.steps),
+        None,
+    ) or next((r for r in official_first if r.snapshot and r.snapshot.sortie), None)
+    if sortie_pick and sortie_pick.snapshot:
+        merged.sortie = sortie_pick.snapshot.sortie
+        sources_meta["sortie"] = sortie_pick.name
+
+    # 4. Archon Hunt (official first, non-empty steps preferred)
+    archon_pick = next(
+        (r for r in official_first if r.snapshot and r.snapshot.archon_hunt and r.snapshot.archon_hunt.steps),
+        None,
+    ) or next((r for r in official_first if r.snapshot and r.snapshot.archon_hunt), None)
+    if archon_pick and archon_pick.snapshot:
+        merged.archon_hunt = archon_pick.snapshot.archon_hunt
+        sources_meta["archonHunt"] = archon_pick.name
+
+    # 5. Circuit (Duviri): prefer non-empty frames/incarnons (official first, aggregated fallback)
+    def _circuit_score(r: _SourceFetchResult) -> int:
+        c = r.snapshot.circuit if r.snapshot else None
+        if c is None:
+            return 0
+        return len(c.normal_frames) + len(c.steel_path_incarnons)
+
+    circuit_pick = next((r for r in official_first if _circuit_score(r) > 0), None) or next(
+        (r for r in official_first if r.snapshot and r.snapshot.circuit is not None),
+        None,
+    )
+    if circuit_pick and circuit_pick.snapshot:
+        merged.circuit = circuit_pick.snapshot.circuit
+        sources_meta["circuit"] = circuit_pick.name
+
+    # 6. Deep Archimedea (CT_LAB) & Temporal Archimedea (CT_HEX) independently
+    merged_archimedeas: List[ArchimedeaInfo] = []
+    for kind_code, meta_key in (("CT_LAB", "deepArchimedea"), ("CT_HEX", "temporalArchimedea")):
+        picked_arch: Optional[ArchimedeaInfo] = None
+        picked_src = ""
+        for r in official_first:
+            if not r.snapshot:
+                continue
+            cand = next(
+                (a for a in r.snapshot.archimedeas if a.kind == kind_code and (a.missions or a.personal_modifiers)),
+                None,
+            )
+            if cand is not None:
+                picked_arch = cand
+                picked_src = r.name
+                break
+        if picked_arch is not None:
+            merged_archimedeas.append(picked_arch)
+            sources_meta[meta_key] = picked_src
+    merged.archimedeas = merged_archimedeas
+
+    # 7. Void Trader (Baro Ki'Teer): prefer official + non-empty inventory manifest
+    vt_pick = next(
+        (r for r in official_first if r.snapshot and r.snapshot.void_trader and r.snapshot.void_trader.inventory),
+        None,
+    ) or next((r for r in official_first if r.snapshot and r.snapshot.void_trader is not None), None)
+    if vt_pick and vt_pick.snapshot:
+        merged.void_trader = vt_pick.snapshot.void_trader
+        sources_meta["voidTrader"] = vt_pick.name
+
+    # 8. Prime Vault Trader (Varzia): prefer official + non-empty relic manifest
+    vault_pick = next(
+        (
+            r
+            for r in official_first
+            if r.snapshot and r.snapshot.prime_vault_trader and r.snapshot.prime_vault_trader.relic_paths
+        ),
+        None,
+    ) or next((r for r in official_first if r.snapshot and r.snapshot.prime_vault_trader is not None), None)
+    if vault_pick and vault_pick.snapshot:
+        merged.prime_vault_trader = vault_pick.snapshot.prime_vault_trader
+        sources_meta["vaultTrader"] = vault_pick.name
+
+    # 9. Cycles: complementary merge by cycle key so no planet/open-world cycle is left blank
+    cycles_by_key: Dict[str, CycleInfo] = {}
+    cycle_order: List[str] = []
+    cycle_sources: List[str] = []
+    for r in official_first:
+        if not r.snapshot:
+            continue
+        used_r = False
+        for cyc in r.snapshot.cycles:
+            if not cyc.key:
+                continue
+            existing = cycles_by_key.get(cyc.key)
+            if existing is None:
+                cycles_by_key[cyc.key] = cyc
+                cycle_order.append(cyc.key)
+                used_r = True
+            elif existing.expiry_utc is None and cyc.expiry_utc is not None:
+                cycles_by_key[cyc.key] = cyc
+                used_r = True
+            elif not existing.extra_note and cyc.extra_note:
+                existing.extra_note = cyc.extra_note
+                used_r = True
+        if used_r and r.name not in cycle_sources:
+            cycle_sources.append(r.name)
+    merged.cycles = [cycles_by_key[k] for k in cycle_order]
+    if cycle_sources:
+        sources_meta["cycles"] = "+".join(cycle_sources)
+
+    # 10. Invasions: complementary merge by normalized node (official first, avoids Corpus 进攻 vs 围攻 duplicates)
+    invs_merged: List[InvasionInfo] = []
+    inv_seen: set[str] = set()
+    inv_sources: List[str] = []
+    for r in official_first:
+        if not r.snapshot or not r.snapshot.invasions:
+            continue
+        added = 0
+        for iv in r.snapshot.invasions:
+            ik = (iv.node or "").strip().lower()
+            if not ik:
+                ik = f"{iv.desc}:{iv.attacker_reward}:{iv.defender_reward}".strip().lower()
+            if ik not in inv_seen:
+                inv_seen.add(ik)
+                invs_merged.append(iv)
+                added += 1
+        if added > 0 and r.name not in inv_sources:
+            inv_sources.append(r.name)
+    merged.invasions = invs_merged
+    if inv_sources:
+        sources_meta["invasions"] = "+".join(inv_sources)
+
+    # 11. Complementary fill for remaining modules (never overwrite non-empty with empty)
+    def _pick_nonempty_list(attr: str, order: Sequence[_SourceFetchResult]) -> List[Any]:
+        best_res = max(
+            (r for r in order if r.snapshot and getattr(r.snapshot, attr, None)),
+            key=lambda r: len(getattr(r.snapshot, attr)),
+            default=None,
+        )
+        return list(getattr(best_res.snapshot, attr)) if (best_res and best_res.snapshot) else []
+
+    def _pick_nonempty_obj(attr: str, order: Sequence[_SourceFetchResult]) -> Any:
+        for r in order:
+            if r.snapshot:
+                val = getattr(r.snapshot, attr, None)
+                if val is not None:
+                    return val
+        return None
+
+    merged.alerts = _pick_nonempty_list("alerts", official_first)
+    merged.kuva = _pick_nonempty_list("kuva", agg_first)
+    merged.syndicates = _pick_nonempty_list("syndicates", official_first)
+    merged.events = _pick_nonempty_list("events", official_first)
+    merged.daily_deals = _pick_nonempty_list("daily_deals", official_first)
+    merged.news = _pick_nonempty_list("news", official_first)
+    merged.nightwave = _pick_nonempty_obj("nightwave", official_first)
+    merged.steel_path = _pick_nonempty_obj("steel_path", official_first)
+    merged.descendia = _pick_nonempty_obj("descendia", official_first)
+    merged.calendar = _pick_nonempty_obj("calendar", official_first)
+    merged.coda_rotation = _pick_nonempty_obj("coda_rotation", official_first)
+    merged.tenet_rotation = _pick_nonempty_obj("tenet_rotation", official_first)
+    merged.acrithis_items = _pick_nonempty_list("acrithis_items", official_first)
+    merged.natahgasa_items = _pick_nonempty_list("natahgasa_items", official_first)
+    merged.bird3_shard_key = next(
+        (r.snapshot.bird3_shard_key for r in official_first if r.snapshot and r.snapshot.bird3_shard_key),
+        "",
+    )
+    merged.sources_meta = sources_meta
+    return merged
+
+
 def fetch_worldstate(
     lang: str = "zh_CN",
     *,
@@ -4417,189 +4919,338 @@ def fetch_worldstate(
     official_fetcher: Optional[Callable[[str, int], Dict[str, Any]]] = None,
     force_probe: bool = False,
 ) -> WorldstateSnapshot:
-    """Fetch live PC Worldstate with built-in multi-source failover & 15-minute circuit breaker.
+    """Fetch live PC Worldstate via concurrent multi-source pull + comparison log + field-level merge.
 
-    Priority:
-      1. User custom Mirror URL (if configured)
-      2. WarframeStatus primary (`https://api.warframestat.us/pc`)
-      3. Direct live synthesis from DE Official `worldState.php` pool:
-         - `https://api.warframe.com/cdn/worldState.php`
-         - `https://content.warframe.com/dynamic/worldState.php`
-         - `https://oracle.browse.wf/worldState.php`
+    Concurrent source pool (respecting per-source 15-minute cooldown circuit breaker):
+      1. DE Official CDN (`https://api.warframe.com/cdn/worldState.php`)
+      2. DE Official Dynamic (`https://content.warframe.com/dynamic/worldState.php`)
+      3. `browse.wf` mirror (`https://oracle.browse.wf/worldState.min.json`)
+      4. WarframeStatus aggregated (`https://api.warframestat.us/pc`) (+ optional custom Mirror)
+      5. Arbitration schedule (`https://browse.wf/arbys.txt`)
     """
     api_lang = "zh" if lang in ("zh_CN", "zh_TW") else "en"
     primary_url = f"{WORLDSTATE_API_BASE}?language={api_lang}"
     per_source_timeout = max(3, min(int(timeout or WORLDSTATE_TIMEOUT_SEC), 8))
 
-    def _default_get_with_date(target_url: str, to_sec: int) -> Tuple[Dict[str, Any], Optional[datetime]]:
-        req = urllib.request.Request(
-            target_url,
-            headers={
-                "Accept": "application/json",
-                "Accept-Language": api_lang,
-                "User-Agent": "RivenLens/3.0",
-            },
-        )
+    def _http_get_json(target_url: str, to_sec: int, *, accept_gzip: bool = False) -> Tuple[Dict[str, Any], Optional[datetime], str]:
+        hdrs = {
+            "Accept": "application/json",
+            "Accept-Language": api_lang,
+            "User-Agent": "RivenLens/3.0",
+        }
+        if accept_gzip:
+            hdrs["Accept-Encoding"] = "gzip"
+        req = urllib.request.Request(target_url, headers=hdrs)
         with urllib.request.urlopen(req, timeout=to_sec) as resp:
+            status_code = str(getattr(resp, "status", 200) or 200)
+            raw_bytes = resp.read()
+            if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+                raw_bytes = gzip.decompress(raw_bytes)
             server_dt = _parse_http_date_header(resp.headers.get("Date"))
-            return json.loads(resp.read().decode("utf-8")), server_dt
+            return json.loads(raw_bytes.decode("utf-8", errors="replace")), server_dt, status_code
 
     def _default_get(target_url: str, to_sec: int) -> Dict[str, Any]:
-        payload, _dt = _default_get_with_date(target_url, to_sec)
+        payload, _dt, _st = _http_get_json(target_url, to_sec)
         return payload
 
-    # Build aggregated source candidates: Custom Mirror first (highest priority), then WarframeStatus primary
-    agg_candidates: List[Tuple[str, str, str]] = []
+    # Build aggregated source candidates: optional custom Mirror + WarframeStatus primary
+    agg_candidates: List[Tuple[str, str, str, int]] = []
     mirror_clean = str(mirror_url or "").strip()
     if mirror_clean.startswith(("http://", "https://")):
         sep = "&" if "?" in mirror_clean else "?"
         full_mirror = mirror_clean if "language=" in mirror_clean else f"{mirror_clean}{sep}language={api_lang}"
-        agg_candidates.append(("Mirror", full_mirror, mirror_clean))
-    agg_candidates.append(("WarframeStatus", primary_url, WORLDSTATE_API_BASE))
+        agg_candidates.append(("Mirror", full_mirror, mirror_clean, 0))
+    agg_candidates.append(("WarframeStatus", primary_url, WORLDSTATE_API_BASE, 1))
 
-    # Apply circuit-breaker ordering (healthy sources first unless force_probe=True).
-    # When official fallback pool is available and not force_probe, skip cooled-down aggregated
-    # sources immediately instead of waiting 7s for a known-down WarframeStatus primary.
-    has_official_fallback = (fetcher is None) or (official_fetcher is not None)
-    ordered_agg = _SOURCE_HEALTH.order_candidates(agg_candidates, force_probe=force_probe)
-    if not force_probe and has_official_fallback:
-        ordered_agg = [c for c in ordered_agg if not _SOURCE_HEALTH.is_cooling_down(c[2])]
+    has_official_pool = (fetcher is None) or (official_fetcher is not None)
 
-    last_exc: Optional[Exception] = None
-    for src_label, target_url, health_key in ordered_agg:
+    # Filter aggregated candidates by cooldown (unless force_probe=True)
+    active_agg: List[Tuple[str, str, str, int]] = []
+    for name, url, hkey, prio in agg_candidates:
+        if not force_probe and has_official_pool and _SOURCE_HEALTH.is_cooling_down(hkey):
+            continue
+        active_agg.append((name, url, hkey, prio))
+
+    # Build official pool candidates (skip cooled-down ones unless all are cooled down or force_probe=True)
+    active_official: List[Tuple[str, str, str, int]] = []
+    if has_official_pool:
+        non_cooled_off = [
+            (l_zh, l_en, url, idx)
+            for idx, (l_zh, l_en, url) in enumerate(OFFICIAL_WORLDSTATE_SOURCES)
+            if force_probe or not _SOURCE_HEALTH.is_cooling_down(url)
+        ]
+        if non_cooled_off:
+            active_official = non_cooled_off
+        else:
+            active_official = [
+                (l_zh, l_en, url, idx)
+                for idx, (l_zh, l_en, url) in enumerate(OFFICIAL_WORLDSTATE_SOURCES)
+            ]
+
+    def _run_agg_fetch(name: str, target_url: str, health_key: str, prio: int) -> _SourceFetchResult:
+        res = _SourceFetchResult(
+            name=name,
+            label_zh="自定义备用源" if name == "Mirror" else "WarframeStatus 主源",
+            label_en="Custom Mirror" if name == "Mirror" else "WarframeStatus",
+            url=target_url,
+            health_key=health_key,
+            kind="aggregated",
+            priority=prio,
+        )
+        t0 = time.monotonic()
         try:
-            # Fast-fail WarframeStatus primary (4s) when DE Official CDN fallback is ready so CN users switch quickly
             src_timeout = (
-                min(per_source_timeout, 4)
-                if (src_label == "WarframeStatus" and has_official_fallback and fetcher is None)
+                min(per_source_timeout, 5)
+                if (name == "WarframeStatus" and has_official_pool and fetcher is None)
                 else per_source_timeout
             )
             clock_offset = 0.0
+            http_status = "200"
             if fetcher is not None:
                 raw = fetcher(target_url, src_timeout)
             else:
                 local_before = time.time()
-                raw, server_dt = _default_get_with_date(target_url, src_timeout)
+                raw, server_dt, http_status = _http_get_json(target_url, src_timeout)
                 local_after = time.time()
                 if server_dt is not None:
                     clock_offset = server_dt.timestamp() - ((local_before + local_after) / 2.0)
             if not isinstance(raw, dict):
                 raise RuntimeError("Invalid Worldstate JSON response")
-
             _SOURCE_HEALTH.record_success(health_key)
-            aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=clock_offset)
-
-            # Always sync with DE official pool for live ActiveMissions, PrimeVaultTraders & accurate server clock
-            if fetcher is None and "_officialSync" not in raw:
-                try:
-                    off_sync, off_clock = _fetch_official_worldstate_sync(
-                        timeout=OFFICIAL_SYNC_TIMEOUT_SEC,
-                        force_probe=force_probe,
-                    )
-                    if off_sync:
-                        raw["_officialSync"] = off_sync
-                    if off_clock is not None:
-                        clock_offset = off_clock
-                        aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=clock_offset)
-                except Exception:
-                    pass
-
-            if fetcher is None and "_oracleBounties" not in raw:
-                try:
-                    ob_data = _default_get(ORACLE_BOUNTY_CYCLE_URL, ORACLE_BOUNTY_TIMEOUT_SEC)
-                    if isinstance(ob_data, dict):
-                        raw["_oracleBounties"] = ob_data
-                except Exception:
-                    pass
-            if fetcher is None and "_wikiExtras" not in raw:
-                try:
-                    desc_act = None
-                    if isinstance(raw.get("descendia"), dict):
-                        desc_act = parse_iso_utc(raw["descendia"].get("activation"))
-                    raw["_wikiExtras"] = fetch_wiki_weekly_extras(expected_week_utc=desc_act or aligned_now)
-                except Exception:
-                    pass
-            _save_worldstate_cache(raw, cache_path=cache_path, clock_offset_sec=clock_offset)
-            snap = parse_worldstate_payload(
-                raw,
-                lang=lang,
-                from_cache=False,
-                fetched_at_utc=datetime.now(tz=timezone.utc),
-                source_label=src_label,
-                clock_offset_sec=clock_offset,
-            )
-            snap.used_fallback_source = (src_label != "WarframeStatus")
-            snap.source_display_zh = "自定义备用源" if src_label == "Mirror" else "PC 国际服实时同步"
-            snap.source_display_en = "Custom Mirror" if src_label == "Mirror" else "PC Live Sync"
-            if fetcher is None:
-                try:
-                    inc_items, inc_reset = fetch_sp_incursions(now_utc=aligned_now)
-                    snap.sp_incursions = inc_items
-                    snap.sp_incursions_reset_utc = inc_reset
-                except Exception:
-                    pass
-            return snap
+            res.ok = True
+            res.http_status = http_status
+            res.raw_data = raw
+            res.clock_offset = clock_offset
+            res.arb_current = _extract_realtime_arbitration(raw)
+        except urllib.error.HTTPError as exc:
+            _SOURCE_HEALTH.record_failure(health_key, str(exc))
+            res.http_status = str(exc.code)
+            res.error = str(exc)
         except Exception as exc:
             _SOURCE_HEALTH.record_failure(health_key, str(exc))
-            last_exc = exc
+            res.http_status = "TIMEOUT" if isinstance(exc, TimeoutError) else "ERR"
+            res.error = str(exc)
+        finally:
+            res.elapsed_ms = int(round((time.monotonic() - t0) * 1000))
+        return res
 
-    # All aggregated sources failed -> automatically fail over to DE Official worldState.php pool!
-    # (Skip real network calls if caller passed a mock `fetcher` without `official_fetcher`.)
-    if fetcher is None or official_fetcher is not None:
+    def _run_official_fetch(l_zh: str, l_en: str, url: str, prio: int) -> _SourceFetchResult:
+        res = _SourceFetchResult(
+            name=l_en,
+            label_zh=l_zh,
+            label_en=l_en,
+            url=url,
+            health_key=url,
+            kind="official",
+            priority=prio,
+        )
+        t0 = time.monotonic()
         try:
-            off_raw, off_sync, off_clock, hit_zh, hit_en = _fetch_official_worldstate_raw(
-                timeout=per_source_timeout,
-                force_probe=force_probe,
-                official_fetcher=official_fetcher,
-            )
-            clock_offset = float(off_clock or 0.0)
-            aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=clock_offset)
-            synth = synthesize_warframestat_payload_from_official(
-                off_raw,
-                off_sync,
-                lang=lang,
-                now_utc=aligned_now,
-            )
-            if fetcher is None and official_fetcher is None:
-                try:
-                    ob_data = _default_get(ORACLE_BOUNTY_CYCLE_URL, ORACLE_BOUNTY_TIMEOUT_SEC)
-                    if isinstance(ob_data, dict):
-                        synth["_oracleBounties"] = ob_data
-                except Exception:
-                    pass
-                try:
-                    synth["_wikiExtras"] = fetch_wiki_weekly_extras(expected_week_utc=aligned_now)
-                except Exception:
-                    pass
-            _save_worldstate_cache(synth, cache_path=cache_path, clock_offset_sec=clock_offset)
-            snap = parse_worldstate_payload(
-                synth,
-                lang=lang,
-                from_cache=False,
-                fetched_at_utc=datetime.now(tz=timezone.utc),
-                source_label=hit_en,
-                clock_offset_sec=clock_offset,
-            )
-            snap.used_fallback_source = True
-            snap.source_display_zh = hit_zh
-            snap.source_display_en = hit_en
-            if fetcher is None and official_fetcher is None:
-                try:
-                    inc_items, inc_reset = fetch_sp_incursions(now_utc=aligned_now)
-                    snap.sp_incursions = inc_items
-                    snap.sp_incursions_reset_utc = inc_reset
-                except Exception:
-                    pass
-            return snap
+            date_utc: Optional[datetime] = None
+            http_status = "200"
+            local_before = time.time()
+            if official_fetcher is not None:
+                data = official_fetcher(url, per_source_timeout)
+            else:
+                data, date_utc, http_status = _http_get_json(url, per_source_timeout, accept_gzip=True)
+            local_after = time.time()
+            local_mid = (local_before + local_after) / 2.0
+            if not isinstance(data, dict) or not any(
+                k in data for k in ("ActiveMissions", "SyndicateMissions", "VoidTraders", "Sorties", "Time")
+            ):
+                raise RuntimeError("Invalid official worldState.php payload")
+            sync = _extract_official_sync_from_payload(data)
+            server_offset: Optional[float] = None
+            if date_utc is not None:
+                server_offset = date_utc.timestamp() - local_mid
+            elif "server_time" in sync:
+                server_offset = float(sync["server_time"]) - local_mid
+            _SOURCE_HEALTH.record_success(url)
+            res.ok = True
+            res.http_status = http_status
+            res.raw_data = data
+            res.official_sync = sync
+            res.clock_offset = server_offset
+        except urllib.error.HTTPError as exc:
+            _SOURCE_HEALTH.record_failure(url, str(exc))
+            res.http_status = str(exc.code)
+            res.error = str(exc)
         except Exception as exc:
-            last_exc = exc
+            _SOURCE_HEALTH.record_failure(url, str(exc))
+            res.http_status = "TIMEOUT" if isinstance(exc, TimeoutError) else "ERR"
+            res.error = str(exc)
+        finally:
+            res.elapsed_ms = int(round((time.monotonic() - t0) * 1000))
+        return res
 
-    friendly = format_friendly_network_error(
-        last_exc or RuntimeError("Unknown error"),
-        service="WarframeStatus API",
-        lang=lang,
+    def _run_arb_schedule_fetch() -> _SourceFetchResult:
+        from src.arbitration_client import ARBITRATION_SCHEDULE_URL, fetch_arbitration_schedule
+
+        res = _SourceFetchResult(
+            name="ArbitrationSchedule",
+            label_zh="仲裁排期源",
+            label_en="ArbitrationSchedule",
+            url=ARBITRATION_SCHEDULE_URL,
+            health_key=ARBITRATION_SCHEDULE_URL,
+            kind="arbitration",
+            priority=10,
+        )
+        t0 = time.monotonic()
+        try:
+            sched = fetch_arbitration_schedule(
+                lang=lang,
+                timeout=min(per_source_timeout, 5),
+                cache_path=None,
+            )
+            _SOURCE_HEALTH.record_success(ARBITRATION_SCHEDULE_URL)
+            res.ok = True
+            res.http_status = "200"
+            res.arb_schedule = sched
+            res.arb_upcoming_count = len(sched.slots)
+        except Exception as exc:
+            _SOURCE_HEALTH.record_failure(ARBITRATION_SCHEDULE_URL, str(exc))
+            res.http_status = "ERR"
+            res.error = str(exc)
+        finally:
+            res.elapsed_ms = int(round((time.monotonic() - t0) * 1000))
+        return res
+
+    # Fast-path compatibility when caller configured a custom mirror with a mock `fetcher` only
+    results: List[_SourceFetchResult] = []
+    if mirror_clean and fetcher is not None and official_fetcher is None and active_agg:
+        first_res = _run_agg_fetch(*active_agg[0])
+        results.append(first_res)
+        if not first_res.ok and len(active_agg) > 1:
+            results.append(_run_agg_fetch(*active_agg[1]))
+    else:
+        # True concurrent pull across all non-cooled sources
+        tasks: List[Callable[[], _SourceFetchResult]] = []
+        for l_zh, l_en, url, prio in active_official:
+            tasks.append(lambda z=l_zh, e=l_en, u=url, p=prio: _run_official_fetch(z, e, u, p))
+        for name, url, hkey, prio in active_agg:
+            tasks.append(lambda n=name, u=url, h=hkey, p=prio: _run_agg_fetch(n, u, h, p))
+        if fetcher is None and official_fetcher is None:
+            try:
+                from src.arbitration_client import ARBITRATION_SCHEDULE_URL
+
+                if force_probe or not _SOURCE_HEALTH.is_cooling_down(ARBITRATION_SCHEDULE_URL):
+                    tasks.append(_run_arb_schedule_fetch)
+            except Exception:
+                pass
+
+        if tasks:
+            max_workers = max(1, min(len(tasks), 6))
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+                futs = [executor.submit(fn) for fn in tasks]
+                for fut in futs:
+                    try:
+                        results.append(fut.result())
+                    except Exception:
+                        pass
+
+    world_ok = [r for r in results if r.ok and r.kind in ("official", "aggregated")]
+    if not world_ok:
+        first_err = next((r.error for r in results if r.error), "Unknown error")
+        friendly = format_friendly_network_error(
+            RuntimeError(first_err),
+            service="WarframeStatus API",
+            lang=lang,
+        )
+        raise RuntimeError(friendly)
+
+    # Resolve best server clock offset & official sync window across succeeded sources
+    official_ok = sorted([r for r in world_ok if r.kind == "official"], key=lambda r: r.priority)
+    best_official_sync = next((r.official_sync for r in official_ok if r.official_sync), None)
+    best_clock_offset = next(
+        (float(r.clock_offset) for r in official_ok if r.clock_offset is not None),
+        next((float(r.clock_offset) for r in world_ok if r.clock_offset is not None), 0.0),
     )
-    raise RuntimeError(friendly) from last_exc
+    aligned_now = datetime.now(tz=timezone.utc) + timedelta(seconds=best_clock_offset)
+
+    # Fetch shared lightweight extras (oracle bounties & wiki weekly extras) once in real network mode
+    oracle_bounties: Optional[Dict[str, Any]] = None
+    wiki_extras: Optional[Dict[str, Any]] = None
+    if fetcher is None and official_fetcher is None:
+        try:
+            ob_data = _default_get(ORACLE_BOUNTY_CYCLE_URL, ORACLE_BOUNTY_TIMEOUT_SEC)
+            if isinstance(ob_data, dict):
+                oracle_bounties = ob_data
+        except Exception:
+            pass
+        try:
+            wiki_extras = fetch_wiki_weekly_extras(expected_week_utc=aligned_now)
+        except Exception:
+            pass
+
+    # Parse every succeeded source into its own WorldstateSnapshot for transparent comparison & field-level merge
+    fetched_at = datetime.now(tz=timezone.utc)
+    cache_payload_best: Optional[Dict[str, Any]] = None
+    for res in world_ok:
+        try:
+            if res.kind == "official":
+                synth = synthesize_warframestat_payload_from_official(
+                    res.raw_data or {},
+                    res.official_sync or {},
+                    lang=lang,
+                    now_utc=aligned_now,
+                )
+                if oracle_bounties is not None:
+                    synth["_oracleBounties"] = oracle_bounties
+                if wiki_extras is not None:
+                    synth["_wikiExtras"] = wiki_extras
+                res.snapshot = parse_worldstate_payload(
+                    synth,
+                    lang=lang,
+                    from_cache=False,
+                    fetched_at_utc=fetched_at,
+                    source_label=res.label_en,
+                    clock_offset_sec=best_clock_offset,
+                )
+                if cache_payload_best is None:
+                    cache_payload_best = synth
+            else:
+                raw_copy = dict(res.raw_data or {})
+                if best_official_sync and "_officialSync" not in raw_copy:
+                    raw_copy["_officialSync"] = best_official_sync
+                if oracle_bounties is not None and "_oracleBounties" not in raw_copy:
+                    raw_copy["_oracleBounties"] = oracle_bounties
+                if wiki_extras is not None and "_wikiExtras" not in raw_copy:
+                    raw_copy["_wikiExtras"] = wiki_extras
+                res.snapshot = parse_worldstate_payload(
+                    raw_copy,
+                    lang=lang,
+                    from_cache=False,
+                    fetched_at_utc=fetched_at,
+                    source_label=res.name,
+                    clock_offset_sec=best_clock_offset,
+                )
+                cache_payload_best = raw_copy
+        except Exception as exc:
+            res.ok = False
+            res.error = f"parse error: {exc}"
+
+    # Emit `[WorldStateMerge]` comparison summary log before merging
+    merge_log = _format_merge_comparison_log(results)
+    _logger.info(merge_log)
+
+    merged = merge_worldstate_snapshots(
+        results,
+        fetched_at_utc=fetched_at,
+        clock_offset_sec=best_clock_offset,
+    )
+
+    if cache_payload_best is not None:
+        _save_worldstate_cache(cache_payload_best, cache_path=cache_path, clock_offset_sec=best_clock_offset)
+
+    if fetcher is None and official_fetcher is None:
+        try:
+            inc_items, inc_reset = fetch_sp_incursions(now_utc=aligned_now)
+            merged.sp_incursions = inc_items
+            merged.sp_incursions_reset_utc = inc_reset
+        except Exception:
+            pass
+
+    return merged
 
 
 @dataclass

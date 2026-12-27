@@ -413,10 +413,10 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
             self.assertTrue(all(x.startswith("price:") for x in http_log[:3]))
             self.assertTrue(all(x.startswith("vol:") for x in http_log[3:]))
 
-            # Verify 48h volume sort (default descending: wisp 34 -> energize 12 -> continuity 0)
-            idx_vol = tab._cmb_sort.findData("volume_48h")
-            self.assertGreaterEqual(idx_vol, 0)
-            tab._cmb_sort.setCurrentIndex(idx_vol)
+            # Verify redundant sort combobox/button are removed and 48h volume sort works
+            self.assertFalse(hasattr(tab, "_cmb_sort"))
+            self.assertFalse(hasattr(tab, "_btn_sort_dir"))
+            tab.set_sort("volume_48h", descending=True)
             self.assertTrue(tab._sort_desc)
             self.assertEqual(
                 [v.slug for v in tab._rendered_rows],
@@ -424,10 +424,9 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
             )
             self.assertEqual([v.volume_48h for v in tab._rendered_rows], [34, 12, 0])
 
-            # Column header click toggles sort & syncs dropdown + arrow
+            # Column header click toggles sort & updates header indicator
             tab._on_header_clicked(tab._COL_MY_PRICE)
             self.assertEqual(tab._sort_key, "price")
-            self.assertEqual(tab._cmb_sort.currentData(), "price")
             self.assertEqual([v.order.platinum for v in tab._rendered_rows], [350, 100, 55])
 
             # Interactive Summary Bar High / Low filter pills
@@ -445,17 +444,15 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
             self.assertEqual(tab.deviation_filter, "all")
             self.assertEqual(tab._table.rowCount(), 3)
 
-            # One-click copy best price & undercut (-1) price from market cell buttons
+            # One-click copy best price from market cell button (-1 undercut chip removed)
             tab.set_sort("diff", descending=True)
             market_w = tab._table.cellWidget(0, tab._COL_MARKET)
             self.assertIsNotNone(market_w)
             chips = market_w.findChildren(QPushButton)
             best_btn = next(b for b in chips if b.objectName() == "MarketPriceChip")
-            undercut_btn = next(b for b in chips if b.objectName() == "MarketUndercutChip")
+            self.assertFalse(any(b.objectName() == "MarketUndercutChip" for b in chips))
             best_btn.click()
             self.assertEqual(app.clipboard().text(), "40")
-            undercut_btn.click()
-            self.assertEqual(app.clipboard().text(), "39")
 
             # Inline Copy/WM action column removed — consolidated into right-click context menu
             tab.set_font_size(24)
@@ -598,15 +595,27 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
                 )
             ]
 
-            # 1. Switch to Riven Auction mode: cols 1 & 2 hold auction cellWidgets
+            # 1. Switch to Riven Auction mode: spanned multi-line card at col 0, header hidden
             tab.set_order_type_filter("riven")
             self.assertEqual(tab._table.rowCount(), 1)
-            self.assertIsNotNone(tab._table.cellWidget(0, 1))
-            self.assertIsNotNone(tab._table.cellWidget(0, 2))
+            self.assertEqual(tab._table.columnSpan(0, 0), 4)
+            self.assertTrue(tab._table.horizontalHeader().isHidden())
+            card = tab._table.cellWidget(0, 0)
+            self.assertIsNotNone(card)
+            self.assertIsNone(tab._table.cellWidget(0, 1))
+            self.assertIsNone(tab._table.cellWidget(0, 2))
+            from PyQt6.QtWidgets import QLabel
+            card_txt = " ".join(lbl.text() for lbl in card.findChildren(QLabel))
+            self.assertIn("117 洗", card_txt)
+            self.assertIn("MR14", card_txt)
+            self.assertIn("R8", card_txt)
+            self.assertIn("699", card_txt)
 
-            # 2. Switch back to Sell mode: cols 1 & 2 must have NO residual cellWidget
+            # 2. Switch back to Sell mode: span cleared, header visible, NO residual cellWidget
             tab.set_order_type_filter("sell")
             self.assertEqual(tab._table.rowCount(), 1)
+            self.assertEqual(tab._table.columnSpan(0, 0), 1)
+            self.assertFalse(tab._table.horizontalHeader().isHidden())
             self.assertIsNone(tab._table.cellWidget(0, 1))
             self.assertIsNone(tab._table.cellWidget(0, 2))
             self.assertEqual(tab._table.item(0, 1).text(), "×6")

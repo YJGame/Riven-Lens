@@ -503,8 +503,8 @@ class TestResourceWikiTabWidget(unittest.TestCase):
         )
         b_zh, _ = primary_mod_source_badge(rec_amalgam, "zh_CN")
         b_en, _ = primary_mod_source_badge(rec_amalgam, "en_US")
-        self.assertEqual(b_zh, "特殊获取")
-        self.assertEqual(b_en, "Special")
+        self.assertEqual(b_zh, "活动/裂缝")
+        self.assertEqual(b_en, "Event/Fractures")
         self.assertNotIn("Mod", b_zh)
 
         # 2. Boss drop (Eidolon Hydrolyst) must show Boss 掉落 / Boss Drop
@@ -554,7 +554,7 @@ class TestResourceWikiTabWidget(unittest.TestCase):
                 theme_colors=theme_colors,
             )
             try:
-                self.assertEqual(card._lbl_badge.text(), "特殊获取")
+                self.assertEqual(card._lbl_badge.text(), "活动/裂缝")
                 card.set_expanded(True)
                 type_lbl = card.findChild(QLabel, "ModTypeLabel")
                 self.assertIsNotNone(type_lbl)
@@ -562,6 +562,140 @@ class TestResourceWikiTabWidget(unittest.TestCase):
                 pol_lbl = card.findChild(QLabel, "ModPolarityIconLabel")
                 self.assertIsNotNone(pol_lbl)
                 self.assertFalse(pol_lbl.pixmap().isNull())
+            finally:
+                card.hide()
+                card.setParent(None)
+                card.deleteLater()
+
+    def test_arcane_drop_locations_localized_zh(self) -> None:
+        """Arcane acquisition drop locations must be localized into Simplified Chinese with zero bare English."""
+        import json
+        import re
+        import tempfile
+        from pathlib import Path
+        from src.gear_drop_data import (
+            GEAR_DROPS_CACHE_SCHEMA_VERSION,
+            GearDropRepository,
+            load_bundled_arcane_records,
+            localize_arcane_drop_location,
+        )
+
+        # 1. Direct helper checks
+        self.assertEqual(
+            localize_arcane_drop_location("Duviri/Endless: Tier 2 (Hard)"),
+            "双衍王境 · 无尽回廊 · 第 2 阶（钢铁之路）",
+        )
+        self.assertEqual(
+            localize_arcane_drop_location("Duviri Static Undercroft Portal (Steel Path)"),
+            "双衍王境 · 固定地穴传送门（钢铁之路）",
+        )
+        self.assertEqual(
+            localize_arcane_drop_location("The Holdfasts (Cavalero), Angel"),
+            "坚守者 (卡瓦莱罗) · 天使",
+        )
+        self.assertEqual(localize_arcane_drop_location("Void Angel"), "虚空天使")
+        self.assertEqual(localize_arcane_drop_location("Ravenous Void Angel"), "贪婪虚空天使")
+        self.assertEqual(localize_arcane_drop_location("Thrax Centurion"), "凶魂百夫长")
+        self.assertEqual(localize_arcane_drop_location("Thrax Legatus"), "凶魂副将")
+
+        # 2. Full bundled 180-arcane audit (Arcane Reaper & Emergence Dissipate + zero residual English)
+        recs = load_bundled_arcane_records()
+        self.assertGreaterEqual(len(recs), 180)
+        by_en = {r.name_en: r for r in recs}
+
+        reaper = by_en["Arcane Reaper"]
+        reaper_locs = [
+            s.location_zh
+            for c in reaper.components if c.name_en == "Acquisition"
+            for s in c.sources
+        ]
+        self.assertTrue(reaper_locs)
+        for zh in reaper_locs:
+            for forbidden in ("Duviri", "Endless", "Static Undercroft", "Hard", "Steel Path", "Tier"):
+                self.assertNotIn(forbidden, zh, f"Bare English {forbidden!r} leaked in Arcane Reaper: {zh!r}")
+            self.assertIn("双衍王境", zh)
+
+        dissipate = by_en["Emergence Dissipate"]
+        diss_locs = [
+            s.location_zh
+            for c in dissipate.components if c.name_en == "Acquisition"
+            for s in c.sources
+        ]
+        self.assertTrue(diss_locs)
+        for zh in diss_locs:
+            for forbidden in ("The Holdfasts", "Cavalero", "Void Angel", "Thrax", "Centurion", "Legatus"):
+                self.assertNotIn(forbidden, zh, f"Bare English {forbidden!r} leaked in Emergence Dissipate: {zh!r}")
+        self.assertIn("坚守者 (卡瓦莱罗) · 天使", diss_locs)
+        self.assertIn("虚空天使", diss_locs)
+        self.assertIn("贪婪虚空天使", diss_locs)
+        self.assertIn("凶魂百夫长", diss_locs)
+        self.assertIn("凶魂副将", diss_locs)
+
+        # Global sweep across all 180 arcanes
+        ascii_re = re.compile(r"[A-Za-z]{2,}")
+        allowed_latin = {"Circulus", "Tyana", "Pass", "Nokko", "Hokra", "Ruuv", "Skoth", "Sten", "Vekk", "Zef"}
+        leaks = []
+        for r in recs:
+            for c in r.components:
+                if c.name_en != "Acquisition":
+                    continue
+                for s in c.sources:
+                    bad = [t for t in ascii_re.findall(s.location_zh) if t not in allowed_latin]
+                    if bad:
+                        leaks.append((r.name_en, s.location_en, s.location_zh, bad))
+        self.assertEqual(leaks, [], f"Residual untranslated English in arcane drops: {leaks[:5]}")
+
+        # 3. Stale cache auto re-localization on GearDropRepository.load_cache()
+        with tempfile.TemporaryDirectory() as td:
+            cache_p = Path(td) / "gear_drops_cache.json"
+            stale_dict = reaper.to_dict()
+            for comp in stale_dict["components"]:
+                if comp["name_en"] == "Acquisition":
+                    for src in comp["sources"]:
+                        src["location_zh"] = src["location_en"]
+            cache_p.write_text(
+                json.dumps({"schema_version": GEAR_DROPS_CACHE_SCHEMA_VERSION, "fetched_at": 1.0, "gear": [stale_dict]}),
+                encoding="utf-8",
+            )
+            repo = GearDropRepository(cache_path=cache_p)
+            self.assertTrue(repo.load_cache())
+            loaded = repo.get_gear("Arcane Reaper")
+            self.assertIsNotNone(loaded)
+            loaded_locs = [
+                s.location_zh
+                for c in loaded.components if c.name_en == "Acquisition"
+                for s in c.sources
+            ]
+            self.assertTrue(all("双衍王境" in x for x in loaded_locs))
+
+    def test_gear_mr_badge_only_in_weapon_dropdown(self) -> None:
+        """Collapsed rows never render MR badges; only weapons with mastery_req > 0 show MR in Dropdown."""
+        from PyQt6.QtWidgets import QLabel
+        from src.gear_drop_data import GearRecord
+        from src.gear_wiki_view import GearAccordionCard
+        from src.settings_manager import resolve_theme_colors
+        from src.wishlist_store import WishlistStore
+
+        store = WishlistStore()
+        tc = resolve_theme_colors("复古纸刊")
+        cases = [
+            (GearRecord(kind="warframe", name_en="Khora", name_zh="Khora", slug="khora", mastery_req=0), False),
+            (GearRecord(kind="arcane", name_en="Arcane Energize", name_zh="赋能·充沛", slug="arcane_energize", mastery_req=0), False),
+            (GearRecord(kind="companion", name_en="Panzer Vulpaphyla", name_zh="铁甲狐帕菲拉", slug="panzer_vulpaphyla", mastery_req=0), False),
+            (GearRecord(kind="weapon", name_en="Braton", name_zh="布莱顿", slug="braton", mastery_req=0), False),
+            (GearRecord(kind="weapon", name_en="Torid", name_zh="托里德", slug="torid", mastery_req=4), True),
+        ]
+        for rec, expect_mr in cases:
+            card = GearAccordionCard(rec, store=store, lang="zh_CN", theme_colors=tc)
+            try:
+                self.assertIsNone(card._header.findChild(QLabel, "ResourceMrBadge"))
+                card.set_expanded(True)
+                if expect_mr:
+                    self.assertIsNotNone(card._lbl_mr)
+                    self.assertEqual(card._lbl_mr.text(), f"MR {rec.mastery_req}")
+                    self.assertIs(card._detail_frame.findChild(QLabel, "ResourceMrBadge"), card._lbl_mr)
+                else:
+                    self.assertIsNone(card._lbl_mr)
             finally:
                 card.hide()
                 card.setParent(None)

@@ -60,7 +60,7 @@ MOD_SOURCE_FILTERS: Tuple[Tuple[str, str, str, str], ...] = (
     ("arbitration", "仲裁", "Arbitration", "#38BDF8"),
     ("vault", "龙钥宝库", "Orokin Vault", "#C084FC"),
     ("nightmare", "噩梦", "Nightmare", "#FB7185"),
-    ("bounty_syndicate", "赏金 / 声望", "Bounty / Syndicate", "#34D399"),
+    ("bounty_syndicate", "赏金", "Bounty", "#34D399"),
     ("mission_enemy", "星图 / 敌人掉落", "Mission / Enemy", "#60A5FA"),
 )
 
@@ -182,6 +182,9 @@ _MOD_TYPE_LABELS: Dict[str, Tuple[str, str]] = {
     "parazon": ("灭骸之刃", "Parazon"),
     "plexus mod": ("航道星舰", "Railjack Plexus"),
     "plexus": ("航道星舰", "Railjack Plexus"),
+    "railjack battle mod": ("航道星舰 · 战斗", "Railjack Battle"),
+    "railjack battle": ("航道星舰 · 战斗", "Railjack Battle"),
+    "transmute core": ("转换核心", "Transmute Core"),
     "k-drive mod": ("K式悬浮板", "K-Drive"),
     "k-drive": ("K式悬浮板", "K-Drive"),
     "tektolyst artifact mod": ("特克托利斯特遗物", "Tektolyst Artifact"),
@@ -309,14 +312,24 @@ def primary_mod_source_badge(rec: ModRecord, lang: str = "zh_CN") -> Tuple[str, 
         ("vault", "龙钥宝库", "Orokin Vault", "#C084FC"),
         ("nightmare", "噩梦", "Nightmare", "#FB7185"),
         ("boss", "Boss 掉落", "Boss Drop", "#F97316"),
-        ("bounty_syndicate", "赏金/声望", "Bounty/Syndicate", "#34D399"),
+        ("bounty_syndicate", "赏金", "Bounty", "#34D399"),
         ("mission_enemy", "星图/敌人", "Mission/Enemy", "#60A5FA"),
     )
     for key, zh, en, color in priority:
         if key in tags:
             return (_t(lang, zh, en), color)
     if rec.sources:
-        return (_t(lang, "特殊获取", "Special"), "#A78BFA")
+        hay_all = " ".join(
+            f"{s.location_zh} {s.location_en} {s.note_zh} {s.note_en}"
+            for s in rec.sources
+        ).lower()
+        if any(kw in hay_all for kw in ("晋升大厅", "挑战密室", "halls of ascension", "lua drift", "drift")):
+            return (_t(lang, "月球密室", "Lua Drift"), "#A78BFA")
+        if any(kw in hay_all for kw in ("热美亚", "thermia", "裂缝活动")):
+            return (_t(lang, "活动/裂缝", "Event/Fractures"), "#F59E0B")
+        if any(kw in hay_all for kw in ("自动附赠", "制造", "孵化", "incubat", "crafting", "built")):
+            return (_t(lang, "随制造/孵化附赠", "Craft/Incubate"), "#2DD4BF")
+        return (_t(lang, "星图/特殊", "Star Chart/Special"), "#60A5FA")
     return (_t(lang, "未知来源", "Unknown Source"), "#94A3B8")
 
 
@@ -597,28 +610,19 @@ class ModAccordionCard(QFrame):
         h_lay = self._header.layout()
         if _is_zh(self._lang):
             self._lbl_name_zh.setText(self.record.name_zh or self.record.name_en)
-            self._lbl_name_en.setText(self.record.name_en)
-            show_en = bool(self.record.name_en) and self.record.name_en.lower() != self.record.name_zh.lower()
-            self._lbl_name_en.setVisible(show_en)
-            if show_en:
-                self._lbl_name_zh.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-                self._lbl_name_en.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-                if isinstance(h_lay, QHBoxLayout):
-                    h_lay.setStretchFactor(self._lbl_name_zh, 0)
-                    h_lay.setStretchFactor(self._lbl_name_en, 1)
+            if self.record.name_en and self.record.name_en.lower() != (self.record.name_zh or "").lower():
+                self._lbl_name_zh.setToolTip(self.record.name_en)
             else:
-                self._lbl_name_zh.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-                if isinstance(h_lay, QHBoxLayout):
-                    h_lay.setStretchFactor(self._lbl_name_zh, 1)
-                    h_lay.setStretchFactor(self._lbl_name_en, 0)
+                self._lbl_name_zh.setToolTip("")
         else:
             self._lbl_name_zh.setText(self.record.name_en or self.record.name_zh)
-            self._lbl_name_en.setText("")
-            self._lbl_name_en.setVisible(False)
-            self._lbl_name_zh.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            if isinstance(h_lay, QHBoxLayout):
-                h_lay.setStretchFactor(self._lbl_name_zh, 1)
-                h_lay.setStretchFactor(self._lbl_name_en, 0)
+            self._lbl_name_zh.setToolTip("")
+        self._lbl_name_en.setText("")
+        self._lbl_name_en.setVisible(False)
+        self._lbl_name_zh.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        if isinstance(h_lay, QHBoxLayout):
+            h_lay.setStretchFactor(self._lbl_name_zh, 1)
+            h_lay.setStretchFactor(self._lbl_name_en, 0)
         b_txt, b_hex = primary_mod_source_badge(self.record, self._lang)
         self._lbl_badge.setText(b_txt)
         if is_paper_brutal_theme(self._theme_colors):
@@ -687,7 +691,9 @@ class ModAccordionCard(QFrame):
             )
 
             stats_text = lookup_mod_stats_text(self.record.name_en, self.record.name_zh, lang=lang)
-            pol_key = lookup_mod_polarity(self.record.name_en, self.record.name_zh)
+            pol_key = lookup_mod_polarity(self.record.name_en, self.record.name_zh) or str(
+                getattr(self.record, "polarity", "") or ""
+            ).strip()
             compat_label = lookup_mod_compat_weapon(self.record.name_en, self.record.name_zh, lang=lang)
         except Exception:
             stats_text = ""
@@ -735,6 +741,22 @@ class ModAccordionCard(QFrame):
                             _t(lang, f"极性：{canon_pol.capitalize()}", f"Polarity: {canon_pol.capitalize()}")
                         )
                         st_hdr_row.addWidget(pol_lbl)
+                elif str(pol_key).strip().lower() in ("universal", "ap_universal", "omni"):
+                    univ_lbl = QLabel(_t(lang, "✦ 通用极性", "✦ Universal"), st_frame)
+                    univ_lbl.setObjectName("ModPolarityIconLabel")
+                    univ_lbl.setStyleSheet(
+                        "background: rgba(24, 24, 24, 0.08); color: #181818; border: 1px solid #181818; "
+                        "border-radius: 2px; padding: 0px 5px; font-weight: 600;"
+                        if _is_paper
+                        else (
+                            "background: rgba(15, 23, 42, 0.06); color: #334155; "
+                            "border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 4px; padding: 0px 5px;"
+                            if _is_light2
+                            else "background: rgba(255, 255, 255, 0.08); color: #E2E8F0; "
+                            "border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 4px; padding: 0px 5px;"
+                        )
+                    )
+                    st_hdr_row.addWidget(univ_lbl)
 
             if type_label:
                 type_lbl = QLabel(type_label, st_frame)

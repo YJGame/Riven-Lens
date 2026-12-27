@@ -51,7 +51,7 @@ WARFRAME_FILTERS: Tuple[Tuple[str, str, str, str], ...] = (
     ("shop_dojo", "商店/道场", "Market / Dojo", "#38BDF8"),
     ("boss", "刺杀 Boss", "Boss Drop", "#FB7185"),
     ("quest", "系列任务", "Quest", "#C084FC"),
-    ("bounty_syndicate", "赏金/声望", "Bounty / Syndicate", "#34D399"),
+    ("bounty_syndicate", "赏金", "Bounty", "#34D399"),
     ("circuit_special", "回廊/特殊", "Circuit / Special", "#F5C542"),
 )
 
@@ -269,10 +269,8 @@ class GearAccordionCard(QFrame):
         name_box.addWidget(self._lbl_name_sub)
         h_lay.addLayout(name_box, stretch=1)
 
-        # MR Badge
-        self._lbl_mr = QLabel(f"MR {record.mastery_req}", self._header)
-        self._lbl_mr.setObjectName("ResourceMrBadge")
-        h_lay.addWidget(self._lbl_mr)
+        # MR badge lives inside the expanded Dropdown (created lazily in `_build_details`)
+        self._lbl_mr: Optional[QLabel] = None
 
         # Primary source badge
         self._lbl_badge = QLabel("", self._header)
@@ -305,13 +303,15 @@ class GearAccordionCard(QFrame):
     def _refresh_header_texts(self) -> None:
         if _is_zh(self._lang):
             self._lbl_name_primary.setText(self.record.name_zh or self.record.name_en)
-            show_en = bool(self.record.name_en) and (self.record.name_en.lower() not in (self.record.name_zh or "").lower())
-            self._lbl_name_sub.setText(self.record.name_en if show_en else "")
-            self._lbl_name_sub.setVisible(show_en)
+            if self.record.name_en and self.record.name_en.lower() not in (self.record.name_zh or "").lower():
+                self._lbl_name_primary.setToolTip(self.record.name_en)
+            else:
+                self._lbl_name_primary.setToolTip("")
         else:
             self._lbl_name_primary.setText(self.record.name_en or self.record.name_zh)
-            self._lbl_name_sub.setText("")
-            self._lbl_name_sub.setVisible(False)
+            self._lbl_name_primary.setToolTip("")
+        self._lbl_name_sub.setText("")
+        self._lbl_name_sub.setVisible(False)
 
         b_txt = (
             self.record.primary_source_zh if _is_zh(self._lang) else self.record.primary_source_en
@@ -324,24 +324,25 @@ class GearAccordionCard(QFrame):
         _is_light = (0.299 * _bg_c.red() + 0.587 * _bg_c.green() + 0.114 * _bg_c.blue()) / 255.0 >= 0.55
         _is_brutal = is_paper_brutal_theme(self._theme_colors)
 
-        if _is_brutal:
-            self._lbl_mr.setStyleSheet(
-                "background: #FFFFFF; color: #181818; "
-                "border: 1px solid #181818; border-radius: 2px; "
-                "padding: 1px 6px; font-weight: 700;"
-            )
-        elif _is_light:
-            self._lbl_mr.setStyleSheet(
-                "background: rgba(0, 0, 0, 0.05); color: #181818; "
-                "border: 1px solid rgba(24, 24, 24, 0.24); border-radius: 8px; "
-                "padding: 1px 6px; font-weight: 600;"
-            )
-        else:
-            self._lbl_mr.setStyleSheet(
-                "background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.88); "
-                "border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; "
-                "padding: 1px 6px; font-weight: 600;"
-            )
+        if self._lbl_mr is not None:
+            if _is_brutal:
+                self._lbl_mr.setStyleSheet(
+                    "background: #FFFFFF; color: #181818; "
+                    "border: 1px solid #181818; border-radius: 2px; "
+                    "padding: 1px 6px; font-weight: 700;"
+                )
+            elif _is_light:
+                self._lbl_mr.setStyleSheet(
+                    "background: rgba(0, 0, 0, 0.05); color: #181818; "
+                    "border: 1px solid rgba(24, 24, 24, 0.24); border-radius: 8px; "
+                    "padding: 1px 6px; font-weight: 600;"
+                )
+            else:
+                self._lbl_mr.setStyleSheet(
+                    "background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.88); "
+                    "border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; "
+                    "padding: 1px 6px; font-weight: 600;"
+                )
 
         b_hex = self.record.primary_source_color or "#94A3B8"
         if _is_brutal:
@@ -423,7 +424,27 @@ class GearAccordionCard(QFrame):
 
     def _build_details(self) -> None:
         self._details_built = True
+        self._lbl_mr = None
         _clear_layout(self._detail_lay)
+
+        # Mastery Rank metadata row (shown at top of Dropdown ONLY for weapons with MR > 0)
+        _mr_val = int(self.record.mastery_req or 0)
+        if self.record.kind == "weapon" and _mr_val > 0:
+            mr_row = QWidget(self._detail_frame)
+            mr_row.setStyleSheet("background: transparent; border: none;")
+            mr_lay = QHBoxLayout(mr_row)
+            mr_lay.setContentsMargins(2, 0, 2, 2)
+            mr_lay.setSpacing(6)
+            lbl_mr_prefix = QLabel(_t(self._lang, "段位要求：", "Mastery Rank:"), mr_row)
+            lbl_mr_prefix.setObjectName("ResourceMethodTips")
+            lbl_mr_prefix.setStyleSheet("background: transparent; border: none; font-weight: 600;")
+            mr_lay.addWidget(lbl_mr_prefix)
+            self._lbl_mr = QLabel(f"MR {_mr_val}", mr_row)
+            self._lbl_mr.setObjectName("ResourceMrBadge")
+            mr_lay.addWidget(self._lbl_mr)
+            mr_lay.addStretch(1)
+            self._detail_lay.addWidget(mr_row)
+            self._apply_badge_styles()
 
         if not self.record.components:
             lbl_none = QLabel(

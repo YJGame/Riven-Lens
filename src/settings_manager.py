@@ -13,6 +13,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.data_updater import get_data_dir
 from src.io_utils import resolve_user_config_path
+from src.theme_tokens import (
+    adjust_lightness,
+    blend_hex,
+    contrast_ratio,
+    relative_luminance,
+    resolve_safe_theme_tokens,
+    resolve_safe_theme_tokens_from_colors,
+)
 
 DEFAULT_SETTINGS_FILENAME = "user_settings.json"
 MIN_OVERLAY_FONT_PX = 10
@@ -65,7 +73,7 @@ def clamp_miss_collapse_count(value: Any) -> int:
 
 # Curated Warframe-inspired overlay color palettes + free custom color support
 THEME_COLOR_KEYS = ("bg", "border", "accent", "text")
-DEFAULT_THEME_PRESET = "orokin_void"
+DEFAULT_THEME_PRESET = "paper_brutal"
 THEME_PRESET_ORDER = (
     "orokin_void",
     "orokin_prime",
@@ -885,9 +893,12 @@ def build_themed_menu_qss(
     Windows Qt6 native styles never render invisible black-on-dark menu text.
     """
     colors = theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
-    bg = str(colors.get("bg", "#120C20") or "#120C20")
-    accent = str(colors.get("accent", colors.get("border", "#A876FF")) or "#A876FF")
-    text = str(colors.get("text", "#F3ECFF") or "#F3ECFF")
+    tokens = resolve_safe_theme_tokens_from_colors(colors)
+    bg = tokens["bg"]
+    accent = tokens["accent"]
+    text = tokens["text"]
+    is_light = tokens["is_light"]
+    is_brutal = tokens["is_paper_brutal"]
 
     def _hex_to_rgb(h: str, fallback: Tuple[int, int, int] = (18, 12, 32)) -> Tuple[int, int, int]:
         s = str(h or "").strip().lstrip("#")
@@ -900,34 +911,22 @@ def build_themed_menu_qss(
         except ValueError:
             return fallback
 
-    br, bg_g, bb = _hex_to_rgb(bg, (18, 12, 32))
     ar, ag, ab = _hex_to_rgb(accent, (168, 118, 255))
     tr, tg, tb = _hex_to_rgb(text, (243, 236, 255))
 
-    is_light = (0.299 * br + 0.587 * bg_g + 0.114 * bb) / 255.0 >= 0.55
-    if is_light:
-        # Subtle L1/L2 surface for light themes
-        mr = max(0, int(round(br * 0.97)))
-        mg = max(0, int(round(bg_g * 0.97)))
-        mb = max(0, int(round(bb * 0.97)))
-    else:
-        # L2 lifted surface for dark themes
-        mr = min(255, int(round(br + (255 - br) * 0.09)))
-        mg = min(255, int(round(bg_g + (255 - bg_g) * 0.09)))
-        mb = min(255, int(round(bb + (255 - bb) * 0.09)))
-
-    menu_bg = f"#{mr:02X}{mg:02X}{mb:02X}"
-    menu_border = "rgba(0, 0, 0, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
+    menu_bg = tokens["bg_card"] if is_brutal else tokens["bg_elevated"]
+    menu_border = "#181818" if is_brutal else tokens["border_card"]
     sep_color = "rgba(0, 0, 0, 0.10)" if is_light else "rgba(255, 255, 255, 0.10)"
     hover_bg = f"rgba({ar}, {ag}, {ab}, 0.22)"
     pressed_bg = f"rgba({ar}, {ag}, {ab}, 0.34)"
     disabled_fg = f"rgba({tr}, {tg}, {tb}, 0.40)"
     fpx = max(10, min(22, int(font_px or 12)))
+    menu_rad = "2px" if is_brutal else "8px"
 
     return (
         f"QMenu {{"
         f" background-color: {menu_bg}; color: {text};"
-        f" border: 1px solid {menu_border}; border-radius: 8px;"
+        f" border: {'2px' if is_brutal else '1px'} solid {menu_border}; border-radius: {menu_rad};"
         f" padding: 4px; font-size: {fpx}px;"
         f" }}"
         f"QMenu::item {{"

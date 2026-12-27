@@ -23,10 +23,15 @@ from src.worldstate_client import (
 from src.worldstate_tab import WorldstateTabWidget
 
 
+_QAPP: QApplication | None = None
+
+
 def _ensure_qapp() -> QApplication:
+    global _QAPP
     app = QApplication.instance()
     if app is None:
         app = QApplication([])
+    _QAPP = app
     return app
 
 
@@ -228,7 +233,8 @@ class TestWorldstateMultiSourceFailover(unittest.TestCase):
             status_txt = tab._lbl_status.text()
             self.assertIn("已自动切换至备用源", status_txt)
             self.assertNotIn("⚠", status_txt)
-            self.assertIn("#38BDF8", tab._lbl_status.styleSheet())
+            expected_fb_color = "#0369A1" if tab._is_light_theme() else "#38BDF8"
+            self.assertIn(expected_fb_color, tab._lbl_status.styleSheet())
             tab._on_toggle_mirror_bar(True)
             self.assertTrue(len(tab._lbl_source_health.text()) > 10)
             tab.shutdown()
@@ -354,6 +360,162 @@ class TestWorldstateMultiSourceFailover(unittest.TestCase):
         self.assertEqual(localize_event_desc("Corpus Invasion Generic", "zh_CN"), "Corpus 进攻")
         self.assertEqual(localize_event_desc("Grineer Invasion Generic", "zh_CN"), "Grineer 进攻")
         self.assertEqual(localize_event_desc("Infested Invasion Generic", "zh_CN"), "Infested 爆发")
+
+    def test_concurrent_multi_source_complementary_merge_and_sources_meta(self) -> None:
+        """Primary official source returns 200 with empty `ActiveMissions` (fissures) + full VoidTrader/Vault;
+        backup WarframeStatus source returns complete fissures + sortie while missing VoidTrader/Vault.
+        Merged result must combine both without empty overwrites, populate `sources_meta`, and log `[WorldStateMerge]`.
+        """
+        from datetime import datetime, timedelta, timezone
+
+        exp_iso = (datetime.now(tz=timezone.utc) + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+        official_no_fissures = _make_fake_official_worldstate()
+        official_no_fissures["ActiveMissions"] = []  # Empty fissures on official source!
+
+        agg_with_fissures = {
+            "timestamp": datetime.now(tz=timezone.utc).isoformat().replace("+00:00", "Z"),
+            "fissures": [
+                {
+                    "node": "Hepit (Void)",
+                    "missionType": "Capture",
+                    "enemy": "Orokin",
+                    "tier": "Lith",
+                    "tierNum": 1,
+                    "isHard": False,
+                    "isStorm": False,
+                    "expiry": exp_iso,
+                },
+                {
+                    "node": "Ukko (Void)",
+                    "missionType": "Capture",
+                    "enemy": "Orokin",
+                    "tier": "Neo",
+                    "tierNum": 3,
+                    "isHard": True,
+                    "isStorm": False,
+                    "expiry": exp_iso,
+                },
+            ],
+            "sortie": {
+                "boss": "Vay Hek",
+                "faction": "Grineer",
+                "expiry": exp_iso,
+                "variants": [
+                    {"node": "E Prime (Earth)", "missionType": "Exterminate", "modifier": "Augmented Enemy Armor"},
+                ],
+            },
+            # Intentionally omit voidTrader & vaultTrader to verify official data is never overwritten by empty
+        }
+
+        def off_ok(url: str, timeout: int) -> dict:
+            if "api.warframe.com" in url:
+                return official_no_fissures
+            raise TimeoutError("secondary official mirror timed out")
+
+        def agg_ok(url: str, timeout: int) -> dict:
+            return agg_with_fissures
+
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertLogs("src.worldstate_client", level="INFO") as cm:
+                snap = fetch_worldstate(
+                    lang="zh_CN",
+                    cache_path=Path(td) / "ws_cache.json",
+                    fetcher=agg_ok,
+                    official_fetcher=off_ok,
+                )
+
+            # Fissures filled from WarframeStatus; VoidTrader & PrimeVault preserved from DE Official CDN
+            self.assertEqual(len(snap.fissures), 2)
+            self.assertIsNotNone(snap.sortie)
+            self.assertEqual(snap.sortie.boss, "Vay Hek")
+            self.assertIsNotNone(snap.void_trader)
+            self.assertGreaterEqual(len(snap.void_trader.inventory), 1)
+            self.assertIsNotNone(snap.prime_vault_trader)
+            self.assertEqual(len(snap.prime_vault_trader.relic_paths), 1)
+
+            # sources_meta accurately tracks each module's winning source
+            self.assertEqual(snap.sources_meta.get("fissures"), "WarframeStatus")
+            self.assertEqual(snap.sources_meta.get("sortie"), "WarframeStatus")
+            self.assertEqual(snap.sources_meta.get("voidTrader"), "DE Official CDN")
+            self.assertEqual(snap.sources_meta.get("vaultTrader"), "DE Official CDN")
+
+            # `[WorldStateMerge]` comparison log emitted with source statuses and module counts
+            merged_log_text = "\n".join(cm.output)
+            self.assertIn("[WorldStateMerge]", merged_log_text)
+            self.assertIn("DE Official CDN: OK(200)", merged_log_text)
+            self.assertIn("WarframeStatus: OK(200)", merged_log_text)
+            self.assertIn("fissures=2", merged_log_text)
+            self.assertIn("voidTrader=", merged_log_text)
+
+    def test_official_conquests_parsed_into_deep_and_temporal_archimedea(self) -> None:
+        from datetime import datetime, timezone
+        from src.worldstate_client import (
+            parse_worldstate_payload,
+            synthesize_warframestat_payload_from_official,
+        )
+
+        now_ms = int(datetime.now(tz=timezone.utc).timestamp() * 1000)
+        act_ms = str(now_ms - 3600 * 1000)
+        exp_ms = str(now_ms + 3 * 86400 * 1000)
+        official_raw = {
+            "Conquests": [
+                {
+                    "Activation": {"$date": {"$numberLong": act_ms}},
+                    "Expiry": {"$date": {"$numberLong": exp_ms}},
+                    "Type": "CT_LAB",
+                    "Missions": [
+                        {
+                            "faction": "FC_MITW",
+                            "missionType": "MT_DEFENSE",
+                            "difficulties": [
+                                {"type": "CD_NORMAL", "deviation": "HostileSecurity", "risks": ["AntiMaterialWeapons"]},
+                                {
+                                    "type": "CD_HARD",
+                                    "deviation": "HostileSecurity",
+                                    "risks": ["AntiMaterialWeapons", "EMPBlackHole"],
+                                },
+                            ],
+                        }
+                    ],
+                    "Variables": ["ContactDamage", "Exhaustion"],
+                },
+                {
+                    "Activation": {"$date": {"$numberLong": act_ms}},
+                    "Expiry": {"$date": {"$numberLong": exp_ms}},
+                    "Type": "CT_HEX",
+                    "Missions": [
+                        {
+                            "faction": "FC_TECHROT",
+                            "missionType": "MT_ENDLESS_CAPTURE",
+                            "difficulties": [
+                                {"type": "CD_NORMAL", "deviation": "MutatedEnemies", "risks": ["MiasmiteHive"]},
+                                {
+                                    "type": "CD_HARD",
+                                    "deviation": "MutatedEnemies",
+                                    "risks": ["MiasmiteHive", "Quicksand"],
+                                },
+                            ],
+                        }
+                    ],
+                    "Variables": ["DullBlades", "Starvation"],
+                },
+            ]
+        }
+
+        payload = synthesize_warframestat_payload_from_official(official_raw, {}, lang="zh_CN")
+        snap = parse_worldstate_payload(payload, lang="zh_CN")
+        self.assertEqual([a.kind for a in snap.archimedeas], ["CT_LAB", "CT_HEX"])
+
+        deep, temp = snap.archimedeas[0], snap.archimedeas[1]
+        self.assertEqual(deep.missions[0].mission_type, "Mirror Defense")
+        self.assertEqual([r.key for r in deep.missions[0].risks], ["AntiMaterialWeapons", "EMPBlackHole"])
+        self.assertEqual([r.is_hard for r in deep.missions[0].risks], [False, True])
+        self.assertEqual([p.key for p in deep.personal_modifiers], ["ContactDamage", "Exhaustion"])
+
+        self.assertEqual(temp.missions[0].mission_type, "Legacyte Harvest")
+        self.assertEqual([r.key for r in temp.missions[0].risks], ["MiasmiteHive", "Quicksand"])
+        self.assertEqual([r.is_hard for r in temp.missions[0].risks], [False, True])
+        self.assertEqual([p.key for p in temp.personal_modifiers], ["DullBlades", "Starvation"])
 
 
 if __name__ == "__main__":

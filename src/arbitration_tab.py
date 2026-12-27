@@ -763,7 +763,15 @@ class ArbitrationTabWidget(QWidget):
         self._update_status_bar()
 
     def _update_refresh_btn(self) -> None:
-        base = _t(self._lang, "🔄 刷新", "🔄 Refresh")
+        base = _t(self._lang, "刷新", "Refresh")
+        from PyQt6.QtCore import QSize
+        from src.icon_manager import IconManager
+        from src.theme_tokens import resolve_safe_theme_tokens_from_colors
+
+        t = resolve_safe_theme_tokens_from_colors(self._theme_colors)
+        px = max(13, self._fpx(13))
+        self._btn_refresh.setIcon(IconManager.instance().get_mono_glyph_icon("refresh", size=px, color_hex=str(t["accent_fg"])))
+        self._btn_refresh.setIconSize(QSize(px, px))
         if self._cooldown_remaining_sec > 0 and not self._is_fetching:
             self._btn_refresh.setText(f"{base} ({self._cooldown_remaining_sec}s)")
         else:
@@ -1088,9 +1096,23 @@ class ArbitrationTabWidget(QWidget):
         ref_local_date = aligned_now.astimezone().date()
 
         # 1. Current Active Arbitration Hero Card
-        sec_cur = QLabel(_t(lang, "⚖ 当前进行中仲裁", "⚖ Active Arbitration"))
+        from src.icon_manager import IconManager
+        from src.theme_tokens import resolve_safe_theme_tokens_from_colors
+
+        _t_tok = resolve_safe_theme_tokens_from_colors(self._theme_colors)
+        _im = IconManager.instance()
+        sec_cur_row = QHBoxLayout()
+        sec_cur_row.setContentsMargins(0, 0, 0, 0)
+        sec_cur_row.setSpacing(5)
+        sec_cur_ic = QLabel()
+        sec_cur_ic.setFixedSize(15, 15)
+        sec_cur_ic.setStyleSheet("background: transparent; border: none;")
+        sec_cur_ic.setPixmap(_im.get_mono_glyph_icon("scale", size=15, color_hex=str(_t_tok["text"])).pixmap(15, 15))
+        sec_cur_row.addWidget(sec_cur_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+        sec_cur = QLabel(_t(lang, "当前进行中仲裁", "Active Arbitration"))
         sec_cur.setObjectName("ArbSectionTitle")
-        self._body_lay.addWidget(sec_cur)
+        sec_cur_row.addWidget(sec_cur, 1)
+        self._body_lay.addLayout(sec_cur_row)
 
         cur = w.current
         if cur is not None:
@@ -1222,8 +1244,13 @@ class ArbitrationTabWidget(QWidget):
         # 3. Upcoming Schedule Header + S/A/B/C/D Filter Pills + 24h/48h Toggle
         hdr_row = QHBoxLayout()
         hdr_row.setSpacing(8)
+        sec_up_ic = QLabel()
+        sec_up_ic.setFixedSize(15, 15)
+        sec_up_ic.setStyleSheet("background: transparent; border: none;")
+        sec_up_ic.setPixmap(_im.get_mono_glyph_icon("calendar", size=15, color_hex=str(_t_tok["text"])).pixmap(15, 15))
+        hdr_row.addWidget(sec_up_ic, 0, Qt.AlignmentFlag.AlignVCenter)
         sec_up = QLabel(
-            _t(lang, f"📅 未来 {self._upcoming_hours} 小时仲裁排期", f"📅 Upcoming {self._upcoming_hours}h Schedule")
+            _t(lang, f"未来 {self._upcoming_hours} 小时仲裁排期", f"Upcoming {self._upcoming_hours}h Schedule")
         )
         sec_up.setObjectName("ArbSectionTitle")
         hdr_row.addWidget(sec_up, stretch=1)

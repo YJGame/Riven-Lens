@@ -26,13 +26,33 @@ from PyQt6.QtCore import (
     QPoint,
     QPropertyAnimation,
     QRect,
+    QRectF,
     QSize,
     QStringListModel,
     Qt,
     QTimer,
+    pyqtProperty,
     pyqtSignal,
 )
-from PyQt6.QtGui import QCloseEvent, QColor, QFont, QGuiApplication, QHideEvent, QIcon, QKeyEvent, QKeySequence, QMoveEvent, QPixmap, QResizeEvent, QShortcut, QShowEvent, QWheelEvent
+from PyQt6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QFont,
+    QGuiApplication,
+    QHideEvent,
+    QIcon,
+    QKeyEvent,
+    QKeySequence,
+    QMoveEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QResizeEvent,
+    QShortcut,
+    QShowEvent,
+    QWheelEvent,
+)
 from PyQt6.QtWidgets import (
     QCheckBox,
     QColorDialog,
@@ -105,12 +125,14 @@ from src.settings_manager import (
     THEME_PRESETS,
     VALID_EE_LOG_DELAYS_MS,
     UserSettings,
+    blend_hex,
     build_themed_menu_qss,
     clamp_overlay_font_size,
     is_paper_brutal_theme,
     normalize_ee_log_delay_ms,
     normalize_hex_color,
     normalize_tab_order,
+    resolve_safe_theme_tokens_from_colors,
     resolve_theme_colors,
     scale_ui_font_px,
 )
@@ -396,7 +418,6 @@ class _WrappingCheckBox(QCheckBox):
         self._wrap_lbl = QLabel("", self)
         self._wrap_lbl.setObjectName("WrapChkLabel")
         self._wrap_lbl.setWordWrap(True)
-        self._wrap_lbl.setStyleSheet("background: transparent; border: none;")
         self._wrap_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._wrap_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
         lay.addWidget(self._wrap_lbl, stretch=1)
@@ -434,16 +455,194 @@ class _WrappingCheckBox(QCheckBox):
         self.updateGeometry()
 
 
+class RetroToggleSwitch(QCheckBox):
+    """Self-painted Neo-Brutalist / retro sliding toggle switch inheriting QCheckBox.
+
+    Preserves full `QCheckBox` API compatibility (`isChecked`, `setChecked`, `toggled`,
+    `stateChanged`, `text`, `setText`), enforces `NoFocus` + `PointingHandCursor`, renders
+    wrapping primary-color label on the left and a right-aligned 40x20px sliding track on
+    the right, and smoothly animates the knob over 120ms (`OutCubic`).
+    """
+
+    def __init__(self, text: str = "", parent: Optional[QWidget] = None) -> None:
+        super().__init__("", parent)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self._full_text: str = ""
+        self._knob_pos: float = 0.0
+        self._track_w: int = 40
+        self._track_h: int = 20
+
+        # Theme-derived colors (updated dynamically via `set_theme_tokens`)
+        self._border_hex: str = "#181818"
+        self._accent_hex: str = "#D62828"
+        self._accent_fg_hex: str = "#FFFFFF"
+        self._track_off_hex: str = "#E5DFD5"
+        self._knob_off_hex: str = "#FFFFFF"
+
+        self._lay = QHBoxLayout(self)
+        self._lay.setContentsMargins(0, 2, self._track_w + 10, 2)
+        self._lay.setSpacing(0)
+        self._wrap_lbl = QLabel("", self)
+        self._wrap_lbl.setObjectName("WrapChkLabel")
+        self._wrap_lbl.setWordWrap(True)
+        self._wrap_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._wrap_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+        self._lay.addWidget(self._wrap_lbl, stretch=1)
+
+        self._slide_anim = QPropertyAnimation(self, b"knob_pos", self)
+        self._slide_anim.setDuration(120)
+        self._slide_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.toggled.connect(self._on_toggled_animate)
+
+        if text:
+            self.setText(text)
+
+    def _get_knob_pos(self) -> float:
+        return self._knob_pos
+
+    def _set_knob_pos(self, val: float) -> None:
+        clamped = max(0.0, min(1.0, float(val)))
+        if clamped != self._knob_pos:
+            self._knob_pos = clamped
+            self.update()
+
+    knob_pos = pyqtProperty(float, fget=_get_knob_pos, fset=_set_knob_pos)
+
+    def _on_toggled_animate(self, checked: bool) -> None:
+        target = 1.0 if checked else 0.0
+        try:
+            self._slide_anim.stop()
+            self._slide_anim.setStartValue(self._knob_pos)
+            self._slide_anim.setEndValue(target)
+            self._slide_anim.start()
+        except RuntimeError:
+            self._knob_pos = target
+            self.update()
+
+    def checkStateSet(self) -> None:  # noqa: N802
+        super().checkStateSet()
+        if self.signalsBlocked() or not self.isVisible():
+            try:
+                self._slide_anim.stop()
+            except RuntimeError:
+                pass
+            self._knob_pos = 1.0 if self.isChecked() else 0.0
+            self.update()
+
+    def set_theme_tokens(self, tokens: dict, font_px: int = 13) -> None:
+        is_light = bool(tokens.get("is_light", True))
+        bg_card = str(tokens.get("bg_card") or "#FFFFFF")
+        bg_elev = str(tokens.get("bg_elevated") or "#FBF8F3")
+        border = str(tokens.get("border") or "#181818")
+        accent = str(tokens.get("accent") or "#D62828")
+        accent_fg = str(tokens.get("accent_fg") or "#FFFFFF")
+        text = str(tokens.get("text") or "#181818")
+
+        self._border_hex = border
+        self._accent_hex = accent
+        self._accent_fg_hex = accent_fg
+        # Ensure off-track has crisp separation from card background on both light & dark themes
+        self._track_off_hex = (
+            blend_hex(bg_elev, border, 0.14) if is_light else blend_hex(bg_card, text, 0.16)
+        )
+        self._knob_off_hex = "#FFFFFF" if is_light else blend_hex(text, "#FFFFFF", 0.35)
+
+        h = max(18, min(26, int(round(max(10, int(font_px)) * 1.54))))
+        w = h * 2
+        if w != self._track_w or h != self._track_h:
+            self._track_w = w
+            self._track_h = h
+            self._lay.setContentsMargins(0, 2, self._track_w + 10, 2)
+            self.updateGeometry()
+        self.update()
+
+    def setText(self, text: str) -> None:  # noqa: N802
+        self._full_text = str(text or "")
+        super().setText("")
+        self._wrap_lbl.setText(self._full_text)
+        self.updateGeometry()
+
+    def text(self) -> str:
+        return self._full_text
+
+    def hitButton(self, pos: QPoint) -> bool:  # noqa: N802
+        return self.rect().contains(pos)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        text_w = max(48, width - (self._track_w + 12))
+        lbl_h = self._wrap_lbl.heightForWidth(text_w)
+        if lbl_h < 0:
+            lbl_h = self._wrap_lbl.sizeHint().height()
+        return max(self._track_h + 6, lbl_h + 6)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        w = max(140, self.width() if self.width() > 40 else 280)
+        return QSize(w, self.heightForWidth(w))
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(self._track_w + 60, self.heightForWidth(max(140, self.width() if self.width() > 40 else 240)))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self.updateGeometry()
+
+    def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if not self.isEnabled():
+            painter.setOpacity(0.45)
+
+        tw = float(self._track_w)
+        th = float(self._track_h)
+        tx = float(self.width()) - tw - 2.0
+        ty = (float(self.height()) - th) / 2.0
+
+        # Track fill interpolates smoothly between off-track and theme accent
+        track_hex = blend_hex(self._track_off_hex, self._accent_hex, self._knob_pos)
+        track_rect = QRectF(tx + 1.0, ty + 1.0, tw - 2.0, th - 2.0)
+        painter.setPen(QPen(QColor(self._border_hex), 2.0))
+        painter.setBrush(QColor(track_hex))
+        painter.drawRoundedRect(track_rect, 3.0, 3.0)
+
+        # Crisp square sliding knob with 1.5px border
+        inset = 3.5
+        knob_size = max(10.0, th - inset * 2.0)
+        min_kx = tx + inset
+        max_kx = tx + tw - inset - knob_size
+        kx = min_kx + (max_kx - min_kx) * self._knob_pos
+        ky = ty + (th - knob_size) / 2.0
+        knob_hex = blend_hex(self._knob_off_hex, self._accent_fg_hex, self._knob_pos)
+        painter.setPen(QPen(QColor(self._border_hex), 1.5))
+        painter.setBrush(QColor(knob_hex))
+        painter.drawRoundedRect(QRectF(kx, ky, knob_size, knob_size), 2.0, 2.0)
+        painter.end()
+
+
 class _WrappingSectionButton(QPushButton):
     """Collapsible section header QPushButton whose text wraps cleanly at narrow widths."""
 
     def __init__(self, text: str = "", parent: Optional[QWidget] = None) -> None:
         super().__init__("", parent)
         self._full_text: str = ""
+        self._icon_obj: QIcon = QIcon()
+        self._icon_px: int = 15
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(12, 8, 12, 8)
-        lay.setSpacing(0)
+        lay.setSpacing(6)
+        self._icon_lbl = QLabel("", self)
+        self._icon_lbl.setFixedSize(self._icon_px, self._icon_px)
+        self._icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._icon_lbl.setStyleSheet("background: transparent; border: none;")
+        self._icon_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._icon_lbl.hide()
+        lay.addWidget(self._icon_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
         self._wrap_lbl = QLabel("", self)
         self._wrap_lbl.setObjectName("WrapSectionLabel")
         self._wrap_lbl.setWordWrap(True)
@@ -453,6 +652,26 @@ class _WrappingSectionButton(QPushButton):
         lay.addWidget(self._wrap_lbl, stretch=1)
         if text:
             self.setText(text)
+
+    def setIcon(self, icon: QIcon) -> None:  # noqa: N802
+        self._icon_obj = icon if icon is not None else QIcon()
+        super().setIcon(QIcon())
+        self._sync_icon_label()
+
+    def setIconSize(self, size: QSize) -> None:  # noqa: N802
+        self._icon_px = max(12, min(28, int(size.width())))
+        super().setIconSize(QSize(self._icon_px, self._icon_px))
+        self._sync_icon_label()
+
+    def _sync_icon_label(self) -> None:
+        if self._icon_obj.isNull():
+            self._icon_lbl.clear()
+            self._icon_lbl.hide()
+        else:
+            self._icon_lbl.setFixedSize(self._icon_px, self._icon_px)
+            self._icon_lbl.setPixmap(self._icon_obj.pixmap(self._icon_px, self._icon_px))
+            self._icon_lbl.show()
+        self.updateGeometry()
 
     def setText(self, text: str) -> None:  # noqa: N802
         self._full_text = str(text or "")
@@ -467,7 +686,8 @@ class _WrappingSectionButton(QPushButton):
         return True
 
     def heightForWidth(self, width: int) -> int:  # noqa: N802
-        text_w = max(60, width - 24)
+        icon_extra = (self._icon_px + 6) if not self._icon_obj.isNull() else 0
+        text_w = max(60, width - 24 - icon_extra)
         lbl_h = self._wrap_lbl.heightForWidth(text_w)
         if lbl_h < 0:
             lbl_h = self._wrap_lbl.sizeHint().height()
@@ -741,46 +961,48 @@ class RivenControlPanel(QWidget):
 
     def _apply_stylesheet(self) -> None:
         colors = getattr(self, "_theme_colors", None) or resolve_theme_colors(DEFAULT_THEME_PRESET)
-        bg = colors.get("bg", "#120C20")
-        border = colors.get("border", "#A876FF")
-        accent = colors.get("accent", "#FFD166")
-        text = colors.get("text", "#F3ECFF")
+        tokens = resolve_safe_theme_tokens_from_colors(colors, preset=getattr(self, "_theme_preset", None))
+        bg = tokens["bg"]
+        border = tokens["border"]
+        accent = tokens["accent"]
+        accent_text = tokens["accent_text"]
+        text = tokens["text"]
 
-        # 3-tier luminance ladder (canvas -> elevated card -> hover/active) adaptive to dark & light themes
-        _bg_col = QColor(bg)
-        _is_light = (0.299 * _bg_col.red() + 0.587 * _bg_col.green() + 0.114 * _bg_col.blue()) / 255.0 >= 0.55
-        _is_brutal = is_paper_brutal_theme(colors, getattr(self, "_theme_preset", None))
+        # 3-tier luminance ladder (canvas -> elevated card -> hover/active) via WCAG auto-healed tokens
+        _is_light = tokens["is_light"]
+        _is_brutal = tokens["is_paper_brutal"]
         _elev_target = "#000000" if _is_light else "#FFFFFF"
-        surface = "#FFFFFF" if _is_brutal else self._blend_hex(bg, _elev_target, 0.045 if _is_light else 0.08)
-        surface_hover = "#FBF8F3" if _is_brutal else self._blend_hex(bg, _elev_target, 0.085 if _is_light else 0.125)
+        surface = tokens["bg_card"]
+        surface_hover = tokens["bg_elevated"]
         surface_hdr = "#FFFFFF" if _is_brutal else self._blend_hex(bg, _elev_target, 0.06 if _is_light else 0.10)
         surface_inner = "#F7F3EC" if _is_brutal else self._blend_hex(bg, _elev_target, 0.035 if _is_light else 0.055)
         input_bg = "#FFFFFF" if _is_brutal else self._blend_hex(bg, "#FFFFFF" if _is_light else "#000000", 0.35 if _is_light else 0.22)
         focus_bg = "#FFFFFF" if _is_brutal else self._blend_hex(bg, accent, 0.08)
-        card_border = "#181818" if _is_brutal else ("rgba(0, 0, 0, 0.14)" if _is_light else "rgba(255, 255, 255, 0.14)")
-        control_border = "#181818" if _is_brutal else ("rgba(0, 0, 0, 0.18)" if _is_light else "rgba(255, 255, 255, 0.18)")
+        card_border = tokens["border_card"]
+        control_border = tokens["border_elevated"]
         card_border_subtle = "rgba(24, 24, 24, 0.28)" if _is_brutal else ("rgba(0, 0, 0, 0.10)" if _is_light else "rgba(255, 255, 255, 0.10)")
         sep_line = "rgba(24, 24, 24, 0.20)" if _is_brutal else ("rgba(0, 0, 0, 0.08)" if _is_light else "rgba(255, 255, 255, 0.08)")
-        hover_border = accent if _is_brutal else self._rgba_str(accent, 0.65)
+        hover_border = accent_text if _is_brutal else self._rgba_str(accent_text, 0.65)
         border_soft = "#181818" if _is_brutal else self._blend_hex(bg, border, 0.36)
         border_dim = card_border
-        # 3-tier text contrast hierarchy derived dynamically from theme colors
-        text_tier2 = "#181818" if _is_brutal else self._blend_hex(text, bg, 0.16)
-        text_tier3 = "rgba(24, 24, 24, 0.58)" if _is_brutal else self._rgba_str(text, 0.58)
+        # 3-tier text contrast hierarchy derived dynamically from WCAG-healed tokens
+        text_tier2 = "#181818" if _is_brutal else text
+        text_tier3 = tokens["text_muted"]
         muted_text = text_tier3
-        title_text = "#181818" if _is_brutal else self._blend_hex(text, accent, 0.22)
+        title_text = "#181818" if _is_brutal else self._blend_hex(text, accent_text, 0.22)
 
         btn_bg = accent if _is_brutal else self._blend_hex(bg, border, 0.62)
         btn_hover = "#B91C1C" if _is_brutal else self._blend_hex(bg, border, 0.78)
         btn_pressed = "#991B1B" if _is_brutal else self._blend_hex(bg, border, 0.46)
-        btn_fg = "#FFFFFF" if _is_brutal else self._contrast_text_hex(btn_bg)
+        btn_fg = tokens["accent_fg"] if _is_brutal else self._contrast_text_hex(btn_bg)
 
         sec_bg = "#FFFFFF" if _is_brutal else surface_hover
         sec_hover = "#F7F3EC" if _is_brutal else self._blend_hex(bg, _elev_target, 0.10 if _is_light else 0.13)
         sec_pressed = "#EDE6DA" if _is_brutal else surface
-        accent_btn_bg = "#FFFFFF" if _is_brutal else self._blend_hex(bg, accent, 0.20)
-        accent_btn_hover = "#FEE2E2" if _is_brutal else self._blend_hex(bg, accent, 0.32)
-        accent_btn_pressed = "#FECACA" if _is_brutal else self._blend_hex(bg, accent, 0.14)
+        accent_btn_bg = accent if _is_brutal else self._blend_hex(bg, accent, 0.20)
+        accent_btn_fg = tokens["accent_fg"] if _is_brutal else text
+        accent_btn_hover = "#B91C1C" if _is_brutal else self._blend_hex(bg, accent, 0.32)
+        accent_btn_pressed = "#991B1B" if _is_brutal else self._blend_hex(bg, accent, 0.14)
         # Neo-Brutalist border tokens (pure Qt QSS hard shadow, zero box-shadow)
         brutal_card_css = (
             "border: 2px solid #181818; border-right: 4px solid #181818; "
@@ -800,12 +1022,18 @@ class RivenControlPanel(QWidget):
             if _is_brutal
             else f"border: 1px solid {control_border}; border-radius: 6px;"
         )
+        brutal_accent_btn_css = (
+            "border: 2px solid #181818; border-right: 4px solid #181818; "
+            "border-bottom: 4px solid #181818; border-radius: 2px;"
+            if _is_brutal
+            else f"border: 1px solid {accent};"
+        )
         brutal_input_css = (
             "border: 2px solid #181818; border-radius: 2px;"
             if _is_brutal
             else f"border: 1px solid {control_border}; border-radius: 6px;"
         )
-        input_fg = text if _is_brutal else accent
+        input_fg = text if _is_brutal else accent_text
         tab_rad = "2px" if _is_brutal else "6px"
         tab_pane_css = (
             "border: 2px solid #181818; border-right: 4px solid #181818; "
@@ -815,7 +1043,7 @@ class RivenControlPanel(QWidget):
         )
         tab_unsel_border = "2px solid #181818" if _is_brutal else f"1px solid {card_border}"
         tab_sel_bg = accent if _is_brutal else surface_hdr
-        tab_sel_fg = "#FFFFFF" if _is_brutal else accent
+        tab_sel_fg = tokens["accent_fg"] if _is_brutal else accent_text
         tab_sel_border = "2px solid #181818" if _is_brutal else f"1px solid {hover_border}"
         tab_sel_bottom = "none" if _is_brutal else f"2px solid {accent}"
         from src.dummy_proof import compute_contrast_ratio
@@ -834,6 +1062,51 @@ class RivenControlPanel(QWidget):
         f12 = self._fpx(12)
         f11 = self._fpx(11)
 
+        tt_bg = "#FFFFFF" if _is_brutal else tokens["bg_elevated"]
+        tt_bd = "1.5px solid #181818" if _is_brutal else f"1px solid {border}"
+        tt_rad = "2px" if _is_brutal else "4px"
+        tooltip_qss = (
+            f"QToolTip {{\n"
+            f"    background-color: {tt_bg};\n"
+            f"    color: {text};\n"
+            f"    border: {tt_bd};\n"
+            f"    border-radius: {tt_rad};\n"
+            f"    padding: 4px 8px;\n"
+            f"    font-size: {f11}px;\n"
+            f"}}"
+        )
+        # Apply QToolTip theme globally so top-level tooltip popups in every tab/dialog/overlay follow the active theme
+        try:
+            from PyQt6.QtGui import QPalette
+            from PyQt6.QtWidgets import QApplication, QToolTip
+
+            _tt_base = QColor(tt_bg)
+            _tt_text = QColor(text)
+            _tt_pal = QToolTip.palette()
+            for _grp in (
+                QPalette.ColorGroup.Active,
+                QPalette.ColorGroup.Inactive,
+                QPalette.ColorGroup.Disabled,
+            ):
+                _tt_pal.setColor(_grp, QPalette.ColorRole.ToolTipBase, _tt_base)
+                _tt_pal.setColor(_grp, QPalette.ColorRole.ToolTipText, _tt_text)
+            QToolTip.setPalette(_tt_pal)
+
+            _qapp = QApplication.instance()
+            if _qapp is not None and isinstance(_qapp, QApplication):
+                _app_pal = _qapp.palette()
+                for _grp in (
+                    QPalette.ColorGroup.Active,
+                    QPalette.ColorGroup.Inactive,
+                    QPalette.ColorGroup.Disabled,
+                ):
+                    _app_pal.setColor(_grp, QPalette.ColorRole.ToolTipBase, _tt_base)
+                    _app_pal.setColor(_grp, QPalette.ColorRole.ToolTipText, _tt_text)
+                _qapp.setPalette(_app_pal)
+                _qapp.setStyleSheet(tooltip_qss)
+        except Exception:
+            pass
+
         self.setStyleSheet(
             f"""
             QWidget {{
@@ -845,14 +1118,7 @@ class RivenControlPanel(QWidget):
             QLabel {{
                 background-color: transparent;
             }}
-            QToolTip {{
-                background-color: {surface_hdr};
-                color: {text};
-                border: 1px solid {border};
-                border-radius: 6px;
-                padding: 4px 8px;
-                font-size: {f12}px;
-            }}
+            {tooltip_qss}
             QLabel#PanelMeta12 {{
                 color: {text_tier2};
                 font-size: {f12}px;
@@ -933,8 +1199,8 @@ class RivenControlPanel(QWidget):
             QPushButton#DropdownIconBtn {{
                 background-color: {sec_bg};
                 color: {text};
-                border: 1px solid {control_border};
-                border-radius: 6px;
+                border: {"2px solid #181818" if _is_brutal else f"1px solid {control_border}"};
+                border-radius: {"2px" if _is_brutal else "6px"};
                 padding: 4px 0px;
                 font-size: {f13}px;
                 font-weight: bold;
@@ -943,7 +1209,8 @@ class RivenControlPanel(QWidget):
             }}
             QPushButton#DropdownIconBtn:hover {{
                 background-color: {sec_hover};
-                border-color: {hover_border};
+                border-color: {"#181818" if _is_brutal else hover_border};
+                color: {accent if _is_brutal else text};
             }}
             QPushButton#DropdownIconBtn:pressed {{
                 background-color: {sec_pressed};
@@ -1026,6 +1293,14 @@ class RivenControlPanel(QWidget):
                 padding: 4px 10px;
                 font-size: {f12}px;
             }}
+            QComboBox#CompactCombo {{
+                min-width: 0px;
+                padding: 2px 6px;
+                min-height: 22px;
+                font-size: {f11}px;
+                border: {"1.5px solid #181818" if _is_brutal else f"1px solid {control_border}"};
+                border-radius: {"2px" if _is_brutal else "5px"};
+            }}
             QComboBox QAbstractItemView {{
                 background-color: {surface};
                 color: {text};
@@ -1063,29 +1338,55 @@ class RivenControlPanel(QWidget):
             }}
             QPushButton#SecondaryBtn:hover {{
                 background-color: {sec_hover};
-                border-color: {hover_border};
+                border-color: {"#181818" if _is_brutal else hover_border};
+                color: {accent if _is_brutal else text};
             }}
             QPushButton#SecondaryBtn:pressed {{
                 background-color: {sec_pressed};
-                border-color: {border};
+                border-color: {"#181818" if _is_brutal else border};
             }}
             QPushButton#SecondaryBtn:disabled {{
                 background-color: {disabled_bg};
                 color: {disabled_fg};
                 border-color: {border_dim};
             }}
+            QPushButton#CompactSecondaryBtn {{
+                background-color: {sec_bg};
+                color: {text};
+                border: {"1.5px solid #181818" if _is_brutal else f"1px solid {control_border}"};
+                border-radius: {"2px" if _is_brutal else "5px"};
+                padding: 3px 10px;
+                font-size: {f11}px;
+                font-weight: 600;
+                outline: none;
+            }}
+            QPushButton#CompactSecondaryBtn:hover {{
+                background-color: {sec_hover};
+                border-color: {"#181818" if _is_brutal else hover_border};
+                color: {accent_text if _is_brutal else text};
+            }}
+            QPushButton#CompactSecondaryBtn:pressed {{
+                background-color: {sec_pressed};
+                border-color: {"#181818" if _is_brutal else border};
+            }}
+            QPushButton#CompactSecondaryBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {border_dim};
+            }}
             QPushButton#AccentBtn {{
                 background-color: {accent_btn_bg};
-                color: {text};
-                border: 1px solid {accent};
+                color: {accent_btn_fg};
+                {brutal_accent_btn_css}
                 outline: none;
             }}
             QPushButton#AccentBtn:hover {{
                 background-color: {accent_btn_hover};
-                border-color: {accent};
+                border-color: {"#181818" if _is_brutal else accent};
             }}
             QPushButton#AccentBtn:pressed {{
                 background-color: {accent_btn_pressed};
+                border-color: {"#181818" if _is_brutal else accent};
             }}
             QPushButton#AccentBtn:disabled {{
                 background-color: {disabled_bg};
@@ -1142,22 +1443,25 @@ class RivenControlPanel(QWidget):
             }}
             QCheckBox, QRadioButton {{
                 spacing: 8px;
+                background-color: transparent;
                 color: {text};
                 font-size: {f13}px;
                 outline: none;
             }}
             QCheckBox:hover, QRadioButton:hover {{
-                color: {accent};
+                color: {text if _is_brutal else accent};
             }}
             QCheckBox:disabled, QRadioButton:disabled {{
                 color: {disabled_fg};
             }}
             QLabel#WrapChkLabel {{
+                background-color: transparent;
+                border: none;
                 color: {text};
                 font-size: {f13}px;
             }}
             QCheckBox:hover QLabel#WrapChkLabel {{
-                color: {accent};
+                color: {text if _is_brutal else accent};
             }}
             QLabel#WrapChkLabel:disabled {{
                 color: {disabled_fg};
@@ -1173,7 +1477,7 @@ class RivenControlPanel(QWidget):
             QCheckBox::indicator {{
                 width: 16px;
                 height: 16px;
-                border-radius: 4px;
+                border-radius: {"2px" if _is_brutal else "4px"};
                 border: 1.5px solid {border};
                 background-color: {input_bg};
             }}
@@ -1181,8 +1485,8 @@ class RivenControlPanel(QWidget):
                 border-color: {accent};
             }}
             QCheckBox::indicator:checked {{
-                background-color: {border};
-                border-color: {accent};
+                background-color: {accent if _is_brutal else border};
+                border-color: {"#181818" if _is_brutal else accent};
             }}
             QCheckBox::indicator:disabled {{
                 background-color: {disabled_bg};
@@ -1243,12 +1547,41 @@ class RivenControlPanel(QWidget):
             + build_themed_menu_qss(colors, f12)
         )
 
+        runtime_colors = {
+            "bg": bg,
+            "border": border,
+            "accent": accent,
+            "text": text,
+        }
         for tab_w in self._iter_loaded_tabs():
             if hasattr(tab_w, "set_theme_colors"):
-                tab_w.set_theme_colors(colors)
+                tab_w.set_theme_colors(runtime_colors)
         if hasattr(self, "_manual_tab"):
-            self._manual_tab.set_theme_colors(colors)
+            self._manual_tab.set_theme_colors(runtime_colors)
         self._refresh_main_tab_titles()
+
+        for sw in self.findChildren(RetroToggleSwitch):
+            sw.set_theme_tokens(tokens, self._font_px)
+
+        if hasattr(self, "_lbl_theme_heal_hint"):
+            if tokens["healed"]:
+                is_zh = str(getattr(self, "_ui_lang", "zh_CN")).startswith("zh")
+                hint_txt = (
+                    "已自动微调对比度以保证可读"
+                    if is_zh
+                    else "Contrast auto-adjusted for readability"
+                )
+                fields_str = ", ".join(tokens["healed_fields"])
+                self._lbl_theme_heal_hint.setText(f"ℹ {hint_txt}")
+                self._lbl_theme_heal_hint.setToolTip(
+                    f"Auto-healed tokens: {fields_str}"
+                )
+                self._lbl_theme_heal_hint.setStyleSheet(
+                    f"color: {tokens['info_text']}; font-size: {f11}px; background: transparent; border: none;"
+                )
+                self._lbl_theme_heal_hint.show()
+            else:
+                self._lbl_theme_heal_hint.hide()
 
         if hasattr(self, "_header_box"):
             self._header_box.setStyleSheet(
@@ -1261,7 +1594,7 @@ class RivenControlPanel(QWidget):
             hdr_font.setBold(True)
             self._header_title.setFont(hdr_font)
             self._header_title.setStyleSheet(
-                f"color: {accent}; font-size: {title_px}px; font-weight: bold; background: transparent; border: none;"
+                f"color: {accent_text}; font-size: {title_px}px; font-weight: bold; background: transparent; border: none;"
             )
         if hasattr(self, "_btn_header_manual"):
             self._btn_header_manual.setStyleSheet(
@@ -1273,8 +1606,12 @@ class RivenControlPanel(QWidget):
         if hasattr(self, "_btn_weapon_dropdown"):
             dd_w = max(38, f13 * 2 + 12)
             self._btn_weapon_dropdown.setFixedWidth(dd_w)
+        if hasattr(self, "_cmb_relic_delay"):
+            self._cmb_relic_delay.setMaximumWidth(max(120, min(140, f11 * 11 + 10)))
         if hasattr(self, "_scroll_content"):
-            self._scroll_content.setStyleSheet(f"background-color: {bg};")
+            self._scroll_content.setStyleSheet(
+                f"QWidget#SettingsScrollContent {{ background-color: {bg}; }}"
+            )
         readonly_css = (
             f"QLineEdit {{ background-color: {input_bg}; color: {muted_text}; "
             f"border: 1px solid {border_dim}; border-radius: 6px; padding: 5px 10px; "
@@ -1292,7 +1629,30 @@ class RivenControlPanel(QWidget):
             self._sep_audio_inner.setStyleSheet(f"border: none; background-color: {sep_line}; max-height: 1px; min-height: 1px; margin: 2px 0;")
         if hasattr(self, "_lbl_db_info"):
             self._lbl_db_info.setStyleSheet(f"color: {muted_text};")
-        amber_fg = "#92400E" if _is_light else "#FDE68A"
+        amber_fg = tokens["warning_text"]
+        from src.icon_manager import IconManager
+
+        _im = IconManager.instance()
+        _ipx = max(14, f12 + 2)
+        if hasattr(self, "_lbl_admin_warn_icon"):
+            self._lbl_admin_warn_icon.setPixmap(
+                _im.get_mono_glyph_icon("warning", size=_ipx, color_hex=amber_fg).pixmap(_ipx, _ipx)
+            )
+        if hasattr(self, "_btn_relaunch_admin"):
+            self._btn_relaunch_admin.setIcon(_im.get_mono_glyph_icon("shield", size=14, color_hex=tokens["accent_fg"]))
+            self._btn_relaunch_admin.setIconSize(QSize(14, 14))
+        if hasattr(self, "_btn_build_optimizer"):
+            self._btn_build_optimizer.setIcon(_im.get_mono_glyph_icon("sliders", size=14, color_hex=text))
+            self._btn_build_optimizer.setIconSize(QSize(14, 14))
+        if hasattr(self, "_btn_listing_copy"):
+            self._btn_listing_copy.setIcon(_im.get_mono_glyph_icon("upload", size=14, color_hex=text))
+            self._btn_listing_copy.setIconSize(QSize(14, 14))
+        if hasattr(self, "_btn_toggle_hotkeys"):
+            self._btn_toggle_hotkeys.setIcon(_im.get_mono_glyph_icon("keyboard", size=15, color_hex=text))
+            self._btn_toggle_hotkeys.setIconSize(QSize(15, 15))
+        if hasattr(self, "_btn_toggle_advanced"):
+            self._btn_toggle_advanced.setIcon(_im.get_mono_glyph_icon("palette", size=15, color_hex=text))
+            self._btn_toggle_advanced.setIconSize(QSize(15, 15))
         if hasattr(self, "_lbl_no_detect_hint"):
             self._lbl_no_detect_hint.setStyleSheet(
                 f"QLabel {{ color: {amber_fg}; background-color: rgba(245, 158, 11, 0.14); "
@@ -1442,6 +1802,7 @@ class RivenControlPanel(QWidget):
         self._scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
 
         self._scroll_content = QWidget()
+        self._scroll_content.setObjectName("SettingsScrollContent")
         content_lay = QVBoxLayout(self._scroll_content)
         content_lay.setContentsMargins(2, 4, 8, 12)
         content_lay.setSpacing(20)
@@ -1455,7 +1816,12 @@ class RivenControlPanel(QWidget):
         )
         adm_lay = QHBoxLayout(self._admin_banner)
         adm_lay.setContentsMargins(10, 6, 10, 6)
-        adm_lay.setSpacing(8)
+        adm_lay.setSpacing(6)
+        self._lbl_admin_warn_icon = QLabel("")
+        self._lbl_admin_warn_icon.setFixedSize(16, 16)
+        self._lbl_admin_warn_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lbl_admin_warn_icon.setStyleSheet("background: transparent; border: none;")
+        adm_lay.addWidget(self._lbl_admin_warn_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         self._lbl_admin_warn = QLabel("")
         self._lbl_admin_warn.setObjectName("PanelMeta12")
         self._lbl_admin_warn.setWordWrap(True)
@@ -1656,7 +2022,7 @@ class RivenControlPanel(QWidget):
 
         wm_link_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_favorite_stats = QPushButton("")
-        self._btn_favorite_stats.setObjectName("AccentBtn")
+        self._btn_favorite_stats.setObjectName("SecondaryBtn")
         self._btn_favorite_stats.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_favorite_stats.clicked.connect(self.favorite_stats_requested.emit)
         wm_link_row.addWidget(self._btn_favorite_stats)
@@ -1677,7 +2043,7 @@ class RivenControlPanel(QWidget):
 
         wfsim_row = _FlowLayout(h_spacing=8, v_spacing=6)
         self._btn_build_optimizer = QPushButton("")
-        self._btn_build_optimizer.setObjectName("AccentBtn")
+        self._btn_build_optimizer.setObjectName("SecondaryBtn")
         self._btn_build_optimizer.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_build_optimizer.clicked.connect(self.open_build_optimizer_requested.emit)
         wfsim_row.addWidget(self._btn_build_optimizer)
@@ -1704,6 +2070,7 @@ class RivenControlPanel(QWidget):
         db_row.addWidget(self._lbl_db_info, stretch=1)
 
         self._btn_update_db = QPushButton("")
+        self._btn_update_db.setObjectName("SecondaryBtn")
         self._btn_update_db.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_update_db.clicked.connect(self.db_update_requested.emit)
         db_row.addWidget(self._btn_update_db)
@@ -1730,56 +2097,71 @@ class RivenControlPanel(QWidget):
         # =====================================================================
         self._grp_prefs = QGroupBox("")
         pref_lay = QVBoxLayout(self._grp_prefs)
-        pref_lay.setSpacing(9)
+        pref_lay.setSpacing(8)
 
-        self._chk_start_monitor = _WrappingCheckBox("")
+        self._chk_start_monitor = RetroToggleSwitch("")
         self._chk_start_monitor.toggled.connect(self._on_start_monitor_toggled)
         pref_lay.addWidget(self._chk_start_monitor)
 
-        self._chk_auto_hide_focus = _WrappingCheckBox("")
+        self._chk_auto_hide_focus = RetroToggleSwitch("")
         self._chk_auto_hide_focus.toggled.connect(self._on_auto_hide_focus_toggled)
         pref_lay.addWidget(self._chk_auto_hide_focus)
 
-        # Optional read-only EE.log Void Relic auto-recognition checkbox + inline settle delay selector
-        relic_auto_row = QHBoxLayout()
-        relic_auto_row.setSpacing(8)
-        self._chk_relic_auto_ee_log = _WrappingCheckBox("")
+        # Optional read-only EE.log Void Relic auto-recognition toggle + indented delay sub-row
+        relic_auto_group = QVBoxLayout()
+        relic_auto_group.setContentsMargins(0, 0, 0, 0)
+        relic_auto_group.setSpacing(3)
+        self._chk_relic_auto_ee_log = RetroToggleSwitch("")
         self._chk_relic_auto_ee_log.toggled.connect(self._on_relic_auto_ee_log_toggled)
-        relic_auto_row.addWidget(self._chk_relic_auto_ee_log, stretch=1)
+        relic_auto_group.addWidget(self._chk_relic_auto_ee_log)
 
+        relic_delay_sub = QHBoxLayout()
+        relic_delay_sub.setContentsMargins(18, 0, 0, 0)
+        relic_delay_sub.setSpacing(8)
         self._lbl_relic_delay = QLabel("")
         self._lbl_relic_delay.setObjectName("PanelMeta12")
-        relic_auto_row.addWidget(self._lbl_relic_delay)
+        relic_delay_sub.addWidget(self._lbl_relic_delay)
 
         self._cmb_relic_delay = _NoWheelComboBox()
-        self._cmb_relic_delay.setMinimumWidth(96)
+        self._cmb_relic_delay.setObjectName("CompactCombo")
+        self._cmb_relic_delay.setMinimumWidth(0)
+        self._cmb_relic_delay.setMaximumWidth(135)
+        self._cmb_relic_delay.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         for ms in VALID_EE_LOG_DELAYS_MS:
             self._cmb_relic_delay.addItem("", ms)
         self._cmb_relic_delay.currentIndexChanged.connect(self._on_relic_delay_combo_changed)
-        relic_auto_row.addWidget(self._cmb_relic_delay)
-        pref_lay.addLayout(relic_auto_row)
+        relic_delay_sub.addWidget(self._cmb_relic_delay)
+        relic_delay_sub.addStretch(1)
+        relic_auto_group.addLayout(relic_delay_sub)
+        pref_lay.addLayout(relic_auto_group)
 
-        # Read-only EE.log Whisper Popup Notification toggle + 1-click test preview button
-        whisper_row = QHBoxLayout()
-        whisper_row.setSpacing(8)
-        self._chk_whisper_popup = _WrappingCheckBox("")
+        # Read-only EE.log Whisper Popup Notification toggle + indented compact test sub-row
+        whisper_group = QVBoxLayout()
+        whisper_group.setContentsMargins(0, 0, 0, 0)
+        whisper_group.setSpacing(3)
+        self._chk_whisper_popup = RetroToggleSwitch("")
         self._chk_whisper_popup.toggled.connect(self._on_whisper_popup_toggled)
-        whisper_row.addWidget(self._chk_whisper_popup, stretch=1)
+        whisper_group.addWidget(self._chk_whisper_popup)
 
+        whisper_test_sub = QHBoxLayout()
+        whisper_test_sub.setContentsMargins(18, 0, 0, 0)
+        whisper_test_sub.setSpacing(8)
         self._btn_whisper_test = QPushButton("")
-        self._btn_whisper_test.setObjectName("SecondaryBtn")
+        self._btn_whisper_test.setObjectName("CompactSecondaryBtn")
         self._btn_whisper_test.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._btn_whisper_test.clicked.connect(self.whisper_test_requested.emit)
-        whisper_row.addWidget(self._btn_whisper_test)
-        pref_lay.addLayout(whisper_row)
+        whisper_test_sub.addWidget(self._btn_whisper_test)
+        whisper_test_sub.addStretch(1)
+        whisper_group.addLayout(whisper_test_sub)
+        pref_lay.addLayout(whisper_group)
 
-        # Read-only EE.log Squad Invite & Join / Dojo alert checkbox
-        self._chk_squad_popup = _WrappingCheckBox("")
+        # Read-only EE.log Squad Invite & Join / Dojo alert toggle
+        self._chk_squad_popup = RetroToggleSwitch("")
         self._chk_squad_popup.toggled.connect(self._on_squad_popup_toggled)
         pref_lay.addWidget(self._chk_squad_popup)
 
         # Favorite Arbitration arrival desktop popup alert toggle
-        self._chk_arb_fav_popup = _WrappingCheckBox("")
+        self._chk_arb_fav_popup = RetroToggleSwitch("")
         self._chk_arb_fav_popup.toggled.connect(self._on_arb_fav_popup_toggled)
         pref_lay.addWidget(self._chk_arb_fav_popup)
 
@@ -2258,6 +2640,12 @@ class RivenControlPanel(QWidget):
             self._color_btns[ckey] = btn
             color_btn_row.addWidget(btn)
         adv_lay.addLayout(color_btn_row)
+
+        self._lbl_theme_heal_hint = QLabel("")
+        self._lbl_theme_heal_hint.setObjectName("PanelHint11")
+        self._lbl_theme_heal_hint.setWordWrap(True)
+        self._lbl_theme_heal_hint.hide()
+        adv_lay.addWidget(self._lbl_theme_heal_hint)
 
         # Language row (all 15 official Warframe languages + Auto)
         lang_row = QHBoxLayout()
@@ -2855,7 +3243,7 @@ class RivenControlPanel(QWidget):
         self._btn_fetch_wm.setText(I18N.t("panel.wm_fetch_btn", lang))
         self._btn_open_wm_browser.setText(I18N.t("panel.wm_open_browser_btn", lang))
         self._btn_listing_copy.setText(
-            "📤 上架复制" if lang in ("zh_CN", "zh_TW") else "📤 List Copy"
+            "上架复制" if lang in ("zh_CN", "zh_TW") else "List Copy"
         )
         self._btn_listing_copy.setToolTip(
             "打开最近识别紫卡的「手动上架复制助手」，逐项复制字段到 warframe.market"
@@ -2981,132 +3369,73 @@ class RivenControlPanel(QWidget):
 
     _DROPDOWN_ANIM_DURATION_MS: int = 190
     _DROPDOWN_START_OPACITY: float = 0.15
-    _DROPDOWN_SLIDE_OFFSET_PX: int = 10
+
+    def _iter_collapsible_bodies(self) -> list[QWidget]:
+        out: list[QWidget] = []
+        for attr in ("_hotkeys_body", "_advanced_body", "_audio_body", "_webhook_panel"):
+            w = getattr(self, attr, None)
+            if isinstance(w, QWidget):
+                out.append(w)
+        return out
 
     def _stop_dropdown_animation(self, target: Optional[QWidget] = None) -> None:
-        """Stop in-flight collapsible dropdown animation(s), reset pos, and strip opacity effect."""
-        anims = getattr(self, "_dropdown_anims", None)
-        if not anims:
-            return
-        keys = [id(target)] if target is not None else list(anims.keys())
-        for key in keys:
-            entry = anims.pop(key, None)
-            if entry is None:
-                continue
-            group, widget, end_pos = entry
-            try:
-                group.stop()
-            except RuntimeError:
-                pass
-            try:
-                group.deleteLater()
-            except RuntimeError:
-                pass
-            try:
-                widget.move(end_pos)
-            except RuntimeError:
-                pass
-            try:
-                if widget.graphicsEffect() is not None:
-                    widget.setGraphicsEffect(None)
-            except RuntimeError:
-                pass
+        """Stop in-flight collapsible section animation(s) and strip any opacity effect."""
+        from src.ui_animations import stop_collapsible_animation
 
-    def _animate_dropdown_reveal(self, target: Optional[QWidget]) -> None:
-        """Play a 190ms OutCubic parallel fade (0.15->1.0) + vertical drop-in (-10px->0) on a collapsible dropdown."""
+        targets = [target] if target is not None else self._iter_collapsible_bodies()
+        for w in targets:
+            stop_collapsible_animation(w, restore_max_height=True)
+            self._dropdown_anims.pop(id(w), None)
+
+    def _animate_dropdown_reveal(self, target: Optional[QWidget], *, expanded: bool = True) -> None:
+        """Smoothly expand or collapse a settings section via unified height + opacity animation."""
+        from src.ui_animations import QWIDGETSIZE_MAX, animate_collapsible, stop_collapsible_animation
+
         if target is None:
             return
-        self._stop_dropdown_animation(target)
         if not getattr(self, "_init_done", False):
+            stop_collapsible_animation(target, restore_max_height=False)
+            target.setVisible(expanded)
+            target.setMaximumHeight(QWIDGETSIZE_MAX if expanded else 0)
             return
 
-        parent = target.parentWidget()
-        if parent is not None and parent.layout() is not None:
-            parent.layout().activate()
-
-        end_pos = QPoint(target.pos())
-        start_pos = QPoint(end_pos.x(), end_pos.y() - self._DROPDOWN_SLIDE_OFFSET_PX)
-
-        effect = QGraphicsOpacityEffect(target)
-        effect.setOpacity(self._DROPDOWN_START_OPACITY)
-        target.setGraphicsEffect(effect)
-        target.move(start_pos)
-
-        group = QParallelAnimationGroup(self)
-
-        anim_op = QPropertyAnimation(effect, b"opacity", group)
-        anim_op.setDuration(self._DROPDOWN_ANIM_DURATION_MS)
-        anim_op.setStartValue(self._DROPDOWN_START_OPACITY)
-        anim_op.setEndValue(1.0)
-        anim_op.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        anim_pos = QPropertyAnimation(target, b"pos", group)
-        anim_pos.setDuration(self._DROPDOWN_ANIM_DURATION_MS)
-        anim_pos.setStartValue(start_pos)
-        anim_pos.setEndValue(end_pos)
-        anim_pos.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        group.addAnimation(anim_op)
-        group.addAnimation(anim_pos)
-
+        group = animate_collapsible(
+            target,
+            expanded,
+            duration_ms=self._DROPDOWN_ANIM_DURATION_MS,
+            start_opacity=self._DROPDOWN_START_OPACITY,
+        )
         key = id(target)
-        self._dropdown_anims[key] = (group, target, end_pos)
+        if group is None:
+            self._dropdown_anims.pop(key, None)
+            return
+        self._dropdown_anims[key] = (group, target, QPoint(0, 0))
 
-        def _on_finished() -> None:
+        def _clear_entry() -> None:
             cur = self._dropdown_anims.get(key)
             if cur is not None and cur[0] is group:
                 self._dropdown_anims.pop(key, None)
-            try:
-                target.move(end_pos)
-            except RuntimeError:
-                pass
-            try:
-                if target.graphicsEffect() is effect:
-                    target.setGraphicsEffect(None)
-            except RuntimeError:
-                pass
-            try:
-                group.deleteLater()
-            except RuntimeError:
-                pass
 
-        group.finished.connect(_on_finished)
-        group.start()
+        group.finished.connect(_clear_entry)
 
     def _toggle_hotkeys_section(self) -> None:
         self._hotkeys_expanded = not self._hotkeys_expanded
-        if not self._hotkeys_expanded:
-            self._stop_dropdown_animation(self._hotkeys_body)
-        self._hotkeys_body.setVisible(self._hotkeys_expanded)
-        if self._hotkeys_expanded:
-            self._animate_dropdown_reveal(self._hotkeys_body)
+        self._animate_dropdown_reveal(self._hotkeys_body, expanded=self._hotkeys_expanded)
         self._refresh_collapsible_headers()
 
     def _toggle_advanced_section(self) -> None:
         self._advanced_expanded = not self._advanced_expanded
-        if not self._advanced_expanded:
-            self._stop_dropdown_animation(self._advanced_body)
-        self._advanced_body.setVisible(self._advanced_expanded)
-        if self._advanced_expanded:
-            self._animate_dropdown_reveal(self._advanced_body)
+        self._animate_dropdown_reveal(self._advanced_body, expanded=self._advanced_expanded)
         self._refresh_collapsible_headers()
 
     def _toggle_audio_section(self) -> None:
         self._audio_expanded = not self._audio_expanded
-        if not self._audio_expanded:
-            self._stop_dropdown_animation(self._audio_body)
-        self._audio_body.setVisible(self._audio_expanded)
-        if self._audio_expanded:
-            self._animate_dropdown_reveal(self._audio_body)
+        self._animate_dropdown_reveal(self._audio_body, expanded=self._audio_expanded)
         self._refresh_collapsible_headers()
 
     def _toggle_webhook_section(self) -> None:
         self._webhook_expanded = not self._webhook_expanded
-        if not self._webhook_expanded:
-            self._stop_dropdown_animation(self._webhook_panel)
-        self._webhook_panel.setVisible(self._webhook_expanded)
-        if self._webhook_expanded:
-            self._animate_dropdown_reveal(self._webhook_panel)
+        self._animate_dropdown_reveal(self._webhook_panel, expanded=self._webhook_expanded)
         self._refresh_collapsible_headers()
 
     def _on_webhook_settings_updated(self, vals: dict) -> None:
