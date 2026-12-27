@@ -1848,11 +1848,51 @@ function tickCountdowns() {
 
 const BUILD_CAT_LABEL = {
   frame: "战甲",
+  primary: "主要武器",
+  secondary: "次要武器",
+  melee: "近战武器",
+  archwing: "空战武器",
   companion: "同伴",
-  weapon: "曲翼与终幕武器",
+  companion_weapon: "同伴武器",
   necramech: "殁世机甲",
   operator: "指挥官",
 };
+
+function classifyWeaponTemplate(it) {
+  const rawCat = String(it.category || it.weapon_type || it.slot || "").trim().toLowerCase();
+  const text = `${it.id || ""} ${it.name || ""} ${it.name_en || ""} ${it.notes || ""}`.toLowerCase();
+  const arcanes = []
+    .concat(it.arcane || [])
+    .concat(it.arcanes || [])
+    .join(" ")
+    .toLowerCase();
+  const modsText = (it.mods || []).join(" ").toLowerCase();
+
+  if (rawCat === "archgun" || rawCat === "archmelee" || rawCat === "archwing" || /曲翼|archgun|archmelee|archwing/.test(text)) {
+    return "archwing";
+  }
+  if (
+    rawCat === "companion_weapon" ||
+    rawCat === "sentinel_weapon" ||
+    /batoten|巴托腾|akaten|阿卡腾|lacerten|拉卡腾|verglas|维格拉斯|helstrum|tazicor|同伴武器|机械狗.*爪/.test(text)
+  ) {
+    return "companion_weapon";
+  }
+  if (rawCat === "primary") return "primary";
+  if (rawCat === "secondary") return "secondary";
+  if (rawCat === "melee") return "melee";
+
+  if (/次要·|secondary/.test(arcanes) || /黄蜂蛰刺|手枪弹药|双枪|手枪|野火充能者|balefire/.test(`${text} ${modsText}`)) {
+    return "secondary";
+  }
+  if (/近战·|melee/.test(arcanes) || /压迫点|急进猛突|创口溃烂|异况超量|剑|爪|拳|土石坍方|长鞭利爪|仙女剑|diwata|whipclaw|landslide/.test(`${text} ${modsText}`)) {
+    return "melee";
+  }
+  if (/主要·|primary/.test(arcanes) || /膛线|分裂膛室|步枪|霰弹|重炮/.test(`${text} ${modsText}`)) {
+    return "primary";
+  }
+  return "primary";
+}
 
 async function loadBuildsOnce() {
   if (state.buildsLoaded) return;
@@ -1918,14 +1958,15 @@ async function loadBuildsOnce() {
       pushItem("companion", "同伴配卡", it.name || "同伴", it.name_en || "", it);
     }
     for (const it of raw.companion_riven_recommendations || []) {
-      pushItem("companion", "同伴紫卡推荐", it.target || "同伴紫卡", it.target_en || "", {
+      pushItem("companion_weapon", "同伴武器紫卡推荐", it.target || "同伴武器", it.target_en || "", {
         ...it,
         name: `${it.target || "同伴武器"} · 紫卡词条推荐`,
         name_en: it.target_en || "",
       });
     }
     for (const it of raw.weapon_templates || []) {
-      pushItem("weapon", "曲翼 / 终幕 / 武器", it.name || "武器", it.name_en || "", it);
+      const wCat = classifyWeaponTemplate(it);
+      pushItem(wCat, BUILD_CAT_LABEL[wCat] || "武器", it.name || "武器", it.name_en || "", it);
     }
     for (const it of raw.necramech_templates || []) {
       const subj = it.necramech_zh ? `${it.necramech_zh} (${it.necramech || ""})` : it.name || "殁世机甲";

@@ -6,7 +6,7 @@
   <title>裂罅透镜 (Riven Lens) · 信息整合门户</title>
   <meta name="description" content="裂罅透镜 (Riven Lens) 零后端静态信息整合门户：实时世界状态、玩家固定配卡库、资料图鉴、遗物速查与桌面端 v3.0 使用手册。" />
   <meta name="color-scheme" content="dark" />
-  <link rel="stylesheet" href="./style.css?v=20261226f" />
+  <link rel="stylesheet" href="./style.css?v=20261226g" />
 </head>
 <body>
   <header class="site-header">
@@ -251,8 +251,12 @@
         <div class="chip-row" id="buildCategoryChips" role="tablist" aria-label="配卡分类">
           <button type="button" class="chip active" data-cat="all">全部</button>
           <button type="button" class="chip" data-cat="frame">战甲</button>
+          <button type="button" class="chip" data-cat="primary">主要武器</button>
+          <button type="button" class="chip" data-cat="secondary">次要武器</button>
+          <button type="button" class="chip" data-cat="melee">近战武器</button>
+          <button type="button" class="chip" data-cat="archwing">空战武器</button>
           <button type="button" class="chip" data-cat="companion">同伴</button>
-          <button type="button" class="chip" data-cat="weapon">曲翼与终幕武器</button>
+          <button type="button" class="chip" data-cat="companion_weapon">同伴武器</button>
           <button type="button" class="chip" data-cat="necramech">殁世机甲</button>
           <button type="button" class="chip" data-cat="operator">指挥官</button>
         </div>
@@ -506,6 +510,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="./app.js?v=20261226f"></script>
+  <script type="module" src="./app.js?v=20261226g"></script>
 </body>
 </html>
