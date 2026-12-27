@@ -151,6 +151,11 @@ const I18N = {
     nav_codex: "资料图鉴",
     nav_relics: "遗物速查",
     nav_manual: "用户手册",
+    brand_sub: "Warframe 零后端信息整合门户",
+    badge_cycles_live: "6 大地区实时同步",
+    badge_live_timers: "实时倒计时",
+    footer_brand: "裂罅透镜 (Riven Lens) · 零后端静态信息整合门户",
+    footer_de: "Warframe 及相关游戏资料归 Digital Extremes Ltd. 所有",
     btn_download_desktop: "⬇ 桌面端 v3.0",
     btn_display_settings: "⚙ 显示设置 ▾",
     btn_refresh: "↻ 重新读取",
@@ -192,6 +197,11 @@ const I18N = {
     nav_codex: "Codex",
     nav_relics: "Relics",
     nav_manual: "Manual",
+    brand_sub: "Warframe Zero-Backend Info Portal",
+    badge_cycles_live: "6 Regions Live",
+    badge_live_timers: "Live Timers",
+    footer_brand: "Riven Lens · Zero-Backend Static Portal",
+    footer_de: "Warframe and related assets belong to Digital Extremes Ltd.",
     btn_download_desktop: "⬇ Desktop v3.0",
     btn_display_settings: "⚙ Layout ▾",
     btn_refresh: "↻ Refresh",
@@ -530,7 +540,7 @@ function matchTokens(haystack, query) {
 
 function formatDuration(ms) {
   if (!Number.isFinite(ms)) return "--:--";
-  if (ms <= 0) return "已结束";
+  if (ms <= 0) return isEn() ? "Ended" : "已结束";
   const totalSec = Math.floor(ms / 1000);
   const d = Math.floor(totalSec / 86400);
   const h = Math.floor((totalSec % 86400) / 3600);
@@ -764,6 +774,144 @@ function computeFallbackCircuit() {
   };
 }
 
+const PLANET_ZH_TO_EN = {
+  水星: "Mercury", 金星: "Venus", 地球: "Earth", 月球: "Lua",
+  火星: "Mars", 火卫一: "Phobos", 火卫二: "Deimos", 谷神星: "Ceres",
+  木星: "Jupiter", 欧罗巴: "Europa", 土星: "Saturn", 天王星: "Uranus",
+  海王星: "Neptune", 冥王星: "Pluto", 赛德娜: "Sedna", 阋神星: "Eris",
+  虚空: "Void", 赤毒要塞: "Kuva Fortress", 扎里曼: "Zariman",
+};
+
+const MISSION_ZH_TO_EN = {
+  捕获: "Capture", 歼灭: "Exterminate", 生存: "Survival", 防御: "Defense",
+  移动防御: "Mobile Defense", 救援: "Rescue", 破坏: "Sabotage", 间谍: "Spy",
+  拦截: "Interception", 挖掘: "Excavation", 中断: "Disruption", 强袭: "Assault",
+  刺杀: "Assassination", 清巢: "Hive", 劫持: "Hijack", 叛逃: "Defection",
+  虚空覆涌: "Void Cascade", 虚空洪流: "Void Flood", 虚空决战: "Void Armageddon",
+  炼金: "Alchemy", 镜像防御: "Mirror Defense", 舞台防御: "Stage Defense",
+  地狱净化: "Hell-Scrub", 传承种收割: "Legacyte Harvest", 前哨战: "Skirmish",
+  爆发: "Volatile", 奥菲斯: "Orphix", 九重天虚空风暴: "Void Storm",
+  护送防御: "Convoy Defense", 黑暗地带防御: "Dark Sector Defense",
+  黑暗地带生存: "Dark Sector Survival", 黑暗地带挖掘: "Dark Sector Excavation",
+  "Infested 资源回收": "Infested Salvage", 祭坛防御: "Shrine Defense",
+};
+
+const HUB_ZH_TO_EN = {
+  "水星 · 拉伦达中继站": "Larunda Relay (Mercury)",
+  "金星 · 维斯珀中继站": "Vesper Relay (Venus)",
+  "地球 · 斯特拉塔中继站": "Strata Relay (Earth)",
+  "土星 · 克罗尼亚中继站": "Kronia Relay (Saturn)",
+  "欧罗巴 · 莱昂尼达斯中继站": "Leonidas Relay (Europa)",
+  "冥王星 · 欧库斯中继站": "Orcus Relay (Pluto)",
+  "阋神星 · 柯伊伯中继站": "Kuiper Relay (Eris)",
+  "火星 · 玛鲁的市集": "Maroo's Bazaar (Mars)",
+};
+
+const INV_ITEM_ZH_TO_EN = [
+  ["电磁力场装置", "Fieldron"],
+  ["爆燃喷射器", "Detonite Injector"],
+  ["突变原聚合物", "Mutagen Mass"],
+  ["异融阿拉德 V 导航坐标", "Mutalist Alad V Nav Coordinate"],
+  ["异融 Alad V 导航坐标", "Mutalist Alad V Nav Coordinate"],
+  ["Orokin 反应堆蓝图", "Orokin Reactor Blueprint"],
+  ["Orokin 催化剂蓝图", "Orokin Catalyst Blueprint"],
+  ["Forma 蓝图", "Forma Blueprint"],
+  ["特殊功能槽连接器蓝图", "Exilus Adapter Blueprint"],
+];
+
+const CYCLE_EN_NAMES = {
+  cetus: "Cetus · Plains of Eidolon",
+  vallis: "Orb Vallis · Fortuna",
+  cambion: "Cambion Drift · Deimos",
+  duviri: "Duviri",
+  earth: "Earth",
+  hollvania: "1999 · Höllvania",
+};
+
+const SYNDICATE_ZH_TO_EN = {
+  "希图斯 · 夜灵平野": "Cetus · Plains of Eidolon",
+  "福尔图纳 · 奥布山谷": "Fortuna · Orb Vallis",
+  "魔胎之境 · 火卫二": "Cambion Drift · Deimos",
+  "扎里曼 · 坚守者": "Zariman · The Holdfasts",
+  "解剖圣所 · 科维兽": "Sanctum · Cavia",
+  "1999 · 霍瓦尼亚六人组": "1999 · The Hex",
+};
+
+function fmtNodeByLang(str) {
+  if (!str) return "";
+  const s = String(str);
+  if (!isEn()) return localizeNodeLabel(s);
+  return s.replace(/\(([^()]+)\)/g, (full, inner) => {
+    const en = PLANET_ZH_TO_EN[inner.trim()];
+    return en ? `(${en})` : full;
+  });
+}
+
+function fmtMissionByLang(str) {
+  if (!str) return "";
+  const s = String(str).trim();
+  if (!isEn()) return localizeMissionType(s);
+  if (MISSION_ZH_TO_EN[s]) return MISSION_ZH_TO_EN[s];
+  return s;
+}
+
+function fmtHubByLang(str, fallbackEn = "Relay") {
+  const s = String(str || "").trim();
+  if (!isEn()) return s || "中继站";
+  return HUB_ZH_TO_EN[s] || fmtNodeByLang(s) || fallbackEn;
+}
+
+function fmtInvasionDescByLang(str) {
+  const s = String(str || "").trim();
+  if (!isEn()) return s || "阵营入侵";
+  if (s.includes("Corpus")) return "Corpus Siege";
+  if (s.includes("Grineer")) return "Grineer Siege";
+  if (s.includes("Infested")) return "Infested Outbreak";
+  return "Invasion";
+}
+
+function fmtInvasionRewardByLang(str) {
+  let s = String(str || "").trim();
+  if (!isEn() || !s) return s;
+  for (const [zh, en] of INV_ITEM_ZH_TO_EN) {
+    s = s.split(zh).join(en);
+  }
+  return s;
+}
+
+function fmtCycleStateByLang(c) {
+  const s = String(c.state_zh || "");
+  if (!isEn()) return s;
+  if (s.includes("黑夜（三傻）")) return "Night (Eidolon)";
+  if (s.includes("白昼")) return "Day";
+  if (s.includes("黑夜")) return "Night";
+  if (s.includes("温暖")) return "Warm";
+  if (s.includes("寒冷")) return "Cold";
+  if (s.includes("Fass")) return "Fass";
+  if (s.includes("Vome")) return "Vome";
+  if (s.includes("喜悦")) return "Joy Spiral";
+  if (s.includes("愤怒")) return "Anger Spiral";
+  if (s.includes("嫉妒")) return "Envy Spiral";
+  if (s.includes("悲伤")) return "Sorrow Spiral";
+  if (s.includes("恐惧")) return "Fear Spiral";
+  if (s.includes("春季")) return "Spring";
+  if (s.includes("夏季")) return "Summer";
+  if (s.includes("秋季")) return "Autumn";
+  if (s.includes("冬季")) return "Winter";
+  return s;
+}
+
+function fmtCircuitItemByLang(str) {
+  const s = String(str || "").trim();
+  if (!isEn()) return s;
+  // "Saryn (毒妈)" -> "Saryn"; "德拉 (Dera)" -> "Dera"
+  const mEnParen = s.match(/\(([A-Za-z0-9 &'\-]+)\)$/);
+  if (mEnParen) return mEnParen[1].trim();
+  const mEnHead = s.match(/^([A-Za-z0-9 &'\-]+)\s*\(/);
+  if (mEnHead) return mEnHead[1].trim();
+  return s;
+}
+
 function localizeNodeLabel(str) {
   if (!str) return "";
   return String(str).replace(/\(([^()]+)\)/g, (full, inner) => {
@@ -847,10 +995,14 @@ async function loadWorldstate() {
 
     notice.hidden = !isPlaceholder;
     if (isPlaceholder) {
-      metaLine.textContent = "等待世界状态快照同步（当前为占位骨架）";
+      metaLine.textContent = isEn()
+        ? "Waiting for worldstate snapshot sync (placeholder)"
+        : "等待世界状态快照同步（当前为占位骨架）";
     } else {
-      const ts = data.updated_at ? new Date(data.updated_at).toLocaleString("zh-CN") : "未知时间";
-      metaLine.textContent = `最近同步：${ts} · 来源：${data.source || "GitHub Actions"}`;
+      const ts = data.updated_at ? new Date(data.updated_at).toLocaleString(isEn() ? "en-US" : "zh-CN") : (isEn() ? "Unknown" : "未知时间");
+      metaLine.textContent = isEn()
+        ? `Last synced: ${ts} · Source: ${data.source || "GitHub Actions"}`
+        : `最近同步：${ts} · 来源：${data.source || "GitHub Actions"}`;
     }
 
     // 同步 Prime 重生在售遗物集合给遗物速查视图
@@ -914,8 +1066,16 @@ function applyLanguage(lang) {
   if (langBtn) langBtn.textContent = isEn() ? "中文" : "EN";
 
   // 立即重绘当前视图（零重复 fetch，保留倒计时）
-  if (state.wsData) renderWorldstate();
-  else applyWsLayout();
+  if (state.wsData) {
+    const metaLine = document.getElementById("wsMetaLine");
+    if (metaLine && state.wsData.updated_at) {
+      const ts = new Date(state.wsData.updated_at).toLocaleString(isEn() ? "en-US" : "zh-CN");
+      metaLine.textContent = isEn()
+        ? `Last synced: ${ts} · Source: ${state.wsData.source || "GitHub Actions"}`
+        : `最近同步：${ts} · 来源：${state.wsData.source || "GitHub Actions"}`;
+    }
+    renderWorldstate();
+  } else applyWsLayout();
   if (state.buildsLoaded && state.route === "builds") renderBuilds();
   if (state.route === "codex" && state.codexFiltered.length) {
     populateCodexTags();
@@ -1044,11 +1204,13 @@ function renderCyclesCard(d) {
         const isWarm = String(c.state_zh || "").includes("温暖");
         stateIcon = wsColorIconHtml(isWarm ? "vallis_warm.png" : "vallis_cold.png", true);
       }
+      const cycleTitle = isEn() ? (CYCLE_EN_NAMES[c.key] || c.name_zh || c.key) : (c.name_zh || c.key);
+      const cycleState = fmtCycleStateByLang(c);
       return `
       <div class="cycle-tile ${c.highlight ? "is-highlight" : ""}">
-        <span class="cycle-name">${esc(c.name_zh || c.key)}</span>
+        <span class="cycle-name">${esc(cycleTitle)}</span>
         <div class="cycle-row">
-          <span class="cycle-state icon-inline">${stateIcon}<span>${esc(c.state_zh || "")}</span></span>
+          <span class="cycle-state icon-inline">${stateIcon}<span>${esc(cycleState)}</span></span>
           <span class="countdown" data-target="${esc(c.expiry || "")}">--:--</span>
         </div>
       </div>
@@ -1069,10 +1231,10 @@ function renderInvasionsCard(d) {
   const countEl = document.getElementById("wsInvasionsCount");
   const bodyEl = document.getElementById("wsInvasionsBody");
   const list = Array.isArray(d.invasions) ? d.invasions : [];
-  countEl.textContent = `${list.length} 项进行中`;
+  countEl.textContent = isEn() ? `${list.length} Active` : `${list.length} 项进行中`;
 
   if (!list.length) {
-    bodyEl.innerHTML = `<div class="empty-state">当前暂无进行中的入侵任务。</div>`;
+    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No active invasions." : "当前暂无进行中的入侵任务。"}</div>`;
     return;
   }
 
@@ -1081,21 +1243,22 @@ function renderInvasionsCard(d) {
       const pct = Number.isFinite(Number(inv.completion)) ? Number(inv.completion) : 50;
       const atkCls = getFactionBarClass(inv.attacking);
       const defCls = getFactionBarClass(inv.defending);
-      const atkRew = inv.attacker_reward_zh || (inv.vs_infested ? "无奖励" : "进攻方");
-      const defRew = inv.defender_reward_zh || "防守方";
+      const atkRew = fmtInvasionRewardByLang(inv.attacker_reward_zh) || (inv.vs_infested ? (isEn() ? "No Reward" : "无奖励") : (isEn() ? "Attacker" : "进攻方"));
+      const defRew = fmtInvasionRewardByLang(inv.defender_reward_zh) || (isEn() ? "Defender" : "防守方");
+      const sep = isEn() ? ": " : "：";
       return `
         <div class="inv-card">
           <div class="inv-head">
-            <span class="inv-node">${esc(localizeNodeLabel(inv.node || ""))}</span>
-            <span class="badge mono">${esc(inv.desc_zh || "阵营入侵")} · ${pct.toFixed(1)}%</span>
+            <span class="inv-node">${esc(fmtNodeByLang(inv.node || ""))}</span>
+            <span class="badge mono">${esc(fmtInvasionDescByLang(inv.desc_zh))} · ${pct.toFixed(1)}%</span>
           </div>
           <div class="inv-bar-track" title="${esc(inv.attacking)} vs ${esc(inv.defending)}">
             <div class="inv-bar-atk ${atkCls}" style="width:${Math.max(2, Math.min(98, pct))}%"></div>
             <div class="inv-bar-def ${defCls}"></div>
           </div>
           <div class="inv-rewards">
-            <span class="inv-rew-side" title="${esc(inv.attacking)}: ${esc(atkRew)}">${esc(inv.attacking)}：<strong>${esc(atkRew)}</strong></span>
-            <span class="inv-rew-side" style="text-align:right" title="${esc(inv.defending)}: ${esc(defRew)}">${esc(inv.defending)}：<strong>${esc(defRew)}</strong></span>
+            <span class="inv-rew-side" title="${esc(inv.attacking)}: ${esc(atkRew)}">${esc(inv.attacking)}${sep}<strong>${esc(atkRew)}</strong></span>
+            <span class="inv-rew-side" style="text-align:right" title="${esc(inv.defending)}: ${esc(defRew)}">${esc(inv.defending)}${sep}<strong>${esc(defRew)}</strong></span>
           </div>
         </div>
       `;
@@ -1125,29 +1288,46 @@ function renderBountiesCard(d) {
 
   bodyEl.innerHTML = `<div class="bounties-grid">${list
     .map(
-      (b) => `
+      (b) => {
+        const synTitle = isEn() ? (SYNDICATE_ZH_TO_EN[b.syndicate_zh] || b.syndicate_zh || "") : (b.syndicate_zh || "");
+        const rotLabel = isEn()
+          ? String(b.rotation || "").replace(/([A-Z])\s*轮/, "Rot $1")
+          : (b.rotation || "");
+        return `
       <div class="weekly-box">
         <div class="weekly-box-head">
-          <span class="weekly-box-title">${esc(b.syndicate_zh || "")}</span>
-          <span class="badge mono">${esc(b.rotation || "")}</span>
+          <span class="weekly-box-title">${esc(synTitle)}</span>
+          <span class="badge mono">${esc(rotLabel)}</span>
         </div>
         <div>
           ${(b.jobs || [])
             .map(
-              (j) => `
+              (j) => {
+                let jobTitle = j.title_zh || "";
+                if (isEn()) {
+                  const mTier = jobTitle.match(/^(\d+)\s*级赏金/);
+                  if (mTier) jobTitle = `Tier ${mTier[1]} Bounty`;
+                  else {
+                    const parts = jobTitle.split(" · ");
+                    jobTitle = parts.map((p, idx) => (idx === 0 ? fmtMissionByLang(p) : fmtNodeByLang(p))).join(" · ");
+                  }
+                }
+                return `
             <div class="bounty-job-row">
               <div style="min-width:0">
-                <div style="font-weight:600;color:var(--text-primary)">${esc(j.title_zh || "")}</div>
+                <div style="font-weight:600;color:var(--text-primary)">${esc(jobTitle)}</div>
                 <div style="color:var(--text-muted);font-size:11.5px">${esc(j.reward_zh || "")}</div>
               </div>
               ${j.level ? `<span class="badge mono" style="flex-shrink:0">${esc(j.level)}</span>` : ""}
             </div>
-          `
+          `;
+              }
             )
             .join("")}
         </div>
       </div>
-    `
+    `;
+      }
     )
     .join("")}</div>`;
 }
@@ -1159,11 +1339,13 @@ function renderNightwaveCard(d) {
   const nw = d.nightwave || null;
   const list = Array.isArray(nw?.challenges) ? nw.challenges : [];
 
-  titleEl.textContent = nw?.tag_zh ? `📻 ${nw.tag_zh}` : "📻 午夜电波";
-  countEl.textContent = `${list.length} 项挑战`;
+  titleEl.textContent = isEn()
+    ? (nw?.season ? `📻 Nightwave · Season ${nw.season}` : "📻 Nightwave")
+    : (nw?.tag_zh ? `📻 ${nw.tag_zh}` : "📻 午夜电波");
+  countEl.textContent = isEn() ? `${list.length} Acts` : `${list.length} 项挑战`;
 
   if (!list.length) {
-    bodyEl.innerHTML = `<div class="empty-state">暂无午夜电波挑战快照。</div>`;
+    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No Nightwave acts available." : "暂无午夜电波挑战快照。"}</div>`;
     return;
   }
 
@@ -1173,11 +1355,17 @@ function renderNightwaveCard(d) {
     buckets[k].push(ch);
   }
 
-  const sections = [
-    { key: "daily", label: "☀️ 每日挑战 (+1,000)" },
-    { key: "weekly", label: "📆 每周挑战 (+4,500)" },
-    { key: "elite", label: "🔥 精英每周 (+7,000)" },
-  ];
+  const sections = isEn()
+    ? [
+        { key: "daily", label: "☀️ Daily Acts (+1,000)" },
+        { key: "weekly", label: "📆 Weekly Acts (+4,500)" },
+        { key: "elite", label: "🔥 Elite Weekly (+7,000)" },
+      ]
+    : [
+        { key: "daily", label: "☀️ 每日挑战 (+1,000)" },
+        { key: "weekly", label: "📆 每周挑战 (+4,500)" },
+        { key: "elite", label: "🔥 精英每周 (+7,000)" },
+      ];
 
   bodyEl.innerHTML = `<div class="nw-grid">${sections
     .map((sec) => {
@@ -1336,10 +1524,14 @@ function renderBaroCard(d) {
 
   const invList = Array.isArray(vt.inventory) ? vt.inventory : [];
   const baroActive = vt.status ? vt.status === "active" : Boolean(vt.active);
-  statusEl.textContent = baroActive ? `已抵达 (${invList.length}件)` : "巡航中";
+  statusEl.textContent = isEn()
+    ? (baroActive ? `Active (${invList.length})` : "Away")
+    : (baroActive ? `已抵达 (${invList.length}件)` : "巡航中");
 
   const baroTargetTime = baroActive ? vt.expiry : vt.activation;
-  const baroLabel = baroActive ? "离开倒计时" : "抵达倒计时";
+  const baroLabel = isEn()
+    ? (baroActive ? "Leaves in" : "Arrives in")
+    : (baroActive ? "离开倒计时" : "抵达倒计时");
 
   const BARO_GROUPS = [
     { key: "mod", label: isEn() ? "Prime / Mods" : "Prime / Mod", icon: "mod.png", defaultOpen: true },
@@ -1364,9 +1556,9 @@ function renderBaroCard(d) {
 
   bodyEl.innerHTML = `
     <div class="ws-kv-row">
-      <span class="ws-kv-label">当前位置：${esc(vt.location || "中继站")}</span>
+      <span class="ws-kv-label">${isEn() ? "Location: " : "当前位置："}${esc(fmtHubByLang(vt.location, "Relay"))}</span>
       <span class="ws-kv-val">
-        ${baroLabel}：
+        ${baroLabel}${isEn() ? ": " : "："}
         <span class="countdown" data-target="${esc(baroTargetTime || "")}">--:--</span>
       </span>
     </div>
@@ -1380,7 +1572,9 @@ function renderResurgenceCard(d) {
   const vault = d.vault_trader || {};
   const vaultInv = Array.isArray(vault.inventory) ? vault.inventory : [];
 
-  statusEl.textContent = vaultInv.length > 0 ? `在售 (${vaultInv.length}项)` : "常驻玛鲁市集";
+  statusEl.textContent = isEn()
+    ? (vaultInv.length > 0 ? `Active (${vaultInv.length})` : "At Maroo's Bazaar")
+    : (vaultInv.length > 0 ? `在售 (${vaultInv.length}项)` : "常驻玛鲁市集");
 
   const VARZIA_GROUPS = [
     { key: "frame_pack", label: isEn() ? "Warframes / Packs" : "战甲 / 礼包", icon: "warframe.png", defaultOpen: true },
@@ -1404,12 +1598,12 @@ function renderResurgenceCard(d) {
 
   bodyEl.innerHTML = `
     <div class="ws-kv-row">
-      <span class="ws-kv-label">${esc(vault.character || "瓦奇娅 (Varzia)")} · ${esc(vault.location || "火星 · 玛鲁的市集")}</span>
+      <span class="ws-kv-label">${esc(isEn() ? "Varzia" : (vault.character || "瓦奇娅 (Varzia)"))} · ${esc(fmtHubByLang(vault.location, "Maroo's Bazaar (Mars)"))}</span>
       <span class="ws-kv-val">
         ${
           vault.expiry
-            ? `本期剩余：<span class="countdown" data-target="${esc(vault.expiry)}">--:--</span>`
-            : "常驻玛鲁市集"
+            ? `${isEn() ? "Time left: " : "本期剩余："}<span class="countdown" data-target="${esc(vault.expiry)}">--:--</span>`
+            : (isEn() ? "Always at Maroo's Bazaar" : "常驻玛鲁市集")
         }
       </span>
     </div>
@@ -1441,15 +1635,15 @@ function renderArbyCard(d) {
   const upcomingHtml =
     upcoming.length > 0
       ? `
-        <div class="arby-upcoming-title">📅 即将到来（未来 ${upcoming.length} 小时排期）</div>
+        <div class="arby-upcoming-title">${isEn() ? `📅 Upcoming (Next ${upcoming.length}h Schedule)` : `📅 即将到来（未来 ${upcoming.length} 小时排期）`}</div>
         <div class="arby-upcoming-list">
           ${upcoming
             .map(
               (u) => `
             <div class="arby-upcoming-row">
               <span class="arby-up-time mono">${esc(formatLocalHHMM(u.start))}</span>
-              <span class="arby-up-node" title="${esc(localizeNodeLabel(u.node || ""))}">${esc(localizeNodeLabel(u.node || "未知"))}</span>
-              <span class="arby-up-type">${esc(localizeMissionType(u.type || ""))} · ${esc(u.enemy || "")}</span>
+              <span class="arby-up-node" title="${esc(fmtNodeByLang(u.node || ""))}">${esc(fmtNodeByLang(u.node || (isEn() ? "Unknown" : "未知")))}</span>
+              <span class="arby-up-type">${esc(fmtMissionByLang(u.type || ""))} · ${esc(u.enemy || "")}</span>
             </div>
           `
             )
@@ -1461,11 +1655,11 @@ function renderArbyCard(d) {
   bodyEl.innerHTML = `
     <div class="arby-current-box">
       <div class="arby-current-head">
-        <span class="arby-current-node">${esc(localizeNodeLabel(a.node || "未知"))}</span>
-        <span class="badge badge-gold">进行中</span>
+        <span class="arby-current-node">${esc(fmtNodeByLang(a.node || (isEn() ? "Unknown" : "未知")))}</span>
+        <span class="badge badge-gold">${isEn() ? "Active" : "进行中"}</span>
       </div>
       <div class="arby-current-meta">
-        ${esc(localizeMissionType(a.type || "未知"))} · ${esc(a.enemy || "未知")}
+        ${esc(fmtMissionByLang(a.type || (isEn() ? "Unknown" : "未知")))} · ${esc(a.enemy || (isEn() ? "Unknown" : "未知"))}
         ${a.tier ? ` · <span class="mono" style="color:var(--gold-bright)">${esc(a.tier)} ${esc(a.multiplier || "")}</span>` : ""}
       </div>
     </div>
@@ -1485,9 +1679,9 @@ function renderArchimedeaBox(fallbackTitle, data) {
       </div>
     `;
   }
-  const boxTitle = data.title_zh
-    ? `${data.kind === "CT_HEX" ? "⏳" : "🔬"} ${data.title_zh}`
-    : fallbackTitle;
+  const boxTitle = isEn()
+    ? (data.kind === "CT_HEX" ? "⏳ Temporal Archimedea · Höllvania" : "🔬 Deep Archimedea · Sanctum")
+    : (data.title_zh ? `${data.kind === "CT_HEX" ? "⏳" : "🔬"} ${data.title_zh}` : fallbackTitle);
 
   const missionsHtml = `<ol class="weekly-items">${data.missions
     .map((m) => {
@@ -1496,16 +1690,16 @@ function renderArchimedeaBox(fallbackTitle, data) {
         : "";
       let risksHtml = "";
       if (Array.isArray(m.risks) && m.risks.length) {
-        risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">风险：${m.risks
+        risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${isEn() ? "Risks: " : "风险："}${m.risks
           .map((r) => {
-            const tag = r.is_hard ? `<span style="color:#fca5a5" title="${esc(r.desc_zh || "")}">[精英]${esc(r.name_zh)}</span>` : `<span title="${esc(r.desc_zh || "")}">${esc(r.name_zh)}</span>`;
+            const tag = r.is_hard ? `<span style="color:#fca5a5" title="${esc(r.desc_zh || "")}">[${isEn() ? "Elite" : "精英"}]${esc(r.name_zh)}</span>` : `<span title="${esc(r.desc_zh || "")}">${esc(r.name_zh)}</span>`;
             return tag;
           })
           .join(" / ")}</div>`;
       } else if (Array.isArray(m.risks_zh) && m.risks_zh.length) {
-        risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">风险：${esc(m.risks_zh.join(" / "))}</div>`;
+        risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${isEn() ? "Risks: " : "风险："}${esc(m.risks_zh.join(" / "))}</div>`;
       }
-      return `<li><strong>${esc(m.missionType || "")}</strong>${m.faction ? ` (${esc(m.faction)})` : ""}${dev}${risksHtml}</li>`;
+      return `<li><strong>${esc(fmtMissionByLang(m.missionType || ""))}</strong>${m.faction ? ` (${esc(m.faction)})` : ""}${dev}${risksHtml}</li>`;
     })
     .join("")}</ol>`;
 
@@ -1558,13 +1752,13 @@ function renderWeeklyCard(d) {
 
   const renderMissionList = (items) => {
     if (!Array.isArray(items) || items.length === 0) {
-      return `<p class="section-desc">暂无上游数据</p>`;
+      return `<p class="section-desc">${isEn() ? "No upstream data" : "暂无上游数据"}</p>`;
     }
     return `<ol class="weekly-items">${items
       .map((m) => {
-        const type = localizeMissionType(m.missionType || m.type || "");
-        const node = localizeNodeLabel(m.node || "");
-        const mod = m.modifier ? `（${m.modifier}）` : "";
+        const type = fmtMissionByLang(m.missionType || m.type || "");
+        const node = fmtNodeByLang(m.node || "");
+        const mod = m.modifier ? (isEn() ? ` (${m.modifier})` : `（${m.modifier}）`) : "";
         return `<li><strong>${esc(type)}</strong> · ${esc(node)}${esc(mod)}</li>`;
       })
       .join("")}</ol>`;
@@ -1576,20 +1770,22 @@ function renderWeeklyCard(d) {
   const effCircuit = hasCircuitData ? circuit : computeFallbackCircuit();
 
   const normList = Array.isArray(effCircuit.normal)
-    ? effCircuit.normal.map((w) => WARFRAME_CIRCUIT_ZH[w] || w)
+    ? effCircuit.normal.map((w) => fmtCircuitItemByLang(WARFRAME_CIRCUIT_ZH[w] || w))
     : [];
-  const spList = Array.isArray(effCircuit.steel_path) ? effCircuit.steel_path : [];
+  const spList = Array.isArray(effCircuit.steel_path)
+    ? effCircuit.steel_path.map((w) => fmtCircuitItemByLang(w))
+    : [];
 
   const renderCircuitChips = (arr) =>
     arr.length
       ? arr.map((x) => `<span class="mini-tag">${esc(x)}</span>`).join("")
-      : `<span style="color:var(--text-muted);font-size:12px">暂无数据</span>`;
+      : `<span style="color:var(--text-muted);font-size:12px">${isEn() ? "No data" : "暂无数据"}</span>`;
 
   bodyEl.innerHTML = `
     <div class="weekly-grid">
       <div class="weekly-box">
         <div class="weekly-box-head">
-          <span class="weekly-box-title">🎯 每日突击 ${sortie.boss ? `· ${esc(sortie.boss)}` : ""}</span>
+          <span class="weekly-box-title">${isEn() ? "🎯 Daily Sortie" : "🎯 每日突击"} ${sortie.boss ? `· ${esc(sortie.boss)}` : ""}</span>
           <span class="countdown" data-target="${esc(sortie.expiry || "")}">--:--</span>
         </div>
         ${renderMissionList(sortie.variants)}
@@ -1597,7 +1793,7 @@ function renderWeeklyCard(d) {
 
       <div class="weekly-box">
         <div class="weekly-box-head">
-          <span class="weekly-box-title">💎 执刑官猎杀 ${archon.boss ? `· ${esc(archon.boss)}` : ""}</span>
+          <span class="weekly-box-title">${isEn() ? "💎 Archon Hunt" : "💎 执刑官猎杀"} ${archon.boss ? `· ${esc(archon.boss)}` : ""}</span>
           <span class="countdown" data-target="${esc(archon.expiry || "")}">--:--</span>
         </div>
         ${renderMissionList(archon.missions)}
@@ -1605,23 +1801,23 @@ function renderWeeklyCard(d) {
 
       <div class="weekly-box">
         <div class="weekly-box-head">
-          <span class="weekly-box-title">🌀 双衍王境 · 无尽回廊</span>
+          <span class="weekly-box-title">${isEn() ? "🌀 Duviri · The Circuit" : "🌀 双衍王境 · 无尽回廊"}</span>
           <span class="countdown" data-target="${esc(effCircuit.expiry || "")}">--:--</span>
         </div>
         <div class="circuit-groups">
           <div class="circuit-group">
-            <div class="circuit-label">普通战甲</div>
+            <div class="circuit-label">${isEn() ? "Normal Warframes" : "普通战甲"}</div>
             <div class="circuit-chips">${renderCircuitChips(normList)}</div>
           </div>
           <div class="circuit-group">
-            <div class="circuit-label">钢铁灵化</div>
+            <div class="circuit-label">${isEn() ? "Steel Path Incarnons" : "钢铁灵化"}</div>
             <div class="circuit-chips">${renderCircuitChips(spList)}</div>
           </div>
         </div>
       </div>
 
-      ${renderArchimedeaBox("🔬 深层科研 (Deep Archimedea)", deepArch)}
-      ${renderArchimedeaBox("⏳ 时光科研 (Temporal Archimedea)", tempArch)}
+      ${renderArchimedeaBox(isEn() ? "🔬 Deep Archimedea" : "🔬 深层科研 (Deep Archimedea)", deepArch)}
+      ${renderArchimedeaBox(isEn() ? "⏳ Temporal Archimedea" : "⏳ 时光科研 (Temporal Archimedea)", tempArch)}
     </div>
   `;
 }
@@ -1644,15 +1840,16 @@ function updateFissureTypeButtonLabel(totalCount) {
   if (clearBtn) clearBtn.textContent = isEn() ? "Clear" : "清空";
 
   const selected = [...state.wsFissureTypes];
+  const selectedDisp = selected.map((mt) => fmtMissionByLang(mt));
   if (btn) {
     btn.classList.toggle("has-selection", selected.length > 0);
-    btn.title = selected.length > 0 ? selected.join(" / ") : "";
+    btn.title = selectedDisp.length > 0 ? selectedDisp.join(" / ") : "";
   }
   if (!labelEl) return;
   if (selected.length === 0) {
     labelEl.textContent = isEn() ? `All Missions (${totalCount})` : `全部任务 (${totalCount})`;
   } else if (selected.length <= 2) {
-    labelEl.textContent = selected.join("、");
+    labelEl.textContent = selectedDisp.join(isEn() ? ", " : "、");
   } else {
     labelEl.textContent = isEn() ? `${selected.length} selected` : `已选 ${selected.length} 项`;
   }
@@ -1692,7 +1889,7 @@ function populateFissureTypeSelect(all) {
         <label class="ws-type-option">
           <span class="ws-type-option-left">
             <input type="checkbox" data-fissure-type="${esc(mt)}"${checked} />
-            <span>${esc(mt)}</span>
+            <span>${esc(fmtMissionByLang(mt))}</span>
           </span>
           <span class="ws-type-option-count">${cnt}</span>
         </label>
@@ -1704,18 +1901,18 @@ function populateFissureTypeSelect(all) {
 function renderFissureItemCard(f, showTierBadge = false) {
   const isSteel = Boolean(f.isHard || f.steel_path);
   const isStorm = Boolean(f.isStorm || f.void_storm);
-  const tierLabel = TIER_SHORT_ZH[f.tier] || f.tier || "";
-  const missionZh = localizeMissionType(f.missionType || f.mission || "未知任务");
+  const tierLabel = isEn() ? (f.tier || "") : (TIER_SHORT_ZH[f.tier] || f.tier || "");
+  const missionLabel = fmtMissionByLang(f.missionType || f.mission || (isEn() ? "Unknown" : "未知任务"));
   return `
     <div class="fissure-item ${isSteel ? "is-steel" : ""}">
       <div class="fissure-top">
         <span class="fissure-mission">
-          ${showTierBadge && tierLabel ? `<span class="badge badge-gold" style="margin-right:5px">${esc(tierLabel)}</span>` : ""}${esc(missionZh)}
+          ${showTierBadge && tierLabel ? `<span class="badge badge-gold" style="margin-right:5px">${esc(tierLabel)}</span>` : ""}${esc(missionLabel)}
         </span>
         <span class="countdown" data-target="${esc(f.expiry || "")}">--:--</span>
       </div>
       <div class="fissure-node">
-        ${esc(isEn() ? (f.node || "") : localizeNodeLabel(f.node || ""))} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
+        ${esc(fmtNodeByLang(f.node || ""))} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
         ${isSteel ? ` <span class="badge badge-steel">${isEn() ? "Steel Path" : "钢铁"}</span>` : ""}
         ${isStorm ? ` <span class="badge badge-accent">${isEn() ? "Void Storm" : "九重天"}</span>` : ""}
       </div>
@@ -1800,7 +1997,7 @@ function renderFissuresCard(d) {
   bodyEl.innerHTML = `<div class="fissure-groups">${sortedTiers
     .map((tier) => {
       const list = groups.get(tier).sort((a, b) => getExpMs(a) - getExpMs(b));
-      const label = TIER_ZH_MAP[tier] || tier;
+      const label = isEn() ? tier : (TIER_ZH_MAP[tier] || tier);
       const tierIcon = RELIC_TIER_ICON[tier] ? maskIconHtml(RELIC_TIER_ICON[tier], true) : "";
       return `
         <div>
