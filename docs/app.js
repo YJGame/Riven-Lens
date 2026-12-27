@@ -2809,8 +2809,7 @@ function renderResourceCard(item) {
     <details class="codex-card collapsible-card">
       <summary class="card-fold-summary">
         <div class="card-fold-summary-left">
-          <h3 class="codex-name">${esc(titleMain)}</h3>
-          <div class="codex-en">${esc(titleSub)}</div>
+          <h3 class="codex-name"${titleSub ? ` title="${esc(titleSub)}"` : ""}>${esc(titleMain)}</h3>
         </div>
         <div class="card-fold-summary-right">
           <span class="badge badge-gold">${esc(fmtResCatByLang(item.category))}</span>
@@ -2849,12 +2848,13 @@ function renderModCard(item) {
   const rarLabel = isEn() ? (item.rar || "") : (RARITY_ZH[item.rar] || item.rar || "");
   const polKey = String(item.pol || "").toLowerCase();
   const polIcon = POLARITY_ICON_FILES.has(polKey) ? maskIconHtml(`polarities/pol_${polKey}.png`, true) : "";
+  const titleMain = isEn() ? (item.en || item.zh) : (item.zh || item.en);
+  const titleSub = isEn() ? (item.zh || "") : (item.en || "");
   return `
     <details class="codex-card collapsible-card">
       <summary class="card-fold-summary">
         <div class="card-fold-summary-left">
-          <h3 class="codex-name">${esc(isEn() ? (item.en || item.zh) : (item.zh || item.en))}</h3>
-          <div class="codex-en">${esc(isEn() ? (item.zh || "") : (item.en || ""))}</div>
+          <h3 class="codex-name"${titleSub ? ` title="${esc(titleSub)}"` : ""}>${esc(titleMain)}</h3>
         </div>
         <div class="card-fold-summary-right">
           <span class="badge badge-gold">${esc(catLabel)}</span>
@@ -2903,8 +2903,8 @@ function renderGearCard(item) {
     <details class="codex-card collapsible-card">
       <summary class="card-fold-summary">
         <div class="card-fold-summary-left">
-          <h3 class="codex-name">${esc(titleMain)}</h3>
-          <div class="codex-en">${esc(titleSub)}${item.mastery_req ? ` · MR ${item.mastery_req}` : ""}</div>
+          <h3 class="codex-name"${titleSub ? ` title="${esc(titleSub)}"` : ""}>${esc(titleMain)}</h3>
+          ${item.mastery_req ? `<div class="codex-en">MR ${esc(item.mastery_req)}</div>` : ""}
         </div>
         <div class="card-fold-summary-right">
           <span class="badge badge-gold">${esc(fmtGearSrcByLang(item.primary_source_zh))}</span>
@@ -3064,12 +3064,14 @@ function renderRelicCard(r) {
   const radBtnLabel = isEn() ? "Copy Radshare" : "复制 Radshare 喊话";
   const tierIcon = RELIC_TIER_ICON[r.t] ? maskIconHtml(RELIC_TIER_ICON[r.t], true) : "";
 
+  const titleMain = isEn() ? (r.en || r.zh) : (r.zh || r.en);
+  const titleSub = isEn() ? (r.zh || "") : (r.en || "");
+
   return `
     <details class="relic-card collapsible-card">
       <summary class="card-fold-summary">
         <div class="card-fold-summary-left">
-          <h3 class="relic-title icon-inline">${tierIcon}<span>${esc(isEn() ? (r.en || r.zh) : (r.zh || r.en))}</span></h3>
-          <div class="relic-en">${esc(isEn() ? (r.zh || "") : (r.en || ""))}</div>
+          <h3 class="relic-title icon-inline"${titleSub ? ` title="${esc(titleSub)}"` : ""}>${tierIcon}<span>${esc(titleMain)}</span></h3>
         </div>
         <div class="card-fold-summary-right">
           <span class="status-badge ${stMeta.cls}">${esc(stLabel)}</span>
