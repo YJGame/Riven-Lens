@@ -2805,6 +2805,7 @@ function renderResourceCard(item) {
   const methods = (item.top_methods || []).slice(0, 3);
   const titleMain = isEn() ? (item.name_en || item.name_zh) : (item.name_zh || item.name_en);
   const titleSub = isEn() ? (item.name_zh || "") : (item.name_en || "");
+  const wikiLabel = isEn() ? "Wiki ↗" : "Wiki 详情 ↗";
   return `
     <details class="codex-card collapsible-card">
       <summary class="card-fold-summary">
@@ -2819,22 +2820,27 @@ function renderResourceCard(item) {
       <div class="card-fold-body">
         <div class="drop-list">
           ${methods
-            .map(
-              (m, i) => `
+            .map((m, i) => {
+              const rankNum = m.rank || i + 1;
+              const rankLabel = isEn() ? `Top ${rankNum}` : `#${rankNum}`;
+              const mTitle = pickLang(m.title, m.title_en);
+              const mLoc = pickLang(m.location, m.location_en);
+              const mTips = pickLang(m.tips, m.tips_en);
+              return `
             <div class="drop-row">
               <div class="drop-row-top">
-                <span class="drop-loc">#${m.rank || i + 1} ${esc(m.title || "")}</span>
+                <span class="drop-loc">${esc(rankLabel)} ${esc(mTitle)}</span>
               </div>
-              ${m.location ? `<div class="drop-tip" style="color:var(--gold-bright)">📍 ${esc(m.location)}</div>` : ""}
-              ${m.tips ? `<div class="drop-tip">${esc(m.tips)}</div>` : ""}
+              ${mLoc ? `<div class="drop-tip" style="color:var(--gold-bright)">📍 ${esc(mLoc)}</div>` : ""}
+              ${mTips ? `<div class="drop-tip">${esc(mTips)}</div>` : ""}
             </div>
-          `
-            )
+          `;
+            })
             .join("")}
         </div>
         ${
           item.wiki_url
-            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wiki_url)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
+            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wiki_url)}" target="_blank" rel="noopener noreferrer">🔗 ${wikiLabel}</a></div>`
             : ""
         }
       </div>
@@ -2887,7 +2893,7 @@ function renderModCard(item) {
         </div>
         ${
           item.wu
-            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wu)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
+            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wu)}" target="_blank" rel="noopener noreferrer">🔗 ${isEn() ? "Wiki ↗" : "Wiki 详情 ↗"}</a></div>`
             : ""
         }
       </div>
@@ -2929,12 +2935,12 @@ function renderGearCard(item) {
                     `;
                   })
                   .join("")
-              : `<div class="drop-tip">核心途径：${esc(item.primary_source_zh || "商店 / 任务")}</div>`
+              : `<div class="drop-tip">${isEn() ? "Core source: " : "核心途径："}${esc(item.primary_source_zh || (isEn() ? "Market / Missions" : "商店 / 任务"))}</div>`
           }
         </div>
         ${
           item.wiki_url
-            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wiki_url)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
+            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wiki_url)}" target="_blank" rel="noopener noreferrer">🔗 ${isEn() ? "Wiki ↗" : "Wiki 详情 ↗"}</a></div>`
             : ""
         }
       </div>
