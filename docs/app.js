@@ -151,9 +151,14 @@ const I18N = {
     nav_codex: "资料图鉴",
     nav_relics: "遗物速查",
     nav_manual: "用户手册",
+    brand_name: "裂罅透镜",
     brand_sub: "Warframe 零后端信息整合门户",
     badge_cycles_live: "6 大地区实时同步",
     badge_live_timers: "实时倒计时",
+    ws_empty_title: "⏳ 世界状态快照尚未同步",
+    ws_empty_body: "当前 ./worldstate.json 为初始占位骨架或暂无有效数据。启用仓库的 GitHub Actions 定时任务后，本页将自动展示虚空裂缝、虚空商人、仲裁与周常实时倒计时。",
+    ws_all_hidden_title: "🙈 已隐藏全部模块",
+    ws_all_hidden_body: "已隐藏全部模块，点击右上角「显示设置 ▾」重新开启需要查看的板块。",
     footer_brand: "裂罅透镜 (Riven Lens) · 零后端静态信息整合门户",
     footer_de: "Warframe 及相关游戏资料归 Digital Extremes Ltd. 所有",
     btn_download_desktop: "⬇ 桌面端 v3.0",
@@ -238,9 +243,14 @@ const I18N = {
     nav_codex: "Codex",
     nav_relics: "Relics",
     nav_manual: "Manual",
+    brand_name: "Riven Lens",
     brand_sub: "Warframe Zero-Backend Info Portal",
     badge_cycles_live: "6 Regions Live",
     badge_live_timers: "Live Timers",
+    ws_empty_title: "⏳ Worldstate Snapshot Not Synced",
+    ws_empty_body: "./worldstate.json is currently a placeholder or empty. Once GitHub Actions syncs the live snapshot, Fissures, Baro, Arbitration, and Weeklies will appear automatically.",
+    ws_all_hidden_title: "🙈 All Modules Hidden",
+    ws_all_hidden_body: "All modules are hidden. Click Layout ▾ in the top-right toolbar to re-enable them.",
     footer_brand: "Riven Lens · Zero-Backend Static Portal",
     footer_de: "Warframe and related assets belong to Digital Extremes Ltd.",
     btn_download_desktop: "⬇ Desktop v3.0",
@@ -344,6 +354,17 @@ function t(key) {
 
 function isEn() {
   return state.lang === "en-US";
+}
+
+/**
+ * 统一双语字段取值：
+ * - zh 模式优先 zhVal，缺失回退 enVal
+ * - en 模式严格优先 enVal，仅当 enVal 为空时回退 zhVal
+ */
+function pickLang(zhVal, enVal) {
+  const z = zhVal === undefined || zhVal === null ? "" : String(zhVal).trim();
+  const e = enVal === undefined || enVal === null ? "" : String(enVal).trim();
+  return isEn() ? (e || z) : (z || e);
 }
 
 const WS_LAYOUT_STORAGE_KEY = "riven_lens_ws_layout";
@@ -1210,6 +1231,7 @@ function applyTheme(themeId) {
 function applyLanguage(lang) {
   state.lang = lang === "en-US" ? "en-US" : "zh-CN";
   document.documentElement.lang = state.lang;
+  document.title = isEn() ? "Riven Lens · Warframe Info Portal" : "裂罅透镜 (Riven Lens) · 信息整合门户";
   try {
     window.localStorage.setItem(LANG_STORAGE_KEY, state.lang);
   } catch {}
@@ -1385,8 +1407,8 @@ function renderCyclesCard(d) {
         const isWarm = String(c.state_zh || "").includes("温暖");
         stateIcon = wsColorIconHtml(isWarm ? "vallis_warm.png" : "vallis_cold.png", true);
       }
-      const cycleTitle = isEn() ? (CYCLE_EN_NAMES[c.key] || c.name_zh || c.key) : (c.name_zh || c.key);
-      const cycleState = fmtCycleStateByLang(c);
+      const cycleTitle = pickLang(c.name_zh || c.key, c.name_en || CYCLE_EN_NAMES[c.key] || c.key);
+      const cycleState = pickLang(c.state_zh, c.state_en || fmtCycleStateByLang(c));
       return `
       <div class="cycle-tile ${c.highlight ? "is-highlight" : ""}">
         <span class="cycle-name">${esc(cycleTitle)}</span>
@@ -1424,14 +1446,16 @@ function renderInvasionsCard(d) {
       const pct = Number.isFinite(Number(inv.completion)) ? Number(inv.completion) : 50;
       const atkCls = getFactionBarClass(inv.attacking);
       const defCls = getFactionBarClass(inv.defending);
-      const atkRew = fmtInvasionRewardByLang(inv.attacker_reward_zh) || (inv.vs_infested ? (isEn() ? "No Reward" : "无奖励") : (isEn() ? "Attacker" : "进攻方"));
-      const defRew = fmtInvasionRewardByLang(inv.defender_reward_zh) || (isEn() ? "Defender" : "防守方");
+      const atkRew = pickLang(inv.attacker_reward_zh, inv.attacker_reward_en || fmtInvasionRewardByLang(inv.attacker_reward_zh)) || (inv.vs_infested ? (isEn() ? "No Reward" : "无奖励") : (isEn() ? "Attacker" : "进攻方"));
+      const defRew = pickLang(inv.defender_reward_zh, inv.defender_reward_en || fmtInvasionRewardByLang(inv.defender_reward_zh)) || (isEn() ? "Defender" : "防守方");
+      const invNode = pickLang(localizeNodeLabel(inv.node || ""), inv.node_en || fmtNodeByLang(inv.node || ""));
+      const invDesc = pickLang(inv.desc_zh || "阵营入侵", inv.desc_en || fmtInvasionDescByLang(inv.desc_zh));
       const sep = isEn() ? ": " : "：";
       return `
         <div class="inv-card">
           <div class="inv-head">
-            <span class="inv-node">${esc(fmtNodeByLang(inv.node || ""))}</span>
-            <span class="badge mono">${esc(fmtInvasionDescByLang(inv.desc_zh))} · ${pct.toFixed(1)}%</span>
+            <span class="inv-node">${esc(invNode)}</span>
+            <span class="badge mono">${esc(invDesc)} · ${pct.toFixed(1)}%</span>
           </div>
           <div class="inv-bar-track" title="${esc(inv.attacking)} vs ${esc(inv.defending)}">
             <div class="inv-bar-atk ${atkCls}" style="width:${Math.max(2, Math.min(98, pct))}%"></div>
@@ -1470,10 +1494,11 @@ function renderBountiesCard(d) {
   bodyEl.innerHTML = `<div class="bounties-grid">${list
     .map(
       (b) => {
-        const synTitle = isEn() ? (SYNDICATE_ZH_TO_EN[b.syndicate_zh] || b.syndicate_zh || "") : (b.syndicate_zh || "");
-        const rotLabel = isEn()
-          ? String(b.rotation || "").replace(/([A-Z])\s*轮/, "Rot $1")
-          : (b.rotation || "");
+        const synTitle = pickLang(b.syndicate_zh, b.syndicate_en || SYNDICATE_ZH_TO_EN[b.syndicate_zh]);
+        const rotLabel = pickLang(
+          b.rotation,
+          b.rotation_en || String(b.rotation || "").replace(/([A-Z])\s*轮/, "Rot $1")
+        );
         return `
       <div class="weekly-box">
         <div class="weekly-box-head">
@@ -1484,8 +1509,8 @@ function renderBountiesCard(d) {
           ${(b.jobs || [])
             .map(
               (j) => {
-                let jobTitle = j.title_zh || "";
-                if (isEn()) {
+                let jobTitle = pickLang(j.title_zh, j.title_en);
+                if (isEn() && !j.title_en) {
                   const mTier = jobTitle.match(/^(\d+)\s*级赏金/);
                   if (mTier) jobTitle = `Tier ${mTier[1]} Bounty`;
                   else {
@@ -1493,11 +1518,12 @@ function renderBountiesCard(d) {
                     jobTitle = parts.map((p, idx) => (idx === 0 ? fmtMissionByLang(p) : fmtNodeByLang(p))).join(" · ");
                   }
                 }
+                const jobRew = pickLang(j.reward_zh, j.reward_en || (isEn() ? "Syndicate Standing & Rewards" : ""));
                 return `
             <div class="bounty-job-row">
               <div style="min-width:0">
                 <div style="font-weight:600;color:var(--text-primary)">${esc(jobTitle)}</div>
-                <div style="color:var(--text-muted);font-size:11.5px">${esc(j.reward_zh || "")}</div>
+                <div style="color:var(--text-muted);font-size:11.5px">${esc(jobRew)}</div>
               </div>
               ${j.level ? `<span class="badge mono" style="flex-shrink:0">${esc(j.level)}</span>` : ""}
             </div>
@@ -1561,15 +1587,19 @@ function renderNightwaveCard(d) {
           <div>
             ${arr
               .map(
-                (ch) => `
+                (ch) => {
+                  const chTitle = pickLang(ch.title_zh, ch.title_en);
+                  const chDesc = pickLang(ch.desc_zh, ch.desc_en);
+                  return `
               <div class="nw-item">
                 <div class="nw-item-top">
-                  <strong style="color:var(--text-primary)">${esc(ch.title_zh || "")}</strong>
+                  <strong style="color:var(--text-primary)">${esc(chTitle)}</strong>
                   <span class="badge badge-gold mono">+${esc(ch.reputation)}</span>
                 </div>
-                ${ch.desc_zh ? `<div class="nw-item-desc">${esc(ch.desc_zh)}</div>` : ""}
+                ${chDesc ? `<div class="nw-item-desc">${esc(chDesc)}</div>` : ""}
               </div>
-            `
+            `;
+                }
               )
               .join("")}
           </div>
@@ -1820,27 +1850,33 @@ function renderArbyCard(d) {
         <div class="arby-upcoming-list">
           ${upcoming
             .map(
-              (u) => `
+              (u) => {
+                const uNode = pickLang(localizeNodeLabel(u.node || "未知"), u.node_en || fmtNodeByLang(u.node || "Unknown"));
+                const uType = pickLang(localizeMissionType(u.type || ""), u.type_en || fmtMissionByLang(u.type || ""));
+                return `
             <div class="arby-upcoming-row">
               <span class="arby-up-time mono">${esc(formatLocalHHMM(u.start))}</span>
-              <span class="arby-up-node" title="${esc(fmtNodeByLang(u.node || ""))}">${esc(fmtNodeByLang(u.node || (isEn() ? "Unknown" : "未知")))}</span>
-              <span class="arby-up-type">${esc(fmtMissionByLang(u.type || ""))} · ${esc(u.enemy || "")}</span>
+              <span class="arby-up-node" title="${esc(uNode)}">${esc(uNode)}</span>
+              <span class="arby-up-type">${esc(uType)} · ${esc(u.enemy || "")}</span>
             </div>
-          `
+          `;
+              }
             )
             .join("")}
         </div>
       `
       : "";
 
+  const curArbyNode = pickLang(localizeNodeLabel(a.node || "未知"), a.node_en || fmtNodeByLang(a.node || "Unknown"));
+  const curArbyType = pickLang(localizeMissionType(a.type || "未知"), a.type_en || fmtMissionByLang(a.type || "Unknown"));
   bodyEl.innerHTML = `
     <div class="arby-current-box">
       <div class="arby-current-head">
-        <span class="arby-current-node">${esc(fmtNodeByLang(a.node || (isEn() ? "Unknown" : "未知")))}</span>
+        <span class="arby-current-node">${esc(curArbyNode)}</span>
         <span class="badge badge-gold">${isEn() ? "Active" : "进行中"}</span>
       </div>
       <div class="arby-current-meta">
-        ${esc(fmtMissionByLang(a.type || (isEn() ? "Unknown" : "未知")))} · ${esc(a.enemy || (isEn() ? "Unknown" : "未知"))}
+        ${esc(curArbyType)} · ${esc(a.enemy || (isEn() ? "Unknown" : "未知"))}
         ${a.tier ? ` · <span class="mono" style="color:var(--gold-bright)">${esc(a.tier)} ${esc(a.multiplier || "")}</span>` : ""}
       </div>
     </div>
@@ -1860,27 +1896,32 @@ function renderArchimedeaBox(fallbackTitle, data) {
       </div>
     `;
   }
-  const boxTitle = isEn()
-    ? (data.kind === "CT_HEX" ? "⏳ Temporal Archimedea · Höllvania" : "🔬 Deep Archimedea · Sanctum")
-    : (data.title_zh ? `${data.kind === "CT_HEX" ? "⏳" : "🔬"} ${data.title_zh}` : fallbackTitle);
+  const boxTitle = `${data.kind === "CT_HEX" ? "⏳" : "🔬"} ${pickLang(data.title_zh, data.title_en) || fallbackTitle}`;
 
   const missionsHtml = `<ol class="weekly-items">${data.missions
     .map((m) => {
-      const dev = m.deviation_zh
-        ? ` · <span style="color:var(--gold-bright)" title="${esc(m.deviation_desc || "")}">${esc(m.deviation_zh)}</span>`
+      const mType = pickLang(m.missionType, m.missionType_en || fmtMissionByLang(m.missionType));
+      const mFac = pickLang(m.faction, m.faction_en || fmtFactionByLang(m.faction));
+      const devName = pickLang(m.deviation_zh, m.deviation_en);
+      const devDesc = pickLang(m.deviation_desc, m.deviation_desc_en);
+      const dev = devName
+        ? ` · <span style="color:var(--gold-bright)" title="${esc(devDesc)}">${esc(devName)}</span>`
         : "";
       let risksHtml = "";
       if (Array.isArray(m.risks) && m.risks.length) {
         risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${isEn() ? "Risks: " : "风险："}${m.risks
           .map((r) => {
-            const tag = r.is_hard ? `<span style="color:#fca5a5" title="${esc(r.desc_zh || "")}">[${isEn() ? "Elite" : "精英"}]${esc(r.name_zh)}</span>` : `<span title="${esc(r.desc_zh || "")}">${esc(r.name_zh)}</span>`;
+            const rName = pickLang(r.name_zh, r.name_en);
+            const rDesc = pickLang(r.desc_zh, r.desc_en);
+            const tag = r.is_hard ? `<span style="color:#fca5a5" title="${esc(rDesc)}">[${isEn() ? "Elite" : "精英"}]${esc(rName)}</span>` : `<span title="${esc(rDesc)}">${esc(rName)}</span>`;
             return tag;
           })
           .join(" / ")}</div>`;
       } else if (Array.isArray(m.risks_zh) && m.risks_zh.length) {
-        risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${isEn() ? "Risks: " : "风险："}${esc(m.risks_zh.join(" / "))}</div>`;
+        const rArr = isEn() && Array.isArray(m.risks_en) && m.risks_en.length ? m.risks_en : m.risks_zh;
+        risksHtml = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${isEn() ? "Risks: " : "风险："}${esc(rArr.join(" / "))}</div>`;
       }
-      return `<li><strong>${esc(fmtMissionByLang(m.missionType || ""))}</strong>${m.faction ? ` (${esc(fmtFactionByLang(m.faction))})` : ""}${dev}${risksHtml}</li>`;
+      return `<li><strong>${esc(mType)}</strong>${mFac ? ` (${esc(mFac)})` : ""}${dev}${risksHtml}</li>`;
     })
     .join("")}</ol>`;
 
@@ -1893,10 +1934,10 @@ function renderArchimedeaBox(fallbackTitle, data) {
     varsList.length > 0
       ? `<div class="tag-list" style="margin-top:8px">${varsList
           .map((v) => {
-            const rawName = v.name_zh || v.name || "";
-            const mapped = EXTRA_ARCH_VAR_ZH[rawName];
-            const dispName = mapped ? mapped.name_zh : rawName;
-            const dispDesc = v.desc_zh || v.description || (mapped ? mapped.desc_zh : "");
+            const rawZh = v.name_zh || v.name || "";
+            const mapped = EXTRA_ARCH_VAR_ZH[rawZh];
+            const dispName = pickLang(mapped ? mapped.name_zh : rawZh, v.name_en || rawZh);
+            const dispDesc = pickLang(v.desc_zh || v.description || (mapped ? mapped.desc_zh : ""), v.desc_en || "");
             return `<span class="mini-tag" title="${esc(dispDesc)}">${esc(dispName)}</span>`;
           })
           .join("")}</div>`
@@ -1937,9 +1978,10 @@ function renderWeeklyCard(d) {
     }
     return `<ol class="weekly-items">${items
       .map((m) => {
-        const type = fmtMissionByLang(m.missionType || m.type || "");
-        const node = fmtNodeByLang(m.node || "");
-        const mod = m.modifier ? (isEn() ? ` (${m.modifier})` : `（${m.modifier}）`) : "";
+        const type = pickLang(localizeMissionType(m.missionType || m.type || ""), m.missionType_en || m.type_en || fmtMissionByLang(m.missionType || m.type || ""));
+        const node = pickLang(localizeNodeLabel(m.node || ""), m.node_en || fmtNodeByLang(m.node || ""));
+        const modVal = pickLang(m.modifier || "", m.modifier_en || "");
+        const mod = modVal ? (isEn() ? ` (${modVal})` : `（${modVal}）`) : "";
         return `<li><strong>${esc(type)}</strong> · ${esc(node)}${esc(mod)}</li>`;
       })
       .join("")}</ol>`;
@@ -1950,12 +1992,16 @@ function renderWeeklyCard(d) {
     (Array.isArray(circuit.steel_path) && circuit.steel_path.length > 0);
   const effCircuit = hasCircuitData ? circuit : computeFallbackCircuit();
 
-  const normList = Array.isArray(effCircuit.normal)
-    ? effCircuit.normal.map((w) => fmtCircuitItemByLang(WARFRAME_CIRCUIT_ZH[w] || w))
-    : [];
-  const spList = Array.isArray(effCircuit.steel_path)
-    ? effCircuit.steel_path.map((w) => fmtCircuitItemByLang(w))
-    : [];
+  const normList = isEn() && Array.isArray(effCircuit.normal_en) && effCircuit.normal_en.length
+    ? effCircuit.normal_en
+    : Array.isArray(effCircuit.normal)
+      ? effCircuit.normal.map((w) => fmtCircuitItemByLang(WARFRAME_CIRCUIT_ZH[w] || w))
+      : [];
+  const spList = isEn() && Array.isArray(effCircuit.steel_path_en) && effCircuit.steel_path_en.length
+    ? effCircuit.steel_path_en
+    : Array.isArray(effCircuit.steel_path)
+      ? effCircuit.steel_path.map((w) => fmtCircuitItemByLang(w))
+      : [];
 
   const renderCircuitChips = (arr) =>
     arr.length
@@ -1966,7 +2012,7 @@ function renderWeeklyCard(d) {
     <div class="weekly-grid">
       <div class="weekly-box">
         <div class="weekly-box-head">
-          <span class="weekly-box-title">${isEn() ? "🎯 Daily Sortie" : "🎯 每日突击"} ${sortie.boss ? `· ${esc(fmtBossByLang(sortie.boss))}` : ""}</span>
+          <span class="weekly-box-title">${isEn() ? "🎯 Daily Sortie" : "🎯 每日突击"} ${sortie.boss || sortie.boss_en ? `· ${esc(pickLang(sortie.boss, sortie.boss_en || fmtBossByLang(sortie.boss)))}` : ""}</span>
           <span class="countdown" data-target="${esc(sortie.expiry || "")}">--:--</span>
         </div>
         ${renderMissionList(sortie.variants)}
@@ -1974,7 +2020,7 @@ function renderWeeklyCard(d) {
 
       <div class="weekly-box">
         <div class="weekly-box-head">
-          <span class="weekly-box-title">${isEn() ? "💎 Archon Hunt" : "💎 执刑官猎杀"} ${archon.boss ? `· ${esc(fmtBossByLang(archon.boss))}` : ""}</span>
+          <span class="weekly-box-title">${isEn() ? "💎 Archon Hunt" : "💎 执刑官猎杀"} ${archon.boss || archon.boss_en ? `· ${esc(pickLang(archon.boss, archon.boss_en || fmtBossByLang(archon.boss)))}` : ""}</span>
           <span class="countdown" data-target="${esc(archon.expiry || "")}">--:--</span>
         </div>
         ${renderMissionList(archon.missions)}
@@ -2083,7 +2129,11 @@ function renderFissureItemCard(f, showTierBadge = false) {
   const isSteel = Boolean(f.isHard || f.steel_path);
   const isStorm = Boolean(f.isStorm || f.void_storm);
   const tierLabel = isEn() ? (f.tier || "") : (TIER_SHORT_ZH[f.tier] || f.tier || "");
-  const missionLabel = fmtMissionByLang(f.missionType || f.mission || (isEn() ? "Unknown" : "未知任务"));
+  const missionLabel = pickLang(
+    localizeMissionType(f.missionType || f.mission || "未知任务"),
+    f.missionType_en || fmtMissionByLang(f.missionType || f.mission || "Unknown")
+  );
+  const nodeLabel = pickLang(localizeNodeLabel(f.node || ""), f.node_en || fmtNodeByLang(f.node || ""));
   return `
     <div class="fissure-item ${isSteel ? "is-steel" : ""}">
       <div class="fissure-top">
@@ -2093,7 +2143,7 @@ function renderFissureItemCard(f, showTierBadge = false) {
         <span class="countdown" data-target="${esc(f.expiry || "")}">--:--</span>
       </div>
       <div class="fissure-node">
-        ${esc(fmtNodeByLang(f.node || ""))} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
+        ${esc(nodeLabel)} ${f.enemy ? `· ${esc(f.enemy)}` : ""}
         ${isSteel ? ` <span class="badge badge-steel">${isEn() ? "Steel Path" : "钢铁"}</span>` : ""}
         ${isStorm ? ` <span class="badge badge-accent">${isEn() ? "Void Storm" : "九重天"}</span>` : ""}
       </div>

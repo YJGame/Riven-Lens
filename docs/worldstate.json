@@ -1,15 +1,15 @@
 {
   "schema_version": 4,
   "status": "ok",
-  "updated_at": "2026-12-27T04:28:13Z",
-  "source": "multi-source (browse_wf_oracle, warframestat)",
+  "updated_at": "2026-12-27T05:48:43Z",
+  "source": "multi-source (de_official_a, browse_wf_oracle, warframestat)",
   "sources_meta": {
     "health": {
       "dict_zh": {
         "url": "https://browse.wf/warframe-public-export-plus/dict.zh.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 302,
+        "elapsed_ms": 280,
         "via": "urllib",
         "error": ""
       },
@@ -17,23 +17,23 @@
         "url": "https://browse.wf/warframe-public-export-plus/dict.en.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 227,
+        "elapsed_ms": 296,
         "via": "urllib",
         "error": ""
       },
       "de_official_a": {
         "url": "https://api.warframe.com/cdn/worldState.php",
-        "ok": false,
-        "http_status": 403,
-        "elapsed_ms": 150,
-        "via": "failed",
-        "error": "urllib HTTP 403 Forbidden; curl HTTP 403"
+        "ok": true,
+        "http_status": 200,
+        "elapsed_ms": 78,
+        "via": "urllib",
+        "error": ""
       },
       "de_official_b": {
         "url": "https://content.warframe.com/dynamic/worldState.php",
         "ok": false,
         "http_status": 404,
-        "elapsed_ms": 484,
+        "elapsed_ms": 171,
         "via": "failed",
         "error": "urllib HTTP 404 Not Found; curl HTTP 404"
       },
@@ -41,7 +41,7 @@
         "url": "https://oracle.browse.wf/worldState.min.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 495,
+        "elapsed_ms": 514,
         "via": "urllib",
         "error": ""
       },
@@ -49,7 +49,7 @@
         "url": "https://api.warframestat.us/pc",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 115,
+        "elapsed_ms": 78,
         "via": "urllib",
         "error": ""
       },
@@ -65,7 +65,7 @@
         "url": "https://oracle.browse.wf/bounty-cycle",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 65,
+        "elapsed_ms": 93,
         "via": "urllib",
         "error": ""
       },
@@ -73,67 +73,79 @@
         "url": "https://oracle.browse.wf/invasions",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 305,
+        "elapsed_ms": 281,
         "via": "urllib",
         "error": ""
       }
     },
     "selected": {
-      "fissures": "browse_wf_oracle",
-      "sortie": "browse_wf_oracle",
-      "archon_hunt": "browse_wf_oracle",
-      "deep_archimedea": "browse_wf_oracle",
-      "temporal_archimedea": "browse_wf_oracle",
-      "duviri_circuit": "warframestat",
+      "fissures": "de_official_a",
+      "sortie": "de_official_a",
+      "archon_hunt": "de_official_a",
+      "deep_archimedea": "de_official_a",
+      "temporal_archimedea": "de_official_a",
+      "duviri_circuit": "de_official_a",
       "arbitration": "arbys",
-      "void_trader": "browse_wf_oracle",
-      "vault_trader": "warframestat",
+      "void_trader": "de_official_a",
+      "vault_trader": "de_official_a",
       "cycles": "oracle_bounty",
       "bounties": "oracle_bounty",
-      "invasions": "warframestat",
-      "nightwave": "warframestat"
+      "invasions": "de_official_a",
+      "nightwave": "de_official_a"
     }
   },
   "cycles": [
     {
       "key": "cetus",
       "name_zh": "希图斯 · 夜灵平野",
-      "state_zh": "黑夜（三傻）",
-      "expiry": "2026-12-27T04:30:40Z",
-      "highlight": true
+      "name_en": "Cetus · Plains of Eidolon",
+      "state_zh": "白昼",
+      "state_en": "Day",
+      "expiry": "2026-12-27T06:10:39Z",
+      "highlight": false
     },
     {
       "key": "vallis",
       "name_zh": "奥布山谷 · 福尔图纳",
+      "name_en": "Orb Vallis · Fortuna",
       "state_zh": "寒冷",
-      "expiry": "2026-12-27T04:40:28Z",
+      "state_en": "Cold",
+      "expiry": "2026-12-27T06:00:28Z",
       "highlight": false
     },
     {
       "key": "cambion",
       "name_zh": "魔胎之境 · 火卫二",
-      "state_zh": "Vome (秩序)",
-      "expiry": "2026-12-27T04:30:40Z",
-      "highlight": true
+      "name_en": "Cambion Drift · Deimos",
+      "state_zh": "Fass (混乱)",
+      "state_en": "Fass",
+      "expiry": "2026-12-27T06:10:39Z",
+      "highlight": false
     },
     {
       "key": "duviri",
       "name_zh": "双衍王境",
+      "name_en": "Duviri",
       "state_zh": "嫉妒螺旋",
+      "state_en": "Envy Spiral",
       "expiry": "2026-12-27T06:00:00Z",
       "highlight": false
     },
     {
       "key": "earth",
       "name_zh": "地球",
+      "name_en": "Earth",
       "state_zh": "黑夜",
+      "state_en": "Night",
       "expiry": "2026-12-27T08:00:00Z",
       "highlight": false
     },
     {
       "key": "hollvania",
       "name_zh": "1999 · 霍瓦尼亚",
+      "name_en": "1999 · Höllvania",
       "state_zh": "春季",
+      "state_en": "Spring",
       "expiry": "2026-12-28T00:00:00Z",
       "highlight": false
     }
@@ -141,158 +153,216 @@
   "bounties": [
     {
       "syndicate_zh": "希图斯 · 夜灵平野",
-      "expiry": "2026-12-27T04:30:40Z",
-      "rotation": "A 轮",
+      "syndicate_en": "Cetus · Plains of Eidolon",
+      "expiry": "2026-12-27T07:00:39Z",
+      "rotation": "B 轮",
+      "rotation_en": "Rot B",
       "jobs": [
         {
           "title_zh": "1 级赏金",
+          "title_en": "Tier 1 Bounty",
           "level": "Lv.5–15",
-          "reward_zh": "声望 / 基础 Mod / 古纪遗物"
+          "reward_zh": "声望 / 基础 Mod / 古纪遗物",
+          "reward_en": "Standing / Starter Mods / Lith Relics"
         },
         {
           "title_zh": "3 级赏金",
+          "title_en": "Tier 3 Bounty",
           "level": "Lv.20–40",
-          "reward_zh": "声望 / 阿耶精华 / 前纪遗物"
+          "reward_zh": "声望 / 阿耶精华 / 前纪遗物",
+          "reward_en": "Standing / Aya / Meso Relics"
         },
         {
           "title_zh": "5 级赏金（速刷推荐）",
+          "title_en": "Tier 5 Bounty (Recommended)",
           "level": "Lv.40–60",
-          "reward_zh": "高概率阿耶精华 / 息壤 / 后纪遗物"
+          "reward_zh": "高概率阿耶精华 / 息壤 / 后纪遗物",
+          "reward_en": "High Aya chance / Breath of the Eidolon / Axi Relics"
         }
       ]
     },
     {
       "syndicate_zh": "福尔图纳 · 奥布山谷",
-      "expiry": "2026-12-27T04:30:40Z",
-      "rotation": "A 轮",
+      "syndicate_en": "Fortuna · Orb Vallis",
+      "expiry": "2026-12-27T07:00:39Z",
+      "rotation": "B 轮",
+      "rotation_en": "Rot B",
       "jobs": [
         {
           "title_zh": "1 级赏金",
+          "title_en": "Tier 1 Bounty",
           "level": "Lv.5–15",
-          "reward_zh": "培训债务债券 / 古纪遗物"
+          "reward_zh": "培训债务债券 / 古纪遗物",
+          "reward_en": "Training Debt-Bonds / Lith Relics"
         },
         {
           "title_zh": "4 级赏金",
+          "title_en": "Tier 4 Bounty",
           "level": "Lv.30–50",
-          "reward_zh": "预支债务债券 / 阿耶精华"
+          "reward_zh": "预支债务债券 / 阿耶精华",
+          "reward_en": "Advances Debt-Bonds / Aya"
         },
         {
           "title_zh": "5 级赏金",
+          "title_en": "Tier 5 Bounty",
           "level": "Lv.40–60",
-          "reward_zh": "家族债务债券 / 高概率阿耶精华"
+          "reward_zh": "家族债务债券 / 高概率阿耶精华",
+          "reward_en": "Familial Debt-Bonds / High Aya chance"
         }
       ]
     },
     {
       "syndicate_zh": "魔胎之境 · 火卫二",
-      "expiry": "2026-12-27T04:30:40Z",
-      "rotation": "A 轮",
+      "syndicate_en": "Cambion Drift · Deimos",
+      "expiry": "2026-12-27T07:00:39Z",
+      "rotation": "B 轮",
+      "rotation_en": "Rot B",
       "jobs": [
         {
           "title_zh": "3 级赏金",
+          "title_en": "Tier 3 Bounty",
           "level": "Lv.25–30",
-          "reward_zh": "母亲代币 / 阿耶精华"
+          "reward_zh": "母亲代币 / 阿耶精华",
+          "reward_en": "Mother Tokens / Aya"
         },
         {
           "title_zh": "5 级赏金（阿耶首选）",
+          "title_en": "Tier 5 Bounty (Best for Aya)",
           "level": "Lv.40–60",
-          "reward_zh": "海量母亲代币 / 最高效阿耶精华"
+          "reward_zh": "海量母亲代币 / 最高效阿耶精华",
+          "reward_en": "High Mother Tokens / Best Aya Farm"
         }
       ]
     },
     {
       "syndicate_zh": "扎里曼 · 坚守者",
-      "expiry": "2026-12-27T04:30:40Z",
-      "rotation": "A 轮",
+      "syndicate_en": "Zariman · The Holdfasts",
+      "expiry": "2026-12-27T07:00:39Z",
+      "rotation": "B 轮",
+      "rotation_en": "Rot B",
       "jobs": [
         {
-          "title_zh": "歼灭 · 哈拉科防线 (扎里曼)",
-          "level": "Lv.50–55",
-          "reward_zh": "条件：高效歼灭"
-        },
-        {
           "title_zh": "移动防御 · 翠径 (扎里曼)",
-          "level": "Lv.60–65",
-          "reward_zh": "条件：窃取新力量"
-        },
-        {
-          "title_zh": "虚空洪流 · 永视弧域 (扎里曼)",
-          "level": "Lv.70–75",
-          "reward_zh": "条件：有效对抗虚空洪流"
-        },
-        {
-          "title_zh": "虚空覆涌 · 涂沃主厅 (扎里曼)",
-          "level": "Lv.90–95",
-          "reward_zh": "条件：驾驭覆涌"
+          "title_en": "Mobile Defense · The Greenway (Zariman)",
+          "level": "Lv.50–55",
+          "reward_zh": "条件：保护控制台护盾",
+          "reward_en": "Condition: Defend Console Shields"
         },
         {
           "title_zh": "虚空决战 · 奥金工场 (扎里曼)",
+          "title_en": "Void Armageddon · Oro Works (Zariman)",
+          "level": "Lv.60–65",
+          "reward_zh": "条件：突袭 Grineer",
+          "reward_en": "Condition: Assault the Grineer"
+        },
+        {
+          "title_zh": "虚空覆涌 · 涂沃主厅 (扎里曼)",
+          "title_en": "Void Cascade · Tuvul Commons (Zariman)",
+          "level": "Lv.70–75",
+          "reward_zh": "条件：脱离战甲",
+          "reward_en": "Condition: Work without Warframes"
+        },
+        {
+          "title_zh": "歼灭 · 哈拉科防线 (扎里曼)",
+          "title_en": "Extermination · Halako Perimeter (Zariman)",
+          "level": "Lv.90–95",
+          "reward_zh": "条件：给梅利卡加油打气",
+          "reward_en": "Condition: Boost Melica’s Morale"
+        },
+        {
+          "title_zh": "虚空洪流 · 永视弧域 (扎里曼)",
+          "title_en": "Void Flood · Everview Arc (Zariman)",
           "level": "Lv.110–115",
-          "reward_zh": "条件：多元军备"
+          "reward_zh": "条件：修复裂口",
+          "reward_en": "Condition: Repair the Ruptures"
         }
       ]
     },
     {
       "syndicate_zh": "解剖圣所 · 科维兽",
-      "expiry": "2026-12-27T04:30:40Z",
-      "rotation": "A 轮",
+      "syndicate_en": "Sanctum · Cavia",
+      "expiry": "2026-12-27T07:00:39Z",
+      "rotation": "B 轮",
+      "rotation_en": "Rot B",
       "jobs": [
         {
-          "title_zh": "刺杀 · 恶涌 (火卫二)",
+          "title_zh": "生存 · 不灭之地 (火卫二)",
+          "title_en": "Survival · Persto (Deimos)",
           "level": "Lv.55–60",
-          "reward_zh": "条件：寂静无声"
-        },
-        {
-          "title_zh": "Mirror Defense · 墓垒 (火卫二)",
-          "level": "Lv.65–70",
-          "reward_zh": "条件：对空防御"
-        },
-        {
-          "title_zh": "炼金 · 异化区 (火卫二)",
-          "level": "Lv.75–80",
-          "reward_zh": "条件：破坏能手"
+          "reward_zh": "条件：虚空狂潮",
+          "reward_en": "Condition: Tide of Lohk"
         },
         {
           "title_zh": "中断 · 卫城区 (火卫二)",
-          "level": "Lv.95–100",
-          "reward_zh": "条件：忠诚的殁世机甲"
+          "title_en": "Disruption · Armatus (Deimos)",
+          "level": "Lv.65–70",
+          "reward_zh": "条件：疑虑协议",
+          "reward_en": "Condition: Paranoia Protocol"
         },
         {
           "title_zh": "歼灭 · 孽杀 (火卫二)",
+          "title_en": "Extermination · Nex (Deimos)",
+          "level": "Lv.75–80",
+          "reward_zh": "条件：致命低语",
+          "reward_en": "Condition: Deadly Whispers"
+        },
+        {
+          "title_zh": "刺杀 · 恶涌 (火卫二)",
+          "title_en": "Assassination · Effervo (Deimos)",
+          "level": "Lv.95–100",
+          "reward_zh": "条件：大人物",
+          "reward_en": "Condition: Big Fish"
+        },
+        {
+          "title_zh": "Mirror Defense · 墓垒 (火卫二)",
+          "title_en": "Mirror Defense · Munio (Deimos)",
           "level": "Lv.115–120",
-          "reward_zh": "条件：清理房间"
+          "reward_zh": "条件：寂静无声",
+          "reward_en": "Condition: Silence the Murmur"
         }
       ]
     },
     {
       "syndicate_zh": "1999 · 霍瓦尼亚六人组",
-      "expiry": "2026-12-27T04:30:40Z",
-      "rotation": "A 轮",
+      "syndicate_en": "1999 · The Hex",
+      "expiry": "2026-12-27T07:00:39Z",
+      "rotation": "B 轮",
+      "rotation_en": "Rot B",
       "jobs": [
         {
-          "title_zh": "任务 · 刺杀：H-09 坦克 (Höllvania)",
+          "title_zh": "任务 · 至日广场 (Höllvania)",
+          "title_en": "Mission · Solstice Square (Höllvania)",
           "level": "Lv.65–70",
-          "reward_zh": "条件：摧毁掩护"
-        },
-        {
-          "title_zh": "任务 · 歼灭：炽蛇军 (Höllvania)",
-          "level": "Lv.75–80",
-          "reward_zh": "条件：科腐者狂潮"
-        },
-        {
-          "title_zh": "任务 · 地狱净化：科腐者 (Höllvania)",
-          "level": "Lv.85–90",
-          "reward_zh": "条件：噪音污染"
+          "reward_zh": "条件：天降正义",
+          "reward_en": "Condition: From On High"
         },
         {
           "title_zh": "任务 · 传承种收割 (Höllvania)",
-          "level": "Lv.95–100",
-          "reward_zh": "条件：终结好戏"
+          "title_en": "Mission · Legacyte Harvest (Höllvania)",
+          "level": "Lv.75–80",
+          "reward_zh": "条件：破壳专家",
+          "reward_en": "Condition: Shell Cracker"
         },
         {
-          "title_zh": "任务 · 至日广场 (Höllvania)",
+          "title_zh": "任务 · 刺杀：H-09 坦克 (Höllvania)",
+          "title_en": "Mission · Assassinate: H-09 Tank (Höllvania)",
+          "level": "Lv.85–90",
+          "reward_zh": "条件：高危物品",
+          "reward_en": "Condition: Hazardous Contents"
+        },
+        {
+          "title_zh": "任务 · 歼灭：科腐者 (Höllvania)",
+          "title_en": "Mission · Exterminate: Techrot (Höllvania)",
+          "level": "Lv.95–100",
+          "reward_zh": "条件：摧毁掩护",
+          "reward_en": "Condition: Break Cover"
+        },
+        {
+          "title_zh": "任务 · 地狱净化：炽蛇军 (Höllvania)",
+          "title_en": "Mission · Hell-Scrub: Scaldra (Höllvania)",
           "level": "Lv.105–110",
-          "reward_zh": "条件：天降正义"
+          "reward_zh": "条件：爆破残骸",
+          "reward_en": "Condition: Demolition Derby"
         }
       ]
     }
@@ -300,299 +370,191 @@
   "invasions": [
     {
       "node": "Bode (谷神星)",
+      "node_en": "Bode (Ceres)",
       "desc_zh": "Corpus 进攻",
+      "desc_en": "Corpus Siege",
       "attacking": "Corpus",
       "defending": "Grineer",
       "attacker_reward_zh": "电磁力场装置 ×3",
+      "attacker_reward_en": "EnergyComponent ×3",
       "defender_reward_zh": "爆燃喷射器 ×3",
-      "completion": 61.8,
+      "defender_reward_en": "ChemComponent ×3",
+      "completion": 63.0,
       "vs_infested": false
     },
     {
       "node": "Bode (谷神星)",
+      "node_en": "Bode (Ceres)",
       "desc_zh": "Corpus 进攻",
+      "desc_en": "Corpus Siege",
       "attacking": "Corpus",
       "defending": "Grineer",
       "attacker_reward_zh": "电磁力场装置 ×3",
+      "attacker_reward_en": "EnergyComponent ×3",
       "defender_reward_zh": "爆燃喷射器 ×3",
+      "defender_reward_en": "ChemComponent ×3",
       "completion": 50.0,
       "vs_infested": false
     },
     {
       "node": "Numa (土星)",
+      "node_en": "Numa (Saturn)",
       "desc_zh": "Corpus 进攻",
+      "desc_en": "Corpus Siege",
       "attacking": "Corpus",
       "defending": "Grineer",
       "attacker_reward_zh": "电磁力场装置 ×3",
+      "attacker_reward_en": "EnergyComponent ×3",
       "defender_reward_zh": "爆燃喷射器 ×3",
-      "completion": 51.4,
+      "defender_reward_en": "ChemComponent ×3",
+      "completion": 52.6,
       "vs_infested": false
     },
     {
       "node": "Psamathe (海王星)",
+      "node_en": "Psamathe (Neptune)",
       "desc_zh": "Infested 爆发",
+      "desc_en": "Infested Outbreak",
       "attacking": "Infested",
       "defending": "Corpus",
       "attacker_reward_zh": "",
-      "defender_reward_zh": "异融 Alad V 导航坐标",
-      "completion": 78.5,
+      "attacker_reward_en": "",
+      "defender_reward_zh": "异融阿拉德 V 导航坐标",
+      "defender_reward_en": "Mutalist Alad V Nav Coordinate",
+      "completion": 73.7,
       "vs_infested": true
     },
     {
-      "node": "Augustus (火星)",
+      "node": "战皇区 (火星)",
+      "node_en": "Augustus (Mars)",
       "desc_zh": "Infested 爆发",
+      "desc_en": "Infested Outbreak",
       "attacking": "Infested",
       "defending": "Grineer",
       "attacker_reward_zh": "",
+      "attacker_reward_en": "",
       "defender_reward_zh": "突变原聚合物",
-      "completion": 97.0,
+      "defender_reward_en": "BioComponent",
+      "completion": 93.2,
       "vs_infested": true
     }
   ],
   "nightwave": {
     "season": 18,
     "tag_zh": "午夜电波 · 第 18 季",
-    "expiry": "2027-03-08T00:00:00.000Z",
+    "tag_en": "Nightwave · Season 18",
+    "expiry": "2027-03-08T00:00:00Z",
     "challenges": [
       {
         "tier": "daily",
         "title_zh": "疯狂散毒",
-        "desc_zh": "Kill 150 Enemies with Viral Damage",
+        "title_en": "Go Viral",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 1000,
-        "expiry": "2026-12-28T00:00:00.000Z"
+        "expiry": "2026-12-28T00:00:00Z"
       },
       {
         "tier": "daily",
         "title_zh": "二重身",
-        "desc_zh": "Deploy a Specter",
+        "title_en": "Doppelganger",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 1000,
-        "expiry": "2026-12-29T00:00:00.000Z"
+        "expiry": "2026-12-29T00:00:00Z"
       },
       {
         "tier": "daily",
-        "title_zh": "深层冷冻",
-        "desc_zh": "Kill 150 Enemies with Cold Damage",
+        "title_zh": "极度冷冻",
+        "title_en": "Deep Freeze",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 1000,
-        "expiry": "2026-12-30T00:00:00.000Z"
+        "expiry": "2026-12-30T00:00:00Z"
       },
       {
         "tier": "weekly",
         "title_zh": "任务完成 XX",
-        "desc_zh": "Complete any 15 missions",
+        "title_en": "Mission Complete XX",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 4500,
-        "expiry": "2026-12-28T00:00:00.000Z"
+        "expiry": "2026-12-28T00:00:00Z"
       },
       {
         "tier": "weekly",
         "title_zh": "卓越歼灭者 XX",
-        "desc_zh": "Kill 30 Eximus",
+        "title_en": "Eximus Eliminator XX",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 4500,
-        "expiry": "2026-12-28T00:00:00.000Z"
+        "expiry": "2026-12-28T00:00:00Z"
       },
       {
         "tier": "weekly",
         "title_zh": "这不是警告射击 XX",
-        "desc_zh": "Kill 500 Enemies",
+        "title_en": "Not A Warning Shot XX",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 4500,
-        "expiry": "2026-12-28T00:00:00.000Z"
+        "expiry": "2026-12-28T00:00:00Z"
       },
       {
         "tier": "weekly",
-        "title_zh": "Season Weekly Bow Offense",
-        "desc_zh": "[PH] Season Weekly Bow Offense Desc",
+        "title_zh": "弓箭进攻",
+        "title_en": "Bow Offense",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 4500,
-        "expiry": "2026-12-28T00:00:00.000Z"
+        "expiry": "2026-12-28T00:00:00Z"
       },
       {
         "tier": "weekly",
-        "title_zh": "Tusk Thumpin",
-        "desc_zh": "Kill a Tusk Thumper in the Plains of Eidolon",
+        "title_zh": "巨牙重击",
+        "title_en": "Tusk Thumpin'",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 4500,
-        "expiry": "2026-12-28T00:00:00.000Z"
+        "expiry": "2026-12-28T00:00:00Z"
       },
       {
         "tier": "elite",
         "title_zh": "杀戮",
-        "desc_zh": "Kill 1,500 Enemies",
+        "title_en": "Kill Shot",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 7000,
-        "expiry": "2026-12-28T00:00:00.000Z"
+        "expiry": "2026-12-28T00:00:00Z"
       },
       {
         "tier": "elite",
         "title_zh": "突击行家",
-        "desc_zh": "Complete 3 Sorties",
+        "title_en": "Sortie Expert",
+        "desc_zh": "",
+        "desc_en": "",
         "reputation": 7000,
-        "expiry": "2026-12-28T00:00:00.000Z"
+        "expiry": "2026-12-28T00:00:00Z"
       }
     ]
   },
   "fissures": [
     {
-      "tier": "Omnia",
-      "node": "涂沃主厅 (扎里曼)",
-      "missionType": "虚空覆涌",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:36:48Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Lith",
-      "node": "战神区 (火星)",
-      "missionType": "破坏",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:36:42Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Lith",
-      "node": "Gaia (地球)",
-      "missionType": "拦截",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:36:00Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Omnia",
-      "node": "虚空覆涌 (Fornax)",
-      "missionType": "虚空覆涌",
-      "enemy": "Fornax Drowners",
-      "expiry": "2026-12-27T04:46:37Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Meso",
-      "node": "Metis (木星)",
-      "missionType": "救援",
-      "enemy": "Corpus",
-      "expiry": "2026-12-27T04:51:00Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Meso",
-      "node": "Shklovsky (火卫一)",
-      "missionType": "间谍",
-      "enemy": "Corpus",
-      "expiry": "2026-12-27T04:50:50Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Meso",
-      "node": "Numa (土星)",
-      "missionType": "救援",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:45:35Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Axi",
-      "node": "法神塔 (虚空)",
-      "missionType": "移动防御",
-      "enemy": "Corrupted",
-      "expiry": "2026-12-27T05:03:27Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Axi",
-      "node": "Xini (阋神星)",
-      "missionType": "拦截",
-      "enemy": "Infested",
-      "expiry": "2026-12-27T04:40:28Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Omnia",
-      "node": "不灭之地 (火卫二)",
-      "missionType": "生存",
-      "enemy": "The Murmur",
-      "expiry": "2026-12-27T04:38:59Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Omnia",
-      "node": "Circulus (月球)",
-      "missionType": "生存",
-      "enemy": "Corrupted",
-      "expiry": "2026-12-27T04:48:15Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Requiem",
-      "node": "Koro (赤毒要塞)",
-      "missionType": "强袭",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:52:37Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Requiem",
-      "node": "Dakata (赤毒要塞)",
-      "missionType": "歼灭",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T05:09:15Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Omnia",
-      "node": "玄武岩 (Perita)",
-      "missionType": "Convoy_defense",
-      "enemy": "Sentient",
-      "expiry": "2026-12-27T04:41:20Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Lith",
-      "node": "Everest (地球)",
-      "missionType": "挖掘",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:51:38Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Meso",
-      "node": "Telesto (土星)",
-      "missionType": "歼灭",
-      "enemy": "Grineer",
-      "expiry": "2026-12-27T04:51:10Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
       "tier": "Neo",
       "node": "Umbriel (天王星)",
+      "node_en": "Umbriel (Uranus)",
       "missionType": "拦截",
+      "missionType_en": "Interception",
       "enemy": "Grineer",
       "expiry": "2026-12-27T05:50:48Z",
       "isHard": true,
       "isStorm": false
     },
     {
-      "tier": "Omnia",
-      "node": "生存 (Fornax)",
-      "missionType": "生存",
-      "enemy": "Fornax Drowners",
-      "expiry": "2026-12-27T05:48:34Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
       "tier": "Requiem",
       "node": "Pago (赤毒要塞)",
+      "node_en": "Pago (Kuva Fortress)",
       "missionType": "间谍",
+      "missionType_en": "Spy",
       "enemy": "Grineer",
       "expiry": "2026-12-27T05:53:12Z",
       "isHard": false,
@@ -601,34 +563,20 @@
     {
       "tier": "Requiem",
       "node": "Nabuk (赤毒要塞)",
+      "node_en": "Nabuk (Kuva Fortress)",
       "missionType": "防御",
+      "missionType_en": "Defense",
       "enemy": "Grineer",
       "expiry": "2026-12-27T06:16:22Z",
       "isHard": false,
       "isStorm": false
     },
     {
-      "tier": "Axi",
-      "node": "Regna (冥王星)",
-      "missionType": "救援",
-      "enemy": "Corpus",
-      "expiry": "2026-12-27T05:21:54Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Omnia",
-      "node": "珊瑚石 (Perita)",
-      "missionType": "防御",
-      "enemy": "Sentient",
-      "expiry": "2026-12-27T05:44:03Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
       "tier": "Neo",
       "node": "死灵塔 (虚空)",
+      "node_en": "Mot (Void)",
       "missionType": "生存",
+      "missionType_en": "Survival",
       "enemy": "Corrupted",
       "expiry": "2026-12-27T06:16:51Z",
       "isHard": false,
@@ -637,7 +585,9 @@
     {
       "tier": "Neo",
       "node": "Laomedeia (海王星)",
+      "node_en": "Laomedeia (Neptune)",
       "missionType": "中断",
+      "missionType_en": "Disruption",
       "enemy": "Corpus",
       "expiry": "2026-12-27T05:48:46Z",
       "isHard": false,
@@ -646,97 +596,262 @@
     {
       "tier": "Neo",
       "node": "Valefor (欧罗巴)",
+      "node_en": "Valefor (Europa)",
       "missionType": "挖掘",
+      "missionType_en": "Excavation",
       "enemy": "Corpus",
       "expiry": "2026-12-27T06:22:22Z",
       "isHard": false,
       "isStorm": false
     },
     {
-      "tier": "Axi",
-      "node": "CrewBattleNode527",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T04:50:03Z",
+      "tier": "Omnia",
+      "node": "Yuvarium (月球)",
+      "node_en": "Yuvarium (Lua)",
+      "missionType": "生存",
+      "missionType_en": "Survival",
+      "enemy": "Corrupted",
+      "expiry": "2026-12-27T06:01:57Z",
       "isHard": false,
-      "isStorm": true
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "战矛基地 (火星)",
+      "node_en": "Spear (Mars)",
+      "missionType": "防御",
+      "missionType_en": "Defense",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T06:21:24Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "Eurasia (地球)",
+      "node_en": "Eurasia (Earth)",
+      "missionType": "移动防御",
+      "missionType_en": "Mobile Defense",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T05:53:09Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "虚空覆涌 (Fornax)",
+      "node_en": "Void Cascade (Fornax)",
+      "missionType": "虚空覆涌",
+      "missionType_en": "Void Cascade",
+      "enemy": "Fornax Drowners",
+      "expiry": "2026-12-27T05:49:15Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "永视弧域 (扎里曼)",
+      "node_en": "Everview Arc (Zariman)",
+      "missionType": "虚空洪流",
+      "missionType_en": "Void Flood",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T06:41:19Z",
+      "isHard": true,
+      "isStorm": false
     },
     {
       "tier": "Meso",
-      "node": "CrewBattleNode535",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T04:50:03Z",
+      "node": "Calypso (土星)",
+      "node_en": "Calypso (Saturn)",
+      "missionType": "破坏",
+      "missionType_en": "Sabotage",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T05:49:08Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Meso",
+      "node": "Draco (谷神星)",
+      "node_en": "Draco (Ceres)",
+      "missionType": "生存",
+      "missionType_en": "Survival",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T06:31:31Z",
       "isHard": false,
-      "isStorm": true
+      "isStorm": false
+    },
+    {
+      "tier": "Meso",
+      "node": "Helene (土星)",
+      "node_en": "Helene (Saturn)",
+      "missionType": "防御",
+      "missionType_en": "Defense",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T05:49:58Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "祭星区 (火星)",
+      "node_en": "Ara (Mars)",
+      "missionType": "捕获",
+      "missionType_en": "Capture",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T06:19:56Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Lith",
+      "node": "Aphrodite (金星)",
+      "node_en": "Aphrodite (Venus)",
+      "missionType": "移动防御",
+      "missionType_en": "Mobile Defense",
+      "enemy": "Corpus",
+      "expiry": "2026-12-27T06:42:30Z",
+      "isHard": false,
+      "isStorm": false
     },
     {
       "tier": "Axi",
-      "node": "CrewBattleNode554",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T04:50:03Z",
-      "isHard": false,
-      "isStorm": true
+      "node": "Brugia (阋神星)",
+      "node_en": "Brugia (Eris)",
+      "missionType": "救援",
+      "missionType_en": "Rescue",
+      "enemy": "Infested",
+      "expiry": "2026-12-27T06:55:11Z",
+      "isHard": true,
+      "isStorm": false
     },
     {
-      "tier": "Lith",
-      "node": "CrewBattleNode511",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T04:50:03Z",
+      "tier": "Requiem",
+      "node": "Tamu (赤毒要塞)",
+      "node_en": "Tamu (Kuva Fortress)",
+      "missionType": "中断",
+      "missionType_en": "Disruption",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T06:41:22Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Requiem",
+      "node": "Garus (赤毒要塞)",
+      "node_en": "Garus (Kuva Fortress)",
+      "missionType": "救援",
+      "missionType_en": "Rescue",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T06:40:46Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "Palus (冥王星)",
+      "node_en": "Palus (Pluto)",
+      "missionType": "生存",
+      "missionType_en": "Survival",
+      "enemy": "Corpus",
+      "expiry": "2026-12-27T06:45:19Z",
       "isHard": false,
-      "isStorm": true
+      "isStorm": false
+    },
+    {
+      "tier": "Axi",
+      "node": "Adaro (赛德娜)",
+      "node_en": "Adaro (Sedna)",
+      "missionType": "歼灭",
+      "missionType_en": "Exterminate",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T07:15:25Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "玄武岩 (Perita)",
+      "node_en": "Basalt (Perita)",
+      "missionType": "Convoy_defense",
+      "missionType_en": "Convoy_defense",
+      "enemy": "Sentient",
+      "expiry": "2026-12-27T07:14:07Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "玄武岩 (Perita)",
+      "node_en": "Basalt (Perita)",
+      "missionType": "Convoy_defense",
+      "missionType_en": "Convoy_defense",
+      "enemy": "Sentient",
+      "expiry": "2026-12-27T06:59:10Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Omnia",
+      "node": "生存 (Fornax)",
+      "node_en": "Survival (Fornax)",
+      "missionType": "生存",
+      "missionType_en": "Survival",
+      "enemy": "Fornax Drowners",
+      "expiry": "2026-12-27T07:21:02Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Meso",
+      "node": "Pallas (谷神星)",
+      "node_en": "Pallas (Ceres)",
+      "missionType": "歼灭",
+      "missionType_en": "Exterminate",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T07:42:01Z",
+      "isHard": true,
+      "isStorm": false
+    },
+    {
+      "tier": "Meso",
+      "node": "Carme (木星)",
+      "node_en": "Carme (Jupiter)",
+      "missionType": "移动防御",
+      "missionType_en": "Mobile Defense",
+      "enemy": "Corpus",
+      "expiry": "2026-12-27T06:55:03Z",
+      "isHard": true,
+      "isStorm": false
     },
     {
       "tier": "Neo",
-      "node": "CrewBattleNode525",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T04:50:03Z",
-      "isHard": false,
-      "isStorm": true
+      "node": "Stephano (天王星)",
+      "node_en": "Stephano (Uranus)",
+      "missionType": "防御",
+      "missionType_en": "Defense",
+      "enemy": "Grineer",
+      "expiry": "2026-12-27T07:37:12Z",
+      "isHard": true,
+      "isStorm": false
     },
     {
-      "tier": "Lith",
-      "node": "CrewBattleNode519",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T04:50:03Z",
-      "isHard": false,
-      "isStorm": true
+      "tier": "Omnia",
+      "node": "虚空覆涌 (Fornax)",
+      "node_en": "Void Cascade (Fornax)",
+      "missionType": "虚空覆涌",
+      "missionType_en": "Void Cascade",
+      "enemy": "Fornax Drowners",
+      "expiry": "2026-12-27T07:17:08Z",
+      "isHard": true,
+      "isStorm": false
     },
     {
       "tier": "Lith",
       "node": "CrewBattleNode522",
+      "node_en": "CrewBattleNode522",
       "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T05:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Axi",
-      "node": "CrewBattleNode555",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T05:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Meso",
-      "node": "CrewBattleNode530",
-      "missionType": "九重天虚空风暴",
-      "enemy": "",
-      "expiry": "2026-12-27T05:50:03Z",
-      "isHard": false,
-      "isStorm": true
-    },
-    {
-      "tier": "Axi",
-      "node": "CrewBattleNode536",
-      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
       "enemy": "",
       "expiry": "2026-12-27T05:50:03Z",
       "isHard": false,
@@ -745,7 +860,31 @@
     {
       "tier": "Lith",
       "node": "CrewBattleNode512",
+      "node_en": "CrewBattleNode512",
       "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T05:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Meso",
+      "node": "CrewBattleNode530",
+      "node_en": "CrewBattleNode530",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T05:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode555",
+      "node_en": "CrewBattleNode555",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
       "enemy": "",
       "expiry": "2026-12-27T05:50:03Z",
       "isHard": false,
@@ -754,9 +893,88 @@
     {
       "tier": "Neo",
       "node": "CrewBattleNode521",
+      "node_en": "CrewBattleNode521",
       "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
       "enemy": "",
       "expiry": "2026-12-27T05:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode536",
+      "node_en": "CrewBattleNode536",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T05:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Lith",
+      "node": "CrewBattleNode515",
+      "node_en": "CrewBattleNode515",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T06:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Lith",
+      "node": "CrewBattleNode509",
+      "node_en": "CrewBattleNode509",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T06:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Meso",
+      "node": "CrewBattleNode501",
+      "node_en": "CrewBattleNode501",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T06:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode531",
+      "node_en": "CrewBattleNode531",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T06:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
+      "node": "CrewBattleNode538",
+      "node_en": "CrewBattleNode538",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T06:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Neo",
+      "node": "CrewBattleNode516",
+      "node_en": "CrewBattleNode516",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2026-12-27T06:50:03Z",
       "isHard": false,
       "isStorm": true
     }
@@ -794,16 +1012,16 @@
         "credits": 100000
       },
       {
-        "item": "“混乱”玩偶",
-        "name_zh": "“混乱”玩偶",
+        "item": "\"混乱\"玩偶",
+        "name_zh": "\"混乱\"玩偶",
         "name": "FASS FLOOF",
         "category": "cosmetic",
         "ducats": 150,
         "credits": 125000
       },
       {
-        "item": "“秩序”玩偶",
-        "name_zh": "“秩序”玩偶",
+        "item": "\"秩序\"玩偶",
+        "name_zh": "\"秩序\"玩偶",
         "name": "VOME FLOOF",
         "category": "cosmetic",
         "ducats": 150,
@@ -946,9 +1164,9 @@
         "credits": 300000
       },
       {
-        "item": "后纪 P 遗物",
-        "name_zh": "后纪 P 遗物",
-        "name": "Axi P Relic",
+        "item": "后纪 A2 遗物",
+        "name_zh": "后纪 A2 遗物",
+        "name": "Axi A2 Relic",
         "category": "relic",
         "ducats": 50,
         "credits": 45000
@@ -1226,9 +1444,9 @@
         "credits": 220000
       },
       {
-        "item": "T4 Void Projection Mag Nova Vault B Bronze",
-        "name_zh": "T4 Void Projection Mag Nova Vault B Bronze",
-        "name": "T4 Void Projection Mag Nova Vault B Bronze",
+        "item": "后纪 A5 遗物",
+        "name_zh": "后纪 A5 遗物",
+        "name": "Axi A5 Relic",
         "category": "relic",
         "ducats": 125,
         "credits": 55000
@@ -1375,154 +1593,161 @@
     "active": true,
     "character": "瓦奇娅 (Varzia)",
     "location": "火星 · 玛鲁的市集",
-    "activation": "2026-11-26T19:00:00.000Z",
-    "expiry": "2027-01-07T19:20:00.000Z",
-    "active_relics": [],
+    "activation": "2026-11-26T19:00:00Z",
+    "expiry": "2027-01-07T19:20:00Z",
+    "active_relics": [
+      "Axi B10 Relic",
+      "Axi N14 Relic",
+      "Lith S20 Relic",
+      "Meso E8 Relic",
+      "Neo H5 Relic",
+      "Neo N25 Relic"
+    ],
     "inventory": [
       {
-        "name_zh": "M P V Sevagoth Prime Single Pack",
-        "name": "M P V Sevagoth Prime Single Pack",
-        "category": "",
+        "name_zh": "Sevagoth Prime 组合包",
+        "name": "MPVSevagothPrimeSinglePack",
+        "category": "frame_pack",
         "regal_aya": 6,
         "aya": 0
       },
       {
-        "name_zh": "M P V Sevagoth Hydroid Prime Dual Pack",
-        "name": "M P V Sevagoth Hydroid Prime Dual Pack",
-        "category": "",
+        "name_zh": "Sevagoth 和 Hydroid Prime 双重组合包",
+        "name": "MPVSevagothHydroidPrimeDualPack",
+        "category": "frame_pack",
         "regal_aya": 10,
         "aya": 0
       },
       {
-        "name_zh": "M P V Hydroid Prime Single Pack",
-        "name": "M P V Hydroid Prime Single Pack",
-        "category": "",
+        "name_zh": "Hydroid Prime 组合包",
+        "name": "Hydroid Prime Pack",
+        "category": "frame_pack",
         "regal_aya": 6,
         "aya": 0
       },
       {
         "name_zh": "Sevagoth Prime",
         "name": "Sevagoth Prime",
-        "category": "",
+        "category": "frame_pack",
         "regal_aya": 3,
         "aya": 0
       },
       {
-        "name_zh": "Prime Epitaph Sidearm Weapon",
-        "name": "Prime Epitaph Sidearm Weapon",
+        "name_zh": "葬铭 Prime",
+        "name": "Epitaph Prime",
+        "category": "weapon",
+        "regal_aya": 2,
+        "aya": 0
+      },
+      {
+        "name_zh": "鹦鹉螺 Prime",
+        "name": "Nautilus Prime",
         "category": "",
         "regal_aya": 2,
         "aya": 0
       },
       {
-        "name_zh": "Nautilus Prime Sentinel Power Suit",
-        "name": "Nautilus Prime Sentinel Power Suit",
-        "category": "",
+        "name_zh": "船长 Prime 头环",
+        "name": "Maginav Prime Signa",
+        "category": "cosmetic",
         "regal_aya": 2,
         "aya": 0
       },
       {
-        "name_zh": "Prime Sevagoth Halo Crown",
-        "name": "Prime Sevagoth Halo Crown",
-        "category": "",
-        "regal_aya": 2,
-        "aya": 0
-      },
-      {
-        "name_zh": "M P V Navic Prime Sent Accessories",
-        "name": "M P V Navic Prime Sent Accessories",
-        "category": "",
+        "name_zh": "星航 Prime 守护配件",
+        "name": "MPVNavicPrimeSentAccessories",
+        "category": "frame_pack",
         "regal_aya": 1,
         "aya": 0
       },
       {
-        "name_zh": "Hydroid Prime Bobble Head",
-        "name": "Hydroid Prime Bobble Head",
-        "category": "",
+        "name_zh": "Hydroid Prime 摇头娃娃",
+        "name": "Noggle Statue - Hydroid Prime",
+        "category": "cosmetic",
         "regal_aya": 1,
         "aya": 0
       },
       {
-        "name_zh": "Sevagoth Prime Bobble Head",
-        "name": "Sevagoth Prime Bobble Head",
-        "category": "",
+        "name_zh": "Sevagoth Prime 摇头娃娃",
+        "name": "Noggle Statue - Sevagoth Prime",
+        "category": "cosmetic",
         "regal_aya": 1,
         "aya": 0
       },
       {
         "name_zh": "Hydroid Prime",
         "name": "Hydroid Prime",
-        "category": "",
+        "category": "frame_pack",
         "regal_aya": 3,
         "aya": 0
       },
       {
-        "name_zh": "M P V Spritsail Prime Armor Set",
-        "name": "M P V Spritsail Prime Armor Set",
-        "category": "",
+        "name_zh": "斜帆 Prime 护甲套装",
+        "name": "Spritsail Prime Armor Set",
+        "category": "frame_pack",
         "regal_aya": 2,
         "aya": 0
       },
       {
-        "name_zh": "Prime Dangle E Melee Dangle",
-        "name": "Prime Dangle E Melee Dangle",
-        "category": "",
+        "name_zh": "沙丁 Prime 坠饰",
+        "name": "Sardin Prime Sugatra",
+        "category": "cosmetic",
         "regal_aya": 1,
         "aya": 0
       },
       {
-        "name_zh": "Prime Nami Skyla",
-        "name": "Prime Nami Skyla",
-        "category": "",
+        "name_zh": "海波斯库拉对剑 Prime",
+        "name": "Nami Skyla Prime",
+        "category": "weapon",
         "regal_aya": 2,
         "aya": 0
       },
       {
-        "name_zh": "Prime Ballistica",
-        "name": "Prime Ballistica",
-        "category": "",
+        "name_zh": "布里斯提卡 Prime",
+        "name": "Ballistica Prime",
+        "category": "weapon",
         "regal_aya": 2,
         "aya": 0
       },
       {
-        "name_zh": "T1 Void Projection Sevagoth Hydroid Vault A Bronze",
-        "name": "T1 Void Projection Sevagoth Hydroid Vault A Bronze",
-        "category": "",
+        "name_zh": "古纪 S20 遗物",
+        "name": "Lith S20 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
-        "name_zh": "T2 Void Projection Sevagoth Hydroid Vault A Bronze",
-        "name": "T2 Void Projection Sevagoth Hydroid Vault A Bronze",
-        "category": "",
+        "name_zh": "前纪 E8 遗物",
+        "name": "Meso E8 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
-        "name_zh": "T3 Void Projection Sevagoth Hydroid Vault A Bronze",
-        "name": "T3 Void Projection Sevagoth Hydroid Vault A Bronze",
-        "category": "",
+        "name_zh": "中纪 N25 遗物",
+        "name": "Neo N25 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
-        "name_zh": "T3 Void Projection Sevagoth Hydroid Vault B Bronze",
-        "name": "T3 Void Projection Sevagoth Hydroid Vault B Bronze",
-        "category": "",
+        "name_zh": "中纪 H5 遗物",
+        "name": "Neo H5 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
-        "name_zh": "T4 Void Projection Sevagoth Hydroid Vault A Bronze",
-        "name": "T4 Void Projection Sevagoth Hydroid Vault A Bronze",
-        "category": "",
+        "name_zh": "后纪 B10 遗物",
+        "name": "Axi B10 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       },
       {
-        "name_zh": "T4 Void Projection Sevagoth Hydroid Vault B Bronze",
-        "name": "T4 Void Projection Sevagoth Hydroid Vault B Bronze",
-        "category": "",
+        "name_zh": "后纪 N14 遗物",
+        "name": "Axi N14 Relic",
+        "category": "relic",
         "regal_aya": 0,
         "aya": 1
       }
@@ -1530,97 +1755,131 @@
   },
   "arbitration": {
     "active": true,
-    "node": "Gulliver (火卫一)",
-    "type": "防御",
-    "enemy": "Corpus",
-    "expiry": "2026-12-27T05:00:00Z",
+    "node": "Sinai (木星)",
+    "type": "Dark Sector Defense",
+    "enemy": "Infested",
+    "expiry": "2026-12-27T06:00:00Z",
     "tier": "",
     "multiplier": "",
     "upcoming": [
       {
-        "start": "2026-12-27T05:00:00Z",
-        "expiry": "2026-12-27T06:00:00Z",
-        "node": "Sinai (木星)",
-        "type": "Dark Sector Defense",
-        "enemy": "Infested"
-      },
-      {
         "start": "2026-12-27T06:00:00Z",
         "expiry": "2026-12-27T07:00:00Z",
         "node": "战皇区 (火星)",
+        "node_en": "Augustus (Mars)",
         "type": "挖掘",
+        "type_en": "Excavation",
         "enemy": "Grineer"
       },
       {
         "start": "2026-12-27T07:00:00Z",
         "expiry": "2026-12-27T08:00:00Z",
         "node": "战矛基地 (火星)",
+        "node_en": "Spear (Mars)",
         "type": "防御",
+        "type_en": "Defense",
         "enemy": "Grineer"
       },
       {
         "start": "2026-12-27T08:00:00Z",
         "expiry": "2026-12-27T09:00:00Z",
         "node": "Gaia (地球)",
+        "node_en": "Gaia (Earth)",
         "type": "拦截",
+        "type_en": "Interception",
         "enemy": "Grineer"
       },
       {
         "start": "2026-12-27T09:00:00Z",
         "expiry": "2026-12-27T10:00:00Z",
         "node": "Gaia (地球)",
+        "node_en": "Gaia (Earth)",
         "type": "拦截",
+        "type_en": "Interception",
         "enemy": "Grineer"
+      },
+      {
+        "start": "2026-12-27T10:00:00Z",
+        "expiry": "2026-12-27T11:00:00Z",
+        "node": "Ganymede (木星)",
+        "node_en": "Ganymede (Jupiter)",
+        "type": "中断",
+        "type_en": "Disruption",
+        "enemy": "Corpus"
       }
-    ]
+    ],
+    "node_en": "Sinai (Jupiter)",
+    "type_en": "Dark Sector Defense"
   },
   "sortie": {
     "boss": "Lech Kril 中尉",
+    "boss_en": "Lt. Lech Kril",
     "faction": "",
     "expiry": "2026-12-27T17:00:00Z",
     "variants": [
       {
         "missionType": "移动防御",
+        "missionType_en": "Mobile Defense",
         "node": "萨西斯高原 (火星)",
-        "modifier": "卓越者大本营"
+        "node_en": "Tharsis (Mars)",
+        "modifier": "卓越者大本营",
+        "modifier_en": "Eximus Stronghold"
       },
       {
         "missionType": "救援",
+        "missionType_en": "Rescue",
         "node": "埃利翁基地 (水星)",
-        "modifier": "辐射灾害"
+        "node_en": "Elion (Mercury)",
+        "modifier": "辐射灾害",
+        "modifier_en": "Radiation Hazard"
       },
       {
         "missionType": "拦截",
+        "missionType_en": "Interception",
         "node": "Umbriel (天王星)",
-        "modifier": "能量上限降低"
+        "node_en": "Umbriel (Uranus)",
+        "modifier": "能量上限降低",
+        "modifier_en": "Energy Reduction"
       }
     ]
   },
   "archon_hunt": {
     "boss": "执刑官 · 欺谋狼主 (Amar)",
+    "boss_en": "Archon Amar",
     "faction": "",
     "expiry": "2026-12-28T00:00:00Z",
     "missions": [
       {
         "type": "移动防御",
-        "node": "战皇区 (火星)"
+        "type_en": "Mobile Defense",
+        "node": "战皇区 (火星)",
+        "node_en": "Augustus (Mars)"
       },
       {
         "type": "防御",
-        "node": "萨西斯高原 (火星)"
+        "type_en": "Defense",
+        "node": "萨西斯高原 (火星)",
+        "node_en": "Tharsis (Mars)"
       },
       {
         "type": "刺杀",
-        "node": "主战区 (火星)"
+        "type_en": "Assassination",
+        "node": "主战区 (火星)",
+        "node_en": "War (Mars)"
       }
     ]
   },
   "duviri_circuit": {
-    "expiry": "2026-12-27T06:00:00.000Z",
+    "expiry": "2026-12-28T00:00:00Z",
     "normal": [
       "Saryn (毒妈)",
       "Vauban (工程)",
       "Nova (诺娃)"
+    ],
+    "normal_en": [
+      "Saryn",
+      "Vauban",
+      "Nova"
     ],
     "steel_path": [
       "德拉",
@@ -1628,6 +1887,13 @@
       "翁",
       "席芭莉丝",
       "暗杀者"
+    ],
+    "steel_path_en": [
+      "Dera",
+      "Cestra",
+      "Okina",
+      "Sybaris",
+      "Sicarus"
     ]
   },
   "archimedea": [
@@ -1635,92 +1901,137 @@
       "kind": "CT_LAB",
       "type": "CT_LAB",
       "title_zh": "深层科研 · 解剖圣所",
+      "title_en": "Deep Archimedea · Sanctum Anatomica",
       "activation": "2026-12-21T00:00:00Z",
       "expiry": "2026-12-28T00:00:00Z",
       "missions": [
         {
           "missionType": "中断",
+          "missionType_en": "Disruption",
           "faction": "低语者",
+          "faction_en": "The Murmur",
           "deviation_zh": "暴食贪囤",
+          "deviation_en": "Engorged Gruzzlings",
           "deviation_desc": "所有贪囤断肢都是卓越者。",
+          "deviation_desc_en": "All Gruzzlings are Eximus.",
           "risks": [
             {
               "name_zh": "吸血界影",
+              "name_en": "Vampyric Liminus",
               "desc_zh": "行动缓慢且不死的双衍王境界影，能从过于接近的友军身上吸取生命和能量。",
+              "desc_en": "Slow moving, immortal, Duviri Liminus drain health and energy from allies who get too close.",
               "is_hard": false
             },
             {
               "name_zh": "短视弹药",
+              "name_en": "Myopic Munitions",
               "desc_zh": "玩家距离敌人 15 米以内时，敌人才会受到伤害。",
+              "desc_en": "Enemies will only take damage if a player is within 15m of them.",
               "is_hard": true
             }
           ],
           "risks_zh": [
             "吸血界影",
             "短视弹药"
+          ],
+          "risks_en": [
+            "Vampyric Liminus",
+            "Myopic Munitions"
           ]
         },
         {
           "missionType": "镜像防御",
+          "missionType_en": "Mirror Defense",
           "faction": "低语者",
+          "faction_en": "The Murmur",
           "deviation_zh": "侵蚀感官",
+          "deviation_en": "Eroding Senses",
           "deviation_desc": "魔耳和魔瞳随着时间逐渐受损，收集所需的荧音浮印可暂停损伤并对它们进行部分修复。",
+          "deviation_desc_en": "The Auricle and Vitreum take damage over time, collecting the required Vosphene Glyphs will halt the degradation and partially heal them.",
           "risks": [
             {
               "name_zh": "指挥型重型炮兵",
+              "name_en": "Commanding Culverins",
               "desc_zh": "暴戾重型炮兵装备的武器对超宏防护和殁世机甲造成 5 倍的伤害。",
+              "desc_en": "Rogue Culverins equip weapons that deal 5x Damage to Overguard and Necramechs.",
               "is_hard": false
             },
             {
               "name_zh": "魅惑电犬",
+              "name_en": "Alluring Arcocanids",
               "desc_zh": "重击电犬的冲锋攻击会制造磁力奇点，拉扯玩家并造成磁力异常状态。",
+              "desc_en": "Rogue Arcocanids' charge attacks create magnetic singularities that pull players in and inflict Magnetic status.",
               "is_hard": true
             }
           ],
           "risks_zh": [
             "指挥型重型炮兵",
             "魅惑电犬"
+          ],
+          "risks_en": [
+            "Commanding Culverins",
+            "Alluring Arcocanids"
           ]
         },
         {
           "missionType": "歼灭",
+          "missionType_en": "Exterminate",
           "faction": "低语者",
+          "faction_en": "The Murmur",
           "deviation_zh": "裂缝激增",
+          "deviation_en": "Fissure Cascade",
           "deviation_desc": "裂缝在任务中形成，使得敌人的等级每 10 秒提升 1 级。消灭它们以防止等级增加。",
+          "deviation_desc_en": "Fissures rip into the mission, causing the Enemy Level to go up by 1 every 10s. Destroy them to stop the level from increasing further.",
           "risks": [
             {
               "name_zh": "易爆潜能",
+              "name_en": "Explosive Potential",
               "desc_zh": "爆裂断肢取代蹒跚断肢。",
+              "desc_en": "Rupturing Fragments replace Shuffling Fragments.",
               "is_hard": false
             },
             {
               "name_zh": "坚不可摧",
+              "name_en": "Fortified Foes",
               "desc_zh": "可能会出现守护者卓越者敌人，包括守护者卓越者殁世机甲。",
+              "desc_en": "Guardian Eximus units may be encountered, including Guardian Eximus Necramechs.",
               "is_hard": true
             }
           ],
           "risks_zh": [
             "易爆潜能",
             "坚不可摧"
+          ],
+          "risks_en": [
+            "Explosive Potential",
+            "Fortified Foes"
           ]
         }
       ],
       "variables": [
         {
           "name_zh": "二次伤害",
-          "desc_zh": "每次受到伤害时，获得 1 层 穿刺异常状态。"
+          "name_en": "Secondary Wounds",
+          "desc_zh": "每次受到伤害时，获得 1 层 穿刺异常状态。",
+          "desc_en": "Gain 1 Puncture Status Effect every time you take damage."
         },
         {
           "name_zh": "无法治愈",
-          "desc_zh": "拾取无法提供治疗，并且无法拾取生命球。"
+          "name_en": "Untreatable",
+          "desc_zh": "拾取无法提供治疗，并且无法拾取生命球。",
+          "desc_en": "Pickups do not heal, and Health Orbs cannot be picked up."
         },
         {
           "name_zh": "过敏受体",
-          "desc_zh": "负面异常状态的持续时间增加到三倍"
+          "name_en": "Hypersensitive",
+          "desc_zh": "负面异常状态的持续时间增加到三倍",
+          "desc_en": "Duration of negative Status Effects is tripled"
         },
         {
           "name_zh": "能量枯竭",
-          "desc_zh": "周围 10 米范围内的所有敌人使你每秒丢失 2 能量。"
+          "name_en": "Energy Exhaustion",
+          "desc_zh": "周围 10 米范围内的所有敌人使你每秒丢失 2 能量。",
+          "desc_en": "Lose 2 Energy per second for each enemy within 10 meters of you."
         }
       ]
     },
@@ -1728,92 +2039,137 @@
       "kind": "CT_HEX",
       "type": "CT_HEX",
       "title_zh": "时光科研 · 1999 霍瓦尼亚",
+      "title_en": "Temporal Archimedea · Höllvania",
       "activation": "2026-12-21T00:00:00Z",
       "expiry": "2026-12-28T00:00:00Z",
       "missions": [
         {
           "missionType": "地狱净化",
+          "missionType_en": "Hell-Scrub",
           "faction": "炽蛇军",
+          "faction_en": "Scaldra",
           "deviation_zh": "孢子增殖",
+          "deviation_en": "Sporogenesis",
           "deviation_desc": "地狱净化器附近会出现科腐者肿瘤，每个活跃的肿瘤都会增加维生系统衰减的速度。",
+          "deviation_desc_en": "Techrot Tumors appear near Hell-Scrubbers, increasing the rate of life support decay with each active tumor.",
           "risks": [
             {
               "name_zh": "重装作战",
+              "name_en": "Heavy Warfare",
               "desc_zh": "敌人受到的非重型武器伤害减少 95%。敌人会掉落重型弹药包，重型武器召回时间减少至 5 秒。",
+              "desc_en": "Enemies take 95% less damage from non-heavy weapons. Enemies will drop heavy ammo packs and heavy weapon recall time reduced to 5s.",
               "is_hard": false
             },
             {
               "name_zh": "墙壁之外",
+              "name_en": "Beyond The Wall",
               "desc_zh": "低语者敌人加入炽蛇军和科腐者阵营。",
+              "desc_en": "Murmur enemies join ranks with Scaldra and the Techrot.",
               "is_hard": true
             }
           ],
           "risks_zh": [
             "重装作战",
             "墙壁之外"
+          ],
+          "risks_en": [
+            "Heavy Warfare",
+            "Beyond The Wall"
           ]
         },
         {
           "missionType": "传承种收割",
+          "missionType_en": "Legacyte Harvest",
           "faction": "科腐者",
+          "faction_en": "Techrot",
           "deviation_zh": "平行进化",
+          "deviation_en": "Parallel Evolution",
           "deviation_desc": "随着传承种进化，其他在场敌人也将获得新技能。",
+          "deviation_desc_en": "As the Legacyte evolves other enemies present also gain new abilities.",
           "risks": [
             {
               "name_zh": "自爆虫群",
+              "name_en": "Miasmite Swarm",
               "desc_zh": "在任务过程中，科腐者自爆虫会从阴影中蜂拥而出。",
+              "desc_en": "Techrot Miasmites swarm out of the shadows throughout the mission.",
               "is_hard": false
             },
             {
               "name_zh": "牵连",
+              "name_en": "Entanglement",
               "desc_zh": "被击杀敌人 4 米范围内的友军， 移动速度和跑酷速度会降低。",
+              "desc_en": "Allies within 4m of slain enemies endure reduced Movement Speed and Parkour Velocity.",
               "is_hard": true
             }
           ],
           "risks_zh": [
             "自爆虫群",
             "牵连"
+          ],
+          "risks_en": [
+            "Miasmite Swarm",
+            "Entanglement"
           ]
         },
         {
           "missionType": "舞台防御",
+          "missionType_en": "Stage Defense",
           "faction": "炽蛇军",
+          "faction_en": "Scaldra",
           "deviation_zh": "自爆虫浆",
+          "deviation_en": "Miasmite Mash",
           "deviation_desc": "敌人死亡时掉落的自爆虫会立即冲向弗莱尔。",
+          "deviation_desc_en": "Enemies drop Miasmites upon death that immediately rush Flare.",
           "risks": [
             {
               "name_zh": "翠玉之灵",
+              "name_en": "Jade Spirits",
               "desc_zh": "翠玉之灵徘徊在该区域。如果玩家靠近，它们就会追逐玩家并转变为翠玉光束。",
+              "desc_en": "Jade Wisps haunt the region. If approached, they chase down the player responsible and transform into Jade Light beams.",
               "is_hard": false
             },
             {
               "name_zh": "气球嘉年华",
+              "name_en": "Balloonfest",
               "desc_zh": "炽蛇军前哨气球数量更多，攻击和移动速度更快。",
+              "desc_en": "Scaldra Harbingers are more numerous and attack and move more quickly.",
               "is_hard": true
             }
           ],
           "risks_zh": [
             "翠玉之灵",
             "气球嘉年华"
+          ],
+          "risks_en": [
+            "Jade Spirits",
+            "Balloonfest"
           ]
         }
       ],
       "variables": [
         {
           "name_zh": "感染创伤",
-          "desc_zh": "每次受到伤害时，都会陷入毒素异常状态。"
+          "name_en": "Infected Wounds",
+          "desc_zh": "每次受到伤害时，都会陷入毒素异常状态。",
+          "desc_en": ""
         },
         {
           "name_zh": "钝化之刃",
-          "desc_zh": "近战连击获取几率降低 50%。"
+          "name_en": "Dull Blades",
+          "desc_zh": "近战连击获取几率降低 50%。",
+          "desc_en": ""
         },
         {
           "name_zh": "能量缩减",
-          "desc_zh": "最大能量值减少 75%"
+          "name_en": "Constricted",
+          "desc_zh": "最大能量值减少 75%",
+          "desc_en": "Max energy reduced by 75%"
         },
         {
           "name_zh": "弹药亏空",
-          "desc_zh": "通过掉落和道具恢复的弹药减少 75%。"
+          "name_en": "Ammo Deficit",
+          "desc_zh": "通过掉落和道具恢复的弹药减少 75%。",
+          "desc_en": "Ammo restored by drops and gear is reduced 75%."
         }
       ]
     }
@@ -1822,92 +2178,137 @@
     "kind": "CT_LAB",
     "type": "CT_LAB",
     "title_zh": "深层科研 · 解剖圣所",
+    "title_en": "Deep Archimedea · Sanctum Anatomica",
     "activation": "2026-12-21T00:00:00Z",
     "expiry": "2026-12-28T00:00:00Z",
     "missions": [
       {
         "missionType": "中断",
+        "missionType_en": "Disruption",
         "faction": "低语者",
+        "faction_en": "The Murmur",
         "deviation_zh": "暴食贪囤",
+        "deviation_en": "Engorged Gruzzlings",
         "deviation_desc": "所有贪囤断肢都是卓越者。",
+        "deviation_desc_en": "All Gruzzlings are Eximus.",
         "risks": [
           {
             "name_zh": "吸血界影",
+            "name_en": "Vampyric Liminus",
             "desc_zh": "行动缓慢且不死的双衍王境界影，能从过于接近的友军身上吸取生命和能量。",
+            "desc_en": "Slow moving, immortal, Duviri Liminus drain health and energy from allies who get too close.",
             "is_hard": false
           },
           {
             "name_zh": "短视弹药",
+            "name_en": "Myopic Munitions",
             "desc_zh": "玩家距离敌人 15 米以内时，敌人才会受到伤害。",
+            "desc_en": "Enemies will only take damage if a player is within 15m of them.",
             "is_hard": true
           }
         ],
         "risks_zh": [
           "吸血界影",
           "短视弹药"
+        ],
+        "risks_en": [
+          "Vampyric Liminus",
+          "Myopic Munitions"
         ]
       },
       {
         "missionType": "镜像防御",
+        "missionType_en": "Mirror Defense",
         "faction": "低语者",
+        "faction_en": "The Murmur",
         "deviation_zh": "侵蚀感官",
+        "deviation_en": "Eroding Senses",
         "deviation_desc": "魔耳和魔瞳随着时间逐渐受损，收集所需的荧音浮印可暂停损伤并对它们进行部分修复。",
+        "deviation_desc_en": "The Auricle and Vitreum take damage over time, collecting the required Vosphene Glyphs will halt the degradation and partially heal them.",
         "risks": [
           {
             "name_zh": "指挥型重型炮兵",
+            "name_en": "Commanding Culverins",
             "desc_zh": "暴戾重型炮兵装备的武器对超宏防护和殁世机甲造成 5 倍的伤害。",
+            "desc_en": "Rogue Culverins equip weapons that deal 5x Damage to Overguard and Necramechs.",
             "is_hard": false
           },
           {
             "name_zh": "魅惑电犬",
+            "name_en": "Alluring Arcocanids",
             "desc_zh": "重击电犬的冲锋攻击会制造磁力奇点，拉扯玩家并造成磁力异常状态。",
+            "desc_en": "Rogue Arcocanids' charge attacks create magnetic singularities that pull players in and inflict Magnetic status.",
             "is_hard": true
           }
         ],
         "risks_zh": [
           "指挥型重型炮兵",
           "魅惑电犬"
+        ],
+        "risks_en": [
+          "Commanding Culverins",
+          "Alluring Arcocanids"
         ]
       },
       {
         "missionType": "歼灭",
+        "missionType_en": "Exterminate",
         "faction": "低语者",
+        "faction_en": "The Murmur",
         "deviation_zh": "裂缝激增",
+        "deviation_en": "Fissure Cascade",
         "deviation_desc": "裂缝在任务中形成，使得敌人的等级每 10 秒提升 1 级。消灭它们以防止等级增加。",
+        "deviation_desc_en": "Fissures rip into the mission, causing the Enemy Level to go up by 1 every 10s. Destroy them to stop the level from increasing further.",
         "risks": [
           {
             "name_zh": "易爆潜能",
+            "name_en": "Explosive Potential",
             "desc_zh": "爆裂断肢取代蹒跚断肢。",
+            "desc_en": "Rupturing Fragments replace Shuffling Fragments.",
             "is_hard": false
           },
           {
             "name_zh": "坚不可摧",
+            "name_en": "Fortified Foes",
             "desc_zh": "可能会出现守护者卓越者敌人，包括守护者卓越者殁世机甲。",
+            "desc_en": "Guardian Eximus units may be encountered, including Guardian Eximus Necramechs.",
             "is_hard": true
           }
         ],
         "risks_zh": [
           "易爆潜能",
           "坚不可摧"
+        ],
+        "risks_en": [
+          "Explosive Potential",
+          "Fortified Foes"
         ]
       }
     ],
     "variables": [
       {
         "name_zh": "二次伤害",
-        "desc_zh": "每次受到伤害时，获得 1 层 穿刺异常状态。"
+        "name_en": "Secondary Wounds",
+        "desc_zh": "每次受到伤害时，获得 1 层 穿刺异常状态。",
+        "desc_en": "Gain 1 Puncture Status Effect every time you take damage."
       },
       {
         "name_zh": "无法治愈",
-        "desc_zh": "拾取无法提供治疗，并且无法拾取生命球。"
+        "name_en": "Untreatable",
+        "desc_zh": "拾取无法提供治疗，并且无法拾取生命球。",
+        "desc_en": "Pickups do not heal, and Health Orbs cannot be picked up."
       },
       {
         "name_zh": "过敏受体",
-        "desc_zh": "负面异常状态的持续时间增加到三倍"
+        "name_en": "Hypersensitive",
+        "desc_zh": "负面异常状态的持续时间增加到三倍",
+        "desc_en": "Duration of negative Status Effects is tripled"
       },
       {
         "name_zh": "能量枯竭",
-        "desc_zh": "周围 10 米范围内的所有敌人使你每秒丢失 2 能量。"
+        "name_en": "Energy Exhaustion",
+        "desc_zh": "周围 10 米范围内的所有敌人使你每秒丢失 2 能量。",
+        "desc_en": "Lose 2 Energy per second for each enemy within 10 meters of you."
       }
     ]
   },
@@ -1915,92 +2316,137 @@
     "kind": "CT_HEX",
     "type": "CT_HEX",
     "title_zh": "时光科研 · 1999 霍瓦尼亚",
+    "title_en": "Temporal Archimedea · Höllvania",
     "activation": "2026-12-21T00:00:00Z",
     "expiry": "2026-12-28T00:00:00Z",
     "missions": [
       {
         "missionType": "地狱净化",
+        "missionType_en": "Hell-Scrub",
         "faction": "炽蛇军",
+        "faction_en": "Scaldra",
         "deviation_zh": "孢子增殖",
+        "deviation_en": "Sporogenesis",
         "deviation_desc": "地狱净化器附近会出现科腐者肿瘤，每个活跃的肿瘤都会增加维生系统衰减的速度。",
+        "deviation_desc_en": "Techrot Tumors appear near Hell-Scrubbers, increasing the rate of life support decay with each active tumor.",
         "risks": [
           {
             "name_zh": "重装作战",
+            "name_en": "Heavy Warfare",
             "desc_zh": "敌人受到的非重型武器伤害减少 95%。敌人会掉落重型弹药包，重型武器召回时间减少至 5 秒。",
+            "desc_en": "Enemies take 95% less damage from non-heavy weapons. Enemies will drop heavy ammo packs and heavy weapon recall time reduced to 5s.",
             "is_hard": false
           },
           {
             "name_zh": "墙壁之外",
+            "name_en": "Beyond The Wall",
             "desc_zh": "低语者敌人加入炽蛇军和科腐者阵营。",
+            "desc_en": "Murmur enemies join ranks with Scaldra and the Techrot.",
             "is_hard": true
           }
         ],
         "risks_zh": [
           "重装作战",
           "墙壁之外"
+        ],
+        "risks_en": [
+          "Heavy Warfare",
+          "Beyond The Wall"
         ]
       },
       {
         "missionType": "传承种收割",
+        "missionType_en": "Legacyte Harvest",
         "faction": "科腐者",
+        "faction_en": "Techrot",
         "deviation_zh": "平行进化",
+        "deviation_en": "Parallel Evolution",
         "deviation_desc": "随着传承种进化，其他在场敌人也将获得新技能。",
+        "deviation_desc_en": "As the Legacyte evolves other enemies present also gain new abilities.",
         "risks": [
           {
             "name_zh": "自爆虫群",
+            "name_en": "Miasmite Swarm",
             "desc_zh": "在任务过程中，科腐者自爆虫会从阴影中蜂拥而出。",
+            "desc_en": "Techrot Miasmites swarm out of the shadows throughout the mission.",
             "is_hard": false
           },
           {
             "name_zh": "牵连",
+            "name_en": "Entanglement",
             "desc_zh": "被击杀敌人 4 米范围内的友军， 移动速度和跑酷速度会降低。",
+            "desc_en": "Allies within 4m of slain enemies endure reduced Movement Speed and Parkour Velocity.",
             "is_hard": true
           }
         ],
         "risks_zh": [
           "自爆虫群",
           "牵连"
+        ],
+        "risks_en": [
+          "Miasmite Swarm",
+          "Entanglement"
         ]
       },
       {
         "missionType": "舞台防御",
+        "missionType_en": "Stage Defense",
         "faction": "炽蛇军",
+        "faction_en": "Scaldra",
         "deviation_zh": "自爆虫浆",
+        "deviation_en": "Miasmite Mash",
         "deviation_desc": "敌人死亡时掉落的自爆虫会立即冲向弗莱尔。",
+        "deviation_desc_en": "Enemies drop Miasmites upon death that immediately rush Flare.",
         "risks": [
           {
             "name_zh": "翠玉之灵",
+            "name_en": "Jade Spirits",
             "desc_zh": "翠玉之灵徘徊在该区域。如果玩家靠近，它们就会追逐玩家并转变为翠玉光束。",
+            "desc_en": "Jade Wisps haunt the region. If approached, they chase down the player responsible and transform into Jade Light beams.",
             "is_hard": false
           },
           {
             "name_zh": "气球嘉年华",
+            "name_en": "Balloonfest",
             "desc_zh": "炽蛇军前哨气球数量更多，攻击和移动速度更快。",
+            "desc_en": "Scaldra Harbingers are more numerous and attack and move more quickly.",
             "is_hard": true
           }
         ],
         "risks_zh": [
           "翠玉之灵",
           "气球嘉年华"
+        ],
+        "risks_en": [
+          "Jade Spirits",
+          "Balloonfest"
         ]
       }
     ],
     "variables": [
       {
         "name_zh": "感染创伤",
-        "desc_zh": "每次受到伤害时，都会陷入毒素异常状态。"
+        "name_en": "Infected Wounds",
+        "desc_zh": "每次受到伤害时，都会陷入毒素异常状态。",
+        "desc_en": ""
       },
       {
         "name_zh": "钝化之刃",
-        "desc_zh": "近战连击获取几率降低 50%。"
+        "name_en": "Dull Blades",
+        "desc_zh": "近战连击获取几率降低 50%。",
+        "desc_en": ""
       },
       {
         "name_zh": "能量缩减",
-        "desc_zh": "最大能量值减少 75%"
+        "name_en": "Constricted",
+        "desc_zh": "最大能量值减少 75%",
+        "desc_en": "Max energy reduced by 75%"
       },
       {
         "name_zh": "弹药亏空",
-        "desc_zh": "通过掉落和道具恢复的弹药减少 75%。"
+        "name_en": "Ammo Deficit",
+        "desc_zh": "通过掉落和道具恢复的弹药减少 75%。",
+        "desc_en": "Ammo restored by drops and gear is reduced 75%."
       }
     ]
   }

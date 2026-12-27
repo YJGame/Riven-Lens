@@ -6,7 +6,7 @@
   <title>裂罅透镜 (Riven Lens) · 信息整合门户</title>
   <meta name="description" content="裂罅透镜 (Riven Lens) 零后端静态信息整合门户：实时世界状态、玩家固定配卡库、资料图鉴、遗物速查与桌面端 v3.0 使用手册。" />
   <meta name="color-scheme" content="dark" />
-  <link rel="stylesheet" href="./style.css?v=20261226i" />
+  <link rel="stylesheet" href="./style.css?v=20261226j" />
 </head>
 <body>
   <header class="site-header">
@@ -14,7 +14,7 @@
       <a class="brand" href="#worldstate" aria-label="裂罅透镜首页">
         <span class="brand-emblem" aria-hidden="true">◈</span>
         <div class="brand-text">
-          <span class="brand-title">裂罅透镜 <span class="brand-en">Riven Lens</span></span>
+          <span class="brand-title"><span data-i18n="brand_name">裂罅透镜</span> <span class="brand-en" data-lang-block="zh">Riven Lens</span></span>
           <span class="brand-sub" data-i18n="brand_sub">Warframe 零后端信息整合门户</span>
         </div>
       </a>
@@ -88,16 +88,15 @@
       </div>
 
       <div id="wsEmptyNotice" class="notice-card" hidden>
-        <div class="notice-title">⏳ 世界状态快照尚未同步</div>
-        <p class="notice-body">
-          当前 <code>./worldstate.json</code> 为初始占位骨架或暂无有效数据。启用仓库的 GitHub Actions 定时任务
-          <code>.github/workflows/update-worldstate.yml</code>（每 15 分钟自动拉取并提交更新）后，本页将自动展示虚空裂缝、虚空商人、仲裁与周常实时倒计时。
+        <div class="notice-title" data-i18n="ws_empty_title">⏳ 世界状态快照尚未同步</div>
+        <p class="notice-body" data-i18n="ws_empty_body">
+          当前 ./worldstate.json 为初始占位骨架或暂无有效数据。启用仓库的 GitHub Actions 定时任务后，本页将自动展示虚空裂缝、虚空商人、仲裁与周常实时倒计时。
         </p>
       </div>
 
       <div id="wsAllHiddenNotice" class="notice-card" hidden>
-        <div class="notice-title">🙈 已隐藏全部模块</div>
-        <p class="notice-body">已隐藏全部模块，点击右上角「显示设置 ▾」重新开启需要查看的板块。</p>
+        <div class="notice-title" data-i18n="ws_all_hidden_title">🙈 已隐藏全部模块</div>
+        <p class="notice-body" data-i18n="ws_all_hidden_body">已隐藏全部模块，点击右上角「显示设置 ▾」重新开启需要查看的板块。</p>
       </div>
 
       <div class="ws-grid" id="wsGrid">
@@ -591,7 +590,7 @@
           <ul class="manual-list">
             <li><strong>Local Data Directory</strong>: User settings and wishlists are stored locally in <code>%APPDATA%\RivenLens\</code> (or portable <code>data/</code>), including <code>user_settings.json</code> and <code>wishlist.json</code> — upgrading never wipes personal data.</li>
             <li><strong>Atomic Writes & Redaction</strong>: All configs use atomic temp-file writes; webhook tokens are masked in logs and never sent to telemetry servers.</li>
-            <li><strong>Admin Mode Tip</strong>: If Warframe runs as Administrator, launch via <code>启动悬浮窗_管理员.bat</code> or click "Restart as Admin" in Settings so hotkeys stay active.</li>
+            <li><strong>Admin Mode Tip</strong>: If Warframe runs as Administrator, launch via the Admin Launcher (<code>.bat</code>) or click "Restart as Admin" in Settings so hotkeys stay active.</li>
           </ul>
           <div class="download-box">
             <div>
@@ -619,6 +618,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="./app.js?v=20261226i"></script>
+  <script type="module" src="./app.js?v=20261226j"></script>
 </body>
 </html>
