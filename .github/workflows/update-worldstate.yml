@@ -1028,16 +1028,42 @@ jobs:
                       "steel_path": [localize_en_text(w) for w in c_sp],
                   }
 
-              # 8. 入侵
+              # 8. 入侵（兼容 warframestat v2 嵌套 attacker/defender 结构与旧版扁平字段）
+              def fmt_wfcd_reward(rew_obj):
+                  if not isinstance(rew_obj, dict):
+                      return ""
+                  parts = []
+                  for ci in rew_obj.get("countedItems") or []:
+                      if not isinstance(ci, dict):
+                          continue
+                      cnt = int(ci.get("count") or 1)
+                      u = ci.get("uniqueName") or ""
+                      en_t = ci.get("type") or ci.get("key") or ""
+                      zh_nm = ""
+                      if u:
+                          zh_nm, _ = localize_store_item(u)
+                      if not zh_nm or zh_nm == u.rsplit("/", 1)[-1]:
+                          zh_nm = localize_en_text(en_t) or zh_nm
+                      if zh_nm:
+                          parts.append(f"{zh_nm} ×{cnt}" if cnt > 1 else zh_nm)
+                  for it_s in rew_obj.get("items") or []:
+                      if isinstance(it_s, str) and it_s.strip():
+                          parts.append(localize_en_text(it_s.strip()))
+                  if not parts and rew_obj.get("asString"):
+                      parts.append(localize_en_text(rew_obj.get("asString")))
+                  return " + ".join(parts)
+
               invasions = []
               for inv in raw.get("invasions") or []:
                   if not isinstance(inv, dict) or inv.get("completed"):
                       continue
-                  atk = str(inv.get("attackingFaction") or "")
-                  dfn = str(inv.get("defendingFaction") or "")
-                  vs_inf = bool(inv.get("vsInfestation"))
-                  atk_rew = localize_en_text((inv.get("attackerReward") or {}).get("asString") or "")
-                  def_rew = localize_en_text((inv.get("defenderReward") or {}).get("asString") or "")
+                  atk_obj = inv.get("attacker") if isinstance(inv.get("attacker"), dict) else {}
+                  def_obj = inv.get("defender") if isinstance(inv.get("defender"), dict) else {}
+                  atk = str(atk_obj.get("faction") or atk_obj.get("factionKey") or inv.get("attackingFaction") or "")
+                  dfn = str(def_obj.get("faction") or def_obj.get("factionKey") or inv.get("defendingFaction") or "")
+                  vs_inf = bool(inv.get("vsInfestation")) or ("infest" in atk.lower()) or ("infest" in dfn.lower())
+                  atk_rew = fmt_wfcd_reward(atk_obj.get("reward") or inv.get("attackerReward"))
+                  def_rew = fmt_wfcd_reward(def_obj.get("reward") or inv.get("defenderReward"))
                   invasions.append({
                       "node": localize_node_en(inv.get("node") or ""),
                       "desc_zh": fmt_invasion_desc(inv.get("desc"), atk, dfn),
