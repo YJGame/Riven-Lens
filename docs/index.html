@@ -6,7 +6,7 @@
   <title>裂罅透镜 (Riven Lens) · 信息整合门户</title>
   <meta name="description" content="裂罅透镜 (Riven Lens) 零后端静态信息整合门户：实时世界状态、玩家固定配卡库、资料图鉴、遗物速查与桌面端 v3.0 使用手册。" />
   <meta name="color-scheme" content="dark" />
-  <link rel="stylesheet" href="./style.css?v=20261226c" />
+  <link rel="stylesheet" href="./style.css?v=20261226f" />
 </head>
 <body>
   <header class="site-header">
@@ -148,9 +148,19 @@
                 <button type="button" class="chip" data-ws-mode="steel" data-i18n="fissure_steel">钢铁之路</button>
                 <button type="button" class="chip" data-ws-mode="storm" data-i18n="fissure_storm">九重天虚空风暴</button>
               </div>
-              <select id="wsFissureTypeSelect" class="select-field select-compact" aria-label="按任务类型筛选">
-                <option value="">全部任务</option>
-              </select>
+              <div class="ws-type-multi-wrap" id="wsFissureTypeWrap">
+                <button type="button" class="select-field select-compact ws-type-multi-btn" id="wsFissureTypeBtn" aria-expanded="false" aria-controls="wsFissureTypeMenu" aria-label="按任务类型多选筛选">
+                  <span id="wsFissureTypeLabel">全部任务</span>
+                  <span class="ws-type-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="ws-settings-popover ws-type-popover" id="wsFissureTypeMenu" hidden>
+                  <div class="ws-popover-head">
+                    <span id="wsFissureTypeTitle">任务类型（可多选）</span>
+                    <button type="button" class="btn btn-secondary btn-xs" id="btnClearFissureTypes">清空</button>
+                  </div>
+                  <div class="ws-type-checklist" id="wsFissureTypeList"></div>
+                </div>
+              </div>
               <select id="wsFissureSortSelect" class="select-field select-compact" aria-label="虚空裂缝排序方式">
                 <option value="tier" data-i18n="sort_tier">按纪元分组（默认）</option>
                 <option value="expiry_asc" data-i18n="sort_asc">剩余时间：少 → 多</option>
@@ -496,6 +506,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="./app.js?v=20261226c"></script>
+  <script type="module" src="./app.js?v=20261226f"></script>
 </body>
 </html>

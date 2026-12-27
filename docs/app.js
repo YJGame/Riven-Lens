@@ -109,6 +109,7 @@ function getModCategoryKey(tp) {
 const ROUTES = ["worldstate", "builds", "codex", "relics", "manual"];
 
 const FISSURE_SORT_STORAGE_KEY = "rl_fissure_sort";
+const FISSURE_TYPES_STORAGE_KEY = "rl_fissure_types";
 const VALID_FISSURE_SORTS = ["tier", "expiry_asc", "expiry_desc", "mission"];
 const THEME_STORAGE_KEY = "riven_lens_theme";
 const LANG_STORAGE_KEY = "riven_lens_lang";
@@ -356,6 +357,29 @@ function loadSavedFissureSort() {
   return "tier";
 }
 
+function loadSavedFissureTypes() {
+  try {
+    const raw = window.localStorage.getItem(FISSURE_TYPES_STORAGE_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        return new Set(arr.map((x) => String(x || "").trim()).filter(Boolean));
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return new Set();
+}
+
+function saveFissureTypes() {
+  try {
+    window.localStorage.setItem(FISSURE_TYPES_STORAGE_KEY, JSON.stringify([...state.wsFissureTypes]));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const _initialWsLayout = loadSavedWsLayout();
 
 const state = {
@@ -365,7 +389,7 @@ const state = {
   wsData: null,
   baroCatalog: null,
   wsFissureMode: "all",
-  wsFissureType: "",
+  wsFissureTypes: loadSavedFissureTypes(),
   wsFissureSort: loadSavedFissureSort(),
   wsOrder: _initialWsLayout.order,
   wsSections: _initialWsLayout.sections,
@@ -603,6 +627,8 @@ const MISSION_EN_TO_ZH = {
   Skirmish: "前哨战",
   Volatile: "爆发",
   Orphix: "奥菲斯",
+  Convoy_defense: "护送防御",
+  "Convoy Defense": "护送防御",
 };
 
 const BARO_INTERNAL_ZH = {
@@ -1609,24 +1635,70 @@ const TIER_SHORT_ZH = {
   Omnia: "全能",
 };
 
+function updateFissureTypeButtonLabel(totalCount) {
+  const btn = document.getElementById("wsFissureTypeBtn");
+  const labelEl = document.getElementById("wsFissureTypeLabel");
+  const titleEl = document.getElementById("wsFissureTypeTitle");
+  const clearBtn = document.getElementById("btnClearFissureTypes");
+  if (titleEl) titleEl.textContent = isEn() ? "Mission Types (Multi)" : "任务类型（可多选）";
+  if (clearBtn) clearBtn.textContent = isEn() ? "Clear" : "清空";
+
+  const selected = [...state.wsFissureTypes];
+  if (btn) {
+    btn.classList.toggle("has-selection", selected.length > 0);
+    btn.title = selected.length > 0 ? selected.join(" / ") : "";
+  }
+  if (!labelEl) return;
+  if (selected.length === 0) {
+    labelEl.textContent = isEn() ? `All Missions (${totalCount})` : `全部任务 (${totalCount})`;
+  } else if (selected.length <= 2) {
+    labelEl.textContent = selected.join("、");
+  } else {
+    labelEl.textContent = isEn() ? `${selected.length} selected` : `已选 ${selected.length} 项`;
+  }
+}
+
 function populateFissureTypeSelect(all) {
-  const sel = document.getElementById("wsFissureTypeSelect");
-  if (!sel) return;
+  const listEl = document.getElementById("wsFissureTypeList");
+  if (!listEl) return;
   const now = Date.now();
-  const types = new Set();
+  const typeCounts = new Map();
   for (const f of all) {
     if (f.expiry && new Date(f.expiry).getTime() <= now) continue;
     const mt = localizeMissionType(f.missionType || f.mission || "");
-    if (mt) types.add(mt);
+    if (!mt) continue;
+    typeCounts.set(mt, (typeCounts.get(mt) || 0) + 1);
   }
-  const sorted = [...types].sort((a, b) => a.localeCompare(b, "zh-CN"));
-  if (state.wsFissureType && !types.has(state.wsFissureType)) {
-    state.wsFissureType = "";
+  const sorted = [...typeCounts.keys()].sort((a, b) => a.localeCompare(b, "zh-CN"));
+
+  // 将当前已选但暂未出现在活跃列表中的类型也保留显示（计数 0），避免用户误以为丢失勾选
+  const allOptions = [...sorted];
+  for (const sel of state.wsFissureTypes) {
+    if (!typeCounts.has(sel)) allOptions.push(sel);
   }
-  sel.innerHTML =
-    `<option value="">全部任务 (${sorted.length})</option>` +
-    sorted.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
-  sel.value = state.wsFissureType;
+
+  updateFissureTypeButtonLabel(sorted.length);
+
+  if (allOptions.length === 0) {
+    listEl.innerHTML = `<div class="empty-state" style="padding:10px;font-size:12px">${isEn() ? "No active missions" : "暂无可选任务"}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = allOptions
+    .map((mt) => {
+      const checked = state.wsFissureTypes.has(mt) ? " checked" : "";
+      const cnt = typeCounts.get(mt) || 0;
+      return `
+        <label class="ws-type-option">
+          <span class="ws-type-option-left">
+            <input type="checkbox" data-fissure-type="${esc(mt)}"${checked} />
+            <span>${esc(mt)}</span>
+          </span>
+          <span class="ws-type-option-count">${cnt}</span>
+        </label>
+      `;
+    })
+    .join("");
 }
 
 function renderFissureItemCard(f, showTierBadge = false) {
@@ -1662,9 +1734,9 @@ function renderFissuresCard(d) {
     if (state.wsFissureMode === "steel" && !(f.isHard || f.steel_path)) return false;
     if (state.wsFissureMode === "storm" && !(f.isStorm || f.void_storm)) return false;
     if (state.wsFissureMode === "normal" && (f.isHard || f.steel_path || f.isStorm || f.void_storm)) return false;
-    if (state.wsFissureType) {
+    if (state.wsFissureTypes.size > 0) {
       const mt = localizeMissionType(f.missionType || f.mission || "");
-      if (mt !== state.wsFissureType) return false;
+      if (!state.wsFissureTypes.has(mt)) return false;
     }
     return true;
   });
@@ -2245,35 +2317,40 @@ function renderCodex() {
 function renderResourceCard(item) {
   const methods = (item.top_methods || []).slice(0, 3);
   return `
-    <article class="codex-card">
-      <div class="codex-head">
-        <div>
+    <details class="codex-card collapsible-card">
+      <summary class="card-fold-summary">
+        <div class="card-fold-summary-left">
           <h3 class="codex-name">${esc(item.name_zh || item.name_en)}</h3>
           <div class="codex-en">${esc(item.name_en || "")}</div>
         </div>
-        <span class="badge badge-gold">${esc(item.category || "材料")}</span>
-      </div>
-      <div class="drop-list">
-        ${methods
-          .map(
-            (m, i) => `
-          <div class="drop-row">
-            <div class="drop-row-top">
-              <span class="drop-loc">#${m.rank || i + 1} ${esc(m.title || "")}</span>
+        <div class="card-fold-summary-right">
+          <span class="badge badge-gold">${esc(item.category || "材料")}</span>
+          <span class="fold-chevron" aria-hidden="true">▸</span>
+        </div>
+      </summary>
+      <div class="card-fold-body">
+        <div class="drop-list">
+          ${methods
+            .map(
+              (m, i) => `
+            <div class="drop-row">
+              <div class="drop-row-top">
+                <span class="drop-loc">#${m.rank || i + 1} ${esc(m.title || "")}</span>
+              </div>
+              ${m.location ? `<div class="drop-tip" style="color:var(--gold-bright)">📍 ${esc(m.location)}</div>` : ""}
+              ${m.tips ? `<div class="drop-tip">${esc(m.tips)}</div>` : ""}
             </div>
-            ${m.location ? `<div class="drop-tip" style="color:var(--gold-bright)">📍 ${esc(m.location)}</div>` : ""}
-            ${m.tips ? `<div class="drop-tip">${esc(m.tips)}</div>` : ""}
-          </div>
-        `
-          )
-          .join("")}
+          `
+            )
+            .join("")}
+        </div>
+        ${
+          item.wiki_url
+            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wiki_url)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
+            : ""
+        }
       </div>
-      ${
-        item.wiki_url
-          ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wiki_url)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
-          : ""
-      }
-    </article>
+    </details>
   `;
 }
 
@@ -2284,83 +2361,93 @@ function renderModCard(item) {
   const polKey = String(item.pol || "").toLowerCase();
   const polIcon = POLARITY_ICON_FILES.has(polKey) ? maskIconHtml(`polarities/pol_${polKey}.png`, true) : "";
   return `
-    <article class="codex-card">
-      <div class="codex-head">
-        <div>
+    <details class="codex-card collapsible-card">
+      <summary class="card-fold-summary">
+        <div class="card-fold-summary-left">
           <h3 class="codex-name">${esc(isEn() ? (item.en || item.zh) : (item.zh || item.en))}</h3>
           <div class="codex-en">${esc(isEn() ? (item.zh || "") : (item.en || ""))}</div>
         </div>
-        <span class="badge badge-gold">${esc(catLabel)}</span>
-      </div>
-      <div class="tag-list">
-        ${rarLabel ? `<span class="mini-tag">${isEn() ? "Rarity" : "稀有度"}：${esc(rarLabel)}</span>` : ""}
-        ${item.pol ? `<span class="mini-tag icon-inline">${polIcon}<span>${isEn() ? "Polarity" : "极性"}：${esc(item.pol)}</span></span>` : ""}
-      </div>
-      <div class="drop-list">
-        ${
-          sources.length
-            ? sources
-                .map(
-                  (s) => `
-              <div class="drop-row">
-                <div class="drop-row-top">
-                  <span class="drop-loc">${esc(s.zh || s.en || "未知出处")}${s.rot ? ` [${esc(s.rot)}轮]` : ""}</span>
-                  ${s.ch ? `<span class="drop-chance">${Number(s.ch).toFixed(2)}%</span>` : ""}
+        <div class="card-fold-summary-right">
+          <span class="badge badge-gold">${esc(catLabel)}</span>
+          <span class="fold-chevron" aria-hidden="true">▸</span>
+        </div>
+      </summary>
+      <div class="card-fold-body">
+        <div class="tag-list">
+          ${rarLabel ? `<span class="mini-tag">${isEn() ? "Rarity" : "稀有度"}：${esc(rarLabel)}</span>` : ""}
+          ${item.pol ? `<span class="mini-tag icon-inline">${polIcon}<span>${isEn() ? "Polarity" : "极性"}：${esc(item.pol)}</span></span>` : ""}
+        </div>
+        <div class="drop-list">
+          ${
+            sources.length
+              ? sources
+                  .map(
+                    (s) => `
+                <div class="drop-row">
+                  <div class="drop-row-top">
+                    <span class="drop-loc">${esc(s.zh || s.en || "未知出处")}${s.rot ? ` [${esc(s.rot)}轮]` : ""}</span>
+                    ${s.ch ? `<span class="drop-chance">${Number(s.ch).toFixed(2)}%</span>` : ""}
+                  </div>
+                  ${s.nz ? `<div class="drop-tip">${esc(s.nz)}</div>` : ""}
                 </div>
-                ${s.nz ? `<div class="drop-tip">${esc(s.nz)}</div>` : ""}
-              </div>
-            `
-                )
-                .join("")
-            : `<div class="drop-tip">暂无掉落明细，请查阅 Wiki。</div>`
+              `
+                  )
+                  .join("")
+              : `<div class="drop-tip">暂无掉落明细，请查阅 Wiki。</div>`
+          }
+        </div>
+        ${
+          item.wu
+            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wu)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
+            : ""
         }
       </div>
-      ${
-        item.wu
-          ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wu)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
-          : ""
-      }
-    </article>
+    </details>
   `;
 }
 
 function renderGearCard(item) {
   const comps = (item.components || []).slice(0, 4);
   return `
-    <article class="codex-card">
-      <div class="codex-head">
-        <div>
+    <details class="codex-card collapsible-card">
+      <summary class="card-fold-summary">
+        <div class="card-fold-summary-left">
           <h3 class="codex-name">${esc(item.name_zh || item.name_en)}</h3>
           <div class="codex-en">${esc(item.name_en || "")}${item.mastery_req ? ` · MR ${item.mastery_req}` : ""}</div>
         </div>
-        <span class="badge badge-gold">${esc(item.primary_source_zh || "获取途径")}</span>
-      </div>
-      <div class="drop-list">
-        ${
-          comps.length
-            ? comps
-                .map((c) => {
-                  const topSrc = (c.sources || [])[0];
-                  return `
-                    <div class="drop-row">
-                      <div class="drop-row-top">
-                        <span class="drop-loc">${esc(c.name_zh || c.name_en)}</span>
-                        ${topSrc?.chance ? `<span class="drop-chance">${Number(topSrc.chance).toFixed(1)}%</span>` : ""}
+        <div class="card-fold-summary-right">
+          <span class="badge badge-gold">${esc(item.primary_source_zh || "获取途径")}</span>
+          <span class="fold-chevron" aria-hidden="true">▸</span>
+        </div>
+      </summary>
+      <div class="card-fold-body">
+        <div class="drop-list">
+          ${
+            comps.length
+              ? comps
+                  .map((c) => {
+                    const topSrc = (c.sources || [])[0];
+                    return `
+                      <div class="drop-row">
+                        <div class="drop-row-top">
+                          <span class="drop-loc">${esc(c.name_zh || c.name_en)}</span>
+                          ${topSrc?.chance ? `<span class="drop-chance">${Number(topSrc.chance).toFixed(1)}%</span>` : ""}
+                        </div>
+                        <div class="drop-tip">${esc(topSrc ? topSrc.location_zh || topSrc.location_en : "详见 Wiki")}${topSrc?.rotation ? ` (${esc(topSrc.rotation)}轮)` : ""}</div>
                       </div>
-                      <div class="drop-tip">${esc(topSrc ? topSrc.location_zh || topSrc.location_en : "详见 Wiki")}${topSrc?.rotation ? ` (${esc(topSrc.rotation)}轮)` : ""}</div>
-                    </div>
-                  `;
-                })
-                .join("")
-            : `<div class="drop-tip">核心途径：${esc(item.primary_source_zh || "商店 / 任务")}</div>`
+                    `;
+                  })
+                  .join("")
+              : `<div class="drop-tip">核心途径：${esc(item.primary_source_zh || "商店 / 任务")}</div>`
+          }
+        </div>
+        ${
+          item.wiki_url
+            ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wiki_url)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
+            : ""
         }
       </div>
-      ${
-        item.wiki_url
-          ? `<div style="margin-top:auto;font-size:12px"><a href="${esc(item.wiki_url)}" target="_blank" rel="noopener noreferrer">🔗 Wiki 详情 ↗</a></div>`
-          : ""
-      }
-    </article>
+    </details>
   `;
 }
 
@@ -2484,44 +2571,49 @@ function renderRelicCard(r) {
   const tierIcon = RELIC_TIER_ICON[r.t] ? maskIconHtml(RELIC_TIER_ICON[r.t], true) : "";
 
   return `
-    <article class="relic-card">
-      <div class="relic-head">
-        <div>
+    <details class="relic-card collapsible-card">
+      <summary class="card-fold-summary">
+        <div class="card-fold-summary-left">
           <h3 class="relic-title icon-inline">${tierIcon}<span>${esc(isEn() ? (r.en || r.zh) : (r.zh || r.en))}</span></h3>
           <div class="relic-en">${esc(isEn() ? (r.zh || "") : (r.en || ""))}</div>
         </div>
-        <span class="status-badge ${stMeta.cls}">${stMeta.label}</span>
-      </div>
+        <div class="card-fold-summary-right">
+          <span class="status-badge ${stMeta.cls}">${stMeta.label}</span>
+          <span class="fold-chevron" aria-hidden="true">▸</span>
+        </div>
+      </summary>
 
-      <div class="relic-drops">
-        ${drops
-          .map((d) => {
-            const rar = d.rarity || "Common";
-            const ducatHtml = d.ducats ? `<span class="icon-inline" style="color:var(--gold-bright)">${esc(d.ducats)}${colorIconHtml("ducats.png", true, "D")}</span>` : "";
-            const chanceStr =
-              d.intact !== undefined && d.radiant !== undefined
-                ? `${d.intact}% / ${d.radiant}%`
-                : "";
-            return `
-              <div class="relic-drop-row rar-${esc(rar)}">
-                <span class="rar-text-${esc(rar)}">${esc(isEn() ? (d.en || d.zh) : (d.zh || d.en))}</span>
-                <span class="relic-drop-meta">
-                  ${chanceStr ? `<span title="完整 / 光辉概率">${esc(chanceStr)}</span>` : ""}
-                  ${ducatHtml}
-                </span>
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
+      <div class="card-fold-body">
+        <div class="relic-drops">
+          ${drops
+            .map((d) => {
+              const rar = d.rarity || "Common";
+              const ducatHtml = d.ducats ? `<span class="icon-inline" style="color:var(--gold-bright)">${esc(d.ducats)}${colorIconHtml("ducats.png", true, "D")}</span>` : "";
+              const chanceStr =
+                d.intact !== undefined && d.radiant !== undefined
+                  ? `${d.intact}% / ${d.radiant}%`
+                  : "";
+              return `
+                <div class="relic-drop-row rar-${esc(rar)}">
+                  <span class="rar-text-${esc(rar)}">${esc(isEn() ? (d.en || d.zh) : (d.zh || d.en))}</span>
+                  <span class="relic-drop-meta">
+                    ${chanceStr ? `<span title="完整 / 光辉概率">${esc(chanceStr)}</span>` : ""}
+                    ${ducatHtml}
+                  </span>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
 
-      <div class="relic-foot">
-        <span class="relic-src-note" title="${esc(srcHint)}">${esc(srcHint)}</span>
-        <button type="button" class="btn btn-secondary btn-sm btn-radshare" data-rad="${esc(radText)}">
-          ${esc(radBtnLabel)}
-        </button>
+        <div class="relic-foot">
+          <span class="relic-src-note" title="${esc(srcHint)}">${esc(srcHint)}</span>
+          <button type="button" class="btn btn-secondary btn-sm btn-radshare" data-rad="${esc(radText)}">
+            ${esc(radBtnLabel)}
+          </button>
+        </div>
       </div>
-    </article>
+    </details>
   `;
 }
 
@@ -2756,11 +2848,54 @@ function bindEvents() {
     tickCountdowns();
   });
 
-  document.getElementById("wsFissureTypeSelect")?.addEventListener("change", (e) => {
-    state.wsFissureType = e.target.value;
-    renderFissuresCard(state.wsData || {});
-    tickCountdowns();
-  });
+  const fTypeWrap = document.getElementById("wsFissureTypeWrap");
+  const fTypeBtn = document.getElementById("wsFissureTypeBtn");
+  const fTypeMenu = document.getElementById("wsFissureTypeMenu");
+  const fTypeList = document.getElementById("wsFissureTypeList");
+  const fTypeClear = document.getElementById("btnClearFissureTypes");
+
+  if (fTypeBtn && fTypeMenu) {
+    fTypeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = fTypeMenu.hidden;
+      fTypeMenu.hidden = !willOpen;
+      fTypeBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+
+    fTypeList?.addEventListener("change", (e) => {
+      const cb = e.target.closest("input[type='checkbox'][data-fissure-type]");
+      if (!cb) return;
+      const mt = cb.dataset.fissureType;
+      if (cb.checked) state.wsFissureTypes.add(mt);
+      else state.wsFissureTypes.delete(mt);
+      saveFissureTypes();
+      renderFissuresCard(state.wsData || {});
+      tickCountdowns();
+    });
+
+    fTypeClear?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (state.wsFissureTypes.size === 0) return;
+      state.wsFissureTypes.clear();
+      saveFissureTypes();
+      renderFissuresCard(state.wsData || {});
+      tickCountdowns();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!fTypeMenu.hidden && fTypeWrap && !fTypeWrap.contains(e.target)) {
+        fTypeMenu.hidden = true;
+        fTypeBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !fTypeMenu.hidden) {
+        fTypeMenu.hidden = true;
+        fTypeBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
 
   const sortSel = document.getElementById("wsFissureSortSelect");
   if (sortSel) {
