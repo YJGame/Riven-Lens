@@ -1715,7 +1715,7 @@ class RivenControlPanel(QWidget):
 
         self._header_title = QLabel("")
         self._header_title.setFont(QFont("Microsoft YaHei UI", 12, QFont.Weight.Bold))
-        self._header_title.setMinimumWidth(80)
+        self._header_title.setMinimumWidth(60)
         self._header_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         hdr_lay.addWidget(self._header_title, stretch=1)
 
@@ -1733,8 +1733,8 @@ class RivenControlPanel(QWidget):
         self._cmb_mode = _NoWheelComboBox()
         self._cmb_mode.setObjectName("HeaderModeCombo")
         self._cmb_mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self._cmb_mode.setMinimumContentsLength(6)
-        self._cmb_mode.setMinimumWidth(115)
+        self._cmb_mode.setMinimumContentsLength(5)
+        self._cmb_mode.setMinimumWidth(96)
         self._cmb_mode.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._cmb_mode.setMaximumWidth(260)
         for m in MODE_CYCLE_ORDER:
@@ -3204,7 +3204,8 @@ class RivenControlPanel(QWidget):
         titled_name = f"{I18N.t('panel.window_title', lang)} ({APP_BUILD_DATE})"
         hdr_name = f"{I18N.t('panel.header_title', lang)} ({APP_BUILD_DATE})"
         self.setWindowTitle(titled_name)
-        self._header_title.setText(hdr_name)
+        self._header_title.setToolTip(hdr_name)
+        self._refresh_header_title_text()
         self._update_header_status()
         self._refresh_latest_update_ui()
         self._refresh_main_tab_titles()
@@ -3755,10 +3756,20 @@ class RivenControlPanel(QWidget):
                 self._main_tabs.setTabText(idx, stripped_title)
                 self._main_tabs.setTabToolTip(idx, drag_tip)
 
+    def _refresh_header_title_text(self) -> None:
+        if not hasattr(self, "_header_title"):
+            return
+        lang = self._ui_lang
+        base = I18N.t("panel.header_title", lang)
+        full = f"{base} ({APP_BUILD_DATE})"
+        self._header_title.setToolTip(full)
+        self._header_title.setText(base if (self.width() > 0 and self.width() < 600) else full)
+
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
         w = self.width()
         if w > 0:
+            self._refresh_header_title_text()
             if w < 440:
                 want_mode = "icon"
             elif w < 760:

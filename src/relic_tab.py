@@ -297,37 +297,64 @@ class RelicTabWidget(QWidget):
         top_lay.setContentsMargins(10, 8, 10, 8)
         top_lay.setSpacing(6)
 
-        # Search + Wishlist Intersection + Refresh Row
-        r1 = QHBoxLayout()
-        r1.setSpacing(6)
+        # Search row (permanent single line): Search input + Filters drawer toggle
+        r_search = QHBoxLayout()
+        r_search.setContentsMargins(0, 0, 0, 0)
+        r_search.setSpacing(6)
         self._inp_search = QLineEdit(self._top_card)
         self._inp_search.setObjectName("RelicSearchInput")
         self._inp_search.setClearButtonEnabled(True)
         self._inp_search.textChanged.connect(lambda _t: self._search_timer.start())
-        r1.addWidget(self._inp_search, stretch=1)
+        r_search.addWidget(self._inp_search, stretch=1)
 
-        self._btn_wl_only = QPushButton(self._top_card)
+        self._filter_drawer_open = False
+        self._btn_toggle_filters = QPushButton(self._top_card)
+        self._btn_toggle_filters.setObjectName("RelicToggleBtn")
+        self._btn_toggle_filters.setCheckable(True)
+        self._btn_toggle_filters.setChecked(False)
+        self._btn_toggle_filters.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_toggle_filters.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._btn_toggle_filters.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_filters.toggled.connect(self._on_toggle_filter_drawer)
+        r_search.addWidget(self._btn_toggle_filters)
+        top_lay.addLayout(r_search)
+
+        # Collapsible filter drawer (default collapsed to keep search bar clean on narrow screens)
+        self._filter_drawer = QWidget(self._top_card)
+        self._filter_drawer.setObjectName("RelicFilterDrawer")
+        self._filter_drawer.setStyleSheet("QWidget#RelicFilterDrawer { background: transparent; border: none; }")
+        drawer_lay = QVBoxLayout(self._filter_drawer)
+        drawer_lay.setContentsMargins(0, 2, 0, 0)
+        drawer_lay.setSpacing(6)
+
+        r1_btns = _FlowLayout(h_spacing=6, v_spacing=4)
+
+        self._btn_wl_only = QPushButton(self._filter_drawer)
         self._btn_wl_only.setObjectName("RelicToggleBtn")
         self._btn_wl_only.setCheckable(True)
         self._btn_wl_only.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_wl_only.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn_wl_only.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_wl_only.toggled.connect(self._on_toggle_wishlist_only)
-        r1.addWidget(self._btn_wl_only)
+        r1_btns.addWidget(self._btn_wl_only)
 
-        self._btn_ducanator = QPushButton(self._top_card)
+        self._btn_ducanator = QPushButton(self._filter_drawer)
         self._btn_ducanator.setObjectName("RelicToggleBtn")
         self._btn_ducanator.setCheckable(True)
+        self._btn_ducanator.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_ducanator.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn_ducanator.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_ducanator.toggled.connect(self._on_toggle_ducanator)
-        r1.addWidget(self._btn_ducanator)
+        r1_btns.addWidget(self._btn_ducanator)
 
-        self._btn_refresh = QPushButton(self._top_card)
+        self._btn_refresh = QPushButton(self._filter_drawer)
         self._btn_refresh.setObjectName("RelicSmallBtn")
         self._btn_refresh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_refresh.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh.clicked.connect(self._on_hot_update_clicked)
-        r1.addWidget(self._btn_refresh)
-        top_lay.addLayout(r1)
+        r1_btns.addWidget(self._btn_refresh)
+        drawer_lay.addLayout(r1_btns)
 
         self._hot_mgr = HotDataManager.instance()
         self._hot_reset_timer = QTimer(self)
@@ -338,7 +365,7 @@ class RelicTabWidget(QWidget):
         self._hot_mgr.data_hot_reloaded.connect(self._on_data_hot_reloaded)
 
         # Relic-only filter rows (auto-hidden when viewing Ducanator ranking)
-        self._relic_filters_wrap = QWidget(self._top_card)
+        self._relic_filters_wrap = QWidget(self._filter_drawer)
         self._relic_filters_wrap.setObjectName("RelicFiltersWrap")
         self._relic_filters_wrap.setStyleSheet("QWidget#RelicFiltersWrap { background: transparent; border: none; }")
         rf_lay = QVBoxLayout(self._relic_filters_wrap)
@@ -397,7 +424,9 @@ class RelicTabWidget(QWidget):
         self._lbl_status.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         r_sort.addWidget(self._lbl_status, 1)
         rf_lay.addLayout(r_sort)
-        top_lay.addWidget(self._relic_filters_wrap)
+        drawer_lay.addWidget(self._relic_filters_wrap)
+        self._filter_drawer.setVisible(False)
+        top_lay.addWidget(self._filter_drawer)
 
         root.addWidget(self._top_card)
 
@@ -411,7 +440,7 @@ class RelicTabWidget(QWidget):
         self._list_container = QWidget(self._scroll)
         self._list_container.setObjectName("RelicListContainer")
         self._list_lay = QVBoxLayout(self._list_container)
-        self._list_lay.setContentsMargins(0, 0, 4, 8)
+        self._list_lay.setContentsMargins(0, 0, 12, 8)
         self._list_lay.setSpacing(6)
         self._list_lay.addStretch(1)
         self._scroll.setWidget(self._list_container)
@@ -428,9 +457,47 @@ class RelicTabWidget(QWidget):
                 self._compact_toolbar = want_compact
                 self._retranslate_static()
 
+    def _has_active_filters(self) -> bool:
+        return (
+            self._status_filter != "all"
+            or self._tier_filter != "all"
+            or bool(self._wishlist_only)
+            or bool(self._ducanator_mode)
+        )
+
+    def _on_toggle_filter_drawer(self, checked: bool) -> None:
+        self._filter_drawer_open = bool(checked)
+        self._filter_drawer.setVisible(self._filter_drawer_open)
+        self._update_filter_toggle_btn()
+
+    def _update_filter_toggle_btn(self) -> None:
+        if not hasattr(self, "_btn_toggle_filters"):
+            return
+        lang = self._lang
+        active = self._has_active_filters()
+        if self._filter_drawer_open:
+            txt = _t(lang, "收起 ▴", "Hide ▴")
+        elif active:
+            txt = _t(lang, "筛选 • ▾", "Filters • ▾")
+        else:
+            txt = _t(lang, "筛选 ▾", "Filters ▾")
+        self._btn_toggle_filters.setText(txt)
+        if not self._filter_drawer_open and active:
+            self._btn_toggle_filters.setToolTip(
+                _t(lang, "当前已启用筛选条件，点击展开查看或修改", "Active filters applied — click to expand")
+            )
+            accent = self._theme_colors.get("accent", "#D62828")
+            self._btn_toggle_filters.setStyleSheet(f"border-color: {accent}; color: {accent}; font-weight: bold;")
+        else:
+            self._btn_toggle_filters.setToolTip(
+                _t(lang, "展开或收起筛选与排序面板", "Toggle filters and sort panel")
+            )
+            self._btn_toggle_filters.setStyleSheet("")
+
     def _retranslate_static(self) -> None:
         lang = self._lang
         compact = self._compact_toolbar
+        self._update_filter_toggle_btn()
         self._inp_search.setPlaceholderText(
             _t(
                 lang,
@@ -438,9 +505,9 @@ class RelicTabWidget(QWidget):
                 "Search Relic (e.g. Axi K1) or Prime Warframe / Weapon / Part...",
             )
         )
-        self._btn_wl_only.setText("★" if compact else _t(lang, "★ 愿望单交集", "★ Wishlist Hits"))
+        self._btn_wl_only.setText(_t(lang, "★ 愿望单交集", "★ Wishlist Hits"))
         self._btn_wl_only.setToolTip(_t(lang, "仅显示包含愿望单缺件的遗物", "Show only relics matching missing wishlist parts"))
-        self._btn_ducanator.setText("🪙" if compact else _t(lang, "🪙 杜卡德榜", "🪙 Ducanator"))
+        self._btn_ducanator.setText(_t(lang, "🪙 杜卡德榜", "🪙 Ducanator"))
         self._btn_ducanator.setToolTip(
             _t(
                 lang,
@@ -913,6 +980,7 @@ class RelicTabWidget(QWidget):
 
     def _set_status_filter(self, key: str) -> None:
         self._status_filter = key
+        self._update_filter_toggle_btn()
         for k, btn in self._status_btns.items():
             btn.setChecked(k == key)
         self._reset_and_render()
@@ -927,6 +995,7 @@ class RelicTabWidget(QWidget):
 
     def _set_tier_filter(self, key: str) -> None:
         self._tier_filter = key
+        self._update_filter_toggle_btn()
         for k, btn in self._tier_btns.items():
             btn.setChecked(k == key)
         self._reset_and_render()
@@ -955,6 +1024,7 @@ class RelicTabWidget(QWidget):
 
     def _on_toggle_wishlist_only(self, checked: bool) -> None:
         self._wishlist_only = bool(checked)
+        self._update_filter_toggle_btn()
         self._reset_and_render()
 
     def _reset_and_render(self) -> None:
@@ -1003,6 +1073,7 @@ class RelicTabWidget(QWidget):
     def _on_toggle_ducanator(self, checked: bool) -> None:
         self._ducanator_mode = bool(checked)
         self._relic_filters_wrap.setVisible(not self._ducanator_mode)
+        self._update_filter_toggle_btn()
         if self._ducanator_mode:
             self._inp_search.setPlaceholderText(
                 _t(
@@ -1188,18 +1259,30 @@ class RelicTabWidget(QWidget):
                 rl.setContentsMargins(10, 6, 10, 6)
                 rl.setSpacing(8)
 
+                info_col = QVBoxLayout()
+                info_col.setContentsMargins(0, 0, 0, 0)
+                info_col.setSpacing(3)
+
+                name_row = QHBoxLayout()
+                name_row.setContentsMargins(0, 0, 0, 0)
+                name_row.setSpacing(6)
                 rk = QLabel(f"#{idx}", card)
                 rk.setObjectName("RelicNum")
-                rk.setFixedWidth(30)
+                rk.setMinimumWidth(26)
                 rk.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                rl.addWidget(rk)
+                rk.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+                name_row.addWidget(rk)
 
                 disp = it.zh_name if lang in ("zh_CN", "zh_TW") else (it.en_name or it.zh_name)
                 nm = QLabel(disp, card)
                 nm.setObjectName("RelicTitle")
+                nm.setWordWrap(True)
+                nm.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
                 nm.setToolTip(_t(lang, "右键可复制物品名称", "Right-click to copy item name"))
-                rl.addWidget(nm, stretch=1)
+                name_row.addWidget(nm, stretch=1)
+                info_col.addLayout(name_row)
 
+                meta_flow = _FlowLayout(h_spacing=6, v_spacing=3)
                 if is_evergreen_prime_junk(it.en_name, it.zh_name, it.slug):
                     jk = self._make_badge(_t(lang, "常驻垃圾", "Evergreen Junk"), "#94A3B8", card)
                     jk.setToolTip(
@@ -1209,7 +1292,7 @@ class RelicTabWidget(QWidget):
                             "Never-vaulted evergreen weapon — safe to convert to Ducats",
                         )
                     )
-                    rl.addWidget(jk)
+                    meta_flow.addWidget(jk)
 
                 ratio_col = "#F59E0B" if ratio >= 10.0 else "#38BDF8"
                 ratio_lbl = self._make_badge(
@@ -1217,36 +1300,52 @@ class RelicTabWidget(QWidget):
                     ratio_col,
                     card,
                 )
-                rl.addWidget(ratio_lbl)
+                meta_flow.addWidget(ratio_lbl)
 
-                d_lbl = QLabel(f"{it.ducats}", card)
+                duc_wrap = QWidget(card)
+                duc_wrap.setStyleSheet("background: transparent; border: none;")
+                duc_l = QHBoxLayout(duc_wrap)
+                duc_l.setContentsMargins(0, 0, 0, 0)
+                duc_l.setSpacing(2)
+                d_lbl = QLabel(f"{it.ducats}", duc_wrap)
                 d_lbl.setObjectName("RelicNum")
                 d_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                rl.addWidget(d_lbl)
+                duc_l.addWidget(d_lbl)
                 if not ducat_pm.isNull():
-                    di = QLabel(card)
+                    di = QLabel(duc_wrap)
                     di.setPixmap(ducat_pm)
                     di.setFixedSize(16, 16)
-                    rl.addWidget(di)
+                    duc_l.addWidget(di)
+                meta_flow.addWidget(duc_wrap)
 
-                p_lbl = QLabel(f"{int(round(it.plat_price))}", card)
+                plat_wrap = QWidget(card)
+                plat_wrap.setStyleSheet("background: transparent; border: none;")
+                plat_l = QHBoxLayout(plat_wrap)
+                plat_l.setContentsMargins(0, 0, 0, 0)
+                plat_l.setSpacing(2)
+                p_lbl = QLabel(f"{int(round(it.plat_price))}", plat_wrap)
                 p_lbl.setObjectName("RelicNum")
                 p_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                rl.addWidget(p_lbl)
+                plat_l.addWidget(p_lbl)
                 if not plat_pm.isNull():
-                    pi = QLabel(card)
+                    pi = QLabel(plat_wrap)
                     pi.setPixmap(plat_pm)
                     pi.setFixedSize(16, 16)
-                    rl.addWidget(pi)
+                    plat_l.addWidget(pi)
+                meta_flow.addWidget(plat_wrap)
+
+                info_col.addLayout(meta_flow)
+                rl.addLayout(info_col, stretch=1)
 
                 btn_mkt = QPushButton(_t(lang, "查价", "Market"), card)
                 btn_mkt.setObjectName("RelicSmallBtn")
                 btn_mkt.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_mkt.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                 btn_mkt.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_mkt.clicked.connect(
                     lambda _c=False, sl=it.slug: self.open_market_item_requested.emit(sl)
                 )
-                rl.addWidget(btn_mkt)
+                rl.addWidget(btn_mkt, 0, Qt.AlignmentFlag.AlignVCenter)
 
                 self._list_lay.addWidget(card)
             self._list_lay.addStretch(1)

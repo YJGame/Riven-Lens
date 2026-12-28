@@ -836,77 +836,37 @@ class MyOrdersTabWidget(QWidget):
         self._ctrl_frame.setObjectName("MyOrdersCtrlCard")
         self._ctrl_frame.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         ctrl_lay = QVBoxLayout(self._ctrl_frame)
-        ctrl_lay.setContentsMargins(12, 10, 12, 10)
-        ctrl_lay.setSpacing(8)
+        ctrl_lay.setContentsMargins(10, 8, 10, 8)
+        ctrl_lay.setSpacing(6)
 
-        # Merged Row 1: Compact IGN input (160~200px) + Bind + Refresh Orders + Refresh Avg + Status
-        row1 = QHBoxLayout()
-        row1.setSpacing(8)
+        # Permanent Row 1: Search input + compact More/Hide drawer toggle
+        row_search = QHBoxLayout()
+        row_search.setContentsMargins(0, 0, 0, 0)
+        row_search.setSpacing(6)
 
-        self._lbl_ign = QLabel("")
-        self._lbl_ign.setObjectName("MyOrdersMeta")
-        row1.addWidget(self._lbl_ign)
+        self._inp_search = QLineEdit()
+        self._inp_search.setClearButtonEnabled(True)
+        self._inp_search.setMinimumWidth(80)
+        self._inp_search.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._inp_search.textChanged.connect(self._on_search_text_changed)
+        row_search.addWidget(self._inp_search, stretch=1)
 
-        self._inp_ign = QLineEdit()
-        self._inp_ign.setReadOnly(True)
-        self._inp_ign.setClearButtonEnabled(False)
-        self._inp_ign.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._inp_ign.setMinimumWidth(160)
-        self._inp_ign.setMaximumWidth(200)
-        self._inp_ign.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        row1.addWidget(self._inp_ign)
+        self._drawer_expanded = False
+        self._btn_toggle_drawer = QPushButton("")
+        self._btn_toggle_drawer.setObjectName("SecondaryBtn")
+        self._btn_toggle_drawer.setCheckable(True)
+        self._btn_toggle_drawer.setChecked(False)
+        self._btn_toggle_drawer.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_toggle_drawer.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._btn_toggle_drawer.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_drawer.toggled.connect(self._on_toggle_drawer)
+        row_search.addWidget(self._btn_toggle_drawer)
+        ctrl_lay.addLayout(row_search)
 
-        self._btn_apply_ign = QPushButton("")
-        self._btn_apply_ign.setObjectName("SecondaryBtn")
-        self._btn_apply_ign.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._btn_apply_ign.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_apply_ign.clicked.connect(self._on_ign_apply_clicked)
-        self._btn_apply_ign.hide()
-
-        self._btn_jump_settings = QPushButton("")
-        self._btn_jump_settings.setObjectName("SecondaryBtn")
-        self._btn_jump_settings.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._btn_jump_settings.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_jump_settings.clicked.connect(self.jump_to_settings_requested.emit)
-        row1.addWidget(self._btn_jump_settings)
-
-        self._btn_refresh_orders = QPushButton("")
-        self._btn_refresh_orders.setObjectName("AccentBtn")
-        self._btn_refresh_orders.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._btn_refresh_orders.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_refresh_orders.clicked.connect(lambda: self.refresh_orders(force=True))
-        row1.addWidget(self._btn_refresh_orders)
-
-        self._btn_refresh_prices = QPushButton("")
-        self._btn_refresh_prices.setObjectName("SecondaryBtn")
-        self._btn_refresh_prices.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._btn_refresh_prices.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_refresh_prices.clicked.connect(lambda: self.refresh_market_prices(force=True))
-        row1.addWidget(self._btn_refresh_prices)
-
-        self._spinner = WorkingSpinnerWidget(size_px=16, parent=self)
-        self._spinner.hide()
-        row1.addWidget(self._spinner)
-
-        self._lbl_status = QLabel("")
-        self._lbl_status.setObjectName("MyOrdersMeta")
-        self._lbl_status.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self._lbl_status.setWordWrap(True)
-        row1.addWidget(self._lbl_status, stretch=1)
-        ctrl_lay.addLayout(row1)
-
-        # Thin sync progress bar (visible only during Top-10 / 48h sync)
-        self._sync_progress = QProgressBar()
-        self._sync_progress.setRange(0, 100)
-        self._sync_progress.setValue(0)
-        self._sync_progress.setTextVisible(False)
-        self._sync_progress.setFixedHeight(5)
-        self._sync_progress.hide()
-        ctrl_lay.addWidget(self._sync_progress)
-
-        # Row 2: Order Type toggle (Sell / Buy) + Visible Only + Search + Sort
+        # Permanent Row 2: 4 Category Tabs + Refresh Orders + Refresh Avg
         row2 = QHBoxLayout()
-        row2.setSpacing(8)
+        row2.setContentsMargins(0, 0, 0, 0)
+        row2.setSpacing(4)
 
         self._btn_side_sell = QPushButton("")
         self._btn_side_sell.setObjectName("OrdersSideBtn")
@@ -944,30 +904,98 @@ class MyOrdersTabWidget(QWidget):
         self._btn_side_lich.clicked.connect(lambda: self.set_order_type_filter("lich"))
         row2.addWidget(self._btn_side_lich)
 
+        row2.addStretch(1)
+
+        self._btn_refresh_orders = QPushButton("")
+        self._btn_refresh_orders.setObjectName("AccentBtn")
+        self._btn_refresh_orders.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_refresh_orders.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._btn_refresh_orders.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_refresh_orders.clicked.connect(lambda: self.refresh_orders(force=True))
+        row2.addWidget(self._btn_refresh_orders)
+
+        self._btn_refresh_prices = QPushButton("")
+        self._btn_refresh_prices.setObjectName("SecondaryBtn")
+        self._btn_refresh_prices.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_refresh_prices.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._btn_refresh_prices.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_refresh_prices.clicked.connect(lambda: self.refresh_market_prices(force=True))
+        row2.addWidget(self._btn_refresh_prices)
+        ctrl_lay.addLayout(row2)
+
+        # Collapsible Drawer (default collapsed): IGN, Settings, Status, Progress Bar, Visible toggle, Summary strip
+        self._filter_drawer = QWidget(self._ctrl_frame)
+        self._filter_drawer.setObjectName("MyOrdersFilterDrawer")
+        self._filter_drawer.setStyleSheet("QWidget#MyOrdersFilterDrawer { background: transparent; border: none; }")
+        drawer_lay = QVBoxLayout(self._filter_drawer)
+        drawer_lay.setContentsMargins(0, 2, 0, 0)
+        drawer_lay.setSpacing(6)
+
+        row1 = QHBoxLayout()
+        row1.setContentsMargins(0, 0, 0, 0)
+        row1.setSpacing(6)
+
+        self._lbl_ign = QLabel("")
+        self._lbl_ign.setObjectName("MyOrdersMeta")
+        row1.addWidget(self._lbl_ign)
+
+        self._inp_ign = QLineEdit()
+        self._inp_ign.setReadOnly(True)
+        self._inp_ign.setClearButtonEnabled(False)
+        self._inp_ign.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._inp_ign.setMinimumWidth(120)
+        self._inp_ign.setMaximumWidth(180)
+        self._inp_ign.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        row1.addWidget(self._inp_ign)
+
+        self._btn_apply_ign = QPushButton("")
+        self._btn_apply_ign.setObjectName("SecondaryBtn")
+        self._btn_apply_ign.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_apply_ign.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_apply_ign.clicked.connect(self._on_ign_apply_clicked)
+        self._btn_apply_ign.hide()
+
+        self._btn_jump_settings = QPushButton("")
+        self._btn_jump_settings.setObjectName("SecondaryBtn")
+        self._btn_jump_settings.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_jump_settings.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_jump_settings.clicked.connect(self.jump_to_settings_requested.emit)
+        row1.addWidget(self._btn_jump_settings)
+
         self._chk_visible_only = _CheckMarkCheckBox("")
         self._chk_visible_only.setObjectName("MyOrdersVisibleChk")
         self._chk_visible_only.setChecked(True)
         self._chk_visible_only.setCursor(Qt.CursorShape.PointingHandCursor)
         self._chk_visible_only.toggled.connect(self._on_visible_only_toggled)
-        row2.addWidget(self._chk_visible_only)
+        row1.addWidget(self._chk_visible_only)
 
-        self._inp_search = QLineEdit()
-        self._inp_search.setClearButtonEnabled(True)
-        self._inp_search.setMinimumWidth(80)
-        self._inp_search.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self._inp_search.textChanged.connect(self._on_search_text_changed)
-        row2.addWidget(self._inp_search, stretch=1)
-        ctrl_lay.addLayout(row2)
+        self._spinner = WorkingSpinnerWidget(size_px=16, parent=self._filter_drawer)
+        self._spinner.hide()
+        row1.addWidget(self._spinner)
 
-        root.addWidget(self._ctrl_frame)
+        self._lbl_status = QLabel("")
+        self._lbl_status.setObjectName("MyOrdersMeta")
+        self._lbl_status.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._lbl_status.setWordWrap(True)
+        row1.addWidget(self._lbl_status, stretch=1)
+        drawer_lay.addLayout(row1)
+
+        # Thin sync progress bar (visible only during Top-10 / 48h sync)
+        self._sync_progress = QProgressBar()
+        self._sync_progress.setRange(0, 100)
+        self._sync_progress.setValue(0)
+        self._sync_progress.setTextVisible(False)
+        self._sync_progress.setFixedHeight(5)
+        self._sync_progress.hide()
+        drawer_lay.addWidget(self._sync_progress)
 
         # --- Compact Summary Strip with Interactive High / Low Filter Capsules ---
         self._summary_bar = QFrame()
         self._summary_bar.setObjectName("MyOrdersSummaryBar")
         self._summary_bar.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         sum_lay = QHBoxLayout(self._summary_bar)
-        sum_lay.setContentsMargins(12, 6, 12, 6)
-        sum_lay.setSpacing(8)
+        sum_lay.setContentsMargins(10, 5, 10, 5)
+        sum_lay.setSpacing(6)
 
         self._lbl_summary_plat_icon = IconManager.instance().create_static_icon_label(
             "platinum",
@@ -1005,7 +1033,12 @@ class MyOrdersTabWidget(QWidget):
         self._lbl_toast.setObjectName("MyOrdersToast")
         self._lbl_toast.hide()
         sum_lay.addWidget(self._lbl_toast)
-        root.addWidget(self._summary_bar)
+        drawer_lay.addWidget(self._summary_bar)
+
+        self._filter_drawer.setVisible(False)
+        ctrl_lay.addWidget(self._filter_drawer)
+
+        root.addWidget(self._ctrl_frame)
 
         # --- Empty / Guidance Banner ---
         self._empty_frame = QFrame()
@@ -1352,6 +1385,28 @@ class MyOrdersTabWidget(QWidget):
         if hasattr(self, "_chk_visible_only") and isinstance(self._chk_visible_only, _CheckMarkCheckBox):
             self._chk_visible_only.set_check_color(accent_fg)
 
+    def showEvent(self, event: Any) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._schedule_autofit_columns()
+
+    def _schedule_autofit_columns(self) -> None:
+        if not hasattr(self, "_autofit_timer") or self._autofit_timer is None:
+            self._autofit_timer = QTimer(self)
+            self._autofit_timer.setSingleShot(True)
+            self._autofit_timer.setInterval(0)
+            self._autofit_timer.timeout.connect(self._run_autofit_columns)
+        self._autofit_timer.start()
+
+    def _run_autofit_columns(self) -> None:
+        if not self.isVisible():
+            return
+        if self._order_type_filter == "riven" and self._table.rowCount() > 0:
+            self._sync_riven_row_heights()
+        elif not self._is_auction_mode():
+            self._apply_default_order_column_widths(force=True)
+            if self._table.rowCount() > 0:
+                self._sync_order_row_heights()
+
     def resizeEvent(self, event: Any) -> None:  # noqa: N802
         super().resizeEvent(event)
         w = self.width()
@@ -1456,9 +1511,36 @@ class MyOrdersTabWidget(QWidget):
             cw.setMaximumWidth(16777215)
             self._table.setRowHeight(row_idx, max(min_h, int(h) + 6))
 
+    def _on_toggle_drawer(self, checked: bool) -> None:
+        self._drawer_expanded = bool(checked)
+        self._filter_drawer.setVisible(self._drawer_expanded)
+        self._update_drawer_toggle_btn()
+
+    def _update_drawer_toggle_btn(self) -> None:
+        if not hasattr(self, "_btn_toggle_drawer"):
+            return
+        lang = self._lang
+        busy_or_filtered = bool(self.is_market_sync_running) or bool(self._deviation_filter)
+        if self._drawer_expanded:
+            txt = _t(lang, "收起 ▴", "Hide ▴")
+        elif busy_or_filtered:
+            txt = _t(lang, "更多 • ▾", "More • ▾")
+        else:
+            txt = _t(lang, "更多 ▾", "More ▾")
+        self._btn_toggle_drawer.setText(txt)
+        self._btn_toggle_drawer.setToolTip(
+            _t(lang, "展开或收起 ID、状态、筛选开关与汇总栏", "Toggle IGN, status, filters & summary bar")
+        )
+        if not self._drawer_expanded and busy_or_filtered:
+            accent = str(self._theme_tokens()["accent"])
+            self._btn_toggle_drawer.setStyleSheet(f"border-color: {accent}; color: {accent}; font-weight: bold;")
+        else:
+            self._btn_toggle_drawer.setStyleSheet("")
+
     def _retranslate_chrome(self) -> None:
         lang = self._lang
         compact = self._compact_toolbar
+        self._update_drawer_toggle_btn()
         self._lbl_ign.setText("ID:" if compact else _t(lang, "游戏 ID：", "IGN:"))
         self._inp_ign.setPlaceholderText(
             _t(lang, "输入游戏 ID (WM 用户名)", "Enter Warframe IGN")
@@ -1619,6 +1701,7 @@ class MyOrdersTabWidget(QWidget):
         self._btn_filter_low.blockSignals(False)
 
     def _update_status_line(self) -> None:
+        self._update_drawer_toggle_btn()
         lang = self._lang
         running_q = self.is_market_sync_running
         paused_q = self.is_market_sync_paused
@@ -1853,7 +1936,7 @@ class MyOrdersTabWidget(QWidget):
             self._table.clearContents()
             self._table.setRowCount(0)
             self._table.setRowCount(len(views))
-            self._apply_default_order_column_widths()
+            self._apply_default_order_column_widths(force=True)
             row_h = max(48, int(self._fpx(13) * 3.7))
             for row_idx, view in enumerate(views):
                 self._table.setRowHeight(row_idx, row_h)
@@ -1861,6 +1944,7 @@ class MyOrdersTabWidget(QWidget):
             self._sync_order_row_heights()
         finally:
             self._table.setUpdatesEnabled(True)
+        self._schedule_autofit_columns()
 
     # ---- Auction Resolution & Rendering (Riven / Lich / Sister / Coda) ----
 
@@ -3039,6 +3123,7 @@ class MyOrdersTabWidget(QWidget):
             elif not cancelled:
                 views, base_views = self._build_filtered_sorted_views()
                 self._update_summary_bar(views, base_views)
+            self._schedule_autofit_columns()
 
     def _cleanup_queue_worker(self, worker: WMMarketQueueWorker) -> None:
         if worker is self._queue_worker:

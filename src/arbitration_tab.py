@@ -560,28 +560,43 @@ class ArbitrationTabWidget(QWidget):
         root.setContentsMargins(8, 8, 8, 8)
         root.setSpacing(8)
 
-        # Status & refresh toolbar
-        self._toolbar = QFrame()
+        # Compact borderless header row: Active Arbitration title + inline sync status & refresh button
+        self._toolbar = QFrame(self)
         self._toolbar.setObjectName("ArbToolbar")
+        self._toolbar.setStyleSheet("QFrame#ArbToolbar { background: transparent; border: none; }")
         tb_lay = QHBoxLayout(self._toolbar)
-        tb_lay.setContentsMargins(12, 8, 12, 8)
-        tb_lay.setSpacing(8)
+        tb_lay.setContentsMargins(4, 2, 4, 0)
+        tb_lay.setSpacing(6)
 
-        self._spinner = WorkingSpinnerWidget(size_px=18, parent=self._toolbar)
+        self._sec_cur_ic = QLabel(self._toolbar)
+        self._sec_cur_ic.setFixedSize(15, 15)
+        self._sec_cur_ic.setStyleSheet("background: transparent; border: none;")
+        tb_lay.addWidget(self._sec_cur_ic, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self._sec_cur_lbl = QLabel("", self._toolbar)
+        self._sec_cur_lbl.setObjectName("ArbSectionTitle")
+        self._sec_cur_lbl.setStyleSheet("background: transparent; border: none;")
+        tb_lay.addWidget(self._sec_cur_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        tb_lay.addStretch(1)
+
+        self._spinner = WorkingSpinnerWidget(size_px=14, parent=self._toolbar)
         self._spinner.hide()
-        tb_lay.addWidget(self._spinner)
+        tb_lay.addWidget(self._spinner, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self._lbl_status = QLabel("")
+        self._lbl_status = QLabel("", self._toolbar)
         self._lbl_status.setObjectName("ArbStatusLabel")
-        self._lbl_status.setWordWrap(True)
-        tb_lay.addWidget(self._lbl_status, stretch=1)
+        self._lbl_status.setWordWrap(False)
+        self._lbl_status.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        tb_lay.addWidget(self._lbl_status, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self._btn_refresh = QPushButton("")
+        self._btn_refresh = QPushButton("", self._toolbar)
         self._btn_refresh.setObjectName("SecondaryBtn")
         self._btn_refresh.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_refresh.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_refresh.clicked.connect(lambda: self.refresh_now(force=False))
-        tb_lay.addWidget(self._btn_refresh)
+        tb_lay.addWidget(self._btn_refresh, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addWidget(self._toolbar)
 
         # Scroll area for Hero + Next S-tier + Upcoming Schedule + Legend
@@ -594,7 +609,7 @@ class ArbitrationTabWidget(QWidget):
         self._scroll_body = QWidget()
         self._scroll_body.setObjectName("ArbScrollBody")
         self._body_lay = QVBoxLayout(self._scroll_body)
-        self._body_lay.setContentsMargins(4, 4, 8, 12)
+        self._body_lay.setContentsMargins(4, 2, 10, 12)
         self._body_lay.setSpacing(12)
         self._scroll_area.setWidget(self._scroll_body)
         root.addWidget(self._scroll_area, stretch=1)
@@ -653,9 +668,8 @@ class ArbitrationTabWidget(QWidget):
                 font-size: {f12}px;
             }}
             QFrame#ArbToolbar {{
-                background-color: {surface_alt};
-                border: 1px solid {border_dim};
-                border-radius: 8px;
+                background: transparent;
+                border: none;
             }}
             QLabel#ArbStatusLabel {{
                 color: {muted};
@@ -778,13 +792,24 @@ class ArbitrationTabWidget(QWidget):
             self._btn_refresh.setText(base)
 
     def _update_status_bar(self) -> None:
+        from src.icon_manager import IconManager
+        from src.theme_tokens import resolve_safe_theme_tokens_from_colors
+
         lang = self._lang
         f11 = self._fpx(11)
+        tok = resolve_safe_theme_tokens_from_colors(self._theme_colors)
+        if hasattr(self, "_sec_cur_lbl"):
+            self._sec_cur_lbl.setText(_t(lang, "当前进行中仲裁", "Active Arbitration"))
+        if hasattr(self, "_sec_cur_ic"):
+            self._sec_cur_ic.setPixmap(
+                IconManager.instance().get_mono_glyph_icon("scale", size=15, color_hex=str(tok["text"])).pixmap(15, 15)
+            )
         if self._is_fetching:
-            self._lbl_status.setText(
+            self._lbl_status.setText(_t(lang, "同步中…", "Syncing..."))
+            self._lbl_status.setToolTip(
                 _t(lang, "正在后台拉取仲裁排期并校验服务器时间…", "Fetching Arbitration schedule & syncing server time...")
             )
-            self._lbl_status.setStyleSheet(f"color: #38BDF8; font-size: {f11}px; background: transparent; border: none;")
+            self._lbl_status.setStyleSheet(f"color: {tok['info_text']}; font-size: {f11}px; background: transparent; border: none;")
             return
         if self._last_error:
             cached_note = (
@@ -792,49 +817,55 @@ class ArbitrationTabWidget(QWidget):
                 if self._schedule is not None
                 else ""
             )
-            self._lbl_status.setText(f"⚠ {self._last_error}{cached_note}")
-            self._lbl_status.setStyleSheet(f"color: #F59E0B; font-size: {f11}px; background: transparent; border: none;")
+            self._lbl_status.setText(_t(lang, "● 同步失败", "● Sync failed"))
+            self._lbl_status.setToolTip(f"{self._last_error}{cached_note}")
+            self._lbl_status.setStyleSheet(f"color: {tok['warning_text']}; font-size: {f11}px; background: transparent; border: none;")
             return
         if self._schedule is None or self._window is None:
-            self._lbl_status.setText(
+            self._lbl_status.setText(_t(lang, "未同步", "Not synced"))
+            self._lbl_status.setToolTip(
                 _t(lang, "尚未加载仲裁排期，点击右侧「刷新」获取。", "No Arbitration schedule loaded. Click Refresh to fetch.")
             )
-            self._lbl_status.setStyleSheet("")
+            self._lbl_status.setStyleSheet(f"color: {tok['text_muted']}; font-size: {f11}px; background: transparent; border: none;")
             return
 
         w = self._window
         if not w.alignment_ok:
             msg = w.alignment_warning_zh if _is_zh(lang) else w.alignment_warning_en
-            self._lbl_status.setText(f"⚠ {msg}")
-            self._lbl_status.setStyleSheet(f"color: #FB923C; font-size: {f11}px; font-weight: bold; background: transparent; border: none;")
+            self._lbl_status.setText(_t(lang, "● 时钟未对齐", "● Clock mismatch"))
+            self._lbl_status.setToolTip(msg)
+            self._lbl_status.setStyleSheet(f"color: {tok['danger_text']}; font-size: {f11}px; font-weight: bold; background: transparent; border: none;")
             return
 
         if w.server_time_verified and abs(w.clock_offset_sec) >= CLOCK_SKEW_WARN_THRESHOLD_SEC:
             msg = w.alignment_warning_zh if _is_zh(lang) else w.alignment_warning_en
-            self._lbl_status.setText(f"⚠ {msg}")
-            self._lbl_status.setStyleSheet(f"color: #FDE68A; font-size: {f11}px; background: transparent; border: none;")
+            self._lbl_status.setText(_t(lang, "● 时钟偏差", "● Clock skew"))
+            self._lbl_status.setToolTip(msg)
+            self._lbl_status.setStyleSheet(f"color: {tok['warning_text']}; font-size: {f11}px; background: transparent; border: none;")
             return
 
         local_ts = self._schedule.fetched_at_utc.astimezone().strftime("%H:%M:%S")
         if self._schedule.from_cache:
-            self._lbl_status.setText(
+            self._lbl_status.setText(_t(lang, f"● 缓存 {local_ts}", f"● Cached {local_ts}"))
+            self._lbl_status.setToolTip(
                 _t(
                     lang,
-                    f"📦 本地缓存排期（更新于 {local_ts}）· 正在等待时间校验",
-                    f"📦 Cached schedule ({local_ts}) · Awaiting live clock sync",
+                    f"本地缓存排期（更新于 {local_ts}）· 正在等待时间校验",
+                    f"Cached schedule ({local_ts}) · Awaiting live clock sync",
                 )
             )
-            self._lbl_status.setStyleSheet(f"color: #FDE68A; font-size: {f11}px; background: transparent; border: none;")
+            self._lbl_status.setStyleSheet(f"color: {tok['warning_text']}; font-size: {f11}px; background: transparent; border: none;")
         else:
             off_txt = f"{abs(w.clock_offset_sec):.1f}s"
-            self._lbl_status.setText(
+            self._lbl_status.setText(_t(lang, f"● 已同步 {local_ts}", f"● Synced {local_ts}"))
+            self._lbl_status.setToolTip(
                 _t(
                     lang,
-                    f"● 已实时同步（偏差 {off_txt} · 更新于 {local_ts} · 共 {len(self._schedule.slots):,} 条排期）",
-                    f"● Live synced (skew {off_txt} · {local_ts} · {len(self._schedule.slots):,} hourly slots)",
+                    f"已实时同步（偏差 {off_txt} · 更新于 {local_ts} · 共 {len(self._schedule.slots):,} 条排期）",
+                    f"Live synced (skew {off_txt} · {local_ts} · {len(self._schedule.slots):,} hourly slots)",
                 )
             )
-            self._lbl_status.setStyleSheet(f"color: #6EE7B7; font-size: {f11}px; background: transparent; border: none;")
+            self._lbl_status.setStyleSheet(f"color: {tok['success_text']}; font-size: {f11}px; background: transparent; border: none;")
 
     # ---- Worker & Timer Slots ----
 
@@ -1095,24 +1126,12 @@ class ArbitrationTabWidget(QWidget):
         aligned_now = w.aligned_now_utc
         ref_local_date = aligned_now.astimezone().date()
 
-        # 1. Current Active Arbitration Hero Card
+        # 1. Current Active Arbitration Hero Card (title + sync status + refresh now live in self._toolbar above)
         from src.icon_manager import IconManager
         from src.theme_tokens import resolve_safe_theme_tokens_from_colors
 
         _t_tok = resolve_safe_theme_tokens_from_colors(self._theme_colors)
         _im = IconManager.instance()
-        sec_cur_row = QHBoxLayout()
-        sec_cur_row.setContentsMargins(0, 0, 0, 0)
-        sec_cur_row.setSpacing(5)
-        sec_cur_ic = QLabel()
-        sec_cur_ic.setFixedSize(15, 15)
-        sec_cur_ic.setStyleSheet("background: transparent; border: none;")
-        sec_cur_ic.setPixmap(_im.get_mono_glyph_icon("scale", size=15, color_hex=str(_t_tok["text"])).pixmap(15, 15))
-        sec_cur_row.addWidget(sec_cur_ic, 0, Qt.AlignmentFlag.AlignVCenter)
-        sec_cur = QLabel(_t(lang, "当前进行中仲裁", "Active Arbitration"))
-        sec_cur.setObjectName("ArbSectionTitle")
-        sec_cur_row.addWidget(sec_cur, 1)
-        self._body_lay.addLayout(sec_cur_row)
 
         cur = w.current
         if cur is not None:

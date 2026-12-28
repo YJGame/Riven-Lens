@@ -522,6 +522,24 @@ class ScreenCapturer:
                 )
             return dict(sct.monitors[idx])
 
+    def sync_monitor_to_target_screen(self, target_screen: Optional[object] = None) -> int:
+        """Update `self.monitor_index` to match Warframe's target screen on multi-monitor Windows setups."""
+        if sys.platform != "win32":
+            return self.monitor_index
+        try:
+            from src.focus_watcher import get_target_screen, resolve_mss_monitor_index
+
+            sc = target_screen if target_screen is not None else get_target_screen()
+            if sc is None:
+                return self.monitor_index
+            with mss.MSS() as sct:
+                idx = resolve_mss_monitor_index(sc, sct.monitors)
+            if idx is not None and idx >= 1:
+                self.monitor_index = idx
+        except Exception:
+            pass
+        return self.monitor_index
+
     def resolve_region(
         self,
         screen_width: int,

@@ -2115,10 +2115,13 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
 
         from src.region_calibrator import RegionCalibratorOverlay
 
+        cap = _get_capturer()
+        if args.monitor == 1:
+            cap.sync_monitor_to_target_screen()
         init_cal_mode = prev_mode if prev_mode not in (MODE_PAUSED, MODE_RIVEN_UNIFIED) else MODE_SINGLE_RIVEN
         cal = RegionCalibratorOverlay(
             roi_manager=roi_manager,
-            capturer=_get_capturer(),
+            capturer=cap,
             ocr=_get_ocr(),
             initial_mode=init_cal_mode,
             lang=state["active_lang"],
@@ -3031,8 +3034,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 prev_sw.cancel()
             snip_popup.dismiss()
             app.processEvents()
+        use_virtual_snip = len(QApplication.screens()) > 1
         try:
-            full_bgr, _meta = _get_capturer().capture_screen(preset="full")
+            full_bgr, _meta = _get_capturer().capture_screen(
+                preset="full",
+                monitor_index=0 if use_virtual_snip else None,
+            )
         except Exception as exc:
             _debug_log(f"Snip fullscreen capture failed: {exc!r}")
             snip_popup.show_error(str(exc))
@@ -3040,9 +3047,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             return
 
         try:
-            snip_mon_info = _get_capturer().get_monitor_info()
+            snip_mon_info = _get_capturer().get_monitor_info(0 if use_virtual_snip else None)
+            if use_virtual_snip and isinstance(snip_mon_info, dict):
+                snip_mon_info = {**snip_mon_info, "is_virtual": True}
         except Exception:
-            snip_mon_info = None
+            snip_mon_info = {"is_virtual": True} if use_virtual_snip else None
         from src.region_calibrator import ScreenSnipOverlay
 
         snipper = ScreenSnipOverlay(full_bgr, lang=state["active_lang"], monitor_info=snip_mon_info)

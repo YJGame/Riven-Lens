@@ -999,7 +999,7 @@ class TestWorldstateTabUI(unittest.TestCase):
 
         # Non-Chinese (ja_JP) must have zero Simplified Chinese character leaks in Daily/Weekly view
         tab.set_language("ja_JP")
-        self.assertEqual(tab._subview_btns["sortie"].text(), "Daily & Weekly")
+        self.assertEqual(tab._subview_btns["sortie"].text(), "Daily / Weekly")
         self.assertFalse(tab._subview_btns["sortie"].icon().isNull())
         ja_texts = [lbl.text() for lbl in tab._scroll_body.findChildren(QLabel)] + [
             b.text() for b in tab._scroll_body.findChildren(QPushButton)

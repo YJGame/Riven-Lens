@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter, QPen, QPixmap
+from PyQt6.QtGui import QColor, QFont, QGuiApplication, QImage, QMouseEvent, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.evaluator import RerollSynergyAlert
+from src.focus_watcher import clamp_window_to_screen, get_target_screen
 from src.i18n import I18N, SUPPORTED_LANGS
 from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
@@ -788,7 +789,7 @@ class DraggableOverlayBase(QWidget):
     def _resolved_custom_size_px(self) -> Tuple[Optional[int], Optional[int]]:
         if self._size_w_ratio is None:
             return None, None
-        screen = self.screen()
+        screen = get_target_screen() or self.screen()
         avail = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
         cw = max(self._min_resize_w, min(int(round(self._size_w_ratio * avail.width())), avail.width() - 16))
         ch = (
@@ -824,7 +825,7 @@ class DraggableOverlayBase(QWidget):
         if hint.isValid():
             self.resize(hint)
 
-        screen = self.screen()
+        screen = get_target_screen() or self.screen()
         if screen is not None:
             geo = screen.availableGeometry()
             if self._pos_x_ratio is not None and self._pos_y_ratio is not None:
@@ -833,23 +834,15 @@ class DraggableOverlayBase(QWidget):
                 rx, ry = self._default_anchor
             x = geo.left() + int(round(rx * geo.width()))
             y = geo.top() + int(round(ry * geo.height()))
-            x, y = self._clamp_to_screen(x, y)
+            x, y = self._clamp_to_screen(x, y, screen=screen)
             self.move(x, y)
 
-    def _clamp_to_screen(self, x: int, y: int) -> Tuple[int, int]:
-        screen = self.screen()
-        if screen is None:
-            return x, y
-        geo = screen.availableGeometry()
-        max_x = max(geo.left(), geo.right() - self.width() + 1)
-        max_y = max(geo.top(), geo.bottom() - self.height() + 1)
-        return (
-            max(geo.left(), min(int(x), max_x)),
-            max(geo.top(), min(int(y), max_y)),
-        )
+    def _clamp_to_screen(self, x: int, y: int, screen: Optional[object] = None) -> Tuple[int, int]:
+        target_sc = screen or get_target_screen() or self.screen()
+        return clamp_window_to_screen(self, target_sc, x, y)
 
     def _compute_current_ratios(self) -> Tuple[float, float]:
-        screen = self.screen()
+        screen = QGuiApplication.screenAt(self.frameGeometry().center()) or self.screen()
         if screen is None:
             return self._default_anchor
         geo = screen.availableGeometry()
@@ -949,7 +942,8 @@ class DraggableOverlayBase(QWidget):
 
         if self._drag_unlocked and self._dragging and (event.buttons() & Qt.MouseButton.LeftButton):
             target = event.globalPosition().toPoint() - self._drag_offset
-            screen = self.screen()
+            drag_center = QPoint(target.x() + self.width() // 2, target.y() + self.height() // 2)
+            screen = QGuiApplication.screenAt(drag_center) or self.screen()
             if screen is not None:
                 siblings = self._snap_siblings_provider() if self._snap_siblings_provider else ()
                 cx, cy = snap_window_position(
@@ -1131,7 +1125,7 @@ class WMPriceOverlayWindow(DraggableOverlayBase):
         base_px = self._font_size_px
         note_px = max(9, base_px - 1)
         scale = base_px / float(DEFAULT_OVERLAY_FONT_PX)
-        screen = self.screen()
+        screen = get_target_screen() or self.screen()
         avail_w = screen.availableGeometry().width() if screen is not None else 1920
         cw, ch = self._resolved_custom_size_px()
         if cw is not None:
@@ -1506,7 +1500,7 @@ class RerollSynergyPopupWindow(DraggableOverlayBase):
         base_px = self._font_size_px
         note_px = max(9, base_px - 1)
         scale = base_px / float(DEFAULT_OVERLAY_FONT_PX)
-        screen = self.screen()
+        screen = get_target_screen() or self.screen()
         avail_w = screen.availableGeometry().width() if screen is not None else 1920
         cw, ch = self._resolved_custom_size_px()
         if cw is not None:
@@ -1837,7 +1831,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         if hint.isValid():
             self.resize(hint)
 
-        screen = self.screen()
+        screen = get_target_screen() or self.screen()
         if screen is None:
             return
 
@@ -1859,7 +1853,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
                 x = saved_center_x - self.width() // 2
             else:
                 x = saved_x
-            x, y = self._clamp_to_screen(x, y)
+            x, y = self._clamp_to_screen(x, y, screen=screen)
             self.move(x, y)
             return
 
@@ -1904,7 +1898,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
 
             x = center_x - self.width() // 2
             y = items_top - self.height() - 10
-            x, y = self._clamp_to_screen(x, y)
+            x, y = self._clamp_to_screen(x, y, screen=screen)
             self.move(x, y)
             return
 
@@ -1912,7 +1906,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
         geo = screen.availableGeometry()
         x = geo.left() + (geo.width() - self.width()) // 2
         y = geo.top() + int(round(self._default_anchor[1] * geo.height()))
-        x, y = self._clamp_to_screen(x, y)
+        x, y = self._clamp_to_screen(x, y, screen=screen)
         self.move(x, y)
 
     def show_relic_rewards(
@@ -1954,7 +1948,7 @@ class RelicRewardsOverlayWindow(DraggableOverlayBase):
 
         # Compute target strip width: honor user-resized custom width first, else calibrated ROI or screen baseline,
         # scaling proportionally (1/4, 2/4, 3/4, 4/4) so <=3 cards automatically shrink & center cleanly!
-        screen = self.screen()
+        screen = get_target_screen() or self.screen()
         target_strip_w: Optional[int] = None
         custom_w, custom_h = self._resolved_custom_size_px()
         avail_max_w = (screen.availableGeometry().width() - 24) if screen is not None else 1860
@@ -2988,13 +2982,17 @@ class WhisperPopupWindow(QWidget):
 
     def _position_bottom_right(self) -> None:
         self.adjustSize()
-        screen = QApplication.primaryScreen()
+        screen = get_target_screen()
         if screen is None:
             return
         geo = screen.availableGeometry()
         margin = 18
-        x = max(geo.left() + 8, geo.right() - self.width() - margin)
-        y = max(geo.top() + 8, geo.bottom() - self.height() - margin)
+        x, y = clamp_window_to_screen(
+            self,
+            screen,
+            geo.right() - self.width() - margin,
+            geo.bottom() - self.height() - margin,
+        )
         self.move(x, y)
 
     def _copy_to_clipboard(self, text: str, btn: QPushButton) -> None:
@@ -3114,8 +3112,8 @@ class WhisperPopupManager:
             managed=True,
             parent=self._parent,
         )
-        # Pre-position near bottom-right before first show() to avoid a 1-frame (0, 0) flash
-        screen = QApplication.primaryScreen()
+        # Pre-position near bottom-right of target screen before first show() to avoid a 1-frame (0, 0) flash
+        screen = get_target_screen()
         geo = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
         pop.move(
             max(geo.left() + 8, geo.right() - 420 - self.SCREEN_MARGIN_PX),
@@ -3145,7 +3143,7 @@ class WhisperPopupManager:
         self._prune_hidden()
         if not self._active_popups:
             return
-        screen = QApplication.primaryScreen()
+        screen = get_target_screen()
         geo = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
         avail_h = max(120, geo.height() - self.SCREEN_MARGIN_PX - 8)
 
@@ -3651,8 +3649,8 @@ class SnipPricePopupWindow(QWidget):
         if anchor_rect is not None and anchor_rect.isValid():
             screen = QApplication.screenAt(anchor_rect.center())
         if screen is None:
-            screen = QApplication.primaryScreen()
-        geo = screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
+            screen = get_target_screen()
+        geo = screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
         if anchor_rect is not None and anchor_rect.isValid():
             ar = QRect(anchor_rect)
         else:

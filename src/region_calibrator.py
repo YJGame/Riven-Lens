@@ -754,8 +754,15 @@ class ScreenSnipOverlay(QWidget):
         self._lang = lang
         self._phys_h, self._phys_w = self._full_bgr.shape[:2]
 
-        screen = _resolve_screen_for_monitor(monitor_info)
-        geo = screen.geometry() if screen is not None else QRect(0, 0, max(1, self._phys_w), max(1, self._phys_h))
+        if isinstance(monitor_info, dict) and monitor_info.get("is_virtual"):
+            primary = QApplication.primaryScreen()
+            geo = primary.virtualGeometry() if primary is not None else QRect(0, 0, max(1, self._phys_w), max(1, self._phys_h))
+        elif monitor_info is None:
+            primary = QApplication.primaryScreen()
+            geo = primary.virtualGeometry() if primary is not None else QRect(0, 0, max(1, self._phys_w), max(1, self._phys_h))
+        else:
+            screen = _resolve_screen_for_monitor(monitor_info)
+            geo = screen.geometry() if screen is not None else QRect(0, 0, max(1, self._phys_w), max(1, self._phys_h))
         self._logical_geo = geo
         self._logical_w = max(1, geo.width())
         self._logical_h = max(1, geo.height())

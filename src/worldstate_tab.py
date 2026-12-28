@@ -1793,8 +1793,8 @@ class WorldstateTabWidget(QWidget):
         self._toolbar_frame = QFrame()
         self._toolbar_frame.setObjectName("WsToolbar")
         tb_row = QHBoxLayout(self._toolbar_frame)
-        tb_row.setContentsMargins(10, 5, 10, 5)
-        tb_row.setSpacing(6)
+        tb_row.setContentsMargins(8, 5, 8, 5)
+        tb_row.setSpacing(4)
 
         self._spinner = WorkingSpinnerWidget(size_px=15, parent=self._toolbar_frame)
         self._spinner.hide()
@@ -1803,6 +1803,7 @@ class WorldstateTabWidget(QWidget):
         self._lbl_status = QLabel("")
         self._lbl_status.setObjectName("WsStatusLabel")
         self._lbl_status.setWordWrap(False)
+        self._lbl_status.setMinimumWidth(100)
         self._lbl_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         tb_row.addWidget(self._lbl_status, stretch=1)
 
@@ -1896,7 +1897,7 @@ class WorldstateTabWidget(QWidget):
         self._scroll_body = QWidget()
         self._scroll_body.setObjectName("WsScrollBody")
         self._body_lay = QVBoxLayout(self._scroll_body)
-        self._body_lay.setContentsMargins(4, 4, 8, 12)
+        self._body_lay.setContentsMargins(4, 4, 12, 12)
         self._body_lay.setSpacing(12)
         self._scroll_area.setWidget(self._scroll_body)
         self._scroll_area.verticalScrollBar().rangeChanged.connect(self._on_scroll_range_changed)
@@ -1996,7 +1997,7 @@ class WorldstateTabWidget(QWidget):
                 color: {text_tier2};
                 border: 1px solid {"rgba(24, 24, 24, 0.26)" if is_brutal else border_dim};
                 border-radius: {"2px" if is_brutal else "5px"};
-                padding: 3px 7px;
+                padding: 3px 5px;
                 font-size: {f11}px;
                 font-weight: 600;
                 outline: none;
@@ -2024,7 +2025,7 @@ class WorldstateTabWidget(QWidget):
                 color: {accent_text};
                 border: 1px solid {accent_text};
                 border-radius: {"2px" if is_brutal else "5px"};
-                padding: 3px 7px;
+                padding: 3px 5px;
                 font-size: {f11}px;
                 font-weight: bold;
                 outline: none;
@@ -2039,7 +2040,7 @@ class WorldstateTabWidget(QWidget):
                 color: {text};
                 border: {"1.5px solid #181818" if is_brutal else f"1px solid {border_soft}"};
                 border-radius: {"2px" if is_brutal else "5px"};
-                padding: 3px 9px;
+                padding: 3px 6px;
                 font-size: {f11}px;
                 font-weight: bold;
                 outline: none;
@@ -2348,22 +2349,22 @@ class WorldstateTabWidget(QWidget):
         has_invasions_icon = icon_mgr.get_static_icon_path("ws_invasions") is not None
         has_vendor_news_icon = icon_mgr.get_static_icon_path("vendor_news") is not None
         labels = {
-            "overview": _t(lang, "总览 · 时间循环", "Overview & Cycles")
+            "overview": _t(lang, "总览 · 时间循环", "Overview / Cycles")
             if has_world_time_icon
-            else _t(lang, "⏳ 总览 · 时间循环", "⏳ Overview & Cycles"),
+            else _t(lang, "⏳ 总览 · 时间循环", "⏳ Overview / Cycles"),
             "fissures": _t(lang, "虚空裂缝", "Void Fissures")
             if has_fissure_icon
             else _t(lang, "✦ 虚空裂缝", "✦ Void Fissures"),
-            "sortie": _t(lang, "日常 / 周常", "Daily & Weekly")
+            "sortie": _t(lang, "日常 / 周常", "Daily / Weekly")
             if has_weekly_icon
-            else _t(lang, "日常 / 周常", "Daily & Weekly"),
-            "invasions": _t(lang, "入侵 · 警报 · 活动", "Invasions & Alerts")
+            else _t(lang, "日常 / 周常", "Daily / Weekly"),
+            "invasions": _t(lang, "入侵 · 警报 · 活动", "Invasions / Alerts")
             if has_invasions_icon
-            else _t(lang, "入侵 · 警报 · 活动", "Invasions & Alerts"),
-            "nightwave": _t(lang, "电波 · 赏金", "Nightwave & Bounties"),
-            "baro_news": _t(lang, "奸商 · 兑换 · 新闻", "Baro & Vendors")
+            else _t(lang, "入侵 · 警报 · 活动", "Invasions / Alerts"),
+            "nightwave": _t(lang, "电波 · 赏金", "Nightwave / Bounties"),
+            "baro_news": _t(lang, "奸商 · 兑换 · 新闻", "Baro / Vendors")
             if has_vendor_news_icon
-            else _t(lang, "📡 奸商 · 兑换 · 新闻", "📡 Baro & Vendors"),
+            else _t(lang, "📡 奸商 · 兑换 · 新闻", "📡 Baro / Vendors"),
         }
         drag_tip = _t(lang, "按住鼠标左键拖动可调整标签位置", "Hold and drag to reorder tabs")
         for k, btn in self._subview_btns.items():
@@ -5210,7 +5211,6 @@ class WorldstateTabWidget(QWidget):
             sub_ttl.setObjectName("WsCardMeta")
             sub_ttl.setWordWrap(True)
             hdr.addWidget(sub_ttl, stretch=1)
-            hdr.addWidget(self._make_countdown_label(circuit_exp, zh_prefix="重置：", en_prefix="Resets: "))
             hdr.addWidget(
                 self._make_task_complete_btn(
                     circuit_key,
@@ -5220,7 +5220,11 @@ class WorldstateTabWidget(QWidget):
                 )
             )
             lay.addLayout(hdr)
+            circ_cd = self._make_countdown_label(circuit_exp, zh_prefix="重置：", en_prefix="Resets: ")
+            circ_cd.setWordWrap(True)
+            lay.addWidget(circ_cd)
 
+            circ_cols = 2 if (self.width() > 0 and self.width() < 680) else 3
             if not circuit_done:
                 if ci.normal_frames:
                     norm_box = QFrame()
@@ -5228,17 +5232,23 @@ class WorldstateTabWidget(QWidget):
                     nb_lay = QVBoxLayout(norm_box)
                     nb_lay.setContentsMargins(8, 6, 8, 6)
                     nb_lay.setSpacing(6)
-                    nh = QHBoxLayout()
-                    nh.setSpacing(6)
-                    nh.addWidget(self._make_badge(_t(lang, "普通难度 · 战甲 3 选 1", "Normal · Pick 1 Warframe"), "#0284C7"))
-                    nh.addStretch(1)
+                    nh = QVBoxLayout()
+                    nh.setSpacing(3)
+                    nh.addWidget(
+                        self._make_badge(_t(lang, "普通难度 · 战甲 3 选 1", "Normal · Pick 1 Warframe"), "#0284C7"),
+                        0,
+                        Qt.AlignmentFlag.AlignLeft,
+                    )
                     wf_leg = QLabel(_t(lang, "获取难度：高(金) · 中(银) · 低(铜)", "Farm: High(Gold) · Mid(Silver) · Low(Bronze)"))
                     wf_leg.setObjectName("WsCardMeta")
+                    wf_leg.setWordWrap(True)
                     nh.addWidget(wf_leg)
                     nb_lay.addLayout(nh)
                     ng = QGridLayout()
                     ng.setHorizontalSpacing(6)
                     ng.setVerticalSpacing(5)
+                    for _c in range(circ_cols):
+                        ng.setColumnStretch(_c, 1)
                     wf_tiers = rank_circuit_warframes(ci.normal_frames)
                     try:
                         from src.wishlist_store import WishlistStore as _WLStore
@@ -5275,8 +5285,8 @@ class WorldstateTabWidget(QWidget):
                                 tier_border="gold" if wl_hit else wf_tier,
                                 clickable_icon=wf_ic,
                             ),
-                            idx // 3,
-                            idx % 3,
+                            idx // circ_cols,
+                            idx % circ_cols,
                         )
                     nb_lay.addLayout(ng)
                     lay.addWidget(norm_box)
@@ -5287,10 +5297,13 @@ class WorldstateTabWidget(QWidget):
                     sb_lay = QVBoxLayout(sp_box)
                     sb_lay.setContentsMargins(8, 6, 8, 6)
                     sb_lay.setSpacing(6)
-                    sh = QHBoxLayout()
-                    sh.setSpacing(6)
-                    sh.addWidget(self._make_badge(_t(lang, "钢铁之路 · 灵化之源 5 选 2", "Steel Path · Pick 2 Incarnon Adapters"), "#991B1B"))
-                    sh.addStretch(1)
+                    sh = QVBoxLayout()
+                    sh.setSpacing(3)
+                    sh.addWidget(
+                        self._make_badge(_t(lang, "钢铁之路 · 灵化之源 5 选 2", "Steel Path · Pick 2 Incarnon Adapters"), "#991B1B"),
+                        0,
+                        Qt.AlignmentFlag.AlignLeft,
+                    )
                     inc_leg = QLabel(
                         _t(
                             lang,
@@ -5299,11 +5312,14 @@ class WorldstateTabWidget(QWidget):
                         )
                     )
                     inc_leg.setObjectName("WsCardMeta")
+                    inc_leg.setWordWrap(True)
                     sh.addWidget(inc_leg)
                     sb_lay.addLayout(sh)
                     sg = QGridLayout()
                     sg.setHorizontalSpacing(6)
                     sg.setVerticalSpacing(5)
+                    for _c in range(circ_cols):
+                        sg.setColumnStretch(_c, 1)
                     inc_tiers = rank_circuit_incarnons(ci.steel_path_incarnons)
                     try:
                         from src.wishlist_store import WishlistStore as _WLStore
@@ -5343,8 +5359,8 @@ class WorldstateTabWidget(QWidget):
                                 tier_border="gold" if wl_hit else inc_tier,
                                 clickable_icon=inc_ic,
                             ),
-                            idx // 3,
-                            idx % 3,
+                            idx // circ_cols,
+                            idx % circ_cols,
                         )
                     sb_lay.addLayout(sg)
                     lay.addWidget(sp_box)
@@ -6258,15 +6274,16 @@ class WorldstateTabWidget(QWidget):
 
         def _build_weekly_vendors() -> None:
             ctrl_card, ctrl_lay = self._make_card()
+            cd_weekly = self._make_countdown_label(
+                compute_next_weekly_reset_utc(now_aligned),
+                zh_prefix="下周一刷新：",
+                en_prefix="Next Monday reset: ",
+            )
+            cd_weekly.setWordWrap(True)
+            ctrl_lay.addWidget(cd_weekly)
+
             ctrl_row = QHBoxLayout()
             ctrl_row.setSpacing(6)
-            ctrl_row.addWidget(
-                self._make_countdown_label(
-                    compute_next_weekly_reset_utc(now_aligned),
-                    zh_prefix="下周一刷新：",
-                    en_prefix="Next Monday reset: ",
-                )
-            )
             ctrl_row.addStretch(1)
 
             btn_show_claimed = QPushButton(
@@ -6278,6 +6295,7 @@ class WorldstateTabWidget(QWidget):
             )
             btn_show_claimed.setObjectName("SecondaryBtn")
             btn_show_claimed.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_show_claimed.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
             btn_show_claimed.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_show_claimed.clicked.connect(self._on_toggle_show_claimed_vendors)
             ctrl_row.addWidget(btn_show_claimed)
@@ -6286,6 +6304,7 @@ class WorldstateTabWidget(QWidget):
                 btn_reset_claims = QPushButton(_t(lang, "↺ 全部恢复", "↺ Reset All"))
                 btn_reset_claims.setObjectName("SecondaryBtn")
                 btn_reset_claims.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                btn_reset_claims.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                 btn_reset_claims.setCursor(Qt.CursorShape.PointingHandCursor)
                 btn_reset_claims.clicked.connect(self._on_reset_weekly_claims)
                 ctrl_row.addWidget(btn_reset_claims)
@@ -6345,13 +6364,15 @@ class WorldstateTabWidget(QWidget):
                 visible_vendor_cards += 1
                 first = shown_items[0]
                 vcard, vlay = self._make_card()
-                vhdr = QHBoxLayout()
-                vhdr.setSpacing(6)
+                vhdr = QVBoxLayout()
+                vhdr.setSpacing(2)
                 v_name = QLabel(first.vendor_zh if _is_zh_lang(lang) else first.vendor_en)
                 v_name.setObjectName("WsCardTitle")
-                vhdr.addWidget(v_name, stretch=1)
+                v_name.setWordWrap(True)
+                vhdr.addWidget(v_name)
                 v_loc = QLabel(first.location_zh if _is_zh_lang(lang) else first.location_en)
                 v_loc.setObjectName("WsCardMeta")
+                v_loc.setWordWrap(True)
                 vhdr.addWidget(v_loc)
                 vlay.addLayout(vhdr)
 
@@ -6398,6 +6419,7 @@ class WorldstateTabWidget(QWidget):
                         btn_act = QPushButton(_t(lang, "↩ 恢复", "↩ Restore"))
                         btn_act.setObjectName("SecondaryBtn")
                         btn_act.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                        btn_act.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                         btn_act.setCursor(Qt.CursorShape.PointingHandCursor)
                         btn_act.setProperty("weekly_item_id", it.item_id)
                         btn_act.clicked.connect(lambda _c=False, iid=it.item_id: self._on_unclaim_weekly_vendor(iid))
@@ -6405,13 +6427,14 @@ class WorldstateTabWidget(QWidget):
                         btn_act = QPushButton(_t(lang, "✓ 已兑换", "✓ Claimed"))
                         btn_act.setObjectName("SecondaryBtn")
                         btn_act.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                        btn_act.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
                         btn_act.setCursor(Qt.CursorShape.PointingHandCursor)
                         btn_act.setToolTip(
                             _t(lang, "标记已兑换并隐藏，下周一 00:00 UTC 自动刷新恢复", "Hide until next Monday 00:00 UTC reset")
                         )
                         btn_act.setProperty("weekly_item_id", it.item_id)
                         btn_act.clicked.connect(lambda _c=False, iid=it.item_id: self._on_claim_weekly_vendor(iid))
-                    bl.addWidget(btn_act)
+                    bl.addWidget(btn_act, 0, Qt.AlignmentFlag.AlignVCenter)
                     vlay.addWidget(box)
 
                 self._body_lay.addWidget(vcard)
@@ -6449,7 +6472,7 @@ class WorldstateTabWidget(QWidget):
 
         self._add_collapsible_section(
             "sec_coda_tenet",
-            _t(lang, "终幕武器 & 信条武器（当前属性 %）", "Coda & Tenet Weapons (Valence %)"),
+            _t(lang, "终幕武器 & 信条武器（当前属性 %）", "Coda / Tenet Weapons (Valence %)"),
             _build_coda_tenet,
             icon_name="swords",
         )

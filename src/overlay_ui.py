@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QConicalGradient, QFont, QMouseEvent, QPainter, QPen
+from PyQt6.QtGui import QColor, QConicalGradient, QFont, QGuiApplication, QMouseEvent, QPainter, QPen
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -58,6 +58,7 @@ from src.evaluator import (
     is_98pct_positive_highlight_stat,
     reroll_stat_numbers_equivalent,
 )
+from src.focus_watcher import clamp_window_to_screen, get_target_screen
 from src.i18n import I18N, SUPPORTED_LANGS
 from src.riven_parser import RivenData, RivenStat
 from src.roi_manager import (
@@ -1962,7 +1963,7 @@ class RivenOverlayWindow(QWidget):
 
     def _compute_card_widths(self, card_count: int) -> tuple[int, int]:
         """Scale card width smoothly with saved custom width or font size while keeping inside screen width."""
-        screen = self.screen()
+        screen = get_target_screen() or self.screen()
         avail_w = screen.availableGeometry().width() if screen is not None else 1920
         if self._size_w_ratio is not None:
             per_custom = int(round(self._size_w_ratio * avail_w))
@@ -2478,7 +2479,7 @@ class RivenOverlayWindow(QWidget):
         if hint.isValid():
             self.resize(hint)
 
-        screen = self.screen()
+        screen = get_target_screen() or self.screen()
         if screen is not None:
             geo = screen.availableGeometry()
             if self._pos_x_ratio is not None and self._pos_y_ratio is not None:
@@ -2487,22 +2488,15 @@ class RivenOverlayWindow(QWidget):
             else:
                 x = geo.right() - self.width() - self._margin_x
                 y = geo.top() + self._margin_y
-            x, y = self._clamp_to_screen(x, y)
+            x, y = self._clamp_to_screen(x, y, screen=screen)
             self.move(x, y)
 
-    def _clamp_to_screen(self, x: int, y: int) -> tuple[int, int]:
-        screen = self.screen()
-        if screen is None:
-            return x, y
-        geo = screen.availableGeometry()
-        max_x = max(geo.left(), geo.right() - self.width() + 1)
-        max_y = max(geo.top(), geo.bottom() - self.height() + 1)
-        clamped_x = max(geo.left(), min(int(x), max_x))
-        clamped_y = max(geo.top(), min(int(y), max_y))
-        return clamped_x, clamped_y
+    def _clamp_to_screen(self, x: int, y: int, screen: Optional[Any] = None) -> tuple[int, int]:
+        target_sc = screen or get_target_screen() or self.screen()
+        return clamp_window_to_screen(self, target_sc, x, y)
 
     def _compute_current_ratios(self) -> tuple[float, float]:
-        screen = self.screen()
+        screen = QGuiApplication.screenAt(self.frameGeometry().center()) or self.screen()
         if screen is None:
             return 0.75, 0.05
         geo = screen.availableGeometry()
@@ -2609,7 +2603,8 @@ class RivenOverlayWindow(QWidget):
 
         if self._drag_unlocked and self._dragging and (event.buttons() & Qt.MouseButton.LeftButton):
             target = event.globalPosition().toPoint() - self._drag_offset
-            screen = self.screen()
+            drag_center = QPoint(target.x() + self.width() // 2, target.y() + self.height() // 2)
+            screen = QGuiApplication.screenAt(drag_center) or self.screen()
             if screen is not None:
                 siblings = [w.frameGeometry() for w in self.all_overlay_windows if w is not self and w.isVisible()]
                 cx, cy = snap_window_position(

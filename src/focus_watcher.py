@@ -11,7 +11,7 @@ import ctypes
 import subprocess
 import sys
 import time
-from typing import Callable, Optional
+from typing import Any, Callable, Optional, Sequence, Tuple
 
 
 # Substrings (case-insensitive) of foreground window titles where overlays SHOULD remain visible
@@ -335,3 +335,237 @@ class SmartFocusWatcher:
             return "noop", False
         self._consecutive_standby_losses = 0
         return "pause", False
+
+
+# ---- Multi-Screen Target Screen & Clamping Helpers ----
+
+
+class _WinRect(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+def get_warframe_window_rect() -> Optional[Tuple[int, int, int, int]]:
+    """Read-only query for Warframe game window `(left, top, width, height)` in Qt logical coordinates.
+
+    Returns `None` when Warframe is not running, minimized, or on platforms without native rect lookup.
+    """
+    if sys.platform != "win32":
+        return None
+    try:
+        user32 = ctypes.windll.user32
+        user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+        user32.FindWindowW.restype = ctypes.c_void_p
+        hwnd = user32.FindWindowW(None, "Warframe")
+        if not hwnd and is_warframe_game_title(get_foreground_window_title()):
+            user32.GetForegroundWindow.restype = ctypes.c_void_p
+            hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return None
+        user32.IsIconic.argtypes = [ctypes.c_void_p]
+        user32.IsIconic.restype = ctypes.c_bool
+        if user32.IsIconic(hwnd):
+            return None
+        rect = _WinRect()
+        user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(_WinRect)]
+        user32.GetWindowRect.restype = ctypes.c_bool
+        if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            return None
+        w = int(rect.right - rect.left)
+        h = int(rect.bottom - rect.top)
+        if w < 100 or h < 100:
+            return None
+
+        # Convert physical Win32 coordinates to Qt logical coordinates (supports mixed DPI & negative x)
+        scale = 1.0
+        try:
+            user32.GetDpiForWindow.argtypes = [ctypes.c_void_p]
+            user32.GetDpiForWindow.restype = ctypes.c_uint
+            dpi = int(user32.GetDpiForWindow(hwnd) or 96)
+            if dpi > 0:
+                scale = dpi / 96.0
+        except Exception:
+            scale = 1.0
+
+        left = int(round(rect.left / scale))
+        top = int(round(rect.top / scale))
+        lw = max(1, int(round(w / scale)))
+        lh = max(1, int(round(h / scale)))
+        return (left, top, lw, lh)
+    except Exception:
+        return None
+
+
+def _extract_rect_center(rect: Any) -> Optional[Tuple[int, int]]:
+    """Extract integer `(cx, cy)` center point from a QRect, `(x, y, w, h)` tuple, or rect-like object."""
+    if rect is None:
+        return None
+    if isinstance(rect, (tuple, list)) and len(rect) == 4:
+        try:
+            x, y, w, h = int(rect[0]), int(rect[1]), int(rect[2]), int(rect[3])
+            if w <= 0 or h <= 0:
+                return None
+            return (x + w // 2, y + h // 2)
+        except Exception:
+            return None
+    try:
+        if hasattr(rect, "isValid") and not rect.isValid():
+            return None
+        if hasattr(rect, "center"):
+            c = rect.center()
+            return (int(c.x()), int(c.y()))
+        if all(hasattr(rect, attr) for attr in ("left", "top", "width", "height")):
+            w = int(rect.width())
+            h = int(rect.height())
+            if w <= 0 or h <= 0:
+                return None
+            return (int(rect.left()) + w // 2, int(rect.top()) + h // 2)
+    except Exception:
+        pass
+    return None
+
+
+def _extract_point_xy(pt: Any) -> Optional[Tuple[int, int]]:
+    if pt is None:
+        return None
+    if isinstance(pt, (tuple, list)) and len(pt) == 2:
+        try:
+            return (int(pt[0]), int(pt[1]))
+        except Exception:
+            return None
+    try:
+        return (int(pt.x()), int(pt.y()))
+    except Exception:
+        return None
+
+
+def _point_in_screen(screen: Any, px: int, py: int) -> bool:
+    try:
+        g = screen.geometry()
+        return g.left() <= px <= g.right() and g.top() <= py <= g.bottom()
+    except Exception:
+        return False
+
+
+def get_target_screen(
+    game_rect: Optional[Any] = None,
+    *,
+    screens: Optional[Sequence[Any]] = None,
+    cursor_pos: Optional[Any] = None,
+    primary_screen: Optional[Any] = None,
+    allow_live_game_lookup: bool = True,
+) -> Optional[Any]:
+    """Resolve the target QScreen for overlays & capture in multi-monitor setups.
+
+    Priority:
+      1. Screen containing the center of Warframe's window (`game_rect` or live `get_warframe_window_rect()`);
+      2. Screen containing the current mouse cursor (`cursor_pos` or `QCursor.pos()`);
+      3. `primary_screen` / `QGuiApplication.primaryScreen()`.
+    """
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QCursor, QGuiApplication
+
+    def _screen_at_xy(px: int, py: int) -> Optional[Any]:
+        if screens is not None:
+            for sc in screens:
+                if _point_in_screen(sc, px, py):
+                    return sc
+            return None
+        sc = QGuiApplication.screenAt(QPoint(int(px), int(py)))
+        if sc is not None:
+            return sc
+        for cand in QGuiApplication.screens():
+            if _point_in_screen(cand, px, py):
+                return cand
+        return None
+
+    # 1. Warframe game window center
+    eff_rect = game_rect
+    if eff_rect is None and allow_live_game_lookup and screens is None:
+        eff_rect = get_warframe_window_rect()
+    center = _extract_rect_center(eff_rect)
+    if center is not None:
+        sc = _screen_at_xy(center[0], center[1])
+        if sc is not None:
+            return sc
+
+    # 2. Current mouse cursor screen
+    c_xy = _extract_point_xy(cursor_pos)
+    if c_xy is None and screens is None:
+        try:
+            c_xy = _extract_point_xy(QCursor.pos())
+        except Exception:
+            c_xy = None
+    if c_xy is not None:
+        sc = _screen_at_xy(c_xy[0], c_xy[1])
+        if sc is not None:
+            return sc
+
+    # 3. Primary screen fallback
+    if primary_screen is not None:
+        return primary_screen
+    if screens is not None:
+        return screens[0] if screens else None
+    return QGuiApplication.primaryScreen()
+
+
+def clamp_window_to_screen(window: Any, screen: Any, x: int, y: int) -> Tuple[int, int]:
+    """Clamp window top-left `(x, y)` strictly inside `screen.availableGeometry()` (supports negative x)."""
+    if screen is None:
+        return int(x), int(y)
+    try:
+        geo = screen.availableGeometry() if hasattr(screen, "availableGeometry") else screen.geometry()
+    except Exception:
+        return int(x), int(y)
+
+    if isinstance(window, (tuple, list)) and len(window) == 2:
+        w, h = max(0, int(window[0])), max(0, int(window[1]))
+    else:
+        try:
+            w = max(0, int(window.width()))
+            h = max(0, int(window.height()))
+        except Exception:
+            w, h = 0, 0
+
+    max_x = max(geo.left(), geo.right() - w + 1)
+    max_y = max(geo.top(), geo.bottom() - h + 1)
+    clamped_x = max(geo.left(), min(int(x), max_x))
+    clamped_y = max(geo.top(), min(int(y), max_y))
+    return clamped_x, clamped_y
+
+
+def resolve_mss_monitor_index(screen: Any, monitors: Sequence[dict]) -> Optional[int]:
+    """Map a target `QScreen` to its closest 1-based `mss` monitor index (1..N)."""
+    if screen is None or not monitors or len(monitors) <= 1:
+        return None
+    try:
+        geo = screen.geometry()
+        dpr = float(screen.devicePixelRatio() or 1.0) if hasattr(screen, "devicePixelRatio") else 1.0
+        phys_w = int(round(geo.width() * dpr))
+        phys_h = int(round(geo.height() * dpr))
+        best_idx: Optional[int] = None
+        best_dist: Optional[int] = None
+        for idx in range(1, len(monitors)):
+            m = monitors[idx]
+            if not isinstance(m, dict):
+                continue
+            m_left = int(m.get("left", 0))
+            m_top = int(m.get("top", 0))
+            m_w = max(1, int(m.get("width", 0)))
+            m_h = max(1, int(m.get("height", 0)))
+            dist = (
+                abs(geo.left() - m_left)
+                + abs(geo.top() - m_top)
+                + abs(phys_w - m_w)
+                + abs(phys_h - m_h)
+            )
+            if best_dist is None or dist < best_dist:
+                best_dist = dist
+                best_idx = idx
+        return best_idx
+    except Exception:
+        return None

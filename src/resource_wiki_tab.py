@@ -976,13 +976,17 @@ class ResourceWikiTabWidget(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # 0. Subview Switcher Bar (locked-height 3x2 grid + right hot-update button, stretch=0)
-        sub_grid = QGridLayout()
+        # 0. Collapsible Subview Switcher Drawer (3x2 grid + right hot-update button, default collapsed)
+        self._filters_expanded: bool = False
+        self._subview_drawer = QWidget(self)
+        self._subview_drawer.setObjectName("CodexSubviewDrawer")
+        self._subview_drawer.setStyleSheet("QWidget#CodexSubviewDrawer { background: transparent; border: none; }")
+        sub_grid = QGridLayout(self._subview_drawer)
         sub_grid.setContentsMargins(0, 0, 0, 0)
         sub_grid.setHorizontalSpacing(6)
         sub_grid.setVerticalSpacing(5)
 
-        self._btn_sub_resources = QPushButton("", self)
+        self._btn_sub_resources = QPushButton("", self._subview_drawer)
         self._btn_sub_resources.setObjectName("CodexSubviewBtn")
         self._btn_sub_resources.setCheckable(True)
         self._btn_sub_resources.setChecked(True)
@@ -1053,7 +1057,8 @@ class ResourceWikiTabWidget(QWidget):
         sub_grid.setColumnStretch(1, 1)
         sub_grid.setColumnStretch(2, 1)
 
-        root.addLayout(sub_grid, stretch=0)
+        self._subview_drawer.setVisible(False)
+        root.addWidget(self._subview_drawer, stretch=0)
 
         # Stacked subviews
         self._sub_stack = QStackedWidget(self)
@@ -1085,16 +1090,30 @@ class ResourceWikiTabWidget(QWidget):
         self._btn_clear = QPushButton("", self._top_frame)
         self._btn_clear.setObjectName("ResourceClearBtn")
         self._btn_clear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_clear.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_clear.clicked.connect(self._on_clear_clicked)
         search_row.addWidget(self._btn_clear)
 
-        self._lbl_count = QLabel("", self._top_frame)
-        self._lbl_count.setObjectName("ResourceCountLabel")
-        self._lbl_count.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        search_row.addWidget(self._lbl_count)
+        self._btn_toggle_filters = QPushButton("", self._top_frame)
+        self._btn_toggle_filters.setObjectName("ResourceClearBtn")
+        self._btn_toggle_filters.setCheckable(True)
+        self._btn_toggle_filters.setChecked(False)
+        self._btn_toggle_filters.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_toggle_filters.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._btn_toggle_filters.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_filters.clicked.connect(lambda _c=False: self.set_filters_expanded(not self._filters_expanded))
+        search_row.addWidget(self._btn_toggle_filters)
 
         top_lay.addLayout(search_row)
+
+        # Collapsible category filter drawer (default collapsed)
+        self._filter_drawer = QWidget(self._top_frame)
+        self._filter_drawer.setObjectName("ResourceFilterDrawer")
+        self._filter_drawer.setStyleSheet("QWidget#ResourceFilterDrawer { background: transparent; border: none; }")
+        fd_lay = QVBoxLayout(self._filter_drawer)
+        fd_lay.setContentsMargins(0, 0, 0, 0)
+        fd_lay.setSpacing(5)
 
         # Category chips in a clean 4x2 grid (All + 7 categories = 8 chips)
         cat_grid = QGridLayout()
@@ -1104,7 +1123,7 @@ class ResourceWikiTabWidget(QWidget):
 
         chip_keys: List[str] = [""] + list(RESOURCE_CATEGORIES)
         for idx, cat_key in enumerate(chip_keys):
-            btn = QPushButton("", self._top_frame)
+            btn = QPushButton("", self._filter_drawer)
             btn.setObjectName("ResourceCatChip")
             btn.setCheckable(True)
             btn.setChecked(cat_key == "")
@@ -1113,7 +1132,14 @@ class ResourceWikiTabWidget(QWidget):
             btn.clicked.connect(lambda _checked=False, k=cat_key: self._select_category(k))
             self._category_buttons[cat_key] = btn
             cat_grid.addWidget(btn, idx // 4, idx % 4)
-        top_lay.addLayout(cat_grid)
+        fd_lay.addLayout(cat_grid)
+
+        self._lbl_count = QLabel("", self._filter_drawer)
+        self._lbl_count.setObjectName("ResourceCountLabel")
+        self._lbl_count.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        fd_lay.addWidget(self._lbl_count)
+        self._filter_drawer.setVisible(False)
+        top_lay.addWidget(self._filter_drawer)
 
         res_lay.addWidget(self._top_frame)
 
@@ -1210,6 +1236,8 @@ class ResourceWikiTabWidget(QWidget):
             mv.open_url_requested.connect(self.open_url_requested.emit)
             mv.open_market_item_requested.connect(self.open_market_item_requested.emit)
             mv.mod_count_changed.connect(lambda _c: self._update_subview_labels())
+            mv.set_filter_drawer_expanded(self._filters_expanded)
+            mv.filter_drawer_toggled.connect(self.set_filters_expanded)
             if self._latest_worldstate_snapshot is not None:
                 mv.set_worldstate_snapshot(self._latest_worldstate_snapshot)
             self._mod_view = mv
@@ -1229,6 +1257,8 @@ class ResourceWikiTabWidget(QWidget):
             wfv.open_market_item_requested.connect(self.open_market_item_requested.emit)
             wfv.open_build_requested.connect(self.open_warframe_build_requested.emit)
             wfv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+            wfv.set_filter_drawer_expanded(self._filters_expanded)
+            wfv.filter_drawer_toggled.connect(self.set_filters_expanded)
             self._warframe_view = wfv
             self._attach_codex_omnibox(wfv._inp_search)
             view = wfv
@@ -1246,6 +1276,8 @@ class ResourceWikiTabWidget(QWidget):
             wpv.open_market_item_requested.connect(self.open_market_item_requested.emit)
             wpv.open_build_requested.connect(self.open_build_requested.emit)
             wpv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+            wpv.set_filter_drawer_expanded(self._filters_expanded)
+            wpv.filter_drawer_toggled.connect(self.set_filters_expanded)
             self._weapon_view = wpv
             self._attach_codex_omnibox(wpv._inp_search)
             view = wpv
@@ -1263,6 +1295,8 @@ class ResourceWikiTabWidget(QWidget):
             cpv.open_market_item_requested.connect(self.open_market_item_requested.emit)
             cpv.open_build_requested.connect(self.open_companion_build_requested.emit)
             cpv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+            cpv.set_filter_drawer_expanded(self._filters_expanded)
+            cpv.filter_drawer_toggled.connect(self.set_filters_expanded)
             self._companion_view = cpv
             self._attach_codex_omnibox(cpv._inp_search)
             view = cpv
@@ -1279,6 +1313,8 @@ class ResourceWikiTabWidget(QWidget):
             acv.open_url_requested.connect(self.open_url_requested.emit)
             acv.open_market_item_requested.connect(self.open_market_item_requested.emit)
             acv.gear_count_changed.connect(lambda _c: self._update_subview_labels())
+            acv.set_filter_drawer_expanded(self._filters_expanded)
+            acv.filter_drawer_toggled.connect(self.set_filters_expanded)
             self._arcane_view = acv
             self._attach_codex_omnibox(acv._inp_search)
             view = acv
@@ -1684,10 +1720,43 @@ class ResourceWikiTabWidget(QWidget):
         else:
             self._apply_filter()
 
+    def set_filters_expanded(self, expanded: bool) -> None:
+        exp = bool(expanded)
+        self._filters_expanded = exp
+        if hasattr(self, "_subview_drawer"):
+            self._subview_drawer.setVisible(exp)
+        if hasattr(self, "_filter_drawer"):
+            self._filter_drawer.setVisible(exp)
+        self._update_filter_toggle_btn()
+        for view in (self._mod_view, self._warframe_view, self._weapon_view, self._companion_view, self._arcane_view):
+            if view is not None and hasattr(view, "set_filter_drawer_expanded"):
+                view.set_filter_drawer_expanded(exp)
+
+    def _update_filter_toggle_btn(self) -> None:
+        if not hasattr(self, "_btn_toggle_filters"):
+            return
+        active = bool(self._selected_category)
+        if self._filters_expanded:
+            txt = "收起 ▴" if self._lang in ("zh_CN", "zh_TW") else "Hide ▴"
+        elif active:
+            txt = "筛选 • ▾" if self._lang in ("zh_CN", "zh_TW") else "Filters • ▾"
+        else:
+            txt = "筛选 ▾" if self._lang in ("zh_CN", "zh_TW") else "Filters ▾"
+        self._btn_toggle_filters.setText(txt)
+        self._btn_toggle_filters.blockSignals(True)
+        self._btn_toggle_filters.setChecked(self._filters_expanded)
+        self._btn_toggle_filters.blockSignals(False)
+        if not self._filters_expanded and active:
+            accent = self._theme_colors.get("accent", "#D62828")
+            self._btn_toggle_filters.setStyleSheet(f"border-color: {accent}; color: {accent}; font-weight: bold;")
+        else:
+            self._btn_toggle_filters.setStyleSheet("")
+
     def _select_category(self, category_key: str) -> None:
         self._selected_category = str(category_key or "")
         for key, btn in self._category_buttons.items():
             btn.setChecked(key == self._selected_category)
+        self._update_filter_toggle_btn()
         self._apply_filter()
 
     def _apply_filter(self) -> None:
@@ -1993,6 +2062,7 @@ class ResourceWikiTabWidget(QWidget):
 
     def _retranslate(self) -> None:
         self._update_subview_labels()
+        self._update_filter_toggle_btn()
         self._reset_hot_update_btn()
         self._inp_search.setPlaceholderText(
             _t(

@@ -549,6 +549,7 @@ class GearWikiViewWidget(QWidget):
     open_market_item_requested = pyqtSignal(str)
     open_build_requested = pyqtSignal(str, str)  # (name_en, name_zh)
     gear_count_changed = pyqtSignal(int)
+    filter_drawer_toggled = pyqtSignal(bool)
 
     def __init__(
         self,
@@ -630,15 +631,30 @@ class GearWikiViewWidget(QWidget):
         self._btn_clear = QPushButton("", self._top_frame)
         self._btn_clear.setObjectName("ResourceClearBtn")
         self._btn_clear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_clear.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_clear.clicked.connect(self._on_clear_clicked)
         search_row.addWidget(self._btn_clear)
 
-        self._lbl_count = QLabel("", self._top_frame)
-        self._lbl_count.setObjectName("ResourceCountLabel")
-        self._lbl_count.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        search_row.addWidget(self._lbl_count)
+        self._filter_drawer_expanded = False
+        self._btn_toggle_filters = QPushButton("", self._top_frame)
+        self._btn_toggle_filters.setObjectName("ResourceClearBtn")
+        self._btn_toggle_filters.setCheckable(True)
+        self._btn_toggle_filters.setChecked(False)
+        self._btn_toggle_filters.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_toggle_filters.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._btn_toggle_filters.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_filters.clicked.connect(lambda _c=False: self.filter_drawer_toggled.emit(not self._filter_drawer_expanded))
+        search_row.addWidget(self._btn_toggle_filters)
         top_lay.addLayout(search_row)
+
+        # Collapsible filter drawer (default collapsed)
+        self._filter_drawer = QWidget(self._top_frame)
+        self._filter_drawer.setObjectName("ResourceFilterDrawer")
+        self._filter_drawer.setStyleSheet("QWidget#ResourceFilterDrawer { background: transparent; border: none; }")
+        fd_lay = QVBoxLayout(self._filter_drawer)
+        fd_lay.setContentsMargins(0, 0, 0, 0)
+        fd_lay.setSpacing(5)
 
         # Category Filter Chips
         chip_grid = QGridLayout()
@@ -648,7 +664,7 @@ class GearWikiViewWidget(QWidget):
         filters = self._filters_spec()
         cols = 3 if self._kind == "warframe" else 4
         for idx, (fkey, _zh, _en, _hex) in enumerate(filters):
-            btn = QPushButton("", self._top_frame)
+            btn = QPushButton("", self._filter_drawer)
             btn.setObjectName("ResourceCatChip")
             btn.setCheckable(True)
             btn.setChecked(fkey == "all")
@@ -657,7 +673,14 @@ class GearWikiViewWidget(QWidget):
             btn.clicked.connect(lambda _checked=False, k=fkey: self._select_filter(k))
             self._filter_buttons[fkey] = btn
             chip_grid.addWidget(btn, idx // cols, idx % cols)
-        top_lay.addLayout(chip_grid)
+        fd_lay.addLayout(chip_grid)
+
+        self._lbl_count = QLabel("", self._filter_drawer)
+        self._lbl_count.setObjectName("ResourceCountLabel")
+        self._lbl_count.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        fd_lay.addWidget(self._lbl_count)
+        self._filter_drawer.setVisible(False)
+        top_lay.addWidget(self._filter_drawer)
         root.addWidget(self._top_frame)
 
         # 2. Scrollable Accordion List
@@ -809,8 +832,37 @@ class GearWikiViewWidget(QWidget):
         self._refresh_filter_button_texts()
         self._apply_filter_and_render(reset_page=True)
 
+    def set_filter_drawer_expanded(self, expanded: bool) -> None:
+        exp = bool(expanded)
+        self._filter_drawer_expanded = exp
+        if hasattr(self, "_filter_drawer"):
+            self._filter_drawer.setVisible(exp)
+        self._update_filter_toggle_btn()
+
+    def _update_filter_toggle_btn(self) -> None:
+        if not hasattr(self, "_btn_toggle_filters"):
+            return
+        active = self._selected_filter != "all"
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        if self._filter_drawer_expanded:
+            txt = "收起 ▴" if is_zh else "Hide ▴"
+        elif active:
+            txt = "筛选 • ▾" if is_zh else "Filters • ▾"
+        else:
+            txt = "筛选 ▾" if is_zh else "Filters ▾"
+        self._btn_toggle_filters.setText(txt)
+        self._btn_toggle_filters.blockSignals(True)
+        self._btn_toggle_filters.setChecked(self._filter_drawer_expanded)
+        self._btn_toggle_filters.blockSignals(False)
+        if not self._filter_drawer_expanded and active:
+            accent = self._theme_colors.get("accent", "#D62828")
+            self._btn_toggle_filters.setStyleSheet(f"border-color: {accent}; color: {accent}; font-weight: bold;")
+        else:
+            self._btn_toggle_filters.setStyleSheet("")
+
     def _select_filter(self, key: str) -> None:
         k_str = str(key or "all")
+        self._update_filter_toggle_btn()
         if self._kind == "weapon" and k_str in ("primary", "secondary", "melee"):
             btn = self._filter_buttons.get(k_str)
             if btn is not None and btn.isVisible():
@@ -997,6 +1049,7 @@ class GearWikiViewWidget(QWidget):
                 ic.set_theme_colors(self._theme_colors)
 
     def _retranslate(self) -> None:
+        self._update_filter_toggle_btn()
         if self._kind == "warframe":
             self._inp_search.setPlaceholderText(
                 _t(
