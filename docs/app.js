@@ -1274,6 +1274,7 @@ function applyLanguage(lang) {
     renderWorldstate();
   } else applyWsLayout();
   if (state.buildsLoaded) {
+    updateBuildsMetaLine();
     populateBuildFilters();
     renderBuilds();
   }
@@ -2302,6 +2303,192 @@ function getBuildCatLabel(cat) {
   return isEn() ? (BUILD_CAT_LABEL_EN[cat] || cat) : (BUILD_CAT_LABEL[cat] || cat);
 }
 
+const BUILD_ARCANE_ZH_TO_EN = {
+  "主要·激昂": "Primary Exhilarate",
+  "主要·过载": "Primary Overcharge",
+  "次要·失活": "Secondary Enervate",
+  "次要·筑垒": "Secondary Fortifier",
+  "永恒·流转": "Eternal Logistics",
+  "永恒·湮灭": "Eternal Eradicate",
+  "蜕化·升腾": "Molt Augmented",
+  "蜕化·效能": "Molt Efficiency",
+  "蜕化·活力": "Molt Vigor",
+  "蜕化·重塑": "Molt Reconstruct",
+  "赋能·专注": "Arcane Concentration",
+  "赋能·优雅": "Arcane Grace",
+  "赋能·保卫者": "Arcane Guardian",
+  "赋能·偏折": "Arcane Deflection",
+  "赋能·充沛": "Arcane Energize",
+  "赋能·力升": "Arcane Power Ramp",
+  "赋能·加速": "Arcane Acceleration",
+  "赋能·坚定": "Arcane Steadfast",
+  "赋能·坚韧": "Arcane Persistence",
+  "赋能·复仇者": "Arcane Avenger",
+  "赋能·奇袭": "Arcane Camisado",
+  "赋能·影袭": "Arcane Crepuscular",
+  "赋能·抗毒": "Arcane Resistance",
+  "赋能·收割": "Arcane Reaper",
+  "赋能·枪炮": "Arcane Pistoleer",
+  "赋能·消磁": "Arcane Nullifier",
+  "赋能·激励": "Arcane Impetus",
+  "赋能·热学": "Arcane Thermodynamic",
+  "赋能·热火": "Arcane Hot Shot",
+  "赋能·狂怒": "Arcane Fury",
+  "赋能·电池": "Arcane Battery",
+  "赋能·神盾": "Arcane Aegis",
+  "赋能·精湛": "Arcane Expertise",
+  "赋能·结果": "Arcane Consequence",
+  "赋能·转化": "Arcane Transposition",
+  "赋能·辐照": "Arcane Universal Fallout",
+  "赋能·迅速": "Arcane Velocity",
+  "赋能·速攻": "Arcane Strike",
+  "赋能·雕塑": "Arcane Sculptor",
+  "赋能·黩武": "Arcane Bellicose",
+  "近战·侵染": "Melee Influence",
+  "近战·暴露": "Melee Exposure",
+  "近战·灾祸": "Melee Scourge",
+  "魔导·封锁": "Magus Lockdown",
+  "魔导·热熔": "Magus Melt",
+};
+
+const BUILD_MOD_FALLBACK_EN = {
+  "腐蚀瞄具": "Corrosive Sight",
+  "齐乌": "Zid-an Uskos",
+  "待补(截图被遮挡)": "TBD (obscured in screenshot)",
+  "待补(截图被遮挡，预计为延伸)": "TBD (likely Stretch)",
+  "待补(截图被遮挡，预计为执刑官 川流不息)": "TBD (likely Archon Flow)",
+  "紫卡(巴托腾 Cori-visidex)": "Riven (Batoten Cori-visidex)",
+};
+
+const BUILD_TRAIT_EN = {
+  "适应性外皮": "Adaptive Coat",
+};
+
+const BUILD_PANEL_STAT_LABELS = {
+  strength: ["技能强度", "Strength"],
+  duration: ["持续时间", "Duration"],
+  efficiency: ["技能效率", "Efficiency"],
+  range: ["技能范围", "Range"],
+  health: ["生命值", "Health"],
+  shield: ["护盾", "Shield"],
+  armor: ["护甲", "Armor"],
+  energy: ["能量", "Energy"],
+};
+
+function normBuildKey(s) {
+  return String(s || "").replace(/[\s·・]/g, "").trim().toLowerCase();
+}
+
+function buildModZhToEnMap(modsCatalog) {
+  const map = new Map();
+  const list = (modsCatalog && Array.isArray(modsCatalog.mods)) ? modsCatalog.mods : [];
+  for (const m of list) {
+    if (m && m.zh && m.en) {
+      map.set(normBuildKey(m.zh), String(m.en).trim());
+    }
+  }
+  return map;
+}
+
+function formatBuildMod(name) {
+  const raw = String(name || "").trim();
+  if (!raw || !isEn()) return raw;
+  if (BUILD_MOD_FALLBACK_EN[raw]) return BUILD_MOD_FALLBACK_EN[raw];
+  const k = normBuildKey(raw);
+  if (state.modZhToEn && state.modZhToEn.has(k)) return state.modZhToEn.get(k);
+  return raw;
+}
+
+function formatBuildArcane(name) {
+  const raw = String(name || "").trim();
+  if (!raw || !isEn()) return raw;
+  if (BUILD_ARCANE_ZH_TO_EN[raw]) return BUILD_ARCANE_ZH_TO_EN[raw];
+  const k = normBuildKey(raw);
+  for (const [zh, en] of Object.entries(BUILD_ARCANE_ZH_TO_EN)) {
+    if (normBuildKey(zh) === k) return en;
+  }
+  return raw;
+}
+
+function formatArchonShard(raw) {
+  const s = String(raw || "").trim();
+  if (!s || !isEn()) return s;
+  const colorMap = {
+    "红": "Crimson",
+    "黄": "Amber",
+    "蓝": "Azure",
+    "绿": "Emerald",
+    "紫": "Violet",
+    "橙": "Topaz",
+  };
+  const effectReplace = [
+    ["毒素异常状态造成额外+45%伤害", "+45% Toxin Status Damage"],
+    ["腐蚀异常状态最高叠加层数+2", "+2 Max Corrosive Stacks"],
+    ["腐蚀层数上限", "Max Corrosive Stacks"],
+    ["腐蚀层数", "Corrosive Stacks"],
+    ["火杀次要暴击率", "Secondary Crit Chance on Heat Kill"],
+    ["电击异常+技能伤害", "Ability Damage vs Electricity"],
+    ["技能持续时间或技能强度", "Duration or Strength"],
+    ["强度或持续皆可", "Strength or Duration"],
+    ["技能施放速度", "Casting Speed"],
+    ["施放速度", "Casting Speed"],
+    ["释放速度", "Casting Speed"],
+    ["跑酷速度", "Parkour Velocity"],
+    ["技能持续时间", "Ability Duration"],
+    ["持续时间", "Duration"],
+    ["技能强度", "Ability Strength"],
+    ["强度", "Strength"],
+    ["近战暴击伤害", "Melee Crit Damage"],
+    ["近战暴击伤", "Melee Crit Damage"],
+    ["近战37%爆伤", "Melee +37% Crit Damage"],
+    ["近战爆伤", "Melee Crit Damage"],
+    ["均衡点", "Equilibrium"],
+    ["开局能量", "Energy on Spawn"],
+    ["进图45%能量", "45% Energy on Spawn"],
+    ["进图能量", "Energy on Spawn"],
+    ["能量球效果", "Energy Orb Effectiveness"],
+    ["能量上限", "Max Energy"],
+    ["每秒回血", "Health/s"],
+    ["生命值", "Health"],
+    ["护甲，凑至860", "Armor (to 860)"],
+    ["护甲", "Armor"],
+  ];
+  const wholeMap = {
+    "其余随意": "Rest Flexible",
+    "无所谓": "Any",
+    "建议含黄石(开局能量)": "Amber Recommended (Energy on Spawn)",
+    "娱乐甲随意上": "Optional (Fun Frame)",
+    "娱乐甲，不推荐上源力石": "Optional (No Shards Needed)",
+    "工具甲不推荐上源力石": "Optional (Utility Frame)",
+    "工具甲不配上源力石": "Optional (Utility Frame)",
+  };
+  if (wholeMap[s]) return wholeMap[s];
+  let out = s
+    .replace(/（可选）|\(可选\)/g, "(Optional) ")
+    .replace(/（可换黄T施放速度）/g, " (or Tau Amber Casting Speed)")
+    .replace(/（可以换1黄T施放速度）/g, " (or 1 Tau Amber Casting Speed)")
+    .replace(/(\d+)(个|小)?(红|黄|蓝|绿|紫|橙)(T)?/g, (_, n, _sz, c, t) => {
+      return `${n} ${t ? "Tau " : ""}${colorMap[c] || c} `;
+    })
+    .replace(/足以/g, "")
+    .replace(/[（]/g, "(")
+    .replace(/[）]/g, ")");
+  for (const [zh, en] of effectReplace) {
+    out = out.split(zh).join(en);
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+function updateBuildsMetaLine() {
+  const meta = document.getElementById("buildsMetaLine");
+  if (!meta) return;
+  const raw = state.buildsMetaRaw;
+  if (!raw) return;
+  meta.textContent = isEn()
+    ? `Patch: ${raw.game_patch_target || "-"} · Updated: ${raw.updated_at || "-"} · ${state.buildsAll.length} builds`
+    : `版本目标：${raw.game_patch_target || "-"} · 更新日期：${raw.updated_at || "-"} · 共 ${state.buildsAll.length} 套配卡`;
+}
+
 function classifyWeaponTemplate(it) {
   const rawCat = String(it.category || it.weapon_type || it.slot || "").trim().toLowerCase();
   const text = `${it.id || ""} ${it.name || ""} ${it.name_en || ""} ${it.notes || ""}`.toLowerCase();
@@ -2341,14 +2528,22 @@ function classifyWeaponTemplate(it) {
 async function loadBuildsOnce() {
   if (state.buildsLoaded) return;
   const listEl = document.getElementById("buildsList");
-  listEl.innerHTML = `<div class="empty-state">正在加载玩家固定配卡库...</div>`;
+  listEl.innerHTML = `<div class="empty-state">${isEn() ? "Loading player builds..." : "正在加载玩家固定配卡库..."}</div>`;
 
   try {
     // 优先读取仓库真实路径 data/Build/companion_and_frame_templates.json，同时兼容 data/companion_and_frame_templates.json
-    const raw = await fetchRepoJson([
-      "data/Build/companion_and_frame_templates.json",
-      "data/companion_and_frame_templates.json",
+    const [raw, modsCat] = await Promise.all([
+      fetchRepoJson([
+        "data/Build/companion_and_frame_templates.json",
+        "data/companion_and_frame_templates.json",
+      ]),
+      state.codexCache.mods
+        ? Promise.resolve({ mods: state.codexCache.mods })
+        : fetchStaticCatalog("./data/mods.json", "data/mod_drops_cache.json").catch(() => null),
     ]);
+    if (modsCat) {
+      state.modZhToEn = buildModZhToEnMap(modsCat);
+    }
 
     const items = [];
     const pushItem = (cat, subLabel, subject, subjectEn, obj) => {
@@ -2421,15 +2616,18 @@ async function loadBuildsOnce() {
     }
 
     state.buildsAll = items;
+    state.buildsMetaRaw = {
+      game_patch_target: raw.game_patch_target,
+      updated_at: raw.updated_at,
+    };
     state.buildsLoaded = true;
 
-    const meta = document.getElementById("buildsMetaLine");
-    meta.textContent = `版本目标：${raw.game_patch_target || "-"} · 更新日期：${raw.updated_at || "-"} · 共 ${items.length} 套配卡`;
+    updateBuildsMetaLine();
 
     populateBuildFilters();
     applyBuildFilters();
   } catch (err) {
-    listEl.innerHTML = `<div class="empty-state">加载配卡库失败：${esc(err.message)}</div>`;
+    listEl.innerHTML = `<div class="empty-state">${isEn() ? "Failed to load builds: " : "加载配卡库失败："}${esc(err.message)}</div>`;
   }
 }
 
@@ -2499,7 +2697,7 @@ function renderBuilds() {
   countEl.textContent = isEn() ? `${state.buildsFiltered.length} builds` : `${state.buildsFiltered.length} 套`;
 
   if (state.buildsFiltered.length === 0) {
-    listEl.innerHTML = `<div class="empty-state">未找到匹配的配卡，请尝试调整搜索词或筛选条件。</div>`;
+    listEl.innerHTML = `<div class="empty-state">${isEn() ? "No matching builds found. Try adjusting search terms or filters." : "未找到匹配的配卡，请尝试调整搜索词或筛选条件。"}</div>`;
     moreWrap.hidden = true;
     return;
   }
@@ -2519,24 +2717,25 @@ function renderBuildCard(item) {
     : "";
 
   const kvRows = [];
-  if (r.helminth) kvRows.push([isEn() ? "Helminth" : "移植技能", (isEn() && r.helminth_en) || r.helminth]);
-  if (r.trait) kvRows.push([isEn() ? "Trait" : "专属特性", r.trait]);
+  if (r.helminth) kvRows.push([isEn() ? "Helminth" : "移植技能", pickLang(r.helminth, r.helminth_en)]);
+  if (r.trait) kvRows.push([isEn() ? "Trait" : "专属特性", isEn() ? (BUILD_TRAIT_EN[r.trait] || r.trait) : r.trait]);
   if (Array.isArray(r.archon_shards) && r.archon_shards.length) {
-    kvRows.push([isEn() ? "Archon Shards" : "执刑官源力石", r.archon_shards.join(" · ")]);
+    const shardsDisplay = isEn() ? r.archon_shards.map(formatArchonShard) : r.archon_shards;
+    kvRows.push([isEn() ? "Archon Shards" : "执刑官源力石", shardsDisplay.join(" · ")]);
   }
   if (r.aura || r.exilus) {
     const parts = [];
-    if (r.aura) parts.push(`${isEn() ? "Aura: " : "光环："}${r.aura}`);
-    if (r.exilus) parts.push(`${isEn() ? "Exilus: " : "特殊功能："}${r.exilus}`);
+    if (r.aura) parts.push(`${isEn() ? "Aura: " : "光环："}${formatBuildMod(r.aura)}`);
+    if (r.exilus) parts.push(`${isEn() ? "Exilus: " : "特殊功能："}${formatBuildMod(r.exilus)}`);
     kvRows.push([isEn() ? "Aura / Exilus" : "光环 / 特殊", parts.join(" / ")]);
   }
   const arcaneList = Array.isArray(r.arcanes) ? r.arcanes : r.arcane ? [r.arcane] : [];
-  if (arcaneList.length) kvRows.push([isEn() ? "Arcanes" : "赋能", arcaneList.join(" · ")]);
+  if (arcaneList.length) kvRows.push([isEn() ? "Arcanes" : "赋能", arcaneList.map(formatBuildArcane).join(" · ")]);
   if (Array.isArray(r.operator_arcanes) && r.operator_arcanes.length) {
-    kvRows.push([isEn() ? "Operator Arcanes" : "指挥官赋能", r.operator_arcanes.join(" · ")]);
+    kvRows.push([isEn() ? "Operator Arcanes" : "指挥官赋能", r.operator_arcanes.map(formatBuildArcane).join(" · ")]);
   }
   if (Array.isArray(r.amp_arcanes) && r.amp_arcanes.length) {
-    kvRows.push([isEn() ? "Amp Arcanes" : "增幅器赋能", r.amp_arcanes.join(" · ")]);
+    kvRows.push([isEn() ? "Amp Arcanes" : "增幅器赋能", r.amp_arcanes.map(formatBuildArcane).join(" · ")]);
   }
   if (Array.isArray(r.recommended_stats) && r.recommended_stats.length) {
     kvRows.push([isEn() ? "Riven Stats" : "推荐紫卡词条", r.recommended_stats.join(" / ")]);
@@ -2547,7 +2746,7 @@ function renderBuildCard(item) {
       ? `<div class="mod-grid">${r.mods
           .map(
             (m, i) =>
-              `<div class="mod-slot"><span class="mod-idx">${String(i + 1).padStart(2, "0")}</span><span>${esc(m)}</span></div>`
+              `<div class="mod-slot"><span class="mod-idx">${String(i + 1).padStart(2, "0")}</span><span>${esc(formatBuildMod(m))}</span></div>`
           )
           .join("")}</div>`
       : "";
@@ -2558,11 +2757,11 @@ function renderBuildCard(item) {
     const ampRows = Object.entries(r.amp_builds)
       .map(([k, parts]) => `<div class="build-kv-row"><span class="build-kv-key mono">${esc(k)}</span><span class="build-kv-val">${esc((parts || []).join(" + "))}</span></div>`)
       .join("");
-    operatorExtra += `<div class="sub-block"><div class="sub-block-title">增幅器组合</div>${ampRows}</div>`;
+    operatorExtra += `<div class="sub-block"><div class="sub-block-title">${isEn() ? "Amp Builds" : "增幅器组合"}</div>${ampRows}</div>`;
   }
   if (Array.isArray(r.focus_mods) && r.focus_mods.length) {
-    operatorExtra += `<div class="sub-block"><div class="sub-block-title">专精配卡</div><div class="tag-list">${r.focus_mods
-      .map((m) => `<span class="mini-tag">${esc(m)}</span>`)
+    operatorExtra += `<div class="sub-block"><div class="sub-block-title">${isEn() ? "Focus Mods" : "专精配卡"}</div><div class="tag-list">${r.focus_mods
+      .map((m) => `<span class="mini-tag">${esc(formatBuildMod(m))}</span>`)
       .join("")}</div></div>`;
   }
 
@@ -2570,49 +2769,63 @@ function renderBuildCard(item) {
   let exaltedHtml = "";
   if (r.exalted_weapon && typeof r.exalted_weapon === "object") {
     const ew = r.exalted_weapon;
-    const ewMeta = [ew.arcane ? `赋能：${ew.arcane}` : "", ew.exilus ? `特殊：${ew.exilus}` : ""]
+    const ewMeta = [
+      ew.arcane ? `${isEn() ? "Arcane: " : "赋能："}${formatBuildArcane(ew.arcane)}` : "",
+      ew.exilus ? `${isEn() ? "Exilus: " : "特殊："}${formatBuildMod(ew.exilus)}` : "",
+    ]
       .filter(Boolean)
       .join(" · ");
+    const ewName = pickLang(ew.name, ew.name_en);
+    const ewNotes = pickLang(ew.notes, ew.notes_en);
     exaltedHtml = `
       <div class="sub-block">
-        <div class="sub-block-title">⚔️ 显赫武器：${esc(ew.name || "")}${ew.name_en ? ` (${esc(ew.name_en)})` : ""}</div>
+        <div class="sub-block-title">⚔️ ${isEn() ? "Exalted Weapon: " : "显赫武器："}${esc(ewName)}</div>
         ${ewMeta ? `<div style="font-size:12px;color:var(--text-muted)">${esc(ewMeta)}</div>` : ""}
         ${
           Array.isArray(ew.mods) && ew.mods.length
             ? `<div class="mod-grid">${ew.mods
                 .map(
                   (m, i) =>
-                    `<div class="mod-slot"><span class="mod-idx">${String(i + 1).padStart(2, "0")}</span><span>${esc(m)}</span></div>`
+                    `<div class="mod-slot"><span class="mod-idx">${String(i + 1).padStart(2, "0")}</span><span>${esc(formatBuildMod(m))}</span></div>`
                 )
                 .join("")}</div>`
             : ""
         }
-        ${ew.notes ? `<div style="font-size:12px;color:var(--text-secondary)">${esc(ew.notes)}</div>` : ""}
+        ${ewNotes ? `<div style="font-size:12px;color:var(--text-secondary)">${esc(ewNotes)}</div>` : ""}
       </div>
     `;
   }
 
-  // 机甲面板属性
+  // 面板属性（强度 / 持续 / 效率 / 范围 / 生命 / 护盾 / 护甲 / 能量）
   let panelHtml = "";
   if (r.panel_stats && typeof r.panel_stats === "object") {
     panelHtml = `<div class="tag-list">${Object.entries(r.panel_stats)
-      .map(([k, v]) => `<span class="mini-tag mono">${esc(k)}: ${esc(v)}</span>`)
+      .map(([k, v]) => {
+        const pair = BUILD_PANEL_STAT_LABELS[String(k).toLowerCase()];
+        const label = pair ? (isEn() ? pair[1] : pair[0]) : k;
+        return `<span class="mini-tag mono">${esc(label)}: ${esc(v)}</span>`;
+      })
       .join("")}</div>`;
   }
 
+  const mechList = isEn() && Array.isArray(r.signature_mechanics_en) && r.signature_mechanics_en.length
+    ? r.signature_mechanics_en
+    : r.signature_mechanics;
   const mechHtml =
-    Array.isArray(r.signature_mechanics) && r.signature_mechanics.length
-      ? `<div class="tag-list">${r.signature_mechanics
+    Array.isArray(mechList) && mechList.length
+      ? `<div class="tag-list">${mechList
           .map((s) => `<span class="mini-tag">✦ ${esc(s)}</span>`)
           .join("")}</div>`
       : "";
+
+  const notesText = pickLang(r.notes, r.notes_en);
 
   return `
     <article class="build-card">
       <div class="build-head">
         <div>
           <div class="build-subject">${esc(isEn() && item.subjectEn ? item.subjectEn : item.subject)}</div>
-          <h3 class="build-name">${esc((isEn() && r.name_en) || r.name || item.subject)}</h3>
+          <h3 class="build-name">${esc(pickLang(r.name, r.name_en) || item.subject)}</h3>
         </div>
         <span class="badge badge-gold">${esc(getBuildCatLabel(item.cat) || item.subLabel)}</span>
       </div>
@@ -2638,7 +2851,7 @@ function renderBuildCard(item) {
       ${operatorExtra}
       ${exaltedHtml}
       ${mechHtml}
-      ${(isEn() && r.notes_en) || r.notes ? `<div class="build-notes">${esc((isEn() && r.notes_en) || r.notes)}</div>` : ""}
+      ${notesText ? `<div class="build-notes">${esc(notesText)}</div>` : ""}
     </article>
   `;
 }
