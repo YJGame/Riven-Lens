@@ -2858,9 +2858,22 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         _schedule_settings_save()
         _debug_log(f"Favorite Arbitration nodes queued: {len(settings.arbitration_favorite_nodes)}")
 
-    def _open_panel_to_tab(tab_key: str) -> None:
+    def _open_panel_to_tab(
+        tab_key: str,
+        *,
+        subview_key: str = "",
+        expand_section_key: str = "",
+    ) -> None:
         open_control_panel()
         control_panel.select_main_tab(tab_key)
+        if tab_key == "worldstate" and subview_key:
+            ws_tab = getattr(control_panel, "_worldstate_tab", None) or control_panel._tab_instances.get("worldstate")
+            if ws_tab is not None:
+                if hasattr(ws_tab, "set_subview"):
+                    ws_tab.set_subview(subview_key)
+                if expand_section_key and hasattr(ws_tab, "is_section_collapsed") and hasattr(ws_tab, "toggle_section"):
+                    if ws_tab.is_section_collapsed(expand_section_key):
+                        ws_tab.toggle_section(expand_section_key)
 
     def handle_arbitration_fav_alert_triggered(title: str, detail: str, badge_text: str) -> None:
         if not settings.arbitration_fav_popup_enabled:
@@ -3297,17 +3310,25 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         )
 
     def handle_worldstate_tray_alert(title: str, body: str) -> None:
+        from src.worldstate_tab import infer_worldstate_alert_target
+
         ui_lang = state["active_lang"]
         view_lbl = "查看详情" if ui_lang in ("zh_CN", "zh_TW") else "View Details"
-        is_wishlist_hint = any(k in (title or "") for k in ("愿望单", "Wishlist", "♡"))
-        cat = "wishlist" if is_wishlist_hint else "worldstate"
-        target_tab = "wishlist" if is_wishlist_hint else "worldstate"
+        target_tab, target_subview, target_section = infer_worldstate_alert_target(title, body)
+        cat = "wishlist" if target_tab == "wishlist" else "worldstate"
         whisper_popup.show_notification(
             title,
             body,
             category=cat,
             duration_ms=8000,
-            actions=[(view_lbl, lambda t=target_tab: _open_panel_to_tab(t))],
+            actions=[
+                (
+                    view_lbl,
+                    lambda t=target_tab, sv=target_subview, sec=target_section: _open_panel_to_tab(
+                        t, subview_key=sv, expand_section_key=sec
+                    ),
+                )
+            ],
         )
         try:
             from src.webhook_notifier import get_webhook_notifier

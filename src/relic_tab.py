@@ -456,6 +456,8 @@ class RelicTabWidget(QWidget):
             if want_compact != self._compact_toolbar:
                 self._compact_toolbar = want_compact
                 self._retranslate_static()
+                if self._ducanator_mode:
+                    self._render_ducanator_view(self._inp_search.text().strip())
 
     def _has_active_filters(self) -> bool:
         return (
@@ -1259,30 +1261,22 @@ class RelicTabWidget(QWidget):
                 rl.setContentsMargins(10, 6, 10, 6)
                 rl.setSpacing(8)
 
-                info_col = QVBoxLayout()
-                info_col.setContentsMargins(0, 0, 0, 0)
-                info_col.setSpacing(3)
+                is_narrow_duc = self._compact_toolbar or (self.width() > 0 and self.width() < 680)
+                meta_widgets: List[QWidget] = []
 
-                name_row = QHBoxLayout()
-                name_row.setContentsMargins(0, 0, 0, 0)
-                name_row.setSpacing(6)
                 rk = QLabel(f"#{idx}", card)
                 rk.setObjectName("RelicNum")
                 rk.setMinimumWidth(26)
                 rk.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 rk.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-                name_row.addWidget(rk)
 
                 disp = it.zh_name if lang in ("zh_CN", "zh_TW") else (it.en_name or it.zh_name)
                 nm = QLabel(disp, card)
                 nm.setObjectName("RelicTitle")
-                nm.setWordWrap(True)
+                nm.setWordWrap(is_narrow_duc)
                 nm.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
                 nm.setToolTip(_t(lang, "右键可复制物品名称", "Right-click to copy item name"))
-                name_row.addWidget(nm, stretch=1)
-                info_col.addLayout(name_row)
 
-                meta_flow = _FlowLayout(h_spacing=6, v_spacing=3)
                 if is_evergreen_prime_junk(it.en_name, it.zh_name, it.slug):
                     jk = self._make_badge(_t(lang, "常驻垃圾", "Evergreen Junk"), "#94A3B8", card)
                     jk.setToolTip(
@@ -1292,7 +1286,7 @@ class RelicTabWidget(QWidget):
                             "Never-vaulted evergreen weapon — safe to convert to Ducats",
                         )
                     )
-                    meta_flow.addWidget(jk)
+                    meta_widgets.append(jk)
 
                 ratio_col = "#F59E0B" if ratio >= 10.0 else "#38BDF8"
                 ratio_lbl = self._make_badge(
@@ -1300,7 +1294,7 @@ class RelicTabWidget(QWidget):
                     ratio_col,
                     card,
                 )
-                meta_flow.addWidget(ratio_lbl)
+                meta_widgets.append(ratio_lbl)
 
                 duc_wrap = QWidget(card)
                 duc_wrap.setStyleSheet("background: transparent; border: none;")
@@ -1316,7 +1310,7 @@ class RelicTabWidget(QWidget):
                     di.setPixmap(ducat_pm)
                     di.setFixedSize(16, 16)
                     duc_l.addWidget(di)
-                meta_flow.addWidget(duc_wrap)
+                meta_widgets.append(duc_wrap)
 
                 plat_wrap = QWidget(card)
                 plat_wrap.setStyleSheet("background: transparent; border: none;")
@@ -1332,10 +1326,28 @@ class RelicTabWidget(QWidget):
                     pi.setPixmap(plat_pm)
                     pi.setFixedSize(16, 16)
                     plat_l.addWidget(pi)
-                meta_flow.addWidget(plat_wrap)
+                meta_widgets.append(plat_wrap)
 
-                info_col.addLayout(meta_flow)
-                rl.addLayout(info_col, stretch=1)
+                if is_narrow_duc:
+                    info_col = QVBoxLayout()
+                    info_col.setContentsMargins(0, 0, 0, 0)
+                    info_col.setSpacing(3)
+                    name_row = QHBoxLayout()
+                    name_row.setContentsMargins(0, 0, 0, 0)
+                    name_row.setSpacing(6)
+                    name_row.addWidget(rk)
+                    name_row.addWidget(nm, stretch=1)
+                    info_col.addLayout(name_row)
+                    meta_flow = _FlowLayout(h_spacing=6, v_spacing=3)
+                    for mw in meta_widgets:
+                        meta_flow.addWidget(mw)
+                    info_col.addLayout(meta_flow)
+                    rl.addLayout(info_col, stretch=1)
+                else:
+                    rl.addWidget(rk)
+                    rl.addWidget(nm, stretch=1)
+                    for mw in meta_widgets:
+                        rl.addWidget(mw)
 
                 btn_mkt = QPushButton(_t(lang, "查价", "Market"), card)
                 btn_mkt.setObjectName("RelicSmallBtn")

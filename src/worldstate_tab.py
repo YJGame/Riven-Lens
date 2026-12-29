@@ -805,6 +805,30 @@ class _DraggableSubTabButton(QPushButton):
         event.ignore()
 
 
+def infer_worldstate_alert_target(title: str, body: str = "") -> Tuple[str, str, str]:
+    """Infer `(main_tab_key, worldstate_subview_key, expand_section_key)` for a Worldstate toast alert."""
+    text = f"{title or ''}\n{body or ''}".lower()
+    if any(k in text for k in ("愿望单", "wishlist", "♡", "💝")):
+        return ("wishlist", "", "")
+    if any(k in text for k in ("入侵", "invasion")):
+        return ("worldstate", "invasions", "sec_invasions")
+    if any(k in text for k in ("警报", "alert")) and not any(k in text for k in ("高价值世界状态提醒", "high-value worldstate alerts")):
+        return ("worldstate", "invasions", "sec_alerts")
+    if any(k in text for k in ("活动", "热美亚", "尸鬼", "thermia", "ghoul", "event")):
+        return ("worldstate", "invasions", "sec_events")
+    if any(k in text for k in ("虚空商人", "奸商", "baro", "瓦奇娅", "varzia", "特惠", "darvo", "终幕", "信条", "coda", "tenet")):
+        return ("worldstate", "baro_news", "")
+    if any(k in text for k in ("裂缝", "fissure")):
+        return ("worldstate", "fissures", "")
+    if any(k in text for k in ("突击", "执刑官", "科研", "回廊", "日历", "sortie", "archon", "archimedea", "circuit", "calendar")):
+        return ("worldstate", "sortie", "")
+    if any(k in text for k in ("电波", "赏金", "nightwave", "bounty")):
+        return ("worldstate", "nightwave", "")
+    if any(k in text for k in ("夜灵", "希图斯", "奥布", "魔胎", "双衍", "扎里曼", "eidolon", "cetus", "vallis", "cambion")):
+        return ("worldstate", "overview", "")
+    return ("worldstate", "overview", "")
+
+
 class WorldstateTabWidget(QWidget):
     """Interactive Live Worldstate tab embedded inside `RivenControlPanel`."""
 
@@ -1595,10 +1619,14 @@ class WorldstateTabWidget(QWidget):
             return
         for btn in self._subview_btns.values():
             self._nav_grid.removeWidget(btn)
+        cols = 6 if self._layout_tier() == "wide" else 3
+        self._last_nav_cols = cols
+        for _nc in range(6):
+            self._nav_grid.setColumnStretch(_nc, 1 if _nc < cols else 0)
         for idx, key in enumerate(self._subview_order):
             btn = self._subview_btns.get(key)
             if btn is not None:
-                self._nav_grid.addWidget(btn, idx // 3, idx % 3)
+                self._nav_grid.addWidget(btn, idx // cols, idx % cols)
 
     def activate_tab(self) -> None:
         """Called when the Worldstate tab becomes visible; starts timers & loads data."""
@@ -1692,16 +1720,65 @@ class WorldstateTabWidget(QWidget):
             avail_w = int(self.width() or 0)
         return 0 < avail_w < 560
 
+    def _layout_tier(self) -> str:
+        avail_w = 0
+        if hasattr(self, "_scroll_area") and self._scroll_area is not None:
+            avail_w = int(self._scroll_area.viewport().width() or 0)
+        if avail_w <= 0:
+            avail_w = int(self.width() or 0)
+        if avail_w <= 0:
+            return "medium"
+        if avail_w < 680:
+            return "narrow"
+        if avail_w >= 1050:
+            return "wide"
+        return "medium"
+
+    def _responsive_reflow_needed(self) -> bool:
+        if self._snapshot is None:
+            return False
+        deals_changed = (
+            self._active_subview == "overview"
+            and "ov_deals" in self._expanded_sections
+            and self._deals_narrow_layout is not None
+            and self._is_deals_narrow() != self._deals_narrow_layout
+        )
+        last_tier = getattr(self, "_last_layout_tier", None)
+        tier_changed = (
+            last_tier is not None
+            and self._layout_tier() != last_tier
+            and self._active_subview in ("sortie", "baro_news")
+        )
+        return bool(deals_changed or tier_changed)
+
+    def _schedule_resize_reflow(self) -> None:
+        if getattr(self, "_resize_reflow_timer", None) is None:
+            self._resize_reflow_timer = QTimer(self)
+            self._resize_reflow_timer.setSingleShot(True)
+            self._resize_reflow_timer.setInterval(45)
+            self._resize_reflow_timer.timeout.connect(self._on_resize_reflow_timeout)
+        self._resize_reflow_timer.start()
+
+    def _on_resize_reflow_timeout(self) -> None:
+        if self._responsive_reflow_needed():
+            self._render_current_view(preserve_scroll=True)
+
+    def _sync_nav_grid_cols(self) -> None:
+        want = 6 if self._layout_tier() == "wide" else 3
+        if want != getattr(self, "_last_nav_cols", 3):
+            self._rebuild_nav_grid()
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._sync_nav_grid_cols()
+        if self._responsive_reflow_needed():
+            self._schedule_resize_reflow()
+
     def resizeEvent(self, event: Any) -> None:  # noqa: N802
         super().resizeEvent(event)
-        if (
-            self._snapshot is not None
-            and self._active_subview == "overview"
-            and "ov_deals" in self._expanded_sections
-        ):
-            narrow = self._is_deals_narrow()
-            if self._deals_narrow_layout is not None and narrow != self._deals_narrow_layout:
-                self._render_current_view(preserve_scroll=True)
+        self._sync_nav_grid_cols()
+        if self._responsive_reflow_needed():
+            self._schedule_resize_reflow()
 
     def set_theme_colors(self, colors: Dict[str, str]) -> None:
         if isinstance(colors, dict) and colors:
@@ -1883,8 +1960,12 @@ class WorldstateTabWidget(QWidget):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _checked=False, k=key: self.set_subview(k))
             btn.reorder_requested.connect(self.reorder_subview)
+            btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             self._subview_btns[key] = btn
             self._nav_grid.addWidget(btn, idx // 3, idx % 3)
+        for _nc in range(6):
+            self._nav_grid.setColumnStretch(_nc, 1 if _nc < 3 else 0)
+        self._last_nav_cols = 3
         root.addLayout(self._nav_grid)
 
         # Main scrollable card container
@@ -3556,6 +3637,7 @@ class WorldstateTabWidget(QWidget):
             self._scroll_body.setUpdatesEnabled(False)
         try:
             self._clear_body()
+            self._last_layout_tier = self._layout_tier()
             lang = self._lang
 
             if self._snapshot is None:
@@ -5201,6 +5283,8 @@ class WorldstateTabWidget(QWidget):
                 return
 
             card, lay = self._make_card()
+            tier = self._layout_tier()
+            is_narrow = tier == "narrow"
             hdr = QHBoxLayout()
             hdr.setSpacing(6)
             if circuit_done:
@@ -5211,6 +5295,9 @@ class WorldstateTabWidget(QWidget):
             sub_ttl.setObjectName("WsCardMeta")
             sub_ttl.setWordWrap(True)
             hdr.addWidget(sub_ttl, stretch=1)
+            circ_cd = self._make_countdown_label(circuit_exp, zh_prefix="重置：", en_prefix="Resets: ")
+            if not is_narrow:
+                hdr.addWidget(circ_cd)
             hdr.addWidget(
                 self._make_task_complete_btn(
                     circuit_key,
@@ -5220,11 +5307,12 @@ class WorldstateTabWidget(QWidget):
                 )
             )
             lay.addLayout(hdr)
-            circ_cd = self._make_countdown_label(circuit_exp, zh_prefix="重置：", en_prefix="Resets: ")
-            circ_cd.setWordWrap(True)
-            lay.addWidget(circ_cd)
+            if is_narrow:
+                circ_cd.setWordWrap(True)
+                lay.addWidget(circ_cd)
 
-            circ_cols = 2 if (self.width() > 0 and self.width() < 680) else 3
+            norm_cols = 2 if is_narrow else 3
+            sp_cols = 2 if is_narrow else (5 if tier == "wide" else 3)
             if not circuit_done:
                 if ci.normal_frames:
                     norm_box = QFrame()
@@ -5232,22 +5320,27 @@ class WorldstateTabWidget(QWidget):
                     nb_lay = QVBoxLayout(norm_box)
                     nb_lay.setContentsMargins(8, 6, 8, 6)
                     nb_lay.setSpacing(6)
-                    nh = QVBoxLayout()
-                    nh.setSpacing(3)
-                    nh.addWidget(
-                        self._make_badge(_t(lang, "普通难度 · 战甲 3 选 1", "Normal · Pick 1 Warframe"), "#0284C7"),
-                        0,
-                        Qt.AlignmentFlag.AlignLeft,
-                    )
+                    norm_badge = self._make_badge(_t(lang, "普通难度 · 战甲 3 选 1", "Normal · Pick 1 Warframe"), "#0284C7")
                     wf_leg = QLabel(_t(lang, "获取难度：高(金) · 中(银) · 低(铜)", "Farm: High(Gold) · Mid(Silver) · Low(Bronze)"))
                     wf_leg.setObjectName("WsCardMeta")
-                    wf_leg.setWordWrap(True)
-                    nh.addWidget(wf_leg)
-                    nb_lay.addLayout(nh)
+                    if is_narrow:
+                        nh_v = QVBoxLayout()
+                        nh_v.setSpacing(3)
+                        nh_v.addWidget(norm_badge, 0, Qt.AlignmentFlag.AlignLeft)
+                        wf_leg.setWordWrap(True)
+                        nh_v.addWidget(wf_leg)
+                        nb_lay.addLayout(nh_v)
+                    else:
+                        nh_h = QHBoxLayout()
+                        nh_h.setSpacing(6)
+                        nh_h.addWidget(norm_badge)
+                        nh_h.addStretch(1)
+                        nh_h.addWidget(wf_leg)
+                        nb_lay.addLayout(nh_h)
                     ng = QGridLayout()
                     ng.setHorizontalSpacing(6)
                     ng.setVerticalSpacing(5)
-                    for _c in range(circ_cols):
+                    for _c in range(norm_cols):
                         ng.setColumnStretch(_c, 1)
                     wf_tiers = rank_circuit_warframes(ci.normal_frames)
                     try:
@@ -5285,8 +5378,8 @@ class WorldstateTabWidget(QWidget):
                                 tier_border="gold" if wl_hit else wf_tier,
                                 clickable_icon=wf_ic,
                             ),
-                            idx // circ_cols,
-                            idx % circ_cols,
+                            idx // norm_cols,
+                            idx % norm_cols,
                         )
                     nb_lay.addLayout(ng)
                     lay.addWidget(norm_box)
@@ -5297,13 +5390,7 @@ class WorldstateTabWidget(QWidget):
                     sb_lay = QVBoxLayout(sp_box)
                     sb_lay.setContentsMargins(8, 6, 8, 6)
                     sb_lay.setSpacing(6)
-                    sh = QVBoxLayout()
-                    sh.setSpacing(3)
-                    sh.addWidget(
-                        self._make_badge(_t(lang, "钢铁之路 · 灵化之源 5 选 2", "Steel Path · Pick 2 Incarnon Adapters"), "#991B1B"),
-                        0,
-                        Qt.AlignmentFlag.AlignLeft,
-                    )
+                    sp_badge = self._make_badge(_t(lang, "钢铁之路 · 灵化之源 5 选 2", "Steel Path · Pick 2 Incarnon Adapters"), "#991B1B")
                     inc_leg = QLabel(
                         _t(
                             lang,
@@ -5312,13 +5399,24 @@ class WorldstateTabWidget(QWidget):
                         )
                     )
                     inc_leg.setObjectName("WsCardMeta")
-                    inc_leg.setWordWrap(True)
-                    sh.addWidget(inc_leg)
-                    sb_lay.addLayout(sh)
+                    if is_narrow:
+                        sh_v = QVBoxLayout()
+                        sh_v.setSpacing(3)
+                        sh_v.addWidget(sp_badge, 0, Qt.AlignmentFlag.AlignLeft)
+                        inc_leg.setWordWrap(True)
+                        sh_v.addWidget(inc_leg)
+                        sb_lay.addLayout(sh_v)
+                    else:
+                        sh_h = QHBoxLayout()
+                        sh_h.setSpacing(6)
+                        sh_h.addWidget(sp_badge)
+                        sh_h.addStretch(1)
+                        sh_h.addWidget(inc_leg)
+                        sb_lay.addLayout(sh_h)
                     sg = QGridLayout()
                     sg.setHorizontalSpacing(6)
                     sg.setVerticalSpacing(5)
-                    for _c in range(circ_cols):
+                    for _c in range(sp_cols):
                         sg.setColumnStretch(_c, 1)
                     inc_tiers = rank_circuit_incarnons(ci.steel_path_incarnons)
                     try:
@@ -5359,8 +5457,8 @@ class WorldstateTabWidget(QWidget):
                                 tier_border="gold" if wl_hit else inc_tier,
                                 clickable_icon=inc_ic,
                             ),
-                            idx // circ_cols,
-                            idx % circ_cols,
+                            idx // sp_cols,
+                            idx % sp_cols,
                         )
                     sb_lay.addLayout(sg)
                     lay.addWidget(sp_box)
@@ -6273,18 +6371,23 @@ class WorldstateTabWidget(QWidget):
         remaining_count = len(all_weekly_items) - claimed_count
 
         def _build_weekly_vendors() -> None:
+            is_narrow_v = self._layout_tier() == "narrow"
             ctrl_card, ctrl_lay = self._make_card()
             cd_weekly = self._make_countdown_label(
                 compute_next_weekly_reset_utc(now_aligned),
                 zh_prefix="下周一刷新：",
                 en_prefix="Next Monday reset: ",
             )
-            cd_weekly.setWordWrap(True)
-            ctrl_lay.addWidget(cd_weekly)
 
             ctrl_row = QHBoxLayout()
             ctrl_row.setSpacing(6)
-            ctrl_row.addStretch(1)
+            if is_narrow_v:
+                cd_weekly.setWordWrap(True)
+                ctrl_lay.addWidget(cd_weekly)
+                ctrl_row.addStretch(1)
+            else:
+                ctrl_row.addWidget(cd_weekly)
+                ctrl_row.addStretch(1)
 
             btn_show_claimed = QPushButton(
                 _t(
@@ -6364,17 +6467,24 @@ class WorldstateTabWidget(QWidget):
                 visible_vendor_cards += 1
                 first = shown_items[0]
                 vcard, vlay = self._make_card()
-                vhdr = QVBoxLayout()
-                vhdr.setSpacing(2)
                 v_name = QLabel(first.vendor_zh if _is_zh_lang(lang) else first.vendor_en)
                 v_name.setObjectName("WsCardTitle")
-                v_name.setWordWrap(True)
-                vhdr.addWidget(v_name)
                 v_loc = QLabel(first.location_zh if _is_zh_lang(lang) else first.location_en)
                 v_loc.setObjectName("WsCardMeta")
-                v_loc.setWordWrap(True)
-                vhdr.addWidget(v_loc)
-                vlay.addLayout(vhdr)
+                if is_narrow_v:
+                    vhdr_v = QVBoxLayout()
+                    vhdr_v.setSpacing(2)
+                    v_name.setWordWrap(True)
+                    v_loc.setWordWrap(True)
+                    vhdr_v.addWidget(v_name)
+                    vhdr_v.addWidget(v_loc)
+                    vlay.addLayout(vhdr_v)
+                else:
+                    vhdr_h = QHBoxLayout()
+                    vhdr_h.setSpacing(6)
+                    vhdr_h.addWidget(v_name, stretch=1)
+                    vhdr_h.addWidget(v_loc)
+                    vlay.addLayout(vhdr_h)
 
                 for it in shown_items:
                     is_done = it.item_id in claimed_ids
@@ -6585,6 +6695,7 @@ class WorldstateTabWidget(QWidget):
         else:
             title_txt, sub_txt = vendor_txt, ""
 
+        is_narrow_val = self._layout_tier() == "narrow"
         hdr_box = QVBoxLayout()
         hdr_box.setContentsMargins(0, 0, 0, 0)
         hdr_box.setSpacing(2)
@@ -6599,6 +6710,12 @@ class WorldstateTabWidget(QWidget):
             f"font-size: {self._fpx(13)}px; font-weight: bold; background: transparent; border: none;"
         )
         hdr.addWidget(ttl, 0, Qt.AlignmentFlag.AlignVCenter)
+        if sub_txt and not is_narrow_val:
+            sub_inline = QLabel(f"· {sub_txt}")
+            sub_inline.setObjectName("WsCardMeta")
+            sub_inline.setWordWrap(False)
+            sub_inline.setStyleSheet(f"font-size: {self._fpx(11)}px; background: transparent; border: none;")
+            hdr.addWidget(sub_inline, 0, Qt.AlignmentFlag.AlignVCenter)
         hdr.addStretch(1)
 
         batch_txt = rot.batch_label_zh if is_zh else rot.batch_label_en
@@ -6618,7 +6735,7 @@ class WorldstateTabWidget(QWidget):
         hdr.addWidget(cd_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
         hdr_box.addLayout(hdr)
 
-        if sub_txt:
+        if sub_txt and is_narrow_val:
             sub_lbl = QLabel(sub_txt)
             sub_lbl.setObjectName("WsCardMeta")
             sub_lbl.setWordWrap(True)

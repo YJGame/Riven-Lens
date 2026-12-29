@@ -440,6 +440,12 @@ CIRCUIT_INCARNON_ZH: Dict[str, Tuple[str, str]] = {
     "cestra": ("锡斯特", "Cestra"),
     "sicarus": ("暗杀者", "Sicarus"),
     "okina": ("翁", "Okina"),
+    # Week 9 (2026 Incarnon Genesis wave)
+    "vectis": ("守望者", "Vectis"),
+    "stug": ("史特克", "Stug"),
+    "ballistica": ("布里斯提卡", "Ballistica"),
+    "destreza": ("技巧之剑", "Destreza"),
+    "obex": ("奥比克斯", "Obex"),
 }
 
 CALENDAR_SEASON_ZH: Dict[str, str] = {
@@ -757,6 +763,31 @@ def localize_warframe_name(raw: str, lang: str = "zh_CN") -> str:
     return WARFRAME_ZH.get(txt.lower(), txt)
 
 
+_EXTRA_WEAPON_ZH_CACHE: Optional[Dict[str, str]] = None
+
+
+def _lookup_extra_weapon_zh(compact_key: str) -> str:
+    """Lazy fallback lookup from bundled `weapons_db.json` / `gear_drops_cache.json` for future Incarnon waves."""
+    global _EXTRA_WEAPON_ZH_CACHE
+    if _EXTRA_WEAPON_ZH_CACHE is None:
+        mapping: Dict[str, str] = {}
+        try:
+            from src.gear_drop_data import GearDropRepository
+
+            repo = GearDropRepository()
+            repo.load_cache()
+            for rec in getattr(repo, "_records", ()):
+                en = str(getattr(rec, "name_en", "") or "").strip()
+                zh = str(getattr(rec, "name_zh", "") or "").strip()
+                if en and zh and zh.lower() != en.lower():
+                    ck = re.sub(r"[\s_-]+", "", en).lower()
+                    mapping.setdefault(ck, zh)
+        except Exception:
+            pass
+        _EXTRA_WEAPON_ZH_CACHE = mapping
+    return _EXTRA_WEAPON_ZH_CACHE.get(compact_key, "")
+
+
 def localize_circuit_incarnon(raw: str, lang: str = "zh_CN") -> str:
     txt = (raw or "").strip()
     if not txt:
@@ -765,6 +796,10 @@ def localize_circuit_incarnon(raw: str, lang: str = "zh_CN") -> str:
     ent = CIRCUIT_INCARNON_ZH.get(compact)
     if ent is not None:
         return ent[0] if lang in ("zh_CN", "zh_TW") else ent[1]
+    if lang in ("zh_CN", "zh_TW"):
+        extra_zh = _lookup_extra_weapon_zh(compact)
+        if extra_zh:
+            return extra_zh
     # Split camelCase fallback for English readability (e.g. "DualToxocyst" -> "Dual Toxocyst")
     spaced = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", txt)
     return spaced

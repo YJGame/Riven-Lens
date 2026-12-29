@@ -41,10 +41,15 @@ foreach ($item in $copyItems) {
 $dataDst = Join-Path $StageDir "data"
 New-Item -ItemType Directory -Force -Path $dataDst | Out-Null
 foreach ($jsonName in @(
+    "arcanes_catalog.json",
     "archimedea_dict.json",
     "baro_catalog.json",
     "bounty_challenges.json",
+    "build_rules.json",
+    "builds_sp_default.json",
     "custom_riven_stats.json",
+    "incarnon_evolutions.json",
+    "mod_stats.json",
     "optimizer_catalog.json",
     "prime_prices.json",
     "recommended_tiers.json",
@@ -54,12 +59,19 @@ foreach ($jsonName in @(
     "sol_nodes.json",
     "weapons.json",
     "weapons_riven.json",
+    "wfsim_benchmark_top.json",
     "wm_items_dict.json"
 )) {
     $jp = Join-Path (Join-Path $Root "data") $jsonName
     if (Test-Path $jp) {
         Copy-Item -Path $jp -Destination (Join-Path $dataDst $jsonName) -Force
     }
+}
+$buildDataSrc = Join-Path (Join-Path $Root "data") "Build\companion_and_frame_templates.json"
+if (Test-Path $buildDataSrc) {
+    $buildDataDstDir = Join-Path $dataDst "Build"
+    New-Item -ItemType Directory -Force -Path $buildDataDstDir | Out-Null
+    Copy-Item -Path $buildDataSrc -Destination (Join-Path $buildDataDstDir "companion_and_frame_templates.json") -Force
 }
 $iconsSrc = Join-Path (Join-Path $Root "data") "icons"
 if (Test-Path $iconsSrc) {

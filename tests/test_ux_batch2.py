@@ -83,7 +83,8 @@ class TestUXBatch2(unittest.TestCase):
                     self.assertIsInstance(relic_tab._relic_filters_wrap.layout().itemAt(0).layout(), _FlowLayout)
                     rw_tab = panel._ensure_tab_loaded("resource_wiki")
                     self.assertIsNotNone(rw_tab)
-                    self.assertIsInstance(rw_tab.layout().itemAt(0).layout(), QGridLayout)
+                    self.assertIsInstance(rw_tab._subview_drawer.layout(), QGridLayout)
+                    self.assertFalse(rw_tab._subview_drawer.isVisibleTo(rw_tab))
                     self.assertEqual(rw_tab._active_subview, "mods")
 
                     # Verify MarketPriceTab watchlist collapse habit restored

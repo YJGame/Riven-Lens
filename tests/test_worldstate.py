@@ -1461,7 +1461,7 @@ class TestWorldstateTabUI(unittest.TestCase):
         # Retranslating after drag must keep labels matched to moved widgets (never scrambled)
         panel.retranslate_ui("en_US")
         self.assertIn("Arbitration", panel._main_tabs.tabText(0))
-        self.assertIn("Worldstate", panel._main_tabs.tabText(2))
+        self.assertIn("World", panel._main_tabs.tabText(2))
         self.assertIn("Orders", panel._main_tabs.tabText(3))
         self.assertIn("Market", panel._main_tabs.tabText(4))
         self.assertIn("Codex", panel._main_tabs.tabText(5))
