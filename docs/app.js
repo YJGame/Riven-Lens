@@ -2483,8 +2483,8 @@ function formatArchonShard(raw) {
     .replace(/（可选）|\(可选\)/g, "(Optional) ")
     .replace(/（可换黄T施放速度）/g, " (or Tau Amber Casting Speed)")
     .replace(/（可以换1黄T施放速度）/g, " (or 1 Tau Amber Casting Speed)")
-    .replace(/(\d+)(个|小)?(红|黄|蓝|绿|紫|橙)(T)?/g, (_, n, _sz, c, t) => {
-      return `${n} ${t ? "Tau " : ""}${colorMap[c] || c} `;
+    .replace(/(\d+)(?:个|小)?(陶融)?(红|黄|蓝|绿|紫|橙)(T)?/g, (_, n, tau1, c, t) => {
+      return `${n} ${(tau1 || t) ? "Tau " : ""}${colorMap[c] || c} `;
     })
     .replace(/足以/g, "")
     .replace(/[（]/g, "(")
@@ -2493,6 +2493,97 @@ function formatArchonShard(raw) {
     out = out.split(zh).join(en);
   }
   return out.replace(/\s+/g, " ").trim();
+}
+
+const SHARD_ICON_MAP = {
+  "红": { file: "shard_crimson.png", zh: "绯红", en: "Crimson" },
+  "绯红": { file: "shard_crimson.png", zh: "绯红", en: "Crimson" },
+  crimson: { file: "shard_crimson.png", zh: "绯红", en: "Crimson" },
+  red: { file: "shard_crimson.png", zh: "绯红", en: "Crimson" },
+  "黄": { file: "shard_amber.png", zh: "琥珀", en: "Amber" },
+  "琥珀": { file: "shard_amber.png", zh: "琥珀", en: "Amber" },
+  amber: { file: "shard_amber.png", zh: "琥珀", en: "Amber" },
+  yellow: { file: "shard_amber.png", zh: "琥珀", en: "Amber" },
+  "蓝": { file: "shard_azure.png", zh: "蔚蓝", en: "Azure" },
+  "蔚蓝": { file: "shard_azure.png", zh: "蔚蓝", en: "Azure" },
+  azure: { file: "shard_azure.png", zh: "蔚蓝", en: "Azure" },
+  blue: { file: "shard_azure.png", zh: "蔚蓝", en: "Azure" },
+  "紫": { file: "shard_violet.png", zh: "紫罗兰", en: "Violet" },
+  "紫罗兰": { file: "shard_violet.png", zh: "紫罗兰", en: "Violet" },
+  violet: { file: "shard_violet.png", zh: "紫罗兰", en: "Violet" },
+  purple: { file: "shard_violet.png", zh: "紫罗兰", en: "Violet" },
+  "绿": { file: "shard_emerald.png", zh: "翠绿", en: "Emerald" },
+  "翠绿": { file: "shard_emerald.png", zh: "翠绿", en: "Emerald" },
+  emerald: { file: "shard_emerald.png", zh: "翠绿", en: "Emerald" },
+  green: { file: "shard_emerald.png", zh: "翠绿", en: "Emerald" },
+  "橙": { file: "shard_topaz.png", zh: "黄玉", en: "Topaz" },
+  "黄玉": { file: "shard_topaz.png", zh: "黄玉", en: "Topaz" },
+  topaz: { file: "shard_topaz.png", zh: "黄玉", en: "Topaz" },
+  orange: { file: "shard_topaz.png", zh: "黄玉", en: "Topaz" },
+};
+
+const SHARD_ENTRY_RE =
+  /^(?:[（(](?:可选|optional)[）)]\s*)?(\d+)\s*(?:个|小|颗|枚)?\s*(?:陶融|tauforged|tau)?\s*(绯红|琥珀|蔚蓝|紫罗兰|翠绿|黄玉|红|黄|蓝|紫|绿|橙|crimson|red|amber|yellow|azure|blue|violet|purple|emerald|green|topaz|orange)(?:\s*(?:tauforged|tau|t))?/i;
+
+function parseArchonShard(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  const label = isEn() ? formatArchonShard(text) : text;
+  const m = text.match(SHARD_ENTRY_RE);
+  if (!m) {
+    return { matched: false, count: 0, icon: null, label };
+  }
+  const count = Math.min(Math.max(parseInt(m[1], 10) || 1, 1), 10);
+  const colorKey = m[2].toLowerCase();
+  const icon = SHARD_ICON_MAP[colorKey] || null;
+  if (!icon) {
+    return { matched: false, count: 0, icon: null, label };
+  }
+  return { matched: true, count, icon, label };
+}
+
+function renderArchonShards(shards) {
+  if (!Array.isArray(shards) || !shards.length) return "";
+  const chips = shards
+    .map((entry) => {
+      const parsed = parseArchonShard(entry);
+      if (!parsed) return "";
+      if (!parsed.matched) {
+        return `<span class="build-shard-chip build-shard-text">${esc(parsed.label)}</span>`;
+      }
+      const alt = isEn() ? parsed.icon.en : parsed.icon.zh;
+      const imgs = `<img class="shard-icon" src="${WS_ICON_BASE}${parsed.icon.file}" alt="${esc(alt)}" loading="lazy" />`.repeat(
+        parsed.count
+      );
+      return `<span class="build-shard-chip"><span class="shard-icon-group">${imgs}</span><span class="shard-label">${esc(parsed.label)}</span></span>`;
+    })
+    .filter(Boolean)
+    .join("");
+  return `<div class="build-shards-row">${chips}</div>`;
+}
+
+function renderArcaneChips(arcanes) {
+  const list = Array.isArray(arcanes) ? arcanes : arcanes ? [arcanes] : [];
+  const cleaned = list.map((a) => String(a || "").trim()).filter(Boolean);
+  if (!cleaned.length) return "";
+  return `<div class="build-arcanes-row">${cleaned
+    .map((a) => `<span class="build-arcane-chip">${esc(formatBuildArcane(a))}</span>`)
+    .join("")}</div>`;
+}
+
+function renderSpecialMods(aura, exilus) {
+  const slots = [];
+  if (aura) {
+    slots.push(
+      `<div class="mod-slot mod-slot-special"><span class="mod-slot-tag">${isEn() ? "Aura" : "光环"}</span><span class="mod-slot-name">${esc(formatBuildMod(aura))}</span></div>`
+    );
+  }
+  if (exilus) {
+    slots.push(
+      `<div class="mod-slot mod-slot-special"><span class="mod-slot-tag">${isEn() ? "Exilus" : "特殊"}</span><span class="mod-slot-name">${esc(formatBuildMod(exilus))}</span></div>`
+    );
+  }
+  return slots.length ? `<div class="build-special-mods">${slots.join("")}</div>` : "";
 }
 
 function updateBuildsMetaLine() {
@@ -2736,27 +2827,23 @@ function renderBuildCard(item) {
   if (r.helminth) kvRows.push([isEn() ? "Helminth" : "移植技能", pickLang(r.helminth, r.helminth_en)]);
   if (r.trait) kvRows.push([isEn() ? "Trait" : "专属特性", isEn() ? (BUILD_TRAIT_EN[r.trait] || r.trait) : r.trait]);
   if (Array.isArray(r.archon_shards) && r.archon_shards.length) {
-    const shardsDisplay = isEn() ? r.archon_shards.map(formatArchonShard) : r.archon_shards;
-    kvRows.push([isEn() ? "Archon Shards" : "执刑官源力石", shardsDisplay.join(" · ")]);
-  }
-  if (r.aura || r.exilus) {
-    const parts = [];
-    if (r.aura) parts.push(`${isEn() ? "Aura: " : "光环："}${formatBuildMod(r.aura)}`);
-    if (r.exilus) parts.push(`${isEn() ? "Exilus: " : "特殊功能："}${formatBuildMod(r.exilus)}`);
-    kvRows.push([isEn() ? "Aura / Exilus" : "光环 / 特殊", parts.join(" / ")]);
+    kvRows.push([isEn() ? "Archon Shards" : "执刑官源力石", renderArchonShards(r.archon_shards), true]);
   }
   const arcaneList = Array.isArray(r.arcanes) ? r.arcanes : r.arcane ? [r.arcane] : [];
-  if (arcaneList.length) kvRows.push([isEn() ? "Arcanes" : "赋能", arcaneList.map(formatBuildArcane).join(" · ")]);
+  if (arcaneList.length) {
+    kvRows.push([isEn() ? "Arcanes" : "赋能", renderArcaneChips(arcaneList), true]);
+  }
   if (Array.isArray(r.operator_arcanes) && r.operator_arcanes.length) {
-    kvRows.push([isEn() ? "Operator Arcanes" : "指挥官赋能", r.operator_arcanes.map(formatBuildArcane).join(" · ")]);
+    kvRows.push([isEn() ? "Operator Arcanes" : "指挥官赋能", renderArcaneChips(r.operator_arcanes), true]);
   }
   if (Array.isArray(r.amp_arcanes) && r.amp_arcanes.length) {
-    kvRows.push([isEn() ? "Amp Arcanes" : "增幅器赋能", r.amp_arcanes.map(formatBuildArcane).join(" · ")]);
+    kvRows.push([isEn() ? "Amp Arcanes" : "增幅器赋能", renderArcaneChips(r.amp_arcanes), true]);
   }
   if (Array.isArray(r.recommended_stats) && r.recommended_stats.length) {
     kvRows.push([isEn() ? "Riven Stats" : "推荐紫卡词条", r.recommended_stats.join(" / ")]);
   }
 
+  const specialModsHtml = renderSpecialMods(r.aura, r.exilus);
   const modsHtml =
     Array.isArray(r.mods) && r.mods.length
       ? `<div class="mod-grid">${r.mods
@@ -2785,18 +2872,18 @@ function renderBuildCard(item) {
   let exaltedHtml = "";
   if (r.exalted_weapon && typeof r.exalted_weapon === "object") {
     const ew = r.exalted_weapon;
-    const ewMeta = [
-      ew.arcane ? `${isEn() ? "Arcane: " : "赋能："}${formatBuildArcane(ew.arcane)}` : "",
-      ew.exilus ? `${isEn() ? "Exilus: " : "特殊："}${formatBuildMod(ew.exilus)}` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const ewArcanes = Array.isArray(ew.arcanes) ? ew.arcanes : ew.arcane ? [ew.arcane] : [];
+    const ewArcanesHtml = ewArcanes.length
+      ? `<div class="build-kv-row"><span class="build-kv-key">${isEn() ? "Arcane" : "赋能"}</span><span class="build-kv-val">${renderArcaneChips(ewArcanes)}</span></div>`
+      : "";
+    const ewSpecialModsHtml = renderSpecialMods(ew.aura, ew.exilus);
     const ewName = pickLang(ew.name, ew.name_en);
     const ewNotes = pickLang(ew.notes, ew.notes_en);
     exaltedHtml = `
       <div class="sub-block">
         <div class="sub-block-title">⚔️ ${isEn() ? "Exalted Weapon: " : "显赫武器："}${esc(ewName)}</div>
-        ${ewMeta ? `<div style="font-size:12px;color:var(--text-muted)">${esc(ewMeta)}</div>` : ""}
+        ${ewArcanesHtml}
+        ${ewSpecialModsHtml}
         ${
           Array.isArray(ew.mods) && ew.mods.length
             ? `<div class="mod-grid">${ew.mods
@@ -2855,14 +2942,15 @@ function renderBuildCard(item) {
         kvRows.length
           ? `<div class="build-kv">${kvRows
               .map(
-                ([k, v]) =>
-                  `<div class="build-kv-row"><span class="build-kv-key">${esc(k)}</span><span class="build-kv-val">${esc(v)}</span></div>`
+                ([k, v, isHtml]) =>
+                  `<div class="build-kv-row"><span class="build-kv-key">${esc(k)}</span><span class="build-kv-val">${isHtml ? v : esc(v)}</span></div>`
               )
               .join("")}</div>`
           : ""
       }
 
       ${panelHtml}
+      ${specialModsHtml}
       ${modsHtml}
       ${operatorExtra}
       ${exaltedHtml}
