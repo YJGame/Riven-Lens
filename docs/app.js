@@ -152,7 +152,7 @@ const I18N = {
     nav_relics: "遗物速查",
     nav_manual: "用户手册",
     brand_name: "裂罅透镜",
-    brand_sub: "Warframe 零后端信息整合门户",
+    brand_sub: "Warframe 实时状态与配卡速查门户",
     badge_cycles_live: "6 大地区实时同步",
     badge_live_timers: "实时倒计时",
     ws_empty_title: "⏳ 世界状态快照尚未同步",
@@ -248,7 +248,7 @@ const I18N = {
     nav_relics: "Relics",
     nav_manual: "Manual",
     brand_name: "Riven Lens",
-    brand_sub: "Warframe Zero-Backend Info Portal",
+    brand_sub: "Warframe Live Status & Builds Hub",
     badge_cycles_live: "6 Regions Live",
     badge_live_timers: "Live Timers",
     ws_empty_title: "⏳ Worldstate Snapshot Not Synced",
@@ -519,6 +519,10 @@ const state = {
   buildsLoaded: false,
   buildsAll: [],
   buildsFiltered: [],
+  buildsGroups: [],
+  buildsActiveTab: "all",
+  buildsSelectedIdx: new Map(),
+  buildsExpanded: new Set(),
   buildsLimit: 36,
   buildsCat: "all",
   buildsSearch: "",
@@ -2774,6 +2778,84 @@ function populateBuildFilters() {
   authorSel.value = state.buildsAuthor;
 }
 
+function isDraftModPlaceholder(name) {
+  const s = String(name || "").trim();
+  if (!s) return false;
+  return /^(?:待补|待确认|未确认|todo|tbd)\b|^(?:待补|待确认|未确认)[(（]/i.test(s);
+}
+
+function renderModSlotHtml(modName, idxLabel) {
+  const raw = String(modName || "").trim();
+  if (isDraftModPlaceholder(raw)) {
+    const label = isEn() ? "Unconfirmed" : "未确认";
+    return `<div class="mod-slot mod-slot-unconfirmed" title="${esc(raw)}"><span class="mod-idx">${esc(idxLabel)}</span><span class="mod-slot-name">${esc(label)}</span></div>`;
+  }
+  const formatted = formatBuildMod(raw);
+  return `<div class="mod-slot" title="${esc(formatted)}"><span class="mod-idx">${esc(idxLabel)}</span><span class="mod-slot-name">${esc(formatted)}</span></div>`;
+}
+
+function highlightBuildNumbers(text) {
+  const escaped = esc(text);
+  return escaped.replace(
+    /([+\-]?\d+(?:\.\d+)?(?:%|x|×|s|秒|米|m|层|发|颗|倍|段)?)/gi,
+    '<strong class="build-num">$1</strong>'
+  );
+}
+
+function buildCopyTextForItem(item) {
+  const r = item.raw;
+  const subj = isEn() && item.subjectEn ? item.subjectEn : item.subject;
+  const name = pickLang(r.name, r.name_en) || subj;
+  const lines = [`[${subj}] ${name}`];
+  if (r.source_author) lines.push(`${isEn() ? "Author" : "作者"}: ${r.source_author}`);
+  if (r.helminth) lines.push(`${isEn() ? "Helminth" : "移植技能"}: ${pickLang(r.helminth, r.helminth_en)}`);
+  if (r.aura) lines.push(`${isEn() ? "Aura" : "光环"}: ${formatBuildMod(r.aura)}`);
+  if (r.exilus) lines.push(`${isEn() ? "Exilus" : "特殊"}: ${formatBuildMod(r.exilus)}`);
+  const arcaneList = Array.isArray(r.arcanes) ? r.arcanes : r.arcane ? [r.arcane] : [];
+  if (arcaneList.length) {
+    lines.push(`${isEn() ? "Arcanes" : "赋能"}: ${arcaneList.map((a) => formatBuildArcane(a)).join(" / ")}`);
+  }
+  if (Array.isArray(r.mods) && r.mods.length) {
+    lines.push(
+      `Mods: ${r.mods
+        .map((m) => (isDraftModPlaceholder(m) ? (isEn() ? "Unconfirmed" : "未确认") : formatBuildMod(m)))
+        .join(" | ")}`
+    );
+  }
+  if (r.exalted_weapon && Array.isArray(r.exalted_weapon.mods) && r.exalted_weapon.mods.length) {
+    const ewName = pickLang(r.exalted_weapon.name, r.exalted_weapon.name_en);
+    lines.push(
+      `${isEn() ? "Exalted" : "显赫"} (${ewName}): ${r.exalted_weapon.mods.map((m) => formatBuildMod(m)).join(" | ")}`
+    );
+  }
+  const notes = pickLang(r.notes, r.notes_en);
+  if (notes) lines.push(`${isEn() ? "Notes" : "备注"}: ${notes}`);
+  return lines.join("\n");
+}
+
+function getBuildGroupKey(item) {
+  if (item.cat === "frame" && item.raw.frame) return `frame:${item.raw.frame}`;
+  return `${item.cat}:${item.subjectEn || item.subject}`;
+}
+
+function getBuildGroupLabel(group) {
+  if (!group || !group.items.length) return "";
+  const first = group.items[0];
+  return isEn() && first.subjectEn ? first.subjectEn : first.subject;
+}
+
+function computeBuildGroups(items) {
+  const map = new Map();
+  for (const it of items) {
+    const key = getBuildGroupKey(it);
+    if (!map.has(key)) {
+      map.set(key, { key, cat: it.cat, subLabel: it.subLabel, items: [] });
+    }
+    map.get(key).items.push(it);
+  }
+  return [...map.values()];
+}
+
 function applyBuildFilters(resetLimit = true) {
   if (resetLimit) state.buildsLimit = 36;
   state.buildsFiltered = state.buildsAll.filter((it) => {
@@ -2783,6 +2865,13 @@ function applyBuildFilters(resetLimit = true) {
     if (state.buildsSearch && !matchTokens(it.searchBlob, state.buildsSearch)) return false;
     return true;
   });
+  state.buildsGroups = computeBuildGroups(state.buildsFiltered);
+  if (
+    state.buildsActiveTab !== "all" &&
+    !state.buildsGroups.some((g) => g.key === state.buildsActiveTab)
+  ) {
+    state.buildsActiveTab = "all";
+  }
   renderBuilds();
 }
 
@@ -2797,30 +2886,91 @@ function resolveSourceLink(raw) {
 }
 
 function renderBuilds() {
+  const tabsEl = document.getElementById("buildSubjectTabs");
   const listEl = document.getElementById("buildsList");
   const countEl = document.getElementById("buildsCountBadge");
   const moreWrap = document.getElementById("buildsMoreWrap");
 
-  countEl.textContent = isEn() ? `${state.buildsFiltered.length} builds` : `${state.buildsFiltered.length} 套`;
+  const groups = state.buildsGroups || computeBuildGroups(state.buildsFiltered);
+  countEl.textContent = isEn()
+    ? `${state.buildsFiltered.length} builds · ${groups.length} groups`
+    : `${state.buildsFiltered.length} 套 · ${groups.length} 组`;
 
-  if (state.buildsFiltered.length === 0) {
+  if (tabsEl) {
+    if (groups.length > 1) {
+      const allBtn = `<button type="button" class="build-subject-tab${state.buildsActiveTab === "all" ? " active" : ""}" data-group-tab="all" role="tab" aria-selected="${state.buildsActiveTab === "all"}">${isEn() ? "All" : "全部"} <span class="build-tab-count">${groups.length}</span></button>`;
+      const groupBtns = groups
+        .map((g) => {
+          const active = state.buildsActiveTab === g.key;
+          const label = getBuildGroupLabel(g);
+          return `<button type="button" class="build-subject-tab${active ? " active" : ""}" data-group-tab="${esc(g.key)}" role="tab" aria-selected="${active}">${esc(label)} <span class="build-tab-count">${g.items.length}</span></button>`;
+        })
+        .join("");
+      tabsEl.innerHTML = allBtn + groupBtns;
+    } else {
+      tabsEl.innerHTML = "";
+    }
+  }
+
+  if (groups.length === 0) {
     listEl.innerHTML = `<div class="empty-state">${isEn() ? "No matching builds found. Try adjusting search terms or filters." : "未找到匹配的配卡，请尝试调整搜索词或筛选条件。"}</div>`;
     moreWrap.hidden = true;
     return;
   }
 
-  const slice = state.buildsFiltered.slice(0, state.buildsLimit);
-  listEl.innerHTML = slice.map(renderBuildCard).join("");
-  moreWrap.hidden = state.buildsFiltered.length <= state.buildsLimit;
+  const visibleGroups =
+    state.buildsActiveTab === "all"
+      ? groups
+      : groups.filter((g) => g.key === state.buildsActiveTab);
+
+  const slice = state.buildsActiveTab === "all" ? visibleGroups.slice(0, state.buildsLimit) : visibleGroups;
+  listEl.innerHTML = slice.map(renderBuildGroupCard).join("");
+  moreWrap.hidden = state.buildsActiveTab !== "all" || visibleGroups.length <= state.buildsLimit;
 }
 
-function renderBuildCard(item) {
+function renderBuildGroupCard(group) {
+  const savedIdx = state.buildsSelectedIdx.get(group.key) || 0;
+  const activeIdx = Math.min(Math.max(savedIdx, 0), group.items.length - 1);
+  const activeItem = group.items[activeIdx];
+  const isExpanded = state.buildsExpanded.has(group.key);
+  const groupLabel = getBuildGroupLabel(group);
+
+  const optionsHtml = group.items
+    .map((it, idx) => {
+      const variantName = pickLang(it.raw.name, it.raw.name_en) || groupLabel;
+      const authorSuffix = it.raw.source_author ? ` · ${it.raw.source_author}` : "";
+      return `<option value="${idx}"${idx === activeIdx ? " selected" : ""}>${esc(variantName + authorSuffix)}</option>`;
+    })
+    .join("");
+
+  const toggleText = isExpanded
+    ? isEn() ? "Collapse ▴" : "收起 ▴"
+    : isEn() ? "Expand ▾" : "展开详情 ▾";
+
+  return `
+    <article class="build-card${isExpanded ? " is-expanded" : ""}" data-group-key="${esc(group.key)}">
+      <div class="build-row-bar">
+        <div class="build-row-left">
+          <span class="badge badge-gold">${esc(getBuildCatLabel(group.cat) || group.subLabel)}</span>
+          <span class="build-subject" title="${esc(groupLabel)}">${esc(groupLabel)}</span>
+        </div>
+        <div class="build-row-controls">
+          <select class="select-field build-variant-select" data-variant-for="${esc(group.key)}" aria-label="${esc(groupLabel)}">
+            ${optionsHtml}
+          </select>
+          <button type="button" class="btn btn-secondary build-toggle-btn" data-toggle-for="${esc(group.key)}" aria-expanded="${isExpanded}">${toggleText}</button>
+        </div>
+      </div>
+      ${isExpanded ? renderBuildDetailBody(activeItem, group.key, activeIdx) : ""}
+    </article>
+  `;
+}
+
+function renderBuildDetailBody(item, groupKey, activeIdx) {
   const r = item.raw;
   const link = resolveSourceLink(r);
   const authorHtml = r.source_author
-    ? link
-      ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">👤 ${esc(r.source_author)}${r.source_platform ? ` · ${esc(r.source_platform.toUpperCase())}` : ""} ↗</a>`
-      : `<span>👤 ${esc(r.source_author)}</span>`
+    ? `<span>👤 ${esc(r.source_author)}${r.source_platform ? ` · ${esc(r.source_platform.toUpperCase())}` : ""}</span>`
     : "";
 
   const kvRows = [];
@@ -2843,22 +2993,50 @@ function renderBuildCard(item) {
     kvRows.push([isEn() ? "Riven Stats" : "推荐紫卡词条", r.recommended_stats.join(" / ")]);
   }
 
+  // 四维面板统一对齐（缺失统一显示 —）
+  const ps = r.panel_stats && typeof r.panel_stats === "object" ? r.panel_stats : {};
+  const coreKeys = [
+    ["strength", isEn() ? "Strength" : "强度"],
+    ["duration", isEn() ? "Duration" : "持续"],
+    ["efficiency", isEn() ? "Efficiency" : "效率"],
+    ["range", isEn() ? "Range" : "范围"],
+  ];
+  const corePanelHtml = `<div class="build-panel-stats">${coreKeys
+    .map(([k, label]) => {
+      const val = ps[k];
+      const hasVal = val !== undefined && val !== null && String(val).trim() !== "";
+      return `<div class="build-panel-cell"><span class="build-panel-label">${esc(label)}</span><span class="build-panel-value${hasVal ? "" : " is-empty"}">${hasVal ? esc(val) : "—"}</span></div>`;
+    })
+    .join("")}</div>`;
+
+  const extraStats = Object.entries(ps).filter(
+    ([k]) => !["strength", "duration", "efficiency", "range"].includes(String(k).toLowerCase())
+  );
+  const extraPanelHtml = extraStats.length
+    ? `<div class="tag-list">${extraStats
+        .map(([k, v]) => {
+          const pair = BUILD_PANEL_STAT_LABELS[String(k).toLowerCase()];
+          const label = pair ? (isEn() ? pair[1] : pair[0]) : k;
+          return `<span class="mini-tag mono">${esc(label)}: ${esc(v)}</span>`;
+        })
+        .join("")}</div>`
+    : "";
+
   const specialModsHtml = renderSpecialMods(r.aura, r.exilus);
   const modsHtml =
     Array.isArray(r.mods) && r.mods.length
       ? `<div class="mod-grid">${r.mods
-          .map(
-            (m, i) =>
-              `<div class="mod-slot"><span class="mod-idx">${String(i + 1).padStart(2, "0")}</span><span>${esc(formatBuildMod(m))}</span></div>`
-          )
+          .map((m, i) => renderModSlotHtml(m, String(i + 1).padStart(2, "0")))
           .join("")}</div>`
       : "";
 
-  // 指挥官增幅器组合 + 专精配卡
   let operatorExtra = "";
   if (r.amp_builds && typeof r.amp_builds === "object") {
     const ampRows = Object.entries(r.amp_builds)
-      .map(([k, parts]) => `<div class="build-kv-row"><span class="build-kv-key mono">${esc(k)}</span><span class="build-kv-val">${esc((parts || []).join(" + "))}</span></div>`)
+      .map(
+        ([k, parts]) =>
+          `<div class="build-kv-row"><span class="build-kv-key mono">${esc(k)}</span><span class="build-kv-val">${esc((parts || []).join(" + "))}</span></div>`
+      )
       .join("");
     operatorExtra += `<div class="sub-block"><div class="sub-block-title">${isEn() ? "Amp Builds" : "增幅器组合"}</div>${ampRows}</div>`;
   }
@@ -2868,7 +3046,6 @@ function renderBuildCard(item) {
       .join("")}</div></div>`;
   }
 
-  // 显赫武器
   let exaltedHtml = "";
   if (r.exalted_weapon && typeof r.exalted_weapon === "object") {
     const ew = r.exalted_weapon;
@@ -2887,55 +3064,37 @@ function renderBuildCard(item) {
         ${
           Array.isArray(ew.mods) && ew.mods.length
             ? `<div class="mod-grid">${ew.mods
-                .map(
-                  (m, i) =>
-                    `<div class="mod-slot"><span class="mod-idx">${String(i + 1).padStart(2, "0")}</span><span>${esc(formatBuildMod(m))}</span></div>`
-                )
+                .map((m, i) => renderModSlotHtml(m, String(i + 1).padStart(2, "0")))
                 .join("")}</div>`
             : ""
         }
-        ${ewNotes ? `<div style="font-size:12px;color:var(--text-secondary)">${esc(ewNotes)}</div>` : ""}
+        ${ewNotes ? `<div style="font-size:12px;color:var(--text-secondary)">${highlightBuildNumbers(ewNotes)}</div>` : ""}
       </div>
     `;
   }
 
-  // 面板属性（强度 / 持续 / 效率 / 范围 / 生命 / 护盾 / 护甲 / 能量）
-  let panelHtml = "";
-  if (r.panel_stats && typeof r.panel_stats === "object") {
-    panelHtml = `<div class="tag-list">${Object.entries(r.panel_stats)
-      .map(([k, v]) => {
-        const pair = BUILD_PANEL_STAT_LABELS[String(k).toLowerCase()];
-        const label = pair ? (isEn() ? pair[1] : pair[0]) : k;
-        return `<span class="mini-tag mono">${esc(label)}: ${esc(v)}</span>`;
-      })
-      .join("")}</div>`;
-  }
-
-  const mechList = isEn() && Array.isArray(r.signature_mechanics_en) && r.signature_mechanics_en.length
-    ? r.signature_mechanics_en
-    : r.signature_mechanics;
+  const mechList =
+    isEn() && Array.isArray(r.signature_mechanics_en) && r.signature_mechanics_en.length
+      ? r.signature_mechanics_en
+      : r.signature_mechanics;
   const mechHtml =
     Array.isArray(mechList) && mechList.length
-      ? `<div class="tag-list">${mechList
-          .map((s) => `<span class="mini-tag">✦ ${esc(s)}</span>`)
-          .join("")}</div>`
+      ? `<div class="tag-list">${mechList.map((s) => `<span class="mini-tag">✦ ${esc(s)}</span>`).join("")}</div>`
       : "";
 
   const notesText = pickLang(r.notes, r.notes_en);
 
   return `
-    <article class="build-card">
-      <div class="build-head">
-        <div>
-          <div class="build-subject">${esc(isEn() && item.subjectEn ? item.subjectEn : item.subject)}</div>
-          <h3 class="build-name">${esc(pickLang(r.name, r.name_en) || item.subject)}</h3>
+    <div class="build-detail-body">
+      <div class="build-meta-bar">
+        <div class="build-meta">
+          ${authorHtml}
+          ${r.updated_at ? `<span class="mono">📅 ${esc(r.updated_at)}</span>` : ""}
         </div>
-        <span class="badge badge-gold">${esc(getBuildCatLabel(item.cat) || item.subLabel)}</span>
-      </div>
-
-      <div class="build-meta">
-        ${authorHtml}
-        ${r.updated_at ? `<span class="mono">📅 ${esc(r.updated_at)}</span>` : ""}
+        <div class="build-action-btns">
+          <button type="button" class="btn btn-secondary btn-xs btn-copy-build" data-copy-group="${esc(groupKey)}" data-copy-idx="${activeIdx}">${isEn() ? "Copy Build" : "复制配卡"}</button>
+          ${link ? `<a class="btn btn-secondary btn-xs" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${isEn() ? "Source ↗" : "原视频 ↗"}</a>` : ""}
+        </div>
       </div>
 
       ${
@@ -2949,15 +3108,20 @@ function renderBuildCard(item) {
           : ""
       }
 
-      ${panelHtml}
+      ${corePanelHtml}
+      ${extraPanelHtml}
       ${specialModsHtml}
       ${modsHtml}
       ${operatorExtra}
       ${exaltedHtml}
       ${mechHtml}
-      ${notesText ? `<div class="build-notes">${esc(notesText)}</div>` : ""}
-    </article>
+      ${notesText ? `<div class="build-notes">${highlightBuildNumbers(notesText)}</div>` : ""}
+    </div>
   `;
+}
+
+function renderBuildCard(item) {
+  return renderBuildDetailBody(item, getBuildGroupKey(item), 0);
 }
 
 /* ==========================================================================
@@ -4229,6 +4393,52 @@ function bindEvents() {
   document.getElementById("btnBuildsMore")?.addEventListener("click", () => {
     state.buildsLimit += 36;
     renderBuilds();
+  });
+
+  // 战甲/装备 Tab 切换
+  document.getElementById("buildSubjectTabs")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-group-tab]");
+    if (!btn) return;
+    state.buildsActiveTab = btn.dataset.groupTab;
+    renderBuilds();
+  });
+
+  // 单列分组卡片：流派下拉切换、展开/收起、复制配卡
+  document.getElementById("buildsList")?.addEventListener("change", (e) => {
+    const sel = e.target.closest("[data-variant-for]");
+    if (!sel) return;
+    const key = sel.dataset.variantFor;
+    const idx = parseInt(sel.value, 10) || 0;
+    state.buildsSelectedIdx.set(key, idx);
+    renderBuilds();
+  });
+
+  document.getElementById("buildsList")?.addEventListener("click", async (e) => {
+    const toggleBtn = e.target.closest("[data-toggle-for]");
+    if (toggleBtn) {
+      const key = toggleBtn.dataset.toggleFor;
+      if (state.buildsExpanded.has(key)) {
+        state.buildsExpanded.delete(key);
+      } else {
+        state.buildsExpanded.add(key);
+      }
+      renderBuilds();
+      return;
+    }
+    const copyBtn = e.target.closest("[data-copy-group]");
+    if (copyBtn) {
+      const key = copyBtn.dataset.copyGroup;
+      const idx = parseInt(copyBtn.dataset.copyIdx, 10) || 0;
+      const group = (state.buildsGroups || []).find((g) => g.key === key);
+      const item = group && group.items[idx];
+      if (!item) return;
+      const ok = await copyText(buildCopyTextForItem(item));
+      showToast(
+        ok
+          ? isEn() ? "Build copied to clipboard" : "配卡已复制到剪贴板"
+          : isEn() ? "Copy failed" : "复制失败，请检查剪贴板权限"
+      );
+    }
   });
 
   // 3. 资料图鉴控件

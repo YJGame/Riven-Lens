@@ -1472,40 +1472,250 @@ kbd {
   font-weight: 600;
 }
 
-/* ---------- 2. 玩家固定配卡库 ---------- */
-.builds-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-  gap: 14px;
+:root[data-theme="paper_brutal"] .header-actions #theme-select {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: var(--card-border-width) solid var(--border-color);
+  box-shadow: 2px 2px 0 var(--border-color);
+  font-weight: 600;
+}
+
+:root[data-theme="paper_brutal"] .header-actions #theme-select:hover {
+  border-color: var(--accent);
+}
+
+:root[data-theme="paper_brutal"] .build-subject-tab {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: var(--card-border-width) solid var(--border-color);
+  box-shadow: 2px 2px 0 var(--border-color);
+}
+
+:root[data-theme="paper_brutal"] .build-subject-tab.active {
+  background: var(--accent);
+  color: var(--btn-primary-fg);
+  border-color: var(--accent);
+  box-shadow: 2px 2px 0 var(--border-color);
+}
+
+:root[data-theme="paper_brutal"] .build-panel-cell {
+  background: var(--bg-elevated);
+  border: var(--card-border-width) solid var(--border-color);
+}
+
+:root[data-theme="paper_brutal"] .mod-slot-unconfirmed {
+  background: var(--bg-surface);
+  border-style: dashed;
+  border-color: var(--border-color);
+  color: var(--text-muted);
+}
+
+:root[data-theme="paper_brutal"] .build-notes strong,
+:root[data-theme="paper_brutal"] .build-num {
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+}
+
+/* ---------- 2. 玩家固定配卡库（单列 + 战甲 Tab + 流派下拉） ---------- */
+.build-subject-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  margin-bottom: 10px;
+  scrollbar-width: thin;
+  max-width: 920px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.build-subject-tabs:empty {
+  display: none;
+}
+
+.build-subject-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.build-subject-tab:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.build-subject-tab.active {
+  background: var(--accent);
+  color: var(--btn-primary-fg);
+  border-color: var(--accent);
+}
+
+.build-tab-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.builds-grid,
+.builds-single {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 920px;
+  margin: 0 auto;
 }
 
 .build-card {
   background: var(--bg-surface);
   border: 1px solid var(--gold-border);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   transition: border-color 0.15s ease;
+}
+
+.build-card.is-expanded {
+  gap: 12px;
+  padding: 14px 16px 16px;
 }
 
 .build-card:hover {
   border-color: var(--gold-border-hover);
 }
 
-.build-head {
+.build-row-bar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.build-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 220px;
 }
 
 .build-subject {
-  font-size: 12px;
-  color: var(--gold);
+  font-size: 14.5px;
+  color: var(--text-primary);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.build-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.build-variant-select {
+  flex: 1 1 220px;
+  min-width: 160px;
+  max-width: 380px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
   font-weight: 600;
-  margin-bottom: 2px;
+}
+
+.build-toggle-btn {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.build-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--subtle-line);
+}
+
+.build-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.build-action-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.build-panel-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.build-panel-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--subtle-line);
+  font-size: 12px;
+}
+
+.build-panel-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.build-panel-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.build-panel-value.is-empty {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.build-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+  padding: 0 4px;
+  border-radius: 3px;
 }
 
 .build-name {
@@ -1558,19 +1768,27 @@ kbd {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+  align-items: stretch;
 }
 
 .mod-slot {
   background: var(--bg-elevated);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: var(--radius-sm);
-  padding: 5px 8px;
-  font-size: 12px;
+  padding: 6px 10px;
+  min-height: 36px;
+  font-size: 12.5px;
   color: var(--text-primary);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+}
+
+.mod-slot-unconfirmed {
+  border-style: dashed;
+  color: var(--text-muted);
+  font-style: italic;
 }
 
 .mod-slot-special {
@@ -2357,6 +2575,20 @@ kbd {
   .build-special-mods,
   .mod-grid {
     grid-template-columns: 1fr;
+  }
+
+  .build-panel-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .build-row-controls {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .build-variant-select {
+    max-width: none;
+    min-width: 0;
   }
 
   .filter-row .select-field {
