@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "status": "ok",
-  "updated_at": "2027-01-01T03:48:15Z",
+  "updated_at": "2027-01-01T03:48:36Z",
   "source": "multi-source (browse_wf_oracle, warframestat)",
   "sources_meta": {
     "health": {
@@ -9,7 +9,7 @@
         "url": "https://browse.wf/warframe-public-export-plus/dict.zh.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 302,
+        "elapsed_ms": 192,
         "via": "urllib",
         "error": ""
       },
@@ -17,7 +17,7 @@
         "url": "https://browse.wf/warframe-public-export-plus/dict.en.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 187,
+        "elapsed_ms": 170,
         "via": "urllib",
         "error": ""
       },
@@ -25,7 +25,7 @@
         "url": "https://api.warframe.com/cdn/worldState.php",
         "ok": false,
         "http_status": 403,
-        "elapsed_ms": 77,
+        "elapsed_ms": 151,
         "via": "failed",
         "error": "urllib HTTP 403 Forbidden; curl HTTP 403"
       },
@@ -33,7 +33,7 @@
         "url": "https://content.warframe.com/dynamic/worldState.php",
         "ok": false,
         "http_status": 404,
-        "elapsed_ms": 164,
+        "elapsed_ms": 276,
         "via": "failed",
         "error": "urllib HTTP 404 Not Found; curl HTTP 404"
       },
@@ -41,7 +41,7 @@
         "url": "https://oracle.browse.wf/worldState.min.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 171,
+        "elapsed_ms": 750,
         "via": "urllib",
         "error": ""
       },
@@ -49,7 +49,7 @@
         "url": "https://api.warframestat.us/pc",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 51,
+        "elapsed_ms": 88,
         "via": "urllib",
         "error": ""
       },
@@ -57,7 +57,7 @@
         "url": "https://browse.wf/arbys.txt",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 37,
+        "elapsed_ms": 53,
         "via": "urllib",
         "error": ""
       },
@@ -65,7 +65,7 @@
         "url": "https://oracle.browse.wf/bounty-cycle",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 16,
+        "elapsed_ms": 43,
         "via": "urllib",
         "error": ""
       },
@@ -73,7 +73,7 @@
         "url": "https://oracle.browse.wf/invasions",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 222,
+        "elapsed_ms": 35,
         "via": "urllib",
         "error": ""
       }
@@ -530,17 +530,6 @@
       "enemy": "Corpus",
       "expiry": "2027-01-01T04:09:56Z",
       "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Omnia",
-      "node": "涂沃主厅 (扎里曼)",
-      "node_en": "Tuvul Commons (Zariman)",
-      "missionType": "虚空覆涌",
-      "missionType_en": "Void Cascade",
-      "enemy": "Grineer",
-      "expiry": "2027-01-01T03:48:22Z",
-      "isHard": false,
       "isStorm": false
     },
     {
