@@ -6,7 +6,7 @@
   <title>裂罅透镜 (Riven Lens) · 信息整合门户</title>
   <meta name="description" content="裂罅透镜 (Riven Lens) 零后端静态信息整合门户：实时世界状态、玩家固定配卡库、资料图鉴、遗物速查与桌面端 v3.0 使用手册。" />
   <meta name="color-scheme" content="dark" />
-  <link rel="stylesheet" href="./style.css?v=20261226j" />
+  <link rel="stylesheet" href="./style.css?v=20261231a" />
 </head>
 <body>
   <header class="site-header">
@@ -53,7 +53,7 @@
           <option value="paper_brutal">复古纸刊</option>
         </select>
         <button type="button" id="lang-toggle" class="btn btn-secondary btn-sm" title="Switch Language / 切换语言">EN</button>
-        <a class="repo-link" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">
+        <a class="repo-link" id="headerDownloadBtn" href="#download" data-route="download">
           <span data-i18n="btn_download_desktop">⬇ 桌面端 v3.0</span>
         </a>
       </div>
@@ -367,8 +367,8 @@
           <p class="section-desc">开源、免费、纯视觉 OCR + 只读日志驱动的 Warframe 桌面伴侣</p>
         </div>
         <div class="head-controls">
-          <a class="btn btn-primary" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">
-            ⬇ 前往 GitHub Releases 下载
+          <a class="btn btn-primary" href="#download">
+            ⬇ 前往下载页面
           </a>
         </div>
       </div>
@@ -491,7 +491,7 @@
               <div class="download-sub">提供 Windows 自解压安装包（.exe）与绿色便携版（.zip），遵循 GPL-3.0 开源协议。</div>
             </div>
             <div class="download-actions">
-              <a class="btn btn-primary" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">下载最新 Release</a>
+              <a class="btn btn-primary" href="#download">查看全部下载</a>
               <a class="btn btn-secondary" href="https://github.com/YJGame/Riven-Lens" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
             </div>
           </div>
@@ -506,8 +506,8 @@
           <p class="section-desc">Open-source, free, pure visual OCR + read-only log companion for Warframe</p>
         </div>
         <div class="head-controls">
-          <a class="btn btn-primary" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">
-            ⬇ Download from GitHub Releases
+          <a class="btn btn-primary" href="#download">
+            ⬇ View All Downloads
           </a>
         </div>
       </div>
@@ -598,13 +598,38 @@
               <div class="download-sub">Available as Windows installer (.exe) and portable archive (.zip) under GPL-3.0.</div>
             </div>
             <div class="download-actions">
-              <a class="btn btn-primary" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer">Download Latest Release</a>
+              <a class="btn btn-primary" href="#download">View All Downloads</a>
               <a class="btn btn-secondary" href="https://github.com/YJGame/Riven-Lens" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
             </div>
           </div>
         </article>
       </div>
       </div>
+    </section>
+
+    <!-- ==================== 6. 桌面端下载 ==================== -->
+    <section id="view-download" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1 class="section-title" data-i18n="dl_title">桌面端下载</h1>
+          <p class="section-desc" id="dlMetaLine" data-i18n="dl_loading">正在获取 GitHub Releases 最新版本信息...</p>
+        </div>
+        <div class="head-controls">
+          <button type="button" class="btn btn-secondary" id="btnRefreshDownloads" data-i18n="dl_refresh">↻ 刷新版本</button>
+          <a class="btn btn-secondary" id="dlGithubReleaseLink" href="https://github.com/YJGame/Riven-Lens/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="dl_github_link">GitHub Release ↗</a>
+        </div>
+      </div>
+
+      <div id="dlHero" class="card dl-hero"></div>
+
+      <div id="dlNotice" class="notice-card" hidden>
+        <div class="notice-title" id="dlNoticeTitle"></div>
+        <p class="notice-body" id="dlNoticeBody"></p>
+      </div>
+
+      <div id="dlGroups" class="dl-groups"></div>
+
+      <article class="card dl-guide" id="dlGuide"></article>
     </section>
   </main>
 
@@ -618,6 +643,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="./app.js?v=20261228a"></script>
+  <script type="module" src="./app.js?v=20261231a"></script>
 </body>
 </html>

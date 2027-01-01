@@ -106,7 +106,7 @@ function getModCategoryKey(tp) {
   return pair ? pair[1] : String(tp || "Mod").trim();
 }
 
-const ROUTES = ["worldstate", "builds", "codex", "relics", "manual"];
+const ROUTES = ["worldstate", "builds", "codex", "relics", "manual", "download"];
 
 const FISSURE_SORT_STORAGE_KEY = "rl_fissure_sort";
 const FISSURE_TYPES_STORAGE_KEY = "rl_fissure_types";
@@ -236,6 +236,10 @@ const I18N = {
     tier_req: "安魂 (Requiem)",
     tier_van: "先锋 (Vanguard)",
     btn_more_relics: "加载更多遗物",
+    dl_title: "桌面端下载",
+    dl_loading: "正在获取 GitHub Releases 最新版本信息...",
+    dl_refresh: "↻ 刷新版本",
+    dl_github_link: "GitHub Release ↗",
   },
   "en-US": {
     nav_worldstate: "Worldstate",
@@ -328,6 +332,10 @@ const I18N = {
     tier_req: "Requiem",
     tier_van: "Vanguard",
     btn_more_relics: "Load More Relics",
+    dl_title: "Desktop Downloads",
+    dl_loading: "Fetching latest GitHub Releases metadata...",
+    dl_refresh: "↻ Refresh",
+    dl_github_link: "GitHub Release ↗",
   },
 };
 
@@ -527,6 +535,11 @@ const state = {
   codexLimit: 48,
   codexSearch: "",
   codexTag: "",
+
+  dlData: null,
+  dlFetchedAt: 0,
+  dlIsFallback: false,
+  dlLoading: false,
 
   relicsLoaded: false,
   relicsAll: [],
@@ -1285,6 +1298,9 @@ function applyLanguage(lang) {
   if (state.relicsLoaded) {
     renderAyaBanner();
     renderRelics();
+  }
+  if (state.dlData) {
+    renderDownloads();
   }
 }
 
@@ -3333,6 +3349,445 @@ function renderRelicCard(r) {
 }
 
 /* ==========================================================================
+   6. 桌面端下载页 (#download)
+   ========================================================================== */
+
+const RELEASE_API_URL = "https://api.github.com/repos/YJGame/Riven-Lens/releases/latest";
+const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
+
+// 仅在 GitHub API 限流或离线时作为兜底快照使用
+const RELEASE_FALLBACK = {
+  tag_name: "v3.0.0",
+  name: "Riven Lens v3.0.0 (2026-12-29)",
+  html_url: "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0",
+  published_at: "2026-11-25T23:11:15Z",
+  assets: [
+    {
+      name: "RivenLens_v3.0.0_Windows_Installer.exe",
+      size: 75073587,
+      updated_at: "2026-12-29T22:41:39Z",
+      browser_download_url: "https://github.com/YJGame/Riven-Lens/releases/download/v3.0.0/RivenLens_v3.0.0_Windows_Installer.exe",
+    },
+    {
+      name: "RivenLens_v3.0.0_Windows_Portable.zip",
+      size: 101172208,
+      updated_at: "2026-12-29T22:41:39Z",
+      browser_download_url: "https://github.com/YJGame/Riven-Lens/releases/download/v3.0.0/RivenLens_v3.0.0_Windows_Portable.zip",
+    },
+    {
+      name: "RivenLens_v3.0.0_macOS_arm64.dmg",
+      size: 115894727,
+      updated_at: "2026-12-12T01:47:48Z",
+      browser_download_url: "https://github.com/YJGame/Riven-Lens/releases/download/v3.0.0/RivenLens_v3.0.0_macOS_arm64.dmg",
+    },
+    {
+      name: "RivenLens_v3.0.0_macOS_Source.tar.gz",
+      size: 3726039,
+      updated_at: "2026-12-29T03:53:12Z",
+      browser_download_url: "https://github.com/YJGame/Riven-Lens/releases/download/v3.0.0/RivenLens_v3.0.0_macOS_Source.tar.gz",
+    },
+    {
+      name: "RivenLens_v3.0.0_macOS_Source.zip",
+      size: 3751526,
+      updated_at: "2026-12-29T03:53:12Z",
+      browser_download_url: "https://github.com/YJGame/Riven-Lens/releases/download/v3.0.0/RivenLens_v3.0.0_macOS_Source.zip",
+    },
+    {
+      name: "RivenLens_v3.0.0_Linux_Wayland_Source.tar.gz",
+      size: 3725772,
+      updated_at: "2026-12-29T03:53:12Z",
+      browser_download_url: "https://github.com/YJGame/Riven-Lens/releases/download/v3.0.0/RivenLens_v3.0.0_Linux_Wayland_Source.tar.gz",
+    },
+    {
+      name: "RivenLens_v3.0.0_Linux_Wayland_Source.zip",
+      size: 3755791,
+      updated_at: "2026-12-29T03:53:12Z",
+      browser_download_url: "https://github.com/YJGame/Riven-Lens/releases/download/v3.0.0/RivenLens_v3.0.0_Linux_Wayland_Source.zip",
+    },
+  ],
+};
+
+function formatFileSize(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return "--";
+  if (n >= 1024 * 1024 * 1024) return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${n} B`;
+}
+
+function formatReleaseDateTime(isoStr) {
+  if (!isoStr) return "--";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr);
+  const pad = (x) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatRelativeTime(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "";
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diffSec < 60) return isEn() ? "just now" : "刚刚";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return isEn() ? `${diffMin}m ago` : `${diffMin} 分钟前`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return isEn() ? `${diffHour}h ago` : `${diffHour} 小时前`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 30) return isEn() ? `${diffDay}d ago` : `${diffDay} 天前`;
+  return "";
+}
+
+function describeReleaseAsset(asset) {
+  const name = String(asset?.name || "");
+  const lower = name.toLowerCase();
+
+  let platform = "other";
+  let formatTagZh = "下载文件";
+  let formatTagEn = "File";
+  let labelZh = name;
+  let labelEn = name;
+  let descZh = "GitHub Release 附件文件。";
+  let descEn = "GitHub Release attachment.";
+  let recommended = false;
+  let order = 90;
+
+  if (lower.includes("win") || lower.endsWith(".exe") || lower.endsWith(".msi")) {
+    platform = "windows";
+    if (lower.includes("installer") || lower.endsWith(".exe") || lower.endsWith(".msi")) {
+      formatTagZh = "EXE 安装包";
+      formatTagEn = "EXE Installer";
+      labelZh = "Windows 安装包（推荐）";
+      labelEn = "Windows Installer (Recommended)";
+      descZh = "标准安装向导，开箱即用，自动创建桌面/开始菜单快捷方式；覆盖升级会保留 %APPDATA%\\RivenLens\\ 中的个人配置与愿望单。";
+      descEn = "Standard setup wizard with desktop/Start Menu shortcuts. Ready to run out of the box; upgrades keep your personal settings and wishlist in %APPDATA%\\RivenLens\\.";
+      recommended = true;
+      order = 10;
+    } else if (lower.includes("portable") || lower.endsWith(".zip")) {
+      formatTagZh = "ZIP 便携版";
+      formatTagEn = "Portable ZIP";
+      labelZh = "Windows 绿色便携版（免安装）";
+      labelEn = "Windows Portable Edition";
+      descZh = "解压即可直接运行，适合 U 盘随身携带或不想写入系统安装目录的玩家；配置可放在同目录 data/ 文件夹中。";
+      descEn = "Extract and run without installing. Great for portable drives or avoiding system directories; keeps data alongside the app.";
+      order = 20;
+    }
+  } else if (lower.includes("mac") || lower.includes("darwin") || lower.endsWith(".dmg")) {
+    platform = "macos";
+    if (lower.endsWith(".dmg")) {
+      const isArm = lower.includes("arm64") || lower.includes("apple");
+      formatTagZh = isArm ? "DMG (arm64)" : "DMG 镜像";
+      formatTagEn = isArm ? "DMG (arm64)" : "DMG Image";
+      labelZh = isArm ? "macOS 安装镜像（Apple Silicon M1/M2/M3/M4）" : "macOS 安装镜像 (.dmg)";
+      labelEn = isArm ? "macOS Installer (Apple Silicon arm64)" : "macOS Installer (.dmg)";
+      descZh = "预编译 macOS 应用镜像，打开后拖入「应用程序」即可使用（首次运行若遇拦截可在系统隐私设置中允许打开）。";
+      descEn = "Pre-built macOS disk image. Open and drag to Applications (allow in Privacy & Security if Gatekeeper prompts on first launch).";
+      order = 10;
+    } else if (lower.includes("source")) {
+      const isTar = lower.endsWith(".tar.gz");
+      formatTagZh = isTar ? "源码 tar.gz" : "源码 zip";
+      formatTagEn = isTar ? "Source tar.gz" : "Source zip";
+      labelZh = isTar ? "macOS 独立运行源码包（tar.gz）" : "macOS 独立运行源码包（zip）";
+      labelEn = isTar ? "macOS Source Bundle (tar.gz)" : "macOS Source Bundle (zip)";
+      descZh = isTar
+        ? "含 macOS 适配源码与本地启动脚本，适合开发者或 Intel Mac 用户在 Python 环境下自行运行/打包（tar.gz 适合终端解压）。"
+        : "含 macOS 适配源码与本地启动脚本，适合开发者或 Intel Mac 用户在 Python 环境下自行运行/打包（zip 适合访达双击解压）。";
+      descEn = isTar
+        ? "Contains macOS-adapted source code and startup scripts for developers or Intel Mac users (tar.gz for terminal extraction)."
+        : "Contains macOS-adapted source code and startup scripts for developers or Intel Mac users (zip for Finder extraction).";
+      order = isTar ? 30 : 25;
+    }
+  } else if (lower.includes("linux") || lower.endsWith(".appimage") || lower.endsWith(".deb") || lower.endsWith(".rpm")) {
+    platform = "linux";
+    if (lower.endsWith(".appimage")) {
+      formatTagZh = "AppImage";
+      formatTagEn = "AppImage";
+      labelZh = "Linux AppImage 免安装程序";
+      labelEn = "Linux AppImage";
+      descZh = "赋予可执行权限后直接运行，无需系统安装。";
+      descEn = "Mark as executable and run directly on Linux.";
+      order = 10;
+    } else if (lower.endsWith(".deb")) {
+      formatTagZh = "DEB 包";
+      formatTagEn = "DEB Package";
+      labelZh = "Linux Debian / Ubuntu 安装包";
+      labelEn = "Linux Debian / Ubuntu Package";
+      descZh = "适用于 Ubuntu / Debian / Linux Mint 等发行版。";
+      descEn = "Package for Ubuntu, Debian, Linux Mint, and derivatives.";
+      order = 15;
+    } else if (lower.includes("source")) {
+      const isWayland = lower.includes("wayland");
+      const isTar = lower.endsWith(".tar.gz");
+      formatTagZh = isTar ? "源码 tar.gz" : "源码 zip";
+      formatTagEn = isTar ? "Source tar.gz" : "Source zip";
+      labelZh = isWayland
+        ? `Linux (Wayland) 源码包（${isTar ? "tar.gz" : "zip"}）`
+        : `Linux 源码包（${isTar ? "tar.gz" : "zip"}）`;
+      labelEn = isWayland
+        ? `Linux (Wayland) Source Bundle (${isTar ? "tar.gz" : "zip"})`
+        : `Linux Source Bundle (${isTar ? "tar.gz" : "zip"})`;
+      descZh = isTar
+        ? "适配 Linux Wayland 环境的源码包与运行脚本，推荐终端解压后按说明在 Python 环境中运行。"
+        : "适配 Linux Wayland 环境的源码包与运行脚本，适合图形界面直接解压后按说明运行。";
+      descEn = isTar
+        ? "Source code and launcher scripts tailored for Linux Wayland (tar.gz for terminal extraction)."
+        : "Source code and launcher scripts tailored for Linux Wayland (zip for GUI archive managers).";
+      order = isTar ? 30 : 25;
+    }
+  } else if (lower.includes("android") || lower.endsWith(".apk")) {
+    platform = "android";
+    formatTagZh = "APK 安装包";
+    formatTagEn = "APK";
+    labelZh = "Android 客户端安装包";
+    labelEn = "Android APK Package";
+    descZh = "Android 移动端安装包，下载后允许安装未知来源应用即可。";
+    descEn = "Android package; download and allow installation from unknown sources.";
+    order = 10;
+  } else if (lower.includes("sha256") || lower.includes("checksum")) {
+    formatTagZh = "校验文件";
+    formatTagEn = "Checksum";
+    labelZh = "SHA-256 文件校验和";
+    labelEn = "SHA-256 Checksum File";
+    descZh = "用于验证下载文件完整性和防篡改。";
+    descEn = "Verify integrity of downloaded release files.";
+    order = 95;
+  }
+
+  return {
+    platform,
+    formatTag: isEn() ? formatTagEn : formatTagZh,
+    label: isEn() ? labelEn : labelZh,
+    desc: isEn() ? descEn : descZh,
+    recommended,
+    order,
+  };
+}
+
+function getPlatformMeta(platform) {
+  const map = {
+    windows: { icon: "nav_worldstate.png", zh: "Windows 桌面版", en: "Windows Desktop", emoji: "🪟" },
+    macos: { icon: "nav_codex.png", zh: "macOS 版本", en: "macOS", emoji: "🍎" },
+    linux: { icon: "nav_relic.png", zh: "Linux 版本", en: "Linux", emoji: "🐧" },
+    android: { icon: "loot.png", zh: "Android 版本", en: "Android", emoji: "🤖" },
+    other: { icon: "loot.png", zh: "其他文件 / 附件", en: "Other Files", emoji: "📦" },
+  };
+  const info = map[platform] || map.other;
+  return {
+    title: isEn() ? info.en : info.zh,
+    emoji: info.emoji,
+  };
+}
+
+async function loadDownloads(forceRefresh = false) {
+  if (state.dlLoading) return;
+  if (!forceRefresh && state.dlData && Date.now() - state.dlFetchedAt < RELEASE_CACHE_TTL_MS) {
+    renderDownloads();
+    return;
+  }
+
+  state.dlLoading = true;
+  const metaLine = document.getElementById("dlMetaLine");
+  if (metaLine && !state.dlData) {
+    metaLine.textContent = t("dl_loading");
+  }
+
+  try {
+    const resp = await fetch(RELEASE_API_URL, {
+      headers: { Accept: "application/vnd.github+json" },
+      cache: forceRefresh ? "no-cache" : "default",
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    if (!data || !Array.isArray(data.assets)) throw new Error("Invalid release payload");
+    state.dlData = data;
+    state.dlIsFallback = false;
+    state.dlFetchedAt = Date.now();
+    if (forceRefresh) {
+      showToast(isEn() ? "Release metadata refreshed" : "已刷新最新版本信息");
+    }
+  } catch (err) {
+    if (!state.dlData) {
+      state.dlData = RELEASE_FALLBACK;
+      state.dlIsFallback = true;
+      state.dlFetchedAt = Date.now();
+    } else if (forceRefresh) {
+      showToast(
+        isEn()
+          ? `Refresh failed (${err.message}), keeping current list`
+          : `刷新失败（${err.message}），保留当前列表`
+      );
+    }
+  } finally {
+    state.dlLoading = false;
+    renderDownloads();
+  }
+}
+
+function renderDownloads() {
+  const data = state.dlData || RELEASE_FALLBACK;
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+
+  // 计算所有附件中最新的 updated_at，若无则退回 published_at
+  let latestUpdatedIso = data.published_at || "";
+  let latestMs = latestUpdatedIso ? Date.parse(latestUpdatedIso) : 0;
+  for (const a of assets) {
+    const tMs = a.updated_at ? Date.parse(a.updated_at) : 0;
+    if (tMs > latestMs) {
+      latestMs = tMs;
+      latestUpdatedIso = a.updated_at;
+    }
+  }
+
+  const latestFormatted = formatReleaseDateTime(latestUpdatedIso);
+  const latestRel = formatRelativeTime(latestUpdatedIso);
+  const publishedFormatted = formatReleaseDateTime(data.published_at);
+
+  const metaLine = document.getElementById("dlMetaLine");
+  if (metaLine) {
+    metaLine.textContent = isEn()
+      ? `Latest update: ${latestFormatted}${latestRel ? ` (${latestRel})` : ""} · ${assets.length} files available · Source: ${state.dlIsFallback ? "Cached fallback" : "GitHub Releases API"}`
+      : `最新更新时间：${latestFormatted}${latestRel ? `（${latestRel}）` : ""} · 共 ${assets.length} 个下载文件 · 数据源：${state.dlIsFallback ? "本地兜底快照" : "GitHub Releases 实时接口"}`;
+  }
+
+  const ghLink = document.getElementById("dlGithubReleaseLink");
+  if (ghLink && data.html_url) {
+    ghLink.href = data.html_url;
+  }
+
+  const hero = document.getElementById("dlHero");
+  if (hero) {
+    hero.innerHTML = `
+      <div class="dl-hero-main">
+        <div>
+          <div class="dl-hero-title-row">
+            <h2 class="dl-version">${esc(data.name || data.tag_name || "Latest Release")}</h2>
+            <span class="badge badge-accent">${esc(data.tag_name || "latest")}</span>
+            <span class="badge">${state.dlIsFallback ? (isEn() ? "Offline Fallback" : "兜底快照") : (isEn() ? "Live from GitHub" : "实时同步")}</span>
+          </div>
+          <p class="section-desc" style="margin:6px 0 0;">
+            ${isEn()
+              ? "Choose the build that matches your operating system. Every file below links directly to official GitHub Releases."
+              : "请选择适合你操作系统的版本下载。下方所有链接均直连 GitHub 官方 Releases。"}
+          </p>
+        </div>
+        <div class="dl-hero-stats">
+          <div class="dl-stat">
+            <span class="dl-stat-label">${isEn() ? "Latest File Update" : "最新更新时间"}</span>
+            <span class="dl-stat-value">${esc(latestFormatted)}</span>
+          </div>
+          <div class="dl-stat">
+            <span class="dl-stat-label">${isEn() ? "Initial Release" : "版本发布日期"}</span>
+            <span class="dl-stat-value">${esc(publishedFormatted)}</span>
+          </div>
+          <div class="dl-stat">
+            <span class="dl-stat-label">${isEn() ? "Total Assets" : "下载项数量"}</span>
+            <span class="dl-stat-value">${assets.length}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const notice = document.getElementById("dlNotice");
+  const noticeTitle = document.getElementById("dlNoticeTitle");
+  const noticeBody = document.getElementById("dlNoticeBody");
+  if (notice && noticeTitle && noticeBody) {
+    if (state.dlIsFallback) {
+      notice.hidden = false;
+      noticeTitle.textContent = isEn()
+        ? "Showing cached release metadata"
+        : "当前展示的是本地兜底版本信息";
+      noticeBody.textContent = isEn()
+        ? "GitHub API could not be reached right now (network or rate limit). You can still download directly using the links below or open GitHub Releases."
+        : "暂时无法访问 GitHub API（可能是网络波动或频率限制）。下方链接仍可正常直连下载，你也可以点击右上角前往 GitHub Release 页面查看最新附件。";
+    } else {
+      notice.hidden = true;
+    }
+  }
+
+  const groupsEl = document.getElementById("dlGroups");
+  if (groupsEl) {
+    const grouped = { windows: [], macos: [], linux: [], android: [], other: [] };
+    for (const asset of assets) {
+      const info = describeReleaseAsset(asset);
+      (grouped[info.platform] || grouped.other).push({ asset, info });
+    }
+
+    const platformOrder = ["windows", "macos", "linux", "android", "other"];
+    groupsEl.innerHTML = platformOrder
+      .filter((p) => grouped[p].length > 0)
+      .map((p) => {
+        const meta = getPlatformMeta(p);
+        const items = grouped[p].sort((a, b) => a.info.order - b.info.order);
+        const cardsHtml = items
+          .map(({ asset, info }) => {
+            const updatedStr = formatReleaseDateTime(asset.updated_at);
+            const relStr = formatRelativeTime(asset.updated_at);
+            const sizeStr = formatFileSize(asset.size);
+            return `
+              <div class="dl-card${info.recommended ? " dl-card-recommended" : ""}">
+                <div class="dl-card-top">
+                  <h3 class="dl-card-title">${esc(info.label)}</h3>
+                  <div class="dl-badges">
+                    ${info.recommended ? `<span class="badge dl-badge-rec">${isEn() ? "Recommended" : "推荐"}</span>` : ""}
+                    <span class="badge">${esc(info.formatTag)}</span>
+                  </div>
+                </div>
+                <p class="dl-card-desc">${esc(info.desc)}</p>
+                <div class="dl-file-name" title="${esc(asset.name)}">${esc(asset.name)}</div>
+                <div class="dl-meta">
+                  <span>${isEn() ? "Updated" : "更新"}: ${esc(updatedStr)}${relStr ? ` (${esc(relStr)})` : ""}</span>
+                  <span>${esc(sizeStr)}</span>
+                </div>
+                <div class="dl-actions">
+                  <a class="btn ${info.recommended ? "btn-primary" : "btn-secondary"}" href="${esc(asset.browser_download_url)}" target="_blank" rel="noopener noreferrer">
+                    ⬇ ${isEn() ? "Download" : "立即下载"} (${esc(sizeStr)})
+                  </a>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <article class="card">
+            <div class="dl-group-head">
+              <h2 class="dl-group-title"><span aria-hidden="true">${meta.emoji}</span> ${esc(meta.title)}</h2>
+              <span class="badge">${items.length} ${isEn() ? (items.length === 1 ? "file" : "files") : "个文件"}</span>
+            </div>
+            <div class="dl-grid">${cardsHtml}</div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  const guideEl = document.getElementById("dlGuide");
+  if (guideEl) {
+    guideEl.innerHTML = isEn()
+      ? `
+        <h2 class="dl-guide-title">How to Choose?</h2>
+        <ul class="dl-guide-list">
+          <li><strong>Windows users</strong>: Pick <code>Windows Installer (.exe)</code> for the simplest setup and smooth upgrades. Choose <code>Portable (.zip)</code> if you prefer extract-and-run without installation.</li>
+          <li><strong>macOS users</strong>: Apple Silicon (M1–M4) Macs can use the pre-built <code>arm64.dmg</code> directly. Note its update timestamp above; for the newest cross-platform updates or Intel Macs, use the <code>macOS Source</code> bundle.</li>
+          <li><strong>Linux users</strong>: Grab <code>Linux Wayland Source</code> (<code>.tar.gz</code> for terminal or <code>.zip</code> for GUI) and follow the included launch instructions.</li>
+          <li><strong>Data safety</strong>: User configs and wishlists are stored locally in <code>%APPDATA%\\RivenLens\\</code> (or portable <code>data/</code>) and are preserved across upgrades.</li>
+        </ul>
+      `
+      : `
+        <h2 class="dl-guide-title">怎么选最适合你的版本？</h2>
+        <ul class="dl-guide-list">
+          <li><strong>Windows 玩家（绝大多数用户）</strong>：优先下载带「推荐」标签的 <code>Windows 安装包 (.exe)</code>；如果你不想走安装向导或想放进 U 盘随身使用，选择 <code>绿色便携版 (.zip)</code>。</li>
+          <li><strong>macOS 用户</strong>：Apple Silicon（M1–M4）芯片可直接下载预编译 <code>arm64.dmg</code>；留意上方标注的各自更新时间，若需最新源码适配或使用 Intel Mac，请下载 <code>macOS 独立运行源码包</code>。</li>
+          <li><strong>Linux 用户</strong>：下载 <code>Linux (Wayland) 源码包</code>（终端推荐 <code>.tar.gz</code>，图形界面推荐 <code>.zip</code>），解压后按包内说明在 Python 环境中运行。</li>
+          <li><strong>升级不丢数据</strong>：个人配置与愿望单存储在本地 <code>%APPDATA%\\RivenLens\\</code>（便携版亦可存放在同目录 <code>data/</code>），覆盖升级绝不会清空个人数据。</li>
+        </ul>
+      `;
+  }
+}
+
+/* ==========================================================================
    路由与事件绑定
    ========================================================================== */
 
@@ -3348,6 +3803,11 @@ function setRoute(route) {
     a.classList.toggle("active", a.dataset.route === route);
   });
 
+  const dlBtn = document.getElementById("headerDownloadBtn");
+  if (dlBtn) {
+    dlBtn.classList.toggle("active", route === "download");
+  }
+
   ROUTES.forEach((r) => {
     const sec = document.getElementById(`view-${r}`);
     if (sec) sec.hidden = r !== route;
@@ -3359,6 +3819,8 @@ function setRoute(route) {
     switchCodexSub(state.codexSub);
   } else if (route === "relics") {
     loadRelicsOnce();
+  } else if (route === "download") {
+    loadDownloads(false);
   }
 }
 
@@ -3380,6 +3842,11 @@ function bindEvents() {
   document.getElementById("btnRefreshWs")?.addEventListener("click", () => {
     loadWorldstate();
     showToast("已重新读取世界状态快照");
+  });
+
+  // 5. 下载页刷新
+  document.getElementById("btnRefreshDownloads")?.addEventListener("click", () => {
+    loadDownloads(true);
   });
 
   // 世界状态显示设置浮层
