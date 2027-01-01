@@ -1,0 +1,710 @@
+{
+  "schema_version": "1.6",
+  "game_patch_target": "2026-Q4",
+  "updated_at": "2026-12-23",
+  "slot_order_stat_summary_sync": true,
+  "glaive_throw_default_heavy": true,
+  "scenarios": {
+    "starter": {
+      "label": "开荒过渡（0-1 Forma）",
+      "preferred_elements": [
+        "viral_heat",
+        "viral_slash",
+        "corrosive"
+      ],
+      "allow_faction_mods": false
+    },
+    "sp_ready": {
+      "label": "正常钢铁之路（1-3 Forma）",
+      "preferred_elements": [
+        "viral_slash",
+        "viral_heat",
+        "electric_influence"
+      ],
+      "allow_faction_mods": false
+    }
+  },
+  "element_rules": {
+    "dot_scaling_elements": [
+      "electricity",
+      "heat",
+      "toxin"
+    ],
+    "aoe_spread_elements": [
+      "gas",
+      "blast",
+      "electricity"
+    ],
+    "min_viral_effective_sc": 0.25,
+    "forced_electric_throw_weapons": [
+      "xoris",
+      "falcor"
+    ],
+    "viral_priority_note": "病毒异常最高提供 3.25x 生命与 DoT 伤害放大，仍为通用首选；但有效触发率低于 25% 且无外部 Primer 时取消病毒额外加权，避免低触发重击/投掷武器为纸面病毒浪费槽位；电/火/毒 DoT 可直接被对应单元素 Mod 放大。",
+    "disallow_dead_compound_for_influence": true
+  },
+  "archetype_rules": {
+    "primary_crit_status": {
+      "label": "主武器 · 暴击/异常通用",
+      "default_arcane": "Primary Merciless",
+      "skip_base_damage_when_arcane": true,
+      "core_slots": [
+        "multishot_galvanized",
+        "gunco_galvanized",
+        "crit_chance",
+        "crit_damage",
+        "element_1",
+        "element_2",
+        "hunter_munitions_or_fire_rate",
+        "flex_or_riven"
+      ],
+      "dilution_penalties": {
+        "base_damage_with_arcane": -0.35,
+        "triple_element_without_primer": -0.15
+      }
+    },
+    "secondary_primer": {
+      "label": "副武器 · 上状态工具枪",
+      "default_arcane": "Secondary Encumber",
+      "priority_buckets": [
+        "status_chance",
+        "multishot",
+        "fire_rate",
+        "magazine_reload",
+        "compound_elements"
+      ],
+      "penalized_buckets": [
+        "crit_chance",
+        "crit_damage",
+        "base_damage"
+      ]
+    },
+    "melee_influence": {
+      "label": "近战 · 势力扩散 (Influence)",
+      "default_arcane": "Melee Influence",
+      "core_slots": [
+        "blood_rush",
+        "weeping_wounds",
+        "condition_overload",
+        "attack_speed",
+        "range",
+        "electric_mod",
+        "galvanized_elementalist_or_gas_electric",
+        "flex_or_riven"
+      ],
+      "recommended_exilus": [
+        "Tennokai"
+      ],
+      "notes": "优先保证电伤权重触发 Melee Influence（可搭纯电或气体+电），避免无外部上电时混出无电复合元素。"
+    },
+    "melee_heavy": {
+      "label": "近战 · 重击/投掷爆发",
+      "default_arcane": "Melee Influence",
+      "core_slots": [
+        "galvanized_reflex",
+        "killing_blow",
+        "crit_chance_heavy",
+        "crit_damage",
+        "initial_combo_or_element",
+        "galvanized_elementalist",
+        "base_damage",
+        "flex_or_riven"
+      ],
+      "exclude_slam_mods": true,
+      "slam_only_mods": [
+        "Seismic Wave",
+        "震波"
+      ],
+      "glaive_throw_priority_mods": [
+        "Volatile Quick Return",
+        "易爆速返",
+        "Power Throw",
+        "奋力一掷"
+      ],
+      "glaive_throw_bonus_weight": 1.38,
+      "do_not_replace_map": {
+        "Galvanized Steel": [
+          "Organ Shatter",
+          "Amalgam Organ Shatter"
+        ]
+      }
+    },
+    "melee_slam": {
+      "label": "近战 · 重击砸地流",
+      "default_arcane": "Melee Influence",
+      "core_slots": [
+        "slam_damage",
+        "killing_blow",
+        "galvanized_reflex",
+        "crit_chance_heavy",
+        "crit_damage",
+        "electric_mod",
+        "base_damage",
+        "flex_or_riven"
+      ]
+    }
+  },
+  "gunco_scaling_rules": {
+    "additive_with_base_damage_default": true,
+    "multiplicative_bonus_weight": 1.25,
+    "aoe_radial_no_gunco": true,
+    "aoe_gunco_penalty": -0.6,
+    "note": "径向爆炸(AoE)为主的武器，镀层异常(Galvanized Aptitude/Savvy/Shot)对爆炸伤害不生效，自动推荐时应大幅降权；乘算武器则加权。"
+  },
+  "hunter_munitions_rules": {
+    "min_effective_cc": 0.4,
+    "low_cc_penalty": -0.8,
+    "mods": [
+      "Hunter Munitions",
+      "猎人 战备",
+      "猎人战利品"
+    ],
+    "note": "有效暴击率低于 40% 时，猎人战利品触发出血极其不稳定，自动推荐应大幅降权/禁止优先塞入。"
+  },
+  "crit_viability_rules": {
+    "low_cd_cutoff": 1.8,
+    "high_cd_low_cc_exception": {
+      "max_base_cc": 0.15,
+      "min_base_cd": 3.5,
+      "required_flat_cc_arcanes": [
+        "Secondary Enervate",
+        "失活",
+        "Arcane Avenger"
+      ],
+      "fallback_when_no_flat_cc_arcane": "penalize_pure_crit_damage",
+      "pure_crit_damage_penalty_without_flat_cc": -0.5,
+      "recommended_arcane_secondary": "Secondary Enervate",
+      "keep_buckets": [
+        "crit_damage"
+      ],
+      "note": "低暴率但高爆伤武器（如 Kuva Nukor 7% / 5.0x）只有在搭配失活(Secondary Enervate)等平坦暴率赋能时才解锁高爆伤特例；若当前赋能为瀑流·耀炎等无暴率赋能且总暴率仍低于 15%，必须降权纯爆伤 Mod，避免 7% 暴率裸堆 12.5x 爆伤。"
+    },
+    "melee_crit_stacking_rules": {
+      "max_stacking_crit_mods": 2,
+      "excess_crit_stack_penalty": -0.55,
+      "stacking_crit_mods": [
+        "Galvanized Steel",
+        "Blood Rush",
+        "Gladiator Might",
+        "Sacrificial Steel",
+        "True Steel",
+        "镀层 斩铁",
+        "急进猛突",
+        "角斗士 威猛",
+        "牺牲 斩铁",
+        "斩铁"
+      ],
+      "note": "禁止在同一套近战推荐中同时塞入镀层斩铁 + 急进猛突 + 角斗士威猛等 3 张叠加暴击卡，避免暴率溢出而触发为 +0%，优先腾出槽位给创口溃烂或电伤/元素卡。"
+    }
+  },
+  "feel_and_fire_rate_rules": {
+    "prefer_consistent_fire_rate": true,
+    "conditional_fire_rate_penalty": 0.65,
+    "conditional_mods_penalty": 0.5,
+    "max_recommended_fire_rate_bonus": 1.1,
+    "excess_fire_rate_penalty": -0.4,
+    "conditional_fire_rate_mods": [
+      "Pressurized Magazine",
+      "Spring-Loaded Chamber",
+      "Repeater Clip",
+      "增压弹匣",
+      "簧压膛室",
+      "转轮弹匣",
+      "连发弹夹"
+    ],
+    "conditional_crit_mods": [
+      "Hydraulic Crosshairs",
+      "Argon Scope",
+      "Laser Sight",
+      "Sharpened Bullets",
+      "Bladed Rounds",
+      "Shrapnel Shot",
+      "液压准心",
+      "氩晶瞄具",
+      "氩格瞄具",
+      "雷射瞄具",
+      "激光瞄准",
+      "尖锐子弹",
+      "尖刃弹头",
+      "破片射击"
+    ],
+    "note": "需要装弹/爆头后瞄准等额外操作触发的射速/暴率 Mod 会导致手感不稳定，自动推荐时按 0.65 折损系数降权，优先使用常驻 Mod；总射速加成超过 +110% 后施加软上限惩罚。"
+  },
+  "negative_accuracy_damage_rules": {
+    "mods": [
+      "Magnum Force",
+      "Heavy Caliber",
+      "重装火力",
+      "重口径"
+    ],
+    "penalty_with_damage_arcane_or_gunco": -0.55,
+    "note": "重装火力/重口径存在负精准度惩罚；当武器已装备高基伤赋能或镀层异常增伤(GunCO)时，大幅降权避免挤占副武器/主武器第 8 槽。"
+  },
+  "weapon_augment_priority": {
+    "Ocucor": [
+      "Sentient Surge",
+      "Sentient 涌现",
+      "Sentient 涌动"
+    ],
+    "Sobek": [
+      "Acid Shells",
+      "酸性弹药",
+      "酸液弹壳"
+    ],
+    "Ogris": [
+      "Nightwatch Napalm",
+      "夜巡燃烧弹"
+    ],
+    "Catabolyst": [
+      "Critical Mutation",
+      "关键突变",
+      "暴击变异"
+    ],
+    "Jat Kittag": [
+      "Vulcan Blitz",
+      "火神闪击",
+      "火神闪电战"
+    ],
+    "Glaive": [
+      "Volatile Quick Return",
+      "易爆速返",
+      "易爆快速反弹"
+    ],
+    "Xoris": [
+      "Volatile Quick Return",
+      "易爆速返",
+      "易爆快速反弹"
+    ],
+    "Cerata": [
+      "Volatile Quick Return",
+      "易爆速返",
+      "易爆快速反弹"
+    ],
+    "Falcor": [
+      "Volatile Quick Return",
+      "易爆速返",
+      "易爆快速反弹"
+    ],
+    "Hek": {
+      "mods": [
+        "Scattered Justice",
+        "散射正义"
+      ],
+      "exclude_variants": [
+        "Kuva Hek",
+        "赤毒·海克"
+      ]
+    }
+  },
+  "mod_set_bonuses": {
+    "kinbound": {
+      "name_zh": "胞绊套装",
+      "name_en": "Kinbound Set",
+      "mods": [
+        "kinbound_hornet_strike",
+        "kinbound_gunslinger"
+      ],
+      "min_pieces": 2,
+      "total_pieces": 2,
+      "bonus_at_2": {
+        "damage": 0.55,
+        "fire_rate": 0.33,
+        "desc_zh": "胞绊卡主属性 +25%（额外 +55% 伤害 · +33% 射速 · 对 Sentient 伤害提升）",
+        "desc_en": "+25% Kinbound stat boost (extra +55% Damage · +33% Fire Rate · Sentient DMG)"
+      }
+    },
+    "sacrificial": {
+      "name_zh": "牺牲套装",
+      "name_en": "Sacrificial Set",
+      "mods": [
+        "sacrificial_pressure",
+        "sacrificial_steel"
+      ],
+      "min_pieces": 2,
+      "total_pieces": 2,
+      "bonus_at_2": {
+        "damage": 0.275,
+        "crit_chance": 0.55,
+        "desc_zh": "牺牲卡主属性 +25%（额外 +27.5% 近战伤害 · +55% 暴击几率 · 对 Sentient 伤害提升）",
+        "desc_en": "+25% Sacrificial stat boost (extra +27.5% Melee DMG · +55% Crit Chance · Sentient DMG)"
+      }
+    }
+  },
+  "incarnon_overrides": {
+    "Torid": {
+      "base_cc": 0.43,
+      "base_cd": 2.6,
+      "base_sc": 0.43,
+      "is_beam": true,
+      "incarnon_base": {
+        "base_cc": 0.35,
+        "base_cd": 2.6,
+        "base_sc": 0.35
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "final_fusillade",
+            "name": "终结齐发 (Final Fusillade)",
+            "desc": "+31 基础伤害；末发 +100% 多重",
+            "stat_delta": {
+              "base_damage": 31
+            },
+            "default": true
+          },
+          {
+            "id": "plentiful_mayhem",
+            "name": "丰饶混乱 (Plentiful Mayhem)",
+            "desc": "+25 基础伤害；灵化 +20% 弹药效率",
+            "stat_delta": {
+              "base_damage": 25
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swift_deliverance",
+            "name": "迅速判决 (Swift Deliverance)",
+            "desc": "+50% 投射物速度",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+5 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "resilient_focus",
+            "name": "再续恐惧 (Renewed Horror)",
+            "desc": "-40% 后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "commodores_fortune",
+            "name": "准将沐福 (Commodore's Fortune)",
+            "desc": "+15% 基础暴率",
+            "stat_delta": {
+              "base_cc": 0.15
+            },
+            "default": false
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": true
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+15% 基础触发",
+            "stat_delta": {
+              "base_sc": 0.15
+            },
+            "default": false
+          }
+        ]
+      },
+      "note": "灵化形态（含常用双暴进化加成）为高暴高触连锁光束，避免按本体 15% 暴率低估。"
+    },
+    "Burston": {
+      "base_cc": 0.34,
+      "base_cd": 2.6,
+      "base_sc": 0.32,
+      "incarnon_base": {
+        "base_cc": 0.24,
+        "base_cd": 2.0,
+        "base_sc": 0.32
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "fortress_salvo",
+            "name": "要塞齐射 (Fortress Salvo)",
+            "desc": "+26 基础伤害；高护甲 +2 穿透",
+            "stat_delta": {
+              "base_damage": 26
+            },
+            "default": true
+          },
+          {
+            "id": "gilded_chamber",
+            "name": "强制终结 (Forceful Finality)",
+            "desc": "+24 基础伤害；+30% 装填速度",
+            "stat_delta": {
+              "base_damage": 24,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "kinetic_battle",
+            "name": "动能战斗 (Kinetic Battle)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+15 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+10% 基础暴率 · +0.6× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_cd": 0.6
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+6% 基础暴率 · +6% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.06,
+              "base_sc": 0.06
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+12% 基础触发",
+            "stat_delta": {
+              "base_sc": 0.12
+            },
+            "default": false
+          }
+        ]
+      },
+      "note": "灵化形态为高射速范围双暴步枪。"
+    },
+    "Latron": {
+      "base_cc": 0.48,
+      "base_cd": 3.0,
+      "base_sc": 0.24,
+      "incarnon_base": {
+        "base_cc": 0.34,
+        "base_cd": 2.8,
+        "base_sc": 0.24
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "riddled_target",
+            "name": "百孔千疮 (Riddled Target)",
+            "desc": "+10 基础伤害 · +20% 多重射击",
+            "stat_delta": {
+              "base_damage": 10,
+              "multishot": 0.2
+            },
+            "default": true
+          },
+          {
+            "id": "swift_punishment",
+            "name": "迅捷惩罚 (Swift Punishment)",
+            "desc": "+16 基础伤害；高移速 +20% 伤害",
+            "stat_delta": {
+              "base_damage": 16
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+15 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+14% 基础暴率 · +0.2× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.2
+            },
+            "default": true
+          },
+          {
+            "id": "flensing_spikes",
+            "name": "剥肤利钉 (Flensing Spikes)",
+            "desc": "穿刺异常剥离 20% 护甲 · +6% 基础触发",
+            "stat_delta": {
+              "base_sc": 0.06
+            },
+            "default": false
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          }
+        ]
+      },
+      "note": "灵化形态为高暴高爆伤弹射炮。"
+    },
+    "Dual Toxocyst": {
+      "base_cc": 0.36,
+      "base_cd": 2.8,
+      "base_sc": 0.36,
+      "incarnon_base": {
+        "base_cc": 0.21,
+        "base_cd": 2.2,
+        "base_sc": 0.36
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "fevered_frenzy",
+            "name": "狂热乱暴 (Fevered Frenzy)",
+            "desc": "+25 基础伤害 · +30% 射速",
+            "stat_delta": {
+              "base_damage": 25,
+              "fire_rate": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "marksman_focus",
+            "name": "善射之焦 (Marksman's Focus)",
+            "desc": "+30 基础伤害；弱点命中回弹",
+            "stat_delta": {
+              "base_damage": 30
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+6 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "commodores_fortune",
+            "name": "准将沐福 (Commodore's Fortune)",
+            "desc": "+15% 基础暴率 · +0.6× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.15,
+              "base_cd": 0.6
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+15% 基础触发",
+            "stat_delta": {
+              "base_sc": 0.15
+            },
+            "default": false
+          }
+        ]
+      },
+      "note": "灵化形态为全自动连跳双暴副手。"
+    }
+  },
+  "riven_replacement_rules": {
+    "replaces_bucket_map": {
+      "crit_chance": "crit_chance",
+      "crit_damage": "crit_damage",
+      "multishot": "multishot_galvanized",
+      "fire_rate": "fire_rate",
+      "toxin": "element_1",
+      "cold": "element_2",
+      "electric": "electric_mod"
+    },
+    "harmless_negatives": [
+      "zoom",
+      "recoil",
+      "ammo_max",
+      "infested_damage",
+      "impact_damage"
+    ]
+  }
+}

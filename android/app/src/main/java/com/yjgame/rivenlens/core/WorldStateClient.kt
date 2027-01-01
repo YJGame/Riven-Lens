@@ -4,7 +4,13 @@ import com.yjgame.rivenlens.data.ArchimedeaEntry
 import com.yjgame.rivenlens.data.AssetDataStore
 import com.yjgame.rivenlens.data.WorldStateZhDict
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -13,6 +19,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlin.math.floor
 import kotlin.math.max
 
@@ -103,7 +110,8 @@ data class CalendarDayEntry(
 data class CalendarInfo(
     val seasonZh: String,
     val yearIteration: Int,
-    val days: List<CalendarDayEntry>
+    val days: List<CalendarDayEntry>,
+    val expiryEpochSec: Long = 0L
 )
 
 data class TimedEventEntry(
@@ -149,12 +157,24 @@ data class KuvaMissionEntry(
     val expiryEpochSec: Long
 )
 
+data class VoidTraderItem(
+    val itemEn: String,
+    val itemZh: String,
+    val ducats: Int,
+    val credits: Int,
+    val uniqueName: String = "",
+    val rating: String = "",
+    val category: String = "",
+    val reasonZh: String = ""
+)
+
 data class VoidTraderInfo(
     val active: Boolean,
     val location: String,
     val startEpochSec: Long,
     val endEpochSec: Long,
-    val inventoryCount: Int
+    val inventoryCount: Int,
+    val inventory: List<VoidTraderItem> = emptyList()
 )
 
 data class SteelPathRewardInfo(
@@ -228,9 +248,153 @@ data class WorldStateSnapshot(
  * 1:1 PC weekly vendor checklist (src/weekly_vendors.py), and live Wiki Coda/Tenet/Acrithis/Bird3 sync.
  */
 object WorldStateClient {
+    const val DE_OFFICIAL_A_URL = "https://api.warframe.com/cdn/worldState.php"
+    const val DE_OFFICIAL_B_URL = "https://content.warframe.com/dynamic/worldState.php"
+    const val BROWSE_WF_URL = "https://oracle.browse.wf/worldState.min.json"
     private const val WFSTAT_PC_URL = "https://api.warframestat.us/pc"
     private const val WIKI_WEEKLY_EXTRAS_URL =
         "https://wiki.warframe.com/api.php?action=query&titles=Coda_Weapons%7CTenet_Weapons%7CAcrithis/Current_Offerings%7CBird_3&prop=revisions&rvprop=content&rvslots=main&format=json"
+    private const val SOURCE_TIMEOUT_MS = 8_000L
+
+    private val fastHttpClient: OkHttpClient by lazy {
+        WmRateLimiter.httpClient.newBuilder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(7, TimeUnit.SECONDS)
+            .writeTimeout(6, TimeUnit.SECONDS)
+            .build()
+    }
+
+    // Complete 45-weapon Steel Path Circuit Incarnon Genesis ZH mapping (including 2026 Wave 9)
+    private val CIRCUIT_INCARNON_ZH_FALLBACK = mapOf(
+        "torid" to "托里德",
+        "dualtoxocyst" to "双子毒囊",
+        "dualichor" to "恶脓双斧",
+        "miter" to "米特尔",
+        "atomos" to "原子矿融炮",
+        "braton" to "布莱顿",
+        "lato" to "拉托",
+        "skana" to "空刃",
+        "paris" to "帕里斯",
+        "kunai" to "苦无",
+        "boar" to "野猪",
+        "gammacor" to "咖玛腕甲枪",
+        "angstrum" to "安格斯壮",
+        "gorgon" to "蛇发女妖",
+        "anku" to "安库",
+        "bo" to "玻之杖",
+        "latron" to "拉特昂",
+        "furis" to "盗贼",
+        "furax" to "弗拉克斯",
+        "strun" to "斯特朗",
+        "lex" to "雷克斯",
+        "magistar" to "执法者",
+        "boltor" to "螺钉步枪",
+        "bronco" to "野马",
+        "ceramicdagger" to "陶瓷匕首",
+        "burston" to "伯斯顿",
+        "soma" to "月神",
+        "vasto" to "瓦斯托",
+        "namisolo" to "海波单剑",
+        "dread" to "恐惧",
+        "despair" to "绝望",
+        "hate" to "憎恨",
+        "zylok" to "宰洛克",
+        "sibear" to "西伯利亚冰锤",
+        "ackandbrunt" to "认知&冲击",
+        "ack&brunt" to "认知&冲击",
+        "dera" to "德拉",
+        "sybaris" to "席芭莉丝",
+        "cestra" to "锡斯特",
+        "sicarus" to "暗杀者",
+        "okina" to "翁",
+        // Wave 9 (2026 Incarnon Genesis wave)
+        "vectis" to "守望者",
+        "stug" to "史特克",
+        "ballistica" to "布里斯提卡",
+        "destreza" to "技巧之剑",
+        "obex" to "奥比克斯"
+    )
+
+    private val OFFICIAL_TIER_MAP = mapOf(
+        "VoidT1" to Pair("Lith", 1),
+        "VoidT2" to Pair("Meso", 2),
+        "VoidT3" to Pair("Neo", 3),
+        "VoidT4" to Pair("Axi", 4),
+        "VoidT5" to Pair("Requiem", 5),
+        "VoidT6" to Pair("Omnia", 6)
+    )
+
+    private val OFFICIAL_MISSION_TYPE_MAP = mapOf(
+        "MT_ASSASSINATION" to "Assassination",
+        "MT_ASSAULT" to "Assault",
+        "MT_ARTIFACT" to "Disruption",
+        "MT_ALCHEMY" to "Alchemy",
+        "MT_ARMAGEDDON" to "Void Armageddon",
+        "MT_CAPTURE" to "Capture",
+        "MT_CONVOY_DEFENSE" to "Convoy Defense",
+        "MT_CORRUPTION" to "Void Flood",
+        "MT_DEFENSE" to "Defense",
+        "MT_DEFENSE_MIRROR" to "Mirror Defense",
+        "MT_ENDLESS_CAPTURE" to "Legacyte Harvest",
+        "MT_EVACUATION" to "Defection",
+        "MT_EXCAVATE" to "Excavation",
+        "MT_EXTERMINATION" to "Extermination",
+        "MT_HIVE" to "Hive",
+        "MT_INTEL" to "Spy",
+        "MT_MAYHEM" to "Mayhem",
+        "MT_MIRROR_DEFENSE" to "Mirror Defense",
+        "MT_MOBILE_DEFENSE" to "Mobile Defense",
+        "MT_PURIFY" to "Infested Salvage",
+        "MT_RACKET" to "Racket",
+        "MT_RESCUE" to "Rescue",
+        "MT_RETRIEVAL" to "Hijack",
+        "MT_SABOTAGE" to "Sabotage",
+        "MT_SURVIVAL" to "Survival",
+        "MT_SURVIVAL_HELLSCRUB" to "Hell-Scrub",
+        "MT_TERRITORY" to "Interception",
+        "MT_VOID_ARMAGEDDON" to "Void Armageddon",
+        "MT_VOID_CASCADE" to "Void Cascade",
+        "MT_VOID_FLOOD" to "Void Flood"
+    )
+
+    private val TAU_NODE_OVERRIDES = mapOf(
+        "TauNode102" to Pair("Assassination (Fornax)", "Fornax Drowners"),
+        "TauNode104" to Pair("Void Cascade (Fornax)", "Fornax Drowners"),
+        "TauNode112" to Pair("Mayhem (Fornax)", "Fornax Drowners"),
+        "TauNode120" to Pair("Racket (Fornax)", "Fornax Drowners"),
+        "TauNode122" to Pair("Spy (Fornax)", "Fornax Drowners"),
+        "TauNode124" to Pair("Survival (Fornax)", "Fornax Drowners"),
+        "TauNode151" to Pair("Olivine (Perita)", "Sentient"),
+        "TauNode152" to Pair("Ooid (Perita)", "Sentient"),
+        "TauNode153" to Pair("Garnet (Perita)", "Sentient"),
+        "TauNode154" to Pair("Silica (Perita)", "Sentient"),
+        "TauNode155" to Pair("Coral (Perita)", "Sentient"),
+        "TauNode156" to Pair("Basalt (Perita)", "Sentient")
+    )
+
+    private val BARO_RELIC_RE = Regex(
+        """^(Lith|Meso|Neo|Axi|Requiem)\s+([A-Z]\d+)\s+Relic(?:\s*\([^)]*\))?$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val BARO_FACTION_PRIMED_RE = Regex(
+        """^primed\s+(?:bane\s+of|expel|cleanse|smite)\s+""",
+        RegexOption.IGNORE_CASE
+    )
+    private val BARO_COSMETIC_KEYWORDS = listOf(
+        "syandana", "skin", "armor", "shoulder", "chest", "leg ", "knee", "ephemera",
+        "glyph", "sigil", "emblem", "floof", "plushy", "pedestal", "noggle", "poster",
+        "display", "prex", "statue", "ornament", "palette", "color", "colour", "diadem",
+        "earpiece", "mask", "hood", "crewsuit", "sleeves", "leggings", "arrows",
+        "sekhara", "presence", "articula", "scene", "scarf", "cape", "elixis", "towsun",
+        "immortal", "badge", "deco"
+    )
+    private val BARO_UTILITY_KEYWORDS = listOf(
+        "relic", "booster", "beacon", "blueprint", "surplus", "treasure box",
+        "catalyst", "reactor", "forma", "song", "music", "somachord"
+    )
+    private val BARO_WEAPON_TOKENS = listOf(
+        "prisma ", "vandal", "wraith", "mara ", "gotva ", "vastilok", "zylok", "vericres", "halikar"
+    )
 
     // Deterministic official rotation epochs (UTC seconds) matching src/weekly_vendors.py
     private const val WEEKLY_RESET_EPOCH_SEC = 1450656000L // 2015-12-21T00:00:00Z (Monday)
@@ -392,29 +556,75 @@ object WorldStateClient {
         return items
     }
 
-    suspend fun fetchWorldState(store: AssetDataStore? = null): WorldStateSnapshot = withContext(Dispatchers.IO) {
+    suspend fun fetchWorldState(
+        store: AssetDataStore? = null,
+        baroCatalogJson: JSONObject? = null
+    ): WorldStateSnapshot = withContext(Dispatchers.IO) {
         val nowSec = Instant.now().epochSecond
         val zh = store?.worldStateZh ?: WorldStateZhDict()
         val archDict = store?.archimedeaDict ?: emptyMap()
-        val wikiExtras = fetchWikiWeeklyExtrasSafe(nowSec)
-        val (codaRot, tenetRot) = buildCodaAndTenetRotations(wikiExtras, nowSec)
-        try {
-            WmRateLimiter.executePlainGet(WFSTAT_PC_URL).use { resp ->
-                if (resp.isSuccessful) {
-                    val body = resp.body?.string().orEmpty()
-                    if (body.isNotEmpty()) {
-                        return@withContext parseWarframeStatJson(body, nowSec, zh, archDict).copy(
-                            acrithisItems = wikiExtras.acrithisItems,
-                            bird3ShardKey = wikiExtras.bird3ShardKey,
-                            codaRotation = codaRot,
-                            tenetRotation = tenetRot
-                        )
+        val resolvedBaroCatalog = baroCatalogJson ?: readBaroCatalogFromStore(store)
+
+        val (snapshots, wikiExtras) = coroutineScope {
+            val officialADeferred = async {
+                withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                    fetchPlainTextSafe(DE_OFFICIAL_A_URL)?.let { body ->
+                        runCatching {
+                            parseOfficialWorldStateJson(body, nowSec, zh, archDict, "DE 官方直连", resolvedBaroCatalog)
+                        }.getOrNull()
                     }
                 }
             }
-        } catch (_: Exception) {
-            // Fallback to deterministic local cycles
+            val officialBDeferred = async {
+                withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                    fetchPlainTextSafe(DE_OFFICIAL_B_URL)?.let { body ->
+                        runCatching {
+                            parseOfficialWorldStateJson(body, nowSec, zh, archDict, "DE 官方动态源", resolvedBaroCatalog)
+                        }.getOrNull()
+                    }
+                }
+            }
+            val browseWfDeferred = async {
+                withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                    fetchPlainTextSafe(BROWSE_WF_URL)?.let { body ->
+                        runCatching {
+                            parseOfficialWorldStateJson(body, nowSec, zh, archDict, "browse.wf", resolvedBaroCatalog)
+                        }.getOrNull()
+                    }
+                }
+            }
+            val wfStatDeferred = async {
+                withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                    fetchPlainTextSafe(WFSTAT_PC_URL)?.let { body ->
+                        runCatching {
+                            parseWarframeStatJson(body, nowSec, zh, archDict, resolvedBaroCatalog)
+                        }.getOrNull()
+                    }
+                }
+            }
+            val wikiDeferred = async {
+                withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                    fetchWikiWeeklyExtrasSafe(nowSec)
+                } ?: WikiWeeklyExtras()
+            }
+
+            // Priority order: DE official A -> DE official B -> browse.wf -> WarframeStatus
+            val orderedResults = listOf(officialADeferred, officialBDeferred, browseWfDeferred, wfStatDeferred)
+                .awaitAll()
+                .filterNotNull()
+            Pair(orderedResults, wikiDeferred.await())
         }
+
+        val (codaRot, tenetRot) = buildCodaAndTenetRotations(wikiExtras, nowSec)
+        if (snapshots.isNotEmpty()) {
+            return@withContext mergeSnapshots(snapshots, nowSec).copy(
+                acrithisItems = wikiExtras.acrithisItems,
+                bird3ShardKey = wikiExtras.bird3ShardKey,
+                codaRotation = codaRot,
+                tenetRotation = tenetRot
+            )
+        }
+
         WorldStateSnapshot(
             fetchedAtEpochSec = nowSec,
             cycles = computeDeterministicCycles(nowSec),
@@ -435,6 +645,136 @@ object WorldStateClient {
             codaRotation = codaRot,
             tenetRotation = tenetRot,
             sourceName = "本地推算（离线兜底）"
+        )
+    }
+
+    private fun readBaroCatalogFromStore(store: AssetDataStore?): JSONObject? {
+        if (store == null) return null
+        return runCatching {
+            val raw = store.loadBaroCatalogJson()
+            if (raw.isNotBlank()) JSONObject(raw) else null
+        }.getOrNull()
+    }
+
+    private fun fetchPlainTextSafe(url: String): String? {
+        return try {
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", WmRateLimiter.USER_AGENT)
+                .header("Accept", "application/json")
+                .build()
+            fastHttpClient.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string()?.takeIf { it.isNotBlank() } else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Field-level complementary merge across multiple WorldState sources.
+     * Priority follows input order (DE official sources first, WarframeStatus as complementary enrichment).
+     * Never overwrites a non-empty list/object with an empty one.
+     */
+    fun mergeSnapshots(
+        snapshots: List<WorldStateSnapshot>,
+        nowSec: Long = Instant.now().epochSecond
+    ): WorldStateSnapshot {
+        require(snapshots.isNotEmpty()) { "snapshots must not be empty" }
+        if (snapshots.size == 1) return snapshots.first()
+
+        // 1. Cycles: merge by id preserving first-seen live data, supplementing missing cycle IDs
+        val cycleMap = LinkedHashMap<String, CycleStatus>()
+        val preferredOrder = listOf("earth", "cetus", "vallis", "cambion", "duviri")
+        for (snap in snapshots) {
+            for (c in snap.cycles) {
+                if (!cycleMap.containsKey(c.id)) {
+                    cycleMap[c.id] = c
+                }
+            }
+        }
+        val mergedCycles = buildList {
+            preferredOrder.forEach { id -> cycleMap[id]?.let { add(it) } }
+            cycleMap.values.filter { it.id !in preferredOrder }.forEach { add(it) }
+        }.ifEmpty { computeDeterministicCycles(nowSec) }
+
+        // 2. Fissures: start with richest source, supplement deduplicated entries from others
+        val fissSeen = HashSet<String>()
+        val mergedFissures = mutableListOf<FissureEntry>()
+        val orderedByFissureRichness = snapshots.sortedByDescending { it.fissures.size }
+        for (snap in orderedByFissureRichness) {
+            for (f in snap.fissures) {
+                val dk = "${f.node.lowercase()}|${f.missionType.lowercase()}|${f.tierNum}|${f.isSteelPath}|${f.isStorm}"
+                if (fissSeen.add(dk)) {
+                    mergedFissures.add(f)
+                }
+            }
+        }
+        mergedFissures.sortWith(compareBy<FissureEntry> { it.isStorm }.thenBy { it.isSteelPath }.thenBy { it.tierNum }.thenBy { it.expiryEpochSec })
+
+        // 3. Sortie & Archon Hunt: prefer non-empty stages
+        val mergedSortie = snapshots.firstOrNull { it.sortie != null && it.sortie.stages.isNotEmpty() }?.sortie
+            ?: snapshots.firstNotNullOfOrNull { it.sortie }
+        val mergedArchon = snapshots.firstOrNull { it.archonHunt != null && it.archonHunt.stages.isNotEmpty() }?.archonHunt
+            ?: snapshots.firstNotNullOfOrNull { it.archonHunt }
+
+        // 4. Duviri Circuit: prefer non-empty choices
+        val mergedCircuit = snapshots.firstOrNull {
+            val c = it.circuit
+            c != null && (c.normalFrames.isNotEmpty() || c.steelPathIncarnons.isNotEmpty())
+        }?.circuit ?: snapshots.firstNotNullOfOrNull { it.circuit }
+
+        // 5. Deep & Temporal Archimedea: merge independently by kind (CT_LAB / CT_HEX)
+        val archByKind = LinkedHashMap<String, ArchimedeaInfo>()
+        for (snap in snapshots) {
+            for (a in snap.archimedeas) {
+                val existing = archByKind[a.kind]
+                val incomingRich = a.stages.isNotEmpty() || a.personalModifiers.isNotEmpty()
+                val existingRich = existing != null && (existing.stages.isNotEmpty() || existing.personalModifiers.isNotEmpty())
+                if (existing == null || (!existingRich && incomingRich)) {
+                    archByKind[a.kind] = a
+                }
+            }
+        }
+
+        // 6. Calendar, Events, Alerts, Invasions, Kuva, Steel Path: first non-empty wins
+        val mergedCalendar = snapshots.firstOrNull { it.calendar != null && it.calendar.days.isNotEmpty() }?.calendar
+            ?: snapshots.firstNotNullOfOrNull { it.calendar }
+        val mergedEvents = snapshots.firstOrNull { it.events.isNotEmpty() }?.events ?: emptyList()
+        val mergedAlerts = snapshots.firstOrNull { it.alerts.isNotEmpty() }?.alerts ?: emptyList()
+        val mergedInvasions = snapshots.firstOrNull { it.invasions.isNotEmpty() }?.invasions ?: emptyList()
+        val mergedKuva = snapshots.firstOrNull { it.kuvaMissions.isNotEmpty() }?.kuvaMissions ?: emptyList()
+        val mergedSp = snapshots.firstNotNullOfOrNull { it.steelPathReward }
+
+        // 7. Void Trader (Baro): prefer non-empty inventory list, then inventoryCount > 0, then non-null
+        val mergedVt = snapshots.firstOrNull { it.voidTrader != null && it.voidTrader.inventory.isNotEmpty() }?.voidTrader
+            ?: snapshots.firstOrNull { it.voidTrader != null && it.voidTrader.inventoryCount > 0 }?.voidTrader
+            ?: snapshots.firstNotNullOfOrNull { it.voidTrader }
+
+        val srcNames = snapshots.map { it.sourceName }.filter { it.isNotBlank() }.distinct()
+        val combinedSource = if (srcNames.size > 1) {
+            "多源融合（${srcNames.joinToString(" + ")}）"
+        } else {
+            srcNames.firstOrNull() ?: "多源融合"
+        }
+
+        val base = snapshots.first()
+        return base.copy(
+            fetchedAtEpochSec = nowSec,
+            cycles = mergedCycles,
+            fissures = mergedFissures,
+            sortie = mergedSortie,
+            archonHunt = mergedArchon,
+            circuit = mergedCircuit,
+            archimedeas = archByKind.values.toList(),
+            calendar = mergedCalendar,
+            events = mergedEvents,
+            alerts = mergedAlerts,
+            invasions = mergedInvasions,
+            kuvaMissions = mergedKuva,
+            voidTrader = mergedVt,
+            steelPathReward = mergedSp,
+            sourceName = combinedSource
         )
     }
 
@@ -645,7 +985,8 @@ object WorldStateClient {
         rawJson: String,
         nowSec: Long = Instant.now().epochSecond,
         zh: WorldStateZhDict = WorldStateZhDict(),
-        archDict: Map<String, ArchimedeaEntry> = emptyMap()
+        archDict: Map<String, ArchimedeaEntry> = emptyMap(),
+        baroCatalogJson: JSONObject? = null
     ): WorldStateSnapshot {
         val root = JSONObject(rawJson)
         val cycles = mutableListOf<CycleStatus>()
@@ -757,6 +1098,7 @@ object WorldStateClient {
 
         // Deep & Temporal Archimedea (深层科研 / 时光科研)
         val archimedeas = parseArchimedeas(root.optJSONArray("archimedeas"), nowSec, zh, archDict)
+            .ifEmpty { parseConquests(root.optJSONArray("Conquests"), nowSec, zh, archDict) }
 
         // 1999 POM-2 Calendar (1999 日历)
         val calendar = parseCalendar(root.optJSONObject("calendar"), zh)
@@ -865,13 +1207,31 @@ object WorldStateClient {
 
         // Void Trader
         val vtObj = root.optJSONObject("voidTrader")
-        val voidTrader = vtObj?.let {
+        val voidTrader = vtObj?.let { vt ->
+            val invArr = vt.optJSONArray("inventory") ?: JSONArray()
+            val invItems = mutableListOf<VoidTraderItem>()
+            for (i in 0 until invArr.length()) {
+                val itObj = invArr.optJSONObject(i) ?: continue
+                val rawItem = itObj.optString("item", "").trim()
+                if (rawItem.isEmpty()) continue
+                invItems.add(
+                    resolveBaroItem(
+                        rawName = rawItem,
+                        ducats = itObj.optInt("ducats", 0),
+                        credits = itObj.optInt("credits", 0),
+                        uniqueName = itObj.optString("uniqueName", ""),
+                        zh = zh,
+                        baroCatalogJson = baroCatalogJson
+                    )
+                )
+            }
             VoidTraderInfo(
-                active = it.optBoolean("active", false),
-                location = localizeNode(it.optString("location", ""), zh),
-                startEpochSec = parseIsoEpoch(it.optString("activation"), nowSec),
-                endEpochSec = parseIsoEpoch(it.optString("expiry"), nowSec),
-                inventoryCount = it.optJSONArray("inventory")?.length() ?: 0
+                active = vt.optBoolean("active", false),
+                location = localizeNode(vt.optString("location", ""), zh),
+                startEpochSec = parseIsoEpoch(vt.optString("activation"), nowSec),
+                endEpochSec = parseIsoEpoch(vt.optString("expiry"), nowSec),
+                inventoryCount = invItems.size,
+                inventory = invItems
             )
         }
 
@@ -909,6 +1269,613 @@ object WorldStateClient {
             tenetRotation = defaultTenet,
             sourceName = "warframestat.us/pc"
         )
+    }
+
+    /**
+     * Parses raw DE official `worldState.php` / `oracle.browse.wf/worldState.min.json` payloads,
+     * including `ActiveMissions`, `VoidStorms`, `Sorties`, `LiteSorties`, `Conquests` (Deep & Temporal Archimedea),
+     * `EndlessXpChoices` (Duviri Circuit), `VoidTraders` (Baro Ki'Teer), `Alerts`, `Invasions`, and `SyndicateMissions`.
+     */
+    fun parseOfficialWorldStateJson(
+        rawJson: String,
+        nowSec: Long = Instant.now().epochSecond,
+        zh: WorldStateZhDict = WorldStateZhDict(),
+        archDict: Map<String, ArchimedeaEntry> = emptyMap(),
+        sourceLabel: String = "DE 官方直连",
+        baroCatalogJson: JSONObject? = null
+    ): WorldStateSnapshot {
+        val root = JSONObject(rawJson)
+        if (!root.has("ActiveMissions") && !root.has("SyndicateMissions") &&
+            !root.has("VoidTraders") && !root.has("Sorties") && !root.has("Conquests") && !root.has("Time")
+        ) {
+            throw IllegalArgumentException("Not a valid official DE worldState.php payload")
+        }
+
+        // 1. Cycles anchored by SyndicateMissions + deterministic Earth/Vallis/Duviri
+        val cycles = mutableListOf<CycleStatus>()
+        var cetusExp = 0L
+        var entratiExp = 0L
+        val synArr = root.optJSONArray("SyndicateMissions") ?: JSONArray()
+        for (i in 0 until synArr.length()) {
+            val sm = synArr.optJSONObject(i) ?: continue
+            val tag = sm.optString("Tag", "")
+            val exp = extractOidDateEpochSec(sm.optJSONObject("Expiry"))
+            if (exp > nowSec) {
+                when (tag) {
+                    "CetusSyndicate" -> cetusExp = exp
+                    "EntratiSyndicate" -> entratiExp = exp
+                }
+            }
+        }
+        val detCycles = computeDeterministicCycles(nowSec)
+        detCycles.firstOrNull { it.id == "earth" }?.let { cycles.add(it) }
+        if (cetusExp > nowSec) {
+            val nightStart = cetusExp - 3000L
+            val isDay = nowSec < nightStart
+            cycles.add(
+                CycleStatus(
+                    id = "cetus",
+                    titleZh = "夜灵平野 (希图斯)",
+                    stateZh = if (isDay) "白昼" else "黑夜 · 可抓三傻",
+                    isHighlight = !isDay,
+                    expiryEpochSec = if (isDay) nightStart else cetusExp,
+                    totalDurationSec = if (isDay) 6000L else 3000L
+                )
+            )
+        }
+        // Orb Vallis deterministic cycle (1600s period: 400s warm, 1200s cold; epoch 2018-11-10T08:13:48Z)
+        val vallisEpoch = 1541837628L
+        val vElapsed = (((nowSec - vallisEpoch) % 1600L) + 1600L) % 1600L
+        val vIsWarm = vElapsed < 400L
+        val vEnd = if (vIsWarm) nowSec + (400L - vElapsed) else nowSec + (1600L - vElapsed)
+        cycles.add(
+            CycleStatus(
+                id = "vallis",
+                titleZh = "奥布山谷 (福尔图纳)",
+                stateZh = if (vIsWarm) "温暖" else "寒冷",
+                isHighlight = vIsWarm,
+                expiryEpochSec = vEnd,
+                totalDurationSec = if (vIsWarm) 400L else 1200L,
+                iconAsset = if (vIsWarm) "vallis_warm.png" else "vallis_cold.png"
+            )
+        )
+        val camExp = if (entratiExp > nowSec) entratiExp else cetusExp
+        if (camExp > nowSec) {
+            val vomeStart = camExp - 3000L
+            val isFass = nowSec < vomeStart
+            cycles.add(
+                CycleStatus(
+                    id = "cambion",
+                    titleZh = "魔胎之境 (火卫二)",
+                    stateZh = if (isFass) "Fass (活跃)" else "Vome (沉寂)",
+                    isHighlight = !isFass,
+                    expiryEpochSec = if (isFass) vomeStart else camExp,
+                    totalDurationSec = if (isFass) 6000L else 3000L,
+                    iconAsset = if (isFass) "fass.png" else "vome.png"
+                )
+            )
+        }
+        detCycles.firstOrNull { it.id == "duviri" }?.let { cycles.add(it) }
+
+        // 2. ActiveMissions + VoidStorms -> Fissures
+        val fissures = mutableListOf<FissureEntry>()
+        val amArr = root.optJSONArray("ActiveMissions") ?: JSONArray()
+        for (i in 0 until amArr.length()) {
+            val am = amArr.optJSONObject(i) ?: continue
+            val exp = extractOidDateEpochSec(am.optJSONObject("Expiry"))
+            if (exp <= nowSec) continue
+            val rawNode = am.optString("Node", "").trim()
+            if (rawNode.isEmpty()) continue
+            val mod = am.optString("Modifier", "").trim()
+            val (tierEn, tierNum) = OFFICIAL_TIER_MAP[mod] ?: Pair(mod.ifBlank { "Lith" }, 1)
+            val (nodeEn, defaultEnemy) = resolveOfficialNodeLabel(rawNode)
+            val mTypeEn = mapOfficialMissionType(am.optString("MissionType", ""))
+            val id = am.optJSONObject("_id")?.optString("\$oid", "am_$i") ?: "am_$i"
+            fissures.add(
+                FissureEntry(
+                    id = id,
+                    node = localizeNode(nodeEn, zh),
+                    missionType = localizeMission(mTypeEn, zh),
+                    tier = localizeTier(tierEn),
+                    tierNum = tierNum,
+                    enemy = localizeFaction(defaultEnemy, zh),
+                    isSteelPath = am.optBoolean("Hard", false),
+                    isStorm = false,
+                    expiryEpochSec = exp
+                )
+            )
+        }
+        val vsArr = root.optJSONArray("VoidStorms") ?: JSONArray()
+        for (i in 0 until vsArr.length()) {
+            val vs = vsArr.optJSONObject(i) ?: continue
+            val exp = extractOidDateEpochSec(vs.optJSONObject("Expiry"))
+            if (exp <= nowSec) continue
+            val rawNode = vs.optString("Node", "").trim()
+            if (rawNode.isEmpty()) continue
+            val mod = vs.optString("ActiveMissionTier", "").trim()
+            val (tierEn, tierNum) = OFFICIAL_TIER_MAP[mod] ?: Pair(mod.ifBlank { "Lith" }, 1)
+            val (nodeEn, defaultEnemy) = resolveOfficialNodeLabel(rawNode)
+            val id = vs.optJSONObject("_id")?.optString("\$oid", "vs_$i") ?: "vs_$i"
+            fissures.add(
+                FissureEntry(
+                    id = id,
+                    node = localizeNode(nodeEn, zh),
+                    missionType = localizeMission("Skirmish", zh),
+                    tier = localizeTier(tierEn),
+                    tierNum = tierNum,
+                    enemy = localizeFaction(defaultEnemy.ifBlank { "Grineer" }, zh),
+                    isSteelPath = false,
+                    isStorm = true,
+                    expiryEpochSec = exp
+                )
+            )
+        }
+
+        // 3. Sorties
+        val sortie = root.optJSONArray("Sorties")?.optJSONObject(0)?.let { s0 ->
+            val vars = s0.optJSONArray("Variants") ?: JSONArray()
+            val stages = mutableListOf<SortieStage>()
+            for (i in 0 until vars.length()) {
+                val v = vars.optJSONObject(i) ?: continue
+                val mt = mapOfficialMissionType(v.optString("missionType", ""))
+                val rawMod = v.optString("modifierType", "")
+                    .removePrefix("SORTIE_MODIFIER_")
+                    .replace("_", " ")
+                    .lowercase()
+                    .split(" ")
+                    .joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+                val (nodeEn, _) = resolveOfficialNodeLabel(v.optString("node", ""))
+                stages.add(
+                    SortieStage(
+                        missionType = localizeMission(mt, zh),
+                        modifier = localizeModifier(rawMod, zh),
+                        node = localizeNode(nodeEn, zh)
+                    )
+                )
+            }
+            val rawBoss = s0.optString("Boss", "")
+                .removePrefix("SORTIE_BOSS_")
+                .replace("_", " ")
+                .lowercase()
+                .split(" ")
+                .joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+            SortieInfo(
+                boss = zh.bossZh[rawBoss] ?: zh.bossZh.entries.firstOrNull { it.key.equals(rawBoss, true) }?.value ?: rawBoss,
+                faction = "",
+                expiryEpochSec = extractOidDateEpochSec(s0.optJSONObject("Expiry")).takeIf { it > 0L } ?: (nowSec + 3600L),
+                stages = stages
+            )
+        }
+
+        // 4. LiteSorties (Archon Hunt)
+        val archonHunt = root.optJSONArray("LiteSorties")?.optJSONObject(0)?.let { l0 ->
+            val msArr = l0.optJSONArray("Missions") ?: JSONArray()
+            val stages = mutableListOf<SortieStage>()
+            for (i in 0 until msArr.length()) {
+                val m = msArr.optJSONObject(i) ?: continue
+                val mt = mapOfficialMissionType(m.optString("missionType", ""))
+                val (nodeEn, _) = resolveOfficialNodeLabel(m.optString("node", ""))
+                stages.add(
+                    SortieStage(
+                        missionType = localizeMission(mt, zh),
+                        modifier = "",
+                        node = localizeNode(nodeEn, zh)
+                    )
+                )
+            }
+            val rawBoss = l0.optString("Boss", "")
+                .removePrefix("SORTIE_BOSS_")
+                .replace("_", " ")
+                .lowercase()
+                .split(" ")
+                .joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+            SortieInfo(
+                boss = zh.bossZh[rawBoss] ?: zh.bossZh.entries.firstOrNull { it.key.equals(rawBoss, true) }?.value ?: rawBoss,
+                faction = localizeFaction("Narmer", zh),
+                expiryEpochSec = extractOidDateEpochSec(l0.optJSONObject("Expiry")).takeIf { it > 0L } ?: (nowSec + 3600L),
+                stages = stages
+            )
+        }
+
+        // 5. EndlessXpChoices (Duviri Circuit)
+        val circuit = parseOfficialEndlessXpChoices(root.optJSONArray("EndlessXpChoices"), zh)
+
+        // 6. Conquests (Deep Archimedea CT_LAB + Temporal Archimedea CT_HEX)
+        val archimedeas = parseConquests(root.optJSONArray("Conquests"), nowSec, zh, archDict)
+
+        // 7. VoidTraders (Baro Ki'Teer)
+        val voidTrader = root.optJSONArray("VoidTraders")?.optJSONObject(0)?.let { vt0 ->
+            val act = extractOidDateEpochSec(vt0.optJSONObject("Activation"))
+            val exp = extractOidDateEpochSec(vt0.optJSONObject("Expiry"))
+            val manifest = vt0.optJSONArray("Manifest") ?: JSONArray()
+            val invItems = mutableListOf<VoidTraderItem>()
+            for (i in 0 until manifest.length()) {
+                val entry = manifest.optJSONObject(i) ?: continue
+                val uid = entry.optString("ItemType", "").trim()
+                if (uid.isEmpty()) continue
+                val cleanName = cleanOfficialLotusName(uid)
+                invItems.add(
+                    resolveBaroItem(
+                        rawName = cleanName,
+                        ducats = entry.optInt("PrimePrice", 0),
+                        credits = entry.optInt("RegularPrice", 0),
+                        uniqueName = uid,
+                        zh = zh,
+                        baroCatalogJson = baroCatalogJson
+                    )
+                )
+            }
+            val (locEn, _) = resolveOfficialNodeLabel(vt0.optString("Node", ""))
+            VoidTraderInfo(
+                active = if (exp > 0L) nowSec in act until exp else invItems.isNotEmpty(),
+                location = localizeNode(locEn, zh),
+                startEpochSec = if (act > 0L) act else nowSec,
+                endEpochSec = if (exp > 0L) exp else nowSec,
+                inventoryCount = invItems.size,
+                inventory = invItems
+            )
+        }
+
+        // 8. Alerts
+        val alerts = mutableListOf<AlertEntry>()
+        val alArr = root.optJSONArray("Alerts") ?: JSONArray()
+        for (i in 0 until alArr.length()) {
+            val al = alArr.optJSONObject(i) ?: continue
+            val exp = extractOidDateEpochSec(al.optJSONObject("Expiry"))
+            if (exp > 0L && exp <= nowSec) continue
+            val mi = al.optJSONObject("MissionInfo") ?: JSONObject()
+            val mr = mi.optJSONObject("missionReward") ?: JSONObject()
+            val rewParts = mutableListOf<String>()
+            val items = mr.optJSONArray("items")
+            if (items != null) {
+                for (j in 0 until items.length()) {
+                    val nm = cleanOfficialLotusName(items.optString(j, ""))
+                    if (nm.isNotEmpty()) rewParts.add(localizeItemName(nm, zh))
+                }
+            }
+            val counted = mr.optJSONArray("countedItems")
+            if (counted != null) {
+                for (j in 0 until counted.length()) {
+                    val ci = counted.optJSONObject(j) ?: continue
+                    val cnt = ci.optInt("ItemCount", 1)
+                    val nm = localizeItemName(cleanOfficialLotusName(ci.optString("ItemType", "")), zh)
+                    if (nm.isNotEmpty()) rewParts.add(if (cnt > 1) "$cnt × $nm" else nm)
+                }
+            }
+            val cr = mr.optInt("credits", 0)
+            if (rewParts.isEmpty() && cr > 0) rewParts.add("$cr 星币")
+            val rewStr = rewParts.joinToString(" + ")
+            val (nodeEn, _) = resolveOfficialNodeLabel(mi.optString("location", ""))
+            alerts.add(
+                AlertEntry(
+                    id = al.optJSONObject("_id")?.optString("\$oid", "al_$i") ?: "al_$i",
+                    titleZh = localizeEventDesc(al.optString("Tag", "警报任务"), zh),
+                    missionTypeZh = localizeMission(mapOfficialMissionType(mi.optString("missionType", "")), zh),
+                    nodeZh = localizeNode(nodeEn, zh),
+                    factionZh = localizeFaction(mi.optString("faction", "").removePrefix("FC_"), zh),
+                    rewardZh = rewStr,
+                    expiryEpochSec = if (exp > 0L) exp else nowSec + 1800L,
+                    iconAsset = resolveItemIconAsset(rewStr)
+                )
+            )
+        }
+
+        // 9. Invasions
+        val invasions = mutableListOf<InvasionEntry>()
+        val invArr = root.optJSONArray("Invasions") ?: JSONArray()
+        for (i in 0 until invArr.length()) {
+            val inv = invArr.optJSONObject(i) ?: continue
+            if (inv.optBoolean("Completed", false)) continue
+            val atkRew = extractOfficialInvasionReward(inv.optJSONObject("AttackerReward"), zh)
+            val defRew = extractOfficialInvasionReward(inv.optJSONObject("DefenderReward"), zh)
+            if (atkRew.isEmpty() && defRew.isEmpty()) continue
+            val cnt = inv.optInt("Count", 0)
+            val goal = max(1, inv.optInt("Goal", 1))
+            val atkRaw = inv.optString("Faction", "")
+            val defRaw = inv.optString("DefenderFaction", "")
+            val vsInf = atkRaw.contains("INFESTATION", true) || defRaw.contains("INFESTATION", true)
+            val comp = if (!vsInf) {
+                ((cnt + goal).toDouble() / (2.0 * goal) * 100.0).coerceIn(0.0, 100.0)
+            } else {
+                (100.0 - kotlin.math.abs(cnt).toDouble() / goal * 100.0).coerceIn(0.0, 100.0)
+            }
+            val (nodeEn, _) = resolveOfficialNodeLabel(inv.optString("Node", ""))
+            invasions.add(
+                InvasionEntry(
+                    id = inv.optJSONObject("_id")?.optString("\$oid", "inv_$i") ?: "inv_$i",
+                    nodeZh = localizeNode(nodeEn, zh),
+                    descZh = localizeEventDesc(cleanOfficialLotusName(inv.optString("LocTag", "")), zh),
+                    attackerFactionZh = localizeFaction(atkRaw.removePrefix("FC_"), zh),
+                    attackerRewardZh = atkRew,
+                    defenderFactionZh = localizeFaction(defRaw.removePrefix("FC_"), zh),
+                    defenderRewardZh = defRew,
+                    completionPct = comp,
+                    attackerIcon = resolveItemIconAsset(atkRew),
+                    defenderIcon = resolveItemIconAsset(defRew)
+                )
+            )
+        }
+
+        val (defaultCoda, defaultTenet) = buildCodaAndTenetRotations(null, nowSec)
+        return WorldStateSnapshot(
+            fetchedAtEpochSec = nowSec,
+            cycles = cycles.ifEmpty { computeDeterministicCycles(nowSec) },
+            fissures = fissures.sortedWith(compareBy<FissureEntry> { it.isStorm }.thenBy { it.isSteelPath }.thenBy { it.tierNum }.thenBy { it.expiryEpochSec }),
+            sortie = sortie,
+            archonHunt = archonHunt,
+            circuit = circuit,
+            archimedeas = archimedeas,
+            calendar = null,
+            events = emptyList(),
+            alerts = alerts,
+            invasions = invasions,
+            kuvaMissions = emptyList(),
+            voidTrader = voidTrader,
+            steelPathReward = null,
+            codaRotation = defaultCoda,
+            tenetRotation = defaultTenet,
+            sourceName = sourceLabel
+        )
+    }
+
+    /**
+     * Parses DE official `Conquests` array into Deep Archimedea (`CT_LAB`) and Temporal Archimedea (`CT_HEX`).
+     */
+    fun parseConquests(
+        arr: JSONArray?,
+        nowSec: Long = Instant.now().epochSecond,
+        zh: WorldStateZhDict = WorldStateZhDict(),
+        archDict: Map<String, ArchimedeaEntry> = emptyMap()
+    ): List<ArchimedeaInfo> {
+        if (arr == null) return emptyList()
+        val byKind = LinkedHashMap<String, ArchimedeaInfo>()
+        for (i in 0 until arr.length()) {
+            val cq = arr.optJSONObject(i) ?: continue
+            val exp = extractOidDateEpochSec(cq.optJSONObject("Expiry")).takeIf { it > 0L } ?: (nowSec + 3600L)
+            if (exp < nowSec) continue
+            val rawType = cq.optString("Type", "").replace(" ", "").uppercase()
+            if (rawType.isEmpty()) continue
+            val titleZh = when (rawType) {
+                "CT_LAB" -> "深层科研 · 解剖圣所"
+                "CT_HEX" -> "时光科研 · 1999 霍瓦尼亚"
+                else -> "每周科研 ($rawType)"
+            }
+            val stages = mutableListOf<ArchimedeaStage>()
+            val msArr = cq.optJSONArray("Missions") ?: JSONArray()
+            for (j in 0 until msArr.length()) {
+                val ms = msArr.optJSONObject(j) ?: continue
+                var mType = mapOfficialMissionType(ms.optString("missionType", ""))
+                if (rawType == "CT_LAB" && mType.equals("Defense", true)) mType = "Mirror Defense"
+                val diffs = ms.optJSONArray("difficulties") ?: JSONArray()
+                var normDiff: JSONObject? = null
+                var hardDiff: JSONObject? = null
+                for (dIdx in 0 until diffs.length()) {
+                    val dObj = diffs.optJSONObject(dIdx) ?: continue
+                    when (dObj.optString("type", "").trim().uppercase()) {
+                        "CD_NORMAL" -> normDiff = dObj
+                        "CD_HARD" -> hardDiff = dObj
+                    }
+                }
+                val devKey = normDiff?.optString("deviation", "").orEmpty().ifBlank {
+                    hardDiff?.optString("deviation", "").orEmpty()
+                }.trim()
+                val dev = if (devKey.isNotEmpty()) {
+                    localizeArchModKey(devKey, archDict, isHard = false)
+                } else null
+
+                val normRisks = mutableListOf<String>()
+                normDiff?.optJSONArray("risks")?.let { ra ->
+                    for (k in 0 until ra.length()) {
+                        val rk = ra.optString(k, "").trim()
+                        if (rk.isNotEmpty()) normRisks.add(rk)
+                    }
+                }
+                val hardRisks = mutableListOf<String>()
+                hardDiff?.optJSONArray("risks")?.let { ra ->
+                    for (k in 0 until ra.length()) {
+                        val rk = ra.optString(k, "").trim()
+                        if (rk.isNotEmpty()) hardRisks.add(rk)
+                    }
+                }
+                val normSet = normRisks.toSet()
+                val seenRisks = HashSet<String>()
+                val risks = mutableListOf<ArchimedeaModItem>()
+                for (rk in normRisks) {
+                    if (seenRisks.add(rk)) risks.add(localizeArchModKey(rk, archDict, isHard = false))
+                }
+                for (rk in hardRisks) {
+                    if (seenRisks.add(rk)) risks.add(localizeArchModKey(rk, archDict, isHard = rk !in normSet))
+                }
+                stages.add(ArchimedeaStage(localizeMission(mType, zh), dev, risks))
+            }
+            val pmods = mutableListOf<ArchimedeaModItem>()
+            val varsArr = cq.optJSONArray("Variables") ?: JSONArray()
+            for (j in 0 until varsArr.length()) {
+                val vk = varsArr.optString(j, "").trim()
+                if (vk.isNotEmpty()) pmods.add(localizeArchModKey(vk, archDict, isHard = false))
+            }
+            if ((stages.isNotEmpty() || pmods.isNotEmpty()) && !byKind.containsKey(rawType)) {
+                byKind[rawType] = ArchimedeaInfo(rawType, titleZh, exp, stages, pmods)
+            }
+        }
+        return byKind.values.toList()
+    }
+
+    private fun localizeArchModKey(
+        key: String,
+        archDict: Map<String, ArchimedeaEntry>,
+        isHard: Boolean
+    ): ArchimedeaModItem {
+        val hit = archDict[key] ?: archDict.entries.firstOrNull { it.key.equals(key, true) }?.value
+        return ArchimedeaModItem(
+            nameZh = hit?.nameZh?.ifEmpty { key } ?: key,
+            descZh = hit?.descZh.orEmpty(),
+            isHard = isHard
+        )
+    }
+
+    private fun parseOfficialEndlessXpChoices(arr: JSONArray?, zh: WorldStateZhDict): CircuitInfo? {
+        if (arr == null || arr.length() == 0) return null
+        val norm = mutableListOf<CircuitEntry>()
+        val sp = mutableListOf<CircuitEntry>()
+        for (i in 0 until arr.length()) {
+            val grp = arr.optJSONObject(i) ?: continue
+            val cat = grp.optString("Category", "").lowercase()
+            val choices = grp.optJSONArray("Choices") ?: continue
+            for (j in 0 until choices.length()) {
+                val raw = choices.optString(j, "").trim()
+                if (raw.isEmpty()) continue
+                val keyNorm = raw.lowercase().replace(Regex("""[^a-z0-9]"""), "")
+                if (cat.contains("normal")) {
+                    val nameZh = zh.warframeZh[raw] ?: zh.warframeZh.entries.firstOrNull { it.key.equals(raw, true) }?.value ?: raw
+                    val score = zh.warframeFarmScore[raw] ?: zh.warframeFarmScore.entries.firstOrNull { it.key.equals(raw, true) }?.value ?: 50
+                    norm.add(CircuitEntry(nameZh, score))
+                } else if (cat.contains("hard")) {
+                    val nameZh = zh.circuitIncarnonZh[keyNorm]
+                        ?: zh.circuitIncarnonZh.entries.firstOrNull { it.key.equals(keyNorm, true) }?.value
+                        ?: CIRCUIT_INCARNON_ZH_FALLBACK[keyNorm]
+                        ?: raw
+                    val score = zh.incarnonPopScore[keyNorm]
+                        ?: zh.incarnonPopScore.entries.firstOrNull { it.key.equals(keyNorm, true) }?.value
+                        ?: 50
+                    sp.add(CircuitEntry(nameZh, score))
+                }
+            }
+        }
+        if (norm.isEmpty() && sp.isEmpty()) return null
+        return CircuitInfo(
+            normalFrames = norm.sortedByDescending { it.rankScore },
+            steelPathIncarnons = sp.sortedByDescending { it.rankScore }
+        )
+    }
+
+    /**
+     * Resolves a Baro Ki'Teer inventory item using `data/baro_catalog.json`
+     * (`en_overrides`, `zh_overrides`, `category_overrides`, `recommendations`).
+     */
+    fun resolveBaroItem(
+        rawName: String,
+        ducats: Int,
+        credits: Int,
+        uniqueName: String = "",
+        zh: WorldStateZhDict = WorldStateZhDict(),
+        baroCatalogJson: JSONObject? = null
+    ): VoidTraderItem {
+        val clean = rawName.trim()
+        val low = clean.lowercase()
+        val enOv = baroCatalogJson?.optJSONObject("en_overrides")
+        val zhOv = baroCatalogJson?.optJSONObject("zh_overrides")
+        val catOv = baroCatalogJson?.optJSONObject("category_overrides")
+        val recs = baroCatalogJson?.optJSONObject("recommendations")
+
+        val canonicalEn = enOv?.optString(low, "").orEmpty().trim().ifEmpty { clean }
+        val canonLow = canonicalEn.lowercase()
+
+        val itemZh = zhOv?.optString(low, "").orEmpty().trim()
+            .ifEmpty { zhOv?.optString(canonLow, "").orEmpty().trim() }
+            .ifEmpty {
+                val mRel = BARO_RELIC_RE.matchEntire(canonicalEn) ?: BARO_RELIC_RE.matchEntire(clean)
+                if (mRel != null) {
+                    val eraZh = localizeTier(mRel.groupValues[1])
+                    val code = mRel.groupValues[2].uppercase()
+                    "$eraZh $code 遗物"
+                } else {
+                    localizeItemName(canonicalEn, zh)
+                }
+            }
+
+        val category = catOv?.optString(low, "").orEmpty().trim()
+            .ifEmpty { catOv?.optString(canonLow, "").orEmpty().trim() }
+            .ifEmpty {
+                when {
+                    BARO_COSMETIC_KEYWORDS.any { canonLow.contains(it) || low.contains(it) } -> "cosmetic"
+                    BARO_RELIC_RE.matches(canonicalEn) || BARO_UTILITY_KEYWORDS.any { canonLow.contains(it) } -> "utility"
+                    canonLow.startsWith("primed ") -> "mod"
+                    BARO_WEAPON_TOKENS.any { canonLow.contains(it) } -> "weapon"
+                    else -> "cosmetic"
+                }
+            }
+
+        val recObj = recs?.optJSONObject(canonLow) ?: recs?.optJSONObject(low)
+        val rating: String
+        val reasonZh: String
+        if (recObj != null) {
+            rating = when (recObj.optString("tier", "").trim().lowercase()) {
+                "must_buy" -> "必买"
+                "recommended" -> "推荐"
+                "avoid" -> "避坑"
+                else -> ""
+            }
+            reasonZh = recObj.optString("reason_zh", "").trim()
+        } else if (BARO_FACTION_PRIMED_RE.containsMatchIn(canonLow)) {
+            rating = "推荐"
+            reasonZh = "派系歧视 Prime 卡，独立乘区增伤，高波/后期配装强力推荐"
+        } else {
+            rating = ""
+            reasonZh = ""
+        }
+
+        return VoidTraderItem(
+            itemEn = canonicalEn,
+            itemZh = itemZh,
+            ducats = ducats,
+            credits = credits,
+            uniqueName = uniqueName,
+            rating = rating,
+            category = category,
+            reasonZh = reasonZh
+        )
+    }
+
+    private fun extractOidDateEpochSec(obj: JSONObject?): Long {
+        if (obj == null) return 0L
+        val numLong = obj.optJSONObject("\$date")?.optString("\$numberLong", "")?.toLongOrNull() ?: return 0L
+        return numLong / 1000L
+    }
+
+    private fun mapOfficialMissionType(raw: String): String {
+        val mt = raw.trim()
+        if (mt.isEmpty()) return ""
+        OFFICIAL_MISSION_TYPE_MAP[mt.uppercase()]?.let { return it }
+        val cleaned = if (mt.startsWith("MT_", ignoreCase = true)) mt.substring(3) else mt
+        return cleaned.replace("_", " ").lowercase().split(" ")
+            .joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+    }
+
+    private fun resolveOfficialNodeLabel(rawNode: String): Pair<String, String> {
+        val code = rawNode.trim()
+        TAU_NODE_OVERRIDES[code]?.let { return it }
+        return Pair(code, "")
+    }
+
+    private fun cleanOfficialLotusName(rawPath: String): String {
+        val s = rawPath.trim()
+        if (s.isEmpty()) return ""
+        val tail = s.substringAfterLast('/')
+        return when (tail.lowercase()) {
+            "energycomponent" -> "Fieldron"
+            "chemcomponent" -> "Detonite Injector"
+            "biocomponent" -> "Mutagen Mass"
+            "orokincatalystblueprint" -> "Orokin Catalyst Blueprint"
+            "orokinreactorblueprint" -> "Orokin Reactor Blueprint"
+            "formablueprint" -> "Forma Blueprint"
+            else -> tail.replace(Regex("""(?<=[a-z])(?=[A-Z])"""), " ").trim()
+        }
+    }
+
+    private fun extractOfficialInvasionReward(rewObj: JSONObject?, zh: WorldStateZhDict): String {
+        if (rewObj == null) return ""
+        val parts = mutableListOf<String>()
+        val counted = rewObj.optJSONArray("countedItems")
+        if (counted != null) {
+            for (i in 0 until counted.length()) {
+                val ci = counted.optJSONObject(i) ?: continue
+                val cnt = ci.optInt("ItemCount", 1)
+                val nm = localizeItemName(cleanOfficialLotusName(ci.optString("ItemType", "")), zh)
+                if (nm.isNotEmpty()) parts.add(if (cnt > 1) "$cnt × $nm" else nm)
+            }
+        }
+        return parts.joinToString(" + ")
     }
 
     private fun parseSortie(obj: JSONObject?, nowSec: Long, zh: WorldStateZhDict): SortieInfo? {
@@ -957,6 +1924,7 @@ object WorldStateClient {
                 } else if (cat.contains("hard")) {
                     val nameZh = zh.circuitIncarnonZh[keyNorm]
                         ?: zh.circuitIncarnonZh.entries.firstOrNull { it.key.equals(keyNorm, true) }?.value
+                        ?: CIRCUIT_INCARNON_ZH_FALLBACK[keyNorm]
                         ?: raw
                     val score = zh.incarnonPopScore[keyNorm]
                         ?: zh.incarnonPopScore.entries.firstOrNull { it.key.equals(keyNorm, true) }?.value
@@ -1063,15 +2031,13 @@ object WorldStateClient {
                     }
                     etype.contains("Prize", true) || ev.optString("reward", "").isNotEmpty() -> {
                         val rawR = ev.optString("reward", "").trim()
-                        val locR = zh.calendarRewardZh[rawR]
-                            ?: zh.calendarRewardZh.entries.firstOrNull { it.key.equals(rawR, true) }?.value
-                            ?: localizeItemName(rawR, zh)
+                        val locR = localizeCalendarReward(rawR, zh)
                         evs.add(
                             CalendarEventEntry(
                                 eventType = "大奖奖励",
                                 titleZh = locR,
                                 descZh = "",
-                                iconAsset = resolveItemIconAsset(locR.ifEmpty { rawR })
+                                iconAsset = resolveItemIconAsset("$locR $rawR")
                             )
                         )
                     }
@@ -1093,9 +2059,51 @@ object WorldStateClient {
         }
         return CalendarInfo(
             seasonZh = seasonZh.ifEmpty { "1999 日历" },
-            yearIteration = calObj.optInt("yearIteration", 1999),
-            days = days
+            yearIteration = calObj.optInt("yearIteration", 0),
+            days = days,
+            expiryEpochSec = parseIsoEpoch(calObj.optString("expiry", ""), 0L)
         )
+    }
+
+    private fun localizeCalendarReward(raw: String, zh: WorldStateZhDict): String {
+        val txt = raw.trim()
+        if (txt.isEmpty()) return txt
+        val low = txt.lowercase()
+        zh.calendarRewardZh[txt]?.let { return it }
+        zh.calendarRewardZh[low]?.let { return it }
+        zh.calendarRewardZh.entries.firstOrNull { it.key.equals(txt, true) }?.let { return it.value }
+        val extraMap = mapOf(
+            "exilus adapter" to "战甲特殊功能器",
+            "exilus adapter blueprint" to "战甲特殊功能器蓝图",
+            "archon crystal red" to "深红执刑官源力石",
+            "archon crystal yellow" to "琥珀执刑官源力石",
+            "archon crystal blue" to "蔚蓝执刑官源力石",
+            "archon crystal green" to "翠绿执刑官源力石",
+            "archon crystal orange" to "黄玉执刑官源力石",
+            "archon crystal violet" to "紫晶执刑官源力石",
+            "archon crystal purple" to "紫晶执刑官源力石",
+            "archon crystal red mythic" to "陶融深红执刑官源力石",
+            "archon crystal yellow mythic" to "陶融琥珀执刑官源力石",
+            "archon crystal blue mythic" to "陶融蔚蓝执刑官源力石",
+            "archon crystal green mythic" to "陶融翠绿执刑官源力石",
+            "archon crystal orange mythic" to "陶融黄玉执刑官源力石",
+            "archon crystal violet mythic" to "陶融紫晶执刑官源力石",
+            "archon crystal purple mythic" to "陶融紫晶执刑官源力石",
+            "riven" to "未开裂罅 Mod",
+            "riven mod" to "裂罅 Mod",
+            "riven pack" to "裂罅 Mod 包",
+            "riven cipher" to "裂罅破解器",
+            "veiled riven cipher" to "裂罅破解器",
+            "vosfor" to "荧尘",
+            "vosfor cache" to "荧尘储藏箱",
+            "vosfor pack" to "荧尘储藏箱"
+        )
+        extraMap[low]?.let { return it }
+        Regex("^([\\d,]+)\\s*x?\\s+kuva$").matchEntire(low)?.let { return "${it.groupValues[1]} 赤毒" }
+        Regex("^([\\d,]+)\\s*x?\\s+endo$").matchEntire(low)?.let { return "${it.groupValues[1]} 内融核心" }
+        Regex("^([\\d,]+)\\s*x?\\s+vosfor$").matchEntire(low)?.let { return "${it.groupValues[1]} 荧尘" }
+        Regex("^([\\d,]+)\\s*x?\\s+credits$").matchEntire(low)?.let { return "${it.groupValues[1]} 星币" }
+        return localizeItemName(txt, zh)
     }
 
     private fun extractRewardText(rewObj: JSONObject?, zh: WorldStateZhDict): String {
@@ -1230,20 +2238,23 @@ object WorldStateClient {
             t.contains("forma") || t.contains("福马") -> "forma.png"
             t.contains("催化剂") || t.contains("catalyst") -> "catalyst.png"
             t.contains("反应堆") || t.contains("reactor") -> "reactor.png"
-            t.contains("深红") || t.contains("赤红") || t.contains("crimson") -> "shard_crimson.png"
-            t.contains("琥珀") || t.contains("amber") -> "shard_amber.png"
-            t.contains("蔚蓝") || t.contains("azure") -> "shard_azure.png"
-            t.contains("翠绿") || t.contains("emerald") -> "shard_emerald.png"
-            t.contains("黄玉") || t.contains("topaz") -> "shard_topaz.png"
-            t.contains("紫晶") || t.contains("violet") -> "shard_violet.png"
+            t.contains("深红") || t.contains("赤红") || t.contains("crimson") || t.contains("crystal red") -> "shard_crimson.png"
+            t.contains("琥珀") || t.contains("amber") || t.contains("crystal yellow") -> "shard_amber.png"
+            t.contains("蔚蓝") || t.contains("azure") || t.contains("crystal blue") -> "shard_azure.png"
+            t.contains("翠绿") || t.contains("emerald") || t.contains("crystal green") -> "shard_emerald.png"
+            t.contains("黄玉") || t.contains("topaz") || t.contains("crystal orange") -> "shard_topaz.png"
+            t.contains("紫晶") || t.contains("violet") || t.contains("crystal purple") -> "shard_violet.png"
             t.contains("源力石") || t.contains("shard") -> "shard_crimson.png"
             t.contains("近战赋能槽") || t.contains("melee arcane") -> "adapter_melee_arcane.png"
             t.contains("主要武器赋能槽") || t.contains("主要赋能槽") || t.contains("primary arcane") -> "adapter_primary_arcane.png"
             t.contains("次要武器赋能槽") || t.contains("次要赋能槽") || t.contains("secondary arcane") -> "adapter_secondary_arcane.png"
-            t.contains("战甲特殊功能") || t.contains("exilus warframe") -> "adapter_exilus_warframe.png"
+            t.contains("战甲特殊功能") || t.contains("exilus warframe") || t.contains("exilus adapter") -> "adapter_exilus_warframe.png"
             t.contains("武器特殊功能") || t.contains("exilus weapon") -> "adapter_exilus_weapon.png"
-            t.contains("赋能") || t.contains("arcane") -> "arcane_icon.png"
+            t.contains("赋能") || t.contains("arcane") || t.contains("荧尘") || t.contains("vosfor") -> "arcane_icon.png"
             t.contains("内融核心") || t.contains("endo") -> "endo.png"
+            t.contains("mod 掉落") || t.contains("mod drop") -> "booster_mod_drop.png"
+            t.contains("资源掉落") || t.contains("resource drop") -> "booster_resource_drop.png"
+            t.contains("星币") && t.contains("加成") -> "booster_credit.png"
             t.contains("星币") || t.contains("credit") -> "credits.png"
             t.contains("经验") && t.contains("加成") -> "booster_affinity.png"
             t.contains("资源") && t.contains("加成") -> "booster_resource.png"

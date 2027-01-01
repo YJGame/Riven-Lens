@@ -1,0 +1,4808 @@
+{
+  "schema_version": "1.1",
+  "updated_at": "2026-12-23",
+  "weapons": {
+    "Torid": {
+      "base_cc": 0.43,
+      "base_cd": 2.6,
+      "base_sc": 0.43,
+      "is_beam": true,
+      "incarnon_base": {
+        "base_cc": 0.35,
+        "base_cd": 2.6,
+        "base_sc": 0.35
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "final_fusillade",
+            "name": "终结齐发 (Final Fusillade)",
+            "desc": "+31 基础伤害；末发 +100% 多重",
+            "stat_delta": {
+              "base_damage": 31
+            },
+            "default": true
+          },
+          {
+            "id": "plentiful_mayhem",
+            "name": "丰饶混乱 (Plentiful Mayhem)",
+            "desc": "+25 基础伤害；灵化 +20% 弹药效率",
+            "stat_delta": {
+              "base_damage": 25
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swift_deliverance",
+            "name": "迅速判决 (Swift Deliverance)",
+            "desc": "+50% 投射物速度",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+5 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "resilient_focus",
+            "name": "再续恐惧 (Renewed Horror)",
+            "desc": "-40% 后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "commodores_fortune",
+            "name": "准将沐福 (Commodore's Fortune)",
+            "desc": "+15% 基础暴率",
+            "stat_delta": {
+              "base_cc": 0.15
+            },
+            "default": false
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": true
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+15% 基础触发",
+            "stat_delta": {
+              "base_sc": 0.15
+            },
+            "default": false
+          }
+        ]
+      },
+      "note": "灵化形态（含常用双暴进化加成）为高暴高触连锁光束，避免按本体 15% 暴率低估。"
+    },
+    "Burston": {
+      "base_cc": 0.34,
+      "base_cd": 2.6,
+      "base_sc": 0.32,
+      "incarnon_base": {
+        "base_cc": 0.24,
+        "base_cd": 2.0,
+        "base_sc": 0.32
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "fortress_salvo",
+            "name": "要塞齐射 (Fortress Salvo)",
+            "desc": "+26 基础伤害；高护甲 +2 穿透",
+            "stat_delta": {
+              "base_damage": 26
+            },
+            "default": true
+          },
+          {
+            "id": "gilded_chamber",
+            "name": "强制终结 (Forceful Finality)",
+            "desc": "+24 基础伤害；+30% 装填速度",
+            "stat_delta": {
+              "base_damage": 24,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "kinetic_battle",
+            "name": "动能战斗 (Kinetic Battle)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+15 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+10% 基础暴率 · +0.6× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_cd": 0.6
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+6% 基础暴率 · +6% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.06,
+              "base_sc": 0.06
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+12% 基础触发",
+            "stat_delta": {
+              "base_sc": 0.12
+            },
+            "default": false
+          }
+        ]
+      },
+      "note": "灵化形态为高射速范围双暴步枪。"
+    },
+    "Latron": {
+      "base_cc": 0.48,
+      "base_cd": 3.0,
+      "base_sc": 0.24,
+      "incarnon_base": {
+        "base_cc": 0.34,
+        "base_cd": 2.8,
+        "base_sc": 0.24
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "riddled_target",
+            "name": "百孔千疮 (Riddled Target)",
+            "desc": "+10 基础伤害 · +20% 多重射击",
+            "stat_delta": {
+              "base_damage": 10,
+              "multishot": 0.2
+            },
+            "default": true
+          },
+          {
+            "id": "swift_punishment",
+            "name": "迅捷惩罚 (Swift Punishment)",
+            "desc": "+16 基础伤害；高移速 +20% 伤害",
+            "stat_delta": {
+              "base_damage": 16
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+15 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+14% 基础暴率 · +0.2× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.2
+            },
+            "default": true
+          },
+          {
+            "id": "flensing_spikes",
+            "name": "剥肤利钉 (Flensing Spikes)",
+            "desc": "穿刺异常剥离 20% 护甲 · +6% 基础触发",
+            "stat_delta": {
+              "base_sc": 0.06
+            },
+            "default": false
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          }
+        ]
+      },
+      "note": "灵化形态为高暴高爆伤弹射炮。"
+    },
+    "Dual Toxocyst": {
+      "base_cc": 0.36,
+      "base_cd": 2.8,
+      "base_sc": 0.36,
+      "incarnon_base": {
+        "base_cc": 0.21,
+        "base_cd": 2.2,
+        "base_sc": 0.36
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "fevered_frenzy",
+            "name": "狂热乱暴 (Fevered Frenzy)",
+            "desc": "+25 基础伤害 · +30% 射速",
+            "stat_delta": {
+              "base_damage": 25,
+              "fire_rate": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "marksman_focus",
+            "name": "善射之焦 (Marksman's Focus)",
+            "desc": "+30 基础伤害；弱点命中回弹",
+            "stat_delta": {
+              "base_damage": 30
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+6 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "commodores_fortune",
+            "name": "准将沐福 (Commodore's Fortune)",
+            "desc": "+15% 基础暴率 · +0.6× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.15,
+              "base_cd": 0.6
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+15% 基础触发",
+            "stat_delta": {
+              "base_sc": 0.15
+            },
+            "default": false
+          }
+        ]
+      },
+      "note": "灵化形态为全自动连跳双暴副手。"
+    },
+    "Laetum": {
+      "base_cc": 0.22,
+      "base_cd": 2.2,
+      "base_sc": 0.22,
+      "incarnon_base": {
+        "base_cc": 0.22,
+        "base_cd": 2.2,
+        "base_sc": 0.22
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "rapid_wrath",
+            "name": "极速之怒 (Rapid Wrath)",
+            "desc": "+20% 射速",
+            "stat_delta": {
+              "fire_rate": 0.2
+            },
+            "default": true
+          },
+          {
+            "id": "concentrated_fire",
+            "name": "猛禽追逐 (Raptor's Chase)",
+            "desc": "+20% 精准度 · -40% 后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "lethal_rearrangement",
+            "name": "致命重装 (Lethal Rearmament)",
+            "desc": "爆头 +30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "receding_chambers",
+            "name": "觉醒备战 (Awakened Readiness)",
+            "desc": "空弹匣 +50% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "elemental_excess",
+            "name": "元素超量 (Elemental Excess)",
+            "desc": "+20% 基础触发 · -10% 基础暴率",
+            "stat_delta": {
+              "base_sc": 0.2,
+              "base_cc": -0.1
+            },
+            "default": false
+          },
+          {
+            "id": "caparison_of_fury",
+            "name": "死亡首级 (Caput Mortuum)",
+            "desc": "+100% 爆头倍率",
+            "stat_delta": {
+              "weakpoint": 1.0
+            },
+            "default": true
+          },
+          {
+            "id": "reaping_plenty",
+            "name": "灵化效率 (Incarnon Efficiency)",
+            "desc": "灵化形态 +1m 穿透",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_5": [
+          {
+            "id": "devouring_attrition",
+            "name": "压制损耗 (Devouring Attrition)",
+            "desc": "50% 几率对非暴击造成 2000% 伤害（推荐低暴流）",
+            "stat_delta": {},
+            "non_crit_2000": true,
+            "default": false
+          },
+          {
+            "id": "overwhelming_attrition",
+            "name": "强袭损耗 (Overwhelming Attrition)",
+            "desc": "非暴非触叠伤最高 +1200% 伤害（可暴击，适配失活暴击流）",
+            "stat_delta": {
+              "damage": 8.0
+            },
+            "non_crit_2000": false,
+            "default": true
+          },
+          {
+            "id": "reverberating_force",
+            "name": "死神之裕 (Reaper's Plenty)",
+            "desc": "灵化充能速度 +20%",
+            "stat_delta": {},
+            "non_crit_2000": false,
+            "default": false
+          }
+        ]
+      },
+      "note": "扎里曼原生 5 阶灵化副手，默认推荐 Evo IV 死亡首级 + Evo V 强袭损耗（搭配次要·失活暴击流，KPM 远高于旧版压制损耗；仍可在浮层切回压制损耗非暴流）。"
+    },
+    "Phenmor": {
+      "base_cc": 0.1,
+      "base_cd": 2.0,
+      "base_sc": 0.4,
+      "incarnon_base": {
+        "base_cc": 0.2,
+        "base_cd": 2.0,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+50% 装填速度",
+            "stat_delta": {
+              "reload": 0.5
+            },
+            "default": true
+          },
+          {
+            "id": "void_guidance",
+            "name": "虚空指引 (Void's Guidance)",
+            "desc": "+60% 精准度 · -60% 后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "ready_retaliation",
+            "name": "待命报复 (Ready Retaliation)",
+            "desc": "空弹匣 +100% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "murderous_pace",
+            "name": "报应之舟 (Retribution's Vessel)",
+            "desc": "击杀 +30% 射速",
+            "stat_delta": {
+              "fire_rate": 0.3
+            },
+            "default": false
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "elemental_excess",
+            "name": "元素超量 (Elemental Excess)",
+            "desc": "+20% 基础触发 · -10% 基础暴率",
+            "stat_delta": {
+              "base_sc": 0.2,
+              "base_cc": -0.1
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "deadhead_precision",
+            "name": "灵化效率 (Incarnon Efficiency)",
+            "desc": "+10% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_cd": 0.4
+            },
+            "default": false
+          }
+        ],
+        "evo_5": [
+          {
+            "id": "devouring_attrition",
+            "name": "压制损耗 (Devouring Attrition)",
+            "desc": "50% 几率对非暴击造成 2000% 伤害（推荐低暴流）",
+            "stat_delta": {},
+            "non_crit_2000": true,
+            "default": true
+          },
+          {
+            "id": "overwhelming_attrition",
+            "name": "强袭损耗 (Overwhelming Attrition)",
+            "desc": "非暴非触叠伤 · 转双暴流 (+14% 基础暴率 · +0.6× 爆伤)",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.6
+            },
+            "non_crit_2000": false,
+            "default": false
+          },
+          {
+            "id": "swarming_spittle",
+            "name": "怨之亵渎 (Spiteful Defilement)",
+            "desc": "灵化形态 +1m 穿透",
+            "stat_delta": {},
+            "non_crit_2000": false,
+            "default": false
+          }
+        ]
+      },
+      "note": "扎里曼原生 5 阶灵化步枪，默认推荐 Evo IV 元素过剩 + Evo V 压制损耗（非暴击 2000%）。"
+    },
+    "Felarx": {
+      "base_cc": 0.1,
+      "base_cd": 2.0,
+      "base_sc": 0.34,
+      "incarnon_base": {
+        "base_cc": 0.2,
+        "base_cd": 2.0,
+        "base_sc": 0.24
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "kinetic_rhythm",
+            "name": "调和精准 (Attuned Accuracy)",
+            "desc": "+50% 装填速度",
+            "stat_delta": {
+              "reload": 0.5
+            },
+            "default": true
+          },
+          {
+            "id": "frictionless_flight",
+            "name": "顺滑飞行 (Frictionless Flight)",
+            "desc": "+50% 投射物速度",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "dual_mode_chamber",
+            "name": "双型膛室 (Dual-Mode Chamber)",
+            "desc": "+20% 射速 · 收枪自动装填",
+            "stat_delta": {
+              "fire_rate": 0.2
+            },
+            "default": true
+          },
+          {
+            "id": "racking_wrath",
+            "name": "毁灭之怒 (Racking Wrath)",
+            "desc": "+20% 弹片扩散收束",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+2 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "elemental_excess",
+            "name": "元素超量 (Elemental Excess)",
+            "desc": "+10% 基础触发 · -10% 基础暴率",
+            "stat_delta": {
+              "base_sc": 0.1,
+              "base_cc": -0.1
+            },
+            "default": true
+          },
+          {
+            "id": "momentum_shift",
+            "name": "残暴锋缘 (Brutal Edge)",
+            "desc": "+8% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_cd": 0.4
+            },
+            "default": false
+          },
+          {
+            "id": "voids_punish",
+            "name": "灵化触媒 (Incarnon Catalyst)",
+            "desc": "+12% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.12
+            },
+            "default": false
+          }
+        ],
+        "evo_5": [
+          {
+            "id": "devastating_attrition",
+            "name": "毁灭损耗 (Devastating Attrition)",
+            "desc": "50% 几率对非暴击造成 2000% 伤害（推荐低暴流）",
+            "stat_delta": {},
+            "non_crit_2000": true,
+            "default": true
+          },
+          {
+            "id": "mounting_momentum",
+            "name": "装载动能 (Mounting Momentum)",
+            "desc": "装填增伤 · 转双暴流 (+12% 基础暴率 · +0.4× 爆伤)",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "non_crit_2000": false,
+            "default": false
+          },
+          {
+            "id": "zeroed_in",
+            "name": "归零 (Zeroed In)",
+            "desc": "精准度与射速提升",
+            "stat_delta": {
+              "fire_rate": 0.15
+            },
+            "non_crit_2000": false,
+            "default": false
+          }
+        ]
+      },
+      "note": "扎里曼原生 5 阶灵化霰弹枪，默认推荐 Evo IV 元素过剩 + Evo V 毁灭消耗（非暴击 2000%）。"
+    },
+    "Innodem": {
+      "base_cc": 0.28,
+      "base_cd": 2.4,
+      "base_sc": 0.26,
+      "incarnon_base": {
+        "base_cc": 0.2,
+        "base_cd": 2.0,
+        "base_sc": 0.26
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "crimson_oath",
+            "name": "猩红誓言 (Crimson Oath)",
+            "desc": "近战连击 +40% 攻击速度",
+            "stat_delta": {
+              "fire_rate": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "blazing_edge",
+            "name": "炽烈之刃 (Blazing Edge)",
+            "desc": "+35 基础伤害 · +1m 范围",
+            "stat_delta": {
+              "base_damage": 35
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+15 初始连击",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "swift_break",
+            "name": "迅捷破击 (Swift Break)",
+            "desc": "+30% 重击准备速度",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "stalking_blade",
+            "name": "潜行之刃 (Stalking Blade)",
+            "desc": "处决恢复生命并延展范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+8% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+14% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.14
+            },
+            "default": false
+          }
+        ],
+        "evo_5": [
+          {
+            "id": "incarnon_readiness",
+            "name": "灵化就绪 (Incarnon Readiness)",
+            "desc": "处决提供灵化充能与额外减伤",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "aerial_assault",
+            "name": "空中突袭 (Aerial Assault)",
+            "desc": "空中重击发射追踪气刃",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "unstoppable_force",
+            "name": "势不可挡 (Unstoppable Force)",
+            "desc": "异常击杀提升连击获取",
+            "stat_delta": {},
+            "default": false
+          }
+        ]
+      },
+      "note": "扎里曼原生 5 阶灵化匕首。"
+    },
+    "Praedos": {
+      "base_cc": 0.34,
+      "base_cd": 2.6,
+      "base_sc": 0.24,
+      "incarnon_base": {
+        "base_cc": 0.24,
+        "base_cd": 2.2,
+        "base_sc": 0.24
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "evolved_ascension",
+            "name": "进化升华 (Evolved Ascension)",
+            "desc": "+20% 跑酷速度 · +20% 攻速",
+            "stat_delta": {
+              "fire_rate": 0.2
+            },
+            "default": true
+          },
+          {
+            "id": "whirling_flurry",
+            "name": "旋风乱舞 (Whirling Flurry)",
+            "desc": "+30% 攻击速度",
+            "stat_delta": {
+              "fire_rate": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "drifting_grace",
+            "name": "漂移优雅 (Drifting Grace)",
+            "desc": "+20% 冲刺速度 · +20% 滑行速度",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+15 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+10% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+6% 基础暴率 · +6% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.06,
+              "base_sc": 0.06
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+14% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.14
+            },
+            "default": false
+          }
+        ],
+        "evo_5": [
+          {
+            "id": "kinetic_harmony",
+            "name": "动能协调 (Kinetic Harmony)",
+            "desc": "震地与重击触发范围冲击波",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "universal_readiness",
+            "name": "寰宇备战 (Universal Readiness)",
+            "desc": "拾取弹药直接获得连击数",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "seismic_slam",
+            "name": "震撼抨击 (Seismic Slam)",
+            "desc": "震地攻击范围 +3m",
+            "stat_delta": {},
+            "default": false
+          }
+        ]
+      },
+      "note": "扎里曼原生 5 阶灵化拐刃（兼具顶配跑酷词条）。"
+    },
+    "Onos": {
+      "base_cc": 0.4,
+      "base_cd": 2.8,
+      "base_sc": 0.3,
+      "incarnon_base": {
+        "base_cc": 0.28,
+        "base_cd": 2.4,
+        "base_sc": 0.3
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "疾速之怒 (Rapid Wrath)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "hunters_rearmament",
+            "name": "猎人重装 (Hunter's Rearmament)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Ruvox": {
+      "base_cc": 0.4,
+      "base_cd": 2.8,
+      "base_sc": 0.28,
+      "incarnon_base": {
+        "base_cc": 0.26,
+        "base_cd": 2.4,
+        "base_sc": 0.28
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Thalys": {
+      "base_cc": 0.42,
+      "base_cd": 2.8,
+      "base_sc": 0.26,
+      "incarnon_base": {
+        "base_cc": 0.28,
+        "base_cd": 2.4,
+        "base_sc": 0.26
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Braton": {
+      "base_cc": 0.24,
+      "base_cd": 2.4,
+      "base_sc": 0.26,
+      "incarnon_base": {
+        "base_cc": 0.12,
+        "base_cd": 2.0,
+        "base_sc": 0.26
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "勇敢梦想 (Daring Reverie)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "实弹胆魄 (Munitions Grit)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Strun": {
+      "base_cc": 0.36,
+      "base_cd": 2.6,
+      "base_sc": 0.067,
+      "incarnon_base": {
+        "base_cc": 0.24,
+        "base_cd": 2.2,
+        "base_sc": 0.067
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "Tenno之瞄 (Tenno Targeting)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "炽热枪管 (Blazing Barrel)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Boar": {
+      "base_cc": 0.27,
+      "base_cd": 2.4,
+      "base_sc": 0.113,
+      "incarnon_base": {
+        "base_cc": 0.15,
+        "base_cd": 2.0,
+        "base_sc": 0.113
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "具象克星 (Reified Bane)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "要塞齐射 (Fortress Salvo)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Boltor": {
+      "base_cc": 0.24,
+      "base_cd": 2.4,
+      "base_sc": 0.34,
+      "incarnon_base": {
+        "base_cc": 0.12,
+        "base_cd": 2.0,
+        "base_sc": 0.34
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "猎者密咒 (Hunter's Mantra)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "crimson_overture",
+            "name": "Crimson Overture",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Soma": {
+      "base_cc": 0.42,
+      "base_cd": 3.4,
+      "base_sc": 0.1,
+      "incarnon_base": {
+        "base_cc": 0.3,
+        "base_cd": 3.0,
+        "base_sc": 0.1
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "要塞齐射 (Fortress Salvo)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "固盾血光 (Fortifying Bloodshed)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Miter": {
+      "base_cc": 0.17,
+      "base_cd": 2.4,
+      "base_sc": 0.5,
+      "incarnon_base": {
+        "base_cc": 0.05,
+        "base_cd": 2.0,
+        "base_sc": 0.5
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "迅捷锯片 (Swift Sawblades)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "丰饶混乱 (Plentiful Mayhem)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Paris": {
+      "base_cc": 0.57,
+      "base_cd": 2.4,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.45,
+        "base_cd": 2.0,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "致命步伐 (Deadly Pace)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "守护者之力 (Guardian's Might)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Dread": {
+      "base_cc": 0.62,
+      "base_cd": 2.4,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.5,
+        "base_cd": 2.0,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "杀意乘势 (Hitman's Opportunity)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "Stalker 怨恨 (Stalker's Resentment)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Sybaris": {
+      "base_cc": 0.42,
+      "base_cd": 2.4,
+      "base_sc": 0.25,
+      "incarnon_base": {
+        "base_cc": 0.3,
+        "base_cd": 2.0,
+        "base_sc": 0.25
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "久经锤炼 (Well Rehearsed)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "炽热枪管 (Blazing Barrel)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Gorgon": {
+      "base_cc": 0.42,
+      "base_cd": 2.7,
+      "base_sc": 0.15,
+      "incarnon_base": {
+        "base_cc": 0.3,
+        "base_cd": 2.3,
+        "base_sc": 0.15
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "猎者密咒 (Hunter's Mantra)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "重兵圣德 (Hoplite Virtue)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Dera": {
+      "base_cc": 0.2,
+      "base_cd": 2.4,
+      "base_sc": 0.3,
+      "incarnon_base": {
+        "base_cc": 0.08,
+        "base_cd": 2.0,
+        "base_sc": 0.3
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "英豪本源 (Paragon Essence)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "crimson_overture",
+            "name": "Crimson Overture",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Vectis": {
+      "base_cc": 0.42,
+      "base_cd": 2.4,
+      "base_sc": 0.3,
+      "incarnon_base": {
+        "base_cc": 0.3,
+        "base_cd": 2.0,
+        "base_sc": 0.3
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "导火索 (Inciting Incident)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "孤胆执法者 (Lone Enforcer)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "智者慧眼 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Kunai": {
+      "base_cc": 0.2,
+      "base_cd": 2.0,
+      "base_sc": 0.08,
+      "incarnon_base": {
+        "base_cc": 0.08,
+        "base_cd": 1.6,
+        "base_sc": 0.08
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "迅速结果 (Swift Conclusion)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "贤者的决心 (Sage's Resolve)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Furis": {
+      "base_cc": 0.17,
+      "base_cd": 2.4,
+      "base_sc": 0.12,
+      "incarnon_base": {
+        "base_cc": 0.05,
+        "base_cd": 2.0,
+        "base_sc": 0.12
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "安逸冒险 (Haven Foray)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "风雷骤起 (Stormburst)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Lex": {
+      "base_cc": 0.37,
+      "base_cd": 2.4,
+      "base_sc": 0.25,
+      "incarnon_base": {
+        "base_cc": 0.25,
+        "base_cd": 2.0,
+        "base_sc": 0.25
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "重兵圣德 (Hoplite Virtue)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "可信赖的副武 (Trusty Sidearm)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Atomos": {
+      "base_cc": 0.27,
+      "base_cd": 2.1,
+      "base_sc": 0.21,
+      "incarnon_base": {
+        "base_cc": 0.15,
+        "base_cd": 1.7,
+        "base_sc": 0.21
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "骑士圣德 (Paladin Virtue)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "重兵圣德 (Hoplite Virtue)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Bronco": {
+      "base_cc": 0.18,
+      "base_cd": 2.4,
+      "base_sc": 0.129,
+      "incarnon_base": {
+        "base_cc": 0.06,
+        "base_cd": 2.0,
+        "base_sc": 0.129
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "超速子弹 (Speeding Bullet)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "注能射击 (Infused Shots)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩容齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Despair": {
+      "base_cc": 0.28,
+      "base_cd": 2.0,
+      "base_sc": 0.16,
+      "incarnon_base": {
+        "base_cc": 0.16,
+        "base_cd": 1.6,
+        "base_sc": 0.16
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "致命苦痛 (Fatal Affliction)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "Stalker 仇杀 (Stalker's Vendetta)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Vasto": {
+      "base_cc": 0.34,
+      "base_cd": 2.8,
+      "base_sc": 0.22,
+      "incarnon_base": {
+        "base_cc": 0.22,
+        "base_cd": 2.4,
+        "base_sc": 0.22
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "孤枪 (Lone Gun)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "死陷触发 (Deathtrap Trigger)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Zylok": {
+      "base_cc": 0.24,
+      "base_cd": 2.8,
+      "base_sc": 0.36,
+      "incarnon_base": {
+        "base_cc": 0.12,
+        "base_cd": 2.4,
+        "base_sc": 0.36
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "精准回报 (Precision's Payoff)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "击手的弹匣 (Mauler's Magazine)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Angstrum": {
+      "base_cc": 0.3,
+      "base_cd": 2.6,
+      "base_sc": 0.26,
+      "incarnon_base": {
+        "base_cc": 0.18,
+        "base_cd": 2.2,
+        "base_sc": 0.26
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "安逸冒险 (Haven Foray)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "骑士圣德 (Paladin Virtue)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Cestra": {
+      "base_cc": 0.18,
+      "base_cd": 2.0,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.06,
+        "base_cd": 1.6,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "坚定不移 (Steadfast Grit)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "要塞齐射 (Fortress Salvo)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Sicarus": {
+      "base_cc": 0.37,
+      "base_cd": 2.4,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.25,
+        "base_cd": 2.0,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "假意撤退 (Feigned Retreat)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "帝王棋局 (King's Gambit)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Gammacor": {
+      "base_cc": 0.32,
+      "base_cd": 2.4,
+      "base_sc": 0.28,
+      "incarnon_base": {
+        "base_cc": 0.2,
+        "base_cd": 2.0,
+        "base_sc": 0.28
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "贤者的决心 (Sage's Resolve)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "注能射击 (Infused Shots)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Lato": {
+      "base_cc": 0.38,
+      "base_cd": 2.8,
+      "base_sc": 0.1,
+      "incarnon_base": {
+        "base_cc": 0.26,
+        "base_cd": 2.4,
+        "base_sc": 0.1
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "安逸冒险 (Haven Foray)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "具象克星 (Reified Bane)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Ballistica": {
+      "base_cc": 0.32,
+      "base_cd": 2.4,
+      "base_sc": 0.15,
+      "incarnon_base": {
+        "base_cc": 0.2,
+        "base_cd": 2.0,
+        "base_sc": 0.15
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "碎颅破脑 (Headcracker)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "连环贯穿 (Prolific Perforation)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Stug": {
+      "base_cc": 0.17,
+      "base_cd": 1.9,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.05,
+        "base_cd": 1.5,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "damage_surge",
+            "name": "炽热枪管 (Blazing Barrel)",
+            "desc": "+28 基础伤害 · 灵化输出提升",
+            "stat_delta": {
+              "base_damage": 28
+            },
+            "default": true
+          },
+          {
+            "id": "precision_surge",
+            "name": "过载爆炸 (Overcharge Blast)",
+            "desc": "+22 基础伤害 · +30% 装填速度",
+            "stat_delta": {
+              "base_damage": 22,
+              "reload": 0.3
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "rapid_reinforcement",
+            "name": "急速强化 (Rapid Reinforcement)",
+            "desc": "+30% 装填速度",
+            "stat_delta": {
+              "reload": 0.3
+            },
+            "default": true
+          },
+          {
+            "id": "extended_volley",
+            "name": "扩充齐发 (Extended Volley)",
+            "desc": "+20% 弹匣容量",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "marksman_hand",
+            "name": "善射之手 (Marksman's Hand)",
+            "desc": "-50% 武器后坐力",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "critical_parallel",
+            "name": "临界平行 (Critical Parallel)",
+            "desc": "+12% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.12,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+8% 基础暴率 · +8% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.08,
+              "base_sc": 0.08
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+16% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.16
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Skana": {
+      "base_cc": 0.42,
+      "base_cd": 2.6,
+      "base_sc": 0.16,
+      "incarnon_base": {
+        "base_cc": 0.28,
+        "base_cd": 2.2,
+        "base_sc": 0.16
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Bo": {
+      "base_cc": 0.38,
+      "base_cd": 3.0,
+      "base_sc": 0.32,
+      "incarnon_base": {
+        "base_cc": 0.24,
+        "base_cd": 2.6,
+        "base_sc": 0.32
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Ceramic Dagger": {
+      "base_cc": 0.24,
+      "base_cd": 1.9,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.1,
+        "base_cd": 1.5,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Dual Ichor": {
+      "base_cc": 0.39,
+      "base_cd": 3.4,
+      "base_sc": 0.15,
+      "incarnon_base": {
+        "base_cc": 0.25,
+        "base_cd": 3.0,
+        "base_sc": 0.15
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Magistar": {
+      "base_cc": 0.44,
+      "base_cd": 2.4,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.3,
+        "base_cd": 2.0,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Sibear": {
+      "base_cc": 0.29,
+      "base_cd": 2.4,
+      "base_sc": 0.3,
+      "incarnon_base": {
+        "base_cc": 0.15,
+        "base_cd": 2.0,
+        "base_sc": 0.3
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Ack & Brunt": {
+      "base_cc": 0.34,
+      "base_cd": 2.4,
+      "base_sc": 0.1,
+      "incarnon_base": {
+        "base_cc": 0.2,
+        "base_cd": 2.0,
+        "base_sc": 0.1
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Anku": {
+      "base_cc": 0.34,
+      "base_cd": 2.4,
+      "base_sc": 0.1,
+      "incarnon_base": {
+        "base_cc": 0.2,
+        "base_cd": 2.0,
+        "base_sc": 0.1
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Hate": {
+      "base_cc": 0.44,
+      "base_cd": 2.9,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.3,
+        "base_cd": 2.5,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Nami Solo": {
+      "base_cc": 0.29,
+      "base_cd": 2.4,
+      "base_sc": 0.25,
+      "incarnon_base": {
+        "base_cc": 0.15,
+        "base_cd": 2.0,
+        "base_sc": 0.25
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Okina": {
+      "base_cc": 0.44,
+      "base_cd": 3.0,
+      "base_sc": 0.24,
+      "incarnon_base": {
+        "base_cc": 0.3,
+        "base_cd": 2.6,
+        "base_sc": 0.24
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Furax": {
+      "base_cc": 0.44,
+      "base_cd": 3.1,
+      "base_sc": 0.15,
+      "incarnon_base": {
+        "base_cc": 0.3,
+        "base_cd": 2.7,
+        "base_sc": 0.15
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Destreza": {
+      "base_cc": 0.46,
+      "base_cd": 3.4,
+      "base_sc": 0.2,
+      "incarnon_base": {
+        "base_cc": 0.32,
+        "base_cd": 3.0,
+        "base_sc": 0.2
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    },
+    "Obex": {
+      "base_cc": 0.39,
+      "base_cd": 2.4,
+      "base_sc": 0.3,
+      "incarnon_base": {
+        "base_cc": 0.25,
+        "base_cd": 2.0,
+        "base_sc": 0.3
+      },
+      "evolutions": {
+        "evo_2": [
+          {
+            "id": "masters_shatter",
+            "name": "宗师粉碎 (Master's Shatter)",
+            "desc": "+40 基础伤害 · 灵化 +1m 攻击范围",
+            "stat_delta": {
+              "base_damage": 40
+            },
+            "default": true
+          },
+          {
+            "id": "lone_blade",
+            "name": "孤刃独行 (Lone Blade)",
+            "desc": "+35 基础伤害 · +20% 攻击速度",
+            "stat_delta": {
+              "base_damage": 35,
+              "fire_rate": 0.2
+            },
+            "default": false
+          }
+        ],
+        "evo_3": [
+          {
+            "id": "swordsmans_flourish",
+            "name": "剑士华彩 (Swordsman's Flourish)",
+            "desc": "+15 初始连击 · +20% 重击效率",
+            "stat_delta": {},
+            "default": true
+          },
+          {
+            "id": "adept_reflexes",
+            "name": "娴熟反射 (Adept Reflexes)",
+            "desc": "+20 初始连击",
+            "stat_delta": {},
+            "default": false
+          },
+          {
+            "id": "opportunists_reach",
+            "name": "机会主义延伸 (Opportunist's Reach)",
+            "desc": "+0.8m 攻击范围",
+            "stat_delta": {},
+            "default": false
+          }
+        ],
+        "evo_4": [
+          {
+            "id": "absolute_valor",
+            "name": "绝对勇气 (Absolute Valor)",
+            "desc": "+14% 基础暴率 · +0.4× 基础爆伤",
+            "stat_delta": {
+              "base_cc": 0.14,
+              "base_cd": 0.4
+            },
+            "default": true
+          },
+          {
+            "id": "survivors_edge",
+            "name": "生还占优 (Survivor's Edge)",
+            "desc": "+10% 基础暴率 · +10% 基础触发",
+            "stat_delta": {
+              "base_cc": 0.1,
+              "base_sc": 0.1
+            },
+            "default": false
+          },
+          {
+            "id": "elemental_balance",
+            "name": "元素平衡 (Elemental Balance)",
+            "desc": "+18% 基础触发几率",
+            "stat_delta": {
+              "base_sc": 0.18
+            },
+            "default": false
+          }
+        ]
+      }
+    }
+  }
+}

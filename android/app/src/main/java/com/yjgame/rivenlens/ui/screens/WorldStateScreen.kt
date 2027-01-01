@@ -1,17 +1,22 @@
 package com.yjgame.rivenlens.ui.screens
 
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +26,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,17 +37,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yjgame.rivenlens.core.CycleStatus
 import com.yjgame.rivenlens.core.ValenceShopRotation
+import com.yjgame.rivenlens.core.VoidTraderItem
 import com.yjgame.rivenlens.core.WeeklyVendorItem
 import com.yjgame.rivenlens.core.WorldStateClient
 import com.yjgame.rivenlens.core.WorldStateSnapshot
 import com.yjgame.rivenlens.data.AssetDataStore
 import com.yjgame.rivenlens.data.PrefsStore
+import com.yjgame.rivenlens.data.WishlistItem
+import com.yjgame.rivenlens.data.WishlistStore
+import com.yjgame.rivenlens.ui.i18n.tr
 import com.yjgame.rivenlens.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
+import kotlin.math.abs
 
 private val iconCache = mutableMapOf<String, ImageBitmap?>()
+
+private val LocalCompactLayout = staticCompositionLocalOf { false }
 
 private val CANONICAL_FISSURE_MISSIONS = listOf(
     "捕获", "歼灭", "救援", "破坏", "生存", "防御", "移动防御",
@@ -72,17 +87,19 @@ private fun WorldStateAssetIcon(assetName: String?, size: Dp = 28.dp, tint: Colo
 @Composable
 private fun FactionBadgeIcon(factionKey: String, size: Dp = 18.dp) {
     val tint = when (factionKey) {
-        "grineer" -> Color(0xFFEF4444)
-        "corpus" -> Color(0xFF38BDF8)
-        "infested" -> Color(0xFF84CC16)
-        "orokin" -> Color(0xFFFACC15)
-        "murmur" -> Color(0xFFCBD5E1)
-        "sentient" -> Color(0xFFE879F9)
-        "crossfire" -> Color(0xFFF59E0B)
-        else -> Color(0xFFCBD5E1)
+        "grineer" -> CrimsonAlert
+        "corpus" -> VoidCyan
+        "infested" -> EmeraldOk
+        "orokin" -> if (IsLightTheme) AmberWarn else Color(0xFFFACC15)
+        "murmur" -> TextSecondary
+        "sentient" -> PurpleRiven
+        "crossfire" -> AmberWarn
+        else -> TextSecondary
     }
     if (factionKey == "crossfire") {
         // Crossed twin swords vector matching PC FactionIconWidget._draw_crossed_swords
+        val guardColor = if (IsLightTheme) BorderInk else Color(0xFFFDE68A)
+        val centerDot = if (IsLightTheme) OrokinGold else Color(0xFFFEF08A)
         Canvas(modifier = Modifier.size(size)) {
             val w = this.size.width
             val h = this.size.height
@@ -91,11 +108,10 @@ private fun FactionBadgeIcon(factionKey: String, size: Dp = 18.dp) {
             val guardW = (w * 0.09f).coerceAtLeast(1.5f)
             drawLine(tint, Offset(pad, h - pad), Offset(w - pad, pad), strokeWidth = bladeW, cap = StrokeCap.Round)
             drawLine(tint, Offset(w - pad, h - pad), Offset(pad, pad), strokeWidth = bladeW, cap = StrokeCap.Round)
-            val guardColor = Color(0xFFFDE68A)
             val off = w * 0.11f
             drawLine(guardColor, Offset(w * 0.28f - off, h * 0.72f - off), Offset(w * 0.28f + off, h * 0.72f + off), strokeWidth = guardW, cap = StrokeCap.Round)
             drawLine(guardColor, Offset(w * 0.72f - off, h * 0.72f + off), Offset(w * 0.72f + off, h * 0.72f - off), strokeWidth = guardW, cap = StrokeCap.Round)
-            drawCircle(Color(0xFFFEF08A), radius = w * 0.08f, center = Offset(w * 0.5f, h * 0.5f))
+            drawCircle(centerDot, radius = w * 0.08f, center = Offset(w * 0.5f, h * 0.5f))
         }
     } else {
         WorldStateAssetIcon(assetName = "$factionKey.png", size = size, tint = tint)
@@ -118,6 +134,7 @@ private fun CompactBadge(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
@@ -127,6 +144,7 @@ private fun CompactBadge(
  * Reusable collapsible section card aligned with PC `worldstate_tab.py`:
  * - Clickable header with `▼ / ▶` arrow and `[收起] / [展开]` indicator
  * - Supports dimmed completed state, summary subtitle, and custom trailing controls (e.g. `✓ 完成` / `[重置]`)
+ * - Uses a 2-row header when trailing controls are present so narrow screens (360dp-393dp) never crush titles
  */
 @Composable
 private fun CollapsibleSection(
@@ -142,42 +160,118 @@ private fun CollapsibleSection(
     trailingHeaderContent: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val compact = LocalCompactLayout.current
+    val isCompactCompleted = dimmed && collapsed
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = if (isCompactCompleted) RoundedCornerShape(8.dp) else CardDefaults.shape,
         colors = CardDefaults.cardColors(
             containerColor = if (dimmed) ObsidianBg else SurfaceCard
         ),
-        border = border ?: if (dimmed) BorderStroke(1.dp, SurfaceElevated) else null
+        border = border ?: BorderStroke(1.dp, if (dimmed) BorderInk.copy(alpha = 0.35f) else BorderInk)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggle() }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = if (collapsed) "▶" else "▼",
-                    color = if (dimmed) TextSecondary else titleColor,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                if (!leadingIcon.isNullOrBlank()) {
-                    WorldStateAssetIcon(leadingIcon, 20.dp)
-                }
-                Column(modifier = Modifier.weight(1f)) {
+            if (isCompactCompleted) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggle() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = "▶",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (!leadingIcon.isNullOrBlank()) {
+                        WorldStateAssetIcon(leadingIcon, 15.dp)
+                    }
                     Text(
                         text = title,
-                        color = if (dimmed) TextSecondary else titleColor,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        textDecoration = if (dimmed) TextDecoration.LineThrough else TextDecoration.None
+                        textDecoration = TextDecoration.LineThrough,
+                        modifier = Modifier.weight(1f)
                     )
-                    if (!summaryText.isNullOrBlank()) {
+                    if (trailingHeaderContent != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            content = trailingHeaderContent
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggle() }
+                        .padding(horizontal = 10.dp, vertical = if (compact) 6.dp else 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (collapsed) "▶" else "▼",
+                            color = if (dimmed) TextSecondary else titleColor,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (!leadingIcon.isNullOrBlank()) {
+                            WorldStateAssetIcon(leadingIcon, 18.dp)
+                        }
+                        Text(
+                            text = title,
+                            color = if (dimmed) TextSecondary else titleColor,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textDecoration = if (dimmed) TextDecoration.LineThrough else TextDecoration.None,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (collapsed) tr("[展开]", "[Show]") else tr("[收起]", "[Hide]"),
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    if (trailingHeaderContent != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (!summaryText.isNullOrBlank()) {
+                                Text(
+                                    text = summaryText,
+                                    color = TextSecondary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                content = trailingHeaderContent
+                            )
+                        }
+                    } else if (!summaryText.isNullOrBlank()) {
                         Text(
                             text = summaryText,
                             color = TextSecondary,
@@ -187,25 +281,13 @@ private fun CollapsibleSection(
                         )
                     }
                 }
-                if (trailingHeaderContent != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        content = trailingHeaderContent
-                    )
-                }
-                Text(
-                    text = if (collapsed) "[展开]" else "[收起]",
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.labelSmall
-                )
             }
             if (!collapsed) {
-                HorizontalDivider(color = SurfaceElevated, thickness = 1.dp)
+                HorizontalDivider(color = BorderInk.copy(alpha = 0.25f), thickness = 1.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     content = content
                 )
@@ -214,36 +296,43 @@ private fun CollapsibleSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val wishlistStore = remember(context) { WishlistStore.getInstance(context) }
+    val wishlistItems by wishlistStore.items.collectAsState()
+    val wishlistIds = remember(wishlistItems) { wishlistItems.map { it.id }.toSet() }
+
     var snapshot by remember { mutableStateOf<WorldStateSnapshot?>(null) }
     var loading by remember { mutableStateOf(true) }
     var nowEpoch by remember { mutableLongStateOf(Instant.now().epochSecond) }
-    var selectedSubTab by remember { mutableIntStateOf(0) }
+    val subPagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+    val selectedSubTab = subPagerState.currentPage
 
     // Fissure filter states
     var fissureMode by remember { mutableIntStateOf(0) } // 0=全部 1=普通 2=钢铁 3=风暴
     var selectedMissions by remember { mutableStateOf<Set<String>>(emptySet()) }
     var fissureQuery by remember { mutableStateOf("") }
 
-    // Persisted states
-    var collapsedSections by remember { mutableStateOf(prefsStore.getCollapsedSections()) }
+    // Baro Ki'Teer owned & filter states
+    var baroOwnedKeys by remember { mutableStateOf(prefsStore.baroOwnedKeys) }
+    var hideBaroOwned by remember { mutableStateOf(false) }
+    var baroCategoryFilter by remember { mutableStateOf("all") }
+
+    // All collapsible sections default to collapsed (expanded = false)
+    var expandedSections by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedTasks by remember { mutableStateOf(prefsStore.getCompletedTasks()) }
     var claimedKeys by remember { mutableStateOf(prefsStore.getClaimedWeeklyVendors()) }
     var showClaimedVendors by remember { mutableStateOf(false) }
 
     fun toggleSection(key: String) {
-        val next = if (key in collapsedSections) collapsedSections - key else collapsedSections + key
-        collapsedSections = next
-        prefsStore.saveCollapsedSections(next)
+        expandedSections = if (key in expandedSections) expandedSections - key else expandedSections + key
     }
 
     fun setSectionCollapsed(key: String, collapse: Boolean) {
-        val next = if (collapse) collapsedSections + key else collapsedSections - key
-        collapsedSections = next
-        prefsStore.saveCollapsedSections(next)
+        expandedSections = if (collapse) expandedSections - key else expandedSections + key
     }
 
     fun toggleTaskCompletion(taskKey: String, sectionKey: String, expiryEpochSec: Long) {
@@ -256,9 +345,10 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
     fun refresh() {
         scope.launch {
             loading = true
-            snapshot = WorldStateClient.fetchWorldState(assetStore)
+            snapshot = WorldStateClient.fetchWorldState(store = assetStore)
             completedTasks = prefsStore.getCompletedTasks(Instant.now().epochSecond)
             claimedKeys = prefsStore.getClaimedWeeklyVendors(Instant.now().epochSecond)
+            baroOwnedKeys = prefsStore.baroOwnedKeys
             loading = false
         }
     }
@@ -271,112 +361,190 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
         }
     }
 
-    // Active section keys for the currently visible sub-tab (drives global Collapse All / Expand All)
-    val currentTabSectionKeys = remember(selectedSubTab, snapshot) {
-        val data = snapshot
-        when (selectedSubTab) {
-            0 -> buildList {
-                add("sec_cycles")
-                if (data?.voidTrader != null) add("sec_void_trader")
-            }
-            1 -> listOf("sec_fissure_filters", "sec_fissure_list")
-            2 -> buildList {
-                if (data?.sortie != null) add("sec_sortie")
-                if (data?.archonHunt != null) add("sec_archon")
-                data?.archimedeas?.forEach { add("sec_arch_${it.kind}") }
-                if (data?.circuit != null) add("sec_circuit")
-                if (data?.calendar != null) add("sec_calendar")
-                add("sec_events")
-                add("sec_alerts")
-                add("sec_kuva")
-                add("sec_invasions")
-            }
-            else -> listOf("sec_weekly_vendors", "sec_coda_tenet")
-        }
+    val isCompactHeight = LocalConfiguration.current.let {
+        it.orientation == Configuration.ORIENTATION_LANDSCAPE || it.screenHeightDp < 500
     }
-    val allCurrentCollapsed = currentTabSectionKeys.isNotEmpty() &&
-        currentTabSectionKeys.all { it in collapsedSections }
-
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        // Top Toolbar: Title + Global Collapse/Expand All + Refresh
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "实时世界状态",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = OrokinGold,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    snapshot?.sourceName ?: "加载中...",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
+    val listSpacing = if (isCompactHeight) 6.dp else 10.dp
+    val dragThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+    val subTabSwipeModifier = Modifier.pointerInput(subPagerState, dragThresholdPx) {
+        var totalDrag = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { totalDrag = 0f },
+            onDragCancel = { totalDrag = 0f },
+            onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+            onDragEnd = {
+                if (abs(totalDrag) > dragThresholdPx) {
+                    val cur = subPagerState.currentPage
+                    val target = if (totalDrag < 0f) (cur + 1).coerceAtMost(3) else (cur - 1).coerceAtLeast(0)
+                    if (target != cur) {
+                        scope.launch { subPagerState.animateScrollToPage(target) }
+                    }
+                }
+                totalDrag = 0f
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+        )
+    }
+
+    CompositionLocalProvider(LocalCompactLayout provides isCompactHeight) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (isCompactHeight) Modifier else Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 4.dp))
+    ) {
+        if (isCompactHeight) {
+            // Landscape / short-height: single compact top toolbar (title + swipeable sub-tabs), NO bottom dock
+            Surface(
+                color = SurfaceCard,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
             ) {
-                OutlinedButton(
-                    onClick = {
-                        val next = if (allCurrentCollapsed) {
-                            collapsedSections - currentTabSectionKeys.toSet()
-                        } else {
-                            collapsedSections + currentTabSectionKeys.toSet()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = tr("世界", "World"),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = OrokinGold,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(subTabSwipeModifier),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val compactTabs = listOf(
+                                tr("总览", "Overview"),
+                                tr("裂缝", "Fissures"),
+                                tr("周常", "Weekly"),
+                                tr("兑换", "Vendors")
+                            )
+                            compactTabs.forEachIndexed { idx, title ->
+                                val selected = selectedSubTab == idx
+                                Surface(
+                                    color = if (selected) OrokinGold else ObsidianBg,
+                                    shape = RoundedCornerShape(7.dp),
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (selected) BorderInk else BorderInk.copy(alpha = 0.4f)
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 30.dp)
+                                        .clickable { scope.launch { subPagerState.animateScrollToPage(idx) } }
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = title,
+                                            color = if (selected) OnAccentText else TextPrimary,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                            if (selectedSubTab == 1 && (fissureMode != 0 || selectedMissions.isNotEmpty() || fissureQuery.isNotBlank())) {
+                                OutlinedButton(
+                                    onClick = {
+                                        fissureMode = 0
+                                        selectedMissions = emptySet()
+                                        fissureQuery = ""
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    border = BorderStroke(1.dp, CrimsonAlert),
+                                    modifier = Modifier.heightIn(min = 30.dp)
+                                ) {
+                                    Text(
+                                        tr("重置", "Reset"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CrimsonAlert,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
                         }
-                        collapsedSections = next
-                        prefsStore.saveCollapsedSections(next)
-                    },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(34.dp)
-                ) {
+                    }
+                    HorizontalDivider(color = BorderInk, thickness = 1.dp)
+                }
+            }
+        } else {
+            // Portrait: Slim 1-line status strip only (no oversized page title, maximizing list height)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = snapshot?.sourceName ?: tr("加载中...", "Loading..."),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (loading) {
                     Text(
-                        if (allCurrentCollapsed) "▸ 全部展开" else "▾ 全部收起",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = VoidCyan
+                        text = tr("同步中...", "Syncing..."),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VoidCyan,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
-                IconButton(onClick = { refresh() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新", tint = VoidCyan)
+            }
+        }
+
+        // Middle Scrollable Content with native Pull-to-Refresh + Sub-Tab HorizontalPager
+        PullToRefreshBox(
+            isRefreshing = loading && snapshot != null,
+            onRefresh = { refresh() },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .then(if (isCompactHeight) Modifier.padding(horizontal = 10.dp, vertical = 6.dp) else Modifier)
+        ) {
+            if (loading && snapshot == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = OrokinGold)
                 }
-            }
-        }
-
-        val tabs = listOf("总览周期", "虚空裂缝", "周常/活动", "每周兑换")
-        TabRow(selectedTabIndex = selectedSubTab, containerColor = ObsidianBg, contentColor = OrokinGold) {
-            tabs.forEachIndexed { idx, title ->
-                Tab(
-                    selected = selectedSubTab == idx,
-                    onClick = { selectedSubTab = idx },
-                    text = { Text(title, maxLines = 1) }
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        if (loading && snapshot == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = OrokinGold)
-            }
-            return
-        }
-
-        val data = snapshot ?: return
-
-        when (selectedSubTab) {
+            } else {
+                val data = snapshot
+                if (data != null) {
+                    HorizontalPager(
+                        state = subPagerState,
+                        beyondViewportPageCount = 1,
+                        userScrollEnabled = false,
+                        modifier = Modifier.fillMaxSize()
+                    ) { page ->
+                    when (page) {
             // ======================== 0. 总览周期 (含 >=600dp 平板双列网格) ========================
             0 -> BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isWide = maxWidth >= 600.dp
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(listSpacing)
+                ) {
                     item(key = "sec_cycles") {
                         CollapsibleSection(
-                            title = "开放世界与星球时间周期 (${data.cycles.size})",
-                            collapsed = "sec_cycles" in collapsedSections,
+                            title = "时间周期 (${data.cycles.size})",
+                            collapsed = "sec_cycles" !in expandedSections,
                             onToggle = { toggleSection("sec_cycles") }
                         ) {
                             if (isWide) {
@@ -404,22 +572,251 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                     data.voidTrader?.let { vt ->
                         item(key = "sec_void_trader") {
                             val summary = if (vt.active) {
-                                "已抵达 · ${vt.location} (${vt.inventoryCount}件)"
+                                "${tr("已抵达", "Active")} · ${vt.location} (${vt.inventoryCount}${tr("件", " items")})"
                             } else {
-                                "下次到访：${vt.location}"
+                                "${tr("下次到访", "Next visit")}：${vt.location}"
                             }
                             CollapsibleSection(
-                                title = "虚空商人 (Baro Ki'Teer)",
-                                collapsed = "sec_void_trader" in collapsedSections,
+                                title = tr("虚空商人 (Baro Ki'Teer)", "Void Trader (Baro Ki'Teer)"),
+                                collapsed = "sec_void_trader" !in expandedSections,
                                 onToggle = { toggleSection("sec_void_trader") },
-                                summaryText = if ("sec_void_trader" in collapsedSections) summary else null
+                                summaryText = if ("sec_void_trader" !in expandedSections) summary else null
                             ) {
                                 if (vt.active) {
-                                    Text("已抵达：${vt.location}（商品 ${vt.inventoryCount} 件）", color = EmeraldOk, fontWeight = FontWeight.SemiBold)
-                                    Text("离开倒计时：${WorldStateClient.formatCountdown(vt.endEpochSec - nowEpoch)}", color = TextSecondary)
+                                    Text(
+                                        "${tr("已抵达", "Active")}：${vt.location}（${tr("商品", "Items")} ${vt.inventoryCount}）",
+                                        color = EmeraldOk,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        "${tr("离开倒计时", "Leaves in")}：${WorldStateClient.formatCountdown(vt.endEpochSec - nowEpoch)}",
+                                        color = VoidCyan,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (vt.inventory.isNotEmpty()) {
+                                        val ownedInStock = vt.inventory.count { item ->
+                                            val k = item.uniqueName.ifBlank { item.itemEn.ifBlank { item.itemZh } }
+                                            k in baroOwnedKeys
+                                        }
+                                        // Filter bar: Hide Owned + Category chips
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            FilterChip(
+                                                selected = hideBaroOwned,
+                                                onClick = { hideBaroOwned = !hideBaroOwned },
+                                                label = {
+                                                    Text(
+                                                        "${tr("隐藏已拥有", "Hide Owned")} ($ownedInStock)",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = OrokinGold,
+                                                    selectedLabelColor = OnAccentText,
+                                                    containerColor = SurfaceElevated,
+                                                    labelColor = TextPrimary
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    enabled = true,
+                                                    selected = hideBaroOwned,
+                                                    borderColor = BorderInk.copy(alpha = 0.5f),
+                                                    selectedBorderColor = BorderInk
+                                                ),
+                                                modifier = Modifier.heightIn(min = 30.dp)
+                                            )
+                                            val catOptions = listOf(
+                                                "all" to tr("全部", "All"),
+                                                "mod" to "Mod",
+                                                "weapon" to tr("武器", "Weapon"),
+                                                "cosmetic" to tr("外观", "Cosmetic")
+                                            )
+                                            catOptions.forEach { (catKey, catLabel) ->
+                                                val sel = baroCategoryFilter == catKey
+                                                FilterChip(
+                                                    selected = sel,
+                                                    onClick = { baroCategoryFilter = catKey },
+                                                    label = {
+                                                        Text(
+                                                            catLabel,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
+                                                    },
+                                                    colors = FilterChipDefaults.filterChipColors(
+                                                        selectedContainerColor = OrokinGold,
+                                                        selectedLabelColor = OnAccentText,
+                                                        containerColor = SurfaceElevated,
+                                                        labelColor = TextPrimary
+                                                    ),
+                                                    border = FilterChipDefaults.filterChipBorder(
+                                                        enabled = true,
+                                                        selected = sel,
+                                                        borderColor = BorderInk.copy(alpha = 0.5f),
+                                                        selectedBorderColor = BorderInk
+                                                    ),
+                                                    modifier = Modifier.heightIn(min = 30.dp)
+                                                )
+                                            }
+                                        }
+
+                                        val shownBaro = remember(vt.inventory, baroOwnedKeys, hideBaroOwned, baroCategoryFilter) {
+                                            vt.inventory
+                                                .filter { item ->
+                                                    val k = item.uniqueName.ifBlank { item.itemEn.ifBlank { item.itemZh } }
+                                                    val ownedOk = !hideBaroOwned || k !in baroOwnedKeys
+                                                    val catOk = baroCategoryFilter == "all" || item.category.equals(baroCategoryFilter, ignoreCase = true)
+                                                    ownedOk && catOk
+                                                }
+                                                .sortedBy { item ->
+                                                    when (item.rating) {
+                                                        "必买" -> 0
+                                                        "推荐" -> 1
+                                                        else -> 2
+                                                    }
+                                                }
+                                        }
+
+                                        if (shownBaro.isEmpty()) {
+                                            Text(
+                                                tr("当前筛选条件下暂无未拥有商品。", "No matching unowned items."),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextSecondary
+                                            )
+                                        } else {
+                                            shownBaro.forEach { item ->
+                                                val ownedKey = item.uniqueName.ifBlank { item.itemEn.ifBlank { item.itemZh } }
+                                                val isOwned = ownedKey in baroOwnedKeys
+                                                val wishId = "baro_${ownedKey.lowercase()}"
+                                                val isWished = wishId in wishlistIds
+                                                val displayName = item.itemZh.ifBlank { item.itemEn }
+                                                Surface(
+                                                    color = if (isOwned) ObsidianBg else SurfaceElevated,
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    border = BorderStroke(
+                                                        width = if (item.rating == "必买" && !isOwned) 1.5.dp else 1.dp,
+                                                        color = if (item.rating == "必买" && !isOwned) OrokinGold else BorderInk.copy(alpha = 0.35f)
+                                                    ),
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 8.dp, vertical = if (isCompactHeight) 6.dp else 8.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        // Row 1: Item Name + Wishlist Heart + Owned Toggle
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = displayName,
+                                                                color = if (isOwned) TextSecondary else TextPrimary,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                style = MaterialTheme.typography.bodyMedium,
+                                                                textDecoration = if (isOwned) TextDecoration.LineThrough else TextDecoration.None,
+                                                                modifier = Modifier.weight(1f)
+                                                            )
+                                                            TextButton(
+                                                                onClick = {
+                                                                    wishlistStore.toggle(
+                                                                        WishlistItem(
+                                                                            id = wishId,
+                                                                            nameZh = item.itemZh.ifBlank { item.itemEn },
+                                                                            nameEn = item.itemEn.ifBlank { item.itemZh },
+                                                                            category = item.category.ifBlank { "baro" },
+                                                                            note = "${item.ducats}杜卡德 / ${"%,d".format(item.credits)}星币"
+                                                                        )
+                                                                    )
+                                                                },
+                                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                                                modifier = Modifier.heightIn(min = 30.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = if (isWished) "♥" else "♡",
+                                                                    color = if (isWished) CrimsonAlert else TextSecondary,
+                                                                    style = MaterialTheme.typography.titleSmall,
+                                                                    maxLines = 1,
+                                                                    softWrap = false
+                                                                )
+                                                            }
+                                                            OutlinedButton(
+                                                                onClick = { baroOwnedKeys = prefsStore.toggleBaroOwned(ownedKey) },
+                                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                                border = BorderStroke(
+                                                                    1.dp,
+                                                                    if (isOwned) EmeraldOk else BorderInk.copy(alpha = 0.5f)
+                                                                ),
+                                                                modifier = Modifier.heightIn(min = 30.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = if (isOwned) tr("✓ 已拥有", "✓ Owned") else tr("标记拥有", "Owned"),
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = if (isOwned) EmeraldOk else TextPrimary,
+                                                                    fontWeight = if (isOwned) FontWeight.Bold else FontWeight.Medium,
+                                                                    maxLines = 1,
+                                                                    softWrap = false
+                                                                )
+                                                            }
+                                                        }
+
+                                                        // Row 2: Rating badge + Category badge + Ducats/Credits
+                                                        FlowRow(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            if (item.rating == "必买") {
+                                                                CompactBadge(tr("必买", "Must Buy"), OrokinGold, OnAccentText)
+                                                            } else if (item.rating == "推荐") {
+                                                                CompactBadge(tr("推荐", "Pick"), VoidCyan, OnAccentText)
+                                                            }
+                                                            if (item.category.isNotBlank()) {
+                                                                val catZh = when (item.category.lowercase()) {
+                                                                    "mod" -> "Mod"
+                                                                    "weapon" -> tr("武器", "Weapon")
+                                                                    "cosmetic" -> tr("外观", "Cosmetic")
+                                                                    else -> item.category
+                                                                }
+                                                                CompactBadge(catZh, SurfaceCard, TextSecondary)
+                                                            }
+                                                            Text(
+                                                                text = "${item.ducats} ${tr("杜卡德", "Ducats")} · ${"%,d".format(item.credits)} ${tr("星币", "Cr")}",
+                                                                color = TextSecondary,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                modifier = Modifier.align(Alignment.CenterVertically)
+                                                            )
+                                                        }
+
+                                                        if (item.reasonZh.isNotBlank()) {
+                                                            Text(
+                                                                text = item.reasonZh,
+                                                                color = TextSecondary,
+                                                                style = MaterialTheme.typography.labelSmall
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 } else {
-                                    Text("下次到访：${vt.location}", color = TextPrimary)
-                                    Text("抵达倒计时：${WorldStateClient.formatCountdown(vt.startEpochSec - nowEpoch)}", color = VoidCyan, fontWeight = FontWeight.SemiBold)
+                                    Text("${tr("下次到访", "Next visit")}：${vt.location}", color = TextPrimary)
+                                    Text(
+                                        "${tr("抵达倒计时", "Arrives in")}：${WorldStateClient.formatCountdown(vt.startEpochSec - nowEpoch)}",
+                                        color = VoidCyan,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                             }
                         }
@@ -460,31 +857,38 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 8.dp)
                 ) {
                     item(key = "sec_fissure_filters") {
-                        val filtersCollapsed = "sec_fissure_filters" in collapsedSections
+                        val filtersCollapsed = "sec_fissure_filters" !in expandedSections
                         CollapsibleSection(
                             title = "裂缝筛选条件",
                             collapsed = filtersCollapsed,
                             onToggle = { toggleSection("sec_fissure_filters") },
                             titleColor = VoidCyan,
                             summaryText = if (filtersCollapsed && hasActiveFilters) "已选: $filterSummary" else null,
-                            trailingHeaderContent = {
-                                if (hasActiveFilters) {
+                            trailingHeaderContent = if (hasActiveFilters) {
+                                {
                                     TextButton(
                                         onClick = {
                                             fissureMode = 0
                                             selectedMissions = emptySet()
                                             fissureQuery = ""
                                         },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(28.dp)
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
                                     ) {
-                                        Text("[重置]", color = CrimsonAlert, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "[重置]",
+                                            color = CrimsonAlert,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
                                 }
-                            }
+                            } else null
                         ) {
                             Text("难度模式", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                             FlowRow(
@@ -530,7 +934,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                     item(key = "sec_fissure_list") {
                         CollapsibleSection(
                             title = "实时裂缝列表 (${filtered.size} / ${data.fissures.size})",
-                            collapsed = "sec_fissure_list" in collapsedSections,
+                            collapsed = "sec_fissure_list" !in expandedSections,
                             onToggle = { toggleSection("sec_fissure_list") }
                         ) {
                             if (filtered.isEmpty()) {
@@ -543,8 +947,8 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
-                                            Modifier.fillMaxWidth().padding(10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -574,7 +978,9 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                             Text(
                                                 WorldStateClient.formatCountdown(f.expiryEpochSec - nowEpoch),
                                                 color = VoidCyan,
-                                                fontWeight = FontWeight.SemiBold
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -585,412 +991,477 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                 }
             }
 
-            // ======================== 2. 周常 / 活动 (全局折叠 + ✓ 完成打卡 + 空项默认折叠) ========================
+            // ======================== 2. 周常 / 活动 (✓ 完成自动沉底排序 + 默认折叠) ========================
             2 -> {
                 val nextWeeklyExp = WorldStateClient.computeNextWeeklyResetEpochSec(nowEpoch)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // 1. Sortie (每日突击)
+                val weeklyResetKey = WorldStateClient.currentWeeklyResetKey(nowEpoch)
+                val weeklyOrderedKeys = remember(data, completedTasks, weeklyResetKey) {
+                    val entries = mutableListOf<Pair<String, Int>>() // 0=未完成周常, 1=活动/入侵, 2=已完成周常
                     data.sortie?.let { s ->
-                        item(key = "sec_sortie") {
-                            val taskKey = "sortie_${s.expiryEpochSec}"
-                            val done = taskKey in completedTasks
-                            val collapsed = done || ("sec_sortie" in collapsedSections)
-                            CollapsibleSection(
-                                title = "每日突击 · ${s.boss} (${s.faction})",
-                                collapsed = collapsed,
-                                onToggle = {
-                                    if (done) toggleTaskCompletion(taskKey, "sec_sortie", s.expiryEpochSec)
-                                    else toggleSection("sec_sortie")
-                                },
-                                dimmed = done,
-                                trailingHeaderContent = {
-                                    if (done) {
-                                        CompactBadge("✓ 已完成", EmeraldOk)
-                                    } else {
-                                        Text(WorldStateClient.formatCountdown(s.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    TaskCompleteButton(done = done) {
-                                        toggleTaskCompletion(taskKey, "sec_sortie", s.expiryEpochSec)
-                                    }
-                                }
-                            ) {
-                                s.stages.forEachIndexed { idx, st ->
-                                    Text("${idx + 1}. 【${st.missionType}】${st.node}", color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                                    if (st.modifier.isNotEmpty()) {
-                                        Text("   要求/词条：${st.modifier}", style = MaterialTheme.typography.bodySmall, color = AmberWarn)
-                                    }
-                                }
-                            }
-                        }
+                        entries.add("sec_sortie" to if ("sortie_${s.expiryEpochSec}" in completedTasks) 2 else 0)
                     }
-
-                    // 2. Archon Hunt (每周执刑官猎杀)
                     data.archonHunt?.let { a ->
-                        item(key = "sec_archon") {
-                            val taskKey = "archon_${a.expiryEpochSec}"
-                            val done = taskKey in completedTasks
-                            val collapsed = done || ("sec_archon" in collapsedSections)
-                            CollapsibleSection(
-                                title = "执刑官猎杀 · ${a.boss}",
-                                collapsed = collapsed,
-                                onToggle = {
-                                    if (done) toggleTaskCompletion(taskKey, "sec_archon", a.expiryEpochSec)
-                                    else toggleSection("sec_archon")
-                                },
-                                titleColor = CrimsonAlert,
-                                leadingIcon = "shard_crimson.png",
-                                dimmed = done,
-                                trailingHeaderContent = {
-                                    if (done) {
-                                        CompactBadge("✓ 已完成", EmeraldOk)
-                                    } else {
-                                        Text(WorldStateClient.formatCountdown(a.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    TaskCompleteButton(done = done) {
-                                        toggleTaskCompletion(taskKey, "sec_archon", a.expiryEpochSec)
-                                    }
-                                }
-                            ) {
-                                a.stages.forEachIndexed { idx, st ->
-                                    Text("${idx + 1}. 【${st.missionType}】${st.node}", color = TextPrimary)
-                                }
-                            }
-                        }
+                        entries.add("sec_archon" to if ("archon_${a.expiryEpochSec}" in completedTasks) 2 else 0)
                     }
-
-                    // 3. Deep & Temporal Archimedea (深层科研 / 时光科研)
-                    items(data.archimedeas, key = { "sec_arch_${it.kind}" }) { ar ->
-                        val secKey = "sec_arch_${ar.kind}"
-                        val taskKey = "arch_${ar.kind}_${ar.expiryEpochSec}"
-                        val done = taskKey in completedTasks
-                        val collapsed = done || (secKey in collapsedSections)
-                        CollapsibleSection(
-                            title = ar.titleZh,
-                            collapsed = collapsed,
-                            onToggle = {
-                                if (done) toggleTaskCompletion(taskKey, secKey, ar.expiryEpochSec)
-                                else toggleSection(secKey)
-                            },
-                            titleColor = PurpleRiven,
-                            dimmed = done,
-                            trailingHeaderContent = {
-                                if (done) {
-                                    CompactBadge("✓ 已完成", EmeraldOk)
-                                } else {
-                                    Text(WorldStateClient.formatCountdown(ar.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
-                                }
-                                TaskCompleteButton(done = done) {
-                                    toggleTaskCompletion(taskKey, secKey, ar.expiryEpochSec)
-                                }
-                            }
-                        ) {
-                            ar.stages.forEachIndexed { idx, st ->
-                                Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp)) {
-                                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("阶段 ${idx + 1} · 任务类型：${st.missionTypeZh}", fontWeight = FontWeight.Bold, color = OrokinGold)
-                                        st.deviation?.let { d ->
-                                            Text("变异：${d.nameZh}", color = VoidCyan, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                            if (d.descZh.isNotEmpty()) {
-                                                Text("  ${d.descZh}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                        st.risks.forEach { rk ->
-                                            val prefix = if (rk.isHard) "【精英风险】" else "【风险】"
-                                            Text("$prefix${rk.nameZh}", color = if (rk.isHard) CrimsonAlert else AmberWarn, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                            if (rk.descZh.isNotEmpty()) {
-                                                Text("  ${rk.descZh}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if (ar.personalModifiers.isNotEmpty()) {
-                                Text("个人限制条件：", fontWeight = FontWeight.Bold, color = AmberWarn, style = MaterialTheme.typography.bodySmall)
-                                ar.personalModifiers.forEach { pm ->
-                                    Text("• ${pm.nameZh}：${pm.descZh}", color = TextPrimary, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
+                    data.archimedeas.forEach { ar ->
+                        entries.add("sec_arch_${ar.kind}" to if ("arch_${ar.kind}_${ar.expiryEpochSec}" in completedTasks) 2 else 0)
                     }
-
-                    // 4. Duviri Circuit (无尽回廊)
-                    data.circuit?.let { cir ->
-                        item(key = "sec_circuit") {
-                            val taskKey = "circuit_${WorldStateClient.currentWeeklyResetKey(nowEpoch)}"
-                            val done = taskKey in completedTasks
-                            val collapsed = done || ("sec_circuit" in collapsedSections)
-                            CollapsibleSection(
-                                title = "无尽回廊 (The Circuit)",
-                                collapsed = collapsed,
-                                onToggle = {
-                                    if (done) toggleTaskCompletion(taskKey, "sec_circuit", nextWeeklyExp)
-                                    else toggleSection("sec_circuit")
-                                },
-                                dimmed = done,
-                                trailingHeaderContent = {
-                                    if (done) CompactBadge("✓ 已完成", EmeraldOk)
-                                    TaskCompleteButton(done = done) {
-                                        toggleTaskCompletion(taskKey, "sec_circuit", nextWeeklyExp)
+                    data.circuit?.let {
+                        entries.add("sec_circuit" to if ("circuit_$weeklyResetKey" in completedTasks) 2 else 0)
+                    }
+                    data.calendar?.let {
+                        entries.add("sec_calendar" to if ("calendar_$weeklyResetKey" in completedTasks) 2 else 0)
+                    }
+                    entries.add("sec_events" to 1)
+                    entries.add("sec_alerts" to 1)
+                    entries.add("sec_invasions" to 1)
+                    entries.sortedBy { it.second }.map { it.first }
+                }
+                val archByKey = remember(data.archimedeas) {
+                    data.archimedeas.associateBy { "sec_arch_${it.kind}" }
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(listSpacing)
+                ) {
+                    items(weeklyOrderedKeys, key = { it }) { secKey ->
+                        when {
+                            // 1. Sortie (每日突击)
+                            secKey == "sec_sortie" -> data.sortie?.let { s ->
+                                val taskKey = "sortie_${s.expiryEpochSec}"
+                                val done = taskKey in completedTasks
+                                val collapsed = done || ("sec_sortie" !in expandedSections)
+                                CollapsibleSection(
+                                    title = "每日突击 · ${s.boss} (${s.faction})",
+                                    collapsed = collapsed,
+                                    onToggle = {
+                                        if (done) toggleTaskCompletion(taskKey, "sec_sortie", s.expiryEpochSec)
+                                        else toggleSection("sec_sortie")
+                                    },
+                                    dimmed = done,
+                                    trailingHeaderContent = {
+                                        if (done) {
+                                            CompactBadge("✓ 已完成", EmeraldOk)
+                                        } else {
+                                            Text(WorldStateClient.formatCountdown(s.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        TaskCompleteButton(done = done) {
+                                            toggleTaskCompletion(taskKey, "sec_sortie", s.expiryEpochSec)
+                                        }
                                     }
-                                }
-                            ) {
-                                if (cir.normalFrames.isNotEmpty()) {
-                                    Text("普通战甲 (3 选 1 · 按获取难度排序)", style = MaterialTheme.typography.bodySmall, color = VoidCyan)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        cir.normalFrames.forEachIndexed { idx, item ->
-                                            val border = when (idx) {
-                                                0 -> OrokinGold
-                                                1 -> Color(0xFFC0C0C0)
-                                                else -> Color(0xFFCD7F32)
-                                            }
-                                            Surface(
-                                                color = SurfaceElevated,
-                                                shape = RoundedCornerShape(8.dp),
-                                                border = BorderStroke(1.5.dp, border),
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text(item.nameZh, Modifier.padding(8.dp), fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                            }
+                                ) {
+                                    s.stages.forEachIndexed { idx, st ->
+                                        Text("${idx + 1}. 【${st.missionType}】${st.node}", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                                        if (st.modifier.isNotEmpty()) {
+                                            Text("   要求/词条：${st.modifier}", style = MaterialTheme.typography.bodySmall, color = AmberWarn)
                                         }
                                     }
                                 }
-                                if (cir.steelPathIncarnons.isNotEmpty()) {
-                                    Text("钢铁灵化之源 (5 选 2 · 按热门度排序)", style = MaterialTheme.typography.bodySmall, color = PurpleRiven)
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        cir.steelPathIncarnons.forEachIndexed { idx, item ->
-                                            val border = when (idx) {
-                                                0 -> PurpleRiven
-                                                1 -> OrokinGold
-                                                2 -> Color(0xFFC0C0C0)
-                                                3 -> Color(0xFFCD7F32)
-                                                else -> TextSecondary
-                                            }
-                                            Surface(
-                                                color = SurfaceElevated,
-                                                shape = RoundedCornerShape(6.dp),
-                                                border = BorderStroke(1.2.dp, border)
-                                            ) {
-                                                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text("#${idx + 1} ${item.nameZh}", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                                    Text(if (idx == 0) "首选推荐" else if (idx == 1) "强力推荐" else "可选", color = border, style = MaterialTheme.typography.labelSmall)
+                            }
+
+                            // 2. Archon Hunt (每周执刑官猎杀)
+                            secKey == "sec_archon" -> data.archonHunt?.let { a ->
+                                val taskKey = "archon_${a.expiryEpochSec}"
+                                val done = taskKey in completedTasks
+                                val collapsed = done || ("sec_archon" !in expandedSections)
+                                CollapsibleSection(
+                                    title = "执刑官猎杀 · ${a.boss}",
+                                    collapsed = collapsed,
+                                    onToggle = {
+                                        if (done) toggleTaskCompletion(taskKey, "sec_archon", a.expiryEpochSec)
+                                        else toggleSection("sec_archon")
+                                    },
+                                    titleColor = CrimsonAlert,
+                                    leadingIcon = "shard_crimson.png",
+                                    dimmed = done,
+                                    trailingHeaderContent = {
+                                        if (done) {
+                                            CompactBadge("✓ 已完成", EmeraldOk)
+                                        } else {
+                                            Text(WorldStateClient.formatCountdown(a.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        TaskCompleteButton(done = done) {
+                                            toggleTaskCompletion(taskKey, "sec_archon", a.expiryEpochSec)
+                                        }
+                                    }
+                                ) {
+                                    a.stages.forEachIndexed { idx, st ->
+                                        Text("${idx + 1}. 【${st.missionType}】${st.node}", color = TextPrimary)
+                                    }
+                                }
+                            }
+
+                            // 3. Deep & Temporal Archimedea (深层科研 / 时光科研)
+                            secKey.startsWith("sec_arch_") -> archByKey[secKey]?.let { ar ->
+                                val taskKey = "arch_${ar.kind}_${ar.expiryEpochSec}"
+                                val done = taskKey in completedTasks
+                                val collapsed = done || (secKey !in expandedSections)
+                                CollapsibleSection(
+                                    title = ar.titleZh,
+                                    collapsed = collapsed,
+                                    onToggle = {
+                                        if (done) toggleTaskCompletion(taskKey, secKey, ar.expiryEpochSec)
+                                        else toggleSection(secKey)
+                                    },
+                                    titleColor = PurpleRiven,
+                                    dimmed = done,
+                                    trailingHeaderContent = {
+                                        if (done) {
+                                            CompactBadge("✓ 已完成", EmeraldOk)
+                                        } else {
+                                            Text(WorldStateClient.formatCountdown(ar.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        TaskCompleteButton(done = done) {
+                                            toggleTaskCompletion(taskKey, secKey, ar.expiryEpochSec)
+                                        }
+                                    }
+                                ) {
+                                    ar.stages.forEachIndexed { idx, st ->
+                                        Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp)) {
+                                            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("阶段 ${idx + 1} · 任务类型：${st.missionTypeZh}", fontWeight = FontWeight.Bold, color = OrokinGold)
+                                                st.deviation?.let { d ->
+                                                    Text("变异：${d.nameZh}", color = VoidCyan, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                    if (d.descZh.isNotEmpty()) {
+                                                        Text("  ${d.descZh}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                                    }
                                                 }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 5. 1999 Calendar (1999 日历)
-                    data.calendar?.let { cal ->
-                        item(key = "sec_calendar") {
-                            val taskKey = "calendar_${WorldStateClient.currentWeeklyResetKey(nowEpoch)}"
-                            val done = taskKey in completedTasks
-                            val collapsed = done || ("sec_calendar" in collapsedSections)
-                            CollapsibleSection(
-                                title = "1999 日历 · ${cal.seasonZh} (${cal.yearIteration})",
-                                collapsed = collapsed,
-                                onToggle = {
-                                    if (done) toggleTaskCompletion(taskKey, "sec_calendar", nextWeeklyExp)
-                                    else toggleSection("sec_calendar")
-                                },
-                                titleColor = EmeraldOk,
-                                dimmed = done,
-                                trailingHeaderContent = {
-                                    if (done) CompactBadge("✓ 已完成", EmeraldOk)
-                                    TaskCompleteButton(done = done) {
-                                        toggleTaskCompletion(taskKey, "sec_calendar", nextWeeklyExp)
-                                    }
-                                }
-                            ) {
-                                if (cal.days.isEmpty()) {
-                                    Text("暂无日历节点数据", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                } else {
-                                    cal.days.forEach { d ->
-                                        d.events.forEach { ev ->
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                WorldStateAssetIcon(ev.iconAsset, 22.dp)
-                                                Column {
-                                                    Text(
-                                                        "[${ev.eventType}] ${ev.titleZh}",
-                                                        color = if (ev.eventType == "大奖奖励") OrokinGold else TextPrimary,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
-                                                    if (ev.descZh.isNotEmpty()) {
-                                                        Text("  要求/效果：${ev.descZh}", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                                                st.risks.forEach { rk ->
+                                                    val prefix = if (rk.isHard) "【精英风险】" else "【风险】"
+                                                    Text("$prefix${rk.nameZh}", color = if (rk.isHard) CrimsonAlert else AmberWarn, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                    if (rk.descZh.isNotEmpty()) {
+                                                        Text("  ${rk.descZh}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            }
-                        }
-                    }
-
-                    // 6. Timed Events (限时活动 — 空数量默认自动折叠)
-                    item(key = "sec_events") {
-                        val isEmpty = data.events.isEmpty()
-                        val collapsed = if (isEmpty) ("sec_events_force_open" !in collapsedSections) else ("sec_events" in collapsedSections)
-                        CollapsibleSection(
-                            title = "限时活动 (${data.events.size})",
-                            collapsed = collapsed,
-                            onToggle = {
-                                if (isEmpty) toggleSection("sec_events_force_open") else toggleSection("sec_events")
-                            }
-                        ) {
-                            if (isEmpty) {
-                                Text("当前暂无限时活动。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            } else {
-                                data.events.forEach { ev ->
-                                    Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            WorldStateAssetIcon(ev.iconAsset, 30.dp)
-                                            Column(Modifier.weight(1f)) {
-                                                Text(ev.titleZh, fontWeight = FontWeight.Bold, color = OrokinGold)
-                                                if (ev.tooltipZh.isNotEmpty() && ev.tooltipZh != ev.titleZh) {
-                                                    Text(ev.tooltipZh, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
-                                                }
-                                                if (ev.nodeZh.isNotEmpty()) {
-                                                    Text("节点：${ev.nodeZh}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                                }
-                                                if (ev.rewardsZh.isNotEmpty()) {
-                                                    Text("奖励：${ev.rewardsZh}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk)
-                                                }
-                                            }
-                                            Text(WorldStateClient.formatCountdown(ev.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
+                                    if (ar.personalModifiers.isNotEmpty()) {
+                                        Text("个人限制条件：", fontWeight = FontWeight.Bold, color = AmberWarn, style = MaterialTheme.typography.bodySmall)
+                                        ar.personalModifiers.forEach { pm ->
+                                            Text("• ${pm.nameZh}：${pm.descZh}", color = TextPrimary, style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
                                 }
                             }
-                        }
-                    }
 
-                    // 7. Alerts (警报任务 — 空数量默认自动折叠)
-                    item(key = "sec_alerts") {
-                        val isEmpty = data.alerts.isEmpty()
-                        val collapsed = if (isEmpty) ("sec_alerts_force_open" !in collapsedSections) else ("sec_alerts" in collapsedSections)
-                        CollapsibleSection(
-                            title = "警报任务 (${data.alerts.size})",
-                            collapsed = collapsed,
-                            onToggle = {
-                                if (isEmpty) toggleSection("sec_alerts_force_open") else toggleSection("sec_alerts")
-                            },
-                            titleColor = EmeraldOk
-                        ) {
-                            if (isEmpty) {
-                                Text("当前暂无警报任务。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            } else {
-                                data.alerts.forEach { al ->
-                                    Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            WorldStateAssetIcon(al.iconAsset, 30.dp)
-                                            Column(Modifier.weight(1f)) {
-                                                Text("${al.titleZh} · 【${al.missionTypeZh}】", fontWeight = FontWeight.Bold, color = TextPrimary)
-                                                Text("节点：${al.nodeZh} (${al.factionZh})", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                                Text("奖励：${al.rewardZh}", style = MaterialTheme.typography.bodySmall, color = OrokinGold, fontWeight = FontWeight.SemiBold)
-                                            }
-                                            Text(WorldStateClient.formatCountdown(al.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
+                            // 4. Duviri Circuit (无尽回廊)
+                            secKey == "sec_circuit" -> data.circuit?.let { cir ->
+                                val taskKey = "circuit_$weeklyResetKey"
+                                val done = taskKey in completedTasks
+                                val collapsed = done || ("sec_circuit" !in expandedSections)
+                                CollapsibleSection(
+                                    title = "无尽回廊 (The Circuit)",
+                                    collapsed = collapsed,
+                                    onToggle = {
+                                        if (done) toggleTaskCompletion(taskKey, "sec_circuit", nextWeeklyExp)
+                                        else toggleSection("sec_circuit")
+                                    },
+                                    dimmed = done,
+                                    trailingHeaderContent = {
+                                        if (done) CompactBadge("✓ 已完成", EmeraldOk)
+                                        TaskCompleteButton(done = done) {
+                                            toggleTaskCompletion(taskKey, "sec_circuit", nextWeeklyExp)
                                         }
                                     }
-                                }
-                            }
-                        }
-                    }
-
-                    // 8. Kuva Siphon / Flood (赤毒虹吸器 / 洪潮 — 空数量默认自动折叠)
-                    item(key = "sec_kuva") {
-                        val isEmpty = data.kuvaMissions.isEmpty()
-                        val collapsed = if (isEmpty) ("sec_kuva_force_open" !in collapsedSections) else ("sec_kuva" in collapsedSections)
-                        CollapsibleSection(
-                            title = "赤毒虹吸器 / 洪潮 (${data.kuvaMissions.size})",
-                            collapsed = collapsed,
-                            onToggle = {
-                                if (isEmpty) toggleSection("sec_kuva_force_open") else toggleSection("sec_kuva")
-                            },
-                            titleColor = CrimsonAlert,
-                            leadingIcon = "kuva.png"
-                        ) {
-                            if (isEmpty) {
-                                Text("当前暂无赤毒虹吸器 / 洪潮数据。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            } else {
-                                data.kuvaMissions.forEach { km ->
-                                    Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            WorldStateAssetIcon("kuva.png", 26.dp)
-                                            Column(Modifier.weight(1f)) {
-                                                val tag = if (km.isFlood) "【赤毒洪潮】" else "【赤毒虹吸器】"
-                                                Text("$tag${km.missionTypeZh}", fontWeight = FontWeight.Bold, color = if (km.isFlood) CrimsonAlert else OrokinGold)
-                                                Text("${km.nodeZh} · ${km.factionZh}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                            }
-                                            Text(WorldStateClient.formatCountdown(km.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 9. Invasions (进行中入侵 — 支持整体折叠 + 单项 ✓ 完成打卡)
-                    item(key = "sec_invasions") {
-                        val isEmpty = data.invasions.isEmpty()
-                        val collapsed = if (isEmpty) ("sec_invasions_force_open" !in collapsedSections) else ("sec_invasions" in collapsedSections)
-                        CollapsibleSection(
-                            title = "进行中入侵 (${data.invasions.size})",
-                            collapsed = collapsed,
-                            onToggle = {
-                                if (isEmpty) toggleSection("sec_invasions_force_open") else toggleSection("sec_invasions")
-                            },
-                            titleColor = VoidCyan
-                        ) {
-                            if (isEmpty) {
-                                Text("当前暂无进行中的入侵任务。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            } else {
-                                data.invasions.forEach { inv ->
-                                    val invKey = "inv_${inv.id}"
-                                    val invDone = invKey in completedTasks
-                                    Surface(
-                                        color = if (invDone) ObsidianBg else SurfaceElevated,
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = if (invDone) BorderStroke(1.dp, SurfaceElevated) else null,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Row(
-                                                Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (cir.normalFrames.isNotEmpty()) {
+                                        Text("普通战甲 (3 选 1 · 按获取难度排序)", style = MaterialTheme.typography.bodySmall, color = VoidCyan)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            cir.normalFrames.forEachIndexed { idx, item ->
+                                                val border = when (idx) {
+                                                    0 -> OrokinGold
+                                                    1 -> if (IsLightTheme) Color(0xFF64748B) else Color(0xFFC0C0C0)
+                                                    else -> Color(0xFFCD7F32)
+                                                }
+                                                Surface(
+                                                    color = SurfaceElevated,
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    border = BorderStroke(1.5.dp, border),
+                                                    modifier = Modifier.weight(1f)
                                                 ) {
-                                                    if (invDone) CompactBadge("✓ 已完成", EmeraldOk)
-                                                    Text(
-                                                        "${inv.nodeZh}${if (inv.descZh.isNotEmpty()) " · ${inv.descZh}" else ""}",
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = if (invDone) TextSecondary else TextPrimary,
-                                                        textDecoration = if (invDone) TextDecoration.LineThrough else TextDecoration.None
-                                                    )
+                                                    Text(item.nameZh, Modifier.padding(8.dp), fontWeight = FontWeight.SemiBold, color = TextPrimary)
                                                 }
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    Text("${"%.0f".format(inv.completionPct)}%", color = VoidCyan, style = MaterialTheme.typography.labelMedium)
-                                                    TaskCompleteButton(done = invDone) {
-                                                        completedTasks = prefsStore.toggleCompletedTask(invKey, nowEpoch + 7 * 86400L, nowEpoch)
+                                            }
+                                        }
+                                    }
+                                    if (cir.steelPathIncarnons.isNotEmpty()) {
+                                        Text("钢铁灵化之源 (5 选 2 · 按热门度排序)", style = MaterialTheme.typography.bodySmall, color = PurpleRiven)
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            cir.steelPathIncarnons.forEachIndexed { idx, item ->
+                                                val border = when (idx) {
+                                                    0 -> PurpleRiven
+                                                    1 -> OrokinGold
+                                                    2 -> if (IsLightTheme) Color(0xFF64748B) else Color(0xFFC0C0C0)
+                                                    3 -> Color(0xFFCD7F32)
+                                                    else -> TextSecondary
+                                                }
+                                                Surface(
+                                                    color = SurfaceElevated,
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    border = BorderStroke(1.2.dp, border)
+                                                ) {
+                                                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                        Text("#${idx + 1} ${item.nameZh}", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                                        Text(if (idx == 0) "首选推荐" else if (idx == 1) "强力推荐" else "可选", color = border, style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
                                             }
-                                            if (!invDone) {
-                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    WorldStateAssetIcon(inv.attackerIcon, 22.dp)
-                                                    Text("攻(${inv.attackerFactionZh})：${inv.attackerRewardZh.ifEmpty { "无" }}", style = MaterialTheme.typography.bodySmall, color = OrokinGold, modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 5. 1999 Calendar (1999 日历 — 对齐桌面端极简 6 组 2 选 1 奖励矩阵)
+                            secKey == "sec_calendar" -> data.calendar?.let { cal ->
+                                val taskKey = "calendar_$weeklyResetKey"
+                                val done = taskKey in completedTasks
+                                val collapsed = done || ("sec_calendar" !in expandedSections)
+                                val calExp = if (cal.expiryEpochSec > 0L) cal.expiryEpochSec else nextWeeklyExp
+                                val calTitle = if (cal.seasonZh.isNotBlank() && cal.seasonZh != "1999 日历") {
+                                    "1999 日历 · ${cal.seasonZh}"
+                                } else {
+                                    "1999 日历"
+                                }
+                                val prizeGroups = remember(cal.days) {
+                                    cal.days.map { d ->
+                                        d.events.filter { it.eventType == "大奖奖励" }
+                                    }.filter { it.isNotEmpty() }
+                                }
+                                CollapsibleSection(
+                                    title = calTitle,
+                                    collapsed = collapsed,
+                                    onToggle = {
+                                        if (done) toggleTaskCompletion(taskKey, "sec_calendar", calExp)
+                                        else toggleSection("sec_calendar")
+                                    },
+                                    titleColor = EmeraldOk,
+                                    dimmed = done,
+                                    trailingHeaderContent = if (done) {
+                                        {
+                                            CompactBadge("✓ 已完成", EmeraldOk)
+                                            TaskCompleteButton(done = true) {
+                                                toggleTaskCompletion(taskKey, "sec_calendar", calExp)
+                                            }
+                                        }
+                                    } else null
+                                ) {
+                                    // Top meta row: [Season] [Cycle] ... [Countdown] [✓ 完成]
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        CompactBadge(cal.seasonZh.ifBlank { "1999 日历" }, Color(0xFF0D9488))
+                                        if (cal.yearIteration > 0) {
+                                            CompactBadge("第 ${cal.yearIteration} 轮", Color(0xFF334155))
+                                        }
+                                        Spacer(Modifier.weight(1f))
+                                        Text(
+                                            text = "换季重置：${WorldStateClient.formatCountdown(calExp - nowEpoch)}",
+                                            color = CrimsonAlert,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        TaskCompleteButton(done = false) {
+                                            toggleTaskCompletion(taskKey, "sec_calendar", calExp)
+                                        }
+                                    }
+
+                                    if (prizeGroups.isEmpty()) {
+                                        Text("暂无本周奖励数据", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    } else {
+                                        Surface(
+                                            color = SurfaceElevated,
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                CompactBadge("本周奖励 (每组 2 选 1)", Color(0xFFD97706))
+                                                prizeGroups.forEachIndexed { idx, opts ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                    ) {
+                                                        CompactBadge("#${idx + 1}", Color(0xFF334155))
+                                                        opts.forEachIndexed { oIdx, ev ->
+                                                            if (oIdx > 0) {
+                                                                Text(
+                                                                    text = "或",
+                                                                    color = TextSecondary,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    maxLines = 1,
+                                                                    softWrap = false
+                                                                )
+                                                            }
+                                                            Surface(
+                                                                color = SurfaceCard,
+                                                                shape = RoundedCornerShape(6.dp),
+                                                                border = BorderStroke(1.dp, BorderInk.copy(alpha = 0.65f)),
+                                                                modifier = Modifier.weight(1f)
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                                                                ) {
+                                                                    if (!ev.iconAsset.isNullOrBlank()) {
+                                                                        WorldStateAssetIcon(ev.iconAsset, 16.dp)
+                                                                    }
+                                                                    Text(
+                                                                        text = ev.titleZh,
+                                                                        color = TextPrimary,
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        maxLines = 2,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
                                                 }
-                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    WorldStateAssetIcon(inv.defenderIcon, 22.dp)
-                                                    Text("守(${inv.defenderFactionZh})：${inv.defenderRewardZh.ifEmpty { "无" }}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk, modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 6. Timed Events (限时活动 — 默认折叠)
+                            secKey == "sec_events" -> {
+                                val isEmpty = data.events.isEmpty()
+                                val collapsed = "sec_events" !in expandedSections
+                                CollapsibleSection(
+                                    title = "限时活动 (${data.events.size})",
+                                    collapsed = collapsed,
+                                    onToggle = { toggleSection("sec_events") }
+                                ) {
+                                    if (isEmpty) {
+                                        Text("当前暂无限时活动。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    } else {
+                                        data.events.forEach { ev ->
+                                            Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    WorldStateAssetIcon(ev.iconAsset, 30.dp)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(ev.titleZh, fontWeight = FontWeight.Bold, color = OrokinGold)
+                                                        if (ev.tooltipZh.isNotEmpty() && ev.tooltipZh != ev.titleZh) {
+                                                            Text(ev.tooltipZh, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                                                        }
+                                                        if (ev.nodeZh.isNotEmpty()) {
+                                                            Text("节点：${ev.nodeZh}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                                        }
+                                                        if (ev.rewardsZh.isNotEmpty()) {
+                                                            Text("奖励：${ev.rewardsZh}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk)
+                                                        }
+                                                    }
+                                                    Text(WorldStateClient.formatCountdown(ev.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 7. Alerts (警报任务 — 默认折叠)
+                            secKey == "sec_alerts" -> {
+                                val isEmpty = data.alerts.isEmpty()
+                                val collapsed = "sec_alerts" !in expandedSections
+                                CollapsibleSection(
+                                    title = "警报任务 (${data.alerts.size})",
+                                    collapsed = collapsed,
+                                    onToggle = { toggleSection("sec_alerts") },
+                                    titleColor = EmeraldOk
+                                ) {
+                                    if (isEmpty) {
+                                        Text("当前暂无警报任务。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    } else {
+                                        data.alerts.forEach { al ->
+                                            Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    WorldStateAssetIcon(al.iconAsset, 30.dp)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text("${al.titleZh} · 【${al.missionTypeZh}】", fontWeight = FontWeight.Bold, color = TextPrimary)
+                                                        Text("节点：${al.nodeZh} (${al.factionZh})", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                                        Text("奖励：${al.rewardZh}", style = MaterialTheme.typography.bodySmall, color = OrokinGold, fontWeight = FontWeight.SemiBold)
+                                                    }
+                                                    Text(WorldStateClient.formatCountdown(al.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 8. Invasions (进行中入侵 — 默认折叠 + 单项 ✓ 完成打卡沉底排序)
+                            secKey == "sec_invasions" -> {
+                                val isEmpty = data.invasions.isEmpty()
+                                val collapsed = "sec_invasions" !in expandedSections
+                                CollapsibleSection(
+                                    title = "进行中入侵 (${data.invasions.size})",
+                                    collapsed = collapsed,
+                                    onToggle = { toggleSection("sec_invasions") },
+                                    titleColor = VoidCyan
+                                ) {
+                                    if (isEmpty) {
+                                        Text("当前暂无进行中的入侵任务。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    } else {
+                                        val sortedInvasions = remember(data.invasions, completedTasks) {
+                                            data.invasions.sortedBy { if ("inv_${it.id}" in completedTasks) 1 else 0 }
+                                        }
+                                        sortedInvasions.forEach { inv ->
+                                            val invKey = "inv_${inv.id}"
+                                            val invDone = invKey in completedTasks
+                                            Surface(
+                                                color = if (invDone) ObsidianBg else SurfaceElevated,
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = if (invDone) BorderStroke(1.dp, SurfaceElevated) else null,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Row(
+                                                        Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.weight(1f),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            if (invDone) CompactBadge("✓ 已完成", EmeraldOk)
+                                                            Text(
+                                                                "${inv.nodeZh}${if (inv.descZh.isNotEmpty()) " · ${inv.descZh}" else ""}",
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = if (invDone) TextSecondary else TextPrimary,
+                                                                textDecoration = if (invDone) TextDecoration.LineThrough else TextDecoration.None
+                                                            )
+                                                        }
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                            Text("${"%.0f".format(inv.completionPct)}%", color = VoidCyan, style = MaterialTheme.typography.labelMedium)
+                                                            TaskCompleteButton(done = invDone) {
+                                                                completedTasks = prefsStore.toggleCompletedTask(invKey, nowEpoch + 7 * 86400L, nowEpoch)
+                                                            }
+                                                        }
+                                                    }
+                                                    if (!invDone) {
+                                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                            WorldStateAssetIcon(inv.attackerIcon, 22.dp)
+                                                            Text("攻(${inv.attackerFactionZh})：${inv.attackerRewardZh.ifEmpty { "无" }}", style = MaterialTheme.typography.bodySmall, color = OrokinGold, modifier = Modifier.weight(1f))
+                                                        }
+                                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                            WorldStateAssetIcon(inv.defenderIcon, 22.dp)
+                                                            Text("守(${inv.defenderFactionZh})：${inv.defenderRewardZh.ifEmpty { "无" }}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk, modifier = Modifier.weight(1f))
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -1032,12 +1503,15 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                     list.toList()
                 }
 
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(listSpacing)
+                ) {
                     // Section 1: Weekly-Limited Vendor Exchanges
                     item(key = "sec_weekly_vendors") {
                         CollapsibleSection(
                             title = "每周限购兑换 (待换 $remainingCount/${allWeeklyItems.size})",
-                            collapsed = "sec_weekly_vendors" in collapsedSections,
+                            collapsed = "sec_weekly_vendors" !in expandedSections,
                             onToggle = { toggleSection("sec_weekly_vendors") }
                         ) {
                             // Top management bar
@@ -1058,22 +1532,32 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             OutlinedButton(
                                                 onClick = { showClaimedVendors = !showClaimedVendors },
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                                modifier = Modifier.height(32.dp)
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                border = BorderStroke(1.dp, BorderInk.copy(alpha = 0.5f)),
+                                                modifier = Modifier.heightIn(min = 32.dp)
                                             ) {
                                                 Text(
                                                     if (showClaimedVendors) "隐藏已兑换 ($claimedCount)" else "显示已兑换 ($claimedCount)",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = TextPrimary
+                                                    color = TextPrimary,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                             if (claimedCount > 0) {
                                                 OutlinedButton(
                                                     onClick = { claimedKeys = prefsStore.resetAllWeeklyVendorClaims(nowEpoch) },
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                                    modifier = Modifier.height(32.dp)
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    border = BorderStroke(1.dp, BorderInk.copy(alpha = 0.5f)),
+                                                    modifier = Modifier.heightIn(min = 32.dp)
                                                 ) {
-                                                    Text("↺ 全部恢复", style = MaterialTheme.typography.labelSmall, color = AmberWarn)
+                                                    Text(
+                                                        "↺ 全部恢复",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = AmberWarn,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
                                                 }
                                             }
                                         }
@@ -1098,7 +1582,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Text("言录使", fontWeight = FontWeight.Bold, color = OrokinGold)
-                                                CompactBadge("未更新", Color(0xFF475569))
+                                                CompactBadge("未更新", TextSecondary.copy(alpha = 0.22f), TextSecondary)
                                             }
                                             Text("双衍王境 / 居住舱", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                                         }
@@ -1119,11 +1603,24 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                             ) {
                                                 Row(
                                                     Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text(first.vendorZh, fontWeight = FontWeight.Bold, color = OrokinGold)
-                                                    Text(first.locationZh, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                                    Text(
+                                                        first.vendorZh,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = OrokinGold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Text(
+                                                        first.locationZh,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = TextSecondary,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
                                                 }
 
                                                 shown.forEach { item ->
@@ -1133,22 +1630,22 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                         shape = RoundedCornerShape(8.dp),
                                                         modifier = Modifier.fillMaxWidth()
                                                     ) {
-                                                        Row(
-                                                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                        Column(
+                                                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(5.dp)
                                                         ) {
-                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                            // Row 1: [Icon] + Item Name (weight 1f) + compact [✓ 已兑换] / [↩ 恢复] button
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                            ) {
                                                                 Row(
+                                                                    modifier = Modifier.weight(1f),
                                                                     verticalAlignment = Alignment.CenterVertically,
                                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                                 ) {
-                                                                    CompactBadge(
-                                                                        text = item.limitZh,
-                                                                        bgColor = if (isDone) Color(0xFF475569) else Color(0xFF7C3AED),
-                                                                        fgColor = if (isDone) Color(0xFFCBD5E1) else Color.White
-                                                                    )
-                                                                    WorldStateAssetIcon(item.iconAsset, 24.dp)
+                                                                    WorldStateAssetIcon(item.iconAsset, 22.dp)
                                                                     Text(
                                                                         text = item.itemZh,
                                                                         color = if (isDone) TextSecondary else TextPrimary,
@@ -1158,28 +1655,59 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                                         modifier = Modifier.weight(1f)
                                                                     )
                                                                 }
+                                                                if (isDone) {
+                                                                    OutlinedButton(
+                                                                        onClick = { claimedKeys = prefsStore.unmarkWeeklyVendorClaimed(item.key, nowEpoch) },
+                                                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                                        border = BorderStroke(1.dp, BorderInk.copy(alpha = 0.5f)),
+                                                                        modifier = Modifier.heightIn(min = 32.dp)
+                                                                    ) {
+                                                                        Text(
+                                                                            "↩ 恢复",
+                                                                            style = MaterialTheme.typography.labelSmall,
+                                                                            color = VoidCyan,
+                                                                            maxLines = 1,
+                                                                            softWrap = false
+                                                                        )
+                                                                    }
+                                                                } else {
+                                                                    FilledTonalButton(
+                                                                        onClick = { claimedKeys = prefsStore.markWeeklyVendorClaimed(item.key, nowEpoch) },
+                                                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                                                            containerColor = EmeraldOk.copy(alpha = 0.16f),
+                                                                            contentColor = EmeraldOk
+                                                                        ),
+                                                                        modifier = Modifier.heightIn(min = 32.dp)
+                                                                    ) {
+                                                                        Text(
+                                                                            "✓ 已兑换",
+                                                                            style = MaterialTheme.typography.labelSmall,
+                                                                            color = EmeraldOk,
+                                                                            fontWeight = FontWeight.Bold,
+                                                                            maxLines = 1,
+                                                                            softWrap = false
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                            // Row 2: [限 X 次/周] badge + 兑换消耗：...
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                            ) {
+                                                                CompactBadge(
+                                                                    text = item.limitZh,
+                                                                    bgColor = if (isDone) TextSecondary.copy(alpha = 0.2f) else PurpleRiven,
+                                                                    fgColor = if (isDone) TextSecondary else Color.White
+                                                                )
                                                                 Text(
                                                                     text = "兑换消耗：${item.costZh}",
                                                                     color = TextSecondary,
-                                                                    style = MaterialTheme.typography.labelSmall
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    modifier = Modifier.weight(1f)
                                                                 )
-                                                            }
-                                                            if (isDone) {
-                                                                OutlinedButton(
-                                                                    onClick = { claimedKeys = prefsStore.unmarkWeeklyVendorClaimed(item.key, nowEpoch) },
-                                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                                                    modifier = Modifier.height(32.dp)
-                                                                ) {
-                                                                    Text("↩ 恢复", style = MaterialTheme.typography.labelSmall, color = VoidCyan)
-                                                                }
-                                                            } else {
-                                                                FilledTonalButton(
-                                                                    onClick = { claimedKeys = prefsStore.markWeeklyVendorClaimed(item.key, nowEpoch) },
-                                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                                                    modifier = Modifier.height(32.dp)
-                                                                ) {
-                                                                    Text("✓ 已兑换", style = MaterialTheme.typography.labelSmall, color = EmeraldOk, fontWeight = FontWeight.Bold)
-                                                                }
                                                             }
                                                         }
                                                     }
@@ -1213,7 +1741,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                     item(key = "sec_coda_tenet") {
                         CollapsibleSection(
                             title = "终幕武器 & 信条武器 (当前属性 %)",
-                            collapsed = "sec_coda_tenet" in collapsedSections,
+                            collapsed = "sec_coda_tenet" !in expandedSections,
                             onToggle = { toggleSection("sec_coda_tenet") },
                             titleColor = PurpleRiven
                         ) {
@@ -1225,30 +1753,115 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                 }
             }
         }
+                    }
+                }
+            }
+        }
+
+        if (!isCompactHeight) {
+        // Compact single-row Sub-Tab Bottom Dock anchored above the NavigationBar (Portrait only, swipe-on-bar)
+        Surface(
+            color = SurfaceCard,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, BorderInk),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+        ) {
+            val tabs = listOf(
+                tr("总览", "Overview"),
+                tr("裂缝", "Fissures"),
+                tr("周常", "Weekly"),
+                tr("兑换", "Vendors")
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 5.dp)
+                    .then(subTabSwipeModifier),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { idx, title ->
+                    val selected = selectedSubTab == idx
+                    Surface(
+                        color = if (selected) OrokinGold else ObsidianBg,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selected) BorderInk else BorderInk.copy(alpha = 0.4f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 32.dp)
+                            .clickable { scope.launch { subPagerState.animateScrollToPage(idx) } }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp, vertical = 5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = title,
+                                color = if (selected) OnAccentText else TextPrimary,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        }
+    }
     }
 }
 
 @Composable
 private fun CycleItemCard(cy: CycleStatus, nowEpoch: Long, modifier: Modifier = Modifier) {
+    val compact = LocalCompactLayout.current
     Surface(
         color = SurfaceElevated,
         shape = RoundedCornerShape(10.dp),
         modifier = modifier
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 10.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WorldStateAssetIcon(cy.iconAsset, 22.dp)
-                    Text(cy.titleZh, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WorldStateAssetIcon(cy.iconAsset, 20.dp)
+                    Text(
+                        text = cy.titleZh,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Text(
-                    cy.stateZh,
-                    color = if (cy.isHighlight) OrokinGold else VoidCyan,
-                    fontWeight = FontWeight.Bold
+                val compactState = remember(cy.stateZh) {
+                    cy.stateZh
+                        .replace(" (活跃)", "")
+                        .replace("（活跃）", "")
+                        .replace(" (休眠)", "")
+                        .replace("（休眠）", "")
+                        .trim()
+                }
+                CompactBadge(
+                    text = compactState.ifEmpty { cy.stateZh },
+                    bgColor = if (cy.isHighlight) OrokinGold.copy(alpha = 0.2f) else VoidCyan.copy(alpha = 0.16f),
+                    fgColor = if (cy.isHighlight) OrokinGold else VoidCyan
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -1270,31 +1883,35 @@ private fun CycleItemCard(cy: CycleStatus, nowEpoch: Long, modifier: Modifier = 
 
 @Composable
 private fun TaskCompleteButton(done: Boolean, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-        modifier = Modifier.height(28.dp)
+    Surface(
+        color = Color.Transparent,
+        shape = RoundedCornerShape(5.dp),
+        modifier = Modifier.clickable(onClick = onClick)
     ) {
         Text(
             text = if (done) "↩ 恢复" else "✓ 完成",
             color = if (done) TextSecondary else EmeraldOk,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
         )
     }
 }
 
 @Composable
 private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
+    val compact = LocalCompactLayout.current
     Surface(
         color = SurfaceElevated,
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -1307,16 +1924,20 @@ private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
                         fontWeight = FontWeight.Bold,
                         color = if (rot.shopKey == "coda") PurpleRiven else VoidCyan,
                         style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (rot.batchLabelZh.isNotEmpty()) {
-                        CompactBadge(rot.batchLabelZh, Color(0xFF7C3AED))
+                        CompactBadge(rot.batchLabelZh, PurpleRiven, Color.White)
                     }
                 }
                 Text(
                     "轮换：${WorldStateClient.formatCountdown(rot.expiryEpochSec - nowEpoch)}",
                     color = TextSecondary,
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -1333,13 +1954,13 @@ private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
                 val isMax = pct != null && pct >= 60.0
                 val isHigh = pct != null && pct >= 50.0 && !isMax
                 val border = when {
-                    isMax -> BorderStroke(2.dp, Color(0xFFE879F9))
+                    isMax -> BorderStroke(2.dp, PurpleRiven)
                     isHigh -> BorderStroke(1.5.dp, OrokinGold)
-                    else -> null
+                    else -> BorderStroke(1.dp, BorderInk.copy(alpha = 0.25f))
                 }
                 val bg = when {
-                    isMax -> Color(0x2AE879F9)
-                    isHigh -> Color(0x22F5C542)
+                    isMax -> PurpleRiven.copy(alpha = 0.14f)
+                    isHigh -> OrokinGold.copy(alpha = 0.12f)
                     else -> SurfaceCard
                 }
                 Surface(
@@ -1355,7 +1976,7 @@ private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
                     ) {
                         Text(
                             text = w.weaponZh,
-                            color = if (isMax) Color(0xFFF5D0FE) else if (isHigh) OrokinGold else TextPrimary,
+                            color = if (isMax) PurpleRiven else if (isHigh) OrokinGold else TextPrimary,
                             fontWeight = if (isMax || isHigh) FontWeight.Bold else FontWeight.Medium,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
@@ -1376,11 +1997,15 @@ private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
                                 CompactBadge(
                                     text = pctLabel,
                                     bgColor = when {
-                                        isMax -> Color(0xFFC026D3)
+                                        isMax -> PurpleRiven
                                         isHigh -> OrokinGold
-                                        else -> Color(0xFF334155)
+                                        else -> if (IsLightTheme) BorderInk else SurfaceElevated
                                     },
-                                    fgColor = if (isHigh) Color(0xFF0B0F19) else Color.White
+                                    fgColor = when {
+                                        isMax -> Color.White
+                                        isHigh -> OnAccentText
+                                        else -> if (IsLightTheme) Color.White else TextPrimary
+                                    }
                                 )
                             }
                         }

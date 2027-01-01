@@ -3,6 +3,9 @@ package com.yjgame.rivenlens.data
 import android.content.Context
 import android.graphics.RectF
 import com.yjgame.rivenlens.core.WorldStateClient
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.time.Instant
 
@@ -15,9 +18,16 @@ enum class OcrScanMode(val labelZh: String, val descZh: String) {
 class PrefsStore(context: Context) {
     private val prefs = context.getSharedPreferences("riven_lens_prefs", Context.MODE_PRIVATE)
 
+    private val _wmUsernameFlow = MutableStateFlow(prefs.getString("wm_username", "").orEmpty())
+    val wmUsernameFlow: StateFlow<String> = _wmUsernameFlow.asStateFlow()
+
     var wmUsername: String
         get() = prefs.getString("wm_username", "").orEmpty()
-        set(value) = prefs.edit().putString("wm_username", value.trim()).apply()
+        set(value) {
+            val trimmed = value.trim()
+            prefs.edit().putString("wm_username", trimmed).apply()
+            _wmUsernameFlow.value = trimmed
+        }
 
     var ocrMode: OcrScanMode
         get() {
@@ -25,6 +35,97 @@ class PrefsStore(context: Context) {
             return OcrScanMode.entries.firstOrNull { it.name == name } ?: OcrScanMode.RIVEN
         }
         set(value) = prefs.edit().putString("ocr_mode", value.name).apply()
+
+    companion object {
+        val VALID_THEME_MODES: Set<String> = setOf(
+            "paper_brutal",
+            "dark_gold",
+            "orokin_void",
+            "orokin_prime",
+            "corpus_cyber",
+            "kuva_crimson",
+            "jade_emerald"
+        )
+        val VALID_LANGUAGE_MODES: Set<String> = setOf("zh_CN", "zh_TW", "en_US")
+    }
+
+    var themeMode: String
+        get() {
+            val v = prefs.getString("ui_theme_mode", "paper_brutal").orEmpty()
+            return if (v in VALID_THEME_MODES) v else "paper_brutal"
+        }
+        set(value) {
+            val safe = if (value in VALID_THEME_MODES) value else "paper_brutal"
+            prefs.edit().putString("ui_theme_mode", safe).apply()
+        }
+
+    var languageMode: String
+        get() {
+            val v = prefs.getString("ui_language_mode", "zh_CN").orEmpty()
+            return if (v in VALID_LANGUAGE_MODES) v else "zh_CN"
+        }
+        set(value) {
+            val safe = if (value in VALID_LANGUAGE_MODES) value else "zh_CN"
+            prefs.edit().putString("ui_language_mode", safe).apply()
+        }
+
+    var fontScale: Float
+        get() = prefs.getFloat("ui_font_scale", 1.0f).coerceIn(0.85f, 1.30f)
+        set(value) = prefs.edit().putFloat("ui_font_scale", value.coerceIn(0.85f, 1.30f)).apply()
+
+    // ---- Background Notification Settings ----
+
+    var bgNotifyEnabled: Boolean
+        get() = prefs.getBoolean("bg_notify_enabled", false)
+        set(value) = prefs.edit().putBoolean("bg_notify_enabled", value).apply()
+
+    var bgNotifyArbitration: Boolean
+        get() = prefs.getBoolean("bg_notify_arbitration", true)
+        set(value) = prefs.edit().putBoolean("bg_notify_arbitration", value).apply()
+
+    var bgNotifyAlerts: Boolean
+        get() = prefs.getBoolean("bg_notify_alerts", true)
+        set(value) = prefs.edit().putBoolean("bg_notify_alerts", value).apply()
+
+    var bgNotifyBaro: Boolean
+        get() = prefs.getBoolean("bg_notify_baro", true)
+        set(value) = prefs.edit().putBoolean("bg_notify_baro", value).apply()
+
+    var bgNotifyWishlist: Boolean
+        get() = prefs.getBoolean("bg_notify_wishlist", true)
+        set(value) = prefs.edit().putBoolean("bg_notify_wishlist", value).apply()
+
+    // ---- Baro Owned Checklist ----
+
+    var baroOwnedKeys: Set<String>
+        get() = prefs.getStringSet("baro_owned_keys", emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet("baro_owned_keys", value.toSet()).apply()
+
+    fun toggleBaroOwned(key: String): Set<String> {
+        val current = baroOwnedKeys.toMutableSet()
+        if (!current.add(key)) current.remove(key)
+        baroOwnedKeys = current
+        return current
+    }
+
+    // ---- Favorite Arbitration Nodes ----
+
+    var favoriteArbitrationNodes: Set<String>
+        get() = prefs.getStringSet("favorite_arbitration_nodes", emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet("favorite_arbitration_nodes", value.toSet()).apply()
+
+    fun toggleFavoriteArbitration(node: String): Set<String> {
+        val current = favoriteArbitrationNodes.toMutableSet()
+        if (!current.add(node)) current.remove(node)
+        favoriteArbitrationNodes = current
+        return current
+    }
+
+    // ---- Remote Hot-Data Update Metadata ----
+
+    var lastDataUpdateTime: String
+        get() = prefs.getString("last_data_update_time", "").orEmpty()
+        set(value) = prefs.edit().putString("last_data_update_time", value.trim()).apply()
 
     // ---- Weekly Vendor Claim Tracker (resets Monday 00:00 UTC) ----
 

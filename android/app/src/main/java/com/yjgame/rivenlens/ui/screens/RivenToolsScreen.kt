@@ -4,32 +4,60 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.yjgame.rivenlens.core.BuildOptimizer
 import com.yjgame.rivenlens.core.PrimePriceMatcher
+import com.yjgame.rivenlens.core.RivenCardExporter
 import com.yjgame.rivenlens.core.RivenEvaluator
 import com.yjgame.rivenlens.core.RivenStatInput
 import com.yjgame.rivenlens.core.Top10MarketSummary
 import com.yjgame.rivenlens.core.WmOrdersClient
 import com.yjgame.rivenlens.data.AssetDataStore
 import com.yjgame.rivenlens.data.RivenWeaponInfo
+import com.yjgame.rivenlens.data.WishlistItem
+import com.yjgame.rivenlens.data.WishlistStore
+import com.yjgame.rivenlens.ui.i18n.tr
 import com.yjgame.rivenlens.ui.theme.*
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -43,10 +71,25 @@ fun RivenToolsScreen(
     wmOrdersClient: WmOrdersClient,
     importedWeaponName: String? = null,
     importedRank: Int = 8,
-    importedStats: List<RivenStatInput> = emptyList()
+    importedStats: List<RivenStatInput> = emptyList(),
+    initialPriceQuery: String = "",
+    onConsumedPriceQuery: () -> Unit = {},
+    fontScale: Float = 1.0f,
+    onFontScaleChange: (Float) -> Unit = {}
 ) {
-    var subTab by remember { mutableIntStateOf(if (importedWeaponName != null) 1 else 0) }
-    val tabs = listOf("查价数据库", "紫卡估值", "配装优化")
+    var priceQuery by remember { mutableStateOf(initialPriceQuery) }
+    var fontPanelExpanded by remember { mutableStateOf(false) }
+    val tabs = listOf(
+        tr("查价", "Price"),
+        tr("紫卡估值", "Riven"),
+        tr("配装优化", "Build"),
+        tr("配卡库", "Templates")
+    )
+    val subPagerState = rememberPagerState(
+        initialPage = if (importedWeaponName != null) 1 else 0,
+        pageCount = { tabs.size }
+    )
+    val coroutineScope = rememberCoroutineScope()
 
     // Shared Riven calculator state so Tab 1 -> Tab 2 seamlessly passes the evaluated Riven
     var selectedWeapon by remember {
@@ -64,47 +107,373 @@ fun RivenToolsScreen(
             evaluator.findWeapon(importedWeaponName)?.let { selectedWeapon = it }
             rivenRank = importedRank
             currentStats = importedStats
-            subTab = 1
+            subPagerState.animateScrollToPage(1)
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Text("查价 · 紫卡估值 · 本地配装", style = MaterialTheme.typography.titleLarge, color = OrokinGold, fontWeight = FontWeight.Bold)
-        TabRow(selectedTabIndex = subTab, containerColor = ObsidianBg, contentColor = OrokinGold) {
-            tabs.forEachIndexed { i, title ->
-                Tab(selected = subTab == i, onClick = { subTab = i }, text = { Text(title) })
+    LaunchedEffect(initialPriceQuery) {
+        if (initialPriceQuery.isNotBlank()) {
+            priceQuery = initialPriceQuery
+            subPagerState.animateScrollToPage(0)
+            onConsumedPriceQuery()
+        }
+    }
+
+    val config = LocalConfiguration.current
+    val isCompactHeight = config.orientation == Configuration.ORIENTATION_LANDSCAPE || config.screenHeightDp < 500
+    val fontPct = (fontScale.coerceIn(0.85f, 1.30f) * 100f).roundToInt()
+    val density = LocalDensity.current
+    val dragThresholdPx = with(density) { 48.dp.toPx() }
+    val subTabDragModifier = Modifier.pointerInput(tabs.size, dragThresholdPx) {
+        var totalDrag = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { totalDrag = 0f },
+            onDragCancel = { totalDrag = 0f },
+            onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+            onDragEnd = {
+                if (kotlin.math.abs(totalDrag) >= dragThresholdPx) {
+                    val cur = subPagerState.currentPage
+                    val next = if (totalDrag < 0f) {
+                        (cur + 1).coerceAtMost(tabs.lastIndex)
+                    } else {
+                        (cur - 1).coerceAtLeast(0)
+                    }
+                    if (next != cur) {
+                        coroutineScope.launch { subPagerState.animateScrollToPage(next) }
+                    }
+                }
+                totalDrag = 0f
+            }
+        )
+    }
+
+    if (isCompactHeight) {
+        Column(Modifier.fillMaxSize()) {
+            Surface(color = SurfaceCard, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 42.dp)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        tr("工具", "Tools"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = OrokinGold,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Row(
+                        modifier = Modifier.weight(1f).then(subTabDragModifier),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        tabs.forEachIndexed { i, title ->
+                            val selected = subPagerState.currentPage == i
+                            if (selected) {
+                                Button(
+                                    onClick = { coroutineScope.launch { subPagerState.animateScrollToPage(i) } },
+                                    modifier = Modifier.weight(1f).heightIn(min = 32.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = OrokinGold,
+                                        contentColor = OnAccentText
+                                    )
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { coroutineScope.launch { subPagerState.animateScrollToPage(i) } },
+                                    modifier = Modifier.weight(1f).heightIn(min = 32.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, BorderInk)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { fontPanelExpanded = !fontPanelExpanded },
+                        modifier = Modifier.heightIn(min = 32.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, if (fontPanelExpanded) OrokinGold else BorderInk)
+                    ) {
+                        Text(
+                            "Aa $fontPct%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (fontPanelExpanded) OrokinGold else TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = BorderInk, thickness = 1.dp)
+            if (fontPanelExpanded) {
+                InlineFontScalePanel(
+                    fontScale = fontScale,
+                    onFontScaleChange = onFontScaleChange,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+                HorizontalPager(
+                    state = subPagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = false
+                ) { page ->
+                    when (page) {
+                        0 -> PriceDatabaseSubTab(primeMatcher, wmOrdersClient, query = priceQuery, onQueryChange = { priceQuery = it }, isCompactHeight = true)
+                        1 -> RivenCalculatorSubTab(
+                            assetStore = assetStore,
+                            evaluator = evaluator,
+                            weapon = selectedWeapon,
+                            onWeaponChange = { selectedWeapon = it },
+                            rank = rivenRank,
+                            onRankChange = { rivenRank = it },
+                            stats = currentStats,
+                            onStatsChange = { currentStats = it },
+                            onGoOptimizer = { coroutineScope.launch { subPagerState.animateScrollToPage(2) } },
+                            isCompactHeight = true
+                        )
+                        2 -> BuildOptimizerSubTab(
+                            buildOptimizer = buildOptimizer,
+                            weapon = selectedWeapon,
+                            onWeaponChange = { selectedWeapon = it },
+                            stats = currentStats,
+                            isCompactHeight = true
+                        )
+                        3 -> FrameTemplatesSubTab(isCompactHeight = true)
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
+    } else {
+        Column(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    tabs.getOrElse(subPagerState.currentPage) { "" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = OrokinGold,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Surface(
+                    color = if (fontPanelExpanded) OrokinGold else SurfaceElevated,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, BorderInk),
+                    modifier = Modifier.clickable { fontPanelExpanded = !fontPanelExpanded }
+                ) {
+                    Text(
+                        "Aa $fontPct%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (fontPanelExpanded) OnAccentText else TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            if (fontPanelExpanded) {
+                InlineFontScalePanel(
+                    fontScale = fontScale,
+                    onFontScaleChange = onFontScaleChange,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
 
-        when (subTab) {
-            0 -> PriceDatabaseSubTab(primeMatcher, wmOrdersClient)
-            1 -> RivenCalculatorSubTab(
-                assetStore = assetStore,
-                evaluator = evaluator,
-                weapon = selectedWeapon,
-                onWeaponChange = { selectedWeapon = it },
-                rank = rivenRank,
-                onRankChange = { rivenRank = it },
-                stats = currentStats,
-                onStatsChange = { currentStats = it },
-                onGoOptimizer = { subTab = 2 }
-            )
-            2 -> BuildOptimizerSubTab(
-                buildOptimizer = buildOptimizer,
-                weapon = selectedWeapon,
-                onWeaponChange = { selectedWeapon = it },
-                stats = currentStats
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                HorizontalPager(
+                    state = subPagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = false
+                ) { page ->
+                    when (page) {
+                        0 -> PriceDatabaseSubTab(primeMatcher, wmOrdersClient, query = priceQuery, onQueryChange = { priceQuery = it }, isCompactHeight = false)
+                        1 -> RivenCalculatorSubTab(
+                            assetStore = assetStore,
+                            evaluator = evaluator,
+                            weapon = selectedWeapon,
+                            onWeaponChange = { selectedWeapon = it },
+                            rank = rivenRank,
+                            onRankChange = { rivenRank = it },
+                            stats = currentStats,
+                            onStatsChange = { currentStats = it },
+                            onGoOptimizer = { coroutineScope.launch { subPagerState.animateScrollToPage(2) } },
+                            isCompactHeight = false
+                        )
+                        2 -> BuildOptimizerSubTab(
+                            buildOptimizer = buildOptimizer,
+                            weapon = selectedWeapon,
+                            onWeaponChange = { selectedWeapon = it },
+                            stats = currentStats,
+                            isCompactHeight = false
+                        )
+                        3 -> FrameTemplatesSubTab(isCompactHeight = false)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = BorderInk, thickness = 1.dp)
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                color = SurfaceCard,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, BorderInk),
+                modifier = Modifier.fillMaxWidth().then(subTabDragModifier)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    tabs.forEachIndexed { i, title ->
+                        val selected = subPagerState.currentPage == i
+                        if (selected) {
+                            Button(
+                                onClick = { coroutineScope.launch { subPagerState.animateScrollToPage(i) } },
+                                modifier = Modifier.weight(1f).heightIn(min = 34.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = OrokinGold,
+                                    contentColor = OnAccentText
+                                )
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = { coroutineScope.launch { subPagerState.animateScrollToPage(i) } },
+                                modifier = Modifier.weight(1f).heightIn(min = 34.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, BorderInk)
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineFontScalePanel(
+    fontScale: Float,
+    onFontScaleChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val presets = listOf(
+        0.85f to tr("小 85%", "85%"),
+        1.00f to tr("标准 100%", "100%"),
+        1.15f to tr("大 115%", "115%"),
+        1.30f to tr("特大 130%", "130%")
+    )
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+        border = BorderStroke(1.dp, BorderInk),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                presets.forEach { (scale, label) ->
+                    val selected = kotlin.math.abs(fontScale - scale) < 0.02f
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onFontScaleChange(scale) },
+                        modifier = Modifier.heightIn(min = 30.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = OrokinGold,
+                            selectedLabelColor = OnAccentText,
+                            containerColor = SurfaceElevated,
+                            labelColor = TextPrimary
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = BorderInk,
+                            selectedBorderColor = BorderInk
+                        ),
+                        label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
+                    )
+                }
+            }
+            Slider(
+                value = fontScale.coerceIn(0.85f, 1.30f),
+                onValueChange = { onFontScaleChange((it * 20f).roundToInt() / 20f) },
+                valueRange = 0.85f..1.30f
             )
         }
     }
 }
 
 @Composable
-private fun PriceDatabaseSubTab(primeMatcher: PrimePriceMatcher, wmOrdersClient: WmOrdersClient) {
+private fun PriceDatabaseSubTab(
+    primeMatcher: PrimePriceMatcher,
+    wmOrdersClient: WmOrdersClient,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    isCompactHeight: Boolean = false
+) {
+    val cardPadV = if (isCompactHeight) 6.dp else 8.dp
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
+    val wishlistStore = remember { WishlistStore.getInstance(context) }
+    val wishlistItems by wishlistStore.items.collectAsState()
+    val wishIds = remember(wishlistItems) { wishlistItems.map { it.id }.toSet() }
     var liveSummaries by remember { mutableStateOf<Map<String, Top10MarketSummary?>>(emptyMap()) }
     var queriedSlugs by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loadingSlugs by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -120,11 +489,16 @@ private fun PriceDatabaseSubTab(primeMatcher: PrimePriceMatcher, wmOrdersClient:
             val summary = runCatching { wmOrdersClient.fetchTop10Online(slug, "sell", null) }.getOrNull()
             liveSummaries = liveSummaries + (slug to summary)
             queriedSlugs = queriedSlugs + slug
-            if (summary != null && summary.orders.isNotEmpty()) {
-                expandedSlugs = expandedSlugs + slug
-            }
             loadingSlugs = loadingSlugs - slug
         }
+    }
+
+    val vaultedLockBitmap: ImageBitmap? = remember(context) {
+        runCatching {
+            context.assets.open("icons/vaulted_chest.png").use { stream ->
+                BitmapFactory.decodeStream(stream)?.asImageBitmap()
+            }
+        }.getOrNull()
     }
 
     fun copyWhisper(sellerName: String, enItemName: String, platinum: Int) {
@@ -135,49 +509,167 @@ private fun PriceDatabaseSubTab(primeMatcher: PrimePriceMatcher, wmOrdersClient:
     }
 
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("搜索 Prime 部件或 3,893 条 WM 物品 (中/英)...") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
+        if (!isCompactHeight) {
+            val countText = buildString {
+                append("${tr("Prime 部件", "Prime Parts")} ${primeResults.size}")
+                if (wmResults.isNotEmpty()) append(" · WM ${wmResults.size}")
+            }
+            Text(
+                countText,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (isCompactHeight) {
+                item {
+                    CompactPriceSearchBox(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        placeholder = tr("搜索...", "Search..."),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
             if (primeResults.isNotEmpty()) {
-                item { Text("Prime 部件 (${primeResults.size})", color = OrokinGold, fontWeight = FontWeight.Bold) }
+                item {
+                    Text(
+                        "Prime 部件 (${primeResults.size})",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OrokinGold,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 items(primeResults, key = { "p_${it.slug}" }) { item ->
                     val isLoading = item.slug in loadingSlugs
                     val isQueried = item.slug in queriedSlugs
                     val summary = liveSummaries[item.slug]
                     val isExpanded = item.slug in expandedSlugs
-                    Card(colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val wishId = "wm_${item.slug}"
+                    val isWished = wishId in wishIds
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+                        border = BorderStroke(1.dp, BorderInk),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !isLoading) { queryLivePrice(item.slug) }
+                                .padding(horizontal = 10.dp, vertical = if (isCompactHeight) 6.dp else 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            // Row 1: Chinese name + vaulted lock icon on left, 2 compact icon buttons on right
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    val vault = if (item.vaulted) " [入库]" else ""
-                                    Text("${item.zhName}$vault", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                    Text(item.enName, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = item.zhName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (item.vaulted && vaultedLockBitmap != null) {
+                                        Image(
+                                            bitmap = vaultedLockBitmap,
+                                            contentDescription = tr("已入库", "Vaulted"),
+                                            colorFilter = ColorFilter.tint(TextSecondary),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("${"%.1f".format(item.platPrice)} 白金", color = OrokinGold, fontWeight = FontWeight.Bold)
-                                    Text("${item.ducats} 杜卡 · 量 ${item.volume}", style = MaterialTheme.typography.labelSmall, color = VoidCyan)
-                                    TextButton(
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            wishlistStore.toggle(
+                                                WishlistItem(
+                                                    id = wishId,
+                                                    nameZh = item.zhName.ifBlank { item.enName },
+                                                    nameEn = item.enName,
+                                                    category = "交易查价"
+                                                )
+                                            )
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isWished) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                            contentDescription = tr("愿望单", "Wishlist"),
+                                            tint = if (isWished) CrimsonAlert else TextSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    IconButton(
                                         onClick = { queryLivePrice(item.slug) },
                                         enabled = !isLoading,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(30.dp)
+                                        modifier = Modifier.size(28.dp)
                                     ) {
-                                        Text(if (isLoading) "查询中..." else "查实时价", style = MaterialTheme.typography.labelSmall)
+                                        if (isLoading) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(14.dp),
+                                                strokeWidth = 2.dp,
+                                                color = OrokinGold
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.Search,
+                                                contentDescription = tr("查实时价", "Live Price"),
+                                                tint = VoidCyan,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
+
+                            // Row 2: Compact English subtitle
+                            Text(
+                                text = item.enName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            // Row 3: Single compact price & market line (matching OrderCard)
+                            val priceLine = buildAnnotatedString {
+                                withStyle(SpanStyle(color = OrokinGold, fontWeight = FontWeight.Bold)) {
+                                    append("${"%.1f".format(item.platPrice)}p")
+                                }
+                                withStyle(SpanStyle(color = VoidCyan, fontWeight = FontWeight.Medium)) {
+                                    append("  ${item.ducats} 杜卡 · 量 ${item.volume}")
+                                }
+                            }
+                            Text(
+                                text = priceLine,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
                             if (isQueried) {
+                                Spacer(Modifier.height(2.dp))
                                 Top10SellersCollapsiblePanel(
                                     summary = summary,
                                     enItemName = item.enName,
@@ -194,36 +686,95 @@ private fun PriceDatabaseSubTab(primeMatcher: PrimePriceMatcher, wmOrdersClient:
             }
 
             if (wmResults.isNotEmpty()) {
-                item { Text("WM 全量词典 (${wmResults.size})", color = VoidCyan, fontWeight = FontWeight.Bold) }
+                item {
+                    Text(
+                        "WM 全量词典 (${wmResults.size})",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = VoidCyan,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 items(wmResults, key = { "w_${it.slug}" }) { item ->
                     val isLoading = item.slug in loadingSlugs
                     val isQueried = item.slug in queriedSlugs
                     val summary = liveSummaries[item.slug]
                     val isExpanded = item.slug in expandedSlugs
-                    Card(colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val wishId = "wm_${item.slug}"
+                    val isWished = wishId in wishIds
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+                        border = BorderStroke(1.dp, BorderInk),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !isLoading) { queryLivePrice(item.slug) }
+                                .padding(horizontal = 10.dp, vertical = if (isCompactHeight) 6.dp else 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.zhName.ifEmpty { item.enName }, fontWeight = FontWeight.SemiBold)
-                                    Text(item.enName, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(
-                                        onClick = { queryLivePrice(item.slug) },
-                                        enabled = !isLoading
-                                    ) { Text(if (isLoading) "查询中..." else "查价") }
-                                    IconButton(onClick = {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://warframe.market/items/${item.slug}")))
-                                    }) {
-                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = VoidCyan)
+                                Text(
+                                    text = item.zhName.ifEmpty { item.enName },
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            wishlistStore.toggle(
+                                                WishlistItem(
+                                                    id = wishId,
+                                                    nameZh = item.zhName.ifBlank { item.enName },
+                                                    nameEn = item.enName,
+                                                    category = "交易查价"
+                                                )
+                                            )
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isWished) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                            contentDescription = tr("愿望单", "Wishlist"),
+                                            tint = if (isWished) CrimsonAlert else TextSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://warframe.market/items/${item.slug}")))
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                            contentDescription = "打开 WM",
+                                            tint = VoidCyan,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                             }
+                            Text(
+                                text = item.enName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             if (isQueried) {
+                                Spacer(Modifier.height(2.dp))
                                 Top10SellersCollapsiblePanel(
                                     summary = summary,
                                     enItemName = item.enName,
@@ -237,6 +788,78 @@ private fun PriceDatabaseSubTab(primeMatcher: PrimePriceMatcher, wmOrdersClient:
                         }
                     }
                 }
+            }
+        }
+
+        if (!isCompactHeight) {
+            CompactPriceSearchBox(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = tr("搜索...", "Search..."),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactPriceSearchBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = SurfaceCard,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, BorderInk),
+        modifier = modifier.heightIn(min = 40.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = TextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary),
+                    cursorBrush = SolidColor(OrokinGold),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (value.isNotEmpty()) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clickable { onValueChange("") }
+                )
             }
         }
     }
@@ -257,6 +880,7 @@ private fun Top10SellersCollapsiblePanel(
     Surface(
         color = SurfaceElevated,
         shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, BorderInk.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.fillMaxWidth()) {
@@ -279,11 +903,13 @@ private fun Top10SellersCollapsiblePanel(
                     if (expanded) "[▼ 收起前${summary.orders.size}低价]" else "[▶ 展开前${summary.orders.size}低价]",
                     style = MaterialTheme.typography.labelSmall,
                     color = VoidCyan,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             if (expanded) {
-                HorizontalDivider(color = ObsidianBg, thickness = 1.dp)
+                HorizontalDivider(color = BorderInk.copy(alpha = 0.35f), thickness = 1.dp)
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -324,12 +950,13 @@ private fun Top10SellersCollapsiblePanel(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary
                             )
-                            FilledTonalButton(
+                            OutlinedButton(
                                 onClick = { onCopyWhisper(order.ingameName, order.platinum) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier.height(28.dp)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                border = BorderStroke(1.dp, BorderInk),
+                                modifier = Modifier.heightIn(min = 30.dp)
                             ) {
-                                Text("复制私聊", style = MaterialTheme.typography.labelSmall, color = VoidCyan)
+                                Text("复制私聊", style = MaterialTheme.typography.labelSmall, color = VoidCyan, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -356,8 +983,11 @@ private fun RivenCalculatorSubTab(
     onRankChange: (Int) -> Unit,
     stats: List<RivenStatInput>,
     onStatsChange: (List<RivenStatInput>) -> Unit,
-    onGoOptimizer: () -> Unit
+    onGoOptimizer: () -> Unit,
+    isCompactHeight: Boolean = false
 ) {
+    val cardPadV = if (isCompactHeight) 6.dp else 8.dp
+    val context = LocalContext.current
     var weaponQuery by remember { mutableStateOf("") }
     var valInput by remember { mutableStateOf("120") }
     var isNegInput by remember { mutableStateOf(false) }
@@ -374,116 +1004,296 @@ private fun RivenCalculatorSubTab(
     val classAttrs = remember(curWeapon.rivenClass) { evaluator.attributesForClass(curWeapon.rivenClass) }
     var selectedAttrIdx by remember(curWeapon.rivenClass) { mutableIntStateOf(0) }
     val evalResult = remember(curWeapon, stats, rank) { evaluator.evaluate(curWeapon, stats, rank) }
+    val curAttr = classAttrs.getOrNull(selectedAttrIdx)
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            OutlinedTextField(
-                value = weaponQuery,
-                onValueChange = { weaponQuery = it },
-                placeholder = { Text("搜索武器（当前：${curWeapon.zhName} · 倾向 ${"%.2f".format(curWeapon.disposition)}）") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+    Column(Modifier.fillMaxSize()) {
+        if (!isCompactHeight) {
+            Text(
+                "${curWeapon.zhName} · ${tr("倾向", "Disp")} ${"%.2f".format(curWeapon.disposition)} · Lv.$rank/8",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 4.dp)
             )
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 8.dp)
+        ) {
+            if (isCompactHeight) {
+                item {
+                    OutlinedTextField(
+                        value = weaponQuery,
+                        onValueChange = { weaponQuery = it },
+                        placeholder = { Text("搜索武器（当前：${curWeapon.zhName} · 倾向 ${"%.2f".format(curWeapon.disposition)}）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (weaponQuery.isNotBlank()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            items(matchedWeapons.take(6), key = { it.slug.ifBlank { it.zhName } }) { w ->
+                                SuggestionChip(
+                                    onClick = {
+                                        onWeaponChange(w)
+                                        weaponQuery = ""
+                                    },
+                                    label = { Text(w.zhName, maxLines = 1, softWrap = false) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+                    border = BorderStroke(1.dp, BorderInk)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV)) {
+                        Text(evalResult.summaryText, color = OrokinGold, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text("紫卡等级：$rank / 8（按 (等级+1)/9 动态折算上下限）", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Slider(
+                            value = rank.toFloat(),
+                            onValueChange = { onRankChange(it.roundToInt()) },
+                            valueRange = 0f..8f,
+                            steps = 7
+                        )
+                        evalResult.recommendedTier?.let { tier ->
+                            Text("推荐正词条：${tier.positives.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk)
+                            if (tier.negatives.isNotEmpty()) {
+                                Text("推荐负词条：${tier.negatives.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = VoidCyan)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+                    border = BorderStroke(1.dp, BorderInk)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("添加词条 (最多 3 正 1 负)", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (classAttrs.isNotEmpty()) selectedAttrIdx = (selectedAttrIdx + 1) % classAttrs.size
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                                border = BorderStroke(1.dp, BorderInk),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(curAttr?.zhName ?: "选择词条", color = TextPrimary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedTextField(
+                                value = valInput,
+                                onValueChange = { valInput = it },
+                                label = { Text("数值") },
+                                singleLine = true,
+                                modifier = Modifier.width(84.dp)
+                            )
+                            FilterChip(
+                                selected = isNegInput,
+                                onClick = { isNegInput = !isNegInput },
+                                modifier = Modifier.heightIn(min = 34.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = OrokinGold,
+                                    selectedLabelColor = OnAccentText,
+                                    containerColor = SurfaceElevated,
+                                    labelColor = TextPrimary
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isNegInput,
+                                    borderColor = BorderInk,
+                                    selectedBorderColor = BorderInk
+                                ),
+                                label = { Text(if (isNegInput) "负" else "正", maxLines = 1, softWrap = false) }
+                            )
+                        }
+                        if (isCompactHeight) {
+                            RivenActionButtonsRow(
+                                onAddStat = {
+                                    val num = valInput.toDoubleOrNull() ?: return@RivenActionButtonsRow
+                                    val attr = curAttr ?: return@RivenActionButtonsRow
+                                    if (stats.size < 4) {
+                                        val signed = if (isNegInput) -kotlin.math.abs(num) else kotlin.math.abs(num)
+                                        onStatsChange(stats + RivenStatInput(attr.slug, attr.zhName, signed, isNegInput))
+                                    }
+                                },
+                                onClear = { onStatsChange(emptyList()) },
+                                onGoOptimizer = onGoOptimizer
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (evalResult.statResults.isNotEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = SurfaceElevated),
+                        border = BorderStroke(1.dp, BorderInk)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = cardPadV), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "综合评级：${evalResult.overallGrade} 级 (${evalResult.overallScore.roundToInt()} 分)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = OrokinGold,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            evalResult.statResults.forEach { r ->
+                                val sign = if (r.value >= 0) "+" else ""
+                                val star = if (r.isRecommended) "★ " else ""
+                                Text(
+                                    "$star$sign${"%.1f".format(r.value)} ${r.zhName}",
+                                    color = if (r.isNegative) PurpleRiven else TextPrimary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "  理论区间：${RivenEvaluator.formatStatRange(r)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val statsLines = evalResult.statResults.map { r ->
+                                        val sign = if (r.value >= 0) "+" else ""
+                                        val star = if (r.isRecommended) "★ " else ""
+                                        "$star$sign${"%.1f".format(r.value)} ${r.zhName} (${RivenEvaluator.formatStatRange(r)})"
+                                    }
+                                    val ok = RivenCardExporter.exportAndShare(
+                                        context = context,
+                                        weaponName = curWeapon.zhName,
+                                        grade = evalResult.overallGrade,
+                                        score = evalResult.overallScore,
+                                        summary = evalResult.summaryText,
+                                        statsLines = statsLines,
+                                        isLightTheme = IsLightTheme
+                                    )
+                                    if (!ok) {
+                                        Toast.makeText(context, tr("导出战绩图失败", "Failed to export card"), Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
+                                border = BorderStroke(1.dp, BorderInk),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(tr("分享战绩图", "Share Riven Card"), color = OrokinGold, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!isCompactHeight) {
             if (weaponQuery.isNotBlank()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    matchedWeapons.take(4).forEach { w ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    items(matchedWeapons.take(6), key = { it.slug.ifBlank { it.zhName } }) { w ->
                         SuggestionChip(
                             onClick = {
                                 onWeaponChange(w)
                                 weaponQuery = ""
                             },
-                            label = { Text(w.zhName) }
+                            label = { Text(w.zhName, maxLines = 1, softWrap = false) }
                         )
                     }
                 }
             }
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Text(evalResult.summaryText, color = OrokinGold, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text("紫卡等级：$rank / 8（按 (等级+1)/9 动态折算上下限）", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    Slider(
-                        value = rank.toFloat(),
-                        onValueChange = { onRankChange(it.roundToInt()) },
-                        valueRange = 0f..8f,
-                        steps = 7
-                    )
-                    evalResult.recommendedTier?.let { tier ->
-                        Text("推荐正词条：${tier.positives.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk)
-                        if (tier.negatives.isNotEmpty()) {
-                            Text("推荐负词条：${tier.negatives.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = VoidCyan)
-                        }
+            OutlinedTextField(
+                value = weaponQuery,
+                onValueChange = { weaponQuery = it },
+                placeholder = { Text("搜索武器（当前：${curWeapon.zhName} · 倾向 ${"%.2f".format(curWeapon.disposition)}）") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            )
+            RivenActionButtonsRow(
+                onAddStat = {
+                    val num = valInput.toDoubleOrNull() ?: return@RivenActionButtonsRow
+                    val attr = curAttr ?: return@RivenActionButtonsRow
+                    if (stats.size < 4) {
+                        val signed = if (isNegInput) -kotlin.math.abs(num) else kotlin.math.abs(num)
+                        onStatsChange(stats + RivenStatInput(attr.slug, attr.zhName, signed, isNegInput))
                     }
-                }
-            }
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("添加词条 (最多 3 正 1 负)", fontWeight = FontWeight.SemiBold)
-                    val curAttr = classAttrs.getOrNull(selectedAttrIdx)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = {
-                            if (classAttrs.isNotEmpty()) selectedAttrIdx = (selectedAttrIdx + 1) % classAttrs.size
-                        }) {
-                            Text(curAttr?.zhName ?: "选择词条")
-                        }
-                        OutlinedTextField(
-                            value = valInput,
-                            onValueChange = { valInput = it },
-                            label = { Text("数值") },
-                            singleLine = true,
-                            modifier = Modifier.width(90.dp)
-                        )
-                        FilterChip(selected = isNegInput, onClick = { isNegInput = !isNegInput }, label = { Text(if (isNegInput) "负" else "正") })
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            val num = valInput.toDoubleOrNull() ?: return@Button
-                            val attr = curAttr ?: return@Button
-                            if (stats.size < 4) {
-                                val signed = if (isNegInput) -kotlin.math.abs(num) else kotlin.math.abs(num)
-                                onStatsChange(stats + RivenStatInput(attr.slug, attr.zhName, signed, isNegInput))
-                            }
-                        }) { Text("添加词条") }
-                        OutlinedButton(onClick = { onStatsChange(emptyList()) }) { Text("清空") }
-                        Button(onClick = onGoOptimizer) { Text("去配装优化") }
-                    }
-                }
-            }
-        }
-
-        if (evalResult.statResults.isNotEmpty()) {
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = SurfaceElevated)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "综合评级：${evalResult.overallGrade} 级 (${evalResult.overallScore.roundToInt()} 分)",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = OrokinGold,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        evalResult.statResults.forEach { r ->
+                },
+                onClear = { onStatsChange(emptyList()) },
+                onGoOptimizer = onGoOptimizer,
+                onShareCard = if (evalResult.statResults.isNotEmpty()) {
+                    {
+                        val statsLines = evalResult.statResults.map { r ->
                             val sign = if (r.value >= 0) "+" else ""
                             val star = if (r.isRecommended) "★ " else ""
-                            Text(
-                                "$star$sign${"%.1f".format(r.value)} ${r.zhName}",
-                                color = if (r.isNegative) PurpleRiven else TextPrimary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "  理论区间：${RivenEvaluator.formatStatRange(r)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
+                            "$star$sign${"%.1f".format(r.value)} ${r.zhName} (${RivenEvaluator.formatStatRange(r)})"
+                        }
+                        val ok = RivenCardExporter.exportAndShare(
+                            context = context,
+                            weaponName = curWeapon.zhName,
+                            grade = evalResult.overallGrade,
+                            score = evalResult.overallScore,
+                            summary = evalResult.summaryText,
+                            statsLines = statsLines,
+                            isLightTheme = IsLightTheme
+                        )
+                        if (!ok) {
+                            Toast.makeText(context, tr("导出战绩图失败", "Failed to export card"), Toast.LENGTH_SHORT).show()
                         }
                     }
-                }
-            }
+                } else null,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RivenActionButtonsRow(
+    onAddStat: () -> Unit,
+    onClear: () -> Unit,
+    onGoOptimizer: () -> Unit,
+    onShareCard: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Button(
+            onClick = onAddStat,
+            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = OrokinGold, contentColor = OnAccentText),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+        ) { Text(tr("添加词条", "Add"), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
+        OutlinedButton(
+            onClick = onClear,
+            modifier = Modifier.heightIn(min = 36.dp),
+            border = BorderStroke(1.dp, BorderInk),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+        ) { Text(tr("清空", "Clear"), style = MaterialTheme.typography.labelMedium, color = TextPrimary, maxLines = 1, softWrap = false) }
+        Button(
+            onClick = onGoOptimizer,
+            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = OrokinGold, contentColor = OnAccentText),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+        ) { Text(tr("配装优化", "Build"), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
+        if (onShareCard != null) {
+            OutlinedButton(
+                onClick = onShareCard,
+                modifier = Modifier.heightIn(min = 36.dp),
+                border = BorderStroke(1.dp, BorderInk),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            ) { Text(tr("分享图", "Share"), style = MaterialTheme.typography.labelMedium, color = OrokinGold, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -493,8 +1303,10 @@ private fun BuildOptimizerSubTab(
     buildOptimizer: BuildOptimizer,
     weapon: RivenWeaponInfo?,
     onWeaponChange: (RivenWeaponInfo) -> Unit,
-    stats: List<RivenStatInput>
+    stats: List<RivenStatInput>,
+    isCompactHeight: Boolean = false
 ) {
+    val cardPadV = if (isCompactHeight) 6.dp else 8.dp
     val context = LocalContext.current
     val supportedWeapons = remember(buildOptimizer) { buildOptimizer.supportedWeapons() }
     val categories = remember { listOf("全部", "步枪", "霰弹枪", "手枪", "近战", "组合枪", "空战枪械") }
@@ -523,21 +1335,34 @@ private fun BuildOptimizerSubTab(
     val rec = remember(curWeapon, stats, effectiveValence) {
         buildOptimizer.optimize(curWeapon, stats, valenceBonus = effectiveValence)
     }
+    val incarnonTiers = remember(curWeapon.enName, curWeapon.zhName) {
+        buildOptimizer.getIncarnonEvolutions(curWeapon.enName.ifBlank { curWeapon.zhName })
+    }
+    val priorityAugments = remember(curWeapon) {
+        buildOptimizer.getPriorityAugments(curWeapon)
+    }
+    var weaponFilterExpanded by remember { mutableStateOf(false) }
+    var incarnonExpanded by remember(curWeapon.slug) { mutableStateOf(false) }
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("选择武器（仅展示具备完整白值的 ${supportedWeapons.size} 把武器）", style = MaterialTheme.typography.labelMedium, color = VoidCyan)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(categories) { cat ->
-                            FilterChip(
-                                selected = selectedCategory == cat,
-                                onClick = { selectedCategory = cat },
-                                label = { Text(cat) }
-                            )
-                        }
-                    }
+    Column(Modifier.fillMaxSize()) {
+        if (!isCompactHeight) {
+            Text(
+                "${curWeapon.zhName} · ${buildOptimizer.weaponCategoryLabel(curWeapon)} · ${tr("预估", "Est.")} ${"%.2f".format(rec.estimatedDpsMultiplier)}x",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 8.dp)
+        ) {
+            if (isCompactHeight) {
+                item {
                     OutlinedTextField(
                         value = weaponQuery,
                         onValueChange = { weaponQuery = it },
@@ -545,8 +1370,8 @@ private fun BuildOptimizerSubTab(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (weaponQuery.isNotBlank() || selectedCategory != "全部") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (weaponQuery.isNotBlank()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                             items(filteredWeapons.take(16), key = { it.slug.ifBlank { it.zhName } }) { w ->
                                 val isCur = w.slug == curWeapon.slug && w.zhName == curWeapon.zhName
                                 FilterChip(
@@ -555,78 +1380,315 @@ private fun BuildOptimizerSubTab(
                                         onWeaponChange(w)
                                         weaponQuery = ""
                                     },
-                                    label = { Text(w.zhName) }
+                                    modifier = Modifier.heightIn(min = 34.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = OrokinGold,
+                                        selectedLabelColor = OnAccentText,
+                                        containerColor = SurfaceElevated,
+                                        labelColor = TextPrimary
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = isCur,
+                                        borderColor = BorderInk,
+                                        selectedBorderColor = BorderInk
+                                    ),
+                                    label = { Text(w.zhName, maxLines = 1, softWrap = false) }
                                 )
                             }
-                        }
-                        if (filteredWeapons.isEmpty()) {
-                            Text("无匹配的可用配装武器（已过滤无白值条目）", style = MaterialTheme.typography.labelSmall, color = AmberWarn)
                         }
                     }
                 }
             }
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Text("${curWeapon.zhName} · 避稀释 7 卡 + 赋能推荐", fontWeight = FontWeight.Bold, color = OrokinGold)
-                    Text("预估 DPS 倍率：${"%.2f".format(rec.estimatedDpsMultiplier)}x", color = EmeraldOk, fontWeight = FontWeight.SemiBold)
-                    if (supportsValence) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "效价加成（赤毒/信条/终幕）：${valencePct.roundToInt()}%（范围 25% ~ 60%）",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PurpleRiven,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Slider(
-                            value = valencePct.coerceIn(25f, 60f),
-                            onValueChange = { valencePct = it },
-                            valueRange = 25f..60f
-                        )
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+                    border = BorderStroke(1.dp, BorderInk)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { weaponFilterExpanded = !weaponFilterExpanded },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "武器分类筛选（${supportedWeapons.size} 把可用 · $selectedCategory）",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = VoidCyan,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (weaponFilterExpanded) "[▼ 收起]" else "[▶ 展开]",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VoidCyan,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        if (weaponFilterExpanded) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(categories) { cat ->
+                                    val isCatSelected = selectedCategory == cat
+                                    FilterChip(
+                                        selected = isCatSelected,
+                                        onClick = { selectedCategory = cat },
+                                        modifier = Modifier.heightIn(min = 34.dp),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = OrokinGold,
+                                            selectedLabelColor = OnAccentText,
+                                            containerColor = SurfaceElevated,
+                                            labelColor = TextPrimary
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = isCatSelected,
+                                            borderColor = BorderInk,
+                                            selectedBorderColor = BorderInk
+                                        ),
+                                        label = { Text(cat, maxLines = 1, softWrap = false) }
+                                    )
+                                }
+                            }
+                            if (selectedCategory != "全部") {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    items(filteredWeapons.take(16), key = { it.slug.ifBlank { it.zhName } }) { w ->
+                                        val isCur = w.slug == curWeapon.slug && w.zhName == curWeapon.zhName
+                                        FilterChip(
+                                            selected = isCur,
+                                            onClick = {
+                                                onWeaponChange(w)
+                                                weaponQuery = ""
+                                            },
+                                            modifier = Modifier.heightIn(min = 34.dp),
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = OrokinGold,
+                                                selectedLabelColor = OnAccentText,
+                                                containerColor = SurfaceElevated,
+                                                labelColor = TextPrimary
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = isCur,
+                                                borderColor = BorderInk,
+                                                selectedBorderColor = BorderInk
+                                            ),
+                                            label = { Text(w.zhName, maxLines = 1, softWrap = false) }
+                                        )
+                                    }
+                                }
+                                if (filteredWeapons.isEmpty()) {
+                                    Text("无匹配的可用配装武器（已过滤无白值条目）", style = MaterialTheme.typography.labelSmall, color = AmberWarn)
+                                }
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
+                }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+                    border = BorderStroke(1.dp, BorderInk)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV)) {
+                        Text("${curWeapon.zhName} · 避稀释 7 卡 + 赋能推荐", fontWeight = FontWeight.Bold, color = OrokinGold)
+                        Text("预估 DPS 倍率：${"%.2f".format(rec.estimatedDpsMultiplier)}x", color = EmeraldOk, fontWeight = FontWeight.SemiBold)
+                        if (priorityAugments.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "${tr("优先专属集团卡", "Priority Augments")}: ${priorityAugments.joinToString(" / ")}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PurpleRiven,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (supportsValence) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "效价加成（赤毒/信条/终幕）：${valencePct.roundToInt()}%（范围 25% ~ 60%）",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PurpleRiven,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Slider(
+                                value = valencePct.coerceIn(25f, 60f),
+                                onValueChange = { valencePct = it },
+                                valueRange = 25f..60f
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (incarnonTiers.isNotEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+                        border = BorderStroke(1.dp, BorderInk)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { incarnonExpanded = !incarnonExpanded },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "${tr("灵化进化树", "Incarnon Evolutions")} (${incarnonTiers.size} ${tr("阶", "tiers")})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = PurpleRiven,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    if (incarnonExpanded) tr("[▼ 收起]", "[▼ Hide]") else tr("[▶ 展开]", "[▶ Open]"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VoidCyan,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            if (incarnonExpanded) {
+                                HorizontalDivider(color = BorderInk.copy(alpha = 0.35f), thickness = 1.dp)
+                                incarnonTiers.forEach { tier ->
+                                    Text(
+                                        tier.titleZh.ifBlank { "Tier ${tier.tier}" },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = OrokinGold,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    tier.options.forEach { opt ->
+                                        Text("• $opt", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            rec.selectedArcane?.let { arc ->
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = SurfaceElevated),
+                        border = BorderStroke(1.dp, BorderInk)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV)) {
+                            Text("推荐武器赋能", style = MaterialTheme.typography.labelMedium, color = VoidCyan)
+                            Text("${arc.nameZh} (${arc.nameEn})", fontWeight = FontWeight.Bold, color = OrokinGold)
+                        }
+                    }
+                }
+            }
+
+            item { Text("推荐 7 张 Mod（第 8 槽为当前紫卡）", color = VoidCyan, fontWeight = FontWeight.Bold) }
+            items(rec.selectedMods, key = { it.id }) { mod ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+                    border = BorderStroke(1.dp, BorderInk)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(mod.nameZh, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Text(mod.nameEn, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        }
+                        if (mod.exclusiveGroup.isNotEmpty()) {
+                            Text(mod.exclusiveGroup, style = MaterialTheme.typography.labelSmall, color = OrokinGold, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+
+            if (isCompactHeight) {
+                item {
                     Button(
                         onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(rec.wfsimShareUrl)))
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OrokinGold, contentColor = OnAccentText),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text("一键导入 WFSim (wfsim.app)")
+                        Text("一键导入 WFSim (wfsim.app)", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                 }
             }
         }
 
-        rec.selectedArcane?.let { arc ->
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = SurfaceElevated)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("推荐武器赋能", style = MaterialTheme.typography.labelMedium, color = VoidCyan)
-                        Text("${arc.nameZh} (${arc.nameEn})", fontWeight = FontWeight.Bold, color = OrokinGold)
+        if (!isCompactHeight) {
+            if (weaponQuery.isNotBlank()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    items(filteredWeapons.take(16), key = { it.slug.ifBlank { it.zhName } }) { w ->
+                        val isCur = w.slug == curWeapon.slug && w.zhName == curWeapon.zhName
+                        FilterChip(
+                            selected = isCur,
+                            onClick = {
+                                onWeaponChange(w)
+                                weaponQuery = ""
+                            },
+                            modifier = Modifier.heightIn(min = 32.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = OrokinGold,
+                                selectedLabelColor = OnAccentText,
+                                containerColor = SurfaceElevated,
+                                labelColor = TextPrimary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isCur,
+                                borderColor = BorderInk,
+                                selectedBorderColor = BorderInk
+                            ),
+                            label = { Text(w.zhName, maxLines = 1, softWrap = false) }
+                        )
                     }
                 }
             }
-        }
-
-        item { Text("推荐 7 张 Mod（第 8 槽为当前紫卡）", color = VoidCyan, fontWeight = FontWeight.Bold) }
-        items(rec.selectedMods, key = { it.id }) { mod ->
-            Card(colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            OutlinedTextField(
+                value = weaponQuery,
+                onValueChange = { weaponQuery = it },
+                placeholder = { Text("搜索武器（当前：${curWeapon.zhName} · ${buildOptimizer.weaponCategoryLabel(curWeapon)}）") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { weaponFilterExpanded = !weaponFilterExpanded },
+                    modifier = Modifier.heightIn(min = 36.dp),
+                    border = BorderStroke(1.dp, BorderInk),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Column {
-                        Text(mod.nameZh, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        Text(mod.nameEn, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    }
-                    if (mod.exclusiveGroup.isNotEmpty()) {
-                        Text(mod.exclusiveGroup, style = MaterialTheme.typography.labelSmall, color = OrokinGold)
-                    }
+                    Text(
+                        if (weaponFilterExpanded) tr("收起分类", "Hide Cat") else tr("分类筛选", "Category"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                Button(
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(rec.wfsimShareUrl)))
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OrokinGold, contentColor = OnAccentText),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(tr("一键导入 WFSim", "Open in WFSim"), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                 }
             }
         }

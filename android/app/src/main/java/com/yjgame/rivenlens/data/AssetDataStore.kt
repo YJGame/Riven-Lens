@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 
 data class RivenWeaponInfo(
     val zhName: String,
@@ -139,26 +140,126 @@ data class WorldStateZhDict(
 )
 
 class AssetDataStore private constructor(
-    val weapons: Map<String, RivenWeaponInfo>,
-    val weaponAliases: Map<String, String>,
-    val attributes: Map<String, RivenAttributeDef>,
-    val comboMultipliers: Map<String, Pair<Double, Double>>,
-    val recommendedTiers: Map<String, RecommendedTier>,
-    val primePrices: List<PrimePriceItem>,
-    val wmItems: List<WmDictItem>,
-    val wmItemsBySlug: Map<String, WmDictItem>,
-    val optimizerMods: Map<String, List<OptimizerMod>>,
-    val optimizerArcanes: Map<String, List<OptimizerArcane>>,
-    val optimizerWeapons: Map<String, OptimizerWeaponBase> = emptyMap(),
-    val arbitrationNodes: Map<String, ArbitrationNodeMeta>,
-    val archimedeaDict: Map<String, ArchimedeaEntry>,
-    val worldStateZh: WorldStateZhDict = WorldStateZhDict()
+    private val assetOpener: (String) -> InputStream,
+    weapons: Map<String, RivenWeaponInfo>,
+    weaponAliases: Map<String, String>,
+    attributes: Map<String, RivenAttributeDef>,
+    comboMultipliers: Map<String, Pair<Double, Double>>,
+    recommendedTiers: Map<String, RecommendedTier>,
+    primePrices: List<PrimePriceItem>,
+    wmItems: List<WmDictItem>,
+    wmItemsBySlug: Map<String, WmDictItem>,
+    optimizerMods: Map<String, List<OptimizerMod>>,
+    optimizerArcanes: Map<String, List<OptimizerArcane>>,
+    optimizerWeapons: Map<String, OptimizerWeaponBase> = emptyMap(),
+    arbitrationNodes: Map<String, ArbitrationNodeMeta>,
+    archimedeaDict: Map<String, ArchimedeaEntry>,
+    worldStateZh: WorldStateZhDict = WorldStateZhDict()
 ) {
-    val canonicalWeapons: List<RivenWeaponInfo> by lazy {
-        weapons.values
+    @Volatile var weapons: Map<String, RivenWeaponInfo> = weapons
+        private set
+    @Volatile var weaponAliases: Map<String, String> = weaponAliases
+        private set
+    @Volatile var attributes: Map<String, RivenAttributeDef> = attributes
+        private set
+    @Volatile var comboMultipliers: Map<String, Pair<Double, Double>> = comboMultipliers
+        private set
+    @Volatile var recommendedTiers: Map<String, RecommendedTier> = recommendedTiers
+        private set
+    @Volatile var primePrices: List<PrimePriceItem> = primePrices
+        private set
+    @Volatile var wmItems: List<WmDictItem> = wmItems
+        private set
+    @Volatile var wmItemsBySlug: Map<String, WmDictItem> = wmItemsBySlug
+        private set
+    @Volatile var optimizerMods: Map<String, List<OptimizerMod>> = optimizerMods
+        private set
+    @Volatile var optimizerArcanes: Map<String, List<OptimizerArcane>> = optimizerArcanes
+        private set
+    @Volatile var optimizerWeapons: Map<String, OptimizerWeaponBase> = optimizerWeapons
+        private set
+    @Volatile var arbitrationNodes: Map<String, ArbitrationNodeMeta> = arbitrationNodes
+        private set
+    @Volatile var archimedeaDict: Map<String, ArchimedeaEntry> = archimedeaDict
+        private set
+    @Volatile var worldStateZh: WorldStateZhDict = worldStateZh
+        private set
+
+    private val rawJsonCache = ConcurrentHashMap<String, String>()
+    @Volatile
+    private var cachedCanonicalWeapons: List<RivenWeaponInfo>? = null
+
+    val canonicalWeapons: List<RivenWeaponInfo>
+        get() = cachedCanonicalWeapons ?: weapons.values
             .filter { it.isCanonicalRiven }
             .sortedBy { it.zhName }
+            .also { cachedCanonicalWeapons = it }
+
+    /**
+     * Clears all in-memory caches and reloads parsed core dictionaries from disk/assets,
+     * so hot-updated files in filesDir/hot_data/ take effect immediately without restart.
+     */
+    fun reloadAll() {
+        synchronized(this) {
+            rawJsonCache.clear()
+            cachedCanonicalWeapons = null
+            val reloaded = parseCore(assetOpener)
+            weapons = reloaded.weapons
+            weaponAliases = reloaded.weaponAliases
+            attributes = reloaded.attributes
+            comboMultipliers = reloaded.comboMultipliers
+            recommendedTiers = reloaded.recommendedTiers
+            primePrices = reloaded.primePrices
+            wmItems = reloaded.wmItems
+            wmItemsBySlug = reloaded.wmItemsBySlug
+            optimizerMods = reloaded.optimizerMods
+            optimizerArcanes = reloaded.optimizerArcanes
+            optimizerWeapons = reloaded.optimizerWeapons
+            arbitrationNodes = reloaded.arbitrationNodes
+            archimedeaDict = reloaded.archimedeaDict
+            worldStateZh = reloaded.worldStateZh
+        }
     }
+
+    /**
+     * Reads raw text for an asset under `data/` (checking hot_data override first) with in-memory caching.
+     * Accepts either `"baro_catalog.json"` or `"data/baro_catalog.json"`.
+     */
+    fun loadAssetText(assetPath: String): String {
+        val normalized = if (assetPath.startsWith("data/")) assetPath else "data/$assetPath"
+        return rawJsonCache.getOrPut(normalized) {
+            assetOpener(normalized).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+    }
+
+    fun loadBaroCatalogJson(): String = loadAssetText("data/baro_catalog.json")
+    fun loadBuildRulesJson(): String = loadAssetText("data/build_rules.json")
+    fun loadIncarnonEvolutionsJson(): String = loadAssetText("data/incarnon_evolutions.json")
+    fun loadModStatsJson(): String = loadAssetText("data/mod_stats.json")
+    fun loadArcanesCatalogJson(): String = loadAssetText("data/arcanes_catalog.json")
+    fun loadResourcesWikiJson(): String = loadAssetText("data/resources_wiki.json")
+    fun loadRelicOverridesJson(): String = loadAssetText("data/relic_overrides.json")
+    fun loadFrameTemplatesJson(): String = loadAssetText("data/companion_and_frame_templates.json")
+    fun loadModsWikiJson(): String = loadAssetText("data/mods.json")
+    fun loadGearWikiJson(): String = loadAssetText("data/gear.json")
+    fun loadRelicsCatalogJson(): String = loadAssetText("data/relics.json")
+
+    private class ParsedCore(
+        val weapons: Map<String, RivenWeaponInfo>,
+        val weaponAliases: Map<String, String>,
+        val attributes: Map<String, RivenAttributeDef>,
+        val comboMultipliers: Map<String, Pair<Double, Double>>,
+        val recommendedTiers: Map<String, RecommendedTier>,
+        val primePrices: List<PrimePriceItem>,
+        val wmItems: List<WmDictItem>,
+        val wmItemsBySlug: Map<String, WmDictItem>,
+        val optimizerMods: Map<String, List<OptimizerMod>>,
+        val optimizerArcanes: Map<String, List<OptimizerArcane>>,
+        val optimizerWeapons: Map<String, OptimizerWeaponBase>,
+        val arbitrationNodes: Map<String, ArbitrationNodeMeta>,
+        val archimedeaDict: Map<String, ArchimedeaEntry>,
+        val worldStateZh: WorldStateZhDict
+    )
 
     companion object {
         @Volatile
@@ -166,22 +267,55 @@ class AssetDataStore private constructor(
 
         fun getInstance(context: Context): AssetDataStore {
             return instance ?: synchronized(this) {
-                instance ?: loadFromProvider { name ->
-                    context.assets.open("data/$name")
+                instance ?: run {
+                    val appContext = context.applicationContext
+                    val opener: (String) -> InputStream = { assetPath ->
+                        val normalized = if (assetPath.startsWith("data/")) assetPath else "data/$assetPath"
+                        val hotFile = File(appContext.filesDir, "hot_data/$normalized")
+                        if (hotFile.isFile && hotFile.length() > 0L) {
+                            hotFile.inputStream()
+                        } else {
+                            appContext.assets.open(normalized)
+                        }
+                    }
+                    loadFromProvider(opener)
                 }.also { instance = it }
             }
         }
 
         /** Pure JVM loader for unit tests without Android Context. */
         fun loadFromDirectory(dir: File): AssetDataStore {
-            return loadFromProvider { name ->
-                File(dir, name).inputStream()
+            val opener: (String) -> InputStream = { assetPath ->
+                val fileName = assetPath.removePrefix("data/")
+                File(dir, fileName).inputStream()
             }
+            return loadFromProvider(opener)
         }
 
         private fun loadFromProvider(opener: (String) -> InputStream): AssetDataStore {
+            val core = parseCore(opener)
+            return AssetDataStore(
+                assetOpener = opener,
+                weapons = core.weapons,
+                weaponAliases = core.weaponAliases,
+                attributes = core.attributes,
+                comboMultipliers = core.comboMultipliers,
+                recommendedTiers = core.recommendedTiers,
+                primePrices = core.primePrices,
+                wmItems = core.wmItems,
+                wmItemsBySlug = core.wmItemsBySlug,
+                optimizerMods = core.optimizerMods,
+                optimizerArcanes = core.optimizerArcanes,
+                optimizerWeapons = core.optimizerWeapons,
+                arbitrationNodes = core.arbitrationNodes,
+                archimedeaDict = core.archimedeaDict,
+                worldStateZh = core.worldStateZh
+            )
+        }
+
+        private fun parseCore(opener: (String) -> InputStream): ParsedCore {
             fun readJsonObj(name: String): JSONObject =
-                opener(name).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+                opener("data/$name").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
 
             // 1. weapons_riven.json
             val weaponsRoot = readJsonObj("weapons_riven.json")
@@ -452,7 +586,7 @@ class AssetDataStore private constructor(
                 calendarRewardZh = readStrMap(wsZhRoot, "calendar_reward_zh")
             )
 
-            return AssetDataStore(
+            return ParsedCore(
                 weapons = weaponsMap,
                 weaponAliases = aliases,
                 attributes = attrsMap,
