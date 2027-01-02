@@ -517,9 +517,12 @@ class TestBuildUpdaterAndSpEngine(unittest.TestCase):
         self.assertIn("cdn.jsdelivr.net", urls[1])
         self.assertIn("raw.githubusercontent.com", urls[2])
 
-        # All major catalog/update URL tuples put fastly.jsdelivr.net first
-        for group in (DEFAULT_REMOTE_BUILDS_URLS, WFCD_MOD_LOCATIONS_URLS, WFCD_RELICS_URLS, VERSION_CHECK_URLS):
+        # All major catalog URL tuples put fastly.jsdelivr.net first
+        for group in (DEFAULT_REMOTE_BUILDS_URLS, WFCD_MOD_LOCATIONS_URLS, WFCD_RELICS_URLS):
             self.assertIn("fastly.jsdelivr.net", group[0])
+        # Version checks prioritize GitHub Releases API (actual published packages) and keep fastly CDN fallback
+        self.assertIn("api.github.com/repos/", VERSION_CHECK_URLS[0])
+        self.assertTrue(any("fastly.jsdelivr.net" in u for u in VERSION_CHECK_URLS))
 
         # Failover succeeds when mirror 0 times out and mirror 1 responds
         seen = []

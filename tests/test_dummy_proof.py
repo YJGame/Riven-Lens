@@ -561,6 +561,31 @@ class TestDummyProofSafeguards(unittest.TestCase):
         )
         self.assertEqual(d3, "2026-12-15")
 
+        # 1c. Release-package-first: Windows ignores Android-only uploads, ignores main/version.json when Release API succeeds,
+        #     and normalizes UTC +1-day midnight rollover against the Release title date
+        d_win, _ = fetch_latest_update_date(
+            urls=(
+                "https://api.github.com/repos/YJGame/Riven-Lens/releases/latest",
+                "https://fastly.jsdelivr.net/gh/YJGame/Riven-Lens@main/version.json",
+            ),
+            local_date="2027-01-01",
+            platform="win32",
+            fetcher=lambda u, _t: (
+                {
+                    "name": "Riven Lens v3.0.0 (2027-01-01)",
+                    "html_url": "https://github.com/YJGame/Riven-Lens/releases/tag/v3.0.0",
+                    "assets": [
+                        {"name": "RivenLens_v3.0.0_Windows_Installer.exe", "updated_at": "2027-01-02T03:55:47Z"},
+                        {"name": "RivenLens_v3.0.0_Android.apk", "updated_at": "2027-01-05T12:00:00Z"},
+                    ],
+                }
+                if "api.github.com" in u
+                else {"updated_date": "2027-01-09"}
+            ),
+        )
+        self.assertEqual(d_win, "2027-01-01")
+        self.assertFalse(is_newer_build_date(d_win, "2027-01-01"))
+
         # 2. Control Panel shows build date in title & updates latest-date strip cleanly
         panel = RivenControlPanel(settings=UserSettings(), initial_ui_lang="zh_CN")
         try:
