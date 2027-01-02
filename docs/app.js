@@ -1826,15 +1826,19 @@ function renderBaroCard(d) {
   }
 
   const invList = Array.isArray(vt.inventory) ? vt.inventory : [];
-  const baroActive = vt.status ? vt.status === "active" : Boolean(vt.active);
-  statusEl.textContent = isEn()
-    ? (baroActive ? `Active (${invList.length})` : "Away")
-    : (baroActive ? `已抵达 (${invList.length}件)` : "巡航中");
+  const now = Date.now();
+  const baroActiveRaw = vt.status ? vt.status === "active" : Boolean(vt.active);
+  const baroExpired = Boolean(baroActiveRaw && vt.expiry && new Date(vt.expiry).getTime() <= now);
+  const baroActive = baroActiveRaw && !baroExpired;
 
-  const baroTargetTime = baroActive ? vt.expiry : vt.activation;
+  statusEl.textContent = isEn()
+    ? (baroActive ? `Active (${invList.length})` : (baroExpired ? "Departed" : "Away"))
+    : (baroActive ? `已抵达 (${invList.length}件)` : (baroExpired ? "已离开" : "巡航中"));
+
+  const baroTargetTime = baroActive ? vt.expiry : (!baroExpired ? vt.activation : "");
   const baroLabel = isEn()
-    ? (baroActive ? "Leaves in" : "Arrives in")
-    : (baroActive ? "离开倒计时" : "抵达倒计时");
+    ? (baroActive ? "Leaves in" : (baroExpired ? "Status" : "Arrives in"))
+    : (baroActive ? "离开倒计时" : (baroExpired ? "当前状态" : "抵达倒计时"));
 
   const BARO_GROUPS = [
     { key: "mod", label: isEn() ? "Prime / Mods" : "Prime / Mod", icon: "mod.png", defaultOpen: true },
@@ -1844,25 +1848,33 @@ function renderBaroCard(d) {
   ];
 
   let invHtml = "";
-  if (invList.length > 0) {
+  if (baroActive && invList.length > 0) {
     invHtml = renderGroupedTraderItems(invList, BARO_GROUPS, classifyBaroItem, (it) => {
       const cr = formatCreditsShort(it.credits);
       const ducatPart = `${esc(it.ducats ?? 0)}${colorIconHtml("ducats.png", true, "D")}`;
       const crPart = cr ? ` · ${esc(cr)}${colorIconHtml("credits.png", true, "cr")}` : "";
       return `${ducatPart}${crPart}`;
     });
-  } else if (!baroActive || vt.status === "away") {
+  } else {
     invHtml = `<div class="notice-card" style="margin:10px 0 0;padding:10px 12px">
-      <div class="notice-body">⏳ 虚空商人暂未抵达中继站，商品将在抵达后刷新。</div>
+      <div class="notice-body">${
+        baroExpired
+          ? (isEn() ? "⏳ Baro Ki'Teer has departed the relay. Inventory will refresh on next arrival." : "⏳ 虚空商人已离开中继站，本期商品已隐藏，将在下次抵达后刷新。")
+          : (isEn() ? "⏳ Baro Ki'Teer has not arrived yet. Inventory will appear upon arrival." : "⏳ 虚空商人暂未抵达中继站，商品将在抵达后刷新。")
+      }</div>
     </div>`;
   }
+
+  const timeValHtml = baroExpired
+    ? `<span>${isEn() ? "Departed" : "已离开"}</span>`
+    : `<span class="countdown" data-target="${esc(baroTargetTime || "")}">--:--</span>`;
 
   bodyEl.innerHTML = `
     <div class="ws-kv-row">
       <span class="ws-kv-label">${isEn() ? "Location: " : "当前位置："}${esc(fmtHubByLang(vt.location, "Relay"))}</span>
       <span class="ws-kv-val">
         ${baroLabel}${isEn() ? ": " : "："}
-        <span class="countdown" data-target="${esc(baroTargetTime || "")}">--:--</span>
+        ${timeValHtml}
       </span>
     </div>
     ${invHtml}
@@ -1874,10 +1886,12 @@ function renderResurgenceCard(d) {
   const bodyEl = document.getElementById("wsResurgenceBody");
   const vault = d.vault_trader || {};
   const vaultInv = Array.isArray(vault.inventory) ? vault.inventory : [];
+  const vaultExpired = Boolean(vault.expiry && new Date(vault.expiry).getTime() <= Date.now());
+  const activeInv = vaultExpired ? [] : vaultInv;
 
   statusEl.textContent = isEn()
-    ? (vaultInv.length > 0 ? `Active (${vaultInv.length})` : "At Maroo's Bazaar")
-    : (vaultInv.length > 0 ? `在售 (${vaultInv.length}项)` : "常驻玛鲁市集");
+    ? (activeInv.length > 0 ? `Active (${activeInv.length})` : (vaultExpired ? "Ended" : "At Maroo's Bazaar"))
+    : (activeInv.length > 0 ? `在售 (${activeInv.length}项)` : (vaultExpired ? "已结束" : "常驻玛鲁市集"));
 
   const VARZIA_GROUPS = [
     { key: "frame_pack", label: isEn() ? "Warframes / Packs" : "战甲 / 礼包", icon: "warframe.png", defaultOpen: true },
@@ -1887,8 +1901,8 @@ function renderResurgenceCard(d) {
   ];
 
   const listHtml =
-    vaultInv.length > 0
-      ? renderGroupedTraderItems(vaultInv, VARZIA_GROUPS, classifyVarziaItem, (it) =>
+    activeInv.length > 0
+      ? renderGroupedTraderItems(activeInv, VARZIA_GROUPS, classifyVarziaItem, (it) =>
           it.regal_aya
             ? `${esc(it.regal_aya)}${colorIconHtml("aya.png", true, "Aya")}`
             : it.aya
@@ -1896,7 +1910,11 @@ function renderResurgenceCard(d) {
               : ""
         )
       : `<div class="notice-card" style="margin:10px 0 0;padding:10px 12px">
-          <div class="notice-body">✨ 瓦奇娅常驻火星玛鲁市集，可前往「遗物速查」视图筛选 Prime 重生遗物。</div>
+          <div class="notice-body">${
+            vaultExpired
+              ? (isEn() ? "✨ This rotation has ended. Waiting for the next Prime Resurgence sync." : "✨ 本期重生商品已结束并隐藏，等待新一轮轮换同步。")
+              : (isEn() ? "✨ Varzia is always at Maroo's Bazaar (Mars). Use the Relics tab to filter Resurgence relics." : "✨ 瓦奇娅常驻火星玛鲁市集，可前往「遗物速查」视图筛选 Prime 重生遗物。")
+          }</div>
         </div>`;
 
   bodyEl.innerHTML = `
