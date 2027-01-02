@@ -2542,6 +2542,17 @@ kbd {
   flex-shrink: 0;
 }
 
+.ws-retained-note {
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-color);
+  background: var(--accent-soft);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 @media (max-width: 640px) {
   .header-inner {
     padding: 8px 12px;

@@ -1167,9 +1167,34 @@ function localizeBaroItem(rawName) {
   return isPrimed && !/Prime/i.test(cleaned) ? `${cleaned} Prime` : cleaned;
 }
 
+const WS_LAST_FISSURES_KEY = "riven_lens_ws_last_fissures";
+
+function saveLastFissures(fissures, updatedAt) {
+  try {
+    if (Array.isArray(fissures) && fissures.length > 0) {
+      window.localStorage.setItem(
+        WS_LAST_FISSURES_KEY,
+        JSON.stringify({ fissures, updated_at: updatedAt || "" })
+      );
+    }
+  } catch {}
+}
+
+function loadLastFissures() {
+  try {
+    const raw = window.localStorage.getItem(WS_LAST_FISSURES_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (obj && Array.isArray(obj.fissures) && obj.fissures.length > 0) return obj;
+  } catch {}
+  return null;
+}
+
 async function loadWorldstate() {
   const metaLine = document.getElementById("wsMetaLine");
   const notice = document.getElementById("wsEmptyNotice");
+  const prevData = state.wsData;
+  const cachedFissuresObj = loadLastFissures();
   try {
     if (!state.baroCatalog) {
       fetchRepoJson("data/baro_catalog.json")
@@ -1187,6 +1212,19 @@ async function loadWorldstate() {
     const res = await fetch(`./worldstate.json?t=${Date.now()}`, { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+
+    // 若新快照中 fissures 为空，保持已有/本地缓存的 fissures，直到拉取到非空数据再覆盖
+    if (Array.isArray(data.fissures) && data.fissures.length > 0) {
+      saveLastFissures(data.fissures, data.updated_at);
+    } else if (prevData && Array.isArray(prevData.fissures) && prevData.fissures.length > 0) {
+      data.fissures = prevData.fissures;
+      data._fissures_retained = true;
+    } else if (cachedFissuresObj) {
+      data.fissures = cachedFissuresObj.fissures;
+      data._fissures_retained = true;
+      data._fissures_retained_at = cachedFissuresObj.updated_at;
+    }
+
     state.wsData = data;
 
     const isPlaceholder =
@@ -1215,9 +1253,29 @@ async function loadWorldstate() {
 
     renderWorldstate();
   } catch (err) {
-    state.wsData = null;
-    notice.hidden = false;
-    metaLine.textContent = `未读取到 ./worldstate.json（${err.message}）`;
+    // 拉取失败时保持原有数据，直到拉取到新数据再覆盖
+    if (prevData) {
+      state.wsData = prevData;
+      notice.hidden = true;
+      metaLine.textContent = isEn()
+        ? `Sync failed (${err.message}), keeping previous data`
+        : `本次读取失败（${err.message}），已保留原有数据`;
+    } else if (cachedFissuresObj) {
+      state.wsData = {
+        updated_at: cachedFissuresObj.updated_at,
+        fissures: cachedFissuresObj.fissures,
+        _fissures_retained: true,
+        _fissures_retained_at: cachedFissuresObj.updated_at,
+      };
+      notice.hidden = true;
+      metaLine.textContent = isEn()
+        ? `Sync failed (${err.message}), showing last cached fissures`
+        : `本次读取失败（${err.message}），已保留上次缓存的裂缝数据`;
+    } else {
+      state.wsData = null;
+      notice.hidden = false;
+      metaLine.textContent = `未读取到 ./worldstate.json（${err.message}）`;
+    }
     renderWorldstate();
   }
 }
@@ -2175,9 +2233,21 @@ function renderFissureItemCard(f, showTierBadge = false) {
 function renderFissuresCard(d) {
   const bodyEl = document.getElementById("wsFissuresBody");
   const all = Array.isArray(d.fissures) ? d.fissures : [];
+  const now = Date.now();
+
+  const retainedBanner = d._fissures_retained
+    ? (() => {
+        const tsRaw = d._fissures_retained_at || d.updated_at;
+        const tsText = tsRaw ? new Date(tsRaw).toLocaleString(isEn() ? "en-US" : "zh-CN") : "";
+        const msg = isEn()
+          ? `Latest sync had no fissure data; keeping previous valid snapshot${tsText ? ` (${tsText})` : ""} until fresh data arrives.`
+          : `本次未拉取到裂缝数据，已保留原有快照${tsText ? `（${tsText}）` : ""}，等待新数据覆盖。`;
+        return `<div class="ws-retained-note">${esc(msg)}</div>`;
+      })()
+    : "";
+
   populateFissureTypeSelect(all);
 
-  const now = Date.now();
   const filtered = all.filter((f) => {
     if (f.expiry && new Date(f.expiry).getTime() <= now) return false;
     if (state.wsFissureMode === "steel" && !(f.isHard || f.steel_path)) return false;
@@ -2191,7 +2261,7 @@ function renderFissuresCard(d) {
   });
 
   if (filtered.length === 0) {
-    bodyEl.innerHTML = `<div class="empty-state">当前筛选条件下暂无进行中的虚空裂缝快照。</div>`;
+    bodyEl.innerHTML = `${retainedBanner}<div class="empty-state">${isEn() ? "No active void fissures match the current filters." : "当前筛选条件下暂无进行中的虚空裂缝快照。"}</div>`;
     return;
   }
 
@@ -2203,7 +2273,7 @@ function renderFissuresCard(d) {
   if (state.wsFissureSort === "expiry_asc" || state.wsFissureSort === "expiry_desc") {
     const dir = state.wsFissureSort === "expiry_asc" ? 1 : -1;
     const sorted = [...filtered].sort((a, b) => (getExpMs(a) - getExpMs(b)) * dir);
-    bodyEl.innerHTML = `<div class="fissure-grid">${sorted.map((f) => renderFissureItemCard(f, true)).join("")}</div>`;
+    bodyEl.innerHTML = `${retainedBanner}<div class="fissure-grid">${sorted.map((f) => renderFissureItemCard(f, true)).join("")}</div>`;
     return;
   }
 
@@ -2215,7 +2285,7 @@ function renderFissuresCard(d) {
       groups.get(mt).push(f);
     }
     const sortedTypes = [...groups.keys()].sort((a, b) => a.localeCompare(b, "zh-CN"));
-    bodyEl.innerHTML = `<div class="fissure-groups">${sortedTypes
+    bodyEl.innerHTML = `${retainedBanner}<div class="fissure-groups">${sortedTypes
       .map((mt) => {
         const list = groups
           .get(mt)
@@ -2246,7 +2316,7 @@ function renderFissuresCard(d) {
     (a, b) => (TIER_ORDER[a] || 99) - (TIER_ORDER[b] || 99)
   );
 
-  bodyEl.innerHTML = `<div class="fissure-groups">${sortedTiers
+  bodyEl.innerHTML = `${retainedBanner}<div class="fissure-groups">${sortedTiers
     .map((tier) => {
       const list = groups.get(tier).sort((a, b) => getExpMs(a) - getExpMs(b));
       const label = isEn() ? tier : (TIER_ZH_MAP[tier] || tier);

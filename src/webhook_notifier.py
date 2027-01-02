@@ -45,6 +45,7 @@ _CATEGORY_SETTING_MAP: Dict[str, str] = {
     "wishlist": "webhook_notify_wishlist",
     "market_alert": "webhook_notify_market",
     "market": "webhook_notify_market",
+    "whisper": "webhook_notify_whisper",
 }
 
 _SENSITIVE_QUERY_RE = re.compile(r"([?&](?:token|key|access_token|secret)=)([^&\s]+)", re.IGNORECASE)
@@ -413,7 +414,7 @@ def create_webhook_settings_panel(settings: Any, parent: Any = None):
             row2.addWidget(self._btn_test)
             lay.addLayout(row2)
 
-            # Row 3: 4 category checkboxes in compact 2x2 grid
+            # Row 3: 5 category checkboxes in compact 2-column grid
             grid = QGridLayout()
             grid.setContentsMargins(0, 2, 0, 2)
             grid.setHorizontalSpacing(12)
@@ -423,6 +424,7 @@ def create_webhook_settings_panel(settings: Any, parent: Any = None):
             self._chk_arbitration = QCheckBox(self)
             self._chk_wishlist = QCheckBox(self)
             self._chk_market = QCheckBox(self)
+            self._chk_whisper = QCheckBox(self)
             for idx, chk in enumerate(
                 (self._chk_worldstate, self._chk_arbitration, self._chk_wishlist, self._chk_market)
             ):
@@ -430,6 +432,10 @@ def create_webhook_settings_panel(settings: Any, parent: Any = None):
                 chk.setCursor(Qt.CursorShape.PointingHandCursor)
                 chk.toggled.connect(self._on_field_changed)
                 grid.addWidget(chk, idx // 2, idx % 2)
+            self._chk_whisper.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self._chk_whisper.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._chk_whisper.toggled.connect(self._on_field_changed)
+            grid.addWidget(self._chk_whisper, 2, 0, 1, 2)
             lay.addLayout(grid)
 
             # Row 4: Test status + privacy hint
@@ -465,6 +471,7 @@ def create_webhook_settings_panel(settings: Any, parent: Any = None):
                 self._chk_arbitration.setChecked(bool(getattr(s, "webhook_notify_arbitration", True)))
                 self._chk_wishlist.setChecked(bool(getattr(s, "webhook_notify_wishlist", False)))
                 self._chk_market.setChecked(bool(getattr(s, "webhook_notify_market", False)))
+                self._chk_whisper.setChecked(bool(getattr(s, "webhook_notify_whisper", False)))
             finally:
                 self._syncing = False
 
@@ -477,6 +484,7 @@ def create_webhook_settings_panel(settings: Any, parent: Any = None):
                 "webhook_notify_arbitration": self._chk_arbitration.isChecked(),
                 "webhook_notify_wishlist": self._chk_wishlist.isChecked(),
                 "webhook_notify_market": self._chk_market.isChecked(),
+                "webhook_notify_whisper": self._chk_whisper.isChecked(),
             }
 
         def retranslate(self, lang: str) -> None:
@@ -504,6 +512,7 @@ def create_webhook_settings_panel(settings: Any, parent: Any = None):
             self._chk_arbitration.setText("收藏仲裁排班" if is_zh else "Favorite Arbitrations")
             self._chk_wishlist.setText("虚空商人 / 愿望单" if is_zh else "Baro & Wishlist")
             self._chk_market.setText("市场盯盘到价" if is_zh else "Market Price Alerts")
+            self._chk_whisper.setText("私聊提醒（挂机防漏单）" if is_zh else "Whispers (Trade alerts)")
             self._lbl_hint.setText(
                 "需保持本软件在后台运行；数据仅直连你填写的推送地址，不经过任何第三方中转。"
                 if is_zh

@@ -93,6 +93,7 @@ from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
     UserSettings,
+    build_themed_tooltip_qss,
     clamp_overlay_font_size,
     resolve_theme_colors,
 )
@@ -1380,6 +1381,7 @@ class BuildOptimizerDialog(QDialog):
                 background-color: {accent};
                 border: 2px solid {'#181818' if is_brutal else '#FFFFFF'};
             }}
+            {build_themed_tooltip_qss(colors, small_px)}
             """
         )
         self._hdr_frame.setStyleSheet(
@@ -1730,7 +1732,15 @@ class BuildOptimizerDialog(QDialog):
             weapon_crit_mult=v.crit_mult,
             weapon_status_chance=v.status_chance,
         )
-        dummy_riven = RivenData(weapon_name=v.name_zh, riven_name=f"{v.name_zh}（无紫卡演练）")
+        is_zh = self._lang in ("zh_CN", "zh_TW")
+        dummy_riven = RivenData(
+            weapon_name=v.name_zh,
+            riven_name=(
+                f"{v.name_zh}（无紫卡演练）"
+                if is_zh
+                else f"{v.name_en} (No-Riven Baseline)"
+            ),
+        )
         self._base_eval = dummy_ev
         self._current_riven = dummy_riven
         self._variants = get_weapon_variants(

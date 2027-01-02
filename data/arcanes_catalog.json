@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 180,
+  "count": 181,
   "arcanes": [
     {
       "slug": "akimbo_slip_shot",
@@ -3028,6 +3028,16 @@
           "chance": 100.0
         }
       ]
+    },
+    {
+      "slug": "melee_afflictions",
+      "name_en": "Melee Afflictions",
+      "name_zh": "近战·苦痛",
+      "slot": "melee",
+      "rarity": "Rare",
+      "stats_zh": "敌人受到近战攻击引起的击倒或击飞影响时，会额外叠加 6 层他们当前已有的异常状态。",
+      "stats_en": "Enemies affected by Status Effects gain 6 additional stacks when knocked down or lifted by Melee attacks.",
+      "drops": []
     },
     {
       "slug": "melee_animosity",

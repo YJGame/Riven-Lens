@@ -195,18 +195,27 @@ class LocaleManager:
     def _bundle(self, lang: str) -> Dict[str, Any]:
         return self._bundles.get(lang) or self._bundles.get(self._fallback_lang(lang)) or {}
 
+    def _lookup(self, bundle: Dict[str, Any], section: str, subkey: str) -> Any:
+        sec_obj = bundle.get(section)
+        if isinstance(sec_obj, dict):
+            return sec_obj.get(subkey)
+        return None
+
     def t(self, key: str, lang: Optional[str] = None, **kwargs: Any) -> str:
         """Translate a `ui.<key>` or dotted `<section>.<key>` string cleanly for any of the 15 languages."""
         eff_lang = lang if lang in SUPPORTED_LANGS else self._current_lang
         section, subkey = key.split(".", 1) if "." in key else ("ui", key)
-        val = self._bundle(eff_lang).get(section, {}).get(subkey)
+        val = self._lookup(self._bundle(eff_lang), section, subkey)
         if val is None:
             fb = self._fallback_lang(eff_lang)
-            val = self._bundles.get(fb, {}).get(section, {}).get(subkey)
+            val = self._lookup(self._bundles.get(fb, {}), section, subkey)
         if val is None:
-            val = self._bundles.get("en_US", {}).get(section, {}).get(subkey)
+            val = self._lookup(self._bundles.get("en_US", {}), section, subkey)
         if val is None:
-            val = self._bundles.get("zh_CN", {}).get(section, {}).get(subkey, subkey)
+            if eff_lang in ("zh_CN", "zh_TW"):
+                val = self._lookup(self._bundles.get("zh_CN", {}), section, subkey)
+            if val is None:
+                val = subkey
         text = str(val)
         if kwargs:
             try:

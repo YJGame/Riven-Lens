@@ -54,18 +54,47 @@ def _close_pyi_splash() -> None:
         pass
 
 
+def _peek_saved_is_zh() -> bool:
+    """Lightweight pre-Qt peek of saved language_mode so splash & duplicate-launch notices match user language."""
+    try:
+        base = (
+            Path(sys.executable).resolve().parent
+            if getattr(sys, "frozen", False)
+            else Path(__file__).resolve().parent
+        )
+        cfg_path = base / "data" / "user_settings.json"
+        if cfg_path.is_file():
+            raw = json.loads(cfg_path.read_text(encoding="utf-8"))
+            mode = str(raw.get("language_mode") or "auto").strip()
+            if mode and mode != "auto":
+                return mode in ("zh_CN", "zh_TW")
+    except Exception:
+        pass
+    return True
+
+
 def _show_duplicate_launch_notice(is_starting: bool = False) -> None:
     """Show a lightweight native notice when user double-clicks while another instance is starting."""
     if sys.platform != "win32":
         return
     try:
-        msg = (
-            "「裂罅透镜」正在启动中，请稍候片刻，勿重复打开。"
-            if is_starting
-            else "「裂罅透镜」已在运行，正在为您唤醒主控面板。"
-        )
+        is_zh = _peek_saved_is_zh()
+        if is_zh:
+            msg = (
+                "「裂罅透镜」正在启动中，请稍候片刻，勿重复打开。"
+                if is_starting
+                else "「裂罅透镜」已在运行，正在为您唤醒主控面板。"
+            )
+            title = "裂罅透镜"
+        else:
+            msg = (
+                "Riven Lens is already starting. Please wait a moment."
+                if is_starting
+                else "Riven Lens is already running. Bringing up the Control Panel."
+            )
+            title = "Riven Lens"
         # MB_OK (0x0) | MB_ICONINFORMATION (0x40) | MB_SETFOREGROUND (0x10000) | MB_TOPMOST (0x40000)
-        ctypes.windll.user32.MessageBoxW(None, msg, "裂罅透镜", 0x00050040)
+        ctypes.windll.user32.MessageBoxW(None, msg, title, 0x00050040)
     except Exception:
         pass
 
@@ -734,9 +763,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
+    is_zh_boot = _peek_saved_is_zh()
+    boot_title = "裂罅透镜" if is_zh_boot else "Riven Lens"
     app = QApplication(sys.argv)
-    app.setApplicationName("裂罅透镜")
-    app.setApplicationDisplayName("裂罅透镜")
+    app.setApplicationName(boot_title)
+    app.setApplicationDisplayName(boot_title)
     app.setQuitOnLastWindowClosed(False)
     app_icon = load_app_icon()
     app.setWindowIcon(app_icon)
@@ -744,7 +775,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
     # If PyInstaller native Splash is already visible from bootloader, skip redundant Qt splash
     splash = None
     if not _has_pyi_splash():
-        splash = create_startup_splash(app_icon=app_icon, stage_text="正在加载模块与配置...")
+        splash = create_startup_splash(
+            app_icon=app_icon,
+            title=boot_title,
+            stage_text=("正在加载模块与配置..." if is_zh_boot else "Loading modules & settings..."),
+        )
         splash.show()
         app.processEvents()
     _log_startup_timing("loading_shown")
@@ -902,7 +937,12 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
                 self.fetched_err.emit(self.req_id, str(exc))
             except Exception as exc:
                 _debug_log(f"WM fetch unexpected error: {exc!r}")
-                self.fetched_err.emit(self.req_id, f"WM 拉取异常: {exc}（已保留本地推荐词条）")
+                err_msg = (
+                    f"WM 拉取异常: {exc}（已保留本地推荐词条）"
+                    if I18N.current_lang in ("zh_CN", "zh_TW")
+                    else f"WM fetch error: {exc} (kept local recommended stats)"
+                )
+                self.fetched_err.emit(self.req_id, err_msg)
 
     # Desktop & Admin privilege check (critical for interactive visibility & Warframe UIPI)
     desktop_name = get_windows_desktop_name()
@@ -2949,6 +2989,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
         settings.webhook_notify_market = bool(
             vals.get("webhook_notify_market", settings.webhook_notify_market)
         )
+        settings.webhook_notify_whisper = bool(
+            vals.get("webhook_notify_whisper", settings.webhook_notify_whisper)
+        )
         save_user_settings(settings)
         _debug_log(
             f"Webhook settings saved: enabled={settings.webhook_enabled}, "
@@ -3019,6 +3062,31 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             slang_notes=slang_notes,
         )
         AUDIO_CUE.play_whisper_cue()
+        try:
+            from src.webhook_notifier import get_webhook_notifier
+
+            _is_zh = state["active_lang"] in ("zh_CN", "zh_TW")
+            _pname = str(player_name or "").strip() or "Tenno"
+            _w_title = (
+                f"Warframe 私聊 · {_pname}"
+                if _is_zh
+                else f"Warframe Whisper · {_pname}"
+            )
+            _w_body = (
+                f"{_pname} 发来私聊，请回到游戏查看"
+                if _is_zh
+                else f"{_pname} sent you a whisper. Check in-game."
+            )
+            get_webhook_notifier().send_if_enabled(
+                settings,
+                _w_title,
+                _w_body,
+                category="whisper",
+                dedup_key=f"whisper:{_pname.lower()}",
+                cooldown_s=45.0,
+            )
+        except Exception as _w_exc:
+            _debug_log(f"Webhook whisper push error: {type(_w_exc).__name__}")
         _sync_esc_timer()
 
     def handle_squad_event_received(kind: str, player_name: str, raw_line: str) -> None:
@@ -3229,7 +3297,11 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             _sync_esc_timer()
             _debug_log(f"Exported Riven showcase PNG ({res.width}x{res.height}) -> {res.path} [clipboard={res.copied_to_clipboard}, source={source}]")
         else:
-            err_msg = f"导出失败：{res.error}"
+            err_msg = (
+                f"导出失败：{res.error}"
+                if ui_lang in ("zh_CN", "zh_TW")
+                else f"Export failed: {res.error}"
+            )
             control_panel.set_export_feedback(err_msg, is_error=True)
             _debug_log(f"Export Riven showcase failed: {res.error}")
 
@@ -3446,7 +3518,9 @@ def run_overlay_mode(args: argparse.Namespace) -> None:
             custom_mods=getattr(opt_res, "mod_ids", None),
             custom_arcanes=getattr(opt_res, "arcane_ids", None),
             custom_exilus=getattr(opt_res, "exilus_mod_id", None),
-            custom_build_label="本地优化配装",
+            custom_build_label=(
+                "本地优化配装" if ui_lang in ("zh_CN", "zh_TW") else "Local Optimized Build"
+            ),
             valence_element=getattr(opt_res, "valence_element", None),
             valence_bonus=getattr(opt_res, "valence_bonus", None),
             use_riven=bool(getattr(opt_res, "use_riven", True)),

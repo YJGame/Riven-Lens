@@ -259,9 +259,12 @@ def normalize_polarity_key(raw: Optional[str]) -> Optional[str]:
     return _POLARITY_ALIAS_MAP.get(s)
 
 
-def get_polarity_default_color(raw: Optional[str]) -> str:
-    """Return the default tint HEX for a polarity (`#F0D58C` for Umbra, `#E6EAF0` otherwise)."""
-    return POLARITY_UMBRA_COLOR if normalize_polarity_key(raw) == "umbra" else POLARITY_DEFAULT_COLOR
+def get_polarity_default_color(raw: Optional[str], *, is_light: bool = False) -> str:
+    """Return the default tint HEX for a polarity, adapting contrast for light/dark surfaces."""
+    is_umbra = normalize_polarity_key(raw) == "umbra"
+    if is_light:
+        return "#92400E" if is_umbra else "#1E293B"
+    return POLARITY_UMBRA_COLOR if is_umbra else POLARITY_DEFAULT_COLOR
 
 
 def _norm_lookup_key(text: str) -> str:

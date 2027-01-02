@@ -99,7 +99,7 @@ class OCRPreviewDialog(QDialog):
         self.setWindowIcon(load_app_icon())
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
         self.setWindowTitle(
-            "OCR 框选即时预览测试" if lang != "en_US" else "Live ROI OCR Preview"
+            "OCR 框选即时预览测试" if lang in ("zh_CN", "zh_TW") else "Live ROI OCR Preview"
         )
         self.setMinimumWidth(560)
         self.setMaximumHeight(680)
@@ -148,6 +148,7 @@ class OCRPreviewDialog(QDialog):
         cont_lay.setContentsMargins(0, 0, 0, 0)
         cont_lay.setSpacing(10)
 
+        is_zh = lang in ("zh_CN", "zh_TW")
         for label, reg, img, ocr_res in entries:
             card = QFrame()
             card.setObjectName("PreviewItem")
@@ -156,8 +157,15 @@ class OCRPreviewDialog(QDialog):
             lay.setSpacing(8)
 
             hdr = QLabel(
-                f"{label}  |  X={reg.left}, Y={reg.top}, W={reg.width}, H={reg.height}  |  "
-                f"{len(ocr_res.lines)} 行 · 置信度 {ocr_res.avg_confidence * 100:.1f}% · {ocr_res.elapsed_ms:.0f}ms"
+                (
+                    f"{label}  |  X={reg.left}, Y={reg.top}, W={reg.width}, H={reg.height}  |  "
+                    f"{len(ocr_res.lines)} 行 · 置信度 {ocr_res.avg_confidence * 100:.1f}% · {ocr_res.elapsed_ms:.0f}ms"
+                )
+                if is_zh
+                else (
+                    f"{label}  |  X={reg.left}, Y={reg.top}, W={reg.width}, H={reg.height}  |  "
+                    f"{len(ocr_res.lines)} lines · Conf {ocr_res.avg_confidence * 100:.1f}% · {ocr_res.elapsed_ms:.0f}ms"
+                )
             )
             hdr.setStyleSheet("color: #FFD166; font-weight: bold;")
             hdr.setWordWrap(True)
@@ -173,7 +181,7 @@ class OCRPreviewDialog(QDialog):
             if not pm.isNull():
                 thumb_lbl.setPixmap(pm)
             else:
-                thumb_lbl.setText("(无图像)")
+                thumb_lbl.setText("(无图像)" if is_zh else "(No Image)")
             body_row.addWidget(thumb_lbl)
 
             text_box = QTextEdit()
@@ -183,7 +191,7 @@ class OCRPreviewDialog(QDialog):
             else:
                 text_box.setPlainText(
                     "（未识别到文字，请确认游戏画面位于当前框内并微调边界）"
-                    if lang != "en_US"
+                    if is_zh
                     else "(No text detected — align box over the game card and retry)"
                 )
             text_box.setMinimumHeight(140)
@@ -198,7 +206,7 @@ class OCRPreviewDialog(QDialog):
 
         btn_row = QHBoxLayout()
         btn_row.addStretch(1)
-        btn_ok = QPushButton("关闭预览" if lang != "en_US" else "Close")
+        btn_ok = QPushButton("关闭预览" if is_zh else "Close")
         btn_ok.clicked.connect(self.accept)
         btn_row.addWidget(btn_ok)
         root.addLayout(btn_row)
@@ -475,7 +483,7 @@ class RegionCalibratorOverlay(QWidget):
         bot_lay.setContentsMargins(12, 9, 12, 9)
         bot_lay.setSpacing(8)
 
-        is_en = self._lang == "en_US"
+        is_en = self._lang not in ("zh_CN", "zh_TW")
         btn_prev = QPushButton("◀ Prev Mode" if is_en else "◀ 上一模式")
         btn_prev.clicked.connect(self.cycle_prev_mode)
         bot_lay.addWidget(btn_prev)
@@ -513,7 +521,8 @@ class RegionCalibratorOverlay(QWidget):
         idx = CALIBRATION_MODES.index(self._current_mode) + 1
         total = len(CALIBRATION_MODES)
         mode_name = format_mode_short(self._current_mode, self._lang)
-        if self._lang == "en_US":
+        is_en = self._lang not in ("zh_CN", "zh_TW")
+        if is_en:
             self._lbl_top_title.setText(
                 f"[Calibrating {idx}/{total}] {mode_name} ({self._current_mode})  ·  Screen {self._phys_w}x{self._phys_h}"
             )
@@ -532,7 +541,7 @@ class RegionCalibratorOverlay(QWidget):
         for key in MODE_BOX_KEYS[self._current_mode]:
             spec = ROI_BOX_SPECS[key]
             reg = self._draft_boxes[key]
-            lbl = spec.label_en if self._lang == "en_US" else spec.label_zh
+            lbl = spec.label_en if is_en else spec.label_zh
             coord_parts.append(f"{lbl}: (X={reg.left}, Y={reg.top}, W={reg.width}, H={reg.height})")
         self._lbl_top_coords.setText("   |   ".join(coord_parts))
 
@@ -589,7 +598,7 @@ class RegionCalibratorOverlay(QWidget):
 
             # Label tag at top-left inside/above box
             reg = self._draft_boxes[key]
-            lbl_txt = f"{spec.label_en if self._lang == 'en_US' else spec.label_zh} ({reg.width}×{reg.height})"
+            lbl_txt = f"{spec.label_en if self._lang not in ('zh_CN', 'zh_TW') else spec.label_zh} ({reg.width}×{reg.height})"
             painter.setFont(QFont("Microsoft YaHei UI", 9, QFont.Weight.Bold))
             fm = painter.fontMetrics()
             tw = fm.horizontalAdvance(lbl_txt) + 14
@@ -718,7 +727,7 @@ class RegionCalibratorOverlay(QWidget):
             for key in MODE_BOX_KEYS[self._current_mode]:
                 spec = ROI_BOX_SPECS[key]
                 reg = self._draft_boxes[key]
-                lbl = spec.label_en if self._lang == "en_US" else spec.label_zh
+                lbl = spec.label_en if self._lang not in ("zh_CN", "zh_TW") else spec.label_zh
                 bgr, _ = self._capturer.capture_region_box(reg)
                 ocr_res = ocr_engine.recognize(bgr, fallback_to_raw=True)
                 entries.append((lbl, reg, bgr, ocr_res))

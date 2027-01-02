@@ -762,6 +762,18 @@ class ResourceAccordionCard(QFrame):
                 f"border: 1px solid {_rgba_str(cat_hex, 0.42)}; border-radius: 9px; "
                 f"padding: 1px 7px; font-weight: 600;"
             )
+        if hasattr(self, "_lbl_icon") and self._lbl_icon is not None:
+            self._lbl_icon.update_item(
+                category_key=_resolve_resource_icon_key(self.entry),
+                item_name=self.entry.name_zh if _is_zh(self._lang) else self.entry.name_en,
+                image_url=self.entry.image_url,
+                wiki_name=self.entry.name_en,
+                en_name=self.entry.name_en,
+                zh_name=self.entry.name_zh,
+                lang=self._lang,
+                theme_colors=self._theme_colors,
+            )
+        self.sync_wishlist_state()
         self._refresh_detail_texts()
 
     def _method_text(self, m: ResourceMethod) -> Tuple[str, str, str]:

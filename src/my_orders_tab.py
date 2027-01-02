@@ -416,6 +416,7 @@ class MyOrdersTabWidget(QWidget):
     wm_ign_changed = pyqtSignal(str)
     open_url_requested = pyqtSignal(str)
     jump_to_settings_requested = pyqtSignal()
+    whisper_push_toggled = pyqtSignal(bool)
 
     _COL_NAME = 0
     _COL_QTY = 1
@@ -488,6 +489,13 @@ class MyOrdersTabWidget(QWidget):
         self._toast_timer.setInterval(2600)
         self._toast_timer.timeout.connect(self._clear_toast)
 
+        # Quick mobile whisper push toggle state (synced with Settings / Webhook panel)
+        self._webhook_notify_whisper: bool = False
+        self._webhook_enabled: bool = False
+        self._webhook_provider: str = "none"
+        self._webhook_url_configured: bool = False
+        self._syncing_whisper_push: bool = False
+
         self._build_ui()
         self._apply_theme()
         self._retranslate_chrome()
@@ -542,6 +550,10 @@ class MyOrdersTabWidget(QWidget):
         if not lang:
             return
         self._lang = lang
+        if hasattr(self, "_lbl_summary_plat_icon"):
+            self._lbl_summary_plat_icon.setToolTip(
+                _t(self._lang, "所有价格单位均为白金", "All prices are in Platinum")
+            )
         self._retranslate_chrome()
         self._rebuild_table()
 
@@ -843,6 +855,7 @@ class MyOrdersTabWidget(QWidget):
         row_search = QHBoxLayout()
         row_search.setContentsMargins(0, 0, 0, 0)
         row_search.setSpacing(6)
+        self._row_search = row_search
 
         self._inp_search = QLineEdit()
         self._inp_search.setClearButtonEnabled(True)
@@ -934,6 +947,7 @@ class MyOrdersTabWidget(QWidget):
         row1 = QHBoxLayout()
         row1.setContentsMargins(0, 0, 0, 0)
         row1.setSpacing(6)
+        self._drawer_row1 = row1
 
         self._lbl_ign = QLabel("")
         self._lbl_ign.setObjectName("MyOrdersMeta")
@@ -968,6 +982,19 @@ class MyOrdersTabWidget(QWidget):
         self._chk_visible_only.setCursor(Qt.CursorShape.PointingHandCursor)
         self._chk_visible_only.toggled.connect(self._on_visible_only_toggled)
         row1.addWidget(self._chk_visible_only)
+
+        # Whisper push quick toggle: lives inside More drawer (disabled) when unconfigured,
+        # and automatically moves to permanent top row when a valid Webhook URL is configured.
+        self._btn_toggle_whisper_push = QPushButton("", self._filter_drawer)
+        self._btn_toggle_whisper_push.setObjectName("OrdersWhisperPushBtn")
+        self._btn_toggle_whisper_push.setCheckable(True)
+        self._btn_toggle_whisper_push.setChecked(False)
+        self._btn_toggle_whisper_push.setEnabled(False)
+        self._btn_toggle_whisper_push.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_toggle_whisper_push.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._btn_toggle_whisper_push.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_toggle_whisper_push.toggled.connect(self._on_whisper_push_toggled)
+        row1.addWidget(self._btn_toggle_whisper_push)
 
         self._spinner = WorkingSpinnerWidget(size_px=16, parent=self._filter_drawer)
         self._spinner.hide()
@@ -1196,6 +1223,36 @@ class MyOrdersTabWidget(QWidget):
                 font-weight: bold;
                 background: transparent;
                 border: none;
+            }}
+            QPushButton#OrdersWhisperPushBtn {{
+                background-color: {surface_alt};
+                color: {text if is_brutal else muted};
+                border: {side_btn_border};
+                border-radius: {side_btn_rad};
+                padding: 4px 10px;
+                font-size: {f11}px;
+                font-weight: 600;
+                outline: none;
+            }}
+            QPushButton#OrdersWhisperPushBtn:hover {{
+                background-color: {hover_bg};
+                color: {accent if is_brutal else text};
+                border-color: {"#181818" if is_brutal else border_soft};
+            }}
+            QPushButton#OrdersWhisperPushBtn:pressed {{
+                background-color: {surface_pressed};
+            }}
+            QPushButton#OrdersWhisperPushBtn:checked {{
+                background-color: {accent};
+                color: {accent_fg};
+                border: {"2px solid #181818" if is_brutal else f"1px solid {accent}"};
+                font-weight: bold;
+            }}
+            QPushButton#OrdersWhisperPushBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border: 1px solid {border_dim};
+                font-weight: normal;
             }}
             QPushButton#OrdersSideBtn {{
                 background-color: {surface_alt};
@@ -1541,6 +1598,7 @@ class MyOrdersTabWidget(QWidget):
         lang = self._lang
         compact = self._compact_toolbar
         self._update_drawer_toggle_btn()
+        self._update_whisper_push_btn()
         self._lbl_ign.setText("ID:" if compact else _t(lang, "游戏 ID：", "IGN:"))
         self._inp_ign.setPlaceholderText(
             _t(lang, "输入游戏 ID (WM 用户名)", "Enter Warframe IGN")
@@ -3403,6 +3461,115 @@ class MyOrdersTabWidget(QWidget):
             return
         url = WM_AUCTION_WEB_URL.format(auction_id=aid)
         self.open_url_requested.emit(url)
+
+    def sync_webhook_state(self, settings_or_vals: Any) -> None:
+        """Synchronize whisper push toggle state from UserSettings or webhook_settings_changed dict."""
+        if settings_or_vals is None:
+            return
+        if isinstance(settings_or_vals, dict):
+            if "webhook_notify_whisper" in settings_or_vals:
+                self._webhook_notify_whisper = bool(settings_or_vals["webhook_notify_whisper"])
+            if "webhook_enabled" in settings_or_vals:
+                self._webhook_enabled = bool(settings_or_vals["webhook_enabled"])
+            if "webhook_provider" in settings_or_vals:
+                self._webhook_provider = str(settings_or_vals["webhook_provider"] or "none").strip().lower()
+            if "webhook_url" in settings_or_vals:
+                self._webhook_url_configured = bool(str(settings_or_vals["webhook_url"] or "").strip())
+        else:
+            self._webhook_notify_whisper = bool(getattr(settings_or_vals, "webhook_notify_whisper", False))
+            self._webhook_enabled = bool(getattr(settings_or_vals, "webhook_enabled", False))
+            self._webhook_provider = str(getattr(settings_or_vals, "webhook_provider", "none") or "none").strip().lower()
+            self._webhook_url_configured = bool(str(getattr(settings_or_vals, "webhook_url", "") or "").strip())
+
+        if hasattr(self, "_btn_toggle_whisper_push"):
+            configured = self._has_valid_webhook_target()
+            self._syncing_whisper_push = True
+            try:
+                self._btn_toggle_whisper_push.setEnabled(configured)
+                self._btn_toggle_whisper_push.setChecked(bool(configured and self._webhook_notify_whisper))
+            finally:
+                self._syncing_whisper_push = False
+            self._sync_whisper_push_placement()
+            self._update_whisper_push_btn()
+
+    def _has_valid_webhook_target(self) -> bool:
+        return self._webhook_provider not in ("", "none") and self._webhook_url_configured
+
+    def _sync_whisper_push_placement(self) -> None:
+        if not hasattr(self, "_btn_toggle_whisper_push"):
+            return
+        btn = self._btn_toggle_whisper_push
+        configured = self._has_valid_webhook_target()
+        if configured:
+            if self._row_search.indexOf(btn) < 0:
+                self._drawer_row1.removeWidget(btn)
+                btn.setParent(self._ctrl_frame)
+                idx = self._row_search.indexOf(self._btn_toggle_drawer)
+                if idx >= 0:
+                    self._row_search.insertWidget(idx, btn)
+                else:
+                    self._row_search.addWidget(btn)
+                btn.show()
+        else:
+            if self._drawer_row1.indexOf(btn) < 0:
+                self._row_search.removeWidget(btn)
+                btn.setParent(self._filter_drawer)
+                idx = self._drawer_row1.indexOf(self._chk_visible_only)
+                if idx >= 0:
+                    self._drawer_row1.insertWidget(idx + 1, btn)
+                else:
+                    self._drawer_row1.addWidget(btn)
+                btn.show()
+
+    def _update_whisper_push_btn(self) -> None:
+        if not hasattr(self, "_btn_toggle_whisper_push"):
+            return
+        lang = self._lang
+        if not self._has_valid_webhook_target():
+            self._btn_toggle_whisper_push.setText(_t(lang, "手机私聊提醒: 未配置", "Whisper Push: Unconfigured"))
+            self._btn_toggle_whisper_push.setToolTip(
+                _t(
+                    lang,
+                    "尚未配置推送地址，请前往「设置 → 手机通知推送」完成配置",
+                    "Webhook URL not configured. Go to Settings → Mobile Push to set it up.",
+                )
+            )
+            return
+        if self._webhook_notify_whisper:
+            txt = _t(lang, "手机私聊提醒: 开", "Whisper Push: On")
+        else:
+            txt = _t(lang, "手机私聊提醒: 关", "Whisper Push: Off")
+        self._btn_toggle_whisper_push.setText(txt)
+        tip = _t(
+            lang,
+            "一键开关挂机私聊手机推送（仅发送对方玩家名，防漏单）",
+            "Quick toggle mobile push for incoming in-game whispers (player name only)",
+        )
+        if self._webhook_notify_whisper and not self._webhook_enabled:
+            tip += "\n" + _t(
+                lang,
+                "提示：请同时在「设置 → 手机通知推送」勾选启用总开关",
+                "Note: also enable Mobile Push in Settings → Mobile Push.",
+            )
+        self._btn_toggle_whisper_push.setToolTip(tip)
+
+    def _on_whisper_push_toggled(self, checked: bool) -> None:
+        if self._syncing_whisper_push:
+            return
+        if not self._has_valid_webhook_target():
+            self._syncing_whisper_push = True
+            try:
+                self._btn_toggle_whisper_push.setChecked(False)
+                self._btn_toggle_whisper_push.setEnabled(False)
+            finally:
+                self._syncing_whisper_push = False
+            self._update_whisper_push_btn()
+            return
+        self._webhook_notify_whisper = bool(checked)
+        self._update_whisper_push_btn()
+        if getattr(self, "_habits_settings", None) is not None and hasattr(self._habits_settings, "webhook_notify_whisper"):
+            self._habits_settings.webhook_notify_whisper = self._webhook_notify_whisper
+        self.whisper_push_toggled.emit(self._webhook_notify_whisper)
 
     def _show_toast(self, msg: str) -> None:
         self._lbl_toast.setText(msg)

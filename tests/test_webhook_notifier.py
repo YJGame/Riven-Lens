@@ -152,7 +152,8 @@ class TestWebhookDispatchAndSettings(unittest.TestCase):
         self.assertTrue(notifier.should_notify(s, "arbitration"))
         self.assertFalse(notifier.should_notify(s, "wishlist"))
         self.assertFalse(notifier.should_notify(s, "market_alert"))
-        # Normal whisper / party / info must never push to phone
+        # Default settings: whisper push is disabled by default; party / info never push
+        self.assertFalse(s.webhook_notify_whisper)
         self.assertFalse(notifier.should_notify(s, "whisper"))
         self.assertFalse(notifier.should_notify(s, "party"))
         self.assertFalse(notifier.should_notify(s, "info"))
@@ -173,6 +174,100 @@ class TestWebhookDispatchAndSettings(unittest.TestCase):
         self.assertTrue(ev.wait(timeout=2.0))
         self.assertEqual(len(sent), 2)
 
+    def test_whisper_push_default_off_enabled_and_45s_cooldown(self) -> None:
+        now_box = [2000.0]
+        sent = []
+        ev = threading.Event()
+
+        def fake_sender(url: str, data: bytes, headers: dict, timeout_s: float):
+            sent.append((url, data, headers, timeout_s))
+            ev.set()
+            return 200, ""
+
+        notifier = WebhookNotifier(http_sender=fake_sender, clock=lambda: now_box[0])
+        s = UserSettings(
+            webhook_enabled=True,
+            webhook_provider="bark",
+            webhook_url="https://api.day.app/WHISPER_TEST_KEY",
+        )
+        # Default is OFF
+        self.assertFalse(s.webhook_notify_whisper)
+        self.assertFalse(notifier.should_notify(s, "whisper"))
+        self.assertFalse(
+            notifier.send_if_enabled(
+                s,
+                "Warframe 私聊 · BuyerTenno",
+                "BuyerTenno 发来私聊，请回到游戏查看",
+                category="whisper",
+                dedup_key="whisper:buyertenno",
+                cooldown_s=45.0,
+            )
+        )
+
+        # Turn ON: sends player name only
+        s.webhook_notify_whisper = True
+        self.assertTrue(notifier.should_notify(s, "whisper"))
+        ev.clear()
+        self.assertTrue(
+            notifier.send_if_enabled(
+                s,
+                "Warframe 私聊 · BuyerTenno",
+                "BuyerTenno 发来私聊，请回到游戏查看",
+                category="whisper",
+                dedup_key="whisper:buyertenno",
+                cooldown_s=45.0,
+            )
+        )
+        self.assertTrue(ev.wait(timeout=2.0))
+        self.assertEqual(len(sent), 1)
+        payload = json.loads(sent[0][1].decode("utf-8"))
+        self.assertEqual(payload["title"], "Warframe 私聊 · BuyerTenno")
+        self.assertEqual(payload["body"], "BuyerTenno 发来私聊，请回到游戏查看")
+
+        # Same player within 45s cooldown is suppressed
+        now_box[0] += 30.0
+        self.assertFalse(
+            notifier.send_if_enabled(
+                s,
+                "Warframe 私聊 · BuyerTenno",
+                "BuyerTenno 发来私聊，请回到游戏查看",
+                category="whisper",
+                dedup_key="whisper:buyertenno",
+                cooldown_s=45.0,
+            )
+        )
+
+        # Different player is NOT blocked by first player's cooldown
+        ev.clear()
+        self.assertTrue(
+            notifier.send_if_enabled(
+                s,
+                "Warframe 私聊 · AnotherBuyer",
+                "AnotherBuyer 发来私聊，请回到游戏查看",
+                category="whisper",
+                dedup_key="whisper:anotherbuyer",
+                cooldown_s=45.0,
+            )
+        )
+        self.assertTrue(ev.wait(timeout=2.0))
+        self.assertEqual(len(sent), 2)
+
+        # Same player after 45s cooldown expires sends again
+        now_box[0] += 16.0
+        ev.clear()
+        self.assertTrue(
+            notifier.send_if_enabled(
+                s,
+                "Warframe 私聊 · BuyerTenno",
+                "BuyerTenno 发来私聊，请回到游戏查看",
+                category="whisper",
+                dedup_key="whisper:buyertenno",
+                cooldown_s=45.0,
+            )
+        )
+        self.assertTrue(ev.wait(timeout=2.0))
+        self.assertEqual(len(sent), 3)
+
     def test_settings_roundtrip_and_control_panel_widget(self) -> None:
         s = UserSettings(
             webhook_enabled=True,
@@ -182,6 +277,7 @@ class TestWebhookDispatchAndSettings(unittest.TestCase):
             webhook_notify_arbitration=False,
             webhook_notify_wishlist=True,
             webhook_notify_market=True,
+            webhook_notify_whisper=True,
         )
         rt = UserSettings.from_dict(s.to_dict())
         self.assertTrue(rt.webhook_enabled)
@@ -191,6 +287,7 @@ class TestWebhookDispatchAndSettings(unittest.TestCase):
         self.assertFalse(rt.webhook_notify_arbitration)
         self.assertTrue(rt.webhook_notify_wishlist)
         self.assertTrue(rt.webhook_notify_market)
+        self.assertTrue(rt.webhook_notify_whisper)
 
         from PyQt6.QtCore import Qt
         from PyQt6.QtWidgets import QApplication, QLineEdit
@@ -203,8 +300,11 @@ class TestWebhookDispatchAndSettings(unittest.TestCase):
             self.assertEqual(panel._webhook_panel._inp_url.echoMode(), QLineEdit.EchoMode.PasswordEchoOnEdit)
             self.assertEqual(panel._btn_toggle_webhook.focusPolicy(), Qt.FocusPolicy.NoFocus)
             self.assertEqual(panel._webhook_panel._btn_test.focusPolicy(), Qt.FocusPolicy.NoFocus)
+            self.assertEqual(panel._webhook_panel._chk_whisper.focusPolicy(), Qt.FocusPolicy.NoFocus)
+            self.assertTrue(panel._webhook_panel._chk_whisper.isChecked())
             panel._webhook_panel.retranslate("en_US")
             self.assertIn("Test", panel._webhook_panel._btn_test.text())
+            self.assertIn("Whispers", panel._webhook_panel._chk_whisper.text())
             app.processEvents()
         finally:
             panel.shutdown()

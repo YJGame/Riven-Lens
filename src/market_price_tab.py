@@ -837,10 +837,11 @@ class MarketPriceTabWidget(QWidget):
     def _load_completer_items(self) -> None:
         self._display_to_entry.clear()
         labels: List[str] = []
+        is_zh = _is_zh(self._lang)
         for entry in self._dict.all_entries():
             if not entry.slug:
                 continue
-            if entry.zh_name and entry.zh_name.lower() != entry.en_name.lower():
+            if is_zh and entry.zh_name and entry.zh_name.lower() != entry.en_name.lower():
                 disp = f"{entry.zh_name} · {entry.en_name}"
             else:
                 disp = entry.en_name or entry.slug
@@ -923,10 +924,18 @@ class MarketPriceTabWidget(QWidget):
     def set_language(self, lang: str) -> None:
         self._lang = str(lang or "zh_CN")
         self._retranslate()
+        self._load_completer_items()
         self._rebuild_history_chips()
         self._rebuild_watchlist_cards()
         if self._current_entry is not None:
             self._render_current_result()
+        elif hasattr(self, "_lbl_item_icon"):
+            self._lbl_item_icon.update_item(
+                category_key="resource",
+                item_name="",
+                lang=self._lang,
+                theme_colors=self._theme_colors,
+            )
 
     def set_font_size(self, font_px: int) -> None:
         self._font_px = clamp_overlay_font_size(font_px)
@@ -1483,7 +1492,9 @@ class MarketPriceTabWidget(QWidget):
             btn.setObjectName("MarketChipBtn")
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setToolTip(f"{h.zh_name} · {h.en_name}" if h.zh_name else h.en_name)
+            btn.setToolTip(
+                f"{h.zh_name} · {h.en_name}" if (_is_zh(self._lang) and h.zh_name) else h.en_name
+            )
             btn.clicked.connect(
                 lambda _checked=False, slug=h.slug, en=h.en_name, zh=h.zh_name, mr=h.max_rank: self._query_by_slug(
                     slug, en, zh, mr

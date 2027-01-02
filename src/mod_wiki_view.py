@@ -1176,7 +1176,9 @@ class ModWikiViewWidget(QWidget):
         for key, zh, en, _hex in MOD_SOURCE_FILTERS:
             btn = self._filter_buttons.get(key)
             if btn is not None:
-                btn.setText(_t(self._lang, zh, en))
+                lbl = _t(self._lang, zh, en)
+                btn.setText(lbl)
+                btn.setToolTip(lbl)
 
     def _on_clear_clicked(self) -> None:
         self._search_timer.stop()

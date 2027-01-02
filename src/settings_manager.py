@@ -499,6 +499,7 @@ class UserSettings:
     webhook_notify_arbitration: bool = True
     webhook_notify_wishlist: bool = False
     webhook_notify_market: bool = False
+    webhook_notify_whisper: bool = False
 
     def __post_init__(self) -> None:
         self.favorite_weapon_stats = _parse_favorite_weapon_stats(self.favorite_weapon_stats)
@@ -580,6 +581,7 @@ class UserSettings:
         self.webhook_notify_arbitration = bool(self.webhook_notify_arbitration)
         self.webhook_notify_wishlist = bool(self.webhook_notify_wishlist)
         self.webhook_notify_market = bool(self.webhook_notify_market)
+        self.webhook_notify_whisper = bool(self.webhook_notify_whisper)
         # Keep legacy `overlay_pos_x_ratio`/`overlay_pos_y_ratio` synchronized with `riven_pos`
         if self.riven_pos is None and self.overlay_pos_x_ratio is not None and self.overlay_pos_y_ratio is not None:
             self.riven_pos = [round(float(self.overlay_pos_x_ratio), 5), round(float(self.overlay_pos_y_ratio), 5)]
@@ -804,6 +806,7 @@ class UserSettings:
             webhook_notify_arbitration=bool(raw.get("webhook_notify_arbitration", True)),
             webhook_notify_wishlist=bool(raw.get("webhook_notify_wishlist", False)),
             webhook_notify_market=bool(raw.get("webhook_notify_market", False)),
+            webhook_notify_whisper=bool(raw.get("webhook_notify_whisper", False)),
         )
 
 
@@ -945,4 +948,47 @@ def build_themed_menu_qss(
         f"QMenu::separator {{"
         f" height: 1px; background-color: {sep_color}; margin: 4px 8px;"
         f" }}"
+    )
+
+
+def resolve_inverted_tooltip_colors(
+    theme_colors: Optional[Dict[str, str]] = None,
+) -> Tuple[str, str, str, str]:
+    """Return `(bg_hex, fg_hex, border_hex, radius_css)` for an adaptive background-inverted QToolTip.
+
+    Light backgrounds get a crisp dark tooltip with light text; dark backgrounds get a crisp
+    light tooltip with dark text so tooltips always stand out cleanly from the underlying surface.
+    """
+    colors = theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+    tokens = resolve_safe_theme_tokens_from_colors(colors)
+    is_light = bool(tokens["is_light"])
+    is_brutal = bool(tokens["is_paper_brutal"])
+    if is_light:
+        tt_bg = "#181818" if is_brutal else "#1E293B"
+        tt_fg = "#F9FAFB"
+        tt_bd = "#181818" if is_brutal else "#334155"
+    else:
+        tt_bg = "#F8FAFC"
+        tt_fg = "#111827"
+        tt_bd = "#CBD5E1"
+    tt_rad = "2px" if is_brutal else "6px"
+    return tt_bg, tt_fg, tt_bd, tt_rad
+
+
+def build_themed_tooltip_qss(
+    theme_colors: Optional[Dict[str, str]] = None,
+    font_px: int = 11,
+) -> str:
+    """Build adaptive background-inverted QToolTip QSS that overrides parent QLabel transparency."""
+    tt_bg, tt_fg, tt_bd, tt_rad = resolve_inverted_tooltip_colors(theme_colors)
+    fpx = max(10, min(20, int(font_px or 11)))
+    return (
+        f"QToolTip {{\n"
+        f"    background-color: {tt_bg};\n"
+        f"    color: {tt_fg};\n"
+        f"    border: 1px solid {tt_bd};\n"
+        f"    border-radius: {tt_rad};\n"
+        f"    padding: 4px 8px;\n"
+        f"    font-size: {fpx}px;\n"
+        f"}}"
     )

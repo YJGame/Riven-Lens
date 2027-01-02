@@ -79,10 +79,18 @@ def rotate_log_if_needed(log_path: Path, max_bytes: int = MAX_LOG_BYTES) -> bool
         return False
 
 
-def relaunch_as_admin_windows() -> Tuple[bool, str]:
+def relaunch_as_admin_windows(lang: Optional[str] = None) -> Tuple[bool, str]:
     """Trigger Windows UAC elevation to relaunch the current executable/script as Administrator."""
+    eff_lang = str(lang or "").strip()
+    if not eff_lang:
+        try:
+            from src.i18n import I18N
+            eff_lang = I18N.current_lang
+        except Exception:
+            eff_lang = "zh_CN"
+    is_zh = eff_lang in ("zh_CN", "zh_TW")
     if sys.platform != "win32":
-        return False, "Only supported on Windows."
+        return False, ("仅支持 Windows 平台。" if is_zh else "Only supported on Windows.")
     try:
         if getattr(sys, "frozen", False):
             exe = str(Path(sys.executable).resolve())
@@ -98,9 +106,13 @@ def relaunch_as_admin_windows() -> Tuple[bool, str]:
         ret = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, cwd, 1)
         if int(ret) > 32:
             return True, ""
-        return False, "已取消管理员提权请求"
+        return False, ("已取消管理员提权请求" if is_zh else "Administrator elevation request was cancelled.")
     except Exception as exc:
-        return False, f"管理员重启失败：{exc}"
+        return False, (
+            f"管理员重启失败：{exc}"
+            if is_zh
+            else f"Failed to relaunch as Administrator: {exc}"
+        )
 
 
 def format_friendly_network_error(

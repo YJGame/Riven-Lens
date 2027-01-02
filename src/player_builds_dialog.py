@@ -41,6 +41,7 @@ from src.icon_manager import IconManager, get_polarity_default_color
 from src.settings_manager import (
     DEFAULT_OVERLAY_FONT_PX,
     DEFAULT_THEME_PRESET,
+    build_themed_tooltip_qss,
     clamp_overlay_font_size,
     get_data_dir,
     resolve_theme_colors,
@@ -472,6 +473,7 @@ class ModDetailPopup(QFrame):
             f"  border: 1px solid {border_c};"
             f"  border-radius: 10px;"
             f"}}"
+            + build_themed_tooltip_qss(colors, sub_px)
         )
         self.setMinimumWidth(290)
         self.setMaximumWidth(400)
@@ -501,7 +503,7 @@ class ModDetailPopup(QFrame):
 
         pol = str(info.get("polarity") or "").strip()
         if pol:
-            pol_color = get_polarity_default_color(pol)
+            pol_color = get_polarity_default_color(pol, is_light=is_light)
             pm = IconManager.instance().get_polarity_pixmap(pol, size=max(14, fpx + 2), color_hex=pol_color)
             if not pm.isNull():
                 pol_lbl = QLabel(self)
@@ -972,7 +974,7 @@ def _load_panel_stat_icon_pixmap(stat_key: str, size: int = 15, tint_hex: str = 
     return QPixmap()
 
 
-def _load_arcane_icon_pixmap(size: int = 14) -> QPixmap:
+def _load_arcane_icon_pixmap(size: int = 14, tint_hex: Optional[str] = None) -> QPixmap:
     """Load the official Arcane badge icon (`arcane_icon.png` -> fallback `data/icons/arcane.png`)."""
     root_dir = Path(__file__).resolve().parent.parent
     meipass = Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "_MEIPASS", "") else None
@@ -989,12 +991,22 @@ def _load_arcane_icon_pixmap(size: int = 14) -> QPixmap:
         if fp.is_file():
             pm = QPixmap(str(fp))
             if not pm.isNull():
-                return pm.scaled(
+                scaled = pm.scaled(
                     size,
                     size,
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation,
                 )
+                if tint_hex:
+                    tinted = QPixmap(scaled.size())
+                    tinted.fill(Qt.GlobalColor.transparent)
+                    painter = QPainter(tinted)
+                    painter.drawPixmap(0, 0, scaled)
+                    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+                    painter.fillRect(tinted.rect(), QColor(tint_hex))
+                    painter.end()
+                    return tinted
+                return scaled
     return QPixmap()
 
 
@@ -1777,6 +1789,7 @@ class PlayerBuildsDialog(QDialog):
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 height: 0px;
             }}
+            {build_themed_tooltip_qss(colors, max(10, fpx - 1))}
             """
         )
 
@@ -2156,7 +2169,7 @@ class PlayerBuildsDialog(QDialog):
             )
             top_row.addWidget(drain_lbl)
         if pol:
-            pol_color = get_polarity_default_color(pol)
+            pol_color = get_polarity_default_color(pol, is_light=is_light)
             pm = IconManager.instance().get_polarity_pixmap(pol, size=max(13, fpx + 1), color_hex=pol_color)
             if not pm.isNull():
                 pol_lbl = QLabel()
@@ -2204,7 +2217,9 @@ class PlayerBuildsDialog(QDialog):
         icon_lbl.setFixedSize(icon_size, icon_size)
         icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon_lbl.setStyleSheet("background: transparent; border: none;")
-        pm = _load_arcane_icon_pixmap(size=icon_size)
+        colors = self._theme_colors or resolve_theme_colors(DEFAULT_THEME_PRESET)
+        is_light = _is_light_hex(colors.get("bg", "#120C20"))
+        pm = _load_arcane_icon_pixmap(size=icon_size, tint_hex=(text_c if is_light else None))
         if not pm.isNull():
             icon_lbl.setPixmap(pm)
         else:

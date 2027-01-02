@@ -460,7 +460,15 @@ class ModDropSource:
 
     def display_location(self, lang: str = "zh_CN") -> str:
         is_zh = lang in ("zh_CN", "zh_TW")
-        return (self.location_zh or self.location_en) if is_zh else (self.location_en or self.location_zh)
+        if not is_zh:
+            return self.location_en or self.location_zh
+        loc = self.location_zh or self.location_en
+        if loc and (
+            not _CJK_RE.search(loc)
+            or any(tok in loc for tok in ("Rewards", "Requiem ", "Orb Vallis -", "Fomorian Sabotage"))
+        ):
+            loc = _localize_node_string(self.location_en or loc, {}, None)
+        return loc
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -777,6 +785,11 @@ _ENEMY_UNIT_ZH: Dict[str, str] = {
     "aeroglabe": "搬投使（翼刃）",
     "aerospira": "搬投使（翼旋）",
     "stevidact": "搬投使",
+    "kubrow": "野生库伯",
+    "kavat": "野生库娃",
+    "breacher moa": "破门恐鸟",
+    "ancient mutalist": "异融远古者",
+    "apex membroid": "顶尖膜体",
 }
 
 
@@ -1084,6 +1097,40 @@ def _localize_node_string(
         return f"指数之场{rot_s}"
     if low_clean == "rathuum":
         return f"拉图姆竞技场{rot_s}"
+    if low_clean == "fomorian sabotage":
+        return f"巨人战舰破坏{rot_s}"
+    if low_clean == "infestedlichbountyrewards":
+        return f"霍瓦尼亚 · 终幕赏金{rot_s}"
+    m_vb = re.match(r"^vaultbountytier([abc])table([abc])rewards$", low_clean)
+    if m_vb:
+        tier_num = {"a": "1", "b": "2", "c": "3"}[m_vb.group(1)]
+        tbl_u = m_vb.group(2).upper()
+        return f"火卫二 · 隔离库赏金 T{tier_num}（表 {tbl_u}）{rot_s}"
+    m_gb = re.match(r"^ghoulbountytable([abc])rewards$", low_clean)
+    if m_gb:
+        tbl_u = m_gb.group(1).upper()
+        return f"夜灵平野 · 尸鬼净化赏金（表 {tbl_u}）{rot_s}"
+    if low_clean == "orb vallis - enrichment labs enemies":
+        return "奥布山谷 · 浓缩实验室敌人"
+    if low_clean == "orb vallis - spaceport enemies":
+        return "奥布山谷 · 航天港敌人"
+    if low_clean == "orb vallis - temple of profit enemies":
+        return "奥布山谷 · 利润神庙敌人"
+    m_req_rel = re.match(
+        r"^requiem\s+(i|ii|iii|iv|v|eterna|undefined)\s+relic(?:\s*\((intact|exceptional|flawless|radiant)\))?$",
+        low_clean,
+    )
+    if m_req_rel:
+        code_raw = m_req_rel.group(1).upper()
+        ref_raw = (m_req_rel.group(2) or "").lower()
+        ref_zh = {
+            "intact": "（完整）",
+            "exceptional": "（优良）",
+            "flawless": "（无瑕）",
+            "radiant": "（光辉）",
+        }.get(ref_raw, "")
+        base_zh = "安魂遗物" if code_raw == "UNDEFINED" else f"安魂 {code_raw} 遗物"
+        return f"{base_zh}{ref_zh}"
 
     # Translate Planet/Node (Mode) pattern
     if "/" in loc:

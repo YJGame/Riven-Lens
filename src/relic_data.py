@@ -117,6 +117,9 @@ RARITY_COLORS: Dict[str, str] = {
 MISSION_TYPE_ZH: Dict[str, str] = {
     "Capture": "捕获",
     "Extermination": "歼灭",
+    "Exterminate": "歼灭",
+    "Endless Extermination": "无尽歼灭",
+    "Ascension": "飞升",
     "Rescue": "救援",
     "Sabotage": "破坏",
     "Excavation": "挖掘",
@@ -133,6 +136,7 @@ MISSION_TYPE_ZH: Dict[str, str] = {
     "Bounty": "赏金",
     "Tau War": "佩里塔远征",
     "Harvest": "采收花粉",
+    "Convoy": "护送车队",
     "Convoy Defense": "护送车队",
     "Convoy_defense": "护送车队",
     "Orokin Sabotage": "奥罗金破坏",
@@ -152,10 +156,16 @@ MISSION_TYPE_ZH: Dict[str, str] = {
     "Mobile Defense": "移动防御",
     "Defense": "防御",
     "Interception": "拦截",
+    "Interception (Archwing)": "拦截（曲翼）",
     "Infested Salvage": "资源回收",
     "Survival": "生存",
     "Mirror Defense": "镜像防御",
     "Defection": "叛逃",
+    "Pvpve": "对战 (PvPvE)",
+    "Mayhem": "混乱",
+    "Racket": "黑帮交易",
+    "Sanctuary Onslaught": "圣殿突袭",
+    "Elite Sanctuary Onslaught": "精英圣殿突袭",
     "Syndicate": "集团兑换",
     "Resurgence": "瓦奇娅兑换",
     "Baro": "虚空商人",
@@ -216,13 +226,21 @@ _PLANET_ZH: Dict[str, str] = {
     "Pluto": "冥王星",
     "Sedna": "赛德娜",
     "Eris": "阋神星",
+    "Eris Mortem": "阋神星",
     "Void": "虚空",
     "Lua": "月球",
     "Kuva Fortress": "赤毒要塞",
     "Zariman": "扎里曼",
+    "Duviri": "双衍王境",
+    "Sanctum Anatomica": "解剖圣所",
+    "Höllvania": "霍瓦尼亚",
+    "Hollvania": "霍瓦尼亚",
+    "RelayStationSanctuary": "中继站 · 圣殿",
+    "Sanctuary": "圣殿",
     "Perita": "佩里塔",
     "Fornax": "熔城",
     "Tau": "Tau 星区",
+    "DeepSpace Proxima": "深空比邻星",
     "Earth Proxima": "地球比邻星",
     "Venus Proxima": "金星比邻星",
     "Saturn Proxima": "土星比邻星",
@@ -617,8 +635,25 @@ class RelicFarmSource:
 
     def display_location(self, lang: str = "zh_CN") -> str:
         is_zh = lang in ("zh_CN", "zh_TW")
-        node = (self.node_name_zh or self.node_name_en) if is_zh else (self.node_name_en or self.node_name_zh)
-        planet = (self.planet_zh or self.planet_en) if is_zh else (self.planet_en or self.planet_zh)
+        if is_zh:
+            _node_zh_overrides = {
+                "SanctuaryOnslaught": "圣殿突袭",
+                "Sanctuary Onslaught": "圣殿突袭",
+                "Elite Sanctuary Onslaught": "精英圣殿突袭",
+            }
+            node = self.node_name_zh or self.node_name_en
+            if node in _node_zh_overrides:
+                node = _node_zh_overrides[node]
+            elif self.node_name_en in _node_zh_overrides and node == self.node_name_en:
+                node = _node_zh_overrides[self.node_name_en]
+            planet = self.planet_zh or self.planet_en
+            if planet in _PLANET_ZH:
+                planet = _PLANET_ZH[planet]
+            elif self.planet_en in _PLANET_ZH and planet == self.planet_en:
+                planet = _PLANET_ZH[self.planet_en]
+        else:
+            node = self.node_name_en or self.node_name_zh
+            planet = self.planet_en or self.planet_zh
         if self.source_kind == "railjack":
             if is_zh:
                 if planet and "九重天" not in planet:
@@ -636,7 +671,14 @@ class RelicFarmSource:
 
     def display_mission(self, lang: str = "zh_CN") -> str:
         is_zh = lang in ("zh_CN", "zh_TW")
-        m = (self.mission_type_zh or self.mission_type_en) if is_zh else (self.mission_type_en or self.mission_type_zh)
+        if is_zh:
+            m = self.mission_type_zh or self.mission_type_en
+            if m in MISSION_TYPE_ZH:
+                m = MISSION_TYPE_ZH[m]
+            elif self.mission_type_en in MISSION_TYPE_ZH and m == self.mission_type_en:
+                m = MISSION_TYPE_ZH[self.mission_type_en]
+        else:
+            m = self.mission_type_en or self.mission_type_zh
         if self.rotation:
             rot_lbl = f"{self.rotation} 轮" if is_zh else f"Rot {self.rotation}"
             return f"{m} ({rot_lbl})" if m else rot_lbl

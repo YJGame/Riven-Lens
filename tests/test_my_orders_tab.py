@@ -814,6 +814,82 @@ class TestWMMarketTop10AndMyOrdersTab(unittest.TestCase):
                 tab.shutdown()
                 tab.deleteLater()
 
+    def test_whisper_push_quick_toggle_and_control_panel_sync(self) -> None:
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QApplication
+        from src.control_panel import RivenControlPanel
+        from src.settings_manager import UserSettings
+
+        app = QApplication.instance() or QApplication([])
+        s = UserSettings(
+            webhook_enabled=False,
+            webhook_provider="none",
+            webhook_url="",
+            webhook_notify_whisper=False,
+        )
+        panel = RivenControlPanel(s, initial_ui_lang="zh_CN")
+        emitted_payloads = []
+        panel.webhook_settings_changed.connect(lambda d: emitted_payloads.append(dict(d)))
+        try:
+            # 1. Unconfigured Webhook: button is disabled, unchecked, inside More drawer, no yellow warning label
+            orders = panel._ensure_tab_loaded("my_orders")
+            btn = orders._btn_toggle_whisper_push
+            self.assertTrue(btn.isCheckable())
+            self.assertEqual(btn.focusPolicy(), Qt.FocusPolicy.NoFocus)
+            self.assertFalse(btn.isEnabled())
+            self.assertFalse(btn.isChecked())
+            self.assertEqual(btn.text(), "手机私聊提醒: 未配置")
+            self.assertIn("手机通知推送", btn.toolTip())
+            self.assertGreaterEqual(orders._drawer_row1.indexOf(btn), 0)
+            self.assertEqual(orders._row_search.indexOf(btn), -1)
+            self.assertFalse(hasattr(orders, "_lbl_whisper_push_hint"))
+
+            # Clicking while disabled does not turn it ON
+            btn.click()
+            app.processEvents()
+            self.assertFalse(btn.isChecked())
+            self.assertFalse(panel._settings.webhook_notify_whisper)
+
+            # 2. Configure valid Webhook in Settings panel -> button moves to top bar & becomes clickable
+            idx_ntfy = panel._webhook_panel._cmb_provider.findData("ntfy")
+            panel._webhook_panel._cmb_provider.setCurrentIndex(idx_ntfy)
+            panel._webhook_panel._inp_url.setText("https://ntfy.sh/test-whisper")
+            panel._webhook_panel._chk_enabled.setChecked(True)
+            panel._webhook_panel._on_field_changed()
+            app.processEvents()
+
+            self.assertTrue(btn.isEnabled())
+            self.assertFalse(btn.isChecked())
+            self.assertEqual(btn.text(), "手机私聊提醒: 关")
+            self.assertGreaterEqual(orders._row_search.indexOf(btn), 0)
+            self.assertEqual(orders._drawer_row1.indexOf(btn), -1)
+
+            # 3. Click ON from My Orders -> syncs to Settings panel & emits webhook_settings_changed
+            btn.click()
+            app.processEvents()
+            self.assertTrue(btn.isChecked())
+            self.assertEqual(btn.text(), "手机私聊提醒: 开")
+            self.assertTrue(panel._settings.webhook_notify_whisper)
+            self.assertTrue(panel._webhook_panel._chk_whisper.isChecked())
+            self.assertTrue(emitted_payloads and emitted_payloads[-1]["webhook_notify_whisper"] is True)
+
+            # 4. Toggle OFF from Settings Webhook panel -> syncs back to My Orders button
+            panel._webhook_panel._chk_whisper.setChecked(False)
+            app.processEvents()
+            self.assertFalse(btn.isChecked())
+            self.assertEqual(btn.text(), "手机私聊提醒: 关")
+            self.assertFalse(panel._settings.webhook_notify_whisper)
+
+            # 5. English retranslation check
+            orders.set_language("en_US")
+            self.assertEqual(btn.text(), "Whisper Push: Off")
+            btn.click()
+            app.processEvents()
+            self.assertEqual(btn.text(), "Whisper Push: On")
+        finally:
+            panel.shutdown()
+            panel.close()
+
 
 if __name__ == "__main__":
     unittest.main()

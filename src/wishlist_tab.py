@@ -899,8 +899,12 @@ class WishlistTabWidget(QWidget):
         self._retainer = QThreadRetainer()
         self._mod_worker: Optional[_ModDropsFetchWorker] = None
         self._mod_sync_started: bool = False
+        _res_entries = load_resources_wiki()
         self._resources_by_id: Dict[str, ResourceEntry] = {
-            r.id: r for r in load_resources_wiki()
+            r.id: r for r in _res_entries
+        }
+        self._resources_by_en: Dict[str, ResourceEntry] = {
+            r.name_en.strip().lower(): r for r in _res_entries if r.name_en
         }
         ModDropRepository.instance().load_cache()
 
@@ -2065,13 +2069,22 @@ class WishlistTabWidget(QWidget):
                 outer.addWidget(self._build_mod_sources_panel(it, mod_info, parent=card))
 
         elif it.item_type == "resource":
-            t1_title = it.top1_title
-            t1_loc = it.top1_location
-            if not t1_title and it.resource_id in self._resources_by_id:
-                res_e = self._resources_by_id[it.resource_id]
-                if res_e.top_methods:
+            res_e = self._resources_by_id.get(it.resource_id) or self._resources_by_en.get(
+                (it.name_en or "").strip().lower()
+            )
+            if _is_zh(lang):
+                t1_title = it.top1_title
+                t1_loc = it.top1_location
+                if not t1_title and res_e is not None and res_e.top_methods:
                     t1_title = res_e.top_methods[0].title
                     t1_loc = res_e.top_methods[0].location
+            else:
+                if res_e is not None and res_e.top_methods:
+                    t1_title = res_e.top_methods[0].title_en or res_e.top_methods[0].title
+                    t1_loc = res_e.top_methods[0].location_en or res_e.top_methods[0].location
+                else:
+                    t1_title = it.top1_title
+                    t1_loc = it.top1_location
             if t1_title or t1_loc:
                 tip_txt = f"Top 1: {t1_title}" + (f" · {t1_loc}" if t1_loc else "")
                 lbl_tip = QLabel(tip_txt, card)

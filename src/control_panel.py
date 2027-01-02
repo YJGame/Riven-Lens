@@ -1062,26 +1062,17 @@ class RivenControlPanel(QWidget):
         f12 = self._fpx(12)
         f11 = self._fpx(11)
 
-        tt_bg = "#FFFFFF" if _is_brutal else tokens["bg_elevated"]
-        tt_bd = "1.5px solid #181818" if _is_brutal else f"1px solid {border}"
-        tt_rad = "2px" if _is_brutal else "4px"
-        tooltip_qss = (
-            f"QToolTip {{\n"
-            f"    background-color: {tt_bg};\n"
-            f"    color: {text};\n"
-            f"    border: {tt_bd};\n"
-            f"    border-radius: {tt_rad};\n"
-            f"    padding: 4px 8px;\n"
-            f"    font-size: {f11}px;\n"
-            f"}}"
-        )
+        from src.settings_manager import build_themed_tooltip_qss, resolve_inverted_tooltip_colors
+
+        tt_bg, tt_fg, _tt_bd, _tt_rad = resolve_inverted_tooltip_colors(colors)
+        tooltip_qss = build_themed_tooltip_qss(colors, f11)
         # Apply QToolTip theme globally so top-level tooltip popups in every tab/dialog/overlay follow the active theme
         try:
             from PyQt6.QtGui import QPalette
             from PyQt6.QtWidgets import QApplication, QToolTip
 
             _tt_base = QColor(tt_bg)
-            _tt_text = QColor(text)
+            _tt_text = QColor(tt_fg)
             _tt_pal = QToolTip.palette()
             for _grp in (
                 QPalette.ColorGroup.Active,
@@ -1574,7 +1565,9 @@ class RivenControlPanel(QWidget):
                 fields_str = ", ".join(tokens["healed_fields"])
                 self._lbl_theme_heal_hint.setText(f"ℹ {hint_txt}")
                 self._lbl_theme_heal_hint.setToolTip(
-                    f"Auto-healed tokens: {fields_str}"
+                    f"已自动微调配色项：{fields_str}"
+                    if is_zh
+                    else f"Auto-healed tokens: {fields_str}"
                 )
                 self._lbl_theme_heal_hint.setStyleSheet(
                     f"color: {tokens['info_text']}; font-size: {f11}px; background: transparent; border: none;"
@@ -3445,6 +3438,24 @@ class RivenControlPanel(QWidget):
                 setattr(self._settings, k, v)
         self.webhook_settings_changed.emit(dict(vals))
 
+    def _on_my_orders_whisper_push_toggled(self, enabled: bool) -> None:
+        self._settings.webhook_notify_whisper = bool(enabled)
+        if hasattr(self, "_webhook_panel") and self._webhook_panel is not None:
+            self._webhook_panel.load_from_settings(self._settings)
+            vals = self._webhook_panel.current_values()
+        else:
+            vals = {
+                "webhook_enabled": bool(self._settings.webhook_enabled),
+                "webhook_provider": str(self._settings.webhook_provider or "none"),
+                "webhook_url": str(self._settings.webhook_url or ""),
+                "webhook_notify_worldstate": bool(self._settings.webhook_notify_worldstate),
+                "webhook_notify_arbitration": bool(self._settings.webhook_notify_arbitration),
+                "webhook_notify_wishlist": bool(self._settings.webhook_notify_wishlist),
+                "webhook_notify_market": bool(self._settings.webhook_notify_market),
+                "webhook_notify_whisper": bool(self._settings.webhook_notify_whisper),
+            }
+        self.webhook_settings_changed.emit(dict(vals))
+
     def _refresh_collapsible_headers(self) -> None:
         lang = self._ui_lang
         if hasattr(self, "_btn_toggle_hotkeys"):
@@ -3992,6 +4003,9 @@ class RivenControlPanel(QWidget):
             orders.open_url_requested.connect(self.open_release_page_requested.emit)
             orders.wm_ign_changed.connect(self._on_my_orders_ign_changed)
             orders.jump_to_settings_requested.connect(self._focus_wm_ign_in_settings)
+            orders.sync_webhook_state(self._settings)
+            orders.whisper_push_toggled.connect(self._on_my_orders_whisper_push_toggled)
+            self.webhook_settings_changed.connect(orders.sync_webhook_state)
             real_w = orders
         elif tab_key == "market_price":
             from src.market_price_tab import MarketPriceTabWidget
