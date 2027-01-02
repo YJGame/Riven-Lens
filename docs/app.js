@@ -2182,12 +2182,19 @@ function renderWeeklyCard(d) {
     `);
   }
 
-  if (isLive(effCircuit) && (normList.length || spList.length)) {
+  if (normList.length || spList.length) {
+    // 无尽回廊按每周一 00:00 UTC（与深层/时光科研、执刑官同周期）刷新，不使用 2 小时双衍螺旋倒计时
+    const nowMs = Date.now();
+    const weeklyResetExpiry =
+      [deepArch?.expiry, tempArch?.expiry, archon?.expiry].find(
+        (ts) => ts && new Date(ts).getTime() > nowMs
+      ) || computeFallbackCircuit().expiry;
+    const circuitExpiry = weeklyResetExpiry || effCircuit.expiry || "";
     boxes.push(`
       <div class="weekly-box">
         <div class="weekly-box-head">
           <span class="weekly-box-title">${isEn() ? "🌀 Duviri · The Circuit" : "🌀 双衍王境 · 无尽回廊"}</span>
-          <span class="countdown" data-target="${esc(effCircuit.expiry || "")}">--:--</span>
+          <span class="countdown" data-target="${esc(circuitExpiry)}">--:--</span>
         </div>
         <div class="circuit-groups">
           <div class="circuit-group">
