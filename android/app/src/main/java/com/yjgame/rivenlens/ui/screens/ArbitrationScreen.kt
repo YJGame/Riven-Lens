@@ -59,7 +59,7 @@ fun ArbitrationScreen(client: ArbitrationClient) {
             try {
                 result = client.fetchUpcoming(hoursAhead = 24)
             } catch (e: Exception) {
-                errorMsg = e.message ?: "拉取仲裁数据失败"
+                errorMsg = e.message ?: tr("拉取仲裁数据失败", "Failed to fetch arbitration data")
             } finally {
                 loading = false
             }
@@ -80,11 +80,11 @@ fun ArbitrationScreen(client: ArbitrationClient) {
     }
     val tierOptions = listOf(
         "ALL" to tr("全部", "All"),
-        "S" to "S 级",
-        "A" to "A 级",
-        "B" to "B 级",
-        "C" to "C 级",
-        "D" to "D 级"
+        "S" to tr("S 级", "Tier S"),
+        "A" to tr("A 级", "Tier A"),
+        "B" to tr("B 级", "Tier B"),
+        "C" to tr("C 级", "Tier C"),
+        "D" to tr("D 级", "Tier D")
     )
     fun isSlotFav(slot: ArbitrationSlot): Boolean {
         val code = slot.nodeCode
@@ -186,7 +186,7 @@ fun ArbitrationScreen(client: ArbitrationClient) {
 
             errorMsg?.let {
                 Text(
-                    "加载失败：$it",
+                    tr("加载失败：$it", "Load failed: $it"),
                     color = CrimsonAlert,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -248,7 +248,7 @@ fun ArbitrationScreen(client: ArbitrationClient) {
         )
 
         errorMsg?.let {
-            Text("加载失败：$it", color = CrimsonAlert, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 4.dp))
+            Text(tr("加载失败：$it", "Load failed: $it"), color = CrimsonAlert, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 4.dp))
         }
 
         PullToRefreshBox(
@@ -412,7 +412,7 @@ private fun ArbitrationSlotCard(
                     )
                 }
                 Text(
-                    "${if (slot.meta.isDarkSector) "黑暗地带·" else ""}${slot.meta.missionType} · ${slot.meta.faction}",
+                    "${if (slot.meta.isDarkSector) tr("黑暗地带·", "Dark Sector · ") else ""}${slot.meta.missionType} · ${slot.meta.faction}",
                     style = MaterialTheme.typography.bodySmall,
                     color = VoidCyan
                 )

@@ -631,5 +631,9 @@ private fun wishlistCategoryLabel(cat: String): String = when (cat.lowercase()) 
     "部件", "part", "parts" -> tr("部件", "Parts")
     "虚空商人", "baro" -> tr("虚空商人", "Baro")
     "挂单", "order", "orders" -> tr("挂单", "Orders")
+    "挂单·出售" -> tr("挂单·出售", "Order · Sell")
+    "挂单·求购" -> tr("挂单·求购", "Order · Buy")
+    "交易查价" -> tr("交易查价", "Price Check")
+    "其他", "other" -> tr("其他", "Other")
     else -> cat.ifBlank { tr("其他", "Other") }
 }

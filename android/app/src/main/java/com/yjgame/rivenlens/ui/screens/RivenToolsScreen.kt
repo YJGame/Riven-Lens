@@ -57,6 +57,8 @@ import com.yjgame.rivenlens.data.AssetDataStore
 import com.yjgame.rivenlens.data.RivenWeaponInfo
 import com.yjgame.rivenlens.data.WishlistItem
 import com.yjgame.rivenlens.data.WishlistStore
+import com.yjgame.rivenlens.ui.i18n.isEnglish
+import com.yjgame.rivenlens.ui.i18n.pickLang
 import com.yjgame.rivenlens.ui.i18n.tr
 import com.yjgame.rivenlens.ui.theme.*
 import kotlinx.coroutines.launch
@@ -505,7 +507,11 @@ private fun PriceDatabaseSubTab(
         val cmd = WmOrdersClient.buildWhisperCommand(sellerName, enItemName, platinum)
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("WM Whisper", cmd))
-        Toast.makeText(context, "已复制私聊：$sellerName (${platinum}p)", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            context,
+            tr("已复制私聊：$sellerName (${platinum}p)", "Whisper copied: $sellerName (${platinum}p)"),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -542,7 +548,7 @@ private fun PriceDatabaseSubTab(
             if (primeResults.isNotEmpty()) {
                 item {
                     Text(
-                        "Prime 部件 (${primeResults.size})",
+                        tr("Prime 部件 (${primeResults.size})", "Prime Parts (${primeResults.size})"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = OrokinGold,
                         fontWeight = FontWeight.Bold
@@ -579,7 +585,7 @@ private fun PriceDatabaseSubTab(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = item.zhName,
+                                        text = pickLang(item.zhName, item.enName),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
@@ -643,14 +649,17 @@ private fun PriceDatabaseSubTab(
                                 }
                             }
 
-                            // Row 2: Compact English subtitle
-                            Text(
-                                text = item.enName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            // Row 2: Compact secondary subtitle
+                            val primeSub = if (isEnglish()) item.zhName else item.enName
+                            if (primeSub.isNotBlank() && primeSub != pickLang(item.zhName, item.enName)) {
+                                Text(
+                                    text = primeSub,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
 
                             // Row 3: Single compact price & market line (matching OrderCard)
                             val priceLine = buildAnnotatedString {
@@ -658,7 +667,7 @@ private fun PriceDatabaseSubTab(
                                     append("${"%.1f".format(item.platPrice)}p")
                                 }
                                 withStyle(SpanStyle(color = VoidCyan, fontWeight = FontWeight.Medium)) {
-                                    append("  ${item.ducats} 杜卡 · 量 ${item.volume}")
+                                    append(tr("  ${item.ducats} 杜卡 · 量 ${item.volume}", "  ${item.ducats} Ducats · Vol ${item.volume}"))
                                 }
                             }
                             Text(
@@ -688,7 +697,7 @@ private fun PriceDatabaseSubTab(
             if (wmResults.isNotEmpty()) {
                 item {
                     Text(
-                        "WM 全量词典 (${wmResults.size})",
+                        tr("WM 全量词典 (${wmResults.size})", "WM Dictionary (${wmResults.size})"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = VoidCyan,
                         fontWeight = FontWeight.Bold
@@ -719,7 +728,7 @@ private fun PriceDatabaseSubTab(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = item.zhName.ifEmpty { item.enName },
+                                    text = pickLang(item.zhName, item.enName),
                                     modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
@@ -759,7 +768,7 @@ private fun PriceDatabaseSubTab(
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                            contentDescription = "打开 WM",
+                                            contentDescription = tr("打开 WM", "Open WM"),
                                             tint = VoidCyan,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -874,7 +883,7 @@ private fun Top10SellersCollapsiblePanel(
     onCopyWhisper: (sellerName: String, platinum: Int) -> Unit
 ) {
     if (summary == null || summary.orders.isEmpty()) {
-        Text("暂无在线 (ingame) 卖单", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        Text(tr("暂无在线 (ingame) 卖单", "No online (ingame) sell orders"), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         return
     }
     Surface(
@@ -893,14 +902,17 @@ private fun Top10SellersCollapsiblePanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "实时在线最低 ${summary.minPrice}p · Top${summary.sampleCount}均 ${"%.1f".format(summary.avgPrice)}p",
+                    tr(
+                        "实时在线最低 ${summary.minPrice}p · Top${summary.sampleCount}均 ${"%.1f".format(summary.avgPrice)}p",
+                        "Live Min ${summary.minPrice}p · Top${summary.sampleCount} Avg ${"%.1f".format(summary.avgPrice)}p"
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = EmeraldOk,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    if (expanded) "[▼ 收起前${summary.orders.size}低价]" else "[▶ 展开前${summary.orders.size}低价]",
+                    if (expanded) tr("[▼ 收起前${summary.orders.size}低价]", "[▼ Hide Top ${summary.orders.size}]") else tr("[▶ 展开前${summary.orders.size}低价]", "[▶ Show Top ${summary.orders.size}]"),
                     style = MaterialTheme.typography.labelSmall,
                     color = VoidCyan,
                     fontWeight = FontWeight.Bold,
@@ -956,12 +968,15 @@ private fun Top10SellersCollapsiblePanel(
                                 border = BorderStroke(1.dp, BorderInk),
                                 modifier = Modifier.heightIn(min = 30.dp)
                             ) {
-                                Text("复制私聊", style = MaterialTheme.typography.labelSmall, color = VoidCyan, maxLines = 1, softWrap = false)
+                                Text(tr("复制私聊", "Whisper"), style = MaterialTheme.typography.labelSmall, color = VoidCyan, maxLines = 1, softWrap = false)
                             }
                         }
                     }
                     Text(
-                        "指令格式：/w <卖家> Hi! I want to buy: \"$enItemName\" for <价> platinum. (warframe.market)",
+                        tr(
+                            "指令格式：/w <卖家> Hi! I want to buy: \"$enItemName\" for <价> platinum. (warframe.market)",
+                            "Format: /w <seller> Hi! I want to buy: \"$enItemName\" for <price> platinum. (warframe.market)"
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         maxLines = 1,
@@ -1006,10 +1021,12 @@ private fun RivenCalculatorSubTab(
     val evalResult = remember(curWeapon, stats, rank) { evaluator.evaluate(curWeapon, stats, rank) }
     val curAttr = classAttrs.getOrNull(selectedAttrIdx)
 
+    val curWeaponDisplay = pickLang(curWeapon.zhName, curWeapon.enName)
+
     Column(Modifier.fillMaxSize()) {
         if (!isCompactHeight) {
             Text(
-                "${curWeapon.zhName} · ${tr("倾向", "Disp")} ${"%.2f".format(curWeapon.disposition)} · Lv.$rank/8",
+                "$curWeaponDisplay · ${tr("倾向", "Disp")} ${"%.2f".format(curWeapon.disposition)} · Lv.$rank/8",
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
                 maxLines = 1,
@@ -1028,7 +1045,7 @@ private fun RivenCalculatorSubTab(
                     OutlinedTextField(
                         value = weaponQuery,
                         onValueChange = { weaponQuery = it },
-                        placeholder = { Text("搜索武器（当前：${curWeapon.zhName} · 倾向 ${"%.2f".format(curWeapon.disposition)}）") },
+                        placeholder = { Text(tr("搜索武器（当前：$curWeaponDisplay · 倾向 ${"%.2f".format(curWeapon.disposition)}）", "Search weapon ($curWeaponDisplay · Disp ${"%.2f".format(curWeapon.disposition)})")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1040,7 +1057,7 @@ private fun RivenCalculatorSubTab(
                                         onWeaponChange(w)
                                         weaponQuery = ""
                                     },
-                                    label = { Text(w.zhName, maxLines = 1, softWrap = false) }
+                                    label = { Text(pickLang(w.zhName, w.enName), maxLines = 1, softWrap = false) }
                                 )
                             }
                         }
@@ -1055,7 +1072,14 @@ private fun RivenCalculatorSubTab(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV)) {
                         Text(evalResult.summaryText, color = OrokinGold, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(4.dp))
-                        Text("紫卡等级：$rank / 8（按 (等级+1)/9 动态折算上下限）", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text(
+                            tr(
+                                "紫卡等级：$rank / 8（按 (等级+1)/9 动态折算上下限）",
+                                "Riven Rank: $rank / 8 (scaled by (rank+1)/9)"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
                         Slider(
                             value = rank.toFloat(),
                             onValueChange = { onRankChange(it.roundToInt()) },
@@ -1063,9 +1087,9 @@ private fun RivenCalculatorSubTab(
                             steps = 7
                         )
                         evalResult.recommendedTier?.let { tier ->
-                            Text("推荐正词条：${tier.positives.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk)
+                            Text(tr("推荐正词条：${tier.positives.joinToString(" / ")}", "Recommended +: ${tier.positives.joinToString(" / ")}"), style = MaterialTheme.typography.bodySmall, color = EmeraldOk)
                             if (tier.negatives.isNotEmpty()) {
-                                Text("推荐负词条：${tier.negatives.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = VoidCyan)
+                                Text(tr("推荐负词条：${tier.negatives.joinToString(" / ")}", "Recommended -: ${tier.negatives.joinToString(" / ")}"), style = MaterialTheme.typography.bodySmall, color = VoidCyan)
                             }
                         }
                     }
@@ -1078,7 +1102,7 @@ private fun RivenCalculatorSubTab(
                     border = BorderStroke(1.dp, BorderInk)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("添加词条 (最多 3 正 1 负)", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text(tr("添加词条 (最多 3 正 1 负)", "Add Stat (Max 3+ 1-)"), fontWeight = FontWeight.SemiBold, color = TextPrimary)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1092,12 +1116,18 @@ private fun RivenCalculatorSubTab(
                                 border = BorderStroke(1.dp, BorderInk),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                             ) {
-                                Text(curAttr?.zhName ?: "选择词条", color = TextPrimary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    curAttr?.let { pickLang(it.zhName, it.enName) } ?: tr("选择词条", "Select Stat"),
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             OutlinedTextField(
                                 value = valInput,
                                 onValueChange = { valInput = it },
-                                label = { Text("数值") },
+                                label = { Text(tr("数值", "Value")) },
                                 singleLine = true,
                                 modifier = Modifier.width(84.dp)
                             )
@@ -1117,7 +1147,7 @@ private fun RivenCalculatorSubTab(
                                     borderColor = BorderInk,
                                     selectedBorderColor = BorderInk
                                 ),
-                                label = { Text(if (isNegInput) "负" else "正", maxLines = 1, softWrap = false) }
+                                label = { Text(if (isNegInput) tr("负", "-") else tr("正", "+"), maxLines = 1, softWrap = false) }
                             )
                         }
                         if (isCompactHeight) {
@@ -1146,7 +1176,10 @@ private fun RivenCalculatorSubTab(
                     ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = cardPadV), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                "综合评级：${evalResult.overallGrade} 级 (${evalResult.overallScore.roundToInt()} 分)",
+                                tr(
+                                    "综合评级：${evalResult.overallGrade} 级 (${evalResult.overallScore.roundToInt()} 分)",
+                                    "Overall Grade: ${evalResult.overallGrade} (${evalResult.overallScore.roundToInt()} pts)"
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = OrokinGold,
                                 fontWeight = FontWeight.ExtraBold
@@ -1160,7 +1193,7 @@ private fun RivenCalculatorSubTab(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    "  理论区间：${RivenEvaluator.formatStatRange(r)}",
+                                    tr("  理论区间：${RivenEvaluator.formatStatRange(r)}", "  Range: ${RivenEvaluator.formatStatRange(r)}"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
@@ -1207,7 +1240,7 @@ private fun RivenCalculatorSubTab(
                                 onWeaponChange(w)
                                 weaponQuery = ""
                             },
-                            label = { Text(w.zhName, maxLines = 1, softWrap = false) }
+                            label = { Text(pickLang(w.zhName, w.enName), maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -1215,7 +1248,7 @@ private fun RivenCalculatorSubTab(
             OutlinedTextField(
                 value = weaponQuery,
                 onValueChange = { weaponQuery = it },
-                placeholder = { Text("搜索武器（当前：${curWeapon.zhName} · 倾向 ${"%.2f".format(curWeapon.disposition)}）") },
+                placeholder = { Text(tr("搜索武器（当前：$curWeaponDisplay · 倾向 ${"%.2f".format(curWeapon.disposition)}）", "Search weapon ($curWeaponDisplay · Disp ${"%.2f".format(curWeapon.disposition)})")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             )
@@ -1344,10 +1377,13 @@ private fun BuildOptimizerSubTab(
     var weaponFilterExpanded by remember { mutableStateOf(false) }
     var incarnonExpanded by remember(curWeapon.slug) { mutableStateOf(false) }
 
+    val curWeaponName = pickLang(curWeapon.zhName, curWeapon.enName)
+    val curCatDisplay = weaponCategoryDisplay(buildOptimizer.weaponCategoryLabel(curWeapon))
+
     Column(Modifier.fillMaxSize()) {
         if (!isCompactHeight) {
             Text(
-                "${curWeapon.zhName} · ${buildOptimizer.weaponCategoryLabel(curWeapon)} · ${tr("预估", "Est.")} ${"%.2f".format(rec.estimatedDpsMultiplier)}x",
+                "$curWeaponName · $curCatDisplay · ${tr("预估", "Est.")} ${"%.2f".format(rec.estimatedDpsMultiplier)}x",
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
                 maxLines = 1,
@@ -1366,7 +1402,7 @@ private fun BuildOptimizerSubTab(
                     OutlinedTextField(
                         value = weaponQuery,
                         onValueChange = { weaponQuery = it },
-                        placeholder = { Text("搜索武器（当前：${curWeapon.zhName} · ${buildOptimizer.weaponCategoryLabel(curWeapon)}）") },
+                        placeholder = { Text(tr("搜索武器（当前：$curWeaponName · $curCatDisplay）", "Search weapon ($curWeaponName · $curCatDisplay)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1393,7 +1429,7 @@ private fun BuildOptimizerSubTab(
                                         borderColor = BorderInk,
                                         selectedBorderColor = BorderInk
                                     ),
-                                    label = { Text(w.zhName, maxLines = 1, softWrap = false) }
+                                    label = { Text(pickLang(w.zhName, w.enName), maxLines = 1, softWrap = false) }
                                 )
                             }
                         }
@@ -1412,7 +1448,10 @@ private fun BuildOptimizerSubTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "武器分类筛选（${supportedWeapons.size} 把可用 · $selectedCategory）",
+                                tr(
+                                    "武器分类筛选（${supportedWeapons.size} 把可用 · ${weaponCategoryDisplay(selectedCategory)}）",
+                                    "Weapon Category (${supportedWeapons.size} available · ${weaponCategoryDisplay(selectedCategory)})"
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = VoidCyan,
                                 modifier = Modifier.weight(1f),
@@ -1420,7 +1459,7 @@ private fun BuildOptimizerSubTab(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                if (weaponFilterExpanded) "[▼ 收起]" else "[▶ 展开]",
+                                if (weaponFilterExpanded) tr("[▼ 收起]", "[▼ Hide]") else tr("[▶ 展开]", "[▶ Open]"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VoidCyan,
                                 fontWeight = FontWeight.Bold,
@@ -1448,7 +1487,7 @@ private fun BuildOptimizerSubTab(
                                             borderColor = BorderInk,
                                             selectedBorderColor = BorderInk
                                         ),
-                                        label = { Text(cat, maxLines = 1, softWrap = false) }
+                                        label = { Text(weaponCategoryDisplay(cat), maxLines = 1, softWrap = false) }
                                     )
                                 }
                             }
@@ -1475,12 +1514,12 @@ private fun BuildOptimizerSubTab(
                                                 borderColor = BorderInk,
                                                 selectedBorderColor = BorderInk
                                             ),
-                                            label = { Text(w.zhName, maxLines = 1, softWrap = false) }
+                                            label = { Text(pickLang(w.zhName, w.enName), maxLines = 1, softWrap = false) }
                                         )
                                     }
                                 }
                                 if (filteredWeapons.isEmpty()) {
-                                    Text("无匹配的可用配装武器（已过滤无白值条目）", style = MaterialTheme.typography.labelSmall, color = AmberWarn)
+                                    Text(tr("无匹配的可用配装武器（已过滤无白值条目）", "No matching weapons with base stats"), style = MaterialTheme.typography.labelSmall, color = AmberWarn)
                                 }
                             }
                         }
@@ -1494,8 +1533,8 @@ private fun BuildOptimizerSubTab(
                     border = BorderStroke(1.dp, BorderInk)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV)) {
-                        Text("${curWeapon.zhName} · 避稀释 7 卡 + 赋能推荐", fontWeight = FontWeight.Bold, color = OrokinGold)
-                        Text("预估 DPS 倍率：${"%.2f".format(rec.estimatedDpsMultiplier)}x", color = EmeraldOk, fontWeight = FontWeight.SemiBold)
+                        Text(tr("$curWeaponName · 避稀释 7 卡 + 赋能推荐", "$curWeaponName · 7-Mod + Arcane Build"), fontWeight = FontWeight.Bold, color = OrokinGold)
+                        Text(tr("预估 DPS 倍率：${"%.2f".format(rec.estimatedDpsMultiplier)}x", "Est. DPS Multiplier: ${"%.2f".format(rec.estimatedDpsMultiplier)}x"), color = EmeraldOk, fontWeight = FontWeight.SemiBold)
                         if (priorityAugments.isNotEmpty()) {
                             Spacer(Modifier.height(4.dp))
                             Text(
@@ -1508,7 +1547,10 @@ private fun BuildOptimizerSubTab(
                         if (supportsValence) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "效价加成（赤毒/信条/终幕）：${valencePct.roundToInt()}%（范围 25% ~ 60%）",
+                                tr(
+                                    "效价加成（赤毒/信条/终幕）：${valencePct.roundToInt()}%（范围 25% ~ 60%）",
+                                    "Valence Bonus (Kuva/Tenet/Coda): ${valencePct.roundToInt()}% (25% ~ 60%)"
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = PurpleRiven,
                                 fontWeight = FontWeight.SemiBold
@@ -1577,14 +1619,18 @@ private fun BuildOptimizerSubTab(
                         border = BorderStroke(1.dp, BorderInk)
                     ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV)) {
-                            Text("推荐武器赋能", style = MaterialTheme.typography.labelMedium, color = VoidCyan)
-                            Text("${arc.nameZh} (${arc.nameEn})", fontWeight = FontWeight.Bold, color = OrokinGold)
+                            Text(tr("推荐武器赋能", "Recommended Arcane"), style = MaterialTheme.typography.labelMedium, color = VoidCyan)
+                            Text(
+                                if (isEnglish()) "${arc.nameEn} (${arc.nameZh})" else "${arc.nameZh} (${arc.nameEn})",
+                                fontWeight = FontWeight.Bold,
+                                color = OrokinGold
+                            )
                         }
                     }
                 }
             }
 
-            item { Text("推荐 7 张 Mod（第 8 槽为当前紫卡）", color = VoidCyan, fontWeight = FontWeight.Bold) }
+            item { Text(tr("推荐 7 张 Mod（第 8 槽为当前紫卡）", "Recommended 7 Mods (Slot 8 = Riven)"), color = VoidCyan, fontWeight = FontWeight.Bold) }
             items(rec.selectedMods, key = { it.id }) { mod ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = SurfaceCard),
@@ -1596,8 +1642,12 @@ private fun BuildOptimizerSubTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(mod.nameZh, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text(mod.nameEn, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            val modPrimary = pickLang(mod.nameZh, mod.nameEn)
+                            val modSecondary = if (isEnglish()) mod.nameZh else mod.nameEn
+                            Text(modPrimary, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            if (modSecondary.isNotBlank() && modSecondary != modPrimary) {
+                                Text(modSecondary, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            }
                         }
                         if (mod.exclusiveGroup.isNotEmpty()) {
                             Text(mod.exclusiveGroup, style = MaterialTheme.typography.labelSmall, color = OrokinGold, maxLines = 1, softWrap = false)
@@ -1618,7 +1668,7 @@ private fun BuildOptimizerSubTab(
                     ) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text("一键导入 WFSim (wfsim.app)", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                        Text(tr("一键导入 WFSim (wfsim.app)", "Open in WFSim (wfsim.app)"), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1648,7 +1698,7 @@ private fun BuildOptimizerSubTab(
                                 borderColor = BorderInk,
                                 selectedBorderColor = BorderInk
                             ),
-                            label = { Text(w.zhName, maxLines = 1, softWrap = false) }
+                            label = { Text(pickLang(w.zhName, w.enName), maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -1656,7 +1706,7 @@ private fun BuildOptimizerSubTab(
             OutlinedTextField(
                 value = weaponQuery,
                 onValueChange = { weaponQuery = it },
-                placeholder = { Text("搜索武器（当前：${curWeapon.zhName} · ${buildOptimizer.weaponCategoryLabel(curWeapon)}）") },
+                placeholder = { Text(tr("搜索武器（当前：$curWeaponName · $curCatDisplay）", "Search weapon ($curWeaponName · $curCatDisplay)")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             )
@@ -1693,4 +1743,15 @@ private fun BuildOptimizerSubTab(
             }
         }
     }
+}
+
+private fun weaponCategoryDisplay(catZh: String): String = when (catZh) {
+    "全部" -> tr("全部", "All")
+    "步枪" -> tr("步枪", "Rifle")
+    "霰弹枪" -> tr("霰弹枪", "Shotgun")
+    "手枪" -> tr("手枪", "Pistol")
+    "近战" -> tr("近战", "Melee")
+    "组合枪" -> tr("组合枪", "Kitgun")
+    "空战枪械" -> tr("空战枪械", "Archgun")
+    else -> tr(catZh, "Other")
 }

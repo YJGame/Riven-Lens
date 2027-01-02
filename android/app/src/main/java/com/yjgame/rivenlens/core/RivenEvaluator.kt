@@ -4,6 +4,8 @@ import com.yjgame.rivenlens.data.AssetDataStore
 import com.yjgame.rivenlens.data.RecommendedTier
 import com.yjgame.rivenlens.data.RivenAttributeDef
 import com.yjgame.rivenlens.data.RivenWeaponInfo
+import com.yjgame.rivenlens.ui.i18n.pickLang
+import com.yjgame.rivenlens.ui.i18n.tr
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -132,11 +134,17 @@ class RivenEvaluator(private val store: AssetDataStore) {
         val overallScore = (posAvg * 0.75 + tierBonus.coerceAtMost(25.0)).coerceIn(0.0, 100.0)
         val overallGrade = gradeFromPercent(overallScore)
 
+        val wName = pickLang(weapon.zhName, weapon.enName)
         val summary = buildString {
-            append("${weapon.zhName} · 倾向 ${"%.2f".format(dispo)} · 等级 $clampedRank/8 · $comboKey")
+            append(
+                tr(
+                    "$wName · 倾向 ${"%.2f".format(dispo)} · 等级 $clampedRank/8 · $comboKey",
+                    "$wName · Disp ${"%.2f".format(dispo)} · Rank $clampedRank/8 · $comboKey"
+                )
+            )
             if (tier != null) {
-                append(" · 命中推荐 ${recHits}/${posStats.size}")
-                if (negHit) append(" + 优质负词条")
+                append(tr(" · 命中推荐 ${recHits}/${posStats.size}", " · Recommended ${recHits}/${posStats.size}"))
+                if (negHit) append(tr(" + 优质负词条", " + Ideal Curse"))
             }
         }
 

@@ -22,6 +22,9 @@ import com.yjgame.rivenlens.MainActivity
 import com.yjgame.rivenlens.R
 import com.yjgame.rivenlens.data.AssetDataStore
 import com.yjgame.rivenlens.data.PrefsStore
+import com.yjgame.rivenlens.ui.i18n.pickLang
+import com.yjgame.rivenlens.ui.i18n.setAppLanguage
+import com.yjgame.rivenlens.ui.i18n.tr
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
@@ -55,10 +58,10 @@ class AlertWorker(
                 if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                     val channel = NotificationChannel(
                         CHANNEL_ID,
-                        CHANNEL_NAME,
+                        tr(CHANNEL_NAME, "Riven Lens · Game Alerts"),
                         NotificationManager.IMPORTANCE_DEFAULT
                     ).apply {
-                        description = CHANNEL_DESC
+                        description = tr(CHANNEL_DESC, "Background alerts for rare alerts/invasions, Baro Ki'Teer arrival, and favorite Arbitrations")
                     }
                     nm.createNotificationChannel(channel)
                 }
@@ -98,12 +101,16 @@ class AlertWorker(
 
         fun sendTestNotification(context: Context): Boolean {
             val appCtx = context.applicationContext
+            setAppLanguage(PrefsStore(appCtx).languageMode)
             ensureChannel(appCtx)
             return postNotification(
                 context = appCtx,
                 notificationId = 9001,
-                title = "裂罅透镜 · 测试推送",
-                body = "后台提醒渠道运行正常，将在警报/虚空商人/收藏仲裁触发时通知你。"
+                title = tr("裂罅透镜 · 测试推送", "Riven Lens · Test Alert"),
+                body = tr(
+                    "后台提醒渠道运行正常，将在警报/虚空商人/收藏仲裁触发时通知你。",
+                    "Background alerts are active and will notify you for rare alerts, Baro Ki'Teer, and favorite Arbitrations."
+                )
             )
         }
 
@@ -142,6 +149,7 @@ class AlertWorker(
 
     override suspend fun doWork(): Result {
         val prefs = PrefsStore(applicationContext)
+        setAppLanguage(prefs.languageMode)
         if (!prefs.bgNotifyEnabled) return Result.success()
         if (!hasNotificationPermission(applicationContext)) return Result.success()
 
@@ -193,7 +201,7 @@ class AlertWorker(
             if (postNotification(
                     context = applicationContext,
                     notificationId = stableId(dedupKey),
-                    title = "稀有警报 · ${alert.titleZh.ifBlank { "限时警报" }}",
+                    title = "${tr("稀有警报", "Rare Alert")} · ${alert.titleZh.ifBlank { tr("限时警报", "Alert") }}",
                     body = summary
                 )
             ) {
@@ -214,7 +222,7 @@ class AlertWorker(
             if (postNotification(
                     context = applicationContext,
                     notificationId = stableId(dedupKey),
-                    title = "稀有入侵奖励",
+                    title = tr("稀有入侵奖励", "Rare Invasion Reward"),
                     body = body
                 )
             ) {
@@ -228,13 +236,13 @@ class AlertWorker(
         if (!vt.active) return
         val dedupKey = "baro:${vt.startEpochSec}"
         if (isAlreadyNotified(dedupKey)) return
-        val loc = vt.location.ifBlank { "中继站" }
-        val countSuffix = if (vt.inventoryCount > 0) "，共 ${vt.inventoryCount} 件商品" else ""
+        val loc = vt.location.ifBlank { tr("中继站", "Relay") }
+        val countSuffix = if (vt.inventoryCount > 0) tr("，共 ${vt.inventoryCount} 件商品", " (${vt.inventoryCount} items)") else ""
         if (postNotification(
                 context = applicationContext,
                 notificationId = stableId(dedupKey),
-                title = "虚空商人 Baro Ki'Teer 已抵达",
-                body = "当前位置：$loc$countSuffix"
+                title = tr("虚空商人 Baro Ki'Teer 已抵达", "Baro Ki'Teer Has Arrived"),
+                body = "${tr("当前位置", "Location")}: $loc$countSuffix"
             )
         ) {
             markNotified(dedupKey)
@@ -252,11 +260,12 @@ class AlertWorker(
 
             val dedupKey = "arby:${slot.nodeCode}:${slot.startEpochSec}"
             if (isAlreadyNotified(dedupKey)) continue
-            val body = "${slot.meta.nodeZh} (${slot.meta.planetZh}) · ${slot.meta.missionType} · ${slot.meta.tier} 级"
+            val nodeName = pickLang(slot.meta.nodeZh, slot.meta.nodeEn)
+            val body = "$nodeName (${slot.meta.planetZh}) · ${slot.meta.missionType} · ${tr("${slot.meta.tier} 级", "Tier ${slot.meta.tier}")}"
             if (postNotification(
                     context = applicationContext,
                     notificationId = stableId(dedupKey),
-                    title = "收藏仲裁即将开启 / 进行中",
+                    title = tr("收藏仲裁即将开启 / 进行中", "Favorite Arbitration Active / Upcoming"),
                     body = body
                 )
             ) {

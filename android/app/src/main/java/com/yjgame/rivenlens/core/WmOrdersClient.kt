@@ -1,6 +1,7 @@
 package com.yjgame.rivenlens.core
 
 import com.yjgame.rivenlens.data.AssetDataStore
+import com.yjgame.rivenlens.ui.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -60,7 +61,12 @@ class WmOrdersClient(private val store: AssetDataStore) {
         val url = "https://api.warframe.market/v2/orders/user/$slug"
         WmRateLimiter.executeWmGet(url) { resp ->
             if (!resp.isSuccessful) {
-                throw IllegalStateException("WM 返回 HTTP ${resp.code}，请检查游戏内 ID 是否正确")
+                throw IllegalStateException(
+                    tr(
+                        "WM 返回 HTTP ${resp.code}，请检查游戏内 ID 是否正确",
+                        "WM returned HTTP ${resp.code}. Please check your in-game name."
+                    )
+                )
             }
             val body = resp.body?.string().orEmpty()
             parseUserOrdersV2(body)

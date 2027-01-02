@@ -45,6 +45,8 @@ import com.yjgame.rivenlens.data.AssetDataStore
 import com.yjgame.rivenlens.data.PrefsStore
 import com.yjgame.rivenlens.data.WishlistItem
 import com.yjgame.rivenlens.data.WishlistStore
+import com.yjgame.rivenlens.ui.i18n.isEnglish
+import com.yjgame.rivenlens.ui.i18n.pickLang
 import com.yjgame.rivenlens.ui.i18n.tr
 import com.yjgame.rivenlens.ui.theme.*
 import kotlinx.coroutines.delay
@@ -543,7 +545,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                 ) {
                     item(key = "sec_cycles") {
                         CollapsibleSection(
-                            title = "时间周期 (${data.cycles.size})",
+                            title = tr("时间周期 (${data.cycles.size})", "World Cycles (${data.cycles.size})"),
                             collapsed = "sec_cycles" !in expandedSections,
                             onToggle = { toggleSection("sec_cycles") }
                         ) {
@@ -697,7 +699,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                 val isOwned = ownedKey in baroOwnedKeys
                                                 val wishId = "baro_${ownedKey.lowercase()}"
                                                 val isWished = wishId in wishlistIds
-                                                val displayName = item.itemZh.ifBlank { item.itemEn }
+                                                val displayName = pickLang(item.itemZh, item.itemEn)
                                                 Surface(
                                                     color = if (isOwned) ObsidianBg else SurfaceElevated,
                                                     shape = RoundedCornerShape(8.dp),
@@ -735,7 +737,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                                             nameZh = item.itemZh.ifBlank { item.itemEn },
                                                                             nameEn = item.itemEn.ifBlank { item.itemZh },
                                                                             category = item.category.ifBlank { "baro" },
-                                                                            note = "${item.ducats}杜卡德 / ${"%,d".format(item.credits)}星币"
+                                                                            note = "${item.ducats} ${tr("杜卡德", "Ducats")} / ${"%,d".format(item.credits)} ${tr("星币", "Cr")}"
                                                                         )
                                                                     )
                                                                 },
@@ -826,17 +828,22 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
 
             // ======================== 1. 虚空裂缝 (筛选栏默认折叠 + 摘要 + 重置) ========================
             1 -> {
-                val modeLabels = listOf("全部", "普通", "钢铁", "风暴")
+                val modeLabels = listOf(
+                    tr("全部", "All"),
+                    tr("普通", "Normal"),
+                    tr("钢铁", "Steel Path"),
+                    tr("风暴", "Void Storm")
+                )
                 val availableMissions = remember(data.fissures, selectedMissions) {
                     (CANONICAL_FISSURE_MISSIONS + data.fissures.map { it.missionType } + selectedMissions)
                         .filter { it.isNotBlank() }
                         .distinct()
                 }
                 val hasActiveFilters = fissureMode != 0 || selectedMissions.isNotEmpty() || fissureQuery.isNotBlank()
-                val filterSummary = remember(fissureMode, selectedMissions, fissureQuery) {
+                val filterSummary = remember(fissureMode, selectedMissions, fissureQuery, isEnglish()) {
                     buildList {
                         if (fissureMode != 0) add(modeLabels[fissureMode])
-                        if (selectedMissions.isNotEmpty()) add(selectedMissions.sorted().joinToString(" · "))
+                        if (selectedMissions.isNotEmpty()) add(selectedMissions.sorted().map { fissureMissionDisplay(it) }.joinToString(" · "))
                         if (fissureQuery.isNotBlank()) add("“${fissureQuery.trim()}”")
                     }.joinToString(" · ")
                 }
@@ -850,7 +857,8 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                     val missionOk = selectedMissions.isEmpty() || f.missionType in selectedMissions
                     val q = fissureQuery.trim().lowercase()
                     val qOk = q.isEmpty() || f.node.lowercase().contains(q) ||
-                        f.missionType.lowercase().contains(q) || f.tier.lowercase().contains(q) ||
+                        f.missionType.lowercase().contains(q) || fissureMissionDisplay(f.missionType).lowercase().contains(q) ||
+                        f.tier.lowercase().contains(q) ||
                         f.enemy.lowercase().contains(q)
                     modeOk && missionOk && qOk
                 }
@@ -862,11 +870,11 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                     item(key = "sec_fissure_filters") {
                         val filtersCollapsed = "sec_fissure_filters" !in expandedSections
                         CollapsibleSection(
-                            title = "裂缝筛选条件",
+                            title = tr("裂缝筛选条件", "Fissure Filters"),
                             collapsed = filtersCollapsed,
                             onToggle = { toggleSection("sec_fissure_filters") },
                             titleColor = VoidCyan,
-                            summaryText = if (filtersCollapsed && hasActiveFilters) "已选: $filterSummary" else null,
+                            summaryText = if (filtersCollapsed && hasActiveFilters) "${tr("已选", "Active")}: $filterSummary" else null,
                             trailingHeaderContent = if (hasActiveFilters) {
                                 {
                                     TextButton(
@@ -879,7 +887,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         modifier = Modifier.heightIn(min = 28.dp)
                                     ) {
                                         Text(
-                                            "[重置]",
+                                            tr("[重置]", "[Reset]"),
                                             color = CrimsonAlert,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
@@ -890,7 +898,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 }
                             } else null
                         ) {
-                            Text("难度模式", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            Text(tr("难度模式", "Difficulty"), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -904,7 +912,14 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 }
                             }
 
-                            Text("任务类型多选 (${selectedMissions.size}/${availableMissions.size})", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            Text(
+                                tr(
+                                    "任务类型多选 (${selectedMissions.size}/${availableMissions.size})",
+                                    "Mission Types (${selectedMissions.size}/${availableMissions.size})"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -916,7 +931,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         onClick = {
                                             selectedMissions = if (isSel) selectedMissions - mType else selectedMissions + mType
                                         },
-                                        label = { Text(mType) }
+                                        label = { Text(fissureMissionDisplay(mType)) }
                                     )
                                 }
                             }
@@ -924,7 +939,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                             OutlinedTextField(
                                 value = fissureQuery,
                                 onValueChange = { fissureQuery = it },
-                                placeholder = { Text("搜索纪元/任务/星球节点...") },
+                                placeholder = { Text(tr("搜索纪元/任务/星球节点...", "Search tier / mission / node...")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -933,12 +948,12 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
 
                     item(key = "sec_fissure_list") {
                         CollapsibleSection(
-                            title = "实时裂缝列表 (${filtered.size} / ${data.fissures.size})",
+                            title = tr("实时裂缝列表 (${filtered.size} / ${data.fissures.size})", "Active Fissures (${filtered.size} / ${data.fissures.size})"),
                             collapsed = "sec_fissure_list" !in expandedSections,
                             onToggle = { toggleSection("sec_fissure_list") }
                         ) {
                             if (filtered.isEmpty()) {
-                                Text("当前筛选条件下暂无进行中的虚空裂缝。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Text(tr("当前筛选条件下暂无进行中的虚空裂缝。", "No active Void Fissures match the current filters."), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                             } else {
                                 filtered.forEach { f ->
                                     Surface(
@@ -953,12 +968,12 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         ) {
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 val tag = when {
-                                                    f.isSteelPath -> "【钢铁】"
-                                                    f.isStorm -> "【风暴】"
+                                                    f.isSteelPath -> tr("【钢铁】", "[SP] ")
+                                                    f.isStorm -> tr("【风暴】", "[Storm] ")
                                                     else -> ""
                                                 }
                                                 val factionKey = WorldStateClient.resolveFactionIconKey(f.enemy)
-                                                Text("$tag${f.tier} · ${f.missionType}", fontWeight = FontWeight.Bold, color = OrokinGold)
+                                                Text("$tag${f.tier} · ${fissureMissionDisplay(f.missionType)}", fontWeight = FontWeight.Bold, color = OrokinGold)
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1032,7 +1047,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 val done = taskKey in completedTasks
                                 val collapsed = done || ("sec_sortie" !in expandedSections)
                                 CollapsibleSection(
-                                    title = "每日突击 · ${s.boss} (${s.faction})",
+                                    title = tr("每日突击 · ${s.boss} (${s.faction})", "Sortie · ${s.boss} (${s.faction})"),
                                     collapsed = collapsed,
                                     onToggle = {
                                         if (done) toggleTaskCompletion(taskKey, "sec_sortie", s.expiryEpochSec)
@@ -1041,7 +1056,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     dimmed = done,
                                     trailingHeaderContent = {
                                         if (done) {
-                                            CompactBadge("✓ 已完成", EmeraldOk)
+                                            CompactBadge(tr("✓ 已完成", "✓ Done"), EmeraldOk)
                                         } else {
                                             Text(WorldStateClient.formatCountdown(s.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
                                         }
@@ -1051,9 +1066,9 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     }
                                 ) {
                                     s.stages.forEachIndexed { idx, st ->
-                                        Text("${idx + 1}. 【${st.missionType}】${st.node}", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                                        Text("${idx + 1}. 【${fissureMissionDisplay(st.missionType)}】${st.node}", color = TextPrimary, fontWeight = FontWeight.SemiBold)
                                         if (st.modifier.isNotEmpty()) {
-                                            Text("   要求/词条：${st.modifier}", style = MaterialTheme.typography.bodySmall, color = AmberWarn)
+                                            Text(tr("   要求/词条：${st.modifier}", "   Modifier: ${st.modifier}"), style = MaterialTheme.typography.bodySmall, color = AmberWarn)
                                         }
                                     }
                                 }
@@ -1065,7 +1080,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 val done = taskKey in completedTasks
                                 val collapsed = done || ("sec_archon" !in expandedSections)
                                 CollapsibleSection(
-                                    title = "执刑官猎杀 · ${a.boss}",
+                                    title = tr("执刑官猎杀 · ${a.boss}", "Archon Hunt · ${a.boss}"),
                                     collapsed = collapsed,
                                     onToggle = {
                                         if (done) toggleTaskCompletion(taskKey, "sec_archon", a.expiryEpochSec)
@@ -1076,7 +1091,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     dimmed = done,
                                     trailingHeaderContent = {
                                         if (done) {
-                                            CompactBadge("✓ 已完成", EmeraldOk)
+                                            CompactBadge(tr("✓ 已完成", "✓ Done"), EmeraldOk)
                                         } else {
                                             Text(WorldStateClient.formatCountdown(a.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
                                         }
@@ -1086,7 +1101,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     }
                                 ) {
                                     a.stages.forEachIndexed { idx, st ->
-                                        Text("${idx + 1}. 【${st.missionType}】${st.node}", color = TextPrimary)
+                                        Text("${idx + 1}. 【${fissureMissionDisplay(st.missionType)}】${st.node}", color = TextPrimary)
                                     }
                                 }
                             }
@@ -1107,7 +1122,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     dimmed = done,
                                     trailingHeaderContent = {
                                         if (done) {
-                                            CompactBadge("✓ 已完成", EmeraldOk)
+                                            CompactBadge(tr("✓ 已完成", "✓ Done"), EmeraldOk)
                                         } else {
                                             Text(WorldStateClient.formatCountdown(ar.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
                                         }
@@ -1119,15 +1134,19 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     ar.stages.forEachIndexed { idx, st ->
                                         Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp)) {
                                             Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text("阶段 ${idx + 1} · 任务类型：${st.missionTypeZh}", fontWeight = FontWeight.Bold, color = OrokinGold)
+                                                Text(
+                                                    tr("阶段 ${idx + 1} · 任务类型：${st.missionTypeZh}", "Stage ${idx + 1} · Mission: ${fissureMissionDisplay(st.missionTypeZh)}"),
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = OrokinGold
+                                                )
                                                 st.deviation?.let { d ->
-                                                    Text("变异：${d.nameZh}", color = VoidCyan, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                    Text(tr("变异：${d.nameZh}", "Deviation: ${d.nameZh}"), color = VoidCyan, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                                     if (d.descZh.isNotEmpty()) {
                                                         Text("  ${d.descZh}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                                                     }
                                                 }
                                                 st.risks.forEach { rk ->
-                                                    val prefix = if (rk.isHard) "【精英风险】" else "【风险】"
+                                                    val prefix = if (rk.isHard) tr("【精英风险】", "[Elite Risk] ") else tr("【风险】", "[Risk] ")
                                                     Text("$prefix${rk.nameZh}", color = if (rk.isHard) CrimsonAlert else AmberWarn, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                                     if (rk.descZh.isNotEmpty()) {
                                                         Text("  ${rk.descZh}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -1137,9 +1156,9 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         }
                                     }
                                     if (ar.personalModifiers.isNotEmpty()) {
-                                        Text("个人限制条件：", fontWeight = FontWeight.Bold, color = AmberWarn, style = MaterialTheme.typography.bodySmall)
+                                        Text(tr("个人限制条件：", "Personal Modifiers:"), fontWeight = FontWeight.Bold, color = AmberWarn, style = MaterialTheme.typography.bodySmall)
                                         ar.personalModifiers.forEach { pm ->
-                                            Text("• ${pm.nameZh}：${pm.descZh}", color = TextPrimary, style = MaterialTheme.typography.bodySmall)
+                                            Text("• ${pm.nameZh}: ${pm.descZh}", color = TextPrimary, style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
                                 }
@@ -1151,7 +1170,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 val done = taskKey in completedTasks
                                 val collapsed = done || ("sec_circuit" !in expandedSections)
                                 CollapsibleSection(
-                                    title = "无尽回廊 (The Circuit)",
+                                    title = tr("无尽回廊 (The Circuit)", "The Circuit"),
                                     collapsed = collapsed,
                                     onToggle = {
                                         if (done) toggleTaskCompletion(taskKey, "sec_circuit", nextWeeklyExp)
@@ -1159,14 +1178,14 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     },
                                     dimmed = done,
                                     trailingHeaderContent = {
-                                        if (done) CompactBadge("✓ 已完成", EmeraldOk)
+                                        if (done) CompactBadge(tr("✓ 已完成", "✓ Done"), EmeraldOk)
                                         TaskCompleteButton(done = done) {
                                             toggleTaskCompletion(taskKey, "sec_circuit", nextWeeklyExp)
                                         }
                                     }
                                 ) {
                                     if (cir.normalFrames.isNotEmpty()) {
-                                        Text("普通战甲 (3 选 1 · 按获取难度排序)", style = MaterialTheme.typography.bodySmall, color = VoidCyan)
+                                        Text(tr("普通战甲 (3 选 1 · 按获取难度排序)", "Normal Warframes (Pick 1 of 3 · by farm difficulty)"), style = MaterialTheme.typography.bodySmall, color = VoidCyan)
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             cir.normalFrames.forEachIndexed { idx, item ->
                                                 val border = when (idx) {
@@ -1186,7 +1205,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         }
                                     }
                                     if (cir.steelPathIncarnons.isNotEmpty()) {
-                                        Text("钢铁灵化之源 (5 选 2 · 按热门度排序)", style = MaterialTheme.typography.bodySmall, color = PurpleRiven)
+                                        Text(tr("钢铁灵化之源 (5 选 2 · 按热门度排序)", "Steel Path Incarnons (Pick 2 of 5 · by popularity)"), style = MaterialTheme.typography.bodySmall, color = PurpleRiven)
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             cir.steelPathIncarnons.forEachIndexed { idx, item ->
                                                 val border = when (idx) {
@@ -1203,7 +1222,15 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                 ) {
                                                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                                         Text("#${idx + 1} ${item.nameZh}", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                                        Text(if (idx == 0) "首选推荐" else if (idx == 1) "强力推荐" else "可选", color = border, style = MaterialTheme.typography.labelSmall)
+                                                        Text(
+                                                            when (idx) {
+                                                                0 -> tr("首选推荐", "Top Pick")
+                                                                1 -> tr("强力推荐", "Strong Pick")
+                                                                else -> tr("可选", "Optional")
+                                                            },
+                                                            color = border,
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
                                                     }
                                                 }
                                             }
@@ -1219,9 +1246,9 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 val collapsed = done || ("sec_calendar" !in expandedSections)
                                 val calExp = if (cal.expiryEpochSec > 0L) cal.expiryEpochSec else nextWeeklyExp
                                 val calTitle = if (cal.seasonZh.isNotBlank() && cal.seasonZh != "1999 日历") {
-                                    "1999 日历 · ${cal.seasonZh}"
+                                    "${tr("1999 日历", "1999 Calendar")} · ${cal.seasonZh}"
                                 } else {
-                                    "1999 日历"
+                                    tr("1999 日历", "1999 Calendar")
                                 }
                                 val prizeGroups = remember(cal.days) {
                                     cal.days.map { d ->
@@ -1239,7 +1266,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     dimmed = done,
                                     trailingHeaderContent = if (done) {
                                         {
-                                            CompactBadge("✓ 已完成", EmeraldOk)
+                                            CompactBadge(tr("✓ 已完成", "✓ Done"), EmeraldOk)
                                             TaskCompleteButton(done = true) {
                                                 toggleTaskCompletion(taskKey, "sec_calendar", calExp)
                                             }
@@ -1252,13 +1279,13 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        CompactBadge(cal.seasonZh.ifBlank { "1999 日历" }, Color(0xFF0D9488))
+                                        CompactBadge(cal.seasonZh.ifBlank { tr("1999 日历", "1999 Calendar") }, Color(0xFF0D9488))
                                         if (cal.yearIteration > 0) {
-                                            CompactBadge("第 ${cal.yearIteration} 轮", Color(0xFF334155))
+                                            CompactBadge(tr("第 ${cal.yearIteration} 轮", "Cycle ${cal.yearIteration}"), Color(0xFF334155))
                                         }
                                         Spacer(Modifier.weight(1f))
                                         Text(
-                                            text = "换季重置：${WorldStateClient.formatCountdown(calExp - nowEpoch)}",
+                                            text = "${tr("换季重置", "Season Reset")}: ${WorldStateClient.formatCountdown(calExp - nowEpoch)}",
                                             color = CrimsonAlert,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
@@ -1271,7 +1298,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     }
 
                                     if (prizeGroups.isEmpty()) {
-                                        Text("暂无本周奖励数据", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text(tr("暂无本周奖励数据", "No weekly prize data available"), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                     } else {
                                         Surface(
                                             color = SurfaceElevated,
@@ -1282,7 +1309,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                CompactBadge("本周奖励 (每组 2 选 1)", Color(0xFFD97706))
+                                                CompactBadge(tr("本周奖励 (每组 2 选 1)", "Weekly Prizes (Pick 1 of 2)"), Color(0xFFD97706))
                                                 prizeGroups.forEachIndexed { idx, opts ->
                                                     Row(
                                                         modifier = Modifier.fillMaxWidth(),
@@ -1293,7 +1320,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                         opts.forEachIndexed { oIdx, ev ->
                                                             if (oIdx > 0) {
                                                                 Text(
-                                                                    text = "或",
+                                                                    text = tr("或", "or"),
                                                                     color = TextSecondary,
                                                                     style = MaterialTheme.typography.labelSmall,
                                                                     maxLines = 1,
@@ -1340,12 +1367,12 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 val isEmpty = data.events.isEmpty()
                                 val collapsed = "sec_events" !in expandedSections
                                 CollapsibleSection(
-                                    title = "限时活动 (${data.events.size})",
+                                    title = tr("限时活动 (${data.events.size})", "Timed Events (${data.events.size})"),
                                     collapsed = collapsed,
                                     onToggle = { toggleSection("sec_events") }
                                 ) {
                                     if (isEmpty) {
-                                        Text("当前暂无限时活动。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text(tr("当前暂无限时活动。", "No active timed events."), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                     } else {
                                         data.events.forEach { ev ->
                                             Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1357,10 +1384,10 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                             Text(ev.tooltipZh, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                                                         }
                                                         if (ev.nodeZh.isNotEmpty()) {
-                                                            Text("节点：${ev.nodeZh}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                                            Text("${tr("节点", "Node")}: ${ev.nodeZh}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                                         }
                                                         if (ev.rewardsZh.isNotEmpty()) {
-                                                            Text("奖励：${ev.rewardsZh}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk)
+                                                            Text("${tr("奖励", "Rewards")}: ${ev.rewardsZh}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk)
                                                         }
                                                     }
                                                     Text(WorldStateClient.formatCountdown(ev.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
@@ -1376,22 +1403,22 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 val isEmpty = data.alerts.isEmpty()
                                 val collapsed = "sec_alerts" !in expandedSections
                                 CollapsibleSection(
-                                    title = "警报任务 (${data.alerts.size})",
+                                    title = tr("警报任务 (${data.alerts.size})", "Alerts (${data.alerts.size})"),
                                     collapsed = collapsed,
                                     onToggle = { toggleSection("sec_alerts") },
                                     titleColor = EmeraldOk
                                 ) {
                                     if (isEmpty) {
-                                        Text("当前暂无警报任务。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text(tr("当前暂无警报任务。", "No active alerts."), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                     } else {
                                         data.alerts.forEach { al ->
                                             Surface(color = SurfaceElevated, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
                                                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                     WorldStateAssetIcon(al.iconAsset, 30.dp)
                                                     Column(Modifier.weight(1f)) {
-                                                        Text("${al.titleZh} · 【${al.missionTypeZh}】", fontWeight = FontWeight.Bold, color = TextPrimary)
-                                                        Text("节点：${al.nodeZh} (${al.factionZh})", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                                        Text("奖励：${al.rewardZh}", style = MaterialTheme.typography.bodySmall, color = OrokinGold, fontWeight = FontWeight.SemiBold)
+                                                        Text("${al.titleZh} · 【${fissureMissionDisplay(al.missionTypeZh)}】", fontWeight = FontWeight.Bold, color = TextPrimary)
+                                                        Text("${tr("节点", "Node")}: ${al.nodeZh} (${al.factionZh})", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                                        Text("${tr("奖励", "Reward")}: ${al.rewardZh}", style = MaterialTheme.typography.bodySmall, color = OrokinGold, fontWeight = FontWeight.SemiBold)
                                                     }
                                                     Text(WorldStateClient.formatCountdown(al.expiryEpochSec - nowEpoch), color = VoidCyan, style = MaterialTheme.typography.labelSmall)
                                                 }
@@ -1406,13 +1433,13 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                 val isEmpty = data.invasions.isEmpty()
                                 val collapsed = "sec_invasions" !in expandedSections
                                 CollapsibleSection(
-                                    title = "进行中入侵 (${data.invasions.size})",
+                                    title = tr("进行中入侵 (${data.invasions.size})", "Invasions (${data.invasions.size})"),
                                     collapsed = collapsed,
                                     onToggle = { toggleSection("sec_invasions") },
                                     titleColor = VoidCyan
                                 ) {
                                     if (isEmpty) {
-                                        Text("当前暂无进行中的入侵任务。", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text(tr("当前暂无进行中的入侵任务。", "No active invasions."), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                     } else {
                                         val sortedInvasions = remember(data.invasions, completedTasks) {
                                             data.invasions.sortedBy { if ("inv_${it.id}" in completedTasks) 1 else 0 }
@@ -1437,7 +1464,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                         ) {
-                                                            if (invDone) CompactBadge("✓ 已完成", EmeraldOk)
+                                                            if (invDone) CompactBadge(tr("✓ 已完成", "✓ Done"), EmeraldOk)
                                                             Text(
                                                                 "${inv.nodeZh}${if (inv.descZh.isNotEmpty()) " · ${inv.descZh}" else ""}",
                                                                 fontWeight = FontWeight.SemiBold,
@@ -1455,11 +1482,11 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                     if (!invDone) {
                                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                             WorldStateAssetIcon(inv.attackerIcon, 22.dp)
-                                                            Text("攻(${inv.attackerFactionZh})：${inv.attackerRewardZh.ifEmpty { "无" }}", style = MaterialTheme.typography.bodySmall, color = OrokinGold, modifier = Modifier.weight(1f))
+                                                            Text("${tr("攻", "Atk")}(${inv.attackerFactionZh}): ${inv.attackerRewardZh.ifEmpty { tr("无", "None") }}", style = MaterialTheme.typography.bodySmall, color = OrokinGold, modifier = Modifier.weight(1f))
                                                         }
                                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                             WorldStateAssetIcon(inv.defenderIcon, 22.dp)
-                                                            Text("守(${inv.defenderFactionZh})：${inv.defenderRewardZh.ifEmpty { "无" }}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk, modifier = Modifier.weight(1f))
+                                                            Text("${tr("守", "Def")}(${inv.defenderFactionZh}): ${inv.defenderRewardZh.ifEmpty { tr("无", "None") }}", style = MaterialTheme.typography.bodySmall, color = EmeraldOk, modifier = Modifier.weight(1f))
                                                         }
                                                     }
                                                 }
@@ -1510,7 +1537,10 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                     // Section 1: Weekly-Limited Vendor Exchanges
                     item(key = "sec_weekly_vendors") {
                         CollapsibleSection(
-                            title = "每周限购兑换 (待换 $remainingCount/${allWeeklyItems.size})",
+                            title = tr(
+                                "每周限购兑换 (待换 $remainingCount/${allWeeklyItems.size})",
+                                "Weekly Vendors ($remainingCount/${allWeeklyItems.size} left)"
+                            ),
                             collapsed = "sec_weekly_vendors" !in expandedSections,
                             onToggle = { toggleSection("sec_weekly_vendors") }
                         ) {
@@ -1523,7 +1553,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            "下周一刷新：${WorldStateClient.formatWeeklyResetCountdown(nextResetRemaining)}",
+                                            "${tr("下周一刷新", "Resets Mon UTC")}: ${WorldStateClient.formatWeeklyResetCountdown(nextResetRemaining)}",
                                             color = VoidCyan,
                                             fontWeight = FontWeight.SemiBold,
                                             style = MaterialTheme.typography.bodySmall,
@@ -1537,7 +1567,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                 modifier = Modifier.heightIn(min = 32.dp)
                                             ) {
                                                 Text(
-                                                    if (showClaimedVendors) "隐藏已兑换 ($claimedCount)" else "显示已兑换 ($claimedCount)",
+                                                    if (showClaimedVendors) tr("隐藏已兑换 ($claimedCount)", "Hide Claimed ($claimedCount)") else tr("显示已兑换 ($claimedCount)", "Show Claimed ($claimedCount)"),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = TextPrimary,
                                                     maxLines = 1,
@@ -1552,7 +1582,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                     modifier = Modifier.heightIn(min = 32.dp)
                                                 ) {
                                                     Text(
-                                                        "↺ 全部恢复",
+                                                        tr("↺ 全部恢复", "↺ Reset All"),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = AmberWarn,
                                                         maxLines = 1,
@@ -1563,7 +1593,10 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                         }
                                     }
                                     Text(
-                                        "点击任意兑换项右侧「✓ 已兑换」即可立即隐藏，下周一 00:00 UTC 自动清空恢复；误点可点上方「显示已兑换」找回。",
+                                        tr(
+                                            "点击任意兑换项右侧「✓ 已兑换」即可立即隐藏，下周一 00:00 UTC 自动清空恢复；误点可点上方「显示已兑换」找回。",
+                                            "Tap '✓ Claimed' on any item to hide it until Monday 00:00 UTC reset; tap 'Show Claimed' above to restore."
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary
                                     )
@@ -1581,10 +1614,10 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                Text("言录使", fontWeight = FontWeight.Bold, color = OrokinGold)
-                                                CompactBadge("未更新", TextSecondary.copy(alpha = 0.22f), TextSecondary)
+                                                Text(tr("言录使", "Acrithis"), fontWeight = FontWeight.Bold, color = OrokinGold)
+                                                CompactBadge(tr("未更新", "Pending"), TextSecondary.copy(alpha = 0.22f), TextSecondary)
                                             }
-                                            Text("双衍王境 / 居住舱", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                            Text(tr("双衍王境 / 居住舱", "Duviri / Dormizone"), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                                         }
                                     }
                                 } else {
@@ -1663,7 +1696,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                                         modifier = Modifier.heightIn(min = 32.dp)
                                                                     ) {
                                                                         Text(
-                                                                            "↩ 恢复",
+                                                                            tr("↩ 恢复", "↩ Undo"),
                                                                             style = MaterialTheme.typography.labelSmall,
                                                                             color = VoidCyan,
                                                                             maxLines = 1,
@@ -1681,7 +1714,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                                         modifier = Modifier.heightIn(min = 32.dp)
                                                                     ) {
                                                                         Text(
-                                                                            "✓ 已兑换",
+                                                                            tr("✓ 已兑换", "✓ Claimed"),
                                                                             style = MaterialTheme.typography.labelSmall,
                                                                             color = EmeraldOk,
                                                                             fontWeight = FontWeight.Bold,
@@ -1703,7 +1736,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                                                     fgColor = if (isDone) TextSecondary else Color.White
                                                                 )
                                                                 Text(
-                                                                    text = "兑换消耗：${item.costZh}",
+                                                                    text = "${tr("兑换消耗", "Cost")}: ${item.costZh}",
                                                                     color = TextSecondary,
                                                                     style = MaterialTheme.typography.labelSmall,
                                                                     modifier = Modifier.weight(1f)
@@ -1726,7 +1759,10 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        "本周全部限购兑换均已完成！将于下周一 00:00 UTC 自动刷新并恢复显示。",
+                                        tr(
+                                            "本周全部限购兑换均已完成！将于下周一 00:00 UTC 自动刷新并恢复显示。",
+                                            "All weekly vendor exchanges completed! Auto-resets Monday 00:00 UTC."
+                                        ),
                                         color = EmeraldOk,
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.bodyMedium,
@@ -1740,7 +1776,7 @@ fun WorldStateScreen(assetStore: AssetDataStore, prefsStore: PrefsStore) {
                     // Section 2: Coda & Tenet Valence % Shop Rotation
                     item(key = "sec_coda_tenet") {
                         CollapsibleSection(
-                            title = "终幕武器 & 信条武器 (当前属性 %)",
+                            title = tr("终幕武器 & 信条武器 (当前属性 %)", "Coda & Tenet Weapons (Current Valence %)"),
                             collapsed = "sec_coda_tenet" !in expandedSections,
                             onToggle = { toggleSection("sec_coda_tenet") },
                             titleColor = PurpleRiven
@@ -1873,7 +1909,7 @@ private fun CycleItemCard(cy: CycleStatus, nowEpoch: Long, modifier: Modifier = 
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "剩余 ${WorldStateClient.formatCountdown(cy.remainingSec(nowEpoch))}",
+                "${tr("剩余", "Left")} ${WorldStateClient.formatCountdown(cy.remainingSec(nowEpoch))}",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -1889,7 +1925,7 @@ private fun TaskCompleteButton(done: Boolean, onClick: () -> Unit) {
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Text(
-            text = if (done) "↩ 恢复" else "✓ 完成",
+            text = if (done) tr("↩ 恢复", "↩ Undo") else tr("✓ 完成", "✓ Done"),
             color = if (done) TextSecondary else EmeraldOk,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
@@ -1933,7 +1969,7 @@ private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
                     }
                 }
                 Text(
-                    "轮换：${WorldStateClient.formatCountdown(rot.expiryEpochSec - nowEpoch)}",
+                    "${tr("轮换", "Rotates")}: ${WorldStateClient.formatCountdown(rot.expiryEpochSec - nowEpoch)}",
                     color = TextSecondary,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
@@ -1943,7 +1979,10 @@ private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
 
             if (!rot.hasLivePct) {
                 Text(
-                    "暂未获取到 Wiki 实时属性 %，以下为当前 4 天周期固定轮换武器：",
+                    tr(
+                        "暂未获取到 Wiki 实时属性 %，以下为当前 4 天周期固定轮换武器：",
+                        "Live Wiki valence % unavailable — showing current 4-day fixed weapon rotation:"
+                    ),
                     color = TextSecondary,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -1993,7 +2032,7 @@ private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
                                 )
                             }
                             if (pct != null) {
-                                val pctLabel = if (isMax) "${"%.1f".format(pct)}% 满值" else "${"%.1f".format(pct)}%"
+                                val pctLabel = if (isMax) tr("${"%.1f".format(pct)}% 满值", "${"%.1f".format(pct)}% MAX") else "${"%.1f".format(pct)}%"
                                 CompactBadge(
                                     text = pctLabel,
                                     bgColor = when {
@@ -2014,4 +2053,31 @@ private fun ValenceShopCard(rot: ValenceShopRotation, nowEpoch: Long) {
             }
         }
     }
+}
+
+private fun fissureMissionDisplay(missionZh: String): String = when (missionZh) {
+    "捕获" -> tr("捕获", "Capture")
+    "歼灭" -> tr("歼灭", "Exterminate")
+    "救援" -> tr("救援", "Rescue")
+    "破坏" -> tr("破坏", "Sabotage")
+    "生存" -> tr("生存", "Survival")
+    "防御" -> tr("防御", "Defense")
+    "移动防御" -> tr("移动防御", "Mobile Defense")
+    "拦截" -> tr("拦截", "Interception")
+    "挖掘" -> tr("挖掘", "Excavation")
+    "中断" -> tr("中断", "Disruption")
+    "间谍" -> tr("间谍", "Spy")
+    "元素转换" -> tr("元素转换", "Alchemy")
+    "虚空洪流" -> tr("虚空洪流", "Void Flood")
+    "虚空覆涌" -> tr("虚空覆涌", "Void Cascade")
+    "刺杀" -> tr("刺杀", "Assassination")
+    "叛逃" -> tr("叛逃", "Defection")
+    "清巢" -> tr("清巢", "Hive")
+    "劫持" -> tr("劫持", "Hijack")
+    "镜像防御" -> tr("镜像防御", "Mirror Defense")
+    "虚空决战" -> tr("虚空决战", "Void Armageddon")
+    "前哨战" -> tr("前哨战", "Skirmish")
+    "爆发" -> tr("爆发", "Volatile")
+    "奥影" -> tr("奥影", "Orphix")
+    else -> missionZh
 }

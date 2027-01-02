@@ -49,6 +49,8 @@ import com.yjgame.rivenlens.data.PrefsStore
 import com.yjgame.rivenlens.data.RemoteDataUpdater
 import com.yjgame.rivenlens.overlay.FloatingBubbleService
 import com.yjgame.rivenlens.ui.i18n.AppLang
+import com.yjgame.rivenlens.ui.i18n.isEnglish
+import com.yjgame.rivenlens.ui.i18n.pickLang
 import com.yjgame.rivenlens.ui.i18n.tr
 import com.yjgame.rivenlens.ui.theme.*
 import kotlinx.coroutines.launch
@@ -117,7 +119,7 @@ fun OcrHubScreen(
     var rivenResult by remember { mutableStateOf<RivenEvalResult?>(null) }
     var rivenStatsParsed by remember { mutableStateOf<List<RivenStatInput>>(emptyList()) }
     var primeResults by remember { mutableStateOf<List<PrimeMatchResult>>(emptyList()) }
-    var statusMsg by remember { mutableStateOf(tr("支持 100% 本地离线中英文 OCR 识别（ML Kit 端侧模型）", "100% offline ZH/EN OCR via ML Kit")) }
+    var statusMsg by remember(languageMode) { mutableStateOf(tr("支持 100% 本地离线中英文 OCR 识别（ML Kit 端侧模型）", "100% offline ZH/EN OCR via ML Kit")) }
     var guideExpanded by remember { mutableStateOf(false) }
     var rawOcrExpanded by remember { mutableStateOf(false) }
 
@@ -146,7 +148,7 @@ fun OcrHubScreen(
                         val w = parsed.weaponName?.let { evaluator.findWeapon(it) }
                         if (w != null) {
                             rivenResult = evaluator.evaluate(w, parsed.stats, parsed.rank)
-                            statusMsg = "${tr("已识别紫卡", "Riven matched")}：${w.zhName}"
+                            statusMsg = "${tr("已识别紫卡", "Riven matched")}: ${pickLang(w.zhName, w.enName)}"
                         } else {
                             statusMsg = tr("未匹配到武器名，请确保紫卡名称清晰完整", "Weapon name not matched")
                         }
@@ -652,17 +654,23 @@ fun OcrHubScreen(
                     }
 
                     Text(statusMsg, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    Text("${tr("当前模式", "Mode")}：${modeLabel(scanMode)} — ${scanMode.descZh}", style = MaterialTheme.typography.bodySmall, color = VoidCyan)
+                    Text("${tr("当前模式", "Mode")}: ${modeLabel(scanMode)} — ${scanMode.localizedDesc()}", style = MaterialTheme.typography.bodySmall, color = VoidCyan)
 
                     if (guideExpanded) {
                         HorizontalDivider(color = BorderInk.copy(alpha = 0.35f), thickness = 1.dp)
                         Text(
-                            "• 游戏内悬浮球 (Warframe 手游)：开启后屏幕边缘显示可拖动悬浮球，切入游戏后点一下即可截屏识别（支持全屏与手动框选），0% 后台常驻占用。",
+                            tr(
+                                "• 游戏内悬浮球 (Warframe 手游)：开启后屏幕边缘显示可拖动悬浮球，切入游戏后点一下即可截屏识别（支持全屏与手动框选），0% 后台常驻占用。",
+                                "• In-game Floating Bubble (Warframe Mobile): Shows a draggable edge bubble; tap in-game to capture & OCR (full-screen or manual crop) with 0% background idle load."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
                         Text(
-                            "• PC / 主机伴侣模式：无需悬浮窗权限，直接拍电脑/电视屏幕或选游戏截图，离线识别紫卡估值、开核桃 4 选 1 与仓库 Prime 部件。",
+                            tr(
+                                "• PC / 主机伴侣模式：无需悬浮窗权限，直接拍电脑/电视屏幕或选游戏截图，离线识别紫卡估值、开核桃 4 选 1 与仓库 Prime 部件。",
+                                "• PC / Console Companion Mode: No overlay permission required — snap your monitor/TV or pick a screenshot to offline-OCR Rivens, 4-pick Relics, and Prime inventory."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -808,8 +816,12 @@ fun OcrHubScreen(
                     border = BorderStroke(1.dp, BorderInk)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = cardPadV), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val wDisplay = pickLang(ev.weapon.zhName, ev.weapon.enName)
                         Text(
-                            "${ev.weapon.zhName} · 总评 ${ev.overallGrade} (${ev.overallScore.toInt()}分)",
+                            tr(
+                                "$wDisplay · 总评 ${ev.overallGrade} (${ev.overallScore.toInt()}分)",
+                                "$wDisplay · Grade ${ev.overallGrade} (${ev.overallScore.toInt()} pts)"
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             color = OrokinGold,
                             fontWeight = FontWeight.ExtraBold
@@ -839,13 +851,19 @@ fun OcrHubScreen(
             val totalDucats = primeResults.sumOf { it.item?.ducats ?: 0 }
             item {
                 Text(
-                    "识别结果 (${primeResults.size} 项 · 合计 ${"%.0f".format(totalPlat)} 白金 / $totalDucats 杜卡)",
+                    tr(
+                        "识别结果 (${primeResults.size} 项 · 合计 ${"%.0f".format(totalPlat)} 白金 / $totalDucats 杜卡)",
+                        "OCR Results (${primeResults.size} items · Total ${"%.0f".format(totalPlat)}p / $totalDucats Ducats)"
+                    ),
                     color = OrokinGold,
                     fontWeight = FontWeight.Bold
                 )
             }
             items(primeResults) { m ->
                 val it = m.item ?: return@items
+                val vaultTag = if (it.vaulted) tr(" [入库]", " [Vaulted]") else ""
+                val primaryName = pickLang(it.zhName, it.enName)
+                val secondaryName = if (isEnglish()) it.zhName else it.enName
                 Card(
                     colors = CardDefaults.cardColors(containerColor = SurfaceCard),
                     border = BorderStroke(1.dp, BorderInk)
@@ -856,12 +874,14 @@ fun OcrHubScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("${it.zhName}${if (it.vaulted) " [入库]" else ""}", fontWeight = FontWeight.Bold, color = TextPrimary)
-                            Text(it.enName, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            Text("$primaryName$vaultTag", fontWeight = FontWeight.Bold, color = TextPrimary)
+                            if (secondaryName.isNotBlank() && secondaryName != primaryName) {
+                                Text(secondaryName, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            }
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("${"%.1f".format(it.platPrice)} 白金", color = OrokinGold, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                            Text("${it.ducats} 杜卡", color = VoidCyan, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                            Text(tr("${"%.1f".format(it.platPrice)} 白金", "${"%.1f".format(it.platPrice)}p"), color = OrokinGold, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Text(tr("${it.ducats} 杜卡", "${it.ducats} Ducats"), color = VoidCyan, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -882,7 +902,7 @@ fun OcrHubScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "原始 OCR 文本 (${ocrRawLines.size} 行)",
+                                tr("原始 OCR 文本 (${ocrRawLines.size} 行)", "Raw OCR Text (${ocrRawLines.size} lines)"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextSecondary,
                                 modifier = Modifier.weight(1f)

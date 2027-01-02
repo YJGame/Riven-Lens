@@ -3,16 +3,40 @@ package com.yjgame.rivenlens.data
 import android.content.Context
 import android.graphics.RectF
 import com.yjgame.rivenlens.core.WorldStateClient
+import com.yjgame.rivenlens.ui.i18n.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.time.Instant
 
-enum class OcrScanMode(val labelZh: String, val descZh: String) {
-    RIVEN("紫卡估值", "识别紫卡武器、等级与词条，自动评分并支持一键配装"),
-    RELIC("开核桃比价", "识别 4 选 1 虚空遗物奖励，高亮最优白金/杜卡德"),
-    INVENTORY_SNIP("仓库框选查价", "框选仓库或杜卡德亭任意区域，批量识别 Prime 部件价格")
+enum class OcrScanMode(
+    val labelZh: String,
+    val descZh: String,
+    val labelEn: String,
+    val descEn: String
+) {
+    RIVEN(
+        "紫卡估值",
+        "识别紫卡武器、等级与词条，自动评分并支持一键配装",
+        "Riven Eval",
+        "Scan Riven weapon, rank & stats for auto grading and 1-tap build optimization"
+    ),
+    RELIC(
+        "开核桃比价",
+        "识别 4 选 1 虚空遗物奖励，高亮最优白金/杜卡德",
+        "Relic Picker",
+        "Scan 4-choice Void Relic rewards and highlight the best Platinum / Ducat pick"
+    ),
+    INVENTORY_SNIP(
+        "仓库框选查价",
+        "框选仓库或杜卡德亭任意区域，批量识别 Prime 部件价格",
+        "Inventory Snip",
+        "Select any inventory or Ducat Kiosk region to batch-scan Prime part prices"
+    );
+
+    fun localizedLabel(): String = tr(labelZh, labelEn)
+    fun localizedDesc(): String = tr(descZh, descEn)
 }
 
 class PrefsStore(context: Context) {

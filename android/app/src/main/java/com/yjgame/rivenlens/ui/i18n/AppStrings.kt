@@ -23,6 +23,11 @@ fun tr(zhCn: String, en: String, zhTw: String = zhCn): String = when (ActiveAppL
     AppLang.ZH_CN -> zhCn
 }
 
+fun isEnglish(): Boolean = ActiveAppLang == AppLang.EN_US
+
+fun pickLang(zh: String, en: String): String =
+    if (ActiveAppLang == AppLang.EN_US) en.ifBlank { zh } else zh.ifBlank { en }
+
 private val S2T_CHAR_MAP: Map<Char, Char> = mapOf(
     '镜' to '鏡',
     '挂' to '掛',

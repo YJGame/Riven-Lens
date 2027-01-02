@@ -37,6 +37,8 @@ import com.yjgame.rivenlens.core.WmOrdersClient
 import com.yjgame.rivenlens.data.PrefsStore
 import com.yjgame.rivenlens.data.WishlistItem
 import com.yjgame.rivenlens.data.WishlistStore
+import com.yjgame.rivenlens.ui.i18n.isEnglish
+import com.yjgame.rivenlens.ui.i18n.pickLang
 import com.yjgame.rivenlens.ui.i18n.tr
 import com.yjgame.rivenlens.ui.theme.*
 import kotlinx.coroutines.launch
@@ -91,7 +93,7 @@ fun MyOrdersScreen(client: WmOrdersClient, prefsStore: PrefsStore) {
                     }
                 }
             } catch (e: Exception) {
-                errorMsg = e.message ?: "拉取挂单失败"
+                errorMsg = e.message ?: tr("拉取挂单失败", "Failed to fetch orders")
             } finally {
                 loading = false
             }
@@ -515,10 +517,12 @@ private fun OrderCard(
         diff < -15.0 -> EmeraldOk
         else -> TextSecondary
     }
-    val buyPrefix = if (order.orderType == "buy") "[收] " else ""
+    val buyPrefix = if (order.orderType == "buy") tr("[收] ", "[WTB] ") else ""
     val rankTag = order.rank?.let { " · R$it" } ?: ""
     val qtySuffix = if (order.quantity > 0) " ×${order.quantity}" else ""
-    val titleText = "$buyPrefix${order.zhName}$rankTag$qtySuffix"
+    val primaryName = pickLang(order.zhName, order.enName)
+    val secondaryName = if (isEnglish()) order.zhName else order.enName
+    val titleText = "$buyPrefix$primaryName$rankTag$qtySuffix"
 
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceCard),
@@ -566,7 +570,7 @@ private fun OrderCard(
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "打开 WM",
+                            contentDescription = tr("打开 WM", "Open WM"),
                             tint = VoidCyan,
                             modifier = Modifier.size(18.dp)
                         )
@@ -574,14 +578,16 @@ private fun OrderCard(
                 }
             }
 
-            // Row 2: Compact English subtitle
-            Text(
-                text = order.enName,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            // Row 2: Compact secondary subtitle
+            if (secondaryName.isNotBlank() && secondaryName != primaryName) {
+                Text(
+                    text = secondaryName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             // Row 3: Single compact line merging my price + market summary (tabular numerals)
             val priceLine = buildAnnotatedString {
@@ -592,7 +598,12 @@ private fun OrderCard(
                 val avgP = order.marketAvgTop10
                 if (minP != null && avgP != null) {
                     withStyle(SpanStyle(color = diffColor, fontWeight = FontWeight.Medium)) {
-                        append("  最低 ${minP}p · 均价 ${"%.0f".format(avgP)}p (${"%+.0f%%".format(diff ?: 0.0)})")
+                        append(
+                            tr(
+                                "  最低 ${minP}p · 均价 ${"%.0f".format(avgP)}p (${"%+.0f%%".format(diff ?: 0.0)})",
+                                "  Min ${minP}p · Avg ${"%.0f".format(avgP)}p (${"%+.0f%%".format(diff ?: 0.0)})"
+                            )
+                        )
                     }
                 }
             }

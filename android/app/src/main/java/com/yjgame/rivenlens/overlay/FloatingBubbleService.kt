@@ -45,6 +45,8 @@ import com.yjgame.rivenlens.R
 import com.yjgame.rivenlens.RivenLensApp
 import com.yjgame.rivenlens.core.LocalOcrEngine
 import com.yjgame.rivenlens.data.OcrScanMode
+import com.yjgame.rivenlens.ui.i18n.pickLang
+import com.yjgame.rivenlens.ui.i18n.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -159,7 +161,10 @@ class FloatingBubbleService : Service() {
                             releaseCaptureSession()
                             mediaProjection = null
                             projectionCallback = null
-                            showResultCard("录屏授权已结束", "如需继续截屏识图，请返回裂罅透镜重新开启悬浮球。")
+                            showResultCard(
+                                tr("录屏授权已结束", "Screen Capture Ended"),
+                                tr("如需继续截屏识图，请返回裂罅透镜重新开启悬浮球。", "Return to Riven Lens to restart the floating bubble for screen OCR.")
+                            )
                         }
                     }
                 }
@@ -202,7 +207,7 @@ class FloatingBubbleService : Service() {
             .setContentTitle(getString(R.string.overlay_notif_title))
             .setContentText(getString(R.string.overlay_notif_text))
             .setContentIntent(openIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "关闭悬浮球", stopIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, tr("关闭悬浮球", "Stop Bubble"), stopIntent)
             .setOngoing(true)
             .build()
 
@@ -220,7 +225,7 @@ class FloatingBubbleService : Service() {
         val sizePx = (52 * density).toInt()
 
         val tv = TextView(this).apply {
-            text = "透镜"
+            text = tr("透镜", "Lens")
             textSize = 12f
             setTextColor(Color.parseColor("#FFD4AF37"))
             gravity = Gravity.CENTER
@@ -326,7 +331,10 @@ class FloatingBubbleService : Service() {
         if (isCapturing) return
         val mp = mediaProjection
         if (mp == null) {
-            showResultCard("未授予录屏权限", "请返回裂罅透镜 App 重新开启悬浮球录屏授权。")
+            showResultCard(
+                tr("未授予录屏权限", "Screen Capture Permission Missing"),
+                tr("请返回裂罅透镜 App 重新开启悬浮球录屏授权。", "Return to Riven Lens to grant screen capture permission.")
+            )
             return
         }
 
@@ -340,7 +348,10 @@ class FloatingBubbleService : Service() {
                 isCapturing = false
                 if (bitmap == null) {
                     bubbleView?.visibility = View.VISIBLE
-                    showResultCard("截屏失败", "无法获取当前屏幕帧，请稍微滑动画面后重试。")
+                    showResultCard(
+                        tr("截屏失败", "Capture Failed"),
+                        tr("无法获取当前屏幕帧，请稍微滑动画面后重试。", "Unable to capture screen frame. Slightly scroll and retry.")
+                    )
                     return@captureSingleFrame
                 }
                 showFreezeCropOverlay(mode, bitmap)
@@ -377,7 +388,7 @@ class FloatingBubbleService : Service() {
         val cropView = FreezeCropOverlayView(
             context = this,
             initialNormalizedRoi = savedNormRoi,
-            modeLabel = mode.labelZh
+            modeLabel = mode.localizedLabel()
         ).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -431,7 +442,7 @@ class FloatingBubbleService : Service() {
             }
         }
 
-        val btnCancel = makeActionButton("取消", "#334155", "#E2E8F0") {
+        val btnCancel = makeActionButton(tr("取消", "Cancel"), "#334155", "#E2E8F0") {
             dismissFreezeCropOverlay()
             bubbleView?.visibility = View.VISIBLE
         }
@@ -439,12 +450,16 @@ class FloatingBubbleService : Service() {
         fun runCropOcr(saveAsDefault: Boolean) {
             val normRect = cropView.getNormalizedSelection()
             if (normRect == null) {
-                Toast.makeText(this, "请先在屏幕上拖动画出识别选框", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("请先在屏幕上拖动画出识别选框", "Drag on screen to draw a selection box first"), Toast.LENGTH_SHORT).show()
                 return
             }
             if (saveAsDefault) {
                 app.prefsStore.saveRoi(mode, isLandscape, normRect)
-                Toast.makeText(this, "已存为「${mode.labelZh}」默认识别区域", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    tr("已存为「${mode.labelZh}」默认识别区域", "Saved as default ROI for ${mode.localizedLabel()}"),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
             // Detach bitmap ownership from overlay before dismissing so we can crop safely
             val bmpToProcess = frozenCropBitmap
@@ -456,10 +471,10 @@ class FloatingBubbleService : Service() {
             }
         }
 
-        val btnRecognize = makeActionButton("立即识别", "#0284C7", "#FFFFFF") {
+        val btnRecognize = makeActionButton(tr("立即识别", "Scan Now"), "#0284C7", "#FFFFFF") {
             runCropOcr(saveAsDefault = false)
         }
-        val btnSaveAndRecognize = makeActionButton("存为默认并识别", "#D4AF37", "#0B0F19") {
+        val btnSaveAndRecognize = makeActionButton(tr("存为默认并识别", "Save ROI & Scan"), "#D4AF37", "#0B0F19") {
             runCropOcr(saveAsDefault = true)
         }
 
@@ -501,7 +516,10 @@ class FloatingBubbleService : Service() {
         if (isCapturing) return
         val mp = mediaProjection
         if (mp == null) {
-            showResultCard("未授予录屏权限", "请返回裂罅透镜 App 重新开启悬浮球录屏授权。")
+            showResultCard(
+                tr("未授予录屏权限", "Screen Capture Permission Missing"),
+                tr("请返回裂罅透镜 App 重新开启悬浮球录屏授权。", "Return to Riven Lens to grant screen capture permission.")
+            )
             return
         }
 
@@ -512,7 +530,10 @@ class FloatingBubbleService : Service() {
                 bubbleView?.visibility = View.VISIBLE
                 if (bitmap == null) {
                     isCapturing = false
-                    showResultCard("截屏失败", "无法获取当前屏幕帧，请稍微滑动画面后重试。")
+                    showResultCard(
+                        tr("截屏失败", "Capture Failed"),
+                        tr("无法获取当前屏幕帧，请稍微滑动画面后重试。", "Unable to capture screen frame. Slightly scroll and retry.")
+                    )
                     return@captureSingleFrame
                 }
                 val app = application as RivenLensApp
@@ -566,21 +587,24 @@ class FloatingBubbleService : Service() {
                     formatOverlayResult(app, mode, ocr.lines, ocr.boxes)
                 }
                 val rawDebugText = if (ocr.lines.isEmpty()) {
-                    "（ML Kit 未返回任何文字）"
+                    tr("（ML Kit 未返回任何文字）", "(ML Kit returned no text)")
                 } else {
                     ocr.lines.mapIndexed { i, ln -> "${i + 1}. $ln" }.joinToString("\n")
                 }
                 val scaleInfo = if (ocrInputBmp !== croppedBmp) {
-                    " → 放大至 ${ocrInputBmp.width}×${ocrInputBmp.height}"
+                    tr(" → 放大至 ${ocrInputBmp.width}×${ocrInputBmp.height}", " -> upscaled ${ocrInputBmp.width}×${ocrInputBmp.height}")
                 } else ""
                 showResultCard(
                     title = title,
                     body = body,
                     debugThumb = thumb,
-                    debugRawText = "裁剪：${croppedBmp.width}×${croppedBmp.height}$scaleInfo（全屏 ${bitmap.width}×${bitmap.height}）\n$rawDebugText"
+                    debugRawText = tr(
+                        "裁剪：${croppedBmp.width}×${croppedBmp.height}$scaleInfo（全屏 ${bitmap.width}×${bitmap.height}）\n$rawDebugText",
+                        "Crop: ${croppedBmp.width}×${croppedBmp.height}$scaleInfo (Full ${bitmap.width}×${bitmap.height})\n$rawDebugText"
+                    )
                 )
             } catch (e: Exception) {
-                showResultCard("识别出错", e.message ?: "未知错误")
+                showResultCard(tr("识别出错", "OCR Error"), e.message ?: tr("未知错误", "Unknown error"))
             } finally {
                 if (ocrInputBmp != null && ocrInputBmp !== croppedBmp && !ocrInputBmp.isRecycled) {
                     ocrInputBmp.recycle()
@@ -620,35 +644,50 @@ class FloatingBubbleService : Service() {
                 val parsed = app.rivenEvaluator.parseRivenOcrLines(lines)
                 val weapon = parsed.weaponName?.let { app.rivenEvaluator.findWeapon(it) }
                 if (weapon == null) {
-                    "紫卡识别 · 未匹配武器" to "识别文本：${lines.take(4).joinToString(" / ")}"
+                    tr("紫卡识别 · 未匹配武器", "Riven OCR · Weapon Not Matched") to
+                        "${tr("识别文本", "OCR Text")}: ${lines.take(4).joinToString(" / ")}"
                 } else {
                     val eval = app.rivenEvaluator.evaluate(weapon, parsed.stats, parsed.rank)
                     val detail = eval.statResults.joinToString("\n") { r ->
                         val sign = if (r.value >= 0) "+" else ""
                         val star = if (r.isRecommended) "★ " else ""
                         "$star$sign${"%.1f".format(r.value)} ${r.zhName}  [${r.grade} · ${r.percent.toInt()}%]"
-                    }.ifEmpty { "未识别到词条数值，可长按悬浮球手动框选紫卡区域" }
-                    "${weapon.zhName} · 总评 ${eval.overallGrade} (${eval.overallScore.toInt()}分) · Lv.${eval.rank}/8" to detail
+                    }.ifEmpty { tr("未识别到词条数值，可长按悬浮球手动框选紫卡区域", "No stat values detected. Long-press bubble to crop the Riven card.") }
+                    val wName = pickLang(weapon.zhName, weapon.enName)
+                    tr(
+                        "$wName · 总评 ${eval.overallGrade} (${eval.overallScore.toInt()}分) · Lv.${eval.rank}/8",
+                        "$wName · Grade ${eval.overallGrade} (${eval.overallScore.toInt()} pts) · Lv.${eval.rank}/8"
+                    ) to detail
                 }
             }
             OcrScanMode.RELIC, OcrScanMode.INVENTORY_SNIP -> {
                 val matches = app.primeMatcher.matchBoxes(boxes)
                     .ifEmpty { app.primeMatcher.matchLines(lines) }
                 if (matches.isEmpty()) {
-                    "${mode.labelZh} · 未识别到 Prime 部件" to "请确保画面清晰包含物品名称，或长按悬浮球框选"
+                    tr("${mode.labelZh} · 未识别到 Prime 部件", "${mode.localizedLabel()} · No Prime Parts Found") to
+                        tr("请确保画面清晰包含物品名称，或长按悬浮球框选", "Ensure item names are clearly visible, or long-press bubble to crop.")
                 } else {
                     val sorted = matches.sortedByDescending { it.item?.platPrice ?: 0.0 }
                     val totalPlat = sorted.sumOf { it.item?.platPrice ?: 0.0 }
                     val totalDucats = sorted.sumOf { it.item?.ducats ?: 0 }
+                    val topItem = sorted.first().item
+                    val topName = topItem?.let { pickLang(it.zhName, it.enName) }.orEmpty()
                     val title = if (mode == OcrScanMode.RELIC) {
-                        "开核桃推荐 · 首选 ${sorted.first().item?.zhName}"
+                        tr("开核桃推荐 · 首选 $topName", "Relic Pick · Best: $topName")
                     } else {
-                        "仓库查价 (${sorted.size} 项 · 合计 ${"%.0f".format(totalPlat)}p / ${totalDucats}杜卡)"
+                        tr(
+                            "仓库查价 (${sorted.size} 项 · 合计 ${"%.0f".format(totalPlat)}p / ${totalDucats}杜卡)",
+                            "Inventory (${sorted.size} items · Total ${"%.0f".format(totalPlat)}p / ${totalDucats} Ducats)"
+                        )
                     }
                     val body = sorted.joinToString("\n") { m ->
                         val it = m.item!!
-                        val vault = if (it.vaulted) " [入库]" else ""
-                        "${it.zhName}$vault  ·  ${"%.1f".format(it.platPrice)} 白金 | ${it.ducats} 杜卡"
+                        val vault = if (it.vaulted) tr(" [入库]", " [Vaulted]") else ""
+                        val name = pickLang(it.zhName, it.enName)
+                        tr(
+                            "$name$vault  ·  ${"%.1f".format(it.platPrice)} 白金 | ${it.ducats} 杜卡",
+                            "$name$vault  ·  ${"%.1f".format(it.platPrice)}p | ${it.ducats} Ducats"
+                        )
                     }
                     title to body
                 }
@@ -813,7 +852,7 @@ class FloatingBubbleService : Service() {
             setOnClickListener { dismissResultCard() }
         }
         val manualCropTv = TextView(this).apply {
-            text = "✂ 框选"
+            text = tr("✂ 框选", "✂ Crop")
             textSize = 12f
             setTextColor(Color.parseColor("#FF38BDF8"))
             setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
@@ -823,7 +862,7 @@ class FloatingBubbleService : Service() {
             }
         }
         val closeTv = TextView(this).apply {
-            text = "✕ 关闭"
+            text = tr("✕ 关闭", "✕ Close")
             textSize = 12f
             setTextColor(Color.parseColor("#FF94A3B8"))
             setPadding((6 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
@@ -880,14 +919,18 @@ class FloatingBubbleService : Service() {
             }
 
             val toggleTv = TextView(this).apply {
-                text = "▶ 🔍 调试：查看裁剪图与原始文本"
+                text = tr("▶ 🔍 调试：查看裁剪图与原始文本", "▶ 🔍 Debug: View Crop & Raw OCR")
                 textSize = 12f
                 setTextColor(Color.parseColor("#FF38BDF8"))
                 setPadding(0, (8 * density).toInt(), 0, (2 * density).toInt())
                 setOnClickListener {
                     debugExpanded = !debugExpanded
                     debugPanel.visibility = if (debugExpanded) View.VISIBLE else View.GONE
-                    text = if (debugExpanded) "▼ 🔍 调试：收起裁剪图与原始文本" else "▶ 🔍 调试：查看裁剪图与原始文本"
+                    text = if (debugExpanded) {
+                        tr("▼ 🔍 调试：收起裁剪图与原始文本", "▼ 🔍 Debug: Hide Crop & Raw OCR")
+                    } else {
+                        tr("▶ 🔍 调试：查看裁剪图与原始文本", "▶ 🔍 Debug: View Crop & Raw OCR")
+                    }
                 }
             }
             container.addView(toggleTv)
@@ -1061,9 +1104,15 @@ private class FreezeCropOverlayView(
 
         // Top instruction pill
         val hint = if (hasSelection) {
-            "「$modeLabel」拖动框内平移 · 拖动四角微调 · 框外重划"
+            tr(
+                "「$modeLabel」拖动框内平移 · 拖动四角微调 · 框外重划",
+                "[$modeLabel] Drag inside to move · Corners to resize · Outside to redraw"
+            )
         } else {
-            "「$modeLabel」按住屏幕任意位置拖动，框选需要识别的区域"
+            tr(
+                "「$modeLabel」按住屏幕任意位置拖动，框选需要识别的区域",
+                "[$modeLabel] Drag anywhere on screen to select OCR region"
+            )
         }
         val textW = hintTextPaint.measureText(hint)
         val pillPadH = 14f * density
