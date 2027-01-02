@@ -508,6 +508,8 @@ const state = {
   theme: loadSavedTheme(),
   lang: loadSavedLang(),
   wsData: null,
+  wsFetchFailed: false,
+  wsFetchError: "",
   baroCatalog: null,
   wsFissureMode: "all",
   wsFissureTypes: loadSavedFissureTypes(),
@@ -1190,6 +1192,52 @@ function loadLastFissures() {
   return null;
 }
 
+function formatTimestampYMDHMS(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (x) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function updateGlobalDataStatusBar() {
+  const bar = document.getElementById("globalDataStatusBar");
+  const textEl = document.getElementById("globalDataStatusText");
+  if (!bar || !textEl) return;
+
+  const d = state.wsData;
+  const tsIso = (d && (d.updated_at || d._fissures_retained_at)) || "";
+  const tsFormatted = formatTimestampYMDHMS(tsIso);
+  const hasSnapshot = Boolean(d && d.status !== "placeholder" && tsFormatted);
+
+  bar.classList.remove("is-ok", "is-warn", "is-error");
+
+  if (state.wsFetchFailed) {
+    bar.classList.add("is-error");
+    if (hasSnapshot) {
+      textEl.textContent = isEn()
+        ? `Fetch failed (showing cached snapshot) · Last fetched: ${tsFormatted}`
+        : `读取失败（展示历史快照） · 上次读取数据：${tsFormatted}`;
+    } else {
+      textEl.textContent = isEn()
+        ? "Fetch failed (no data)"
+        : "读取失败（无数据）";
+    }
+    return;
+  }
+
+  if (hasSnapshot) {
+    bar.classList.add("is-ok");
+    textEl.textContent = isEn()
+      ? `Last fetched: ${tsFormatted}`
+      : `上次读取数据：${tsFormatted}`;
+    return;
+  }
+
+  bar.classList.add("is-warn");
+  textEl.textContent = isEn() ? "Last fetched: No data" : "上次读取数据：无数据";
+}
+
 async function loadWorldstate() {
   const metaLine = document.getElementById("wsMetaLine");
   const notice = document.getElementById("wsEmptyNotice");
@@ -1209,7 +1257,17 @@ async function loadWorldstate() {
         .catch(() => {});
     }
 
-    const res = await fetch(`./worldstate.json?t=${Date.now()}`, { cache: "no-cache" });
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+    let res;
+    try {
+      res = await fetch(`./worldstate.json?t=${Date.now()}`, {
+        cache: "no-cache",
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 
@@ -1226,6 +1284,8 @@ async function loadWorldstate() {
     }
 
     state.wsData = data;
+    state.wsFetchFailed = false;
+    state.wsFetchError = "";
 
     const isPlaceholder =
       !data ||
@@ -1237,10 +1297,10 @@ async function loadWorldstate() {
     notice.hidden = !isPlaceholder;
     if (isPlaceholder) {
       metaLine.textContent = isEn()
-        ? "Waiting for worldstate snapshot sync (placeholder)"
-        : "等待世界状态快照同步（当前为占位骨架）";
+        ? "Last fetched: No data (placeholder snapshot)"
+        : "上次读取数据：无数据（当前为占位骨架）";
     } else {
-      const ts = data.updated_at ? new Date(data.updated_at).toLocaleString(isEn() ? "en-US" : "zh-CN") : (isEn() ? "Unknown" : "未知时间");
+      const ts = formatTimestampYMDHMS(data.updated_at) || (isEn() ? "No data" : "无数据");
       metaLine.textContent = isEn()
         ? `Last synced: ${ts} · Source: ${data.source || "GitHub Actions"}`
         : `最近同步：${ts} · 来源：${data.source || "GitHub Actions"}`;
@@ -1251,15 +1311,18 @@ async function loadWorldstate() {
       (data?.vault_trader?.active_relics || []).map((x) => String(x).toLowerCase())
     );
 
+    updateGlobalDataStatusBar();
     renderWorldstate();
   } catch (err) {
+    state.wsFetchFailed = true;
+    state.wsFetchError = err && err.name === "AbortError" ? (isEn() ? "Timeout" : "请求超时") : (err?.message || "Unknown error");
     // 拉取失败时保持原有数据，直到拉取到新数据再覆盖
     if (prevData) {
       state.wsData = prevData;
       notice.hidden = true;
       metaLine.textContent = isEn()
-        ? `Sync failed (${err.message}), keeping previous data`
-        : `本次读取失败（${err.message}），已保留原有数据`;
+        ? `Fetch failed (${state.wsFetchError}), showing cached snapshot`
+        : `读取失败（展示历史快照 · ${state.wsFetchError}）`;
     } else if (cachedFissuresObj) {
       state.wsData = {
         updated_at: cachedFissuresObj.updated_at,
@@ -1269,13 +1332,16 @@ async function loadWorldstate() {
       };
       notice.hidden = true;
       metaLine.textContent = isEn()
-        ? `Sync failed (${err.message}), showing last cached fissures`
-        : `本次读取失败（${err.message}），已保留上次缓存的裂缝数据`;
+        ? `Fetch failed (${state.wsFetchError}), showing cached snapshot`
+        : `读取失败（展示历史快照 · ${state.wsFetchError}）`;
     } else {
       state.wsData = null;
       notice.hidden = false;
-      metaLine.textContent = `未读取到 ./worldstate.json（${err.message}）`;
+      metaLine.textContent = isEn()
+        ? `Fetch failed (no data · ${state.wsFetchError})`
+        : `读取失败（无数据 · ${state.wsFetchError}）`;
     }
+    updateGlobalDataStatusBar();
     renderWorldstate();
   }
 }
@@ -1338,10 +1404,11 @@ function applyLanguage(lang) {
   if (langBtn) langBtn.textContent = isEn() ? "中文" : "EN";
 
   // 立即重绘当前视图（零重复 fetch，保留倒计时）
+  updateGlobalDataStatusBar();
   if (state.wsData) {
     const metaLine = document.getElementById("wsMetaLine");
-    if (metaLine && state.wsData.updated_at) {
-      const ts = new Date(state.wsData.updated_at).toLocaleString(isEn() ? "en-US" : "zh-CN");
+    if (metaLine && !state.wsFetchFailed && state.wsData.updated_at) {
+      const ts = formatTimestampYMDHMS(state.wsData.updated_at) || (isEn() ? "No data" : "无数据");
       metaLine.textContent = isEn()
         ? `Last synced: ${ts} · Source: ${state.wsData.source || "GitHub Actions"}`
         : `最近同步：${ts} · 来源：${state.wsData.source || "GitHub Actions"}`;
@@ -1476,7 +1543,7 @@ function renderCyclesCard(d) {
   const bodyEl = document.getElementById("wsCyclesBody");
   const list = Array.isArray(d.cycles) ? d.cycles.map(rollCycleForward) : [];
   if (!list.length) {
-    bodyEl.innerHTML = `<div class="empty-state">暂无世界时间循环快照。</div>`;
+    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No data" : "无数据"}</div>`;
     return;
   }
   bodyEl.innerHTML = `<div class="cycles-grid">${list
@@ -1523,7 +1590,7 @@ function renderInvasionsCard(d) {
   countEl.textContent = isEn() ? `${list.length} Active` : `${list.length} 项进行中`;
 
   if (!list.length) {
-    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No active invasions." : "当前暂无进行中的入侵任务。"}</div>`;
+    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No data" : "无数据"}</div>`;
     return;
   }
 
@@ -1568,7 +1635,7 @@ function renderBountiesCard(d) {
   if (!list.length) {
     timerEl.textContent = "--:--";
     timerEl.removeAttribute("data-target");
-    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No active bounties right now." : "当前暂无进行中的赏金。"}</div>`;
+    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No data" : "无数据"}</div>`;
     return;
   }
 
@@ -1644,7 +1711,7 @@ function renderNightwaveCard(d) {
   countEl.textContent = isEn() ? `${list.length} Acts` : `${list.length} 项挑战`;
 
   if (!list.length) {
-    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No Nightwave acts available." : "暂无午夜电波挑战快照。"}</div>`;
+    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No data" : "无数据"}</div>`;
     return;
   }
 
@@ -1820,8 +1887,8 @@ function renderBaroCard(d) {
   const vt = d.void_trader || {};
 
   if (!vt.activation && !vt.expiry && !(Array.isArray(vt.inventory) && vt.inventory.length)) {
-    statusEl.textContent = "待同步";
-    bodyEl.innerHTML = `<div class="ws-kv-row"><span class="ws-kv-label">虚空商人 Baro Ki'Teer</span><span class="ws-kv-val">暂无快照数据</span></div>`;
+    statusEl.textContent = isEn() ? "No data" : "无数据";
+    bodyEl.innerHTML = `<div class="ws-kv-row"><span class="ws-kv-label">Baro Ki'Teer</span><span class="ws-kv-val">${isEn() ? "No data" : "无数据"}</span></div>`;
     return;
   }
 
@@ -1972,7 +2039,7 @@ function renderArbyCard(d) {
   if (!a.node && !a.type && upcoming.length === 0) {
     timerEl.textContent = "--:--";
     timerEl.removeAttribute("data-target");
-    bodyEl.innerHTML = `<div class="ws-kv-list"><div class="ws-kv-row"><span class="ws-kv-label">${isEn() ? "Current Node" : "当前节点"}</span><span class="ws-kv-val">${isEn() ? "No active arbitration right now" : "当前暂无进行中的仲裁"}</span></div></div>`;
+    bodyEl.innerHTML = `<div class="ws-kv-list"><div class="ws-kv-row"><span class="ws-kv-label">${isEn() ? "Current Node" : "当前节点"}</span><span class="ws-kv-val">${isEn() ? "No data" : "无数据"}</span></div></div>`;
     return;
   }
 
@@ -2120,7 +2187,7 @@ function renderWeeklyCard(d) {
 
   const renderMissionList = (items) => {
     if (!Array.isArray(items) || items.length === 0) {
-      return `<p class="section-desc">${isEn() ? "No upstream data" : "暂无上游数据"}</p>`;
+      return `<p class="section-desc">${isEn() ? "No data" : "无数据"}</p>`;
     }
     return `<ol class="weekly-items">${items
       .map((m) => {
@@ -2152,7 +2219,7 @@ function renderWeeklyCard(d) {
   const renderCircuitChips = (arr) =>
     arr.length
       ? arr.map((x) => `<span class="mini-tag">${esc(x)}</span>`).join("")
-      : `<span style="color:var(--text-muted);font-size:12px">${isEn() ? "No data" : "暂无数据"}</span>`;
+      : `<span style="color:var(--text-muted);font-size:12px">${isEn() ? "No data" : "无数据"}</span>`;
 
   const now = Date.now();
   const isLive = (obj) => obj && (!obj.expiry || new Date(obj.expiry).getTime() > now);
@@ -2219,7 +2286,7 @@ function renderWeeklyCard(d) {
 
   bodyEl.innerHTML = boxes.length
     ? `<div class="weekly-grid">${boxes.join("")}</div>`
-    : `<div class="empty-state">${isEn() ? "No active weekly activities right now." : "当前暂无进行中的周常活动。"}</div>`;
+    : `<div class="empty-state">${isEn() ? "No data" : "无数据"}</div>`;
 }
 
 const TIER_SHORT_ZH = {
@@ -2277,7 +2344,7 @@ function populateFissureTypeSelect(all) {
   updateFissureTypeButtonLabel(sorted.length);
 
   if (allOptions.length === 0) {
-    listEl.innerHTML = `<div class="empty-state" style="padding:10px;font-size:12px">${isEn() ? "No active missions" : "暂无可选任务"}</div>`;
+    listEl.innerHTML = `<div class="empty-state" style="padding:10px;font-size:12px">${isEn() ? "No data" : "无数据"}</div>`;
     return;
   }
 
@@ -2355,7 +2422,18 @@ function renderFissuresCard(d) {
   });
 
   if (filtered.length === 0) {
-    bodyEl.innerHTML = `${retainedBanner}<div class="empty-state">${isEn() ? "No active void fissures match the current filters." : "当前筛选条件下暂无进行中的虚空裂缝快照。"}</div>`;
+    const hasFilter =
+      state.wsFissureMode !== "all" || state.wsFissureTypes.size > 0;
+    const hasActiveRaw = all.some((f) => !f.expiry || new Date(f.expiry).getTime() > now);
+    const emptyMsg =
+      hasActiveRaw && hasFilter
+        ? isEn()
+          ? "No matches for current filters."
+          : "当前筛选无匹配。"
+        : isEn()
+          ? "No data"
+          : "无数据";
+    bodyEl.innerHTML = `${retainedBanner}<div class="empty-state">${emptyMsg}</div>`;
     return;
   }
 
