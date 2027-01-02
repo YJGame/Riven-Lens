@@ -630,8 +630,8 @@ async function fetchRepoJson(relPaths) {
   } else {
     for (const p of paths) {
       const clean = p.replace(/^\/+/, "");
-      candidates.push(`${REPO_CDN_BASE}${clean}`);
       candidates.push(`${REPO_RAW_BASE}${clean}`);
+      candidates.push(`${REPO_CDN_BASE}${clean}`);
     }
   }
 
