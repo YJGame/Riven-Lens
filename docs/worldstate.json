@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "status": "ok",
-  "updated_at": "2027-01-02T04:01:22Z",
+  "updated_at": "2027-01-02T04:12:55Z",
   "source": "multi-source (browse_wf_oracle, warframestat)",
   "sources_meta": {
     "health": {
@@ -9,7 +9,7 @@
         "url": "https://browse.wf/warframe-public-export-plus/dict.zh.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 317,
+        "elapsed_ms": 1183,
         "via": "urllib",
         "error": ""
       },
@@ -17,7 +17,7 @@
         "url": "https://browse.wf/warframe-public-export-plus/dict.en.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 191,
+        "elapsed_ms": 234,
         "via": "urllib",
         "error": ""
       },
@@ -25,7 +25,7 @@
         "url": "https://api.warframe.com/cdn/worldState.php",
         "ok": false,
         "http_status": 403,
-        "elapsed_ms": 85,
+        "elapsed_ms": 115,
         "via": "failed",
         "error": "urllib HTTP 403 Forbidden; curl HTTP 403"
       },
@@ -33,7 +33,7 @@
         "url": "https://content.warframe.com/dynamic/worldState.php",
         "ok": false,
         "http_status": 404,
-        "elapsed_ms": 355,
+        "elapsed_ms": 258,
         "via": "failed",
         "error": "urllib HTTP 404 Not Found; curl HTTP 404"
       },
@@ -41,7 +41,7 @@
         "url": "https://oracle.browse.wf/worldState.min.json",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 385,
+        "elapsed_ms": 491,
         "via": "urllib",
         "error": ""
       },
@@ -49,7 +49,7 @@
         "url": "https://api.warframestat.us/pc",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 529,
+        "elapsed_ms": 63,
         "via": "urllib",
         "error": ""
       },
@@ -57,7 +57,7 @@
         "url": "https://browse.wf/arbys.txt",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 42,
+        "elapsed_ms": 78,
         "via": "urllib",
         "error": ""
       },
@@ -65,7 +65,7 @@
         "url": "https://oracle.browse.wf/bounty-cycle",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 25,
+        "elapsed_ms": 44,
         "via": "urllib",
         "error": ""
       },
@@ -73,7 +73,7 @@
         "url": "https://oracle.browse.wf/invasions",
         "ok": true,
         "http_status": 200,
-        "elapsed_ms": 23,
+        "elapsed_ms": 166,
         "via": "urllib",
         "error": ""
       }
@@ -379,7 +379,7 @@
       "attacker_reward_en": "Fieldron ×3",
       "defender_reward_zh": "爆燃喷射器 ×3",
       "defender_reward_en": "Detonite Injector ×3",
-      "completion": 72.4,
+      "completion": 72.7,
       "vs_infested": false
     },
     {
@@ -393,7 +393,7 @@
       "attacker_reward_en": "Twin Vipers Wraith Blueprint",
       "defender_reward_zh": "德拉·破坏者 枪托",
       "defender_reward_en": "Dera Vandal Stock",
-      "completion": 86.8,
+      "completion": 87.3,
       "vs_infested": false
     },
     {
@@ -407,7 +407,7 @@
       "attacker_reward_en": "Orokin Catalyst Blueprint",
       "defender_reward_zh": "Forma 蓝图",
       "defender_reward_en": "Forma Blueprint",
-      "completion": 68.4,
+      "completion": 70.7,
       "vs_infested": false
     },
     {
@@ -421,7 +421,7 @@
       "attacker_reward_en": "",
       "defender_reward_zh": "电磁力场装置 ×3",
       "defender_reward_en": "Fieldron ×3",
-      "completion": 73.4,
+      "completion": 72.4,
       "vs_infested": true
     },
     {
@@ -435,7 +435,7 @@
       "attacker_reward_en": "",
       "defender_reward_zh": "异融阿拉德 V 导航坐标",
       "defender_reward_en": "Mutalist Alad V Nav Coordinate",
-      "completion": 76.0,
+      "completion": 75.3,
       "vs_infested": true
     },
     {
@@ -449,7 +449,7 @@
       "attacker_reward_en": "",
       "defender_reward_zh": "电磁力场装置 ×3",
       "defender_reward_en": "Fieldron ×3",
-      "completion": 8.4,
+      "completion": 1.9,
       "vs_infested": true
     }
   ],
@@ -553,28 +553,6 @@
   },
   "fissures": [
     {
-      "tier": "Meso",
-      "node": "Amalthea (木星)",
-      "node_en": "Amalthea (Jupiter)",
-      "missionType": "间谍",
-      "missionType_en": "Spy",
-      "enemy": "Corpus",
-      "expiry": "2027-01-02T04:06:24Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Meso",
-      "node": "Gulliver (火卫一)",
-      "node_en": "Gulliver (Phobos)",
-      "missionType": "防御",
-      "missionType_en": "Defense",
-      "enemy": "Corpus",
-      "expiry": "2027-01-02T04:07:52Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
       "tier": "Axi",
       "node": "雷争塔 (虚空)",
       "node_en": "Taranis (Void)",
@@ -642,17 +620,6 @@
     },
     {
       "tier": "Omnia",
-      "node": "玄武岩 (Perita)",
-      "node_en": "Basalt (Perita)",
-      "missionType": "Convoy_defense",
-      "missionType_en": "Convoy_defense",
-      "enemy": "Sentient",
-      "expiry": "2027-01-02T04:02:19Z",
-      "isHard": true,
-      "isStorm": false
-    },
-    {
-      "tier": "Omnia",
       "node": "虚空覆涌 (Fornax)",
       "node_en": "Void Cascade (Fornax)",
       "missionType": "虚空覆涌",
@@ -670,17 +637,6 @@
       "missionType_en": "Survival",
       "enemy": "Corrupted",
       "expiry": "2027-01-02T04:28:58Z",
-      "isHard": false,
-      "isStorm": false
-    },
-    {
-      "tier": "Requiem",
-      "node": "Taveuni (赤毒要塞)",
-      "node_en": "Taveuni (Kuva Fortress)",
-      "missionType": "生存",
-      "missionType_en": "Survival",
-      "enemy": "Grineer",
-      "expiry": "2027-01-02T04:11:12Z",
       "isHard": false,
       "isStorm": false
     },
@@ -806,26 +762,48 @@
       "isStorm": false
     },
     {
-      "tier": "Lith",
-      "node": "CrewBattleNode522",
-      "node_en": "CrewBattleNode522",
-      "missionType": "九重天虚空风暴",
-      "missionType_en": "Void Storm",
-      "enemy": "",
-      "expiry": "2027-01-02T04:50:03Z",
-      "isHard": false,
-      "isStorm": true
+      "tier": "Meso",
+      "node": "Helene (土星)",
+      "node_en": "Helene (Saturn)",
+      "missionType": "防御",
+      "missionType_en": "Defense",
+      "enemy": "Grineer",
+      "expiry": "2027-01-02T05:27:15Z",
+      "isHard": true,
+      "isStorm": false
     },
     {
-      "tier": "Lith",
-      "node": "CrewBattleNode511",
-      "node_en": "CrewBattleNode511",
-      "missionType": "九重天虚空风暴",
-      "missionType_en": "Void Storm",
-      "enemy": "",
-      "expiry": "2027-01-02T04:50:03Z",
+      "tier": "Requiem",
+      "node": "Tamu (赤毒要塞)",
+      "node_en": "Tamu (Kuva Fortress)",
+      "missionType": "中断",
+      "missionType_en": "Disruption",
+      "enemy": "Grineer",
+      "expiry": "2027-01-02T05:51:17Z",
       "isHard": false,
-      "isStorm": true
+      "isStorm": false
+    },
+    {
+      "tier": "Meso",
+      "node": "Titan (土星)",
+      "node_en": "Titan (Saturn)",
+      "missionType": "生存",
+      "missionType_en": "Survival",
+      "enemy": "Grineer",
+      "expiry": "2027-01-02T05:15:00Z",
+      "isHard": false,
+      "isStorm": false
+    },
+    {
+      "tier": "Meso",
+      "node": "Pallas (谷神星)",
+      "node_en": "Pallas (Ceres)",
+      "missionType": "歼灭",
+      "missionType_en": "Exterminate",
+      "enemy": "Grineer",
+      "expiry": "2027-01-02T05:18:16Z",
+      "isHard": false,
+      "isStorm": false
     },
     {
       "tier": "Meso",
@@ -851,6 +829,28 @@
     },
     {
       "tier": "Axi",
+      "node": "CrewBattleNode529",
+      "node_en": "CrewBattleNode529",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2027-01-02T04:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Lith",
+      "node": "CrewBattleNode511",
+      "node_en": "CrewBattleNode511",
+      "missionType": "九重天虚空风暴",
+      "missionType_en": "Void Storm",
+      "enemy": "",
+      "expiry": "2027-01-02T04:50:03Z",
+      "isHard": false,
+      "isStorm": true
+    },
+    {
+      "tier": "Axi",
       "node": "CrewBattleNode550",
       "node_en": "CrewBattleNode550",
       "missionType": "九重天虚空风暴",
@@ -861,9 +861,9 @@
       "isStorm": true
     },
     {
-      "tier": "Axi",
-      "node": "CrewBattleNode529",
-      "node_en": "CrewBattleNode529",
+      "tier": "Lith",
+      "node": "CrewBattleNode522",
+      "node_en": "CrewBattleNode522",
       "missionType": "九重天虚空风暴",
       "missionType_en": "Void Storm",
       "enemy": "",
@@ -1756,7 +1756,7 @@
     ]
   },
   "duviri_circuit": {
-    "expiry": "2027-01-02T04:00:00.000Z",
+    "expiry": "2027-01-02T06:00:00.000Z",
     "normal": [
       "Nekros (摸尸)",
       "Valkyr (瓦尔基里)",
