@@ -1512,7 +1512,14 @@ function getFactionBarClass(name) {
 function renderInvasionsCard(d) {
   const countEl = document.getElementById("wsInvasionsCount");
   const bodyEl = document.getElementById("wsInvasionsBody");
-  const list = Array.isArray(d.invasions) ? d.invasions : [];
+  const rawList = Array.isArray(d.invasions) ? d.invasions : [];
+  // 已结束的入侵任务不显示
+  const list = rawList.filter((inv) => {
+    if (!inv || inv.completed === true) return false;
+    const pct = Number(inv.completion);
+    if (Number.isFinite(pct) && (pct >= 100 || pct <= 0)) return false;
+    return true;
+  });
   countEl.textContent = isEn() ? `${list.length} Active` : `${list.length} 项进行中`;
 
   if (!list.length) {
@@ -1553,12 +1560,15 @@ function renderInvasionsCard(d) {
 function renderBountiesCard(d) {
   const timerEl = document.getElementById("wsBountiesTimer");
   const bodyEl = document.getElementById("wsBountiesBody");
-  const list = Array.isArray(d.bounties) ? d.bounties : [];
+  const now = Date.now();
+  const rawList = Array.isArray(d.bounties) ? d.bounties : [];
+  // 已过期的赏金不显示
+  const list = rawList.filter((b) => !b?.expiry || new Date(b.expiry).getTime() > now);
 
   if (!list.length) {
     timerEl.textContent = "--:--";
     timerEl.removeAttribute("data-target");
-    bodyEl.innerHTML = `<div class="empty-state">暂无赏金快照数据。</div>`;
+    bodyEl.innerHTML = `<div class="empty-state">${isEn() ? "No active bounties right now." : "当前暂无进行中的赏金。"}</div>`;
     return;
   }
 
@@ -1623,7 +1633,10 @@ function renderNightwaveCard(d) {
   const countEl = document.getElementById("wsNightwaveCount");
   const bodyEl = document.getElementById("wsNightwaveBody");
   const nw = d.nightwave || null;
-  const list = Array.isArray(nw?.challenges) ? nw.challenges : [];
+  const now = Date.now();
+  const rawList = Array.isArray(nw?.challenges) ? nw.challenges : [];
+  // 已过期的电波挑战不显示
+  const list = rawList.filter((ch) => !ch?.expiry || new Date(ch.expiry).getTime() > now);
 
   titleEl.textContent = isEn()
     ? (nw?.season ? `📻 Nightwave · Season ${nw.season}` : "📻 Nightwave")
@@ -1904,13 +1917,44 @@ function renderResurgenceCard(d) {
 function renderArbyCard(d) {
   const timerEl = document.getElementById("wsArbyTimer");
   const bodyEl = document.getElementById("wsArbyBody");
-  const a = d.arbitration || {};
-  const upcoming = Array.isArray(a.upcoming) ? a.upcoming : [];
+  const now = Date.now();
+  const rawA = d.arbitration || {};
+  const rawUpcoming = Array.isArray(rawA.upcoming) ? rawA.upcoming : [];
+  const isCurrentActive =
+    (rawA.node || rawA.type) && (!rawA.expiry || new Date(rawA.expiry).getTime() > now);
+
+  // 过滤掉已结束的排期（每个仲裁持续 1 小时）
+  const futureUpcoming = rawUpcoming.filter((u) => {
+    if (!u || !u.start) return true;
+    const startMs = new Date(u.start).getTime();
+    if (!Number.isFinite(startMs)) return true;
+    return startMs + 3600000 > now;
+  });
+
+  let a = isCurrentActive ? rawA : {};
+  let upcoming = futureUpcoming;
+  if (!isCurrentActive && futureUpcoming.length > 0) {
+    const promoted = futureUpcoming.find((u) => {
+      const startMs = u.start ? new Date(u.start).getTime() : 0;
+      return startMs <= now && startMs + 3600000 > now;
+    });
+    if (promoted) {
+      a = {
+        node: promoted.node,
+        node_en: promoted.node_en,
+        type: promoted.type,
+        type_en: promoted.type_en,
+        enemy: promoted.enemy,
+        expiry: new Date(new Date(promoted.start).getTime() + 3600000).toISOString(),
+      };
+      upcoming = futureUpcoming.filter((u) => u !== promoted);
+    }
+  }
 
   if (!a.node && !a.type && upcoming.length === 0) {
     timerEl.textContent = "--:--";
     timerEl.removeAttribute("data-target");
-    bodyEl.innerHTML = `<div class="ws-kv-list"><div class="ws-kv-row"><span class="ws-kv-label">当前节点</span><span class="ws-kv-val">暂无仲裁快照数据</span></div></div>`;
+    bodyEl.innerHTML = `<div class="ws-kv-list"><div class="ws-kv-row"><span class="ws-kv-label">${isEn() ? "Current Node" : "当前节点"}</span><span class="ws-kv-val">${isEn() ? "No active arbitration right now" : "当前暂无进行中的仲裁"}</span></div></div>`;
     return;
   }
 
@@ -1918,7 +1962,7 @@ function renderArbyCard(d) {
     timerEl.setAttribute("data-target", a.expiry);
     timerEl.classList.add("countdown");
   } else {
-    timerEl.textContent = "每小时整点轮换";
+    timerEl.textContent = isEn() ? "Hourly rotation" : "每小时整点轮换";
     timerEl.removeAttribute("data-target");
   }
 
@@ -1946,9 +1990,12 @@ function renderArbyCard(d) {
       `
       : "";
 
-  const curArbyNode = pickLang(localizeNodeLabel(a.node || "未知"), a.node_en || fmtNodeByLang(a.node || "Unknown"));
-  const curArbyType = pickLang(localizeMissionType(a.type || "未知"), a.type_en || fmtMissionByLang(a.type || "Unknown"));
-  bodyEl.innerHTML = `
+  const currentBoxHtml =
+    a.node || a.type
+      ? (() => {
+          const curArbyNode = pickLang(localizeNodeLabel(a.node || "未知"), a.node_en || fmtNodeByLang(a.node || "Unknown"));
+          const curArbyType = pickLang(localizeMissionType(a.type || "未知"), a.type_en || fmtMissionByLang(a.type || "Unknown"));
+          return `
     <div class="arby-current-box">
       <div class="arby-current-head">
         <span class="arby-current-node">${esc(curArbyNode)}</span>
@@ -1958,9 +2005,11 @@ function renderArbyCard(d) {
         ${esc(curArbyType)} · ${esc(a.enemy || (isEn() ? "Unknown" : "未知"))}
         ${a.tier ? ` · <span class="mono" style="color:var(--gold-bright)">${esc(a.tier)} ${esc(a.multiplier || "")}</span>` : ""}
       </div>
-    </div>
-    ${upcomingHtml}
-  `;
+    </div>`;
+        })()
+      : "";
+
+  bodyEl.innerHTML = `${currentBoxHtml}${upcomingHtml}`;
 }
 
 function renderArchimedeaBox(fallbackTitle, data) {
@@ -2087,8 +2136,12 @@ function renderWeeklyCard(d) {
       ? arr.map((x) => `<span class="mini-tag">${esc(x)}</span>`).join("")
       : `<span style="color:var(--text-muted);font-size:12px">${isEn() ? "No data" : "暂无数据"}</span>`;
 
-  bodyEl.innerHTML = `
-    <div class="weekly-grid">
+  const now = Date.now();
+  const isLive = (obj) => obj && (!obj.expiry || new Date(obj.expiry).getTime() > now);
+
+  const boxes = [];
+  if (isLive(sortie) && Array.isArray(sortie.variants) && sortie.variants.length) {
+    boxes.push(`
       <div class="weekly-box">
         <div class="weekly-box-head">
           <span class="weekly-box-title">${isEn() ? "🎯 Daily Sortie" : "🎯 每日突击"} ${sortie.boss || sortie.boss_en ? `· ${esc(pickLang(sortie.boss, sortie.boss_en || fmtBossByLang(sortie.boss)))}` : ""}</span>
@@ -2096,7 +2149,11 @@ function renderWeeklyCard(d) {
         </div>
         ${renderMissionList(sortie.variants)}
       </div>
+    `);
+  }
 
+  if (isLive(archon) && Array.isArray(archon.missions) && archon.missions.length) {
+    boxes.push(`
       <div class="weekly-box">
         <div class="weekly-box-head">
           <span class="weekly-box-title">${isEn() ? "💎 Archon Hunt" : "💎 执刑官猎杀"} ${archon.boss || archon.boss_en ? `· ${esc(pickLang(archon.boss, archon.boss_en || fmtBossByLang(archon.boss)))}` : ""}</span>
@@ -2104,7 +2161,11 @@ function renderWeeklyCard(d) {
         </div>
         ${renderMissionList(archon.missions)}
       </div>
+    `);
+  }
 
+  if (isLive(effCircuit) && (normList.length || spList.length)) {
+    boxes.push(`
       <div class="weekly-box">
         <div class="weekly-box-head">
           <span class="weekly-box-title">${isEn() ? "🌀 Duviri · The Circuit" : "🌀 双衍王境 · 无尽回廊"}</span>
@@ -2121,11 +2182,19 @@ function renderWeeklyCard(d) {
           </div>
         </div>
       </div>
+    `);
+  }
 
-      ${renderArchimedeaBox(isEn() ? "🔬 Deep Archimedea" : "🔬 深层科研 (Deep Archimedea)", deepArch)}
-      ${renderArchimedeaBox(isEn() ? "⏳ Temporal Archimedea" : "⏳ 时光科研 (Temporal Archimedea)", tempArch)}
-    </div>
-  `;
+  if (isLive(deepArch)) {
+    boxes.push(renderArchimedeaBox(isEn() ? "🔬 Deep Archimedea" : "🔬 深层科研 (Deep Archimedea)", deepArch));
+  }
+  if (isLive(tempArch)) {
+    boxes.push(renderArchimedeaBox(isEn() ? "⏳ Temporal Archimedea" : "⏳ 时光科研 (Temporal Archimedea)", tempArch));
+  }
+
+  bodyEl.innerHTML = boxes.length
+    ? `<div class="weekly-grid">${boxes.join("")}</div>`
+    : `<div class="empty-state">${isEn() ? "No active weekly activities right now." : "当前暂无进行中的周常活动。"}</div>`;
 }
 
 const TIER_SHORT_ZH = {
